@@ -192,12 +192,12 @@ local function open_window(o, options, over, is_added)
 		return { rects = rects, fade = seen.fade_below }
 	end } --: is(member, window_states.Member)
 	local function tell_states(e)
-		--: is(e, windows.Event)
+		--: is(e, windows.WindowEvent)
 		--: returns()
 		local all, tag = o.states, inside and inside.win.tag
 		if not all or not tag then return end
 		if e.discriminator == "focus" then
-			all.focus(tag, e.focused)
+			all.focus(tag, e.is_window_focused)
 		elseif e.discriminator == "resize" then
 			all.look()
 		elseif e.discriminator == "pointer_move" then
@@ -400,7 +400,7 @@ local function open_window(o, options, over, is_added)
 		local chooser = now and now.chooser
 		if not chooser then return nothing() end
 		local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
-		if inside then room_w, room_h = inside.win:room() end
+		if inside then room_w, room_h = inside.win:get_available_size() end
 		return choosers.panel(chooser, { person = person, colors = options.get_theme().panel, is_panel_open = true, press = function() open_chooser(nil) end, bar = scrolled.bar,
 			max_panel_size = { w = math.min(PANEL_WIDE, room_w or PANEL_WIDE), h = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
@@ -840,7 +840,7 @@ local function open_window(o, options, over, is_added)
 		end
 		-- Something is dragged over a control beside the window: a tab or a file over the strip or the others joins the window's tabs.
 		local function drag_beside(e)
-			--: is(e, windows.Dragged)
+			--: is(e, windows.DataDragEvent)
 			--: returns(Boolean)
 			local drops, on, index = options.drop_beside, nil, nil --: is(on, Optional(nears.Near)); is(index, Optional(Number))
 			for _, other in ipairs(controls_now()) do
@@ -870,7 +870,7 @@ local function open_window(o, options, over, is_added)
 		-- The keys of held bindings that are down in this window.
 		local holding = bindings.holding()
 		local function key_event(e)
-			--: is(e, windows.Key)
+			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
@@ -908,7 +908,7 @@ local function open_window(o, options, over, is_added)
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:hide_until_pointer_moves() end
 			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
-			if uses_key and not is_in_text and uses_key(key, not win.no_key_up) then return true end
+			if uses_key and not is_in_text and uses_key(key, not win.lacks_key_release_events) then return true end
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
 		end
@@ -916,9 +916,9 @@ local function open_window(o, options, over, is_added)
 		local WHEEL_STEP, turned, turned_on, is_taken_here = 60, 0, "", true
 		-- on: the part of the toolbar, or nil: over the content, where it scrolls if nothing handles the press.
 		local function wheel_event(e, on)
-			--: is(e, windows.Scroll); is(on, Optional(String))
+			--: is(e, windows.PointerScrollEvent); is(on, Optional(String))
 			--: returns(Boolean)
-			local shift, ctrl, alt, super = win:modifiers()
+			local shift, ctrl, alt, super = win:get_modifiers()
 			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
 			if not on and ctrl and given.input:zooms(x, y) then
 				turned = 0
@@ -939,7 +939,7 @@ local function open_window(o, options, over, is_added)
 			end
 			return is_taken_here or ctrl or alt or super
 		end
-		local scrolled = nil --: is(scrolled, Optional(windows.Scroll))
+		local scrolled = nil --: is(scrolled, Optional(windows.PointerScrollEvent))
 		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
 		-- What the view was last told (way.View's keep_still). A drag takes the button's release with it, so leaving ends it too.
 		local is_still = false
@@ -1002,7 +1002,7 @@ local function open_window(o, options, over, is_added)
 				return true
 			elseif e.discriminator == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.discriminator == "focus" then
-				if e.focused then
+				if e.is_window_focused then
 					options.on_focused()
 				else
 					bindings.release(holding, nil)
@@ -1144,12 +1144,12 @@ local function open_window(o, options, over, is_added)
 	-- The window -----------------------------------------------------------------------------------------------------
 
 	local remembered = options.saved_presentation_state
-	local id, place = remembered.session, placed.read(remembered.place)
+	local id, place = remembered.session, placed.placement_from_json(remembered.place)
 	-- What is dropped on it and opens in a window of its own is opened where it was dropped, if the desktop says where this one is.
 	local own = options.passing
 	local passing = { on_drag_moved = own.on_drag_moved, find_draggable_content = own.find_draggable_content, create_clipboard_data_source = own.copied, find_accepted_media_type = own.find_accepted_media_type, on_drag_over_changed = own.on_drag_over_changed, on_drop_or_paste = function(given, x, y)
-		local now = placed.read(remembered.place)
-		own.on_drop_or_paste(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
+		local now = placed.placement_from_json(remembered.place)
+		own.on_drop_or_paste(given, now and x and y and { screen = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.DataTransferCallbacks)
 	local content = shown.new({ person = options.person or person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents })
 	local wanted = { title = options.title, person = person, ui_state = options.ui_state, bare = true, floats = true, size = view.size, initial_size = options.initial_size, session = { id = type(id) == "string" and id or nil, on_session_id_received = function(new)
@@ -1157,7 +1157,7 @@ local function open_window(o, options, over, is_added)
 		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.serialize_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
 			if win then
-				local shift, ctrl, alt, super = win:modifiers()
+				local shift, ctrl, alt, super = win:get_modifiers()
 				for name, is_held in pairs({ shift = shift, ctrl = ctrl, alt = alt, super = super }) do
 					if is_held and bindings.is_bound(o.bindings, "any shape", "resize", name) then return nil end
 				end
@@ -1170,7 +1170,7 @@ local function open_window(o, options, over, is_added)
 		end), get_blur_corner_radius_px = function(can, is_free)
 			o.blurs(can)
 			local seen, win = options.get_theme(), inside and inside.win
-			if win then win:edgeless(view.is_shaped ~= nil and view.is_shaped()) end
+			if win then win:set_borderless(view.is_shaped ~= nil and view.is_shaped()) end
 			if not view.is_paper or seen.window >= 1 or not effects.asks_blur(seen.backdrop.window) then return nil end
 			return is_free and seen.corner_radii_px.window or 0
 		end, frame = function(root) return root end, paused = options.on_user_interaction, on_events_handled = options.on_user_interaction, log = o.log,
@@ -1203,7 +1203,7 @@ local function open_window(o, options, over, is_added)
 			open_chooser(new)
 		end, pan = function(is_on)
 			-- Without the release, what the key does otherwise would never come.
-			if not inside or is_on and inside.win.no_key_up then return false end
+			if not inside or is_on and inside.win.lacks_key_release_events then return false end
 			return inside.input:pans(is_on)
 		end, hide_controls = function()
 			local now = beside

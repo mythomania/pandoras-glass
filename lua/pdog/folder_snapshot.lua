@@ -18,7 +18,7 @@ local M = {}
 --: local Thing = thing.Resource
 -- How many things are in a folder, and the first names.
 --: Glance = { count = Number, names = List(String) }
---: Known = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String) }
+--: Known = { names = List(String), is_folder_by_index = Map(Number, Boolean), size_bytes_by_index = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), is_hidden_by_index = Map(Number, Boolean), version_tags = List(String) }
 --: Listed = { status = Optional(Function({ Number }, { String })), names = List(String), index = Map(String, Number), is_folder = Function({ Number }, { Boolean }), size = Function({ Number }, { Optional(Number) }), changed_at = Function({ Number }, { Optional(Number) }),
 --:     mark = Function({ Number }, { String }), thing = Function({ String }, { Optional(Thing) }), had = Function({ String, String }, { Optional(Thing) }) }
 
@@ -45,11 +45,11 @@ function M.new(known, make, before, with_hidden)
 	-- The numbers that make knows, when they are different.
 	local numbers = {} --: is(numbers, List(Number))
 	for i, name in ipairs(known.names) do
-		if not with_hidden and (known.hidden[i] or thing.is_hidden_name(name)) then continue end
+		if not with_hidden and (known.is_hidden_by_index[i] or thing.is_hidden_name(name)) then continue end
 		local n = #names + 1
-		names[#names + 1], marks[#marks + 1], numbers[#numbers + 1], index[name] = name, known.marks[i] or "", i, n
-		if known.is_folder[i] then is_folder[n] = true end
-		sizes[n], times[n] = known.sizes[i], known.changed_at_unix_seconds_by_index[i]
+		names[#names + 1], marks[#marks + 1], numbers[#numbers + 1], index[name] = name, known.version_tags[i] or "", i, n
+		if known.is_folder_by_index[i] then is_folder[n] = true end
+		sizes[n], times[n] = known.size_bytes_by_index[i], known.changed_at_unix_seconds_by_index[i]
 	end
 	local new, old, count = {}, {}, 0 --: is(new, Map(String, Thing)); is(old, Map(String, Thing)); is(count, Number)
 	local had = before and before.had
@@ -108,7 +108,7 @@ end
 
 function M.list(reach, types, folder_at, told, with_hidden)
 	--: is(with_hidden, Optional(Boolean))
-	--: is(reach, reaching.ResourceClient); is(types, described.Types); is(folder_at, String); is(told, Function({ Optional(Listed), String }, {}))
+	--: is(reach, reaching.ResourceClient); is(types, described.TypeDescriptions); is(folder_at, String); is(told, Function({ Optional(Listed), String }, {}))
 	--: returns()
 	thing.list(reach, types, folder_at, function(all, why) told(all and M.snapshot_from_items(all, with_hidden) or nil, why) end)
 end

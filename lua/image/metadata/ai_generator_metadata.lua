@@ -27,7 +27,7 @@ local function text(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(String))
 	if type(value) == "string" then return value end
-	if type(value) == "number" then return json.number(value) end
+	if type(value) == "number" then return json.serialize_number(value) end
 	return nil
 end
 local function string_of(value)
@@ -55,7 +55,7 @@ local function settings_of(line)
 				quote = quote + 2
 			end
 			local source = line:sub(after, quote)
-			value, stop = string_of((json.read(source))) or source, quote + 1
+			value, stop = string_of((json.parse(source))) or source, quote + 1
 		else
 			stop = line:find(",", after, true) or #line + 1
 			value = line:sub(after, stop - 1):gsub("%s+$", "")
@@ -101,7 +101,7 @@ local function read_novelai(fields, taken)
 	--: returns(Optional(List(Entry)))
 	local comment = fields.Comment
 	if fields.Software ~= "NovelAI" or not comment then return nil end
-	local own, why = json.read(entries.exact(comment))
+	local own, why = json.parse(entries.exact(comment))
 	local p = record(own)
 	if not p then error("the settings aren't valid JSON (" .. (why or "") .. ")", 0) end
 	local function captions(name)
@@ -213,7 +213,7 @@ local function read_comfyui(fields, taken)
 	--: returns(Optional(List(Entry)))
 	local prompt, workflow = fields.prompt, fields.workflow
 	local run, graph = prompt and entries.json_of(prompt) or nil, workflow and entries.json_of(workflow) or nil
-	local nodes, drawn = record(run and (json.read(entries.exact(run)))), record(graph and (json.read(graph)))
+	local nodes, drawn = record(run and (json.parse(entries.exact(run)))), record(graph and (json.parse(graph)))
 	-- "prompt" alone can be another program's.
 	local is_run = false
 	for id in pairs(nodes or {}) do is_run = is_run or nodes ~= nil and node_of(nodes, id) ~= nil end
@@ -280,11 +280,11 @@ end
 function M.fields_in(said)
 	--: is(said, String)
 	--: returns(Optional(Fields))
-	local own = said:find("^%s*{") and record((json.read(entries.json_of(said) or "null"))) or nil
+	local own = said:find("^%s*{") and record((json.parse(entries.json_of(said) or "null"))) or nil
 	if not own then return said:find("Steps: %d") and { parameters = said } or nil end
 	local out = {} --: is(out, Fields)
 	for name, value in pairs(own) do
-		if type(value) == "string" then out[name] = value elseif type(value) == "table" then out[name] = json.write(value) end
+		if type(value) == "string" then out[name] = value elseif type(value) == "table" then out[name] = json.serialize(value) end
 	end
 	return out
 end
@@ -299,7 +299,7 @@ function M.card(content)
 	--: is(content, String)
 	--: returns(List(Entry))
 	local source = entries.json_of(content)
-	local all = record(source and (json.read(source)))
+	local all = record(source and (json.parse(source)))
 	if not all then error("the character card isn't valid JSON", 0) end
 	local data, out, known = record(all.data) or all, {}, { spec = true, spec_version = true, data = true } --: is(out, List(Entry)); is(known, Set(String))
 	entries.add_text(out, "Format", (string_of(all.spec) or "Version 1"):gsub("^chara_card_v(%d)$", "Version %1") .. "")
@@ -311,8 +311,8 @@ function M.card(content)
 		if value == nil or value == "" then return end
 		if type(value) == "table" then
 			if value.discriminator == "list" and #value.items == 0 or value.discriminator == "object" and next(value.fields) == nil or value.discriminator == "null" then return end
-			out[#out + 1] = entries.source(label, json.write(value))
-		else out[#out + 1] = entries.source(label, json.write(value)) end
+			out[#out + 1] = entries.source(label, json.serialize(value))
+		else out[#out + 1] = entries.source(label, json.serialize(value)) end
 	end
 	for _, pair in ipairs(CARD) do add(pair[1] or "", pair[2] or "") end
 	local rest = {} --: is(rest, List(String))

@@ -4,14 +4,14 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
---: Text = { discriminator = "text", name = String, text = call_observer.Content }
---: Property = OneOf(Text, property.NumberProperty, property.Time, property.YesOrNo)
---: TextContains = { discriminator = "text has", name = Optional(String), text = call_observer.Content }
---: TextEquals = { discriminator = "text is", name = Optional(String), text = call_observer.Content }
+--: TextProperty = { discriminator = "text", name = String, text = call_observer.ObservedContent }
+--: Property = OneOf(TextProperty, property.NumberProperty, property.TimeProperty, property.BooleanProperty)
+--: TextContains = { discriminator = "text has", name = Optional(String), text = call_observer.ObservedContent }
+--: TextEquals = { discriminator = "text is", name = Optional(String), text = call_observer.ObservedContent }
 --: Not = { discriminator = "not", condition = Condition }
 --: AnyOf = { discriminator = "any of", conditions = List(Condition) }
---: Condition = OneOf(property.Has, TextContains, TextEquals, property.NumberFromTo, property.TimeFromBefore, property.IsSo, Not, AnyOf)
---: Call = { does = "property.UnreadText.read", on = property.UnreadText, result = Optional(results.Result(Optional(call_observer.Content))) }
+--: Condition = OneOf(property.PropertyExists, TextContains, TextEquals, property.NumberInRange, property.TimeInRange, property.BooleanEquals, Not, AnyOf)
+--: Call = { does = "property.UnreadText.read", on = property.UnreadText, result = Optional(results.Result(Optional(call_observer.ObservedContent))) }
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -29,19 +29,19 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(property.Text, Text))
+	--: returns(call_observer.ValueWrapper(property.TextProperty, TextProperty))
 	local function create_observed_value(value)
-		--: is(value, property.Text)
-		--: returns(Text)
-		local own = { discriminator = "text", name = value.name, text = call_observer.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
+		--: is(value, property.TextProperty)
+		--: returns(TextProperty)
+		local own = { discriminator = "text", name = value.name, text = call_observer.create_content_wrapper(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, TextProperty)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Text(value)
-	--: is(value, Text)
+	--: is(value, TextProperty)
 	--: returns(String)
-	return call_observer.fields("Text", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("Text", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.UnreadText(watcher)
@@ -60,7 +60,7 @@ function kinds.UnreadText(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			read = call_observer.wrap_async_function(own_read, call_observer.optional(call_observer.content(keeps(watcher, "UnreadText.read"))), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "UnreadText.read"))), watcher.began, function(result)
 				local call = { does = "property.UnreadText.read", on = on(), result = result } --: is(call, Call)
 				return call
 			end),
@@ -74,7 +74,7 @@ end
 function texts.UnreadText(value)
 	--: is(value, property.UnreadText)
 	--: returns(String)
-	return call_observer.fields("UnreadText", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("UnreadText", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.UnreadText(value, visitor)
 	--: is(value, property.UnreadText)
@@ -92,29 +92,29 @@ end
 function texts.NumberProperty(value)
 	--: is(value, property.NumberProperty)
 	--: returns(String)
-	return call_observer.fields("NumberProperty", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("number", call_observer.number_text(value.number)))
+	return call_observer.format_record("NumberProperty", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("number", call_observer.text_from_number(value.number)))
 end
 
 function kinds.Time(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.Time, property.Time))
+	--: returns(call_observer.ValueWrapper(property.TimeProperty, property.TimeProperty))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Time(value)
-	--: is(value, property.Time)
+	--: is(value, property.TimeProperty)
 	--: returns(String)
-	return call_observer.fields("Time", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("unix_seconds", call_observer.number_text(value.unix_seconds)))
+	return call_observer.format_record("Time", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("unix_seconds", call_observer.text_from_number(value.unix_seconds)))
 end
 
 function kinds.YesOrNo(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.YesOrNo, property.YesOrNo))
+	--: returns(call_observer.ValueWrapper(property.BooleanProperty, property.BooleanProperty))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.YesOrNo(value)
-	--: is(value, property.YesOrNo)
+	--: is(value, property.BooleanProperty)
 	--: returns(String)
-	return call_observer.fields("YesOrNo", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_true", call_observer.boolean_text(value.is_true)))
+	return call_observer.format_record("YesOrNo", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_true", call_observer.text_from_boolean(value.is_true)))
 end
 
 function kinds.Property(watcher)
@@ -141,13 +141,13 @@ end
 
 function kinds.Has(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.Has, property.Has))
+	--: returns(call_observer.ValueWrapper(property.PropertyExists, property.PropertyExists))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.Has(value)
-	--: is(value, property.Has)
+	--: is(value, property.PropertyExists)
 	--: returns(String)
-	return call_observer.fields("Has", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Has", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 
 function kinds.TextContains(watcher)
@@ -156,7 +156,7 @@ function kinds.TextContains(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.TextContains)
 		--: returns(TextContains)
-		local own = { discriminator = "text has", name = value.name, text = call_observer.content(keeps(watcher, "TextContains.text")).create_observed_value(value.text) } --: is(own, TextContains)
+		local own = { discriminator = "text has", name = value.name, text = call_observer.create_content_wrapper(keeps(watcher, "TextContains.text")).create_observed_value(value.text) } --: is(own, TextContains)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -164,7 +164,7 @@ end
 function texts.TextContains(value)
 	--: is(value, TextContains)
 	--: returns(String)
-	return call_observer.fields("TextContains", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("TextContains", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.TextEquals(watcher)
@@ -173,7 +173,7 @@ function kinds.TextEquals(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.TextEquals)
 		--: returns(TextEquals)
-		local own = { discriminator = "text is", name = value.name, text = call_observer.content(keeps(watcher, "TextEquals.text")).create_observed_value(value.text) } --: is(own, TextEquals)
+		local own = { discriminator = "text is", name = value.name, text = call_observer.create_content_wrapper(keeps(watcher, "TextEquals.text")).create_observed_value(value.text) } --: is(own, TextEquals)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -181,40 +181,40 @@ end
 function texts.TextEquals(value)
 	--: is(value, TextEquals)
 	--: returns(String)
-	return call_observer.fields("TextEquals", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("TextEquals", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.NumberFromTo(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.NumberFromTo, property.NumberFromTo))
+	--: returns(call_observer.ValueWrapper(property.NumberInRange, property.NumberInRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.NumberFromTo(value)
-	--: is(value, property.NumberFromTo)
+	--: is(value, property.NumberInRange)
 	--: returns(String)
-	return call_observer.fields("NumberFromTo", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("min_number", call_observer.optional_text(call_observer.number_text)(value.min_number)) .. call_observer.field("max_number", call_observer.optional_text(call_observer.number_text)(value.max_number)))
+	return call_observer.format_record("NumberFromTo", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("min_number", call_observer.create_optional_formatter(call_observer.text_from_number)(value.min_number)) .. call_observer.format_field("max_number", call_observer.create_optional_formatter(call_observer.text_from_number)(value.max_number)))
 end
 
 function kinds.TimeFromBefore(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.TimeFromBefore, property.TimeFromBefore))
+	--: returns(call_observer.ValueWrapper(property.TimeInRange, property.TimeInRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.TimeFromBefore(value)
-	--: is(value, property.TimeFromBefore)
+	--: is(value, property.TimeInRange)
 	--: returns(String)
-	return call_observer.fields("TimeFromBefore", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("from_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.from_unix_seconds)) .. call_observer.field("before_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.before_unix_seconds)))
+	return call_observer.format_record("TimeFromBefore", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("from_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.from_unix_seconds)) .. call_observer.format_field("before_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.before_unix_seconds)))
 end
 
 function kinds.IsSo(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(property.IsSo, property.IsSo))
+	--: returns(call_observer.ValueWrapper(property.BooleanEquals, property.BooleanEquals))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.IsSo(value)
-	--: is(value, property.IsSo)
+	--: is(value, property.BooleanEquals)
 	--: returns(String)
-	return call_observer.fields("IsSo", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("is_true", call_observer.boolean_text(value.is_true)))
+	return call_observer.format_record("IsSo", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("is_true", call_observer.text_from_boolean(value.is_true)))
 end
 
 function kinds.Not(watcher)
@@ -231,7 +231,7 @@ end
 function texts.Not(value)
 	--: is(value, Not)
 	--: returns(String)
-	return call_observer.fields("Not", call_observer.field("condition", texts.Condition(value.condition)))
+	return call_observer.format_record("Not", call_observer.format_field("condition", texts.Condition(value.condition)))
 end
 
 function kinds.AnyOf(watcher)
@@ -240,7 +240,7 @@ function kinds.AnyOf(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.AnyOf)
 		--: returns(AnyOf)
-		local own = { discriminator = "any of", conditions = call_observer.list(kinds.Condition(watcher)).create_observed_value(value.conditions) } --: is(own, AnyOf)
+		local own = { discriminator = "any of", conditions = call_observer.create_list_wrapper(kinds.Condition(watcher)).create_observed_value(value.conditions) } --: is(own, AnyOf)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -248,7 +248,7 @@ end
 function texts.AnyOf(value)
 	--: is(value, AnyOf)
 	--: returns(String)
-	return call_observer.fields("AnyOf", call_observer.field("conditions", call_observer.list_text(texts.Condition)(value.conditions)))
+	return call_observer.format_record("AnyOf", call_observer.format_field("conditions", call_observer.create_list_formatter(texts.Condition)(value.conditions)))
 end
 
 function kinds.Condition(watcher)
@@ -298,7 +298,7 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	return texts.UnreadText(call.on) .. ": read()" .. call_observer.result_text(call_observer.optional_text(call_observer.content_text))(call.result)
+	return texts.UnreadText(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(call_observer.text_from_content))(call.result)
 end
 
 -- For the wrappers of interfaces that have these types in them.

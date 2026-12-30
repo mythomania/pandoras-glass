@@ -50,7 +50,7 @@ end
 function texts.Said(value)
 	--: is(value, accounts.Said)
 	--: returns(String)
-	return call_observer.fields("Said", call_observer.field("on", days_observer.texts.Day(value.on)) .. call_observer.field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.field("with", call_observer.quoted(value.with)) .. call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("is_pending", call_observer.boolean_text(value.is_pending)) .. call_observer.field("categories", call_observer.list_text(call_observer.quoted)(value.categories)))
+	return call_observer.format_record("Said", call_observer.format_field("on", days_observer.texts.Day(value.on)) .. call_observer.format_field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.format_field("with", call_observer.quote_text(value.with)) .. call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("is_pending", call_observer.text_from_boolean(value.is_pending)) .. call_observer.format_field("categories", call_observer.create_list_formatter(call_observer.quote_text)(value.categories)))
 end
 
 function kinds.Booking(_)
@@ -61,7 +61,7 @@ end
 function texts.Booking(value)
 	--: is(value, accounts.Booking)
 	--: returns(String)
-	return call_observer.fields("Booking", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("on", days_observer.texts.Day(value.on)) .. call_observer.field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.field("with", call_observer.quoted(value.with)) .. call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("is_pending", call_observer.boolean_text(value.is_pending)) .. call_observer.field("categories", call_observer.list_text(call_observer.quoted)(value.categories)))
+	return call_observer.format_record("Booking", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("on", days_observer.texts.Day(value.on)) .. call_observer.format_field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.format_field("with", call_observer.quote_text(value.with)) .. call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("is_pending", call_observer.text_from_boolean(value.is_pending)) .. call_observer.format_field("categories", call_observer.create_list_formatter(call_observer.quote_text)(value.categories)))
 end
 
 function kinds.Balance(_)
@@ -72,7 +72,7 @@ end
 function texts.Balance(value)
 	--: is(value, accounts.Balance)
 	--: returns(String)
-	return call_observer.fields("Balance", call_observer.field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.field("on", call_observer.optional_text(days_observer.texts.Day)(value.on)))
+	return call_observer.format_record("Balance", call_observer.format_field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.format_field("on", call_observer.create_optional_formatter(days_observer.texts.Day)(value.on)))
 end
 
 function kinds.Account(watcher)
@@ -93,7 +93,7 @@ function kinds.Account(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			read_balances = call_observer.wrap_async_function(own_read_balances, call_observer.list(kinds.Balance(watcher)), watcher.began, function(result)
+			read_balances = call_observer.wrap_async_function(own_read_balances, call_observer.create_list_wrapper(kinds.Balance(watcher)), watcher.began, function(result)
 				local call = { does = "accounts.Account.read_balances", on = on(), result = result } --: is(call, Account_read_balances)
 				return call
 			end),
@@ -102,8 +102,8 @@ function kinds.Account(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Booking(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Booking(watcher)), watcher.began, function(result)
 				local call = { does = "accounts.Account.find_one", on = on(), given = given_noted, result = result } --: is(call, Account_find_one)
 				return call
 			end)(told)
@@ -118,7 +118,7 @@ end
 function texts.Account(value)
 	--: is(value, accounts.Account)
 	--: returns(String)
-	return call_observer.fields("Account", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Account", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Account(value, visitor)
 	--: is(value, accounts.Account)
@@ -143,7 +143,7 @@ function kinds.Accounts(watcher)
 		local kept = {} --: is(kept, List(accounts.Accounts))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_accounts = call_observer.wrap_async_function(own_list_accounts, call_observer.with_losses(call_observer.list(kinds.Account(watcher))), watcher.began, function(result)
+			list_accounts = call_observer.wrap_async_function(own_list_accounts, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Account(watcher))), watcher.began, function(result)
 				local call = { does = "accounts.Accounts.list_accounts", on = on(), result = result } --: is(call, Accounts_list_accounts)
 				return call
 			end),
@@ -193,7 +193,7 @@ function M.visit(call, visitor)
 		walks.Account(call.on, visitor)
 	else
 		walks.Accounts(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.Account)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.Account)))(call.result, visitor)
 	end
 end
 
@@ -201,13 +201,13 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "accounts.Account.read_balances" then
-		return texts.Account(call.on) .. ": read_balances()" .. call_observer.result_text(call_observer.list_text(texts.Balance))(call.result)
+		return texts.Account(call.on) .. ": read_balances()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Balance))(call.result)
 	elseif call.does == "accounts.Account.list_bookings" then
-		return texts.Account(call.on) .. ": list_bookings(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Booking))(call.result)
+		return texts.Account(call.on) .. ": list_bookings(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Booking))(call.result)
 	elseif call.does == "accounts.Account.find_one" then
-		return texts.Account(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Booking))(call.result)
+		return texts.Account(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Booking))(call.result)
 	else
-		return texts.Accounts(call.on) .. ": list_accounts()" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.Account)))(call.result)
+		return texts.Accounts(call.on) .. ": list_accounts()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Account)))(call.result)
 	end
 end
 

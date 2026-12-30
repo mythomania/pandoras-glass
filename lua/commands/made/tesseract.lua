@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tesseract", {  }, list)
+		return words.create_call("tesseract", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfTesseract)
@@ -64,32 +64,32 @@ do
 	function command.dpi(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "--dpi", words.text(value) }, {  })
+		return made({ "--dpi", words.checked_text(value) }, {  })
 	end
 	function command.loglevel(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "--loglevel", words.text(value) }, {  })
+		return made({ "--loglevel", words.checked_text(value) }, {  })
 	end
 	function command.l(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "-l", words.text(value) }, {  })
+		return made({ "-l", words.checked_text(value) }, {  })
 	end
 	function command.c(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "-c", words.text(value) }, {  })
+		return made({ "-c", words.checked_text(value) }, {  })
 	end
 	function command.psm(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "--psm", words.text(value) }, {  })
+		return made({ "--psm", words.checked_text(value) }, {  })
 	end
 	function command.oem(value)
 		--: is(value, String)
 		--: returns(OfTesseract)
-		return made({ "--oem", words.text(value) }, {  })
+		return made({ "--oem", words.checked_text(value) }, {  })
 	end
 	function command.help_()
 		--: returns(OfTesseract)

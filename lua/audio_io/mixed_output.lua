@@ -340,7 +340,7 @@ local function open(output)
 		output.is_trying = not next(output.playing)
 		time_next(output, line)
 		for playing in pairs(output.playing) do join(playing) end
-		output.following = line.follow({ started = function() end, interrupted = function(why)
+		output.following = line.follow({ on_started = function() end, on_interrupted = function(why)
 			if output.line ~= line then return end
 			lost(output, why)
 			line.close()

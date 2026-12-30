@@ -77,7 +77,7 @@ function M.new(o)
 		local view = fields_of(fields_of(o.written.before(path)).view)
 		if not TABLES[(path:match("%.([^./]*)$") or ""):lower()] or view.as == "text" then return false end
 		if view.draft ~= nil then return true end
-		for _, one in pairs(fields_of(view.tables)) do if #values.items(fields_of(one).changes) > 0 then return true end end
+		for _, one in pairs(fields_of(view.tables)) do if #values.expect_items(fields_of(one).changes) > 0 then return true end end
 		return false
 	end
 	local function changed(folder)

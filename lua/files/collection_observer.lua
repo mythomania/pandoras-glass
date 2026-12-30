@@ -8,7 +8,7 @@ local file = require("files.file")
 local file_observer = require("files.file_observer")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
---: NewFile = { content = call_observer.Content, properties = List(property_observer.Property) }
+--: NewFile = { content = call_observer.ObservedContent, properties = List(property_observer.Property) }
 --: Collection_find_items = { does = "collection.Collection.find_items", on = collection.Collection, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(file.File))) }
 --: Collection_add_file = { does = "collection.Collection.add_file", on = collection.Collection, given = NewFile, result = Optional(results.Result(file.File)) }
 --: Collection_add_file_in_pieces = { does = "collection.Collection.add_file_in_pieces", on = collection.Collection, given = List(property_observer.Property), result = Optional(results.Result(file.Writing)) }
@@ -89,7 +89,7 @@ function kinds.NewFile(watcher)
 	local function create_observed_value(value)
 		--: is(value, collection.NewFile)
 		--: returns(NewFile)
-		local own = { content = call_observer.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content), properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewFile)
+		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "NewFile.content")).create_observed_value(value.content), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewFile)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -97,7 +97,7 @@ end
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	--: returns(String)
-	return call_observer.fields("NewFile", call_observer.field("content", call_observer.content_text(value.content)) .. call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("NewFile", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 
 function kinds.Collection(watcher)
@@ -113,14 +113,14 @@ function kinds.Collection(watcher)
 		--: returns(collection.Collection)
 		local own_find_items = value.find_items
 		local own_add_file = value.add_file
-		local own_add_file_in_pieces = value.add_file_in_pieces
+		local own_add_file_in_pieces = value.add_file_in_chunks
 		local own_list_property_names = value.list_property_names
 		local kept = {} --: is(kept, List(collection.Collection))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			find_items = function(given, told)
-			local given_noted = call_observer.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kind_file_File(watcher), watcher.began, function(part, result)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Condition(watcher)).create_observed_value(given)
+			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.create_list_wrapper(kind_property_Condition(watcher)).unwrap(given), own_told) end, kind_file_File(watcher), watcher.began, function(part, result)
 				local call = { does = "collection.Collection.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Collection_find_items)
 				return call
 			end, 1)(told)
@@ -132,14 +132,14 @@ function kinds.Collection(watcher)
 				return call
 			end)(told)
 		end or nil,
-			add_file_in_pieces = own_add_file_in_pieces and function(given, told)
-			local given_noted = call_observer.list(kind_property_Property(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_pieces(call_observer.list(kind_property_Property(watcher)).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
+			add_file_in_chunks = own_add_file_in_pieces and function(given, told)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_pieces(call_observer.create_list_wrapper(kind_property_Property(watcher)).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
 				local call = { does = "collection.Collection.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Collection_add_file_in_pieces)
 				return call
 			end)(told)
 		end or nil,
-			list_property_names = own_list_property_names and call_observer.wrap_async_function(own_list_property_names, call_observer.list(call_observer.text), watcher.began, function(result)
+			list_property_names = own_list_property_names and call_observer.wrap_async_function(own_list_property_names, call_observer.create_list_wrapper(call_observer.text_wrapper), watcher.began, function(result)
 				local call = { does = "collection.Collection.list_property_names", on = on(), result = result } --: is(call, Collection_list_property_names)
 				return call
 			end) or nil,
@@ -206,7 +206,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "collection.Collection.find_items" then
 		walks.Collection(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walk_file_File))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walk_file_File))(call.result, visitor)
 	elseif call.does == "collection.Collection.add_file" then
 		walks.Collection(call.on, visitor)
 		call_observer.walk_result(walk_file_File)(call.result, visitor)
@@ -252,13 +252,13 @@ function M.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_observer.to_text(call)
 	elseif call.does == "collection.Collection.find_items" then
-		return texts.Collection(call.on) .. ": find_items(" .. call_observer.list_text(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(file_observer.texts.File))(call.result)
+		return texts.Collection(call.on) .. ": find_items(" .. call_observer.create_list_formatter(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(file_observer.texts.File))(call.result)
 	elseif call.does == "collection.Collection.add_file" then
-		return texts.Collection(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.result_text(file_observer.texts.File)(call.result)
+		return texts.Collection(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.File)(call.result)
 	elseif call.does == "collection.Collection.add_file_in_pieces" then
-		return texts.Collection(call.on) .. ": add_file_in_pieces(" .. call_observer.list_text(property_observer.texts.Property)(call.given) .. ")" .. call_observer.result_text(file_observer.texts.Writing)(call.result)
+		return texts.Collection(call.on) .. ": add_file_in_pieces(" .. call_observer.create_list_formatter(property_observer.texts.Property)(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
 	else
-		return texts.Collection(call.on) .. ": list_property_names()" .. call_observer.result_text(call_observer.list_text(call_observer.quoted))(call.result)
+		return texts.Collection(call.on) .. ": list_property_names()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(call_observer.quote_text))(call.result)
 	end
 end
 

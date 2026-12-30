@@ -92,7 +92,7 @@ function M.of_json(text)
 	text = text:gsub("^\239\187\191", "")
 	if #text > MOST then return nil, "the card is larger than " .. MOST / 2 ^ 20 .. " MB" end
 	if not json.is_utf8(text) then return nil, "the card isn't UTF-8" end
-	local all = fields_of((json.read(text)))
+	local all = fields_of((json.parse(text)))
 	if not all then return nil, "the card isn't a JSON object" end
 	local spec = type(all.spec) == "string" and all.spec:match("^chara_card_v(%d)$")
 	local version = tonumber(spec) or 1
@@ -145,7 +145,7 @@ function M.json_in_png(bytes)
 	end
 	local encoded = found.ccv3 or found.chara
 	if not encoded then return nil, is_cut and "the file is truncated" or "no character card in this PNG" end
-	return hash.from_base64(encoded), nil
+	return hash.bytes_from_base64(encoded), nil
 end
 
 function M.read(bytes)

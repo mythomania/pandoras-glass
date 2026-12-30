@@ -19,7 +19,7 @@ local TAG = property.names.tag
 function M.read(one)
 	--: is(one, NamedText)
 	--: returns(property.Property)
-	if one.text == "" then return property.tag(one.name) end
+	if one.text == "" then return property.create_tag_property(one.name) end
 	return { discriminator = "text", name = one.name, text = one.text }
 end
 

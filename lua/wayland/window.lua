@@ -67,10 +67,10 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Where = places.WindowRole
 --: local Connection = connection.Connection
 --: local Surface = surfaces.Surface
---: local Field = windows.Field
+--: local Field = windows.FocusedTextField
 -- In logical pixels from the window's top left corner; scale: device pixels per logical pixel.
 --: LogicalField = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, scale = Number, multiline = Optional(Boolean), purpose = Optional(String) }
---: extends(LogicalField, window_text_input.State)
+--: extends(LogicalField, window_text_input.TextInputState)
 --: extends(LogicalField, input_methods.Field)
 --: local Update = input_methods.Update
 --: local Offered = window_selections.DataSource
@@ -81,8 +81,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 
 --: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), attaches = Function({}, { Boolean }), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.WindowOptions
---: local Icon = windows.Icon
---: local Event = windows.Event
+--: local Icon = windows.DragIcon
+--: local Event = windows.WindowEvent
 
 -- What the next poll has to return and to run.
 --: Queue = { events = List(Event), callbacks = List(Function({}, {})) }
@@ -182,7 +182,7 @@ local function setup(conn, system, opts, where)
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card,
 		dmabuf = system.card and dmabufs(conn, system.descriptors.read_and_close, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
-	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
+	local surface = surfaces(shared, opts.width, opts.height, 1, opts.is_undecorated_and_transparent or false)
 	local session = opts.session
 	local place = session and (session.saved_placement or session.initial_position and placed.placement_from_center_position(session.initial_position)) or nil
 	surface.pool:begin_later()
@@ -222,8 +222,8 @@ local function setup(conn, system, opts, where)
 	local self = setmetatable({ conn = conn, system = system, opts = opts, queue = queue, shared = shared, icon = nil, cursor = pointer_image,
 		seat = seat, surface = surface, here = here, outputs = outputs, popups = above, wm_base = wm_base,
 		-- The role of the surface: xdg_surface and toplevel (and tagged if it's pinned that way), or layer. None while it waits for a screen.
-		where = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil, tag_manager = nil,
-		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, tagged = nil, is_waiting = false,
+		window_role = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil, tag_manager = nil,
+		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, tagged = nil, is_waiting_for_screen = false,
 		-- extents: zxdg_output_manager_v1, which reports the logical size of screens. bounds: the maximum size of a window, if the compositor reports it.
 		extents = nil, activator = nil, bounds = nil,
 		-- free: its size when the compositor last let it choose, logical pixels.
@@ -232,7 +232,7 @@ local function setup(conn, system, opts, where)
 		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
 		-- until a configure; opened: whether the first configure was processed.
-		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false, maximized = false, can_blur = false, blurred = nil,
+		w = opts.width, h = opts.height, scale = 1, uses_client_side_decorations = true, configured = false, opened = false, is_size_determined_by_desktop = false, is_maximized = false, can_blur = false, blurred = nil,
 		-- own: Hyprland's functions for it. carrying: it's being moved with the pointer. pressed_beside: the button that is held was pressed on a popup.
 		-- place: the last known position. place_at: when to check it again. to_place: it hasn't been moved to its saved position yet, so the current one is ignored.
 		-- shaped_at: when to end a zoom if there are no further steps.
@@ -244,10 +244,10 @@ local function setup(conn, system, opts, where)
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
 		placer = nil, mark = nil,
-		own = nil, own_edges = false, carrying = nil, move_asked_at = nil, pressed_beside = false, 
+		own = nil, needs_client_side_resize_edges = false, carrying = nil, move_asked_at = nil, pressed_beside = false, 
 		-- taking: the area that receives the pointer, nil: everywhere. through: the pointer is currently passed to the window behind; checked again at through_at. holds: the number of pressed buttons.
 		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
-		pending = nil, dead = nil,
+		pending = nil, disconnect_reason = nil,
 		-- The seat's devices. on: what the pointer is on; keyboard_on:
 		-- the id of the surface that has the keyboard focus; field: the text field for the
 		-- input method.
@@ -275,7 +275,7 @@ local function setup(conn, system, opts, where)
 			if under then push(queue, { discriminator = "drag", drag_phase = what, data_offer = given, x = x * under.scale, y = y * under.scale, popup = popup }) end
 		end, function()
 			if not self.keyboard_on then return nil end
-			local shift, ctrl, alt = self:modifiers()
+			local shift, ctrl, alt = self:get_modifiers()
 			return { ctrl = ctrl, shift = shift, alt = alt }
 		end)
 		-- Hyprland 0.57.2 tells no "leave" when what is dragged goes where no surface is, and a drop there comes to the surface that it left last.
@@ -291,9 +291,9 @@ local function setup(conn, system, opts, where)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
 		end)
 	end
-	self.blurred = opts.bare and blurs.new({ conn = conn, compositor = compositor, told = function(can)
+	self.blurred = opts.is_undecorated_and_transparent and blurs.new({ conn = conn, compositor = compositor, told = function(can)
 		self.can_blur = can
-		if self.opened then push(queue, { discriminator = "decoration", csd = self.csd }) end
+		if self.opened then push(queue, { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }) end
 	end }) or nil
 	self.can_blur = self.blurred ~= nil and self.blurred.can
 	self.popups:blurs_by(self.blurred)
@@ -301,13 +301,13 @@ local function setup(conn, system, opts, where)
 	self.extents = extents and conn:bind(extents, 2) or nil
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
 	-- The names and sizes of the screens.
-	local size = opts.size
-	if places.screen(where) or size then conn:roundtrip() end
-	if size then surface:resize(size(self:room())) end
+	local size = opts.compute_initial_size
+	if places.find_screen_name(where) or size then conn:roundtrip() end
+	if size then surface:resize(size(self:get_available_size())) end
 	self.free = { w = surface.logical_w, h = surface.logical_h }
 	self:hear_surface()
 	self:take_place()
-	while not self.configured and not self.is_waiting and not conn.dead do conn:dispatch(-1) end
+	while not self.configured and not self.is_waiting_for_screen and not conn.dead do conn:dispatch(-1) end
 	self.opened = true
 	self.surface:resized()
 	return self
@@ -322,7 +322,7 @@ local function problem_on(conn, reads_tags, where)
 	local layer_shell = conn:global(layers.INTERFACE)
 	local why = nil --: is(why, Optional(String))
 	if not layer_shell and conn:global(tagged.INTERFACE) then
-		why = places.problem(where) or where.discriminator == "pinned" and not (reads_tags and reads_tags()) and "on GNOME, this needs the extension \"Pinning for Pandora's Glass\", which isn't running" or nil
+		why = places.find_validation_error(where) or where.discriminator == "pinned" and not (reads_tags and reads_tags()) and "on GNOME, this needs the extension \"Pinning for Pandora's Glass\", which isn't running" or nil
 	else why = layers.problem(layer_shell, where) end
 	if why or where.discriminator == "ordinary" or not where.screen then return why end
 	local output = conn:global("wl_output")
@@ -394,8 +394,8 @@ function Window:hear_surface()
 			self:let_grow()
 			self:put_back()
 		elseif self.opened then
-			local is_ordinary = self.where.discriminator == "ordinary"
-			if is_ordinary and not self.constrained then self.free = { w = surface.logical_w, h = surface.logical_h } end
+			local is_ordinary = self.window_role.discriminator == "ordinary"
+			if is_ordinary and not self.is_size_determined_by_desktop then self.free = { w = surface.logical_w, h = surface.logical_h } end
 			push(self.queue, { discriminator = "resize", w = surface.w, h = surface.h })
 		end
 	end)
@@ -404,9 +404,9 @@ end
 function Window:decorated(csd)
 	--: is(csd, Boolean)
 	--: returns()
-	if csd == self.csd then return end
-	self.csd = csd
-	if self.opened then push(self.queue, { discriminator = "decoration", csd = csd }) end
+	if csd == self.uses_client_side_decorations then return end
+	self.uses_client_side_decorations = csd
+	if self.opened then push(self.queue, { discriminator = "decoration", uses_client_side_decorations = csd }) end
 end
 
 -- The compositor has sent its size, which is required before anything can be shown.
@@ -460,7 +460,7 @@ function Window:leave_session()
 	remembered.of_window, remembered.id = nil, nil
 end
 
-function Window:forget()
+function Window:discard_saved_position()
 	local remembered = self.remembered
 	--: is(remembered, Optional(Remembered))
 	if not remembered then return end
@@ -493,12 +493,12 @@ function Window:look_around()
 	local own, wants = self.placer, self.system.attaches
 	self.around_at = nil
 	if not own or not self.is_shown then return end
-	if not wants() or not self.csd or self.where.discriminator ~= "ordinary" then return self.popups:attach(nil) end
+	if not wants() or not self.uses_client_side_decorations or self.window_role.discriminator ~= "ordinary" then return self.popups:attach(nil) end
 	own.around(function(room)
-		--: is(room, Optional(placed.Box))
+		--: is(room, Optional(placed.WindowBox))
 		if own ~= self.placer or not self.xdg_surface then return end
 		local around = nil --: is(around, Optional(window_popups.Rect))
-		if room and wants() and self.csd then around = { x = room.x, y = room.y, w = room.w, h = room.h } end
+		if room and wants() and self.uses_client_side_decorations then around = { x = room.x, y = room.y, w = room.w, h = room.h } end
 		if around then self:tell_extent() end
 		self.popups:attach(around)
 	end)
@@ -513,8 +513,8 @@ function Window:look_at_place(told)
 	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
 	own.place(function(now)
 		-- Hyprland says "maximized" to every window, so only its answer has the size of a floating one.
-		if now and now.floats then self.free = { w = now.w, h = now.h } end
-		if now and own == self.placer and not self.to_place and not placed.is_same(now, self.place) then
+		if now and now.is_floating then self.free = { w = now.w, h = now.h } end
+		if now and own == self.placer and not self.to_place and not placed.is_same_placement(now, self.place) then
 			self.place = now
 			session.on_placement_changed(now)
 			-- It may still be moving: KWin doesn't report the end of a move.
@@ -563,7 +563,7 @@ end
 function Window:move_and_resize(within, cannot)
 	--: is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
 	local own = self.placer
-	if self.where.discriminator ~= "ordinary" or self.maximized then return cannot() end
+	if self.window_role.discriminator ~= "ordinary" or self.is_maximized then return cannot() end
 	if own then
 		self.shaped_at = self.system.now_ms() + PLACE_MS
 		return own.reshape(function(room)
@@ -576,21 +576,21 @@ function Window:move_and_resize(within, cannot)
 			return box
 		end, cannot)
 	end
-	if self.constrained then return cannot() end
+	if self.is_size_determined_by_desktop then return cannot() end
 	local surface = self.surface
-	local w, h = self:room()
+	local w, h = self:get_available_size()
 	local box = within({ x = 0, y = 0, w = w or surface.logical_w, h = h or surface.logical_h })
 	if box then self:shown_as(box.w, box.h) end
 end
 
-function Window:own_size()
+function Window:get_unconstrained_size()
 	--: returns(Number, Number)
 	return self.free.w, self.free.h
 end
 
 -- where: nil for an ordinary window
 function Window:be_toplevel(where)
-	--: is(where, Optional(places.Pinned))
+	--: is(where, Optional(places.PinnedWindow))
 	--: returns()
 	local conn, opts, surface = self.conn, self.opts, self.surface
 	local xdg_surface = conn:new_id()
@@ -611,10 +611,10 @@ function Window:be_toplevel(where)
 		if desktop then
 			local own, place = desktop.window(tag), self.place
 			self.own, self.placer = own, own
-			self.own_edges = true
+			self.needs_client_side_resize_edges = true
 			if place and not self.remembered then
 				self.to_place = true
-				own.prepare(placed.on_desktop(place, hyprland.NAME))
+				own.prepare(placed.for_desktop(place, hyprland.NAME))
 			end
 		end
 	end
@@ -645,7 +645,7 @@ function Window:be_toplevel(where)
 		self.tag_manager = manager
 		if manager then self.tagged = tagged.new({ conn = conn, manager = manager, toplevel = toplevel }, where, where.width or surface.logical_w, where.height or surface.logical_h) end
 	-- If the compositor restores the position, it also restores whether it floats.
-	elseif opts.floats and not (remembered and remembered.is_restored) then
+	elseif opts.prefers_floating and not (remembered and remembered.is_restored) then
 		local size = u32(max(1, ceil(surface.logical_w))) .. u32(max(1, ceil(surface.logical_h)))
 		conn:send(toplevel, 7, size) -- set_max_size
 		conn:send(toplevel, 8, size) -- set_min_size
@@ -663,7 +663,7 @@ function Window:be_toplevel(where)
 	if manager and not where then
 		local decoration = conn:new_id()
 		conn:send(manager, 1, u32(decoration) .. u32(toplevel)) -- get_toplevel_decoration
-		conn:send(decoration, 1, u32(opts.bare and 1 or 2)) -- set_mode client_side or server_side
+		conn:send(decoration, 1, u32(opts.is_undecorated_and_transparent and 1 or 2)) -- set_mode client_side or server_side
 		conn:adopt(decoration, function(opcode, m)
 			if opcode == 0 then self:decorated(read_u32(m, 0) == 1) end
 		end)
@@ -684,12 +684,12 @@ function Window:screen_for(name)
 end
 
 function Window:be_pinned(where)
-	--: is(where, places.Pinned)
+	--: is(where, places.PinnedWindow)
 	--: returns()
 	local conn, surface, global = self.conn, self.surface, self.layer_shell
 	self.popups:belong_to(surface, nil, nil)
 	local is_there, output = self:screen_for(where.screen)
-	self.is_waiting = not is_there
+	self.is_waiting_for_screen = not is_there
 	if not is_there then return self:decorated(false) end
 	if not global then return self:be_toplevel(where) end
 	self:decorated(false)
@@ -705,7 +705,7 @@ function Window:be_pinned(where)
 end
 
 function Window:take_place()
-	local where = self.where
+	local where = self.window_role
 	if where.discriminator == "ordinary" then self:be_toplevel(nil) else self:be_pinned(where) end
 end
 
@@ -724,9 +724,9 @@ function Window:leave_place(w, h)
 	if self.focused then self:keyboard_focus(false) end
 	self:leave_session()
 	self:drop_surface()
-	self.configured, self.constrained, self.maximized, self.is_waiting = false, false, false, false
+	self.configured, self.is_size_determined_by_desktop, self.is_maximized, self.is_waiting_for_screen = false, false, false, false
 	if self.seat and self.seat.text_input then self.seat.text_input:leave() end
-	local surface = surfaces(self.shared, w, h, self.scale, self.opts.bare or false)
+	local surface = surfaces(self.shared, w, h, self.scale, self.opts.is_undecorated_and_transparent or false)
 	surface.pool:begin_later()
 	self.surface, self.here.surface = surface, surface
 	self:hear_surface()
@@ -748,7 +748,7 @@ end
 function Window:lost_screen()
 	local was_on = self.surface.last_on
 	self:leave_place(self.surface.logical_w, self.surface.logical_h)
-	self.is_waiting = true
+	self.is_waiting_for_screen = true
 	self.conn:after_all(function()
 		local is_there, has_any = false, false
 		for _, output in pairs(self.outputs) do is_there, has_any = is_there or output == was_on, true end
@@ -758,10 +758,10 @@ function Window:lost_screen()
 end
 
 function Window:look_for_screen()
-	if self.is_waiting then self:take_place() end
+	if self.is_waiting_for_screen then self:take_place() end
 end
 
-function Window:problem_with(where)
+function Window:find_role_error(where)
 	--: is(where, Where)
 	--: returns(Optional(String))
 	return problem_on(self.conn, self.system.reads_tags, where)
@@ -770,17 +770,17 @@ end
 function Window:set_window_role(where)
 	--: is(where, Where)
 	--: returns(Boolean, Optional(String))
-	local why = self.conn.dead or self:problem_with(where)
+	local why = self.conn.dead or self:find_role_error(where)
 	if why then return false, why end
-	local old, surface, layer, tag = self.where, self.surface, self.layer, self.tagged
+	local old, surface, layer, tag = self.window_role, self.surface, self.layer, self.tagged
 	if old.discriminator == "ordinary" and where.discriminator == "ordinary" then return true, nil end
-	self.where = where
+	self.window_role = where
 	local w, h, size = surface.logical_w, surface.logical_h, self.window_size
 	if size then w, h = size.w, size.h end
 	if where.discriminator == "ordinary" then self.window_size = nil
 	else
 		self.window_size = { w = w, h = h }
-		local wide, high, is_same = where.width or w, where.height or h, where.screen == places.screen(old)
+		local wide, high, is_same = where.width or w, where.height or h, where.screen == places.find_screen_name(old)
 		if layer and is_same and layer:change(where, wide, high) then
 			surface:commit()
 			return true, nil
@@ -794,7 +794,7 @@ function Window:set_window_role(where)
 	return true, nil
 end
 
-function Window:shift(left, top)
+function Window:set_pinned_gaps(left, top)
 	--: is(left, Number); is(top, Number)
 	--: returns()
 	self.shifting = { left = left, top = top }
@@ -802,32 +802,32 @@ end
 
 -- Called before the commit of a frame, so that the gaps change together with it.
 function Window:shift_now()
-	local to, where, layer, surface = self.shifting, self.where, self.layer, self.surface
+	local to, where, layer, surface = self.shifting, self.window_role, self.layer, self.surface
 	self.shifting = nil
 	if not to or not layer or where.discriminator == "ordinary" then return end
 	local old = where.gaps
 	if old and old.left == to.left and old.top == to.top then return end
 	local new = { discriminator = "pinned", level = where.level, edges = where.edges, gaps = { top = to.top, right = old and old.right or 0, bottom = old and old.bottom or 0, left = to.left }, width = where.width,
-		height = where.height, room = where.room, screen = where.screen, keyboard = where.keyboard }
-	--: is(new, places.Pinned)
+		height = where.height, reserved_space_mode = where.reserved_space_mode, screen = where.screen, keyboard_focus_mode = where.keyboard_focus_mode }
+	--: is(new, places.PinnedWindow)
 	layer:change(new, where.width or surface.logical_w, where.height or surface.logical_h)
-	self.where = new
+	self.window_role = new
 end
 
 -- Until the compositor has processed that commit, its events are relative to the previous gaps.
 function Window:know_origin()
-	local where = self.where
+	local where = self.window_role
 	local gaps = where.discriminator == "pinned" and where.gaps or nil
 	local known = self.committed
 	if not gaps or known and known.left == gaps.left and known.top == gaps.top then return end
-	local now = { left = gaps.left, top = gaps.top } --: is(now, windows.Origin)
+	local now = { left = gaps.left, top = gaps.top } --: is(now, windows.PinnedWindowOrigin)
 	self.committed = now
 	self.conn:after_all(function() self.origin = now end)
 end
 
-function Window:popups_shown()
-	--: returns(List(windows.PopupShown))
-	local all = {} --: is(all, List(windows.PopupShown))
+function Window:list_visible_popups()
+	--: returns(List(windows.VisiblePopup))
+	local all = {} --: is(all, List(windows.VisiblePopup))
 	for _, popup in ipairs(self.popups.list) do
 		local surface, around = popup.surface, popup.around
 		local w, h, list = surface.shown_w, surface.shown_h, surface.last
@@ -869,10 +869,10 @@ function Window:configure(m)
 	local p = self.pending
 	self.pending = nil
 	if p then
-		if self.opened and p.constrained ~= self.constrained then push(self.queue, { discriminator = "decoration", csd = self.csd }) end
-		self.constrained, self.maximized = p.constrained, p.maximized
+		if self.opened and p.constrained ~= self.is_size_determined_by_desktop then push(self.queue, { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }) end
+		self.is_size_determined_by_desktop, self.is_maximized = p.constrained, p.maximized
 	end
-	local fit = self.opts.fit
+	local fit = self.opts.constrain_size
 	if p and p.w > 0 and p.h > 0 then
 		if fit and not p.constrained then self:shown_as(fit(p.w, p.h)) else self:shown_as(p.w, p.h) end
 	else self:shown_as(nil, nil) end
@@ -905,7 +905,7 @@ end
 -- The assumed usable part of a screen, if the compositor doesn't report the size without panels.
 local MOST = 0.9
 
-function Window:room()
+function Window:get_available_size()
 	--: returns(Optional(Number), Optional(Number))
 	local bounds = self.bounds
 	if bounds then return bounds.w, bounds.h end
@@ -927,10 +927,10 @@ function Window:remove_output(global)
 			for _, popup in ipairs(self.popups.list) do popup.surface.entered[id] = nil end
 			if output.version >= 3 then self.conn:destroy(id, 0) else self.conn:forget(id) end
 			-- With layer-shell, the compositor reports this itself.
-			local screen = places.screen(self.where)
+			local screen = places.find_screen_name(self.window_role)
 			if self.tagged and screen and not self:screen_for(screen) then
 				self:leave_place(self.surface.logical_w, self.surface.logical_h)
-				self.is_waiting = true
+				self.is_waiting_for_screen = true
 			end
 			return self:update_scales()
 		end
@@ -948,7 +948,7 @@ end
 function Window:resize(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(Boolean)
-	local where, layer, tag = self.where, self.layer, self.tagged
+	local where, layer, tag = self.window_role, self.layer, self.tagged
 	if where.discriminator == "pinned" then
 		-- Sends a "resize". This is also its size when it becomes an ordinary window again.
 		self.window_size = { w = w, h = h }
@@ -966,7 +966,7 @@ function Window:resize(w, h)
 		end, nobody)
 		return false
 	end
-	if self.constrained then return false end
+	if self.is_size_determined_by_desktop then return false end
 	self.surface:resize(w, h)
 	return true
 end
@@ -1017,7 +1017,7 @@ local function activator_of(self)
 	return self.activator
 end
 
-function Window:ask_to_show()
+function Window:create_activation_token()
 	--: returns(Optional(String))
 	local activator, seat, conn = activator_of(self), self.seat, self.conn
 	if not activator then return nil end
@@ -1042,7 +1042,7 @@ function Window:request_activation(token)
 	if activator then self.conn:send(activator, 2, wire.string(token) .. u32(self.surface.id)) end -- activate
 end
 
-function Window:blur(w, h, round)
+function Window:set_background_blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
 	--: returns(Boolean)
 	local blurred = self.blurred
@@ -1113,7 +1113,7 @@ function Window:begin_move()
 	return false
 end
 
-function Window:edgeless(whether)
+function Window:set_borderless(whether)
 	--: is(whether, Boolean)
 	--: returns()
 	local own = self.own
@@ -1132,7 +1132,7 @@ function Window:set_aspect_ratio_lock(whether)
 	own.keep_shape(whether)
 end
 
-function Window:show_menu(x, y)
+function Window:show_window_menu(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns()
 	grab(self, 4, u32(floor(x / self.scale)) .. u32(floor(y / self.scale))) -- show_window_menu
@@ -1144,7 +1144,7 @@ function Window:maximize(whether)
 	if whether == nil then
 		-- Hyprland says "maximized" to every window, but has no position for one that really is.
 		if self.own and own then return own.place(function(now) self:maximize(now ~= nil) end) end
-		whether = not self.maximized
+		whether = not self.is_maximized
 	end
 	if toplevel then self.conn:send(toplevel, whether and 9 or 10) end -- set_maximized or unset_maximized
 end
@@ -1164,7 +1164,7 @@ end
 
 -- Pointer ---------------------------------------------------------------------
 
-function Window:modifiers()
+function Window:get_modifiers()
 	if self.kb then return self.kb:modifiers() end
 	return false, false, false, false
 end
@@ -1202,7 +1202,7 @@ function Window:seat_capabilities(seat, caps)
 	end
 	local touch, fingers = self.touch, self.fingers
 	if has_touch and not touch then
-		local new = touches(function(id) return self:find(id) end, function() return self:modifiers() end,
+		local new = touches(function(id) return self:find(id) end, function() return self:get_modifiers() end,
 			function(e) push(self.queue, e) end)
 		touch = conn:new_id(function(opcode, m)
 			if opcode == 0 then
@@ -1225,7 +1225,7 @@ end
 -- What the pointer is on; nil if there is nothing, or if it's a popup that was closed.
 function Window:pointed()
 	local on = self.on
-	if on and on.popup and on.popup.closed then return nil end
+	if on and on.popup and on.popup.is_popup_closed then return nil end
 	return on
 end
 
@@ -1304,7 +1304,7 @@ function Window:pointer_event(seat, opcode, m)
 		local button, on = BUTTONS[read_u32(m, 8)], self:pointed()
 		if button and on then
 			local x, y = self:pointer_position(on)
-			local shift, ctrl, alt, super = self:modifiers()
+			local shift, ctrl, alt, super = self:get_modifiers()
 			push(self.queue, { discriminator = "pointer_button", button = button, is_pressed = down, x = x, y = y, time = read_u32(m, 4),
 				shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = on.popup })
 		end
@@ -1406,7 +1406,7 @@ function Window:keyboard_event(opcode, m, fd)
 		self.mods = mods
 		if self.kb then set_modifiers(self.kb, mods) end
 		-- Compositors move windows by keys and drags that begin with one of these, and tell nobody.
-		local _, _, alt, super = self:modifiers()
+		local _, _, alt, super = self:get_modifiers()
 		self.popups.is_carried = alt or super or false
 		self.popups:may_be_misplaced()
 		local seat = self.seat
@@ -1425,7 +1425,7 @@ function Window:keyboard_focus(focused)
 	if not focused then self.popups.is_carried = false end
 	self:may_have_moved()
 	if self.im then self.im:focus(focused) end
-	push(self.queue, { discriminator = "focus", focused = focused })
+	push(self.queue, { discriminator = "focus", is_window_focused = focused })
 end
 
 -- Processes everything that has arrived, and returns whether other connections were served
@@ -1557,11 +1557,11 @@ function Window:tell_input_method()
 	end
 end
 
-function Window:set_clipboard(which, text)
+function Window:set_clipboard_text(which, text)
 	if self.seat then self.seat.selections:set(which, text, self.input_serial) end
 end
 
-function Window:get_clipboard(which, fn)
+function Window:read_clipboard_text(which, fn)
 	--: is(fn, Function({ Optional(String) }, {}))
 	--: returns()
 	if self.seat then
@@ -1571,7 +1571,7 @@ function Window:get_clipboard(which, fn)
 	end
 end
 
-function Window:offer(which, offered)
+function Window:set_data_source(which, offered)
 	--: is(which, String)
 	--: is(offered, Optional(Offered))
 	--: returns()
@@ -1584,7 +1584,7 @@ function Window:get_data_offer(which)
 	return self.seat and self.seat.selections:given(which) or nil
 end
 
-function Window:drag(offered, icon, popup)
+function Window:start_drag(offered, icon, popup)
 	--: is(offered, Offered)
 	--: is(icon, Optional(Icon))
 	--: is(popup, Optional(window_popups.Popup))
@@ -1597,8 +1597,8 @@ function Window:drag(offered, icon, popup)
 	self.icon = nil
 	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
 	if along then along:resized() end
-	local shift, ctrl, alt = self:modifiers()
-	local keys = { ctrl = ctrl, shift = shift, alt = alt } --: is(keys, window_selections.Keys)
+	local shift, ctrl, alt = self:get_modifiers()
+	local keys = { ctrl = ctrl, shift = shift, alt = alt } --: is(keys, window_selections.PressedModifiers)
 	if not seat.selections:drag(offered, serial, on and on.surface.id or self.surface.id, along and along.id, keys) then
 		if along then along:close() end
 		return false
@@ -1610,7 +1610,7 @@ end
 
 -- Running -------------------------------------------------------------------------
 
-function Window:ready() return self.configured and self.surface:ready() end
+function Window:can_draw_frame() return self.configured and self.surface:ready() end
 
 function Window:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
@@ -1631,7 +1631,7 @@ end
 
 -- The time when poll must return for the next key repeat or input method
 -- timeout, or nil.
-function Window:deadline()
+function Window:get_next_poll_deadline_ms()
 	local at = self.held and self.held.at
 	local im = self.im and self.im:deadline()
 	if self.through then at = math.min(at or self.through_at, self.through_at) end
@@ -1673,7 +1673,7 @@ function Window:poll(timeout_ms)
 	local stop = timeout_ms >= 0 and now_ms() + timeout_ms or nil
 	self:run_timers()
 	while #queue.events == 0 and #queue.callbacks == 0 and not conn.dead do
-		local at, more = self:deadline(), self.surface:has_more()
+		local at, more = self:get_next_poll_deadline_ms(), self.surface:has_more()
 		if more then at = now_ms() end
 		if stop and (not at or stop < at) then at = stop end
 		local _, served = conn:dispatch(at and max(0, ceil(at - now_ms())) or -1)
@@ -1684,7 +1684,7 @@ function Window:poll(timeout_ms)
 	end
 	self:drain()
 	if conn.dead then
-		self.dead = conn.dead
+		self.disconnect_reason = conn.dead
 		push(self.queue, { discriminator = "close" })
 	end
 	local callbacks = queue.callbacks

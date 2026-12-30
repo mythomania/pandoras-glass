@@ -28,7 +28,7 @@ local people_observer = require("people.people_observer")
 --: Library_find_game = { does = "game.Library.find_game", on = game.Library, given = String, result = Optional(results.Result(Optional(game.LibraryEntry))) }
 --: Call = OneOf(GameSession_wait_for_end, GameSession_quit, Game_launch, Game_list_running_sessions, GameMetadata_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, LaunchOption_choose, LibraryEntry_install, LibraryEntry_uninstall, LibraryEntry_list_mods, Library_list_games, Library_find_game, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_follow_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
+--: Visitor = { GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -125,11 +125,11 @@ function kinds.GameSession(watcher)
 		local kept = {} --: is(kept, List(game.GameSession))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			wait_for_end = own_wait_for_end and call_observer.wrap_async_function(own_wait_for_end, call_observer.no_value, watcher.began, function(result)
+			wait_for_end = own_wait_for_end and call_observer.wrap_async_function(own_wait_for_end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.GameSession.wait_for_end", on = on(), result = result } --: is(call, GameSession_wait_for_end)
 				return call
 			end) or nil,
-			quit = own_quit and call_observer.wrap_async_function(own_quit, call_observer.no_value, watcher.began, function(result)
+			quit = own_quit and call_observer.wrap_async_function(own_quit, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.GameSession.quit", on = on(), result = result } --: is(call, GameSession_quit)
 				return call
 			end) or nil,
@@ -173,7 +173,7 @@ function kinds.Game(watcher)
 				local call = { does = "game.Game.launch", on = on(), result = result } --: is(call, Game_launch)
 				return call
 			end),
-			list_running_sessions = own_list_running_sessions and call_observer.wrap_async_function(own_list_running_sessions, call_observer.list(kinds.GameSession(watcher)), watcher.began, function(result)
+			list_running_sessions = own_list_running_sessions and call_observer.wrap_async_function(own_list_running_sessions, call_observer.create_list_wrapper(kinds.GameSession(watcher)), watcher.began, function(result)
 				local call = { does = "game.Game.list_running_sessions", on = on(), result = result } --: is(call, Game_list_running_sessions)
 				return call
 			end) or nil,
@@ -232,7 +232,7 @@ end
 function texts.GameMetadata(value)
 	--: is(value, game.GameMetadata)
 	--: returns(String)
-	return call_observer.fields("GameMetadata", call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("description", call_observer.quoted(value.description)) .. call_observer.field("tags", call_observer.list_text(call_observer.quoted)(value.tags)) .. call_observer.field("played_seconds", call_observer.optional_text(call_observer.number_text)(value.played_seconds)) .. call_observer.field("last_played_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.last_played_unix_seconds)) .. call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)))
+	return call_observer.format_record("GameMetadata", call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("description", call_observer.quote_text(value.description)) .. call_observer.format_field("tags", call_observer.create_list_formatter(call_observer.quote_text)(value.tags)) .. call_observer.format_field("played_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.played_seconds)) .. call_observer.format_field("last_played_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.last_played_unix_seconds)) .. call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)))
 end
 function walks.GameMetadata(value, visitor)
 	--: is(value, game.GameMetadata)
@@ -279,7 +279,7 @@ end
 function texts.Mod(value)
 	--: is(value, game.Mod)
 	--: returns(String)
-	return call_observer.fields("Mod", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("description", call_observer.quoted(value.description)) .. call_observer.field("is_on", call_observer.boolean_text(value.is_on)))
+	return call_observer.format_record("Mod", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("description", call_observer.quote_text(value.description)) .. call_observer.format_field("is_on", call_observer.text_from_boolean(value.is_on)))
 end
 function walks.Mod(value, visitor)
 	--: is(value, game.Mod)
@@ -306,8 +306,8 @@ function kinds.Language(watcher)
 		local wrapped = {
 			language_tag = value.language_tag,
 			choose = own_choose and function(given, told)
-			local given_noted = call_observer.optional(call_observer.text).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_choose(call_observer.optional(call_observer.text).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_optional_wrapper(call_observer.text_wrapper).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_choose(call_observer.create_optional_wrapper(call_observer.text_wrapper).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.Language.choose", on = on(), given = given_noted, result = result } --: is(call, Language_choose)
 				return call
 			end)(told)
@@ -322,7 +322,7 @@ end
 function texts.Language(value)
 	--: is(value, game.Language)
 	--: returns(String)
-	return call_observer.fields("Language", call_observer.field("language_tag", call_observer.optional_text(call_observer.quoted)(value.language_tag)))
+	return call_observer.format_record("Language", call_observer.format_field("language_tag", call_observer.create_optional_formatter(call_observer.quote_text)(value.language_tag)))
 end
 function walks.Language(value, visitor)
 	--: is(value, game.Language)
@@ -349,7 +349,7 @@ function kinds.LaunchOption(watcher)
 		local wrapped = {
 			name = value.name,
 			is_chosen = value.is_chosen,
-			choose = call_observer.wrap_async_function(own_choose, call_observer.no_value, watcher.began, function(result)
+			choose = call_observer.wrap_async_function(own_choose, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.LaunchOption.choose", on = on(), result = result } --: is(call, LaunchOption_choose)
 				return call
 			end),
@@ -363,7 +363,7 @@ end
 function texts.LaunchOption(value)
 	--: is(value, game.LaunchOption)
 	--: returns(String)
-	return call_observer.fields("LaunchOption", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_chosen", call_observer.boolean_text(value.is_chosen)))
+	return call_observer.format_record("LaunchOption", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_chosen", call_observer.text_from_boolean(value.is_chosen)))
 end
 function walks.LaunchOption(value, visitor)
 	--: is(value, game.LaunchOption)
@@ -392,22 +392,22 @@ function kinds.LibraryEntry(watcher)
 		local wrapped = {
 			key = value.key,
 			metadata = kinds.GameMetadata(watcher).wrap(value.metadata),
-			installed_game = call_observer.optional(kinds.Game(watcher)).wrap(value.installed_game),
-			install = own_install and call_observer.wrap_async_function(own_install, call_observer.no_value, watcher.began, function(result)
+			installed_game = call_observer.create_optional_wrapper(kinds.Game(watcher)).wrap(value.installed_game),
+			install = own_install and call_observer.wrap_async_function(own_install, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.LibraryEntry.install", on = on(), result = result } --: is(call, LibraryEntry_install)
 				return call
 			end) or nil,
-			uninstall = own_uninstall and call_observer.wrap_async_function(own_uninstall, call_observer.no_value, watcher.began, function(result)
+			uninstall = own_uninstall and call_observer.wrap_async_function(own_uninstall, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "game.LibraryEntry.uninstall", on = on(), result = result } --: is(call, LibraryEntry_uninstall)
 				return call
 			end) or nil,
-			saves_folder = call_observer.optional(kind_folder_Folder(watcher)).wrap(value.saves_folder),
-			list_mods = own_list_mods and call_observer.wrap_async_function(own_list_mods, call_observer.list(kinds.Mod(watcher)), watcher.began, function(result)
+			saves_folder = call_observer.create_optional_wrapper(kind_folder_Folder(watcher)).wrap(value.saves_folder),
+			list_mods = own_list_mods and call_observer.wrap_async_function(own_list_mods, call_observer.create_list_wrapper(kinds.Mod(watcher)), watcher.began, function(result)
 				local call = { does = "game.LibraryEntry.list_mods", on = on(), result = result } --: is(call, LibraryEntry_list_mods)
 				return call
 			end) or nil,
-			language = call_observer.optional(kinds.Language(watcher)).wrap(value.language),
-			launch_options = call_observer.list(kinds.LaunchOption(watcher)).wrap(value.launch_options),
+			language = call_observer.create_optional_wrapper(kinds.Language(watcher)).wrap(value.language),
+			launch_options = call_observer.create_list_wrapper(kinds.LaunchOption(watcher)).wrap(value.launch_options),
 		} --: is(wrapped, game.LibraryEntry)
 		kept[1] = wrapped
 		LibraryEntry_originals[wrapped] = value
@@ -418,7 +418,7 @@ end
 function texts.LibraryEntry(value)
 	--: is(value, game.LibraryEntry)
 	--: returns(String)
-	return call_observer.fields("LibraryEntry", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("metadata", texts.GameMetadata(value.metadata)) .. call_observer.field("installed_game", call_observer.optional_text(texts.Game)(value.installed_game)) .. call_observer.field("saves_folder", call_observer.optional_text(folder_observer.texts.Folder)(value.saves_folder)) .. call_observer.field("language", call_observer.optional_text(texts.Language)(value.language)) .. call_observer.field("launch_options", call_observer.list_text(texts.LaunchOption)(value.launch_options)))
+	return call_observer.format_record("LibraryEntry", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("metadata", texts.GameMetadata(value.metadata)) .. call_observer.format_field("installed_game", call_observer.create_optional_formatter(texts.Game)(value.installed_game)) .. call_observer.format_field("saves_folder", call_observer.create_optional_formatter(folder_observer.texts.Folder)(value.saves_folder)) .. call_observer.format_field("language", call_observer.create_optional_formatter(texts.Language)(value.language)) .. call_observer.format_field("launch_options", call_observer.create_list_formatter(texts.LaunchOption)(value.launch_options)))
 end
 function walks.LibraryEntry(value, visitor)
 	--: is(value, game.LibraryEntry)
@@ -450,13 +450,13 @@ function kinds.Library(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_games = call_observer.wrap_async_function(own_list_games, call_observer.with_losses(call_observer.list(kinds.LibraryEntry(watcher))), watcher.began, function(result)
+			list_games = call_observer.wrap_async_function(own_list_games, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.LibraryEntry(watcher))), watcher.began, function(result)
 				local call = { does = "game.Library.list_games", on = on(), result = result } --: is(call, Library_list_games)
 				return call
 			end),
 			find_game = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_game(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.LibraryEntry(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_game(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.LibraryEntry(watcher)), watcher.began, function(result)
 				local call = { does = "game.Library.find_game", on = on(), given = given_noted, result = result } --: is(call, Library_find_game)
 				return call
 			end)(told)
@@ -471,7 +471,7 @@ end
 function texts.Library(value)
 	--: is(value, game.Library)
 	--: returns(String)
-	return call_observer.fields("Library", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Library", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Library(value, visitor)
 	--: is(value, game.Library)
@@ -684,7 +684,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.Mod))(call.result, visitor)
 	elseif call.does == "game.Library.list_games" then
 		walks.Library(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.LibraryEntry)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.LibraryEntry)))(call.result, visitor)
 	else
 		walks.Library(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.LibraryEntry))(call.result, visitor)
@@ -807,33 +807,33 @@ function M.to_text(call)
 	elseif call.does == "people.AddressBookAccount.add_address_book" then
 		return people_observer.to_text(call)
 	elseif call.does == "game.GameSession.wait_for_end" then
-		return texts.GameSession(call.on) .. ": wait_for_end()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.GameSession(call.on) .. ": wait_for_end()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.GameSession.quit" then
-		return texts.GameSession(call.on) .. ": quit()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.GameSession(call.on) .. ": quit()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.Game.launch" then
-		return texts.Game(call.on) .. ": launch()" .. call_observer.result_text(texts.GameSession)(call.result)
+		return texts.Game(call.on) .. ": launch()" .. call_observer.create_result_formatter(texts.GameSession)(call.result)
 	elseif call.does == "game.Game.list_running_sessions" then
-		return texts.Game(call.on) .. ": list_running_sessions()" .. call_observer.result_text(call_observer.list_text(texts.GameSession))(call.result)
+		return texts.Game(call.on) .. ": list_running_sessions()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.GameSession))(call.result)
 	elseif call.does == "game.GameMetadata.read_cover" then
-		return texts.GameMetadata(call.on) .. ": read_cover()" .. call_observer.result_text(people_observer.texts.Picture)(call.result)
+		return texts.GameMetadata(call.on) .. ": read_cover()" .. call_observer.create_result_formatter(people_observer.texts.Picture)(call.result)
 	elseif call.does == "game.Mod.turn_on" then
-		return texts.Mod(call.on) .. ": turn_on()" .. call_observer.result_text(texts.Mod)(call.result)
+		return texts.Mod(call.on) .. ": turn_on()" .. call_observer.create_result_formatter(texts.Mod)(call.result)
 	elseif call.does == "game.Mod.turn_off" then
-		return texts.Mod(call.on) .. ": turn_off()" .. call_observer.result_text(texts.Mod)(call.result)
+		return texts.Mod(call.on) .. ": turn_off()" .. call_observer.create_result_formatter(texts.Mod)(call.result)
 	elseif call.does == "game.Language.choose" then
-		return texts.Language(call.on) .. ": choose(" .. call_observer.optional_text(call_observer.quoted)(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Language(call.on) .. ": choose(" .. call_observer.create_optional_formatter(call_observer.quote_text)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.LaunchOption.choose" then
-		return texts.LaunchOption(call.on) .. ": choose()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.LaunchOption(call.on) .. ": choose()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.LibraryEntry.install" then
-		return texts.LibraryEntry(call.on) .. ": install()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.LibraryEntry(call.on) .. ": install()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.LibraryEntry.uninstall" then
-		return texts.LibraryEntry(call.on) .. ": uninstall()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.LibraryEntry(call.on) .. ": uninstall()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "game.LibraryEntry.list_mods" then
-		return texts.LibraryEntry(call.on) .. ": list_mods()" .. call_observer.result_text(call_observer.list_text(texts.Mod))(call.result)
+		return texts.LibraryEntry(call.on) .. ": list_mods()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Mod))(call.result)
 	elseif call.does == "game.Library.list_games" then
-		return texts.Library(call.on) .. ": list_games()" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.LibraryEntry)))(call.result)
+		return texts.Library(call.on) .. ": list_games()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.LibraryEntry)))(call.result)
 	else
-		return texts.Library(call.on) .. ": find_game(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.LibraryEntry))(call.result)
+		return texts.Library(call.on) .. ": find_game(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.LibraryEntry))(call.result)
 	end
 end
 

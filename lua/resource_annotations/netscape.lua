@@ -54,8 +54,8 @@ function M.read(text)
 			local title, after = text:match("^([^<]*)</[Aa]>()", at)
 			local address = attribute(tag, "HREF")
 			if title and after and address then
-				local properties = { property.title(plain(title)) } --: is(properties, List(property.Property))
-				for one in (attribute(tag, "TAGS") or ""):gmatch("[^,]+") do properties[#properties + 1] = property.tag(one) end
+				local properties = { property.create_title_property(plain(title)) } --: is(properties, List(property.Property))
+				for one in (attribute(tag, "TAGS") or ""):gmatch("[^,]+") do properties[#properties + 1] = property.create_tag_property(one) end
 				local added = tonumber(attribute(tag, "ADD_DATE") or "")
 				if added then properties[#properties + 1] = { discriminator = "time", name = "added_at", unix_seconds = added } end
 				local note, after_note = text:match("^%s*<[Dd][Dd]>([^<]*)()", after)

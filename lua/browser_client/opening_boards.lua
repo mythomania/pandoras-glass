@@ -51,11 +51,11 @@ return function(o)
 			return function() end
 		end
 		o.boards(function(there)
-			if steps.is_stopped() then return end
+			if steps.is_canceled() then return end
 			steps.set_current_operation(there.read({ file = file, text = text, format = format }, function(result)
 				if result.discriminator == "stopped" then return end
 				if result.discriminator ~= "done" then return told(nil, results.error_message_from_result(result)) end
-				told(kind.read(json.read(result.value)), nil)
+				told(kind.read(json.parse(result.value)), nil)
 			end))
 		end)
 		return function() steps.operation.cancel() end
@@ -124,7 +124,7 @@ return function(o)
 			end)
 			reader.readAsDataURL(file)
 		end
-		if all[1] or not selections.text_type(given.types) then return go(1) end
+		if all[1] or not selections.find_text_type(given.types) then return go(1) end
 		selections.read_text(given, function(text)
 			if text then add("", text, nil, 0, 0) end
 			told(out, nil)

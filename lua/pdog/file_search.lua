@@ -27,7 +27,7 @@ local M = {}
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
 --: Options = { tools = results.EventLoop, folder = left_out.GetFolder, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
 -- below: where the folder is in the one that the index is of: "" or "a/b/"
---: Place = { index = folder_indexed.Index, below = String }
+--: Place = { index = folder_indexed.FolderIndex, below = String }
 --: Search = Function({ String, Wanted, Map(String, String), Function({ List(Found) }, {}), Function({ Skipped, Boolean }, {}) }, { results.Operation })
 
 -- MOST: matches in all. MOST_HELD: how much text of files with matches is kept, in bytes.
@@ -49,7 +49,7 @@ function M.new(o)
 		-- Which files ----------------------------------------------------------------------------------------------
 
 		local function is_wanted(entry, name, levels)
-			--: is(entry, folders.Entry); is(name, String); is(levels, List(left_out.Level))
+			--: is(entry, folders.Entry); is(name, String); is(levels, List(left_out.IgnoreRuleLevel))
 			--: returns(Boolean)
 			local is_folder = entry.discriminator == "folder"
 			if not is_folder and entry.discriminator ~= "file" then return false end
@@ -79,7 +79,7 @@ function M.new(o)
 					local file, i = one.file, #all + 1
 					all[i] = file
 					local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, data_losses_on_change = file.data_losses_on_change, read = function(told_read) return read and read(i, told_read) or file.read(told_read) end, read_part = file.read_part } --: is(only_read, files.File)
-					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, is_same_place = one.is_same_place }
+					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, has_same_path = one.has_same_path }
 				else out[#out + 1] = one end
 			end
 			read = read_ahead.create_reader(all)
@@ -87,10 +87,10 @@ function M.new(o)
 		end
 
 		-- The same folder with only what is wanted.
-		local without = nil --: is(without, Optional(Function({ folders.Folder, String, List(left_out.Level) }, { folders.Folder })))
+		local without = nil --: is(without, Optional(Function({ folders.Folder, String, List(left_out.IgnoreRuleLevel) }, { folders.Folder })))
 		without = function(folder, from, levels)
 			local function hear(told, now)
-				--: is(told, Told); is(now, List(left_out.Level))
+				--: is(told, Told); is(now, List(left_out.IgnoreRuleLevel))
 				--: returns(Told)
 				return function(listed)
 					--: is(listed, results.Result(results.ListPage(folders.Entry)))
@@ -99,7 +99,7 @@ function M.new(o)
 					for _, one in ipairs(listed.value.items) do
 						if is_wanted(one, from .. one.name, now) then
 							if one.discriminator == "folder" and again then
-								items[#items + 1] = folders.subfolder(one.name, again(one, from .. one.name .. "/", now), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+								items[#items + 1] = folders.subfolder_from_folder(one.name, again(one, from .. one.name .. "/", now), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, has_same_path = one.has_same_path })
 							else items[#items + 1] = one end
 						end
 					end
@@ -108,7 +108,7 @@ function M.new(o)
 					local out = ahead(items)
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Operation })))
 					if more then list_more = function(told_more) return more(hear(told_more, now)) end end
-					told(results.list_page_result(out, list_more, listed.value.losses))
+					told(results.list_page_result(out, list_more, listed.value.data_losses))
 				end
 			end
 			return { find_one = folder.find_one, list = function(told)
@@ -206,7 +206,7 @@ function M.new(o)
 		-- Texts with unsaved changes come first, also those of files that aren't there any more.
 		local is_changed = {} --: is(is_changed, Set(String))
 		local function add_changed(levels, told)
-			--: is(levels, List(left_out.Level)); is(told, Function({}, {}))
+			--: is(levels, List(left_out.IgnoreRuleLevel)); is(told, Function({}, {}))
 			--: returns()
 			local paths, names, out = {}, {}, {} --: is(paths, List(String)); is(names, List(String)); is(out, List(Found))
 			for one in pairs(changed) do if one:sub(1, #root + 1) == root .. "/" then paths[#paths + 1] = one end end
@@ -243,7 +243,7 @@ function M.new(o)
 		end
 
 		local function begin(levels)
-			--: is(levels, List(left_out.Level))
+			--: is(levels, List(left_out.IgnoreRuleLevel))
 			local again = without
 			if not again then return end
 			local conditions = wanted.matching.conditions
@@ -289,7 +289,7 @@ function M.new(o)
 					skipped.unreadable = skipped.unreadable + 1
 					return ended(skipped, false)
 				end
-				skipped.unreadable = skipped.unreadable + #listed.value.losses
+				skipped.unreadable = skipped.unreadable + #listed.value.data_losses
 				local more = listed.value.list_more
 				waiting, next_part = listed.value.items, more and function() steps.set_current_operation(more(heard)) end or nil
 				take(1)
@@ -297,11 +297,11 @@ function M.new(o)
 			--: is(heard, results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 			-- Everything below a folder, by reading it. from: its path relative to `path`: "" or "a/b/".
 			local function go_through(from, own_levels)
-				--: is(from, String); is(own_levels, List(left_out.Level))
+				--: is(from, String); is(own_levels, List(left_out.IgnoreRuleLevel))
 				--: returns()
 				local own = {} --: is(own, List(String))
 				for one in from:gmatch("[^/]+") do own[#own + 1] = tostring(one) end
-				local findable = folder_finding.findable(o.tools, again(o.folder(from == "" and path or root .. "/" .. from:sub(1, -2)), from, own_levels), read_text)
+				local findable = folder_finding.create_searchable_source(o.tools, again(o.folder(from == "" and path or root .. "/" .. from:sub(1, -2)), from, own_levels), read_text)
 				local function placed(told)
 					--: is(told, results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 					--: returns(results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
@@ -315,7 +315,7 @@ function M.new(o)
 							for _, name in ipairs(one.folder_names) do names[#names + 1] = name end
 							items[i] = { entry = one.entry, folder_names = names }
 						end
-						told(results.list_page_result(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.losses))
+						told(results.list_page_result(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.data_losses))
 					end
 				end
 				steps.set_current_operation(findable.find_items(conditions, placed(heard)))
@@ -339,7 +339,7 @@ function M.new(o)
 				--: returns()
 				local index = place.index
 				local state = index.state()
-				skipped.by_index, skipped.is_checking = true, not state.is_known or not state.is_notified_immediately
+				skipped.by_index, skipped.is_checking = true, not state.is_up_to_date or not state.is_notified_immediately
 				local function hear(told)
 					--: is(told, results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 					--: returns(results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
@@ -398,7 +398,7 @@ function M.new(o)
 				end))
 			end)
 		end
-		--: is(begin, left_out.Levels)
+		--: is(begin, left_out.LevelsCallback)
 		if wanted.has_ignored then begin({}) else steps.set_current_operation(left_out.read_parent_rules(o.folder, path, begin)) end
 		return steps.operation
 	end

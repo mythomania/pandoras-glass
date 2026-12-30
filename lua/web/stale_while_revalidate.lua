@@ -6,11 +6,11 @@ local results = require("results")
 
 local M = {}
 
-function M.both(call, told)
-	--: is(call, Function({ results.ResultCallback(T) }, { results.Operation }))
-	--: is(told, Function({ results.Result(T), Boolean }, {}))
+function M.request_cached_then_current(start_request, callback)
+	--: is(start_request, Function({ results.ResultCallback(T) }, { results.Operation }))
+	--: is(callback, Function({ results.Result(T), Boolean }, {}))
 	--: returns(results.Operation)
-	return call(function(result) told(result, false) end)
+	return start_request(function(result) callback(result, false) end)
 end
 
 return M

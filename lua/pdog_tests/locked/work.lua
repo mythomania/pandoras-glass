@@ -18,9 +18,9 @@ return function(sys)
 			elseif text == "forever" then
 				while true do end
 			elseif text == "nonsense" then
-				sys.write_bytes(("x"):rep(message.SIZE))
+				sys.write_bytes(("x"):rep(message.SIZE_BYTES))
 			elseif text == "unasked" then
-				sys.write_bytes(message.write("a", {}, ""))
+				sys.write_bytes(message.serialize("a", {}, ""))
 			elseif text == "fill" then
 				local all = {}
 				while true do all[#all + 1] = ("x"):rep(2 ^ 20) .. #all end

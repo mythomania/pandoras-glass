@@ -17,9 +17,9 @@ function M.text(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
 	--: returns(String)
 	local before, address, rest = text:match("^(#:schema )file://([^\r\n]*)(.*)$")
-	local path = address and percent.decoded(address)
+	local path = address and percent.decode(address)
 	local now = path and led(path)
-	if before and rest and now and now ~= path then text = before .. percent.file(now) .. rest end
+	if before and rest and now and now ~= path then text = before .. percent.file_url_from_path(now) .. rest end
 	-- As a line of its own, the setting keeps the comment beside it. However else it's written, M.change finds it.
 	if not text:find(LUA, 1, true) then text = text:gsub("(\n[ \t]*)" .. EARLIER_LUA .. "([ \t]*=)", "%1" .. LUA .. "%2") end
 	return text

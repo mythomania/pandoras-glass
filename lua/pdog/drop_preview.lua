@@ -29,7 +29,7 @@ function M.new(o)
 	local function begin(own, told)
 		--: is(own, Now); is(told, Told)
 		--: returns()
-		local part, most = own.given.read_part, o.most_bytes()
+		local part, most = own.given.read_with_limit, o.most_bytes()
 		local kinds = own.given.types[handed.OWN] and {} or taking.picture_types(own.given.types) --: is(kinds, List(String))
 		if not part or most <= 0 then return end
 		local function pictured()
@@ -104,7 +104,7 @@ function M.new(o)
 		local own = now
 		if not own or own.given ~= given or next(own.read) == nil then return given end
 		local there = own.read
-		return { keys = given.keys, can_move = given.can_move, set_drop_effect = given.set_drop_effect, types = given.types, accept_type = given.accept_type, finish_reading = given.finish_reading, read_part = nil, read = function(mime, fn)
+		return { get_pressed_modifiers = given.get_pressed_modifiers, is_move_allowed = given.is_move_allowed, set_drop_effect = given.set_drop_effect, types = given.types, accept_type = given.accept_type, finish_reading = given.finish_reading, read_with_limit = nil, read = function(mime, fn)
 			local bytes = there[mime]
 			if bytes then return o.wake(function() fn(bytes) end, o.now_ms()) end
 			given.read(mime, fn)

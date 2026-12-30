@@ -149,8 +149,8 @@ return function(tools, service)
 		end)
 		return steps.operation
 	end, look_around = function(follower)
-		--: is(follower, results.Follower(nearby.NearbyDevice))
-		local steady, is_first, is_stopped, is_looking, wants_more, known = results.steady(follower), true, false, false, false, {}
+		--: is(follower, results.EventListener(nearby.NearbyDevice))
+		local steady, is_first, is_stopped, is_looking, wants_more, known = results.create_deduplicating_listener(follower), true, false, false, false, {}
 		--: is(known, Map(String, String))
 		local steps = results.create_operation_sequence()
 		local look = function() end
@@ -164,12 +164,12 @@ return function(tools, service)
 			find(steps, function(trouble)
 				is_looking = false
 				if is_stopped then return end
-				steady.interrupted(results.error_message_from_result(trouble))
+				steady.on_interrupted(results.error_message_from_result(trouble))
 				tools.schedule(look, tools.now_ms() + AGAIN_MS)
 			end, function(found)
 				is_looking = false
 				if is_stopped then return end
-				steady.started({ can_have_missed_events = not is_first })
+				steady.on_started({ can_have_missed_events = not is_first })
 				is_first = false
 				for _, one in ipairs(found) do
 					local own = device_of(one)

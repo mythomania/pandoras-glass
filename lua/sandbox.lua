@@ -36,17 +36,17 @@ local sandbox = {}
 function sandbox.weak_map()
 	return setmetatable({}, { __mode = "k" })
 end
-function sandbox.in_pieces(f)
-	local thread = coroutine.create(f)
+function sandbox.in_pieces(body)
+	local thread = coroutine.create(body)
 	local function pause()
 		if coroutine.running() == thread and coroutine.isyieldable() then
 			coroutine.yield()
 		end
 	end
 	return function()
-		local ran, why = coroutine.resume(thread, pause)
-		if not ran then
-			error(why, 0)
+		local is_ok, error_message = coroutine.resume(thread, pause)
+		if not is_ok then
+			error(error_message, 0)
 		end
 		return coroutine.status(thread) == "dead"
 	end
@@ -55,31 +55,31 @@ end
 -- table.sort. That of LuaJIT hands nil to `before`, or compares it, if the list has a gap or `before` changes it. This one
 -- merges sorted runs of a copy, so only items are compared. Equal items keep their order. An order that contradicts
 -- itself gives some order, and a gap is an error.
-local RUN = 8
+local RUN_LENGTH = 8
 
-local function sort_runs(items, count, before)
-	for first = 1, count, RUN do
-		for index = first + 1, math.min(first + RUN - 1, count) do
-			local item, place = items[index], index
-			while place > first and before(item, items[place - 1]) do
-				items[place] = items[place - 1]
-				place = place - 1
+local function sort_runs(items, count, is_before)
+	for first = 1, count, RUN_LENGTH do
+		for index = first + 1, math.min(first + RUN_LENGTH - 1, count) do
+			local item, insertion_index = items[index], index
+			while insertion_index > first and is_before(item, items[insertion_index - 1]) do
+				items[insertion_index] = items[insertion_index - 1]
+				insertion_index = insertion_index - 1
 			end
-			items[place] = item
+			items[insertion_index] = item
 		end
 	end
 end
 
 -- Merges the sorted from[first .. middle - 1] and from[middle .. last] into `to`.
-local function merge(from, to, first, middle, last, before)
-	local left, right = first, middle
+local function merge(source, destination, first, middle, last, is_before)
+	local left_index, right_index = first, middle
 	for index = first, last do
-		if left < middle and (right > last or not before(from[right], from[left])) then
-			to[index] = from[left]
-			left = left + 1
+		if left_index < middle and (right_index > last or not is_before(source[right_index], source[left_index])) then
+			destination[index] = source[left_index]
+			left_index = left_index + 1
 		else
-			to[index] = from[right]
-			right = right + 1
+			destination[index] = source[right_index]
+			right_index = right_index + 1
 		end
 	end
 end
@@ -110,21 +110,21 @@ local function copy_items(list)
 	return items, math.floor(count)
 end
 
-local function sort(list, before)
+local function sort(list, is_before)
 	if type(list) ~= "table" then
 		error("bad argument #1 to 'sort' (table expected, got " .. (list == nil and "no value" or type(list)) .. ")", 2)
-	elseif before ~= nil and type(before) ~= "function" then
-		error("bad argument #2 to 'sort' (function expected, got " .. type(before) .. ")", 2)
+	elseif is_before ~= nil and type(is_before) ~= "function" then
+		error("bad argument #2 to 'sort' (function expected, got " .. type(is_before) .. ")", 2)
 	end
-	before = before or is_less
+	is_before = is_before or is_less
 	local items, count = copy_items(list)
-	sort_runs(items, count, before)
-	local other, width = {}, RUN
-	while width < count do
-		for first = 1, count, 2 * width do
-			merge(items, other, first, math.min(first + width, count + 1), math.min(first + 2 * width - 1, count), before)
+	sort_runs(items, count, is_before)
+	local merged_items, run_length = {}, RUN_LENGTH
+	while run_length < count do
+		for first = 1, count, 2 * run_length do
+			merge(items, merged_items, first, math.min(first + run_length, count + 1), math.min(first + 2 * run_length - 1, count), is_before)
 		end
-		items, other, width = other, items, 2 * width
+		items, merged_items, run_length = merged_items, items, 2 * run_length
 	end
 	for index = 1, count do
 		list[index] = items[index]
@@ -136,9 +136,9 @@ function sandbox.names()
 	for name in GLOBALS:gmatch("%S+") do
 		globals[name] = true
 	end
-	for library, list in pairs(LIBRARIES) do
+	for library, name_list in pairs(LIBRARIES) do
 		globals[library] = {}
-		for name in list:gmatch("%S+") do
+		for name in name_list:gmatch("%S+") do
 			globals[library][name] = true
 		end
 	end
@@ -149,28 +149,28 @@ end
 string.dump = nil
 debug.getmetatable("").__metatable = false
 
-local provided = sandbox.names().globals
-for name, fields in pairs(provided) do
+local provided_globals = sandbox.names().globals
+for name, fields in pairs(provided_globals) do
 	if fields == true then
-		provided[name] = _G[name] or sandbox[name]
+		provided_globals[name] = _G[name] or sandbox[name]
 	else
 		for field in pairs(fields) do
 			fields[field] = _G[name][field]
 		end
 	end
 end
-provided.require = nil
-provided.table.sort = sort
+provided_globals.require = nil
+provided_globals.table.sort = sort
 
-local function new_globals()
+local function create_globals()
 	local globals = {}
-	for name, value in pairs(provided) do
+	for name, value in pairs(provided_globals) do
 		if type(value) == "table" then
-			local own = {}
-			for field, item in pairs(value) do
-				own[field] = item
+			local library_copy = {}
+			for field, member in pairs(value) do
+				library_copy[field] = member
 			end
-			value = own
+			value = library_copy
 		end
 		globals[name] = value
 	end
@@ -186,16 +186,16 @@ local function read_file(path)
 	return source
 end
 
-function sandbox.modules(directory, library, read)
-	read = read or read_file
-	local modules, results = {}, {}
+function sandbox.modules(directory, fallback_modules, read_source)
+	read_source = read_source or read_file
+	local modules, results_by_name = {}, {}
 
 	local function compile(source, path)
-		local globals = new_globals()
-		local own_bit = globals.bit
+		local globals = create_globals()
+		local bit_library = globals.bit
 		function globals.require(name)
 			if name == "bit" then
-				return own_bit
+				return bit_library
 			end
 			return modules.require(name)
 		end
@@ -203,32 +203,32 @@ function sandbox.modules(directory, library, read)
 	end
 
 	function modules.load(path)
-		return compile(read(path) or error("cannot read " .. path, 2), path)
+		return compile(read_source(path) or error("cannot read " .. path, 2), path)
 	end
 
 	-- Returns whether there is such a module, and what it returned.
 	function modules.find(name)
-		if library then
-			local found, result = library.find(name)
-			if found then
+		if fallback_modules then
+			local is_found, result = fallback_modules.find(name)
+			if is_found then
 				return true, result
 			end
 		end
-		local result = results[name]
+		local result = results_by_name[name]
 		if result == LOADING then
 			error("module '" .. name .. "' requires itself, or failed to load before", 0)
 		elseif result == nil then
 			local path = directory .. name:gsub("%.", "/") .. ".lua"
-			local source = read(path)
+			local source = read_source(path)
 			if not source then
 				return false
 			end
-			results[name] = LOADING
+			results_by_name[name] = LOADING
 			result = compile(source, path)()
 			if result == nil then
 				result = true
 			end
-			results[name] = result
+			results_by_name[name] = result
 		end
 		return true, result
 	end
@@ -236,8 +236,8 @@ function sandbox.modules(directory, library, read)
 	function modules.require(name)
 		-- Any other spelling would lead out of the directory, or load a file a second time.
 		if type(name) == "string" and ("." .. name):gsub("%.[^%z./]+", "") == "" then
-			local found, result = modules.find(name)
-			if found then
+			local is_found, result = modules.find(name)
+			if is_found then
 				return result
 			end
 		end

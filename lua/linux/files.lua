@@ -14,7 +14,7 @@ local CHUNK = 65536
 --: local View = memories.View
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
---: local Entry = path.Entry
+--: local Entry = path.DirectoryEntry
 --: local Attribute = on_disk.Attribute
 --: local Status = on_disk.Status
 --: local Held = on_disk.ItemHandle
@@ -743,7 +743,7 @@ return function(c, memory)
 		--: is(text, String)
 		--: returns(Optional(String))
 		if text == "" then return nil end
-		if path.is_abs(text) then return path.normalize(text) end
+		if path.is_absolute(text) then return path.normalize(text) end
 		local from = M.cwd()
 		return from and path.normalize(path.join(from, text)) or nil
 	end

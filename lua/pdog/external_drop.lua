@@ -17,16 +17,16 @@ local M = {}
 function M.read(text, later)
 	--: is(text, String); is(later, Function({ Function({}, {}) }, {}))
 	--: returns(Optional(Dropped), Optional(String))
-	local read, why = json.read(text)
+	local read, why = json.parse(text)
 	if read == nil then return nil, why or "it isn't JSON" end
 	local worked, fields = pcall(function()
-		local own = values.fields(read)
-		return { data = values.fields(own.data), screen = own.screen, x = own.x, y = own.y }
+		local own = values.expect_fields(read)
+		return { data = values.expect_fields(own.data), screen = own.screen, x = own.x, y = own.y }
 	end)
 	if not worked then return nil, "it has no object “data” with what was dropped by type" end
 	local types, known = {}, {} --: is(types, List(String)); is(known, Map(String, String))
 	for mime, one in pairs(fields.data) do
-		local bytes = type(one) == "string" and hash.from_base64(one)
+		local bytes = type(one) == "string" and hash.bytes_from_base64(one)
 		if not bytes then return nil, "“" .. mime .. "” isn't base64" end
 		-- Browsers offer types for which they then have nothing.
 		if bytes ~= "" then types[#types + 1], known[mime] = mime, bytes end
@@ -34,7 +34,7 @@ function M.read(text, later)
 	table.sort(types)
 	local spot, screen, x, y = nil, fields.screen, fields.x, fields.y --: is(spot, Optional(presentations.Spot))
 	if type(screen) == "string" and type(x) == "number" and type(y) == "number" then spot = { screen = screen, x = x, y = y } end
-	return { given = selections.from_here({ types = types, write = function(mime, give) give(known[mime]) end }, later), spot = spot }
+	return { given = selections.create_local_offer({ types = types, write = function(mime, give) give(known[mime]) end }, later), spot = spot }
 end
 
 return M

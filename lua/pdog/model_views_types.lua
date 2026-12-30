@@ -11,28 +11,28 @@ local own = {
 			{ name = "orthographic_half_height", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.Lack"] = { discriminator = "record",
 		fields = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "is_minor", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.ToPreview"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 			{ name = "max_size_px", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.Limits"] = { discriminator = "record",
 		fields = {
 			{ name = "geometry_bytes", data_type = { discriminator = "number" } },
 			{ name = "texture_bytes", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.BufferAccessor"] = { discriminator = "record",
 		fields = {
 			{ name = "byte_offset", data_type = { discriminator = "number" } },
@@ -42,7 +42,7 @@ local own = {
 			{ name = "is_normalized", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.MeshPrimitive"] = { discriminator = "record",
 		fields = {
 			{ name = "mode", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -68,7 +68,7 @@ local own = {
 			{ name = "between_levels", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.Draw"] = { discriminator = "record",
 		fields = {
 			{ name = "primitive_index", data_type = { discriminator = "number" } },
@@ -76,7 +76,7 @@ local own = {
 			{ name = "is_mirrored", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.Described"] = { discriminator = "record",
 		fields = {
 			{ name = "bounds_min", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
@@ -93,7 +93,7 @@ local own = {
 			{ name = "front", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.Piece"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
@@ -101,7 +101,7 @@ local own = {
 			{ name = "start_byte", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.ToTexture"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
@@ -109,18 +109,18 @@ local own = {
 			{ name = "size", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.model_views.ModelViews"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "limits", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "pdog.model_views.Limits" }, is_optional = false },
-			{ name = "render_thumbnail", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.ToPreview" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
-			{ name = "describe", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "pdog.model_views.Described" }, is_optional = false },
-			{ name = "geometry", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.Piece" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
-			{ name = "small_textures", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
-			{ name = "texture", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.ToTexture" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "limits", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "pdog.model_views.Limits" }, is_optional = false },
+			{ name = "render_thumbnail", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.ToPreview" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "describe", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "pdog.model_views.Described" }, is_optional = false },
+			{ name = "geometry", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.Piece" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "small_textures", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "texture", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.model_views.ToTexture" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+} --: is(own, described.TypeDescriptions)
 
 return described.merge(own, { file_types })

@@ -229,7 +229,7 @@ function M.new(around, above, told)
 		with_root(function()
 			local to = "" --: is(to, String)
 			for _ = 1, up do to = to .. "../" end
-			for i, one in ipairs(names) do to = to .. (i > 1 and "/" or "") .. percent.key(one):gsub("%?", "%%3F") end
+			for i, one in ipairs(names) do to = to .. (i > 1 and "/" or "") .. percent.encode_key(one):gsub("%?", "%%3F") end
 			-- Otherwise a name with a colon would be read as a scheme.
 			follow(links.is_followed(to) and to or "./" .. to)
 		end)

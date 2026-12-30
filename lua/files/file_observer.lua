@@ -6,12 +6,12 @@ local property = require("search.property")
 local property_observer = require("search.property_observer")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
---: Writing_write = { does = "file.Writing.write", on = file.Writing, given = call_observer.Content, result = Optional(results.Result(results.NoValue)) }
+--: Writing_write = { does = "file.Writing.write", on = file.Writing, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
 --: Writing_finish = { does = "file.Writing.finish", on = file.Writing, result = Optional(results.Result(file.File)) }
 --: Writing_cancel = { does = "file.Writing.cancel", on = file.Writing, result = Optional(results.Result(results.NoValue)) }
---: File_read = { does = "file.File.read", on = file.File, result = Optional(results.Result(call_observer.Content)) }
---: File_read_part = { does = "file.File.read_part", on = file.File, given = file.Range, result = Optional(results.Result(call_observer.Content)) }
---: File_replace = { does = "file.File.replace", on = file.File, given = call_observer.Content, result = Optional(results.Result(file.File)) }
+--: File_read = { does = "file.File.read", on = file.File, result = Optional(results.Result(call_observer.ObservedContent)) }
+--: File_read_part = { does = "file.File.read_part", on = file.File, given = file.Range, result = Optional(results.Result(call_observer.ObservedContent)) }
+--: File_replace = { does = "file.File.replace", on = file.File, given = call_observer.ObservedContent, result = Optional(results.Result(file.File)) }
 --: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
 --: File_set_is_program = { does = "file.File.set_is_program", on = file.File, given = Boolean, result = Optional(results.Result(file.File)) }
 --: File_set_changed_at = { does = "file.File.set_changed_at", on = file.File, given = Number, result = Optional(results.Result(file.File)) }
@@ -61,7 +61,7 @@ end
 function texts.ExpectedContentSize(value)
 	--: is(value, file.ExpectedContentSize)
 	--: returns(String)
-	return call_observer.fields("ExpectedContentSize", call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)))
+	return call_observer.format_record("ExpectedContentSize", call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)))
 end
 
 function kinds.Range(_)
@@ -72,7 +72,7 @@ end
 function texts.Range(value)
 	--: is(value, file.Range)
 	--: returns(String)
-	return call_observer.fields("Range", call_observer.field("from_byte", call_observer.number_text(value.from_byte)) .. call_observer.field("count_bytes", call_observer.number_text(value.count_bytes)))
+	return call_observer.format_record("Range", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("count_bytes", call_observer.text_from_number(value.count_bytes)))
 end
 
 function kinds.Writing(watcher)
@@ -93,8 +93,8 @@ function kinds.Writing(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			write = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Writing.write")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_write(call_observer.content(keeps(watcher, "Writing.write")).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Writing.write")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_write(call_observer.create_content_wrapper(keeps(watcher, "Writing.write")).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.Writing.write", on = on(), given = given_noted, result = result } --: is(call, Writing_write)
 				return call
 			end)(told)
@@ -103,7 +103,7 @@ function kinds.Writing(watcher)
 				local call = { does = "file.Writing.finish", on = on(), result = result } --: is(call, Writing_finish)
 				return call
 			end),
-			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value, watcher.began, function(result)
+			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.Writing.cancel", on = on(), result = result } --: is(call, Writing_cancel)
 				return call
 			end),
@@ -152,27 +152,27 @@ function kinds.File(watcher)
 		local kept = {} --: is(kept, List(file.File))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is_same_as = call_observer.compared(value.is_same_as, kinds.File(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.File(watcher)),
 			size_bytes = value.size_bytes,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			version = value.version,
 			is_program = value.is_program,
 			unpacks_before_bytes = value.unpacks_before_bytes,
 			data_losses_on_change = value.data_losses_on_change,
-			read = call_observer.wrap_async_function(own_read, call_observer.content(keeps(watcher, "File.read")), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_content_wrapper(keeps(watcher, "File.read")), watcher.began, function(result)
 				local call = { does = "file.File.read", on = on(), result = result } --: is(call, File_read)
 				return call
 			end),
 			read_part = function(given, told)
 			local given_noted = kinds.Range(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read_part(kinds.Range(watcher).unwrap(given), own_told) end, call_observer.content(keeps(watcher, "File.read_part")), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_read_part(kinds.Range(watcher).unwrap(given), own_told) end, call_observer.create_content_wrapper(keeps(watcher, "File.read_part")), watcher.began, function(result)
 				local call = { does = "file.File.read_part", on = on(), given = given_noted, result = result } --: is(call, File_read_part)
 				return call
 			end)(told)
 		end,
 			replace = own_replace and function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "File.replace")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_replace(call_observer.content(keeps(watcher, "File.replace")).unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "File.replace")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_replace(call_observer.create_content_wrapper(keeps(watcher, "File.replace")).unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.replace", on = on(), given = given_noted, result = result } --: is(call, File_replace)
 				return call
 			end)(told)
@@ -186,44 +186,44 @@ function kinds.File(watcher)
 		end or nil,
 			is_size_needed_first = value.is_size_needed_first,
 			set_is_program = own_set_is_program and function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_set_is_program(call_observer.boolean.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_set_is_program(call_observer.boolean_wrapper.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.set_is_program", on = on(), given = given_noted, result = result } --: is(call, File_set_is_program)
 				return call
 			end)(told)
 		end or nil,
 			set_changed_at = own_set_changed_at and function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_set_changed_at(call_observer.number.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_set_changed_at(call_observer.number_wrapper.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.set_changed_at", on = on(), given = given_noted, result = result } --: is(call, File_set_changed_at)
 				return call
 			end)(told)
 		end or nil,
-			delete_everywhere = own_delete_everywhere and call_observer.wrap_async_function(own_delete_everywhere, call_observer.no_value, watcher.began, function(result)
+			delete_everywhere = own_delete_everywhere and call_observer.wrap_async_function(own_delete_everywhere, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.File.delete_everywhere", on = on(), result = result } --: is(call, File_delete_everywhere)
 				return call
 			end) or nil,
-			list_properties = own_list_properties and call_observer.wrap_async_function(own_list_properties, call_observer.list(kind_property_Property(watcher)), watcher.began, function(result)
+			list_properties = own_list_properties and call_observer.wrap_async_function(own_list_properties, call_observer.create_list_wrapper(kind_property_Property(watcher)), watcher.began, function(result)
 				local call = { does = "file.File.list_properties", on = on(), result = result } --: is(call, File_list_properties)
 				return call
 			end) or nil,
 			set_property = own_set_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_set_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_set_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.File.set_property", on = on(), given = given_noted, result = result } --: is(call, File_set_property)
 				return call
 			end)(told)
 		end or nil,
 			add_another_property = own_add_another_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_another_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_add_another_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.File.add_another_property", on = on(), given = given_noted, result = result } --: is(call, File_add_another_property)
 				return call
 			end)(told)
 		end or nil,
 			remove_property = own_remove_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_remove_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_remove_property(kind_property_Property(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "file.File.remove_property", on = on(), given = given_noted, result = result } --: is(call, File_remove_property)
 				return call
 			end)(told)
@@ -238,7 +238,7 @@ end
 function texts.File(value)
 	--: is(value, file.File)
 	--: returns(String)
-	return call_observer.fields("File", call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)) .. call_observer.field("changed_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.changed_at_unix_seconds)) .. call_observer.field("version", call_observer.optional_text(call_observer.quoted)(value.version)) .. call_observer.field("is_program", call_observer.optional_text(call_observer.boolean_text)(value.is_program)) .. call_observer.field("unpacks_before_bytes", call_observer.optional_text(call_observer.number_text)(value.unpacks_before_bytes)) .. call_observer.field("data_losses_on_change", call_observer.list_text(call_observer.loss_text)(value.data_losses_on_change)) .. call_observer.field("is_size_needed_first", call_observer.optional_text(call_observer.boolean_text)(value.is_size_needed_first)))
+	return call_observer.format_record("File", call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)) .. call_observer.format_field("changed_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.changed_at_unix_seconds)) .. call_observer.format_field("version", call_observer.create_optional_formatter(call_observer.quote_text)(value.version)) .. call_observer.format_field("is_program", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_program)) .. call_observer.format_field("unpacks_before_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.unpacks_before_bytes)) .. call_observer.format_field("data_losses_on_change", call_observer.create_list_formatter(call_observer.text_from_data_loss)(value.data_losses_on_change)) .. call_observer.format_field("is_size_needed_first", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_size_needed_first)))
 end
 function walks.File(value, visitor)
 	--: is(value, file.File)
@@ -310,33 +310,33 @@ function M.to_text(call)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "file.Writing.write" then
-		return texts.Writing(call.on) .. ": write(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Writing(call.on) .. ": write(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "file.Writing.finish" then
-		return texts.Writing(call.on) .. ": finish()" .. call_observer.result_text(texts.File)(call.result)
+		return texts.Writing(call.on) .. ": finish()" .. call_observer.create_result_formatter(texts.File)(call.result)
 	elseif call.does == "file.Writing.cancel" then
-		return texts.Writing(call.on) .. ": cancel()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Writing(call.on) .. ": cancel()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "file.File.read" then
-		return texts.File(call.on) .. ": read()" .. call_observer.result_text(call_observer.content_text)(call.result)
+		return texts.File(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "file.File.read_part" then
-		return texts.File(call.on) .. ": read_part(" .. texts.Range(call.given) .. ")" .. call_observer.result_text(call_observer.content_text)(call.result)
+		return texts.File(call.on) .. ": read_part(" .. texts.Range(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "file.File.replace" then
-		return texts.File(call.on) .. ": replace(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.File)(call.result)
+		return texts.File(call.on) .. ": replace(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.File)(call.result)
 	elseif call.does == "file.File.replace_in_pieces" then
-		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.ExpectedContentSize(call.given) .. ")" .. call_observer.result_text(texts.Writing)(call.result)
+		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(texts.Writing)(call.result)
 	elseif call.does == "file.File.set_is_program" then
-		return texts.File(call.on) .. ": set_is_program(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(texts.File)(call.result)
+		return texts.File(call.on) .. ": set_is_program(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(texts.File)(call.result)
 	elseif call.does == "file.File.set_changed_at" then
-		return texts.File(call.on) .. ": set_changed_at(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(texts.File)(call.result)
+		return texts.File(call.on) .. ": set_changed_at(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(texts.File)(call.result)
 	elseif call.does == "file.File.delete_everywhere" then
-		return texts.File(call.on) .. ": delete_everywhere()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.File(call.on) .. ": delete_everywhere()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "file.File.list_properties" then
-		return texts.File(call.on) .. ": list_properties()" .. call_observer.result_text(call_observer.list_text(property_observer.texts.Property))(call.result)
+		return texts.File(call.on) .. ": list_properties()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(property_observer.texts.Property))(call.result)
 	elseif call.does == "file.File.set_property" then
-		return texts.File(call.on) .. ": set_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.File(call.on) .. ": set_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "file.File.add_another_property" then
-		return texts.File(call.on) .. ": add_another_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.File(call.on) .. ": add_another_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.File(call.on) .. ": remove_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.File(call.on) .. ": remove_property(" .. property_observer.texts.Property(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	end
 end
 

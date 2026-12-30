@@ -23,7 +23,7 @@ local writer_made = require("dbus.made.ca_desrt_dconf_Writer")
 local gsettings, dconf = gsettings_made.itself, dconf_made.itself
 
 --: Database = { name = String, environment = List(String), is_own = Boolean }
---: Options = { tools = results.EventLoop, gsettings = commands.Program, dconf = commands.Program, place = places.Place, environment = List(String), schema = String, databases = List(Database), writer = Optional(services.Service) }
+--: Options = { tools = results.EventLoop, gsettings = commands.Program, dconf = commands.Program, place = places.PathCapability, environment = List(String), schema = String, databases = List(Database), writer = Optional(services.Service) }
 
 -- What dconf-service calls the database of a person ("user-db:user" in dconf(7)).
 local WRITER = "/ca/desrt/dconf/Writer/user"
@@ -174,17 +174,17 @@ return function(options)
 		end
 		local writer = options.writer
 		local function follow(follower)
-			--: is(follower, results.Follower(settings.State))
+			--: is(follower, results.EventListener(settings.State))
 			--: returns(results.Operation)
-			local steady, is_first, is_stopped = results.steady(follower), true, false
+			local steady, is_first, is_stopped = results.create_deduplicating_listener(follower), true, false
 			local looking, stop = { cancel = function() end }, function() end
 			--: is(looking, results.Operation)
 			local function look_again()
 				looking = find_state(function(result)
 					--: is(result, results.Result(settings.State))
 					if is_stopped then return end
-					if result.discriminator ~= "done" then return steady.interrupted(results.error_message_from_result(result)) end
-					steady.started({ can_have_missed_events = not is_first })
+					if result.discriminator ~= "done" then return steady.on_interrupted(results.error_message_from_result(result)) end
+					steady.on_started({ can_have_missed_events = not is_first })
 					is_first = false
 					steady.on_event(result.value)
 				end)
@@ -193,7 +193,7 @@ return function(options)
 				-- The bus takes what is said to it in order, so all that is changed after this was heard, and gsettings begins later.
 				stop = writer_made.hear.Notify(writer.object(WRITER), function(signal, problem)
 					if is_stopped then return end
-					if not signal then return steady.interrupted(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
+					if not signal then return steady.on_interrupted(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 					local is_ours = false
 					for _, change_ in ipairs(signal.changes) do
 						local path = signal.prefix .. change_

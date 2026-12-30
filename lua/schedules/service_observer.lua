@@ -29,7 +29,7 @@ end
 function texts.Phase(value)
 	--: is(value, service.Phase)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Counted(_)
@@ -40,7 +40,7 @@ end
 function texts.Counted(value)
 	--: is(value, service.Counted)
 	--: returns(String)
-	return call_observer.fields("Counted", call_observer.field("count", call_observer.number_text(value.count)))
+	return call_observer.format_record("Counted", call_observer.format_field("count", call_observer.text_from_number(value.count)))
 end
 
 function kinds.Uncounted(_)
@@ -74,7 +74,7 @@ end
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
 	--: returns(String)
-	return call_observer.fields("ServiceState", call_observer.field("is_now", texts.Phase(value.is_now)) .. call_observer.field("why", call_observer.optional_text(call_observer.quoted)(value.why)) .. call_observer.field("since_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.since_unix_seconds)) .. call_observer.field("failures", texts.Failures(value.failures)))
+	return call_observer.format_record("ServiceState", call_observer.format_field("is_now", texts.Phase(value.is_now)) .. call_observer.format_field("why", call_observer.create_optional_formatter(call_observer.quote_text)(value.why)) .. call_observer.format_field("since_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.since_unix_seconds)) .. call_observer.format_field("failures", texts.Failures(value.failures)))
 end
 
 function kinds.AtStart(watcher)
@@ -93,13 +93,13 @@ function kinds.AtStart(watcher)
 		local kept = {} --: is(kept, List(service.AtStart))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_whether = call_observer.wrap_async_function(own_find_whether, call_observer.boolean, watcher.began, function(result)
+			find_whether = call_observer.wrap_async_function(own_find_whether, call_observer.boolean_wrapper, watcher.began, function(result)
 				local call = { does = "service.AtStart.find_whether", on = on(), result = result } --: is(call, AtStart_find_whether)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "service.AtStart.change", on = on(), given = given_noted, result = result } --: is(call, AtStart_change)
 				return call
 			end)(told)
@@ -149,19 +149,19 @@ function kinds.Service(watcher)
 				local call = { does = "service.Service.find_state", on = on(), result = result } --: is(call, Service_find_state)
 				return call
 			end),
-			start = call_observer.wrap_async_function(own_start, call_observer.no_value, watcher.began, function(result)
+			start = call_observer.wrap_async_function(own_start, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "service.Service.start", on = on(), result = result } --: is(call, Service_start)
 				return call
 			end),
-			stop = call_observer.wrap_async_function(own_stop, call_observer.no_value, watcher.began, function(result)
+			stop = call_observer.wrap_async_function(own_stop, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "service.Service.stop", on = on(), result = result } --: is(call, Service_stop)
 				return call
 			end),
-			restart = call_observer.wrap_async_function(own_restart, call_observer.no_value, watcher.began, function(result)
+			restart = call_observer.wrap_async_function(own_restart, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "service.Service.restart", on = on(), result = result } --: is(call, Service_restart)
 				return call
 			end),
-			at_start = call_observer.optional(kinds.AtStart(watcher)).wrap(value.at_start),
+			at_start = call_observer.create_optional_wrapper(kinds.AtStart(watcher)).wrap(value.at_start),
 			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
 				local call = { does = "service.Service.follow", on = on(), heard = heard } --: is(call, Service_follow)
 				return call
@@ -176,7 +176,7 @@ end
 function texts.Service(value)
 	--: is(value, service.Service)
 	--: returns(String)
-	return call_observer.fields("Service", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("about", call_observer.optional_text(call_observer.quoted)(value.about)) .. call_observer.field("at_start", call_observer.optional_text(texts.AtStart)(value.at_start)))
+	return call_observer.format_record("Service", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("about", call_observer.create_optional_formatter(call_observer.quote_text)(value.about)) .. call_observer.format_field("at_start", call_observer.create_optional_formatter(texts.AtStart)(value.at_start)))
 end
 function walks.Service(value, visitor)
 	--: is(value, service.Service)
@@ -202,7 +202,7 @@ function kinds.Services(watcher)
 		local kept = {} --: is(kept, List(service.Services))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Service(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Service(watcher)), watcher.began, function(result)
 				local call = { does = "service.Services.list", on = on(), result = result } --: is(call, Services_list)
 				return call
 			end),
@@ -275,21 +275,21 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "service.AtStart.find_whether" then
-		return texts.AtStart(call.on) .. ": find_whether()" .. call_observer.result_text(call_observer.boolean_text)(call.result)
+		return texts.AtStart(call.on) .. ": find_whether()" .. call_observer.create_result_formatter(call_observer.text_from_boolean)(call.result)
 	elseif call.does == "service.AtStart.change" then
-		return texts.AtStart(call.on) .. ": change(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.AtStart(call.on) .. ": change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "service.Service.find_state" then
-		return texts.Service(call.on) .. ": find_state()" .. call_observer.result_text(texts.ServiceState)(call.result)
+		return texts.Service(call.on) .. ": find_state()" .. call_observer.create_result_formatter(texts.ServiceState)(call.result)
 	elseif call.does == "service.Service.start" then
-		return texts.Service(call.on) .. ": start()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Service(call.on) .. ": start()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "service.Service.stop" then
-		return texts.Service(call.on) .. ": stop()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Service(call.on) .. ": stop()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "service.Service.restart" then
-		return texts.Service(call.on) .. ": restart()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Service(call.on) .. ": restart()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "service.Service.follow" then
-		return texts.Service(call.on) .. ": follow()" .. call_observer.heard_text(texts.ServiceState)(call.heard)
+		return texts.Service(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.ServiceState)(call.heard)
 	else
-		return texts.Services(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Service))(call.result)
+		return texts.Services(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Service))(call.result)
 	end
 end
 

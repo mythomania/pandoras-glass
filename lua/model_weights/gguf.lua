@@ -280,7 +280,7 @@ local function parse(s, size, is_brief, want)
 		--: returns(Value)
 		if kind == "string" then
 			local own = read_text()
-			local new = { type = kind, json = json.text(bytes.text(own)), text = own } --: is(new, Value)
+			local new = { type = kind, json = json.serialize_text(bytes.text(own)), text = own } --: is(new, Value)
 			return new
 		end
 		if kind ~= "array" then
@@ -310,7 +310,7 @@ local function parse(s, size, is_brief, want)
 		for i = 1, length do
 			if item == "string" then
 				local own = read_text()
-				texts[i], parts[i] = own, json.text(bytes.text(own))
+				texts[i], parts[i] = own, json.serialize_text(bytes.text(own))
 			elseif item == "array" then
 				parts[i] = read_value(item, depth + 1).json
 			else

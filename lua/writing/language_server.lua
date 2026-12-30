@@ -130,7 +130,7 @@ function M.serve(tools, helper, folder, options)
 			if text == nil then
 				return steps.set_current_operation(options.read_unopened(one.name, function(result)
 					texts[one.name] = result.discriminator == "done" and lined(result.value) or { whole_text = "", line_starts = {}, is_unreadable = true }
-					if steps.is_stopped() then return next_(out) end
+					if steps.is_canceled() then return next_(out) end
 					go(i)
 				end))
 			end
@@ -174,7 +174,7 @@ function M.serve(tools, helper, folder, options)
 		steps.set_current_operation(text.list_problems(function(result)
 			if not is_current() then return end
 			if result.discriminator == "not now" then
-				tools.schedule(function() if is_current() then look(own) end end, tools.now_ms() + (result.again_in_ms or AGAIN_MS))
+				tools.schedule(function() if is_current() then look(own) end end, tools.now_ms() + (result.retry_after_ms or AGAIN_MS))
 				return
 			end
 			if result.discriminator ~= "done" then return end

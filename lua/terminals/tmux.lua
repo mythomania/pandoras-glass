@@ -26,7 +26,7 @@ local M = {}
 -- count: how many commands are in the line, each of which has a block of its own
 --: Asked = { count = Number, blocks = List(List(String)), answered = Answered }
 --: Pane = { id = String, window = String, held = held.Held, columns = Number, rows = Number, process = Number, is_alone = Boolean, is_dead = Boolean, is_loaded = Boolean, name = String }
---: Listener = { follower = results.Follower(List(Terminal)), has_begun = Boolean }
+--: Listener = { follower = results.EventListener(List(Terminal)), has_begun = Boolean }
 
 local FIRST_MS, LONGEST_MS = 100, 5000
 -- What keeps a session there until its first program runs. Its window isn't shown.
@@ -283,7 +283,7 @@ function M.new(options)
 			waiting = {}
 			for _, one in ipairs(listening) do
 				if not one.has_begun or not is_same then
-					one.follower.started({ can_have_missed_events = one.has_begun })
+					one.follower.on_started({ can_have_missed_events = one.has_begun })
 					one.has_begun = true
 					one.follower.on_event(now)
 				end
@@ -305,14 +305,14 @@ function M.new(options)
 		for _, one in ipairs(all) do one.answered(nil, "the way to tmux broke") end
 		if why then
 			for _, pane in pairs(panes) do pane.held.interrupted(why) end
-			for _, one in ipairs(listening) do one.follower.interrupted(why) end
+			for _, one in ipairs(listening) do one.follower.on_interrupted(why) end
 		else
 			for _, pane in pairs(panes) do if not pane.is_dead then pane.held.ended({ discriminator = "unclear", error_message = "the session of tmux has ended" }) end end
 			panes = {}
 			local is_same = tell_list()
 			for _, one in ipairs(listening) do
 				if not one.has_begun or not is_same then
-					one.follower.started({ can_have_missed_events = one.has_begun })
+					one.follower.on_started({ can_have_missed_events = one.has_begun })
 					one.has_begun = true
 					one.follower.on_event({})
 				end
@@ -456,7 +456,7 @@ function M.new(options)
 			end
 			tools.schedule(function()
 				if is_absent then return tell(results.success({})) end
-				when_ready(function(why) tell(why and { discriminator = "not now", error_message = why, again_in_ms = nil } or results.success(list or {})) end)
+				when_ready(function(why) tell(why and { discriminator = "not now", error_message = why, retry_after_ms = nil } or results.success(list or {})) end)
 			end, tools.now_ms())
 			return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end,
@@ -464,7 +464,7 @@ function M.new(options)
 			tools.schedule(function()
 				local function go()
 					when_ready(function(why)
-						if why then return told({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
+						if why then return told({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
 						if not is_absent then return start_now(new, told) end
 						connect({ "-C", "new-session", "-f", "ignore-size", "-s", session, "-n", PLACEHOLDER, "-x", ("%d"):format(new.size.columns), "-y", ("%d"):format(new.size.rows), "cat" },
 							function() start_now(new, told) end)
@@ -484,7 +484,7 @@ function M.new(options)
 					return
 				end
 				entry.has_begun = true
-				follower.started({ can_have_missed_events = false })
+				follower.on_started({ can_have_missed_events = false })
 				follower.on_event(list or {})
 			end, tools.now_ms())
 			return { cancel = function() for i, one in ipairs(listening) do if one == entry then table.remove(listening, i) return end end end }

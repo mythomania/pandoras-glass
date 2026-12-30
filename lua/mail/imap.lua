@@ -136,7 +136,7 @@ local function name_for_people(name)
 		--: is(inside, String)
 		if inside == "" then return "&" end
 		local coded = inside:gsub(",", "/")
-		local bytes, out, at = hash.from_base64(coded .. ("="):rep(-#coded % 4)), {}, 1
+		local bytes, out, at = hash.bytes_from_base64(coded .. ("="):rep(-#coded % 4)), {}, 1
 		--: is(out, List(String))
 		while at < #bytes do
 			local unit = (bytes:byte(at) or 0) * 256 + (bytes:byte(at + 1) or 0)
@@ -172,7 +172,7 @@ local function name_for_server(name)
 				put(0xDC00 + (code - 0x10000) % 1024)
 			else put(code) end
 		end
-		return "&" .. hash.base64(table.concat(out)):gsub("=", ""):gsub("/", ",") .. "-"
+		return "&" .. hash.base64_from_bytes(table.concat(out)):gsub("=", ""):gsub("/", ",") .. "-"
 	end))
 end
 
@@ -289,7 +289,7 @@ local function mailbox_of(options, surroundings)
 		--: is(is_change, Boolean)
 		--: returns(results.ErrorResult)
 		-- The session was a new one, in which no mailbox was open yet.
-		if outcome.discriminator == "refused" and not validity then return { discriminator = "not now", error_message = "the connection was interrupted", again_in_ms = 0 } end
+		if outcome.discriminator == "refused" and not validity then return { discriminator = "not now", error_message = "the connection was interrupted", retry_after_ms = 0 } end
 		return outcomes.error_result_from_outcome(outcome, is_change)
 	end
 
@@ -565,7 +565,7 @@ local function mailbox_of(options, surroundings)
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
 			read = function(told)
-				local steps = results.steps_with_progress()
+				local steps = results.create_operation_sequence_with_progress()
 				raw(steps, told, function(bytes) told(results.success(message.read(tools, bytes))) end)
 				return steps.operation
 			end,
@@ -590,10 +590,10 @@ local function mailbox_of(options, surroundings)
 		if around and around.is_for == "drafts" and around.add then
 			local remove = made.remove_for_good
 			local draft = { read = function(told)
-				local steps = results.steps_with_progress()
+				local steps = results.create_operation_sequence_with_progress()
 				raw(steps, told, function(bytes)
 					local new, losses = message.draft(bytes, made)
-					told(results.with_losses(new, losses))
+					told(results.success_with_data_losses(new, losses))
 				end)
 				return steps.operation
 			end, replace = remove and function(mail, told)
@@ -603,11 +603,11 @@ local function mailbox_of(options, surroundings)
 				open_again(steps, own, told, function()
 					mails_of(steps, own, { number }, told, function(all)
 						if #all == 0 then return told(results.failed("the draft no longer exists")) end
-						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+						if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 						add(steps, mail, nil, told, function(new)
 							-- Stopping it now would only leave both.
 							remove(function(removed)
-								told(results.with_losses(new, removed.discriminator ~= "done" and { { lost_item_description = "that the draft before is gone", reason = results.error_message_from_result(removed) } } or {}))
+								told(results.success_with_data_losses(new, removed.discriminator ~= "done" and { { lost_item_description = "that the draft before is gone", reason = results.error_message_from_result(removed) } } or {}))
 							end)
 						end)
 					end)
@@ -747,8 +747,8 @@ local function mailbox_of(options, surroundings)
 		rename = around and around.rename,
 		remove_with_all_mails = around and around.remove,
 		follow_new_mails = function(given)
-			--: is(given, results.Follower(Mail))
-			local steps, is_over, follower = results.create_operation_sequence(), false, results.steady(given)
+			--: is(given, results.EventListener(Mail))
+			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
 			-- from: the number from which on mails are new, among those of `own`.
 			local own, from, is_looking, is_again = nil, 0, false, false
 			--: is(own, Optional(Number))
@@ -771,7 +771,7 @@ local function mailbox_of(options, surroundings)
 				--: is(result, results.ErrorResult)
 				--: returns()
 				if is_over then return end
-				follower.interrupted(results.error_message_from_result(result))
+				follower.on_interrupted(results.error_message_from_result(result))
 				is_looking, is_check = false, false
 				tools.schedule(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
@@ -794,7 +794,7 @@ local function mailbox_of(options, surroundings)
 							--: is(all, List(Mail))
 							if is_over then return end
 							from = math.max(from, (fresh[#fresh] or 0) + 1)
-							follower.started({ can_have_missed_events = not is_known and not is_first })
+							follower.on_started({ can_have_missed_events = not is_known and not is_first })
 							for _, one in ipairs(all) do if not is_over then follower.on_event(one) end end
 							if not is_over then looked(#all > 0) end
 						end)
@@ -804,7 +804,7 @@ local function mailbox_of(options, surroundings)
 			local function hear(happening)
 				--: is(happening, services.ServiceEvent)
 				--: returns()
-				if happening.discriminator == "away" then follower.interrupted(happening.error_message)
+				if happening.discriminator == "away" then follower.on_interrupted(happening.error_message)
 				else look() end
 			end
 			followers[hear] = true
@@ -859,7 +859,7 @@ local function account(options)
 		--: returns(Running)
 		local sent = given.sent
 		local reference = sent and sent.reference
-		local id = reference and reference.message_id or message.new_id(from, hash.hex(tools.random(16)))
+		local id = reference and reference.message_id or message.new_id(from, hash.hex_from_bytes(tools.random(16)))
 		local bytes = message.write(given.mail, from, { unix_time = sent and sent.sent_at_unix_seconds or tools.unix_time(), message_id = id, shows_hidden = true })
 		return imap.append(own, { mailbox = given.name, ["flag-list"] = sent and { "\\Seen" } or { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
 			--: is(answer, imap.Append_gives)

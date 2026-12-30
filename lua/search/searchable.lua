@@ -20,193 +20,193 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Operation
---: function SearchableSource(T) return { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Running })) } end
---: function Source(T) return { name = String, findable = SearchableSource(T) } end
---: function Found(T) return { discriminator = "found", source_name = String, item = T } end
---: SourceTrouble = { discriminator = "trouble", source_name = String, result = results.ErrorResult }
---: function Arrival(T) return OneOf(Found(T), SourceTrouble) end
---: function More(T) return Optional(Function({ results.ResultCallback(results.ListPage(T)) }, { Running })) end
+--: local Operation = results.Operation
+--: function SearchableSource(T) return { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Operation })) } end
+--: function NamedSource(T) return { name = String, findable = SearchableSource(T) } end
+--: function ItemFromSource(T) return { discriminator = "found", source_name = String, item = T } end
+--: SourceError = { discriminator = "trouble", source_name = String, source_error_result = results.ErrorResult }
+--: function CombinedSearchResult(T) return OneOf(ItemFromSource(T), SourceError) end
+--: function ListMore(T) return Optional(Function({ results.ResultCallback(results.ListPage(T)) }, { Operation })) end
 
-function M.check_conditions(steps, properties, unread, conditions, fail, next_)
+function M.check_conditions(steps, properties, unread, conditions, fail, continuation)
 	--: is(steps, results.OperationSequence)
 	--: is(properties, List(property.Property))
 	--: is(unread, Optional(List(property.UnreadText)))
 	--: is(conditions, List(property.Condition))
 	--: is(fail, Function({ results.ErrorResult }, {}))
-	--: is(next_, Function({ Boolean, Optional(results.DataLoss) }, {}))
+	--: is(continuation, Function({ Boolean, Optional(results.DataLoss) }, {}))
 	--: returns()
-	local fits, first = property.fits(properties, conditions, unread)
-	if not first then return next_(fits == true, nil) end
-	local open = first
-	steps.set_current_operation(open.read(function(read)
-		if read.discriminator == "failed" then return next_(false, { lost_item_description = "the " .. open.name .. " of something", content = property.texts(properties, property.names.title)[1], reason = read.error_message }) end
-		if read.discriminator ~= "done" then return fail(read) end
-		local now, left, text = {}, {}, read.value
-		--: is(now, List(property.Property)); is(left, List(property.UnreadText))
-		if text then now[1] = { discriminator = "text", name = open.name, text = text } end
-		for _, one in ipairs(properties) do now[#now + 1] = one end
-		for _, one in ipairs(unread or {}) do if one ~= open then left[#left + 1] = one end end
-		return M.check_conditions(steps, now, left, conditions, fail, next_)
+	local is_match, first_undecided_text = property.matches_conditions(properties, conditions, unread)
+	if not first_undecided_text then return continuation(is_match == true, nil) end
+	local undecided_text = first_undecided_text
+	steps.set_current_operation(undecided_text.read(function(result)
+		if result.discriminator == "failed" then return continuation(false, { lost_item_description = "the " .. undecided_text.name .. " of something", content = property.list_texts(properties, property.names.title)[1], reason = result.error_message }) end
+		if result.discriminator ~= "done" then return fail(result) end
+		local known_properties, remaining_texts, text = {}, {}, result.value
+		--: is(known_properties, List(property.Property)); is(remaining_texts, List(property.UnreadText))
+		if text then known_properties[1] = { discriminator = "text", name = undecided_text.name, text = text } end
+		for _, known_property in ipairs(properties) do known_properties[#known_properties + 1] = known_property end
+		for _, unread_text in ipairs(unread or {}) do if unread_text ~= undecided_text then remaining_texts[#remaining_texts + 1] = unread_text end end
+		return M.check_conditions(steps, known_properties, remaining_texts, conditions, fail, continuation)
 	end))
 end
 
-function M.by_asking(list, ask_for)
-	--: is(list, Function({ results.ResultCallback(results.ListPage(T)) }, { Running }))
-	--: is(ask_for, Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
+function M.create_searchable_from_requests(list_items, request_properties)
+	--: is(list_items, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
+	--: is(request_properties, Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
 	--: returns(SearchableSource(T))
-	return { find_items = function(conditions, told)
+	return { find_items = function(conditions, callback)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.ResultCallback(results.ListPage(T)))
-		local function go_on(steps, ask, tell)
+		--: is(callback, results.ResultCallback(results.ListPage(T)))
+		local function check_next_page(steps, request_page, page_callback)
 			--: is(steps, results.OperationSequence)
-			--: is(ask, Function({ results.ResultCallback(results.ListPage(T)) }, { Running }))
-			--: is(tell, results.ResultCallback(results.ListPage(T)))
+			--: is(request_page, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
+			--: is(page_callback, results.ResultCallback(results.ListPage(T)))
 			--: returns()
-			steps.set_current_operation(ask(function(part)
-				if part.discriminator ~= "done" then return tell(part) end
-				local some, losses, more, at = {}, {}, part.value.list_more, 0
-				--: is(some, List(T)); is(losses, List(results.DataLoss))
-				for i, one in ipairs(part.value.losses) do losses[i] = one end
+			steps.set_current_operation(request_page(function(page_result)
+				if page_result.discriminator ~= "done" then return page_callback(page_result) end
+				local matching_items, losses, list_more, index = {}, {}, page_result.value.list_more, 0
+				--: is(matching_items, List(T)); is(losses, List(results.DataLoss))
+				for i, loss in ipairs(page_result.value.data_losses) do losses[i] = loss end
 				-- Uses tail calls, because a part can have any number of things.
-				local function next_one()
+				local function check_next_item()
 					--: returns()
-					if steps.is_stopped() then return tell({ discriminator = "stopped" }) end
-					at = at + 1
-					local thing = part.value.items[at]
-					if thing == nil then
+					if steps.is_canceled() then return page_callback({ discriminator = "stopped" }) end
+					index = index + 1
+					local item = page_result.value.items[index]
+					if item == nil then
 						-- Skips empty parts.
-						if #some + #losses == 0 and more then return go_on(steps, more, tell) end
-						return tell(results.list_page_result(some, more and function(told_more)
-							local later = results.create_operation_sequence()
-							go_on(later, more, told_more)
-							return later.operation
+						if #matching_items + #losses == 0 and list_more then return check_next_page(steps, list_more, page_callback) end
+						return page_callback(results.list_page_result(matching_items, list_more and function(more_callback)
+							local later_steps = results.create_operation_sequence()
+							check_next_page(later_steps, list_more, more_callback)
+							return later_steps.operation
 						end or nil, losses))
 					end
 					local function fail(result)
 						--: is(result, results.ErrorResult)
 						--: returns()
-						if result.discriminator ~= "failed" then return tell(result) end
+						if result.discriminator ~= "failed" then return page_callback(result) end
 						losses[#losses + 1] = { lost_item_description = "an item's properties", content = nil, reason = result.error_message }
-						return next_one()
+						return check_next_item()
 					end
-					return ask_for(steps, thing, fail, function(properties, unread)
-						return M.check_conditions(steps, properties, unread, conditions, tell, function(fits, loss)
-							if fits then some[#some + 1] = thing end
+					return request_properties(steps, item, fail, function(properties, unread)
+						return M.check_conditions(steps, properties, unread, conditions, page_callback, function(is_match, loss)
+							if is_match then matching_items[#matching_items + 1] = item end
 							losses[#losses + 1] = loss
-							return next_one()
+							return check_next_item()
 						end)
 					end)
 				end
-				next_one()
+				check_next_item()
 			end))
 		end
 		local steps = results.create_operation_sequence()
-		go_on(steps, list, told)
+		check_next_page(steps, list_items, callback)
 		return steps.operation
 	end }
 end
 
-function M.at_hand(properties_of)
-	--: is(properties_of, Function({ T }, { List(property.Property) }))
+function M.create_property_requester(get_properties)
+	--: is(get_properties, Function({ T }, { List(property.Property) }))
 	--: returns(Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
-	return function(_, thing, _, next_) return next_(properties_of(thing), nil) end
+	return function(_, item, _, continuation) return continuation(get_properties(item), nil) end
 end
 
-function M.by_looking(list, properties_of)
-	--: is(list, Function({ results.ResultCallback(results.ListPage(T)) }, { Running }))
-	--: is(properties_of, Function({ T }, { List(property.Property) }))
+function M.create_searchable_from_list(list_items, get_properties)
+	--: is(list_items, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
+	--: is(get_properties, Function({ T }, { List(property.Property) }))
 	--: returns(SearchableSource(T))
-	return M.by_asking(list, M.at_hand(properties_of))
+	return M.create_searchable_from_requests(list_items, M.create_property_requester(get_properties))
 end
 
-function M.map_results(findable, change)
+function M.map_results(findable, map_item)
 	--: is(findable, SearchableSource(T))
-	--: is(change, Function({ T }, { U }))
+	--: is(map_item, Function({ T }, { U }))
 	--: returns(SearchableSource(U))
-	local function hear(told)
-		--: is(told, results.ResultCallback(results.ListPage(U)))
+	local function create_page_callback(callback)
+		--: is(callback, results.ResultCallback(results.ListPage(U)))
 		--: returns(results.ResultCallback(results.ListPage(T)))
-		return function(part)
-			--: is(part, results.Result(results.ListPage(T)))
-			if part.discriminator ~= "done" then return told(part) end
-			local all, more = {}, part.value.list_more
-			--: is(all, List(U))
-			for i, one in ipairs(part.value.items) do all[i] = change(one) end
-			told(results.list_page_result(all, more and function(told_more) return more(hear(told_more)) end or nil, part.value.losses))
+		return function(result)
+			--: is(result, results.Result(results.ListPage(T)))
+			if result.discriminator ~= "done" then return callback(result) end
+			local mapped_items, list_more = {}, result.value.list_more
+			--: is(mapped_items, List(U))
+			for i, item in ipairs(result.value.items) do mapped_items[i] = map_item(item) end
+			callback(results.list_page_result(mapped_items, list_more and function(more_callback) return list_more(create_page_callback(more_callback)) end or nil, result.value.data_losses))
 		end
 	end
-	return { find_items = function(conditions, told) return findable.find_items(conditions, hear(told)) end }
+	return { find_items = function(conditions, callback) return findable.find_items(conditions, create_page_callback(callback)) end }
 end
 
-function M.combine_sources(tools, sources)
-	--: is(tools, results.EventLoop)
-	--: is(sources, List(Source(T)))
-	--: returns(SearchableSource(Arrival(T)))
-	return { find_items = function(conditions, told)
+function M.combine_sources(event_loop, sources)
+	--: is(event_loop, results.EventLoop)
+	--: is(sources, List(NamedSource(T)))
+	--: returns(SearchableSource(CombinedSearchResult(T)))
+	return { find_items = function(conditions, callback)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.ResultCallback(results.ListPage(Arrival(T))))
-		local waiting, losses, asked, count_asked, more = {}, {}, {}, 0, {}
-		--: is(waiting, List(Arrival(T))); is(losses, List(results.DataLoss)); is(asked, Map(Number, Running)); is(more, Map(Number, Function({ results.ResultCallback(results.ListPage(T)) }, { Running })))
-		local listener = told
-		--: is(listener, Optional(results.ResultCallback(results.ListPage(Arrival(T)))))
-		local tell_later
-		local function ask(i, source, how)
-			--: is(i, Number)
-			--: is(source, Source(T))
-			--: is(how, Function({ results.ResultCallback(results.ListPage(T)) }, { Running }))
+		--: is(callback, results.ResultCallback(results.ListPage(CombinedSearchResult(T))))
+		local waiting_results, losses, operations_by_source, running_count, list_more_by_source = {}, {}, {}, 0, {}
+		--: is(waiting_results, List(CombinedSearchResult(T))); is(losses, List(results.DataLoss)); is(operations_by_source, Map(Number, Operation)); is(list_more_by_source, Map(Number, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation })))
+		local listener = callback
+		--: is(listener, Optional(results.ResultCallback(results.ListPage(CombinedSearchResult(T)))))
+		local schedule_notification
+		local function request_page(source_index, source, list_page)
+			--: is(source_index, Number)
+			--: is(source, NamedSource(T))
+			--: is(list_page, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
 			--: returns()
-			count_asked = count_asked + 1
-			more[i] = nil
-			asked[i] = how(function(part)
-				count_asked = count_asked - 1
-				asked[i] = nil
-				if part.discriminator == "done" then
-					for _, one in ipairs(part.value.items) do
-						local found = { discriminator = "found", source_name = source.name, item = one } --: is(found, Found(T))
-						waiting[#waiting + 1] = found
+			running_count = running_count + 1
+			list_more_by_source[source_index] = nil
+			operations_by_source[source_index] = list_page(function(result)
+				running_count = running_count - 1
+				operations_by_source[source_index] = nil
+				if result.discriminator == "done" then
+					for _, item in ipairs(result.value.items) do
+						local found_item = { discriminator = "found", source_name = source.name, item = item } --: is(found_item, ItemFromSource(T))
+						waiting_results[#waiting_results + 1] = found_item
 					end
-					for _, one in ipairs(part.value.losses) do
-						local own = { lost_item_description = source.name .. ": " .. one.lost_item_description, content = one.content, reason = one.reason, since_unix_seconds = one.since_unix_seconds } --: is(own, results.DataLoss)
-						losses[#losses + 1] = own
+					for _, loss in ipairs(result.value.data_losses) do
+						local data_loss = { lost_item_description = source.name .. ": " .. loss.lost_item_description, content = loss.content, reason = loss.reason, since_unix_seconds = loss.since_unix_seconds } --: is(data_loss, results.DataLoss)
+						losses[#losses + 1] = data_loss
 					end
-					more[i] = part.value.list_more
+					list_more_by_source[source_index] = result.value.list_more
 				else
-					local trouble = { discriminator = "trouble", source_name = source.name, result = part } --: is(trouble, SourceTrouble)
-					waiting[#waiting + 1] = trouble
+					local source_error = { discriminator = "trouble", source_name = source.name, source_error_result = result } --: is(source_error, SourceError)
+					waiting_results[#waiting_results + 1] = source_error
 				end
-				tell_later()
+				schedule_notification()
 			end)
 		end
 		local function stop()
 			listener = nil
-			for _, running in pairs(asked) do running.cancel() end
+			for _, operation in pairs(operations_by_source) do operation.cancel() end
 		end
-		local function tell()
-			local hear = listener
-			if not hear then return end
-			if #waiting + #losses == 0 then
+		local function notify_listener()
+			local page_callback = listener
+			if not page_callback then return end
+			if #waiting_results + #losses == 0 then
 				for i, source in ipairs(sources) do
-					local how = more[i]
-					if how then ask(i, source, how) end
+					local list_more = list_more_by_source[i]
+					if list_more then request_page(i, source, list_more) end
 				end
-				if count_asked > 0 then return end
+				if running_count > 0 then return end
 			end
-			local some, lost = waiting, losses
-			waiting, losses, listener = {}, {}, nil
-			local is_all = count_asked == 0 and next(more) == nil
-			local function list_more(told_more)
-				--: is(told_more, results.ResultCallback(results.ListPage(Arrival(T))))
-				--: returns(Running)
-				listener = told_more
-				tell_later()
+			local combined_results, reported_losses = waiting_results, losses
+			waiting_results, losses, listener = {}, {}, nil
+			local is_complete = running_count == 0 and next(list_more_by_source) == nil
+			local function list_more(more_callback)
+				--: is(more_callback, results.ResultCallback(results.ListPage(CombinedSearchResult(T))))
+				--: returns(Operation)
+				listener = more_callback
+				schedule_notification()
 				return { cancel = stop }
 			end
-			hear(results.list_page_result(some, not is_all and list_more or nil, lost))
+			page_callback(results.list_page_result(combined_results, not is_complete and list_more or nil, reported_losses))
 		end
-		tell_later = function() tools.schedule(tell, tools.now_ms()) end
-		for i, source in ipairs(sources) do ask(i, source, function(hear) return source.findable.find_items(conditions, hear) end) end
-		if #sources == 0 then tell_later() end
+		schedule_notification = function() event_loop.schedule(notify_listener, event_loop.now_ms()) end
+		for i, source in ipairs(sources) do request_page(i, source, function(page_callback) return source.findable.find_items(conditions, page_callback) end) end
+		if #sources == 0 then schedule_notification() end
 		return { cancel = stop }
 	end }
 end

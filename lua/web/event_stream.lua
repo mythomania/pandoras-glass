@@ -11,194 +11,194 @@
 --   { discriminator = "leave", id }
 --   { discriminator = "wait", call }: how far a call is, { discriminator = "progress", call, done, total, unit }, and once { discriminator = "ready", call }: it can be asked for
 --   { discriminator = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
-local calls_module = require("web.calls")
-local carried = require("web.codec")
+local call_registry = require("web.calls")
+local codec = require("web.codec")
 local json = require("web.json")
 local results = require("results")
-local values = require("web.argument_validation")
+local json_validation = require("web.argument_validation")
 
 local M = {}
 
 -- After so long without a message a page is asked whether it's there, and after so long without one from it, it isn't (ms).
-local HERE_MS, SILENT_MS = 25000, 60000
+local KEEP_ALIVE_INTERVAL_MS, SILENCE_TIMEOUT_MS = 25000, 60000
 -- How often it's said how far something is (ms).
-local PROGRESS_MS = 250
+local PROGRESS_INTERVAL_MS = 250
 -- With more waiting to leave (bytes), a page that follows has missed too much, and begins again.
-local FULL = 1024 * 1024
-local MOST_FOLLOWED = 512
-local WRONG, ENDS, BEHIND = 4000, 1001, 4005
+local MAX_UNSENT_BYTES = 1024 * 1024
+local MAX_SUBSCRIPTIONS = 512
+local INVALID_MESSAGE_CODE, GOING_AWAY_CODE, TOO_SLOW_CODE = 4000, 1001, 4005
 
---: Wire = { next = Function({}, { Optional(String) }), send = Function({ String }, {}), unsent = Function({}, { Number }), close = Function({ Number }, {}) }
---: Listening = { alive = Method({}, {}), gone = Method({}, {}) }
---: Options = { calls = Function({ String }, { Optional(calls_module.Calls) }), now_ms = Function({}, { Number }), log = Function({ String }, {}), soon = Function({}, {}) }
+--: WebSocketConnection = { read_message = Function({}, { Optional(String) }), send = Function({ String }, {}), get_unsent_byte_count = Function({}, { Number }), close = Function({ Number }, {}) }
+--: ConnectionListener = { on_data_received = Method({}, {}), on_connection_closed = Method({}, {}) }
+--: EventStreamOptions = { find_call_registry = Function({ String }, { Optional(call_registry.CallRegistry) }), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Function({}, {}) }
 
 local Connection = {}
 Connection.__index = Connection
-local Telling = {}
-Telling.__index = Telling
+local EventStream = {}
+EventStream.__index = EventStream
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Telling)
-	local all = {}
-	--: is(all, List(Connection))
-	return setmetatable({ all = all, calls = o.calls, now_ms = o.now_ms, log = o.log, soon = o.soon }, Telling)
+function M.new(options)
+	--: is(options, EventStreamOptions)
+	--: returns(EventStream)
+	local connections = {}
+	--: is(connections, List(Connection))
+	return setmetatable({ connections = connections, find_call_registry = options.find_call_registry, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing }, EventStream)
 end
 
 -- Ends all that was begun for it.
-function Connection:gone()
-	if self.is_over then return end
-	self.is_over = true
-	local all = self.telling.all
-	for i = #all, 1, -1 do if all[i] == self then table.remove(all, i) end end
-	local followed, waited = self.followed, self.waited
-	self.followed, self.waited = {}, {}
-	for _, running in pairs(followed) do running.cancel() end
-	for _, leave in pairs(waited) do leave() end
+function Connection:on_connection_closed()
+	if self.is_closed then return end
+	self.is_closed = true
+	local connections = self.event_stream.connections
+	for index = #connections, 1, -1 do if connections[index] == self then table.remove(connections, index) end end
+	local subscriptions_by_id, cancel_waiting_by_call_key = self.subscriptions_by_id, self.cancel_waiting_by_call_key
+	self.subscriptions_by_id, self.cancel_waiting_by_call_key = {}, {}
+	for _, operation in pairs(subscriptions_by_id) do operation.cancel() end
+	for _, stop_waiting in pairs(cancel_waiting_by_call_key) do stop_waiting() end
 end
 
-function Connection:alive() self.heard_at = self.telling.now_ms() end
---: extends(Connection, Listening)
+function Connection:on_data_received() self.last_received_at_ms = self.event_stream.now_ms() end
+--: extends(Connection, ConnectionListener)
 
-local function finish(self, code)
+local function close_connection(self, close_code)
 	--: is(self, Connection)
-	--: is(code, Number)
+	--: is(close_code, Number)
 	--: returns()
-	if self.is_over then return end
-	self:gone()
-	self.wire.close(code)
+	if self.is_closed then return end
+	self:on_connection_closed()
+	self.websocket.close(close_code)
 end
 
-local function say(self, text)
+local function send_message(self, text)
 	--: is(self, Connection)
 	--: is(text, String)
 	--: returns()
-	if self.is_over then return end
-	if self.wire.unsent() > FULL then return finish(self, BEHIND) end
-	self.said_at = self.telling.now_ms()
-	self.wire.send(text)
+	if self.is_closed then return end
+	if self.websocket.get_unsent_byte_count() > MAX_UNSENT_BYTES then return close_connection(self, TOO_SLOW_CODE) end
+	self.last_sent_at_ms = self.event_stream.now_ms()
+	self.websocket.send(text)
 end
 
-local function follow(self, id, at, name)
+local function start_subscription(self, subscription_id, address, name)
 	--: is(self, Connection)
-	--: is(id, Number)
-	--: is(at, String)
+	--: is(subscription_id, Number)
+	--: is(address, String)
 	--: is(name, String)
 	--: returns()
-	local count = 0
-	for _ in pairs(self.followed) do count = count + 1 end
-	if self.followed[id] or count >= MOST_FOLLOWED then return values.wrong("another one to follow") end
-	local begins = ',"id":' .. json.number(id)
+	local subscription_count = 0
+	for _ in pairs(self.subscriptions_by_id) do subscription_count = subscription_count + 1 end
+	if self.subscriptions_by_id[subscription_id] or subscription_count >= MAX_SUBSCRIPTIONS then return json_validation.reject("another one to follow") end
+	local id_json = ',"id":' .. json.serialize_number(subscription_id)
 	-- Something may be told before there is a Running.
-	local running = { cancel = function() end } --: is(running, results.Operation)
-	self.followed[id] = running
-	local begun = self.calls:follow(at, name, function(heard)
-		--: is(heard, carried.EncodedSubscriptionEvent)
-		if self.is_over or not self.followed[id] then return end
-		if heard.discriminator == "started" then say(self, '{"discriminator":"started"' .. begins .. ',"can_have_missed_events":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
-		elseif heard.discriminator == "interrupted" then say(self, '{"discriminator":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.error_message) .. "}")
-		else say(self, '{"discriminator":"heard"' .. begins .. ',"value":' .. heard.value .. "}") end
+	local placeholder_operation = { cancel = function() end } --: is(placeholder_operation, results.Operation)
+	self.subscriptions_by_id[subscription_id] = placeholder_operation
+	local operation = self.call_registry:subscribe(address, name, function(event)
+		--: is(event, codec.EncodedSubscriptionEvent)
+		if self.is_closed or not self.subscriptions_by_id[subscription_id] then return end
+		if event.discriminator == "started" then send_message(self, '{"discriminator":"started"' .. id_json .. ',"can_have_missed_events":' .. (event.can_have_missed_events and "true" or "false") .. "}")
+		elseif event.discriminator == "interrupted" then send_message(self, '{"discriminator":"interrupted"' .. id_json .. ',"why":' .. json.serialize_surrogateescape_text(event.error_message) .. "}")
+		else send_message(self, '{"discriminator":"heard"' .. id_json .. ',"value":' .. event.value .. "}") end
 	end)
-	if self.followed[id] == running then self.followed[id] = begun else begun.cancel() end
+	if self.subscriptions_by_id[subscription_id] == placeholder_operation then self.subscriptions_by_id[subscription_id] = operation else operation.cancel() end
 end
 
-local function wait(self, key)
+local function wait_for_call(self, call_key)
 	--: is(self, Connection)
-	--: is(key, String)
+	--: is(call_key, String)
 	--: returns()
-	if self.waited[key] then return end
-	local begins, said_at, is_ready = ',"call":' .. json.text(key), -PROGRESS_MS, false
-	local waiting = { ready = function()
-		is_ready = true
-		self.waited[key] = nil
-		say(self, '{"discriminator":"ready"' .. begins .. "}")
-	end, progress = function(progress)
+	if self.cancel_waiting_by_call_key[call_key] then return end
+	local call_json, last_progress_at_ms, is_finished = ',"call":' .. json.serialize_text(call_key), -PROGRESS_INTERVAL_MS, false
+	local listener = { on_call_finished = function()
+		is_finished = true
+		self.cancel_waiting_by_call_key[call_key] = nil
+		send_message(self, '{"discriminator":"ready"' .. call_json .. "}")
+	end, on_call_progress = function(progress)
 		--: is(progress, results.Progress)
-		local now, total = self.telling.now_ms(), progress.total
-		if now - said_at < PROGRESS_MS and progress.completed_count ~= total then return end
-		said_at = now
-		say(self, '{"discriminator":"progress"' .. begins .. ',"done":' .. json.number(progress.completed_count) .. (total and ',"total":' .. json.number(total) or "") .. ',"unit":' .. json.text(progress.unit) .. "}")
-	end } --: is(waiting, calls_module.Waiting)
-	local leave = self.calls:wait(key, waiting)
-	if not is_ready then self.waited[key] = leave end
+		local now_ms, total = self.event_stream.now_ms(), progress.total
+		if now_ms - last_progress_at_ms < PROGRESS_INTERVAL_MS and progress.completed_count ~= total then return end
+		last_progress_at_ms = now_ms
+		send_message(self, '{"discriminator":"progress"' .. call_json .. ',"done":' .. json.serialize_number(progress.completed_count) .. (total and ',"total":' .. json.serialize_number(total) or "") .. ',"unit":' .. json.serialize_text(progress.unit) .. "}")
+	end } --: is(listener, call_registry.CompletionListener)
+	local stop_waiting = self.call_registry:wait_for_completion(call_key, listener)
+	if not is_finished then self.cancel_waiting_by_call_key[call_key] = stop_waiting end
 end
 
-local function deal(self, message)
+local function handle_message(self, message)
 	--: is(self, Connection)
 	--: is(message, String)
 	--: returns()
-	local said, why = json.read(message)
-	if why then error(why, 0) end
-	local f = values.fields(said)
-	local is = values.text(f.discriminator)
-	if is == "follow" then return follow(self, values.number(f.id), values.text(f.at), values.text(f.name)) end
-	if is == "wait" then return wait(self, values.text(f.call)) end
-	if is == "leave" then
-		local id = values.number(f.id)
-		local running = self.followed[id]
-		self.followed[id] = nil
-		if running then running.cancel() end
-	elseif is ~= "here" then values.wrong("something that a page says") end
+	local json_value, error_message = json.parse(message)
+	if error_message then error(error_message, 0) end
+	local fields = json_validation.expect_fields(json_value)
+	local discriminator = json_validation.expect_text(fields.discriminator)
+	if discriminator == "follow" then return start_subscription(self, json_validation.expect_number(fields.id), json_validation.expect_text(fields.at), json_validation.expect_text(fields.name)) end
+	if discriminator == "wait" then return wait_for_call(self, json_validation.expect_text(fields.call)) end
+	if discriminator == "leave" then
+		local subscription_id = json_validation.expect_number(fields.id)
+		local operation = self.subscriptions_by_id[subscription_id]
+		self.subscriptions_by_id[subscription_id] = nil
+		if operation then operation.cancel() end
+	elseif discriminator ~= "here" then json_validation.reject("something that a page says") end
 end
 
-function Telling:connect(device, wire)
-	--: is(device, String)
-	--: is(wire, Wire)
-	--: returns(Optional(Listening))
-	local calls = self.calls(device)
-	if not calls then return nil end
-	local now, followed, waited = self.now_ms(), {}, {}
-	--: is(followed, Map(Number, results.Operation))
-	--: is(waited, Map(String, Function({}, {})))
-	local one = setmetatable({ telling = self, device = device, wire = wire, calls = calls, followed = followed, waited = waited, heard_at = now, said_at = now, is_over = false }, Connection)
-	self.all[#self.all + 1] = one
-	return one
+function EventStream:connect(device_id, websocket)
+	--: is(device_id, String)
+	--: is(websocket, WebSocketConnection)
+	--: returns(Optional(ConnectionListener))
+	local call_registry_of_device = self.find_call_registry(device_id)
+	if not call_registry_of_device then return nil end
+	local now_ms, subscriptions_by_id, cancel_waiting_by_call_key = self.now_ms(), {}, {}
+	--: is(subscriptions_by_id, Map(Number, results.Operation))
+	--: is(cancel_waiting_by_call_key, Map(String, Function({}, {})))
+	local connection = setmetatable({ event_stream = self, device_id = device_id, websocket = websocket, call_registry = call_registry_of_device, subscriptions_by_id = subscriptions_by_id, cancel_waiting_by_call_key = cancel_waiting_by_call_key, last_received_at_ms = now_ms, last_sent_at_ms = now_ms, is_closed = false }, Connection)
+	self.connections[#self.connections + 1] = connection
+	return connection
 end
 
-local function all_of(self)
-	--: is(self, Telling)
+local function copy_connections(self)
+	--: is(self, EventStream)
 	--: returns(List(Connection))
-	local all = {}
-	--: is(all, List(Connection))
-	for i, one in ipairs(self.all) do all[i] = one end
-	return all
+	local connections = {}
+	--: is(connections, List(Connection))
+	for index, connection in ipairs(self.connections) do connections[index] = connection end
+	return connections
 end
 
-function Telling:turn()
+function EventStream:process_pending_work()
 	--: returns(Optional(Number))
-	local now, next_time, more = self.now_ms(), nil, false
-	--: is(next_time, Optional(Number))
-	for _, one in ipairs(all_of(self)) do
-		one.calls:used()
-		local message = not one.is_over and one.wire.next() or nil
+	local now_ms, next_time_ms, has_more_messages = self.now_ms(), nil, false
+	--: is(next_time_ms, Optional(Number))
+	for _, connection in ipairs(copy_connections(self)) do
+		connection.call_registry:mark_used()
+		local message = not connection.is_closed and connection.websocket.read_message() or nil
 		if message then
-			more, one.heard_at = true, now
-			local ok, why = pcall(function()
-				deal(one, message)
+			has_more_messages, connection.last_received_at_ms = true, now_ms
+			local is_success, error_message = pcall(function()
+				handle_message(connection, message)
 			end)
-			if not ok then
-				self.log("a page sent an unknown message: " .. why)
-				finish(one, WRONG)
+			if not is_success then
+				self.log("a page sent an unknown message: " .. error_message)
+				close_connection(connection, INVALID_MESSAGE_CODE)
 			end
 		end
-		if now - one.heard_at >= SILENT_MS then finish(one, ENDS) end
-		if now - one.said_at >= HERE_MS then say(one, '{"discriminator":"here"}') end
-		if not one.is_over then
-			local at = math.min(one.heard_at + SILENT_MS, one.said_at + HERE_MS)
-			next_time = next_time and math.min(next_time, at) or at
+		if now_ms - connection.last_received_at_ms >= SILENCE_TIMEOUT_MS then close_connection(connection, GOING_AWAY_CODE) end
+		if now_ms - connection.last_sent_at_ms >= KEEP_ALIVE_INTERVAL_MS then send_message(connection, '{"discriminator":"here"}') end
+		if not connection.is_closed then
+			local deadline_ms = math.min(connection.last_received_at_ms + SILENCE_TIMEOUT_MS, connection.last_sent_at_ms + KEEP_ALIVE_INTERVAL_MS)
+			next_time_ms = next_time_ms and math.min(next_time_ms, deadline_ms) or deadline_ms
 		end
 	end
-	return more and 0 or next_time and math.max(0, next_time - now)
+	return has_more_messages and 0 or next_time_ms and math.max(0, next_time_ms - now_ms)
 end
 
-function Telling:forget(device)
-	--: is(device, String)
+function EventStream:disconnect_device(device_id)
+	--: is(device_id, String)
 	--: returns()
-	for _, one in ipairs(all_of(self)) do if one.device == device then finish(one, ENDS) end end
+	for _, connection in ipairs(copy_connections(self)) do if connection.device_id == device_id then close_connection(connection, GOING_AWAY_CODE) end end
 end
 
-function Telling:stop() for _, one in ipairs(all_of(self)) do finish(one, ENDS) end end
+function EventStream:stop() for _, connection in ipairs(copy_connections(self)) do close_connection(connection, GOING_AWAY_CODE) end end
 
-M.Telling = Telling
+M.EventStream = EventStream
 
 return M

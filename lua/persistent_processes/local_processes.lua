@@ -29,7 +29,7 @@ local IN_A_ROW = 256
 local PIECE = 65536
 
 local function begin(tools, unix_time, commands, most, new, removed)
-	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
+	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.ProgramOpener); is(most, Number)
 	--: is(new, kept_programs.NewProgram)
 	--: is(removed, Function({}, {}))
 	--: returns(Optional(KeptProgram), Optional(String), Optional(Function({}, {})))
@@ -74,8 +74,8 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	local push = new.message_framing == "lines" and rpc.lines(emit) or lsp_texts.framed(emit, function() end_with("it wrote something that isn't a message") end)
 	local program, why = commands.open(new.program_path)
 	if not program then return nil, why end
-	local own, problem = program:run({ program = program.name, arguments = new.program_words, path_capabilities = {} }, { directory = commands.create_path_capability(new.runs_in_directory, "write"), environment = new.program_variables, input = true }, {
-		output = function(bytes)
+	local own, problem = program:run({ program = program.name, arguments = new.program_words, path_capabilities = {} }, { process_working_directory = commands.create_path_capability(new.runs_in_directory, "write"), environment = new.program_variables, accepts_input = true }, {
+		on_output = function(bytes)
 			--: is(bytes, String)
 			if trouble then return end
 			local rest = bytes:match("\n([^\n]*)$")
@@ -89,7 +89,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 			said = (said .. bytes):sub(-MOST_SAID)
 		end, on_exit = function(ending)
 			if unread > 0 and not trouble then trouble = "it ended in the middle of a message" end
-			ended = { discriminator = "ended", exit_status = ending.code, ended_by_signal = ending.signal, end_reason = trouble, stderr_tail = said, was_asked = was_asked }
+			ended = { discriminator = "ended", exit_status = ending.process_exit_code, ended_by_signal = ending.termination_signal, end_reason = trouble, stderr_tail = said, was_asked = was_asked }
 			run, is_full = nil, false
 			tell_all()
 			local all = waiting
@@ -140,7 +140,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		tools.schedule(function()
 			if is_over then return end
 			listening[tell] = true
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			tell()
 		end, tools.now_ms())
 		return { cancel = finish }
@@ -199,11 +199,11 @@ local function begin(tools, unix_time, commands, most, new, removed)
 end
 
 function M.new(tools, unix_time, commands, most, changed)
-	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.Commands); is(most, Number)
+	--: is(tools, results.EventLoop); is(unix_time, Function({}, { Number })); is(commands, running.ProgramOpener); is(most, Number)
 	--: is(changed, Function({ Number }, {}))
 	--: returns(HeldPrograms)
 	local all, ends, following = {}, {}, {}
-	--: is(all, List(KeptProgram)); is(ends, Map(String, Function({}, {}))); is(following, Set(results.Follower(List(KeptProgram))))
+	--: is(all, List(KeptProgram)); is(ends, Map(String, Function({}, {}))); is(following, Set(results.EventListener(List(KeptProgram))))
 	local function listed()
 		--: returns(List(KeptProgram))
 		local list = {}
@@ -214,7 +214,7 @@ function M.new(tools, unix_time, commands, most, changed)
 	local function tell_changed()
 		changed(#all)
 		local now = {}
-		--: is(now, List(results.Follower(List(KeptProgram))))
+		--: is(now, List(results.EventListener(List(KeptProgram))))
 		for one in pairs(following) do now[#now + 1] = one end
 		for _, one in ipairs(now) do one.on_event(listed()) end
 	end
@@ -223,7 +223,7 @@ function M.new(tools, unix_time, commands, most, changed)
 		tools.schedule(function()
 			if is_over then return end
 			following[follower] = true
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			follower.on_event(listed())
 		end, tools.now_ms())
 		return { cancel = function() is_over, following[follower] = true, nil end }

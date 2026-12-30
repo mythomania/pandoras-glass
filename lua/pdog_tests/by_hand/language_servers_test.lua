@@ -113,7 +113,7 @@ for how, said in pairs(BAD) do
 		local own, commands = world.directory(), world.shut_in_commands()
 		own.write("a.txt", "one two\n")
 		local program = assert(commands.open(ROOT .. LUAJIT[1]))
-		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.call(program.name, {}, { words.raw(ROOT .. LUAJIT[2]), words.raw(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.raw(how),
+		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.create_call(program.name, {}, { words.create_raw_argument(ROOT .. LUAJIT[2]), words.create_raw_argument(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.create_raw_argument(how),
 			{ words = {}, places = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
 		local heard = {}
 		local field = fields.new({ text = "one two\n", multiline = true, now_ms = world.tools.now_ms }, nil)

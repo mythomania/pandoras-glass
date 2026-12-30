@@ -13,7 +13,7 @@ local folders = require("folders.folder")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local on_disk = require("files.file_system")
-local path_of = require("path")
+local paths = require("path")
 local processes = require("sandboxed_process.process")
 local results = require("results")
 
@@ -21,16 +21,16 @@ local results = require("results")
 local MOST, MOST_ASKED, MOST_STEPS, SMALL = 10 * 2 ^ 20, 2 ^ 24, 50000, 4096
 -- START_MS, STEP_MS: how long it may calculate. IDLE_MS: how long it stays for another question. GATHER_MS: a commit changes several files.
 local START_MS, STEP_MS, IDLE_MS, GATHER_MS = 10000, 20000, 2000, 150
-local LIMITS = { memory = 768 * 2 ^ 20, file = MOST + 65536 } --: is(LIMITS, processes.Limits)
+local LIMITS = { max_memory_bytes = 768 * 2 ^ 20, max_shared_memory_bytes = MOST + 65536 } --: is(LIMITS, processes.SandboxLimits)
 
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 -- path: in the repository. known: the id of what it was told.
 --: Listener = { path = String, known = String, told = earlier.PreviousContentCallback, is_asked = Boolean }
 --: Watch = { name = String, stop = Function({}, {}) }
 -- own: the folder of this working tree, with HEAD; common: that of all working trees of the repository. Nil until they're known. watches: by the folder that is followed, as a path in the repository's.
 --: Repository = { own = Optional(folders.Folder), common = Optional(folders.Folder), listeners = List(Listener), watches = Map(String, Watch), is_changed = Boolean, look = Function({}, {}) }
 --: Job = { repository = Repository, listener = Listener, steps = Number, found = Map(String, file_of.File) }
---: Run = { process = processes.Process, film = on_disk.File }
+--: Run = { process = processes.SandboxedProcess, film = on_disk.File }
 
 local function is_allowed(name)
 	--: is(name, String)
@@ -100,10 +100,10 @@ return function(o)
 		repository.watches[key] = nil
 		local follow = folder.follow_changes
 		if not follow then return end
-		local running = follow({ started = function()
+		local running = follow({ on_started = function()
 			-- It could have changed before that.
 			repository.look()
-		end, on_event = function(one) if one == name then repository.look() end end, interrupted = function() end })
+		end, on_event = function(one) if one == name then repository.look() end end, on_interrupted = function() end })
 		repository.watches[key] = { name = name, stop = running.cancel }
 	end
 	local function unwatch(repository)
@@ -125,7 +125,7 @@ return function(o)
 			finish()
 			return done(own, nil, nil)
 		end
-		now.process:ask({ bytes and #bytes or -1 }, "here", STEP_MS, function(answer, why) answered(own, answer, why) end)
+		now.process:send_request({ bytes and #bytes or -1 }, "here", STEP_MS, function(answer, why) answered(own, answer, why) end)
 	end
 	local function fail(own, why)
 		--: is(own, Job); is(why, String)
@@ -175,11 +175,11 @@ return function(o)
 		if not answer then return fail(own, why or "") end
 		local what, size, from, count = answer.numbers[1] or 0, answer.numbers[2] or -1, answer.numbers[3] or -1, answer.numbers[4] or -1
 		own.steps = own.steps + 1
-		if size < 0 or size > LIMITS.file or from < 0 or count < 0 or count > MOST_ASKED or own.steps > MOST_STEPS then return fail(own, "its reader answered wrongly") end
+		if size < 0 or size > LIMITS.max_shared_memory_bytes or from < 0 or count < 0 or count > MOST_ASKED or own.steps > MOST_STEPS then return fail(own, "its reader answered wrongly") end
 		local text = ""
 		if size > 0 then
 			local room = o.memory.Bytes(size)
-			if not now.process:read(0, room) then return fail(own, "its reader answered wrongly") end
+			if not now.process:read_from_shared_memory(0, room) then return fail(own, "its reader answered wrongly") end
 			text = room:text(0, size)
 		end
 		if what == 1 and is_allowed(text) then return read(own, text, from, count) end
@@ -219,14 +219,14 @@ return function(o)
 		--: is(own, Job)
 		--: returns()
 		local now = run
-		if now and now.process:problem() then
+		if now and now.process:get_error_message() then
 			finish()
 			now = nil
 		end
 		if not now then
 			local film, trouble = o.files.in_memory("repository", "")
 			if not film then return fail(own, trouble or "no room for what is read") end
-			local process, why = o.start({ directory = o.root .. "/lua/", module = "repositories/git_objects_work", libraries = {}, film = film, readable = {}, limits = LIMITS, start_ms = START_MS })
+			local process, why = o.start({ module_folder_path = o.root .. "/lua/", module_name = "repositories/git_objects_work", libraries = {}, input_file = film, readable_file_paths = {}, limits = LIMITS, max_start_cpu_ms = START_MS })
 			if not process then
 				film:close()
 				return fail(own, why or "its reader can't be started")
@@ -236,7 +236,7 @@ return function(o)
 		end
 		local asked = own.listener.known .. "\0" .. own.listener.path
 		if not (now.film:seek(0) and now.film:write(o.memory.view(asked))) then return fail(own, "no room for what is read") end
-		now.process:ask({ #asked, MOST }, "find", STEP_MS, function(answer, why) answered(own, answer, why) end)
+		now.process:send_request({ #asked, MOST }, "find", STEP_MS, function(answer, why) answered(own, answer, why) end)
 	end
 
 	function go_on()
@@ -283,7 +283,7 @@ return function(o)
 		local function based(base, to)
 			--: is(base, String); is(to, String)
 			--: returns(String)
-			return path_of.is_abs(to) and to or path_of.normalize(path_of.join(base, to))
+			return paths.is_absolute(to) and to or paths.normalize(paths.join(base, to))
 		end
 		local function with(place)
 			--: is(place, String)
@@ -291,7 +291,7 @@ return function(o)
 			local own = o.get_folder(place)
 			led(own, "commondir", function(common) ready(own, common and o.get_folder(based(place, common)) or own) end)
 		end
-		local place = path_of.join(above, ".git")
+		local place = paths.join(above, ".git")
 		if o.files.find_file_type(place) == "dir" then return with(place) end
 		-- Of a submodule, or of another working tree.
 		led(o.get_folder(above), ".git", function(line)
@@ -322,8 +322,8 @@ return function(o)
 
 	local last_commit = { label = "last commit", follow = function(path, told)
 		local whole = o.files.realpath(path) or path
-		local above, last = path_of.dirname(whole), whole
-		while above ~= last and not o.files.find_file_type(path_of.join(above, ".git")) do above, last = path_of.dirname(above), above end
+		local above, last = paths.dirname(whole), whole
+		while above ~= last and not o.files.find_file_type(paths.join(above, ".git")) do above, last = paths.dirname(above), above end
 		-- What is in the repository's own folder isn't in its commits.
 		if above == last or whole:sub(#above + 1):find("^/?%.git/") then return nil end
 		local repository, is_new = repository_at(above)

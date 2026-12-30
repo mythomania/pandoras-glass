@@ -7,9 +7,9 @@
 -- Entries that overlap have no honest reason, and are how a small archive unpacks to a huge one, so such an archive fails.
 -- What was signed is only known by the names of the signatures: META-INF of a jar, and those of Office's documents. An APK's is behind the last entry.
 local archives = require("files.archive")
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local files = require("files.file")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local memories = require("bind.memory")
 local parts = require("files.formats.zip_parts")
 local results = require("results")
@@ -134,7 +134,7 @@ end
 
 return function(tools)
 	--: is(tools, ZipFormatDependencies)
-	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
+	local deflate, inflate = create_deflate(tools.memory), create_inflate(tools.memory)
 	local directories = weak_map() --: is(directories, Map(archives.Listing, Directory))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
@@ -238,7 +238,7 @@ return function(tools)
 							crc, checked = inflate.crc32(crc, slice) % 2 ^ 32, checked + #slice
 							return nil
 						end, function()
-							if steps.is_stopped() then
+							if steps.is_canceled() then
 								checked = -1
 								return told({ discriminator = "stopped" })
 							end
@@ -356,7 +356,7 @@ return function(tools)
 			else packed_bytes = math.huge end
 			return nil
 		end, function()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local method = DEFLATED
 			if packed_bytes >= #whole then packed, packed_bytes, method = { whole }, #whole, STORED end
 			next_({ path = new.path, version_made_by = UNIX, version_needed_to_extract = PLAIN, flags = 0, method = method, last_mod_time_and_date = "", crc = crc, packed_bytes = packed_bytes, size = #whole, extra_field = "", comment = "", internal_file_attributes = 0, outer = 0, local_header_offset = 0, next_at = 0 }, packed)
@@ -438,7 +438,7 @@ return function(tools)
 		local function go_on(index)
 			--: is(index, Number)
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			for i = index, #job.kept do
 				local kept = job.kept[i]
 				if not kept then break end

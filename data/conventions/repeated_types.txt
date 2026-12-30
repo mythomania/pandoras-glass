@@ -1,10 +1,10 @@
 # The types whose name was declared more than once when the convention "a type name is declared once" of lua/pdog/conventions.lua began. Only add a name that a file already used before it had types, when it gets them; otherwise only remove from this list.
 lua/annotated_lua/javascript/tests/page/basics.lua: Part
-lua/actions/bound_action.lua: Given
-lua/actions/action.lua: Choice Param Context Action Options
-lua/actions/cancelable_operations.lua: Work Pending One
-lua/actions/menu_slot_assignment.lua: Own State Options
-lua/actions/usage.lua: Context State Usage
+lua/actions/bound_action.lua: BoundAction
+lua/actions/action.lua: ParameterChoice ActionParameter ActionContext Action ActionInvokerDependencies
+lua/actions/cancelable_operations.lua: CancelableOperation CancelableOperations OperationState
+lua/actions/menu_slot_assignment.lua: ContextSlots SlotsByContext SlotAssignmentOptions
+lua/actions/usage.lua: ContextUsage UsageByContext UsageTracker
 lua/agent_sessions/claude_code.lua: Options From Sent
 lua/agent_sessions/claude_jsonl.lua: Told Ends Piece
 lua/agent_sessions/claude_saved_sessions.lua: Options State Use
@@ -86,20 +86,20 @@ lua/collections/folder_collection.lua: Options Seen
 lua/collections/add_to_folder.lua: Options
 lua/collections/tmsu.lua: Options Known Described
 lua/colors/notation.lua: Notation
-lua/commands/blocks.lua: Kind Block Blocks
-lua/commands/description.lua: Value How Name Option Form Status Named Command
+lua/commands/blocks.lua: BlockType Block Blocks
+lua/commands/description.lua: ValueDescription ValuePlacement OptionName Option SynopsisForm ExitStatusDescription NamedDescription Command
 lua/commands/fish.lua: Word Line
-lua/commands/option_syntax.lua: Place
-lua/commands/installed_programs.lua: State Installed
-lua/commands/mdoc.lua: State Look
-lua/commands/output_reader.lua: Reader Said Way Added Format
+lua/commands/option_syntax.lua: NameRange
+lua/commands/installed_programs.lua: ProgramState InstalledPrograms
+lua/commands/mdoc.lua: MdocState MacroStyle
+lua/commands/output_reader.lua: OutputReader OutputLine MachineReadableOutput AdditionalOutput RecordFormat
 lua/commands/path_capabilities.lua: Access
 lua/commands/description_builder.lua: Token
-lua/commands/roff.lua: Frame Text
-lua/commands/process_runner.lua: Limits Change Program Commands
-lua/commands/argument_list.lua: Given Argument Call
+lua/commands/roff.lua: InputFrame StyledText
+lua/commands/process_runner.lua: ResourceLimits ProcessFileChange Program ProgramOpener
+lua/commands/argument_list.lua: ArgumentValue Argument Call
 lua/worker_process.lua: DiskFolders
-lua/computer/platform_interface.lua: OpenWith Computer
+lua/computer/platform_interface.lua: FileAssociation Computer
 lua/data/brackets.lua: Close Sum Walk
 lua/data/safe_split_points.lua: Cut Held Line Section
 lua/data/declared.lua: Fields Change Rule Rules Setting ValueType More
@@ -134,7 +134,7 @@ lua/declarative_configuration/ansible.lua: Options Found
 lua/declarative_configuration/declared.lua: Declared
 lua/declarative_configuration/nixos.lua: Options
 lua/declarative_configuration/opentofu.lua: Options
-lua/deflate.lua: Node
+lua/deflate.lua: HuffmanNode
 lua/disks/disk.lua: NeedsPassword Opened Wanted Kind Disk
 lua/disks/division.lua: Part Piece
 lua/disks/drive_rows.lua: Row Changes Listing
@@ -462,37 +462,37 @@ lua/video/stretch.lua: Take
 lua/video/styled.lua: Look Style Part
 lua/video/video_track.lua: Libraries System
 lua/video/sandboxed_video_decoder.lua: Answer
-lua/search/property_index.lua: Options Search Within Lead Row
-lua/search/condition_matching.lua: Set_ Place Option
-lua/search/index_file.lua: Thing Unread Found Search Options
-lua/search/index_process.lua: Keeping Options Counts Ask Begun Answer Searching
-lua/search/index_worker.lua: Options
-lua/search/searchable.lua: Source Found More
-lua/search/indexed_source.lua: EventLoopWithUnixTime State Kept Apart Options Keys
-lua/search/indexes.lua: Options Question
-lua/search/index_maintenance.lua: Here One There Asked
-lua/search/stored_property_types.lua: Options
+lua/search/property_index.lua: PropertyIndexOptions PropertySearch SearchScope CandidateCursor IndexRow
+lua/search/condition_matching.lua: ConditionSet IndexBucket BucketCandidate
+lua/search/index_file.lua: ItemToIndex UnreadTextCount FoundItem IndexFileSearch IndexFileOptions
+lua/search/index_process.lua: IndexMaintenanceServer IndexProcessOptions IndexedItemCounts SendIndexRequest PassStart SearchResponse OpenSearch
+lua/search/index_worker.lua: IndexWorkerOptions
+lua/search/searchable.lua: NamedSource ItemFromSource ListMore
+lua/search/indexed_source.lua: EventLoopWithUnixTime IndexState IndexStateWithDataLosses RemoteIndexer IndexedSourceOptions FoundKeys
+lua/search/indexes.lua: IndexesOptions IndexRequest
+lua/search/index_maintenance.lua: IndexMaintenanceServerOptions MaintainedIndex IndexMaintenanceClientOptions PendingRefresh
+lua/search/stored_property_types.lua: PropertyTypeStoreOptions
 lua/search/item_list.lua: Row Listing
-lua/search/property.lua: Text Property Has Condition
-lua/search/property_type.lua: Bounds
-lua/search/ranges.lua: Node
-lua/search/editable_properties.lua: Change
-lua/search/stored_editable_properties.lua: Options Move
-lua/search/sorted_texts.lua: Sorted
-lua/search/index_source.lua: Source Listed
-lua/folders/folder_search.lua: Tools ToFind Recent List_ Left
+lua/search/property.lua: TextProperty Property PropertyExists Condition
+lua/search/property_type.lua: ComparisonBounds
+lua/search/ranges.lua: IntervalNode
+lua/search/editable_properties.lua: ChangeProperty
+lua/search/stored_editable_properties.lua: EditablePropertyStoreOptions PropertyMove
+lua/search/sorted_texts.lua: SortedTexts
+lua/search/index_source.lua: IndexSource ListSourceOptions
+lua/folders/folder_search.lua: FolderSearchEventLoop FolderSourceOptions PendingChange RequestEntryPage RemainingWork
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
-lua/folders/folder_index.lua: Options Index ToFind
-lua/folders/ignore_rules.lua: Level Levels Rules Noted ToNote
-lua/folders/disk_folder.lua: Options Outline Outlined Known Latest Where DiskFolders
-lua/folders/path_locations.lua: Place Places
-lua/folders/remote.lua: Options State Server Remote
-lua/folders/remote_address.lua: Address
-lua/folders/s3.lua: Options
-lua/folders/sftp.lua: Tools Options Latest Names
-lua/folders/ssh_prompts.lua: Question
-lua/folders/entity_tags.lua: Parts
-lua/folders/webdav.lua: Tools Options Found Latest
+lua/folders/folder_index.lua: FolderIndexOptions FolderIndex SearchableFolderOptions
+lua/folders/ignore_rules.lua: IgnoreRuleLevel LevelsCallback GetIgnoreRulesText FilteredFolder FilteredFolderOptions
+lua/folders/disk_folder.lua: DiskFoldersOptions CompactListing CompactReaders KnownFile LatestStatus FolderReference DiskFolders
+lua/folders/path_locations.lua: PathLocation PathLocations
+lua/folders/remote.lua: RemoteFoldersOptions ServerState ServerConnection RemoteFolders
+lua/folders/remote_address.lua: RemoteAddress
+lua/folders/s3.lua: S3FolderOptions
+lua/folders/sftp.lua: EventLoopWithRandom SftpFolderOptions LatestAttributes RenamePaths
+lua/folders/ssh_prompts.lua: SshPrompt
+lua/folders/entity_tags.lua: EntityTagParts
+lua/folders/webdav.lua: EventLoopWithRandom WebdavFolderOptions WebdavItem LatestWebdavItem
 lua/font/characters.lua: Section
 lua/font/font_face.lua: Axis Style Feature Face
 lua/font/opentype_features.lua: Shown
@@ -564,7 +564,7 @@ lua/input/dbus_value.lua: Num Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Context Told Attribute
 lua/input/keyboard.lua: Event
 lua/input/xkb.lua: Modifier Entry Type Group Key Tokens Level Levels Call Pair Expr Named Mapped Types
-lua/folders/shared_text_file.lua: Edit
+lua/folders/shared_text_file.lua: EditText
 lua/kernel/sysfs_documentation.lua: Fact Pattern
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
@@ -614,9 +614,9 @@ lua/linux/system.lua: Options Which
 lua/linux/terminal_programs.lua: Options
 lua/linux/trash.lua: Options Place
 lua/linux/watcher.lua: Watch Options
-lua/sandboxed_process/child.lua: Answer Film
+lua/sandboxed_process/child.lua: RequestHandler InputFile
 lua/sandboxed_process/message.lua: Message
-lua/sandboxed_process/process.lua: Limits Options Question
+lua/sandboxed_process/process.lua: SandboxLimits ProcessStarterDependencies PendingRequest
 lua/logs/journal.lua: Options Raw
 lua/logs/log.lua: Entry Field
 lua/logs/syslog_files.lua: Tools Options Source Position
@@ -788,7 +788,7 @@ lua/pages/dom_tree.lua: Element Text Node Page
 lua/pages/css_values.lua: Sum Length Scale Color
 lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Lead Said Piece Room Found Held Laid Kept Shown
 lua/pages/webkit.lua: Png Options Node Said Placed
-lua/path.lua: Entry
+lua/path.lua: DirectoryEntry
 lua/pdf/fonts.lua: Sample
 lua/pdf/pdf_text.lua: Rect
 lua/pdf/libraries.lua: Build Library Options Fetching Member
@@ -852,7 +852,7 @@ lua/geography/nominatim.lua: Options
 lua/geography/open_meteo.lua: Options
 lua/geography/osrm.lua: Options
 lua/geography/geographic_location.lua: Position Place Places Step Way By Ways
-lua/change_plans/change_plan.lua: Change Plan Snapshot
+lua/change_plans/change_plan.lua: PlannedChange ChangePlan RestorableState
 lua/players/mpd.lua: Answer
 lua/players/player.lua: Phase Playing Player
 lua/power/power_control.lua: Hold Happening Computer
@@ -878,7 +878,7 @@ lua/repositories/pijul.lua: Options Entry Files Logged Status Clash Merging
 lua/repositories/repository.lua: Line Change Version Conflict Branches Got Source Sources Repository
 lua/repositories/command_queue.lua: Options How
 lua/repositories/svn.lua: Layout Options Info Status Clash Logged
-lua/results.lua: Failed Result Progress Operation Content Key Login Writing Gap EventLoop
+lua/results.lua: Failed Result Progress Operation Content Key Credentials ContentWriter SubscriptionStart EventLoop
 lua/processes/podman.lua: Options Known
 lua/processes/process_rows.lua: Options Known
 lua/processes/processes.lua: Machine Signal Options Known
@@ -1028,8 +1028,8 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Coming Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/times/repeats.lua: Unit
-lua/times/zones.lua: Zone Beginning Rule
+lua/times/repeats.lua: RecurrenceUnit
+lua/times/zones.lua: TimeZone TransitionRule PosixTimeZoneRule
 lua/ui/item_queries.lua: Step Between All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
@@ -1096,7 +1096,7 @@ lua/unicode/encoding_guess.lua: Known
 lua/unicode/encoding_lists.lua: Language
 lua/unicode/encodings.lua: Decoder
 lua/unicode/names.lua: Block Names
-lua/call_observer.lua: Kept Content HeardOne Entry
+lua/call_observer.lua: RetainedContent ObservedContent ValueReceivedEvent CallLogEntry
 lua/wayland/background_blur.lua: Options
 lua/wayland/buffers.lua: Connection Buffer
 lua/wayland/cursor.lua: Connection Options
@@ -1117,30 +1117,30 @@ lua/wayland/toplevel_tag_pinning.lua: On
 lua/wayland/text_input.lua: Connection Sent
 lua/wayland/touch.lua: Event Waiting
 lua/wayland/window.lua: System Queue Held Pending Size Here Target
-lua/web/calls.lua: Hear Waiting Hearer Call Options
-lua/web/codec.lua: Written Bytes Told HeardOne Started Entry
-lua/web/device_link.lua: Options
-lua/web/type_descriptions.lua: Text Nothing Login List_ Part Named Field Way Record Choice Type Types
-lua/web/devices.lua: Word Saved Options Listed
-lua/web/frames.lua: Got
-lua/web/http.lua: Header Request
-lua/web/json.lua: Null Items Object Table How
-lua/web/page_connection.lua: Reading Answer Asking End Things Open Page Records Wire Read Options Kind
-lua/web/qr.lua: Version Code
-lua/web/resource_server.lua: Answer Stream Options Given Kept
-lua/web/server.lua: Connection Listener Content First Options Address What Giving Coming
-lua/web/event_stream.lua: Wire Listening Options
+lua/web/calls.lua: HttpResponseCallback CompletionListener PendingResponse TrackedCall CallRegistryOptions
+lua/web/codec.lua: EncodedSuccess BytesSuccess EncodedResult EncodedEvent SubscriptionStarted RegisteredObject
+lua/web/device_link.lua: DeviceConnectionViewOptions
+lua/web/type_descriptions.lua: TextType NoValueType LoginType ListType ListPageType TypeReference RecordField ResponseType RecordType ChoiceType TypeDescription TypeDescriptions
+lua/web/devices.lua: DeviceInvitation SavedDevices DeviceRegistryOptions DeviceInfo
+lua/web/frames.lua: WebSocketMessage
+lua/web/http.lua: HttpHeader HttpRequest
+lua/web/json.lua: Null JsonArray JsonObject JsonTableValue JsonParseOptions
+lua/web/page_connection.lua: ReadMethod AnswerWriterCallback QueryMethod ChangeResultCallback SharedObjects RunningChange PageState PageStateStore WebSocketConnection ActiveReading SharedObjectServerOptions EntryHandler
+lua/web/qr.lua: QrVersion QrCode
+lua/web/resource_server.lua: HttpResponse ContentReader ResourceServerOptions CachedObject GenerationCache
+lua/web/server.lua: Connection Listener HttpContent InitialValuesReader WebServerOptions BaseUrl SiteOptions ContentTransfer IncompleteRequest
+lua/web/event_stream.lua: WebSocketConnection ConnectionListener EventStreamOptions
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
-lua/window/saved_position.lua: Box Screen Kind
-lua/window/pinning.lua: Level Edges Room
-lua/window/popup_positioning.lua: Line
+lua/window/saved_position.lua: WindowBox MonitorGeometry WindowDesktopState
+lua/window/pinning.lua: PinnedLevel ScreenEdges ReservedSpaceMode
+lua/window/popup_positioning.lua: PopupAxis
 lua/window/popup.lua: Rect Margin Popup
-lua/window/data_exchange.lua: Keys
-lua/window/desktop_window_positions.lua: Screen
-lua/window/text_input.lua: State Event
-lua/window/window.lua: Session WindowOptions Field Dragged Move Scale Frame Close Decoration Focus Origin Key Modifier Event WindowRectCallback Window
+lua/window/data_exchange.lua: PressedModifiers
+lua/window/desktop_window_positions.lua: DesktopScreen
+lua/window/text_input.lua: TextInputState InputMethodEvent
+lua/window/window.lua: WindowSession WindowOptions FocusedTextField DataDragEvent TouchMoveEvent ScaleChangeEvent FrameEvent WindowCloseEvent DecorationChangeEvent FocusChangeEvent PinnedWindowOrigin KeyPressEvent ModifierPressEvent WindowEvent WindowRectCallback Window
 lua/windows/commands.lua: Options Seen Snapshot
 lua/windows/worker_process.lua: Options
 lua/windows/window_events.lua: Event Heard Screen Desk

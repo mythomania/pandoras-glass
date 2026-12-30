@@ -14,7 +14,7 @@
 local property = require("search.property")
 local results = require("results")
 
---: local Running = results.Operation
+--: local Operation = results.Operation
 --: Row = {
 --:   key = results.Key(String),
 --:   name = String,
@@ -25,9 +25,9 @@ local results = require("results")
 --:   deleted_keys = List(String),
 --: }
 --: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
---:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(ListChanges) }, { Running }))),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Operation })),
+--:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Operation })),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(ListChanges) }, { Operation }))),
 --: }
 
-return { PARENT = "parent_key" }
+return { PARENT_KEY_PROPERTY_NAME = "parent_key" }

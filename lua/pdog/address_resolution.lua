@@ -28,7 +28,7 @@ local M = {}
 --: }
 --: Options = {
 --:   reach = reaching.ResourceClient,
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   title = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --: }
 --: ThingsAt = {

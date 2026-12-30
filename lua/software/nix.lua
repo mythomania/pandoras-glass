@@ -125,7 +125,7 @@ return function(o)
 		--: returns(List(String), Map(String, String))
 		local paths, from = {}, {} --: is(paths, List(String)); is(from, Map(String, String))
 		local text = disk.read_file(root .. top .. "/manifest.json")
-		local read = text and json.read(text)
+		local read = text and json.parse(text)
 		local elements = type(read) == "table" and read.discriminator == "object" and read.fields.elements or nil
 		if type(elements) == "table" and elements.discriminator ~= "null" then
 			local all = {} --: is(all, List(json.Json))
@@ -265,7 +265,7 @@ return function(o)
 				if own and type(to) == "number" and to ~= from then own.refs[#own.refs + 1] = to end
 			end
 			if not by_path[top] then return told(results.failed("the Nix database doesn't have " .. top)) end
-			told(results.with_losses(packages_of(top, paths, by_path), {}))
+			told(results.success_with_data_losses(packages_of(top, paths, by_path), {}))
 		end)
 		return steps.operation
 	end, find_owner = function(path)

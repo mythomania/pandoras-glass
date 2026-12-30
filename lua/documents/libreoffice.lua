@@ -47,7 +47,7 @@ local function converter(options, sources, targets, how, known_losses)
 		--: is(order, converters.Order)
 		--: is(told, results.ResultCallback(results.WithDataLosses(converters.Converted)))
 		local problem = own and converters.problem_of(own, order)
-		if not options.program.is_shut_in then problem = "LibreOffice has to be shut in" end
+		if not options.program.is_sandboxed then problem = "LibreOffice has to be shut in" end
 		if order.title then problem = problem or "a title can't be given here" end
 		local begins = BEGINS[order.original.format.file_extension]
 		if begins and order.original.content:sub(1, #begins) ~= begins then problem = problem or "this isn't " .. order.original.format.name end
@@ -60,8 +60,8 @@ local function converter(options, sources, targets, how, known_losses)
 			--: is(files, Map(String, String))
 			files[source_name] = original.content
 			working.with_files(options.work, files, steps, done, function(folder, place, finish)
-				--: is(folder, folders.Folder); is(place, places.Place); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
-				local source, made_in = place:child(source_name), place:child("made")
+				--: is(folder, folders.Folder); is(place, places.PathCapability); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
+				local source, made_in = place:create_child(source_name), place:create_child("made")
 				if not source or not made_in then return finish(results.failed("this place can't be given to a program")) end
 				local call = soffice.call({ how, soffice.headless(), soffice.norestore(), soffice.nolockcheck(), soffice.env_UserInstallation("file://" .. place.path .. "/settings"), soffice.convert_to_(FILTERS[format.file_extension] or format.file_extension), soffice.outdir(), soffice.path(made_in), soffice.path(source) })
 				-- Its graphics are calculated without the graphics card.
@@ -77,16 +77,16 @@ local function converter(options, sources, targets, how, known_losses)
 							local converted, losses, reader = { content = content, format = format, is_checked = false }, {}, options.reader
 							--: is(converted, converters.Converted); is(losses, List(results.DataLoss))
 							losses[1] = known_losses[format.file_extension]
-							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.with_losses(converted, losses)) end
+							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.success_with_data_losses(converted, losses)) end
 							steps.set_current_operation(reader.read(original, function(before)
 								if before.discriminator == "stopped" then return finish(before) end
-								if before.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
+								if before.discriminator ~= "done" then return finish(results.success_with_data_losses(converted, losses)) end
 								steps.set_current_operation(reader.read({ content = content, format = format }, function(after)
 									if after.discriminator == "stopped" then return finish(after) end
-									if after.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
+									if after.discriminator ~= "done" then return finish(results.success_with_data_losses(converted, losses)) end
 									for _, one in ipairs(comparing.find_data_losses(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end
 									converted.is_checked = true
-									finish(results.with_losses(converted, losses))
+									finish(results.success_with_data_losses(converted, losses))
 								end))
 							end))
 						end)

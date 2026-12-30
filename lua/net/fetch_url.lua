@@ -184,7 +184,7 @@ return function(options)
 			from, kind = at, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
 				local after = http.after_ms(head.headers, tools.unix_time())
-				problem = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
+				problem = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, retry_after_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
 		end, body = function(bytes)
 			heard_ms = tools.now_ms()

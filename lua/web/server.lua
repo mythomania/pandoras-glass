@@ -33,75 +33,75 @@
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
 local deflate = require("deflate")
-local calls_module = require("web.calls")
-local devices_of = require("web.devices")
+local call_registry = require("web.calls")
+local device_registry = require("web.devices")
 local dns = require("net.dns")
-local digests = require("object_store.incremental_sha256")
-local frames = require("web.frames")
+local create_sha256 = require("object_store.incremental_sha256")
+local websocket_frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
-local percent = require("web.percent")
-local lines = require("web.page_connection")
+local percent_encoding = require("web.percent")
+local shared_object_server = require("web.page_connection")
 local memories = require("bind.memory")
 local json = require("web.json")
-local reaching = require("web.resource_server")
+local resource_server = require("web.resource_server")
 local results = require("results")
-local telling = require("web.event_stream")
+local event_stream = require("web.event_stream")
 
---: extends(lines.Connection, telling.Listening)
---: extends(telling.Wire, lines.Wire)
+--: extends(shared_object_server.Connection, event_stream.ConnectionListener)
+--: extends(event_stream.WebSocketConnection, shared_object_server.WebSocketConnection)
 
 local M = {}
 
 local max, min = math.max, math.min
 
 -- A message (bytes): the ids of 100,000 things are 1.3 MB.
-local MOST = 4 * 1024 * 1024
+local MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 -- Read or written at once (bytes).
-local READ = 65536
+local MAX_TRANSFER_BYTES = 65536
 -- With so many connections, further ones are closed at once.
-local MOST_CONNECTIONS = 128
+local MAX_CONNECTIONS = 128
 -- What a page can send at once, such as a file; larger ones go in pieces (bytes).
-local MOST_SENT = 32 * 1024 * 1024
+local MAX_CALL_BODY_BYTES = 32 * 1024 * 1024
 -- How long a request may take to come, an answer without any progress, and the other side to close (ms).
-local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
+local REQUEST_TIMEOUT_MS, WRITE_TIMEOUT_MS, CLOSE_TIMEOUT_MS = 10000, 30000, 2000
 -- Of a content that is sent as it's read: read at once (bytes), and how long the other side may take nothing of it, as a player that is paused does (ms).
-local PIECE, PAUSED_MS = 2 ^ 18, 10 * 60 * 1000
+local CONTENT_CHUNK_BYTES, CONTENT_WRITE_TIMEOUT_MS = 2 ^ 18, 10 * 60 * 1000
 -- How long something may take that was asked for, such as a folder of a far machine (ms).
-local ASKED_MS = 10 * 60 * 1000
+local RESPONSE_TIMEOUT_MS = 10 * 60 * 1000
 -- RFC 6455, section 1.3
-local HANDSHAKE = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+local WEBSOCKET_HANDSHAKE_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 -- As long as browsers allow (seconds).
-local COOKIE_AGE = 400 * 24 * 3600
+local COOKIE_MAX_AGE_SECONDS = 400 * 24 * 3600
 -- What is shorter fits into a packet as it is (bytes).
-local PACKED_FROM = 1000
+local MIN_COMPRESSED_BYTES = 1000
 -- A browser keeps it, and asks each time whether it's still the same.
-local KEPT = "private, no-cache"
+local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 
---: local Header = http.Header
+--: local HttpHeader = http.HttpHeader
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}), drop = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
---: Content = { media_type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
---: First = Function({ List(String) }, { String })
---: Options = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
---: Address = { origin = String, prefix = String }
---: What = { name = String, port = Number, listen_addresses = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), get_root_writers = Optional(Function({ String }, { Optional(reaching.RootWriters) })), only_reads = Optional(Function({ String }, { Boolean })), get_shared_objects = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), save_devices = Optional(Function({ devices_of.Saved }, {})) }
+--: HttpContent = { media_type = String, body = String, is_cacheable = Optional(Boolean), header_overrides = Optional(Map(String, String)), status = Optional(Number) }
+--: InitialValuesReader = Function({ List(String) }, { String })
+--: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: BaseUrl = { origin = String, url_path_prefix = String }
+--: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), get_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
 
-local SAFE = {
+local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
 	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
---: is(SAFE, List(Header))
+--: is(SECURITY_HEADERS, List(HttpHeader))
 
 -- For what only the page's own program reads, and nobody opens. It's paid for with each of them.
-local SAFE_DATA = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Resource-Policy", "same-origin" } }
---: is(SAFE_DATA, List(Header))
+local DATA_SECURITY_HEADERS = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Resource-Policy", "same-origin" } }
+--: is(DATA_SECURITY_HEADERS, List(HttpHeader))
 
 -- What a device gets that isn't let in. The word of a link stands after "#", which a browser sends to nobody, so it takes a script.
 -- prefix: what comes before all of our paths.
-local function entry_page(prefix)
-	--: is(prefix, String)
+local function create_entry_page(path_prefix)
+	--: is(path_prefix, String)
 	--: returns(String)
 	return [[<!DOCTYPE html>
 <html lang="en">
@@ -109,12 +109,12 @@ local function entry_page(prefix)
 <meta name="viewport" content="width=device-width">
 <title>Not connected</title>
 <p id="says">This device isn't connected. Create a new link on the computer and open it here.</p>
-<script src="]] .. prefix .. [[/enter.js"></script>
+<script src="]] .. path_prefix .. [[/enter.js"></script>
 </html>
 ]]
 end
 -- The path of the device is kept for this origin, port included; a cookie would tell it to other ports.
-local ENTER = [[
+local ENTRY_SCRIPT = [[
 const says = document.getElementById("says"), word = location.hash.slice(1), here = location.pathname;
 const base = new URL(".", document.currentScript.src).pathname, name = base === "/" ? "path" : `path of ${base}`;
 let kept = null;
@@ -136,186 +136,186 @@ else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
 -- to: the byte after the last one; nil: as many as there are.
---: Giving = { read = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }), at = Number, to = Optional(Number), is_reading = Boolean }
---: Coming = { request = http.Request, parts = List(String), missing = Number }
+--: ContentTransfer = { read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }), next_offset = Number, end_offset = Optional(Number), is_chunk_requested = Boolean }
+--: IncompleteRequest = { request = http.HttpRequest, parts = List(String), missing_byte_count = Number }
 
-local function is_here(link)
+local function is_local_link(link)
 	--: is(link, String)
 	--: returns(Boolean)
 	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
 	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
 end
-M.is_here = is_here
+M.is_local_link = is_local_link
 
-local Handing = {}
-Handing.__index = Handing
+local HostedSite = {}
+HostedSite.__index = HostedSite
 
 -- One connection. As a request comes; "asked", while what it asked for is on its way; "giving", while a content is read and sent; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
 -- the other side closes.
-local Visitor = {}
-Visitor.__index = Visitor
+local HttpConnection = {}
+HttpConnection.__index = HttpConnection
 
-local function mode_of(self)
-	--: is(self, Visitor)
+local function get_watch_mode(self)
+	--: is(self, HttpConnection)
 	--: returns(Optional(String))
-	local giving = self.giving
-	local writes, reads = #self.out > 0 or giving ~= nil and not giving.is_reading, not self.is_full
-	return writes and (reads and "both" or "write") or reads and "read" or nil
+	local content_transfer = self.content_transfer
+	local wants_write, wants_read = #self.unsent_chunks > 0 or content_transfer ~= nil and not content_transfer.is_chunk_requested, not self.is_reading_paused
+	return wants_write and (wants_read and "both" or "write") or wants_read and "read" or nil
 end
 
 -- is_cut: what was sent and hasn't arrived isn't to arrive any more.
-local function close(self, is_cut)
-	--: is(self, Visitor)
-	--: is(is_cut, Optional(Boolean))
+local function close_connection(self, discards_unsent)
+	--: is(self, HttpConnection)
+	--: is(discards_unsent, Optional(Boolean))
 	--: returns()
-	local line, leave = self.line, self.leave
-	self.out, self.unsent, self.giving = {}, 0, nil
-	self.state = "over"
-	if leave then
-		self.leave = nil
-		leave()
+	local websocket_listener, stop_waiting = self.websocket_listener, self.stop_waiting
+	self.unsent_chunks, self.unsent_byte_count, self.content_transfer = {}, 0, nil
+	self.connection_state = "over"
+	if stop_waiting then
+		self.stop_waiting = nil
+		stop_waiting()
 	end
-	if line then
-		self.line = nil
-		line:gone()
+	if websocket_listener then
+		self.websocket_listener = nil
+		websocket_listener:on_connection_closed()
 	end
-	if is_cut then self.connection:drop() else self.connection:close() end
-	local visitors = self.handing.visitors
-	for i, one in ipairs(visitors) do
-		if one == self then
-			table.remove(visitors, i)
+	if discards_unsent then self.connection:drop() else self.connection:close() end
+	local http_connections = self.hosted_site.http_connections
+	for index, http_connection in ipairs(http_connections) do
+		if http_connection == self then
+			table.remove(http_connections, index)
 			break
 		end
 	end
 end
 
-local function watch(self)
-	--: is(self, Visitor)
+local function update_watch(self)
+	--: is(self, HttpConnection)
 	--: returns()
-	if self.state == "over" then return end
-	local mode = mode_of(self)
-	if mode == self.mode then return end
-	self.mode = mode
-	self.connection:watch(mode and function() self:ready() end or nil, mode)
+	if self.connection_state == "over" then return end
+	local mode = get_watch_mode(self)
+	if mode == self.watch_mode then return end
+	self.watch_mode = mode
+	self.connection:watch(mode and function() self:on_ready() end or nil, mode)
 end
 
 -- Sends what there's room for.
-local function push(self)
-	--: is(self, Visitor)
+local function write_pending(self)
+	--: is(self, HttpConnection)
 	--: returns()
 	while true do
-		local first = self.out[1]
-		if not first then break end
-		local n = self.connection:write((first:sub(self.at + 1, self.at + READ)))
-		if not n then return close(self) end
-		if n == 0 then break end
-		self.at, self.unsent, self.moved = self.at + n, self.unsent - n, self.now_ms()
-		if self.at == #first then
-			table.remove(self.out, 1)
-			self.at = 0
+		local first_chunk = self.unsent_chunks[1]
+		if not first_chunk then break end
+		local written_count = self.connection:write((first_chunk:sub(self.written_offset + 1, self.written_offset + MAX_TRANSFER_BYTES)))
+		if not written_count then return close_connection(self) end
+		if written_count == 0 then break end
+		self.written_offset, self.unsent_byte_count, self.last_progress_at_ms = self.written_offset + written_count, self.unsent_byte_count - written_count, self.now_ms()
+		if self.written_offset == #first_chunk then
+			table.remove(self.unsent_chunks, 1)
+			self.written_offset = 0
 		end
 	end
-	watch(self)
+	update_watch(self)
 end
 
-local function send(self, text)
-	--: is(self, Visitor)
-	--: is(text, String)
+local function queue_bytes(self, bytes)
+	--: is(self, HttpConnection)
+	--: is(bytes, String)
 	--: returns()
-	if #self.out == 0 then self.moved = self.now_ms() end
-	self.out[#self.out + 1] = text
-	self.unsent = self.unsent + #text
-	push(self)
+	if #self.unsent_chunks == 0 then self.last_progress_at_ms = self.now_ms() end
+	self.unsent_chunks[#self.unsent_chunks + 1] = bytes
+	self.unsent_byte_count = self.unsent_byte_count + #bytes
+	write_pending(self)
 end
 
-local function finish(self)
-	--: is(self, Visitor)
+local function close_after_write(self)
+	--: is(self, HttpConnection)
 	--: returns()
-	if self.state == "over" then return end
-	self.state, self.is_full, self.ends = "ending", false, self.now_ms() + CLOSE_MS
-	watch(self)
-	self.handing:soon()
+	if self.connection_state == "over" then return end
+	self.connection_state, self.is_reading_paused, self.deadline_ms = "ending", false, self.now_ms() + CLOSE_TIMEOUT_MS
+	update_watch(self)
+	self.hosted_site:schedule_processing()
 end
 
 -- Ends a WebSocket. What hasn't left yet doesn't leave any more; if a frame has left in part, not even the reason can.
-local function hang_up(self, code)
-	--: is(self, Visitor)
-	--: is(code, Number)
+local function close_websocket(self, close_code)
+	--: is(self, HttpConnection)
+	--: is(close_code, Number)
 	--: returns()
-	if self.state ~= "line" then return end
-	if self.at > 0 then return close(self) end
-	self.out, self.unsent, self.line = {}, 0, nil
-	self.state = "ending"
-	send(self, frames.close(code))
-	finish(self)
+	if self.connection_state ~= "line" then return end
+	if self.written_offset > 0 then return close_connection(self) end
+	self.unsent_chunks, self.unsent_byte_count, self.websocket_listener = {}, 0, nil
+	self.connection_state = "ending"
+	queue_bytes(self, websocket_frames.encode_close_frame(close_code))
+	close_after_write(self)
 end
 
 -- own: instead of ours of the same name. keep: whether a browser may for a year, without asking whether it's still the same; or how it may. Only the browser, not what stands between.
-local function answer(self, status, more, body, without_body, keep, own, safe)
-	--: is(self, Visitor)
+local function send_response(self, status, extra_headers, body, without_body, cache_policy, header_overrides, security_headers)
+	--: is(self, HttpConnection)
 	--: is(status, Number)
-	--: is(more, List(Header))
+	--: is(extra_headers, List(HttpHeader))
 	--: is(body, String)
 	--: is(without_body, Optional(Boolean))
-	--: is(keep, Optional(OneOf(Boolean, String)))
-	--: is(own, Optional(Map(String, String)))
-	--: is(safe, Optional(List(Header)))
+	--: is(cache_policy, Optional(OneOf(Boolean, String)))
+	--: is(header_overrides, Optional(Map(String, String)))
+	--: is(security_headers, Optional(List(HttpHeader)))
 	--: returns()
-	local headers = { { "Cache-Control", type(keep) == "string" and keep or keep and "private, max-age=31536000, immutable" or "no-store" } }
-	--: is(headers, List(Header))
-	for _, header in ipairs(safe or SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
-	for _, header in ipairs(more) do headers[#headers + 1] = header end
-	self.state = "ending"
-	send(self, http.serialize_response(status, headers, body, without_body))
-	finish(self)
+	local headers = { { "Cache-Control", type(cache_policy) == "string" and cache_policy or cache_policy and "private, max-age=31536000, immutable" or "no-store" } }
+	--: is(headers, List(HttpHeader))
+	for _, header in ipairs(security_headers or SECURITY_HEADERS) do headers[#headers + 1] = { header[1], header_overrides and header_overrides[header[1]] or header[2] } end
+	for _, header in ipairs(extra_headers) do headers[#headers + 1] = header end
+	self.connection_state = "ending"
+	queue_bytes(self, http.serialize_response(status, headers, body, without_body))
+	close_after_write(self)
 end
 
-local function plain(self, status, text)
-	--: is(self, Visitor)
+local function send_plain_text(self, status, text)
+	--: is(self, HttpConnection)
 	--: is(status, Number)
 	--: is(text, String)
 	--: returns()
 	local headers = { { "Content-Type", "text/plain; charset=utf-8" } }
-	--: is(headers, List(Header))
-	answer(self, status, headers, text)
+	--: is(headers, List(HttpHeader))
+	send_response(self, status, headers, text)
 end
 
 -- The next message for the line; whatever else a browser says is dealt with here.
-local function next_message(self)
-	--: is(self, Visitor)
+local function read_next_message(self)
+	--: is(self, HttpConnection)
 	--: returns(Optional(String))
-	local reader, pong = self.reader, nil
-	--: is(pong, Optional(String))
-	while self.state == "line" do
-		local got, why = nil, nil
-		local ok, reason = pcall(function()
-			got = reader:next()
+	local frame_reader, pong_payload = self.frame_reader, nil
+	--: is(pong_payload, Optional(String))
+	while self.connection_state == "line" do
+		local message, error_message = nil, nil
+		local is_success, caught_error_message = pcall(function()
+			message = frame_reader:read_next_message()
 		end)
-		--: is(got, Optional(frames.Got))
-		if not ok then why = reason end
-		if why then
-			self.log("a page was refused: " .. why)
-			local line = self.line
-			if line then line:gone() end
-			hang_up(self, 4000)
+		--: is(message, Optional(websocket_frames.WebSocketMessage))
+		if not is_success then error_message = caught_error_message end
+		if error_message then
+			self.log("a page was refused: " .. error_message)
+			local websocket_listener = self.websocket_listener
+			if websocket_listener then websocket_listener:on_connection_closed() end
+			close_websocket(self, 4000)
 			return nil
 		end
 		-- Of many pings, only the last wants an answer (RFC 6455, section 5.5.3).
-		if got and got.discriminator == "ping" then
-			pong = got.data
-		elseif got and got.discriminator == "close" then
-			local line = self.line
-			if line then line:gone() end
-			hang_up(self, 1000)
+		if message and message.discriminator == "ping" then
+			pong_payload = message.data
+		elseif message and message.discriminator == "close" then
+			local websocket_listener = self.websocket_listener
+			if websocket_listener then websocket_listener:on_connection_closed() end
+			close_websocket(self, 1000)
 			return nil
 		else
-			local text = got and got.discriminator == "text" and got.text or nil
-			if text or not got then
-				if pong then send(self, frames.pong(pong)) end
-				if text and self.state == "line" then return text end
-				if not got then
-					self.is_full = false
-					watch(self)
+			local text = message and message.discriminator == "text" and message.text or nil
+			if text or not message then
+				if pong_payload then queue_bytes(self, websocket_frames.encode_pong_frame(pong_payload)) end
+				if text and self.connection_state == "line" then return text end
+				if not message then
+					self.is_reading_paused = false
+					update_watch(self)
 					return nil
 				end
 			end
@@ -325,636 +325,636 @@ local function next_message(self)
 end
 
 -- connect(device, wire): who listens from then on, or nil
-local function open_line(self, request, device, connect)
-	--: is(connect, Function({ String, telling.Wire }, { Optional(telling.Listening) }))
-	--: is(self, Visitor)
-	--: is(request, http.Request)
-	--: is(device, Optional(String))
+local function open_websocket(self, request, device_id, connect_listener)
+	--: is(connect_listener, Function({ String, event_stream.WebSocketConnection }, { Optional(event_stream.ConnectionListener) }))
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
+	--: is(device_id, Optional(String))
 	--: returns()
-	local headers, handing = request.headers, self.handing
-	local key = headers["sec-websocket-key"] or ""
+	local headers, hosted_site = request.headers, self.hosted_site
+	local websocket_key = headers["sec-websocket-key"] or ""
 	if request.method ~= "GET" or (headers.upgrade or ""):lower() ~= "websocket" or not (headers.connection or ""):lower():find("upgrade", 1, true)
-		or headers["sec-websocket-version"] ~= "13" or #key ~= 24 or not key:find("^[%w+/]+==$") then
-		return plain(self, 400, "Not a valid WebSocket request.")
+		or headers["sec-websocket-version"] ~= "13" or #websocket_key ~= 24 or not websocket_key:find("^[%w+/]+==$") then
+		return send_plain_text(self, 400, "Not a valid WebSocket request.")
 	end
-	self.state, self.is_line = "line", true
-	local upgrade = { { "Upgrade", "websocket" }, { "Connection", "Upgrade" }, { "Sec-WebSocket-Accept", hash.base64(hash.sha1(key .. HANDSHAKE)) } }
-	--: is(upgrade, List(Header))
-	send(self, http.serialize_response(101, upgrade, ""))
-	if self.state ~= "line" then return end
+	self.connection_state, self.is_websocket = "line", true
+	local upgrade_headers = { { "Upgrade", "websocket" }, { "Connection", "Upgrade" }, { "Sec-WebSocket-Accept", hash.base64_from_bytes(hash.sha1(websocket_key .. WEBSOCKET_HANDSHAKE_GUID)) } }
+	--: is(upgrade_headers, List(HttpHeader))
+	queue_bytes(self, http.serialize_response(101, upgrade_headers, ""))
+	if self.connection_state ~= "line" then return end
 	-- A page can't see why a request was refused, only why a connection ended.
-	if not device then
+	if not device_id then
 		-- The answer has to leave as a whole, else the reason can't follow it.
-		if #self.out > 0 then return close(self) end
-		return hang_up(self, 4001)
+		if #self.unsent_chunks > 0 then return close_connection(self) end
+		return close_websocket(self, 4001)
 	end
-	self.reader:add(request.rest)
-	self.is_full = true
-	local wire = {
-		next = function() return next_message(self) end,
-		send = function(text) send(self, frames.text(text)) end,
-		unsent = function() return self.unsent end,
-		close = function(code) hang_up(self, code) end,
+	self.frame_reader:add_bytes(request.bytes_after_request)
+	self.is_reading_paused = true
+	local websocket = {
+		read_message = function() return read_next_message(self) end,
+		send = function(text) queue_bytes(self, websocket_frames.encode_text_frame(text)) end,
+		get_unsent_byte_count = function() return self.unsent_byte_count end,
+		close = function(close_code) close_websocket(self, close_code) end,
 	}
-	--: is(wire, telling.Wire)
-	local line = connect(device, wire)
-	self.line = line
-	if not line then return hang_up(self, 1001) end
-	handing:soon()
+	--: is(websocket, event_stream.WebSocketConnection)
+	local websocket_listener = connect_listener(device_id, websocket)
+	self.websocket_listener = websocket_listener
+	if not websocket_listener then return close_websocket(self, 1001) end
+	hosted_site:schedule_processing()
 end
 
 -- The address by which a request came, by its Host; nil: it isn't one of ours.
-local function address_of(self, request)
-	--: is(self, Handing)
-	--: is(request, http.Request)
-	--: returns(Optional(Address))
+local function find_base_url(self, request)
+	--: is(self, HostedSite)
+	--: is(request, http.HttpRequest)
+	--: returns(Optional(BaseUrl))
 	local host = request.headers.host or ""
-	for _, one in ipairs(self.addresses) do
-		if one.origin:match("//(.*)$") == host then return one end
+	for _, base_url in ipairs(self.base_urls) do
+		if base_url.origin:match("//(.*)$") == host then return base_url end
 	end
 	-- No other site can have a number as its name, so these are safe from DNS rebinding.
-	local number = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
+	local ip_address = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
 	local port = host:match("[%]%d]:(%d+)$") or "80"
-	if self.is_open and number and dns.address(number) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, prefix = "" } end
+	if self.is_reachable_from_network and ip_address and dns.address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
 	return nil
 end
 
 -- Reads the next piece of a content once the one before has left. Called at most once in a turn of the program, so that a large file doesn't keep everything else waiting.
-local function pour(self)
-	--: is(self, Visitor)
+local function send_next_chunk(self)
+	--: is(self, HttpConnection)
 	--: returns()
-	local giving = self.giving
-	if not giving or giving.is_reading or #self.out > 0 then return end
-	local to = giving.to
-	local count = to and min(PIECE, to - giving.at) or PIECE
-	giving.is_reading = true
-	local running = giving.read(giving.at, count, function(part)
-		--: is(part, results.Result(String))
-		if self.giving ~= giving then return end
-		self.leave = nil
-		giving.is_reading = false
+	local content_transfer = self.content_transfer
+	if not content_transfer or content_transfer.is_chunk_requested or #self.unsent_chunks > 0 then return end
+	local end_offset = content_transfer.end_offset
+	local byte_count = end_offset and min(CONTENT_CHUNK_BYTES, end_offset - content_transfer.next_offset) or CONTENT_CHUNK_BYTES
+	content_transfer.is_chunk_requested = true
+	local operation = content_transfer.read_byte_range(content_transfer.next_offset, byte_count, function(result)
+		--: is(result, results.Result(String))
+		if self.content_transfer ~= content_transfer then return end
+		self.stop_waiting = nil
+		content_transfer.is_chunk_requested = false
 		-- The browser sees that it's incomplete, as the size was said before, or the end of the last part is missing.
-		if part.discriminator ~= "done" or to and #part.value < count then
-			self.log("a file couldn't be sent to its end: " .. (part.discriminator ~= "done" and part.discriminator ~= "stopped" and part.error_message or "it's shorter than expected"))
-			return close(self, true)
+		if result.discriminator ~= "done" or end_offset and #result.value < byte_count then
+			self.log("a file couldn't be sent to its end: " .. (result.discriminator ~= "done" and result.discriminator ~= "stopped" and result.error_message or "it's shorter than expected"))
+			return close_connection(self, true)
 		end
-		local bytes = part.value
-		giving.at = giving.at + #bytes
-		local is_last = to and giving.at >= to or not to and #bytes < count
-		if is_last then self.giving = nil end
-		send(self, to and bytes or http.chunk(bytes) .. (is_last and http.LAST_CHUNK or ""))
-		if is_last then finish(self) end
+		local bytes = result.value
+		content_transfer.next_offset = content_transfer.next_offset + #bytes
+		local is_last_chunk = end_offset and content_transfer.next_offset >= end_offset or not end_offset and #bytes < byte_count
+		if is_last_chunk then self.content_transfer = nil end
+		queue_bytes(self, end_offset and bytes or http.encode_chunk(bytes) .. (is_last_chunk and http.LAST_CHUNK or ""))
+		if is_last_chunk then close_after_write(self) end
 	end)
-	if self.giving == giving and giving.is_reading then
-		self.leave = running.cancel
-		watch(self)
+	if self.content_transfer == content_transfer and content_transfer.is_chunk_requested then
+		self.stop_waiting = operation.cancel
+		update_watch(self)
 	end
 end
 
 -- Browsers show it with a viewer of their own, whose scripts reach nothing of ours. No viewer begins in a sandbox.
-local PDF = "application/pdf"
+local PDF_MEDIA_TYPE = "application/pdf"
 
 -- An <img> runs none of its scripts and loads nothing from outside. Opened by its address, it's a page: in a sandbox of its own, without scripts, and only with what is in the file.
-local SVG, OF_SVG = "image/svg+xml", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
+local SVG_MEDIA_TYPE, SVG_CONTENT_SECURITY_POLICY = "image/svg+xml", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
 
 -- Whether a browser may be told that it's of this type. Of others, such as HTML, it could run scripts, which would have all that the page has.
-local function is_shown(kind)
-	--: is(kind, String)
+local function is_displayable(media_type)
+	--: is(media_type, String)
 	--: returns(Boolean)
-	return kind == PDF or kind == SVG or kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
+	return media_type == PDF_MEDIA_TYPE or media_type == SVG_MEDIA_TYPE or media_type:find("^video/[%w.+-]+$") ~= nil or media_type:find("^audio/[%w.+-]+$") ~= nil or media_type:find("^image/[%w.+-]+$") ~= nil and not media_type:find("svg", 1, true) and not media_type:find("xml", 1, true)
 end
 
 -- A content, or the part of it that was asked for.
-local function give_content(self, request, stream)
-	--: is(self, Visitor); is(request, http.Request); is(stream, reaching.Stream)
+local function send_content(self, request, content_reader)
+	--: is(self, HttpConnection); is(request, http.HttpRequest); is(content_reader, resource_server.ContentReader)
 	--: returns()
-	local query, size, tag = "&" .. request.query, stream.size_bytes, stream.tag and '"' .. stream.tag .. '"'
-	local kind, name = percent.decoded(query:match("&type=([^&]*)") or ""):lower(), percent.decoded(query:match("&save=([^&]*)") or "")
-	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", kind == SVG and OF_SVG or "default-src 'none'; " .. (kind == PDF and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(Header))
-	for _, header in ipairs(SAFE_DATA) do headers[#headers + 1] = header end
-	if name ~= "" or not is_shown(kind) then
+	local query, size_bytes, entity_tag = "&" .. request.query, content_reader.size_bytes, content_reader.content_tag and '"' .. content_reader.content_tag .. '"'
+	local media_type, download_name = percent_encoding.decode(query:match("&type=([^&]*)") or ""):lower(), percent_encoding.decode(query:match("&save=([^&]*)") or "")
+	local headers = { { "Cache-Control", REVALIDATED_CACHE_CONTROL }, { "Content-Type", is_displayable(media_type) and media_type or "application/octet-stream" }, { "Content-Security-Policy", media_type == SVG_MEDIA_TYPE and SVG_CONTENT_SECURITY_POLICY or "default-src 'none'; " .. (media_type == PDF_MEDIA_TYPE and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(HttpHeader))
+	for _, header in ipairs(DATA_SECURITY_HEADERS) do headers[#headers + 1] = header end
+	if download_name ~= "" or not is_displayable(media_type) then
 		-- RFC 6266, section 4.3
-		headers[#headers + 1] = { "Content-Disposition", "attachment" .. (name ~= "" and "; filename*=UTF-8''" .. name:gsub("[^%w._-]", function(c) return ("%%%02X"):format(c:byte() or 0) end) or "") }
+		headers[#headers + 1] = { "Content-Disposition", "attachment" .. (download_name ~= "" and "; filename*=UTF-8''" .. download_name:gsub("[^%w._-]", function(character) return ("%%%02X"):format(character:byte() or 0) end) or "") }
 	end
-	if tag then headers[#headers + 1] = { "ETag", tag } end
-	local status, from, to = 200, 0, size
-	if size then
+	if entity_tag then headers[#headers + 1] = { "ETag", entity_tag } end
+	local status, start_offset, end_offset = 200, 0, size_bytes
+	if size_bytes then
 		headers[#headers + 1] = { "Accept-Ranges", "bytes" }
-		local first, last = http.range(request, size, tag)
-		if last == true then
-			headers[#headers + 1] = { "Content-Range", ("bytes */%.0f"):format(size) }
-			send(self, http.serialize_response(416, headers, ""))
-			return finish(self)
+		local range_start, range_end = http.parse_range(request, size_bytes, entity_tag)
+		if range_end == true then
+			headers[#headers + 1] = { "Content-Range", ("bytes */%.0f"):format(size_bytes) }
+			queue_bytes(self, http.serialize_response(416, headers, ""))
+			return close_after_write(self)
 		end
-		if first and type(last) == "number" then
-			status, from, to = 206, first, last
-			headers[#headers + 1] = { "Content-Range", ("bytes %.0f-%.0f/%.0f"):format(from, last - 1, size) }
+		if range_start and type(range_end) == "number" then
+			status, start_offset, end_offset = 206, range_start, range_end
+			headers[#headers + 1] = { "Content-Range", ("bytes %.0f-%.0f/%.0f"):format(start_offset, range_end - 1, size_bytes) }
 		end
 	end
-	if tag and status == 200 and request.headers["if-none-match"] == tag then
-		send(self, http.serialize_response(304, headers, ""))
-		return finish(self)
+	if entity_tag and status == 200 and request.headers["if-none-match"] == entity_tag then
+		queue_bytes(self, http.serialize_response(304, headers, ""))
+		return close_after_write(self)
 	end
-	self.state, self.is_content, self.moved = "giving", true, self.now_ms()
-	local is_empty = request.method == "HEAD" or to ~= nil and from >= to
+	self.connection_state, self.is_content_response, self.last_progress_at_ms = "giving", true, self.now_ms()
+	local is_empty = request.method == "HEAD" or end_offset ~= nil and start_offset >= end_offset
 	if not is_empty then
-		local giving = { read = stream.read, at = from, to = to, is_reading = false } --: is(giving, Giving)
-		self.giving = giving
+		local content_transfer = { read_byte_range = content_reader.read_byte_range, next_offset = start_offset, end_offset = end_offset, is_chunk_requested = false } --: is(content_transfer, ContentTransfer)
+		self.content_transfer = content_transfer
 	end
-	send(self, http.head(status, headers, to and to - from))
-	if is_empty and self.state ~= "over" then finish(self) end
+	queue_bytes(self, http.serialize_response_head(status, headers, end_offset and end_offset - start_offset))
+	if is_empty and self.connection_state ~= "over" then close_after_write(self) end
 end
 
 -- The path without what comes before all of ours, which a proxy may have left there.
-local function path_of(self, request)
-	--: is(self, Handing)
-	--: is(request, http.Request)
+local function path_without_prefix(self, request)
+	--: is(self, HostedSite)
+	--: is(request, http.HttpRequest)
 	--: returns(String)
-	local address, path = address_of(self, request), request.path
-	local prefix = address and address.prefix or ""
-	if prefix == "" then return path end
-	if path == prefix then return "/" end
-	return path:sub(1, #prefix + 1) == prefix .. "/" and path:sub(#prefix + 1) or path
+	local base_url, path = find_base_url(self, request), request.path
+	local path_prefix = base_url and base_url.url_path_prefix or ""
+	if path_prefix == "" then return path end
+	if path == path_prefix then return "/" end
+	return path:sub(1, #path_prefix + 1) == path_prefix .. "/" and path:sub(#path_prefix + 1) or path
 end
 
 -- What was asked for at "to/…", when it's there.
-local function give_reached(self, request, heard, may_keep)
-	--: is(self, Visitor)
-	--: is(request, http.Request)
-	--: is(heard, reaching.Answer)
-	--: is(may_keep, Boolean)
+local function send_resource_response(self, request, response, is_cacheable)
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
+	--: is(response, resource_server.HttpResponse)
+	--: is(is_cacheable, Boolean)
 	--: returns()
-	local headers, body = { { "Content-Type", heard.type } }, heard.body
-	--: is(headers, List(Header))
-	if heard.again_in_seconds then headers[2] = { "Retry-After", ("%d"):format(heard.again_in_seconds) } end
-	if not may_keep then
-		if #body >= PACKED_FROM and heard.type == "application/json" and http.accepts_encoding(request, "gzip") then
+	local headers, body = { { "Content-Type", response.response_content_type } }, response.body
+	--: is(headers, List(HttpHeader))
+	if response.retry_after_seconds then headers[2] = { "Retry-After", ("%d"):format(response.retry_after_seconds) } end
+	if not is_cacheable then
+		if #body >= MIN_COMPRESSED_BYTES and response.response_content_type == "application/json" and http.accepts_encoding(request, "gzip") then
 			headers[#headers + 1] = { "Content-Encoding", "gzip" }
-			body = self.handing.gzip(body)
+			body = self.hosted_site.gzip(body)
 		end
-		return answer(self, heard.status, headers, body, nil, nil, nil, SAFE_DATA)
+		return send_response(self, response.status, headers, body, nil, nil, nil, DATA_SECURITY_HEADERS)
 	end
-	local keep = heard.lasts or KEPT
+	local cache_policy = response.is_response_immutable or REVALIDATED_CACHE_CONTROL
 	-- Of what is in it, however it's packed.
-	local tag = 'W/"' .. hash.hex(self.handing.digest(body)):sub(1, 32) .. '"'
-	headers[#headers + 1] = { "ETag", tag }
+	local entity_tag = 'W/"' .. hash.hex_from_bytes(self.hosted_site.calculate_sha256(body)):sub(1, 32) .. '"'
+	headers[#headers + 1] = { "ETag", entity_tag }
 	-- What a 304 leaves out stays as it was (RFC 9111, section 3.2).
-	if request.headers["if-none-match"] == tag then return answer(self, 304, headers, "", nil, keep, nil, {}) end
+	if request.headers["if-none-match"] == entity_tag then return send_response(self, 304, headers, "", nil, cache_policy, nil, {}) end
 	headers[#headers + 1] = { "Vary", "Accept-Encoding" }
-	if #body >= PACKED_FROM and heard.type == "application/json" and http.accepts_encoding(request, "gzip") then
+	if #body >= MIN_COMPRESSED_BYTES and response.response_content_type == "application/json" and http.accepts_encoding(request, "gzip") then
 		headers[#headers + 1] = { "Content-Encoding", "gzip" }
-		body = self.handing.gzip(body)
+		body = self.hosted_site.gzip(body)
 	end
-	answer(self, heard.status, headers, body, nil, keep, nil, SAFE_DATA)
+	send_response(self, response.status, headers, body, nil, cache_policy, nil, DATA_SECURITY_HEADERS)
 end
 
-local function calls_of(self, device)
-	--: is(self, Handing)
-	--: is(device, String)
-	--: returns(Optional(calls_module.Calls))
-	local beginnings, reads, calls = self.beginnings, self.only_reads, self.calls[device]
-	if not calls then
-		local begins = beginnings and beginnings(device)
-		if not begins then return nil end
-		calls = calls_module.new({ now_ms = self.now_ms, random = self.random, began_ms = self.began_ms, soon = function() self:soon() end,
-			reached = reaching.new({ root_writers = begins, log = self.log, change_key = not (reads and reads(device)) and function() return hash.hex(self.random(16)) end or nil }) })
-		self.calls[device] = calls
+local function get_call_registry(self, device_id)
+	--: is(self, HostedSite)
+	--: is(device_id, String)
+	--: returns(Optional(call_registry.CallRegistry))
+	local get_root_writers, is_device_read_only, device_calls = self.get_root_writers, self.is_device_read_only, self.registries_by_device[device_id]
+	if not device_calls then
+		local root_writers = get_root_writers and get_root_writers(device_id)
+		if not root_writers then return nil end
+		device_calls = call_registry.new({ now_ms = self.now_ms, random = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
+			resource_server = resource_server.new({ root_writers = root_writers, log = self.log, create_change_key = not (is_device_read_only and is_device_read_only(device_id)) and function() return hash.hex_from_bytes(self.random(16)) end or nil }) })
+		self.registries_by_device[device_id] = device_calls
 	end
-	calls:used()
-	return calls
+	device_calls:mark_used()
+	return device_calls
 end
 
 -- What is asked for at "to/{at}/{function}" and "calls/{key}". path: without the device's own
-local function reach(self, request, device, path)
-	--: is(self, Visitor)
-	--: is(request, http.Request)
-	--: is(device, String)
+local function handle_resource_request(self, request, device_id, path)
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
+	--: is(device_id, String)
 	--: is(path, String)
 	--: returns()
 	local headers, is_change = request.headers, request.method == "POST"
-	local calls = calls_of(self.handing, device)
-	if not calls then return plain(self, 404, "Not found.") end
-	local at, name = path:match("^/to/([^/]+)/?([%w_]*)$")
-	local key, stop = path:match("^/calls/(%x+)(.*)$")
+	local device_calls = get_call_registry(self.hosted_site, device_id)
+	if not device_calls then return send_plain_text(self, 404, "Not found.") end
+	local encoded_address, method_name = path:match("^/to/([^/]+)/?([%w_]*)$")
+	local call_key, path_suffix = path:match("^/calls/(%x+)(.*)$")
 	local is_patient = not (headers.prefer or ""):find("respond-async", 1, true)
-	local hear = function(heard)
-		self.leave = nil
-		if self.state == "asked" then give_reached(self, request, heard, heard.status == 200 and heard.holds ~= "a password" and not is_change) end
-	end --: is(hear, calls_module.Hear)
-	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
-	local leave = nil
-	--: is(leave, Optional(Function({}, {})))
-	if key and #key == 32 and stop == "/stop" and is_change then
-		calls:stop(key)
-		return answer(self, 204, {}, "", nil, nil, nil, SAFE_DATA)
-	elseif key and #key == 32 and stop == "" and not is_change then leave = calls:find(key, is_patient, function(heard)
+	local on_response = function(response)
+		self.stop_waiting = nil
+		if self.connection_state == "asked" then send_resource_response(self, request, response, response.status == 200 and response.response_sensitivity ~= "a password" and not is_change) end
+	end --: is(on_response, call_registry.HttpResponseCallback)
+	self.connection_state, self.deadline_ms = "asked", self.now_ms() + RESPONSE_TIMEOUT_MS
+	local stop_waiting = nil
+	--: is(stop_waiting, Optional(Function({}, {})))
+	if call_key and #call_key == 32 and path_suffix == "/stop" and is_change then
+		device_calls:cancel_call(call_key)
+		return send_response(self, 204, {}, "", nil, nil, nil, DATA_SECURITY_HEADERS)
+	elseif call_key and #call_key == 32 and path_suffix == "" and not is_change then stop_waiting = device_calls:find_response(call_key, is_patient, function(response)
 			-- A change's result isn't what is at this address for good.
-			self.leave = nil
-			if self.state == "asked" then give_reached(self, request, heard, false) end
+			self.stop_waiting = nil
+			if self.connection_state == "asked" then send_resource_response(self, request, response, false) end
 		end)
-	elseif not at or not name then return plain(self, 404, "Not found.")
+	elseif not encoded_address or not method_name then return send_plain_text(self, 404, "Not found.")
 	elseif is_change then
-		local change_key, given, wrong = headers["idempotency-key"], nil, nil
-		--: is(given, Optional(json.Json))
-		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return plain(self, 400, "Invalid key.") end
+		local change_key, argument, parse_error_message = headers["idempotency-key"], nil, nil
+		--: is(argument, Optional(json.Json))
+		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return send_plain_text(self, 400, "Invalid key.") end
 		-- A text that is all of what a function takes comes as it is.
-		if headers["content-type"] == "application/octet-stream" then given = request.body
-		elseif request.body ~= "" then given, wrong = json.read_any(request.body) end
-		if wrong then return plain(self, 400, "Invalid JSON.") end
-		leave = calls:change(change_key or hash.hex(self.handing.random(16)), percent.decoded(at), name, given, is_patient, hear)
-	else leave = calls:read(percent.decoded(at), name, request.query, is_patient, hear) end
-	if self.state == "asked" then self.leave = leave end
+		if headers["content-type"] == "application/octet-stream" then argument = request.body
+		elseif request.body ~= "" then argument, parse_error_message = json.parse_surrogateescape(request.body) end
+		if parse_error_message then return send_plain_text(self, 400, "Invalid JSON.") end
+		stop_waiting = device_calls:handle_change(change_key or hash.hex_from_bytes(self.hosted_site.random(16)), percent_encoding.decode(encoded_address), method_name, argument, is_patient, on_response)
+	else stop_waiting = device_calls:handle_read(percent_encoding.decode(encoded_address), method_name, request.query, is_patient, on_response) end
+	if self.connection_state == "asked" then self.stop_waiting = stop_waiting end
 end
 
 -- What is at "content/{at}". It's found again for each request, by the same way as all that the device asks for.
-local function reach_content(self, request, device, path)
-	--: is(self, Visitor); is(request, http.Request); is(device, String); is(path, String)
+local function handle_content_request(self, request, device_id, path)
+	--: is(self, HttpConnection); is(request, http.HttpRequest); is(device_id, String); is(path, String)
 	--: returns()
-	local calls, at = calls_of(self.handing, device), path:match("^/content/([^/]+)$")
-	if not calls or not at then return plain(self, 404, "Not found.") end
-	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
-	local running = calls:content(percent.decoded(at), function(found)
-		self.leave = nil
-		if self.state ~= "asked" then return end
-		if found.discriminator ~= "done" then return plain(self, found.discriminator == "not now" and 503 or 404, found.discriminator ~= "stopped" and found.error_message or "It was stopped.") end
-		give_content(self, request, found.value)
+	local device_calls, encoded_address = get_call_registry(self.hosted_site, device_id), path:match("^/content/([^/]+)$")
+	if not device_calls or not encoded_address then return send_plain_text(self, 404, "Not found.") end
+	self.connection_state, self.deadline_ms = "asked", self.now_ms() + RESPONSE_TIMEOUT_MS
+	local operation = device_calls:open_content(percent_encoding.decode(encoded_address), function(result)
+		self.stop_waiting = nil
+		if self.connection_state ~= "asked" then return end
+		if result.discriminator ~= "done" then return send_plain_text(self, result.discriminator == "not now" and 503 or 404, result.discriminator ~= "stopped" and result.error_message or "It was stopped.") end
+		send_content(self, request, result.value)
 	end)
-	if self.state == "asked" then self.leave = running.cancel end
+	if self.connection_state == "asked" then self.stop_waiting = operation.cancel end
 end
 
 -- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
 -- What devices were given before the program's name changed. They keep it as long as any other.
-local EARLIER_COOKIE = "key-everything"
+local PREVIOUS_COOKIE_NAME = "key-everything"
 
-local function device_of(self, request)
+local function identify_device(self, request)
 
-	--: is(self, Visitor)
-	--: is(request, http.Request)
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
 	--: returns(Optional(String), String, String)
-	local handing, device = self.handing, nil
-	--: is(device, Optional(String))
-	local all = path_of(handing, request)
-	local own, path = all:match("^/(%x+)(/.*)$")
-	if not own or not path or #own ~= 32 then own, path = "", all end
-	for _, name in ipairs({ handing.cookie, EARLIER_COOKIE }) do for _, key in ipairs(http.cookies(request, name)) do
+	local hosted_site, device_id = self.hosted_site, nil
+	--: is(device_id, Optional(String))
+	local full_path = path_without_prefix(hosted_site, request)
+	local device_path, path = full_path:match("^/(%x+)(/.*)$")
+	if not device_path or not path or #device_path ~= 32 then device_path, path = "", full_path end
+	for _, cookie_name in ipairs({ hosted_site.cookie_name, PREVIOUS_COOKIE_NAME }) do for _, secret_key in ipairs(http.list_cookie_values(request, cookie_name)) do
 		-- As a stranger can send any number of them.
-		if not device and #key == 64 then device = handing.devices:of(own, key) end
+		if not device_id and #secret_key == 64 then device_id = hosted_site.device_registry:find_device_id(device_path, secret_key) end
 	end end
-	return device, own, path
+	return device_id, device_path, path
 end
 
-local function respond(self, request)
-	--: is(self, Visitor)
-	--: is(request, http.Request)
+local function handle_request(self, request)
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
 	--: returns()
-	local handing, headers = self.handing, request.headers
+	local hosted_site, headers = self.hosted_site, request.headers
 	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
-	local address = address_of(handing, request)
-	if not address then return plain(self, 421, "Unknown host name.") end
-	local is_own = false
-	for _, one in ipairs(handing.addresses) do if one.origin == headers.origin then is_own = true end end
-	is_own = headers.origin == address.origin or is_own and (headers.origin or ""):match("//(.*)$") == headers.host
-	local whole, entry = path_of(handing, request), entry_page(address.prefix)
-	if headers.origin and not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
-	local device, own, path = device_of(self, request)
-	self.device = device
+	local base_url = find_base_url(hosted_site, request)
+	if not base_url then return send_plain_text(self, 421, "Unknown host name.") end
+	local is_same_origin = false
+	for _, known_base_url in ipairs(hosted_site.base_urls) do if known_base_url.origin == headers.origin then is_same_origin = true end end
+	is_same_origin = headers.origin == base_url.origin or is_same_origin and (headers.origin or ""):match("//(.*)$") == headers.host
+	local full_path, entry_html = path_without_prefix(hosted_site, request), create_entry_page(base_url.url_path_prefix)
+	if headers.origin and not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
+	local device_id, device_path, path = identify_device(self, request)
+	self.device_id = device_id
 	if path == "/line" then
-		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
-		return open_line(self, request, device, function(id, wire) return handing.line:connect(id, wire) end)
+		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
+		return open_websocket(self, request, device_id, function(connected_device_id, websocket) return hosted_site.shared_object_server:connect(connected_device_id, websocket) end)
 	end
 	if path == "/told" then
-		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
-		return open_line(self, request, device, function(id, wire) return handing.telling:connect(id, wire) end)
+		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
+		return open_websocket(self, request, device_id, function(connected_device_id, websocket) return hosted_site.event_stream:connect(connected_device_id, websocket) end)
 	end
-	if whole == "/enter" then
-		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
-		if request.method ~= "POST" then return plain(self, 405, "Only POST is allowed.") end
+	if full_path == "/enter" then
+		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
+		if request.method ~= "POST" then return send_plain_text(self, 405, "Only POST is allowed.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
 		-- The cookie stays with this address, and a browser sends one that is Secure only over HTTPS. So whoever got it like that never sends it where others can read it.
-		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "", is_secure or is_here(headers.origin or ""))
-		if not way or not key then return plain(self, 403, "This link has expired or was already used.") end
-		way = address.prefix .. "/" .. way .. "/"
-		local more = { { "Content-Type", "text/plain; charset=utf-8" },
-			{ "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_AGE, way) .. (is_secure and "; Secure" or "") } }
-		--: is(more, List(Header))
-		return answer(self, 200, more, way)
+		local new_device_path, secret_key = hosted_site.device_registry:register_device(request.body, headers["user-agent"] or "", is_secure or is_local_link(headers.origin or ""))
+		if not new_device_path or not secret_key then return send_plain_text(self, 403, "This link has expired or was already used.") end
+		new_device_path = base_url.url_path_prefix .. "/" .. new_device_path .. "/"
+		local extra_headers = { { "Content-Type", "text/plain; charset=utf-8" },
+			{ "Set-Cookie", hosted_site.cookie_name .. "=" .. secret_key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_MAX_AGE_SECONDS, new_device_path) .. (is_secure and "; Secure" or "") } }
+		--: is(extra_headers, List(HttpHeader))
+		return send_response(self, 200, extra_headers, new_device_path)
 	end
-	if device and (path:find("^/to/") or path:find("^/calls/")) and (request.method == "GET" or request.method == "POST" and is_own) then return reach(self, request, device, path) end
-	if device and path:find("^/content/") and (request.method == "GET" or request.method == "HEAD") then return reach_content(self, request, device, path) end
-	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "Only GET and HEAD are allowed.") end
+	if device_id and (path:find("^/to/") or path:find("^/calls/")) and (request.method == "GET" or request.method == "POST" and is_same_origin) then return handle_resource_request(self, request, device_id, path) end
+	if device_id and path:find("^/content/") and (request.method == "GET" or request.method == "HEAD") then return handle_content_request(self, request, device_id, path) end
+	if request.method ~= "GET" and request.method ~= "HEAD" then return send_plain_text(self, 405, "Only GET and HEAD are allowed.") end
 	local without_body = request.method == "HEAD"
-	local function give(status, kind, body, keep, own)
+	local function send_page_content(status, media_type, body, is_immutable, header_overrides)
 		--: is(status, Number)
-		--: is(kind, String)
+		--: is(media_type, String)
 		--: is(body, String)
-		--: is(keep, Optional(Boolean))
-		--: is(own, Optional(Map(String, String)))
+		--: is(is_immutable, Optional(Boolean))
+		--: is(header_overrides, Optional(Map(String, String)))
 		--: returns()
-		local about = { { "Content-Type", kind } }
-		--: is(about, List(Header))
-		if (kind:find("^text/") or kind == "application/json") and #body >= PACKED_FROM then
-			about[2] = { "Vary", "Accept-Encoding" }
+		local content_headers = { { "Content-Type", media_type } }
+		--: is(content_headers, List(HttpHeader))
+		if (media_type:find("^text/") or media_type == "application/json") and #body >= MIN_COMPRESSED_BYTES then
+			content_headers[2] = { "Vary", "Accept-Encoding" }
 			if http.accepts_encoding(request, "gzip") then
-				about[3] = { "Content-Encoding", "gzip" }
+				content_headers[3] = { "Content-Encoding", "gzip" }
 				-- What is kept is the same for all.
-				local packed = handing.packed[body] or handing.gzip(body)
-				if keep then handing.packed[body] = packed end
-				body = packed
+				local compressed_body = hosted_site.compressed_bodies[body] or hosted_site.gzip(body)
+				if is_immutable then hosted_site.compressed_bodies[body] = compressed_body end
+				body = compressed_body
 			end
 		end
-		answer(self, status, about, body, without_body, keep, own)
+		send_response(self, status, content_headers, body, without_body, is_immutable, header_overrides)
 	end
-	if whole == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
-	if whole == "/" then return give(200, "text/html; charset=utf-8", entry) end
+	if full_path == "/enter.js" then return send_page_content(200, "text/javascript; charset=utf-8", ENTRY_SCRIPT) end
+	if full_path == "/" then return send_page_content(200, "text/html; charset=utf-8", entry_html) end
 	-- The same for a path that a device has and for one that nobody has.
-	if not device then
+	if not device_id then
 		-- What it has kept from before it was ended goes.
-		if own ~= "" then return answer(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, entry, without_body) end
-		return give(403, "text/html; charset=utf-8", entry)
+		if device_path ~= "" then return send_response(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, entry_html, without_body) end
+		return send_page_content(403, "text/html; charset=utf-8", entry_html)
 	end
-	local id = device
-	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
+	local known_device_id = device_id
+	local content = hosted_site.get_content(path, known_device_id, function(requested_readings) return hosted_site.shared_object_server:read_initial_values(known_device_id, requested_readings) end)
 	-- What gave it may have ended the device.
-	if self.state == "over" then return end
-	if not content then return plain(self, 404, "Not found.") end
-	give(content.status or 200, content.media_type, content.body, content.keep, content.headers)
+	if self.connection_state == "over" then return end
+	if not content then return send_plain_text(self, 404, "Not found.") end
+	send_page_content(content.status or 200, content.media_type, content.body, content.is_cacheable, content.header_overrides)
 end
 
 -- A request that is whole.
-local function take(self, request)
-	--: is(self, Visitor)
-	--: is(request, http.Request)
+local function process_request(self, request)
+	--: is(self, HttpConnection)
+	--: is(request, http.HttpRequest)
 	--: returns()
-	self.text, self.coming = "", nil
-	local done, mistake = pcall(function()
-		respond(self, request)
+	self.received_text, self.incomplete_request = "", nil
+	local is_success, error_message = pcall(function()
+		handle_request(self, request)
 	end)
-	if not done then
-		self.log("a request failed: " .. mistake)
-		close(self)
+	if not is_success then
+		self.log("a request failed: " .. error_message)
+		close_connection(self)
 	end
 end
 
-function Visitor:ready()
-	local before = self.unsent
-	push(self)
+function HttpConnection:on_ready()
+	local previous_unsent_byte_count = self.unsent_byte_count
+	write_pending(self)
 	-- The line may have held back until there is room.
-	if self.state == "line" and self.unsent < before then self.handing:soon() end
-	pour(self)
-	if self.state == "over" or self.is_full then return end
-	local got = self.connection:read(READ)
+	if self.connection_state == "line" and self.unsent_byte_count < previous_unsent_byte_count then self.hosted_site:schedule_processing() end
+	send_next_chunk(self)
+	if self.connection_state == "over" or self.is_reading_paused then return end
+	local bytes = self.connection:read(MAX_TRANSFER_BYTES)
 	-- Closed, or lost on the way, as happens with each phone. Its page tries again.
-	if not got then return close(self) end
-	if got == "" then return end
+	if not bytes then return close_connection(self) end
+	if bytes == "" then return end
 	-- One request for each connection, so what comes after it isn't one.
-	if self.state == "asked" or self.state == "giving" then return end
-	if self.state == "line" then
-		self.reader:add(got)
+	if self.connection_state == "asked" or self.connection_state == "giving" then return end
+	if self.connection_state == "line" then
+		self.frame_reader:add_bytes(bytes)
 		-- Nothing more is read until the line has taken what is here.
-		self.is_full = true
-		watch(self)
-		local line = self.line
-		if line then line:alive() end
-		self.handing:soon()
-	elseif self.coming then
-		local coming = self.coming
-		if not coming then return end
-		coming.parts[#coming.parts + 1] = got
-		coming.missing, self.ends = coming.missing - #got, self.now_ms() + REQUEST_MS
-		if coming.missing > 0 then return end
-		local request = coming.request
-		request.body = table.concat(coming.parts)
-		if coming.missing < 0 then request.body = request.body:sub(1, coming.missing - 1) end
-		take(self, request)
-	elseif self.state == "request" then
-		self.text = self.text .. got
-		local request, missing, reason = nil, nil, nil
-		--: is(missing, Optional(Number))
-		local ok, problem = pcall(function()
+		self.is_reading_paused = true
+		update_watch(self)
+		local websocket_listener = self.websocket_listener
+		if websocket_listener then websocket_listener:on_data_received() end
+		self.hosted_site:schedule_processing()
+	elseif self.incomplete_request then
+		local incomplete_request = self.incomplete_request
+		if not incomplete_request then return end
+		incomplete_request.parts[#incomplete_request.parts + 1] = bytes
+		incomplete_request.missing_byte_count, self.deadline_ms = incomplete_request.missing_byte_count - #bytes, self.now_ms() + REQUEST_TIMEOUT_MS
+		if incomplete_request.missing_byte_count > 0 then return end
+		local request = incomplete_request.request
+		request.body = table.concat(incomplete_request.parts)
+		if incomplete_request.missing_byte_count < 0 then request.body = request.body:sub(1, incomplete_request.missing_byte_count - 1) end
+		process_request(self, request)
+	elseif self.connection_state == "request" then
+		self.received_text = self.received_text .. bytes
+		local request, missing_byte_count, error_message = nil, nil, nil
+		--: is(missing_byte_count, Optional(Number))
+		local is_success, caught_error_message = pcall(function()
 			-- Nobody else can make us keep that much.
-			request, missing = http.read(self.text, function(asked)
-				local device, _, path = device_of(self, asked)
-				return device and asked.method == "POST" and path:find("^/to/") and MOST_SENT or 0
+			request, missing_byte_count = http.parse_request(self.received_text, function(partial_request)
+				local device_id, _, path = identify_device(self, partial_request)
+				return device_id and partial_request.method == "POST" and path:find("^/to/") and MAX_CALL_BODY_BYTES or 0
 			end)
 		end)
-		--: is(request, Optional(http.Request))
-		if not ok then reason = problem end
-		if reason then return plain(self, 400, "Invalid request.") end
-		local whole = request
-		if whole and missing and missing > 0 then
-			local coming = { request = whole, parts = { whole.body }, missing = missing } --: is(coming, Coming)
-			self.coming, self.text, self.ends = coming, "", self.now_ms() + REQUEST_MS
-			self.handing:soon()
-		elseif whole then take(self, whole) end
+		--: is(request, Optional(http.HttpRequest))
+		if not is_success then error_message = caught_error_message end
+		if error_message then return send_plain_text(self, 400, "Invalid request.") end
+		local parsed_request = request
+		if parsed_request and missing_byte_count and missing_byte_count > 0 then
+			local incomplete_request = { request = parsed_request, parts = { parsed_request.body }, missing_byte_count = missing_byte_count } --: is(incomplete_request, IncompleteRequest)
+			self.incomplete_request, self.received_text, self.deadline_ms = incomplete_request, "", self.now_ms() + REQUEST_TIMEOUT_MS
+			self.hosted_site:schedule_processing()
+		elseif parsed_request then process_request(self, parsed_request) end
 	end
 end
 
 -- In a turn that is going on, it says when the next one is; that must not forget this one.
-function Handing:soon()
-	self.is_soon = true
-	self.wake(self.turn, self.now_ms())
+function HostedSite:schedule_processing()
+	self.is_processing_scheduled = true
+	self.schedule(self.on_timer, self.now_ms())
 end
 
-local function accept(self, connection)
-	--: is(self, Handing)
+local function accept_connection(self, connection)
+	--: is(self, HostedSite)
 	--: is(connection, Connection)
 	--: returns()
-	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
-	local now, out = self.now_ms(), {}
-	--: is(out, List(String))
-	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, leave = nil, coming = nil, giving = nil, is_content = false,
-		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
-		now_ms = self.now_ms, log = self.log }, Visitor)
-	--: is(one.line, Optional(telling.Listening))
-	--: is(one.leave, Optional(Function({}, {})))
-	--: is(one.coming, Optional(Coming)); is(one.giving, Optional(Giving))
-	--: is(one.device, Optional(String))
-	--: is(one.mode, Optional(String))
-	self.visitors[#self.visitors + 1] = one
-	watch(one)
-	self:soon()
+	if #self.http_connections >= MAX_CONNECTIONS then return connection:close() end
+	local now_ms, unsent_chunks = self.now_ms(), {}
+	--: is(unsent_chunks, List(String))
+	local http_connection = setmetatable({ hosted_site = self, connection = connection, connection_state = "request", received_text = "", frame_reader = websocket_frames.new(self.memory, MAX_MESSAGE_BYTES), websocket_listener = nil, stop_waiting = nil, incomplete_request = nil, content_transfer = nil, is_content_response = false,
+		device_id = nil, unsent_chunks = unsent_chunks, written_offset = 0, unsent_byte_count = 0, last_progress_at_ms = now_ms, is_websocket = false, is_reading_paused = false, deadline_ms = now_ms + REQUEST_TIMEOUT_MS, watch_mode = nil,
+		now_ms = self.now_ms, log = self.log }, HttpConnection)
+	--: is(http_connection.websocket_listener, Optional(event_stream.ConnectionListener))
+	--: is(http_connection.stop_waiting, Optional(Function({}, {})))
+	--: is(http_connection.incomplete_request, Optional(IncompleteRequest)); is(http_connection.content_transfer, Optional(ContentTransfer))
+	--: is(http_connection.device_id, Optional(String))
+	--: is(http_connection.watch_mode, Optional(String))
+	self.http_connections[#self.http_connections + 1] = http_connection
+	update_watch(http_connection)
+	self:schedule_processing()
 end
 
-local function visitors_of(self)
-	--: is(self, Handing)
-	--: returns(List(Visitor))
-	local some = {}
-	--: is(some, List(Visitor))
-	for i, one in ipairs(self.visitors) do some[i] = one end
-	return some
+local function copy_http_connections(self)
+	--: is(self, HostedSite)
+	--: returns(List(HttpConnection))
+	local http_connections = {}
+	--: is(http_connections, List(HttpConnection))
+	for index, http_connection in ipairs(self.http_connections) do http_connections[index] = http_connection end
+	return http_connections
 end
 
-local function turn(self)
-	--: is(self, Handing)
+local function process_pending_work(self)
+	--: is(self, HostedSite)
 	--: returns()
-	if self.is_over then return end
-	self.is_soon = false
-	local wait = self.line:turn()
-	local now, next_time = self.now_ms(), nil
-	--: is(next_time, Optional(Number))
-	if wait then next_time = now + wait end
-	local telling_wait = self.telling:turn()
-	if telling_wait then next_time = next_time and min(next_time, now + telling_wait) or now + telling_wait end
-	local called = {}
-	--: is(called, Map(String, calls_module.Calls))
-	for device, calls in pairs(self.calls) do called[device] = calls end
-	for device, calls in pairs(called) do
-		if calls:is_gone() then
-			self.calls[device] = nil
-			calls:close()
+	if self.is_stopped then return end
+	self.is_processing_scheduled = false
+	local objects_wait_ms = self.shared_object_server:process_pending_work()
+	local now_ms, next_time_ms = self.now_ms(), nil
+	--: is(next_time_ms, Optional(Number))
+	if objects_wait_ms then next_time_ms = now_ms + objects_wait_ms end
+	local events_wait_ms = self.event_stream:process_pending_work()
+	if events_wait_ms then next_time_ms = next_time_ms and min(next_time_ms, now_ms + events_wait_ms) or now_ms + events_wait_ms end
+	local registries_by_device = {}
+	--: is(registries_by_device, Map(String, call_registry.CallRegistry))
+	for device_id, device_calls in pairs(self.registries_by_device) do registries_by_device[device_id] = device_calls end
+	for device_id, device_calls in pairs(registries_by_device) do
+		if device_calls:is_expired() then
+			self.registries_by_device[device_id] = nil
+			device_calls:close()
 		else
-			local calls_wait = calls:turn()
-			if calls_wait then next_time = next_time and min(next_time, now + calls_wait) or now + calls_wait end
+			local calls_wait_ms = device_calls:process_pending_work()
+			if calls_wait_ms then next_time_ms = next_time_ms and min(next_time_ms, now_ms + calls_wait_ms) or now_ms + calls_wait_ms end
 		end
 	end
-	for _, one in ipairs(visitors_of(self)) do
-		local ends = nil
-		--: is(ends, Optional(Number))
-		if one.state ~= "line" then ends = one.ends end
-		if one.is_content and (one.giving or #one.out > 0) then ends = one.moved + PAUSED_MS
-		elseif #one.out > 0 then ends = one.state == "line" and one.moved + STUCK_MS or max(one.ends, one.moved + STUCK_MS) end
-		if ends then
-			if ends <= now then close(one) else next_time = next_time and min(next_time, ends) or ends end
+	for _, http_connection in ipairs(copy_http_connections(self)) do
+		local deadline_ms = nil
+		--: is(deadline_ms, Optional(Number))
+		if http_connection.connection_state ~= "line" then deadline_ms = http_connection.deadline_ms end
+		if http_connection.is_content_response and (http_connection.content_transfer or #http_connection.unsent_chunks > 0) then deadline_ms = http_connection.last_progress_at_ms + CONTENT_WRITE_TIMEOUT_MS
+		elseif #http_connection.unsent_chunks > 0 then deadline_ms = http_connection.connection_state == "line" and http_connection.last_progress_at_ms + WRITE_TIMEOUT_MS or max(http_connection.deadline_ms, http_connection.last_progress_at_ms + WRITE_TIMEOUT_MS) end
+		if deadline_ms then
+			if deadline_ms <= now_ms then close_connection(http_connection) else next_time_ms = next_time_ms and min(next_time_ms, deadline_ms) or deadline_ms end
 		end
 	end
-	self.wake(self.turn, self.is_soon and now or next_time)
+	self.schedule(self.on_timer, self.is_processing_scheduled and now_ms or next_time_ms)
 end
 
-local function origin_of(text)
+local function parse_origin(text)
 	--: is(text, String)
 	--: returns(Optional(String))
 	local scheme, host = text:lower():match("^(https?)://([%w._:%[%]-]+)/?$")
 	if not scheme or not host then return nil end
 	return scheme .. "://" .. (host:gsub(scheme == "https" and ":443$" or ":80$", ""))
 end
-M.origin = origin_of
+M.parse_origin = parse_origin
 
-local function address_in(text)
+local function parse_base_url(text)
 	--: is(text, String)
-	--: returns(Optional(Address))
-	local start, path = text:match("^(%a+://[^/]+)(.*)$")
-	local origin = start and origin_of(start)
-	local prefix = (path or ""):gsub("/+$", "")
+	--: returns(Optional(BaseUrl))
+	local origin_text, path = text:match("^(%a+://[^/]+)(.*)$")
+	local origin = origin_text and parse_origin(origin_text)
+	local path_prefix = (path or ""):gsub("/+$", "")
 	-- What needs no writing otherwise in an address, a cookie and HTML.
-	if not origin or prefix ~= "" and not prefix:find("^/[%w._~/-]+$") then return nil end
-	return { origin = origin, prefix = prefix }
+	if not origin or path_prefix ~= "" and not path_prefix:find("^/[%w._~/-]+$") then return nil end
+	return { origin = origin, url_path_prefix = path_prefix }
 end
-M.address = address_in
+M.parse_base_url = parse_base_url
 
-local Server = {}
-Server.__index = Server
+local WebServer = {}
+WebServer.__index = WebServer
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Server)
-	return setmetatable({ o = o }, Server)
+function M.new(options)
+	--: is(options, WebServerOptions)
+	--: returns(WebServer)
+	return setmetatable({ options = options }, WebServer)
 end
 
-function Server:hand_out(what)
-	--: is(what, What)
-	--: returns(Optional(Handing), Optional(String))
-	local o = self.o
-	if not what.name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. what.name, 0) end
-	local came = function() end
-	--: is(came, Function({ Connection }, {}))
-	local listeners, troubles, port, is_open = {}, {}, what.port, false
+function WebServer:host_site(site)
+	--: is(site, SiteOptions)
+	--: returns(Optional(HostedSite), Optional(String))
+	local options = self.options
+	if not site.site_name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. site.site_name, 0) end
+	local on_connection = function() end
+	--: is(on_connection, Function({ Connection }, {}))
+	local listeners, error_messages, port, is_reachable_from_network = {}, {}, site.port, false
 	--: is(listeners, List(Listener))
-	--: is(troubles, List(String))
-	for _, place in ipairs(what.listen_addresses or { "localhost" }) do
-		local listener, why = o.listen(port, function(connection) came(connection) end, place)
+	--: is(error_messages, List(String))
+	for _, listen_address in ipairs(site.listen_addresses or { "localhost" }) do
+		local listener, error_message = options.listen(port, function(connection) on_connection(connection) end, listen_address)
 		if listener then
 			listeners[#listeners + 1] = listener
 			-- All have the same one, so that it's the same address.
 			if listener.port > 0 then port = listener.port end
-			if place ~= "localhost" and place:sub(1, 1) ~= "/" then is_open = true end
-		else troubles[#troubles + 1] = why or "Can't listen on " .. place end
+			if listen_address ~= "localhost" and listen_address:sub(1, 1) ~= "/" then is_reachable_from_network = true end
+		else error_messages[#error_messages + 1] = error_message or "Can't listen on " .. listen_address end
 	end
-	if #listeners == 0 then return nil, troubles[1] or "No address to listen on." end
-	local addresses, visitors = {}, {}
-	--: is(addresses, List(Address))
-	--: is(visitors, List(Visitor))
-	for i, text in ipairs(what.origins(port)) do
-		addresses[i] = address_in(text) or error("not an address: " .. text, 0)
+	if #listeners == 0 then return nil, error_messages[1] or "No address to listen on." end
+	local base_urls, http_connections = {}, {}
+	--: is(base_urls, List(BaseUrl))
+	--: is(http_connections, List(HttpConnection))
+	for index, base_url_text in ipairs(site.get_base_urls(port)) do
+		base_urls[index] = parse_base_url(base_url_text) or error("not an address: " .. base_url_text, 0)
 	end
-	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.save_devices })
-	local packed = {}
-	--: is(packed, Map(String, String))
-	local calls = {}
-	--: is(calls, Map(String, calls_module.Calls))
-	local function digest(text)
+	local devices_of_site = device_registry.new({ random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
+	local compressed_bodies = {}
+	--: is(compressed_bodies, Map(String, String))
+	local registries_by_device = {}
+	--: is(registries_by_device, Map(String, call_registry.CallRegistry))
+	local function calculate_sha256(text)
 		--: is(text, String)
 		--: returns(String)
-		local bytes, sum = o.memory.Bytes(max(1, #text)), digests(o.memory)
+		local bytes, sha256_digest = options.memory.Bytes(max(1, #text)), create_sha256(options.memory)
 		bytes:write_string(0, text)
-		sum.add(bytes, #text)
-		return sum.finish()
+		sha256_digest.add(bytes, #text)
+		return sha256_digest.finish()
 	end
-	local run, soon = function() end, function() end
-	--: is(run, Function({}, {}))
-	--: is(soon, Function({}, {}))
-	local function on_time() run() end
-	local line = lines.new({ things = what.get_shared_objects, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
-	local find_calls = function() return nil end
-	--: is(find_calls, Function({ String }, { Optional(calls_module.Calls) }))
-	local tells = telling.new({ calls = function(device) return find_calls(device) end, now_ms = o.now_ms, log = o.log, soon = function() soon() end })
-	local one = setmetatable({ telling = tells, listeners = listeners, troubles = troubles, addresses = addresses, is_open = is_open, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.get_root_writers, only_reads = what.only_reads, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
-		cookie = "key-" .. what.name, port = port, is_over = false, is_soon = false, turn = on_time, wake = o.schedule, memory = o.memory, now_ms = o.now_ms,
-		log = o.log }, Handing)
-	run, soon = function() turn(one) end, function() one:soon() end
-	find_calls = function(device) return calls_of(one, device) end
-	came = function(connection) accept(one, connection) end
-	return one
+	local process_work, schedule_processing = function() end, function() end
+	--: is(process_work, Function({}, {}))
+	--: is(schedule_processing, Function({}, {}))
+	local function on_timer() process_work() end
+	local object_server = shared_object_server.new({ create_shared_objects = site.get_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
+	local find_call_registry = function() return nil end
+	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
+	local site_event_stream = event_stream.new({ find_call_registry = function(device_id) return find_call_registry(device_id) end, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end })
+	local hosted_site = setmetatable({ event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
+		cookie_name = "key-" .. site.site_name, port = port, is_stopped = false, is_processing_scheduled = false, on_timer = on_timer, schedule = options.schedule, memory = options.memory, now_ms = options.now_ms,
+		log = options.log }, HostedSite)
+	process_work, schedule_processing = function() process_pending_work(hosted_site) end, function() hosted_site:schedule_processing() end
+	find_call_registry = function(device_id) return get_call_registry(hosted_site, device_id) end
+	on_connection = function(connection) accept_connection(hosted_site, connection) end
+	return hosted_site
 end
 
-function Handing:invite(gives, at)
-	--: is(gives, Optional(String))
-	--: is(at, Optional(String))
+function HostedSite:create_invitation_link(access_to_grant, base_url_text)
+	--: is(access_to_grant, Optional(String))
+	--: is(base_url_text, Optional(String))
 	--: returns(String)
-	local first, own = self.addresses[1], at and address_in(at)
-	local address = own or first
-	return (address and address.origin .. address.prefix or "") .. "/#" .. self.devices:invite(gives)
+	local first_base_url, requested_base_url = self.base_urls[1], base_url_text and parse_base_url(base_url_text)
+	local base_url = requested_base_url or first_base_url
+	return (base_url and base_url.origin .. base_url.url_path_prefix or "") .. "/#" .. self.device_registry:create_invitation_token(access_to_grant)
 end
 
-function Handing:left(link)
+function HostedSite:get_remaining_link_ms(link)
 	--: is(link, String)
 	--: returns(Optional(Number))
-	return self.devices:left(link:match("#(%x+)$") or "")
+	return self.device_registry:get_remaining_token_ms(link:match("#(%x+)$") or "")
 end
 
-function Handing:pages(id)
-	--: is(id, String)
-	return self.line:pages(id)
+function HostedSite:count_connected_pages(device_id)
+	--: is(device_id, String)
+	return self.shared_object_server:count_connected_pages(device_id)
 end
 
-function Handing:finish(id)
-	--: is(id, String)
+function HostedSite:disconnect_device(device_id)
+	--: is(device_id, String)
 	--: returns()
-	self.devices:finish(id)
-	self.line:forget(id)
-	self.telling:forget(id)
-	local calls = self.calls[id]
-	self.calls[id] = nil
-	if calls then calls:close() end
+	self.device_registry:remove_device(device_id)
+	self.shared_object_server:remove_device(device_id)
+	self.event_stream:disconnect_device(device_id)
+	local device_calls = self.registries_by_device[device_id]
+	self.registries_by_device[device_id] = nil
+	if device_calls then device_calls:close() end
 	-- Also a page or a file that is on its way.
-	for _, one in ipairs(visitors_of(self)) do
-		if one.device == id and not one.is_line then close(one, true) end
+	for _, http_connection in ipairs(copy_http_connections(self)) do
+		if http_connection.device_id == device_id and not http_connection.is_websocket then close_connection(http_connection, true) end
 	end
 end
 
-function Handing:stop()
-	if self.is_over then return end
-	self.is_over = true
-	self.wake(self.turn, nil)
-	for _, one in ipairs(self.listeners) do one:close() end
-	self.devices:close()
-	self.line:stop()
-	self.telling:stop()
-	for _, calls in pairs(self.calls) do calls:close() end
-	self.calls = {}
-	for _, one in ipairs(visitors_of(self)) do close(one) end
+function HostedSite:stop()
+	if self.is_stopped then return end
+	self.is_stopped = true
+	self.schedule(self.on_timer, nil)
+	for _, listener in ipairs(self.listeners) do listener:close() end
+	self.device_registry:revoke_invitations()
+	self.shared_object_server:stop()
+	self.event_stream:stop()
+	for _, device_calls in pairs(self.registries_by_device) do device_calls:close() end
+	self.registries_by_device = {}
+	for _, http_connection in ipairs(copy_http_connections(self)) do close_connection(http_connection) end
 end
 
-M.Handing = Handing
-M.Server = Server
+M.HostedSite = HostedSite
+M.WebServer = WebServer
 
 return M

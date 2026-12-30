@@ -101,11 +101,11 @@ end
 function M.in_text(written, relink)
 	--: is(written, String); is(relink, Function({ String }, { Optional(String), Optional(String) }))
 	--: returns(Optional(String), Optional(String))
-	local text = json.read('"' .. written .. '"')
+	local text = json.parse('"' .. written .. '"')
 	if type(text) ~= "string" then return nil, "this isn't a text" end
 	local new, why = relink(text)
 	if not new then return nil, why end
-	return json.write(new):sub(2, -2), nil
+	return json.serialize(new):sub(2, -2), nil
 end
 
 return M

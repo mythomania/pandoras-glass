@@ -4,27 +4,27 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Branch.merge", "Conflict.settle", "Conflicted.finish", "FileThen.read", "Line.description", "Line.text", "PartToSave.content", "PartsToSave.description", "Repository.save_version", "SomeToSave.description", "Version.bring_back", "Version.description")
---: Line = { text = call_observer.Content, author_name = String, saved_at_unix_seconds = Number, description = call_observer.Content }
---: Version = { key = String, description = call_observer.Content, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.ResultCallback(repository.Version) }, { results.Operation }), list_files = Function({ results.ResultCallback(results.ListPage(repository.FileThen)) }, { results.Operation }), list_changes_since = Function({ repository.Version, results.ResultCallback(List(repository.Change)) }, { results.Operation }), add_name = Optional(Function({ String, results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: Line = { text = call_observer.ObservedContent, author_name = String, saved_at_unix_seconds = Number, description = call_observer.ObservedContent }
+--: Version = { key = String, description = call_observer.ObservedContent, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.ResultCallback(repository.Version) }, { results.Operation }), list_files = Function({ results.ResultCallback(results.ListPage(repository.FileThen)) }, { results.Operation }), list_changes_since = Function({ repository.Version, results.ResultCallback(List(repository.Change)) }, { results.Operation }), add_name = Optional(Function({ String, results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: NamedVersion = { name = String, version = Version, remove = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
---: SomeToSave = { description = call_observer.Content, changes = List(repository.Change) }
---: PartToSave = { change = repository.Change, content = Optional(call_observer.Content) }
---: PartsToSave = { description = call_observer.Content, parts = List(PartToSave) }
+--: SomeToSave = { description = call_observer.ObservedContent, changes = List(repository.Change) }
+--: PartToSave = { change = repository.Change, content = Optional(call_observer.ObservedContent) }
+--: PartsToSave = { description = call_observer.ObservedContent, parts = List(PartToSave) }
 --: MergedVersion = { discriminator = "merged", version = Version }
 --: Merged = OneOf(MergedVersion, repository.NothingNew, repository.Conflicted)
---: FileThen_read = { does = "repository.FileThen.read", on = repository.FileThen, result = Optional(results.Result(call_observer.Content)) }
+--: FileThen_read = { does = "repository.FileThen.read", on = repository.FileThen, result = Optional(results.Result(call_observer.ObservedContent)) }
 --: FileThen_list_lines = { does = "repository.FileThen.list_lines", on = repository.FileThen, result = Optional(results.Result(List(Line))) }
---: Version_bring_back = { does = "repository.Version.bring_back", on = Version, given = call_observer.Content, result = Optional(results.Result(Version)) }
+--: Version_bring_back = { does = "repository.Version.bring_back", on = Version, given = call_observer.ObservedContent, result = Optional(results.Result(Version)) }
 --: Version_list_files = { does = "repository.Version.list_files", on = Version, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(repository.FileThen))) }
 --: Version_list_changes_since = { does = "repository.Version.list_changes_since", on = Version, given = Version, result = Optional(results.Result(List(repository.Change))) }
 --: Version_add_name = { does = "repository.Version.add_name", on = Version, given = String, result = Optional(results.Result(results.NoValue)) }
 --: NamedVersion_remove = { does = "repository.NamedVersion.remove", on = NamedVersion, result = Optional(results.Result(results.NoValue)) }
---: Conflict_settle = { does = "repository.Conflict.settle", on = repository.Conflict, given = call_observer.Content, result = Optional(results.Result(results.NoValue)) }
+--: Conflict_settle = { does = "repository.Conflict.settle", on = repository.Conflict, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
 --: Conflict_settle_by_removing = { does = "repository.Conflict.settle_by_removing", on = repository.Conflict, result = Optional(results.Result(results.NoValue)) }
---: Conflicted_finish = { does = "repository.Conflicted.finish", on = repository.Conflicted, given = call_observer.Content, result = Optional(results.Result(Version)) }
+--: Conflicted_finish = { does = "repository.Conflicted.finish", on = repository.Conflicted, given = call_observer.ObservedContent, result = Optional(results.Result(Version)) }
 --: Conflicted_give_up = { does = "repository.Conflicted.give_up", on = repository.Conflicted, result = Optional(results.Result(results.NoValue)) }
 --: Branch_list_versions = { does = "repository.Branch.list_versions", on = repository.Branch, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Version))) }
---: Branch_merge = { does = "repository.Branch.merge", on = repository.Branch, given = call_observer.Content, result = Optional(results.Result(Merged)) }
+--: Branch_merge = { does = "repository.Branch.merge", on = repository.Branch, given = call_observer.ObservedContent, result = Optional(results.Result(Merged)) }
 --: Branch_switch_to = { does = "repository.Branch.switch_to", on = repository.Branch, result = Optional(results.Result(results.NoValue)) }
 --: Branch_remove = { does = "repository.Branch.remove", on = repository.Branch, result = Optional(results.Result(results.NoValue)) }
 --: Branches_list = { does = "repository.Branches.list", on = repository.Branches, result = Optional(results.Result(List(repository.Branch))) }
@@ -38,7 +38,7 @@ local call_observer = require("call_observer")
 --: Repository_list_versions = { does = "repository.Repository.list_versions", on = repository.Repository, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Version))) }
 --: Repository_list_unsaved = { does = "repository.Repository.list_unsaved", on = repository.Repository, result = Optional(results.Result(List(repository.Change))) }
 --: Repository_list_open_merges = { does = "repository.Repository.list_open_merges", on = repository.Repository, result = Optional(results.Result(List(repository.Conflicted))) }
---: Repository_save_version = { does = "repository.Repository.save_version", on = repository.Repository, given = call_observer.Content, result = Optional(results.Result(Version)) }
+--: Repository_save_version = { does = "repository.Repository.save_version", on = repository.Repository, given = call_observer.ObservedContent, result = Optional(results.Result(Version)) }
 --: Repository_save_some = { does = "repository.Repository.save_some", on = repository.Repository, given = SomeToSave, result = Optional(results.Result(Version)) }
 --: Repository_save_parts = { does = "repository.Repository.save_parts", on = repository.Repository, given = PartsToSave, result = Optional(results.Result(Version)) }
 --: Repository_take_in_what_others_saved = { does = "repository.Repository.take_in_what_others_saved", on = repository.Repository, result = Optional(results.Result(Merged)) }
@@ -78,7 +78,7 @@ function kinds.Line(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.Line)
 		--: returns(Line)
-		local own = { text = call_observer.content(keeps(watcher, "Line.text")).create_observed_value(value.text), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, description = call_observer.content(keeps(watcher, "Line.description")).create_observed_value(value.description) } --: is(own, Line)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Line.text")).create_observed_value(value.text), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, description = call_observer.create_content_wrapper(keeps(watcher, "Line.description")).create_observed_value(value.description) } --: is(own, Line)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -86,7 +86,7 @@ end
 function texts.Line(value)
 	--: is(value, Line)
 	--: returns(String)
-	return call_observer.fields("Line", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("author_name", call_observer.quoted(value.author_name)) .. call_observer.field("saved_at_unix_seconds", call_observer.number_text(value.saved_at_unix_seconds)) .. call_observer.field("description", call_observer.content_text(value.description)))
+	return call_observer.format_record("Line", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("author_name", call_observer.quote_text(value.author_name)) .. call_observer.format_field("saved_at_unix_seconds", call_observer.text_from_number(value.saved_at_unix_seconds)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)))
 end
 
 function kinds.FileThen(watcher)
@@ -106,11 +106,11 @@ function kinds.FileThen(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			path = value.path,
-			read = call_observer.wrap_async_function(own_read, call_observer.content(keeps(watcher, "FileThen.read")), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_content_wrapper(keeps(watcher, "FileThen.read")), watcher.began, function(result)
 				local call = { does = "repository.FileThen.read", on = on(), result = result } --: is(call, FileThen_read)
 				return call
 			end),
-			list_lines = own_list_lines and call_observer.wrap_async_function(own_list_lines, call_observer.list(kinds.Line(watcher)), watcher.began, function(result)
+			list_lines = own_list_lines and call_observer.wrap_async_function(own_list_lines, call_observer.create_list_wrapper(kinds.Line(watcher)), watcher.began, function(result)
 				local call = { does = "repository.FileThen.list_lines", on = on(), result = result } --: is(call, FileThen_list_lines)
 				return call
 			end) or nil,
@@ -124,7 +124,7 @@ end
 function texts.FileThen(value)
 	--: is(value, repository.FileThen)
 	--: returns(String)
-	return call_observer.fields("FileThen", call_observer.field("path", call_observer.quoted(value.path)))
+	return call_observer.format_record("FileThen", call_observer.format_field("path", call_observer.quote_text(value.path)))
 end
 function walks.FileThen(value, visitor)
 	--: is(value, repository.FileThen)
@@ -140,15 +140,15 @@ function kinds.Change(watcher)
 	local function unwrap(value)
 		--: is(value, repository.Change)
 		--: returns(repository.Change)
-		return { path = value.path, before = call_observer.optional(kinds.FileThen(watcher)).unwrap(value.before), after = call_observer.optional(kinds.FileThen(watcher)).unwrap(value.after) }
+		return { path = value.path, before = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).unwrap(value.before), after = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).unwrap(value.after) }
 	end
 	local function wrap(value)
 		--: is(value, repository.Change)
 		--: returns(repository.Change)
 		return {
 			path = value.path,
-			before = call_observer.optional(kinds.FileThen(watcher)).wrap(value.before),
-			after = call_observer.optional(kinds.FileThen(watcher)).wrap(value.after),
+			before = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).wrap(value.before),
+			after = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).wrap(value.after),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -156,7 +156,7 @@ end
 function texts.Change(value)
 	--: is(value, repository.Change)
 	--: returns(String)
-	return call_observer.fields("Change", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("before", call_observer.optional_text(texts.FileThen)(value.before)) .. call_observer.field("after", call_observer.optional_text(texts.FileThen)(value.after)))
+	return call_observer.format_record("Change", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("before", call_observer.create_optional_formatter(texts.FileThen)(value.before)) .. call_observer.format_field("after", call_observer.create_optional_formatter(texts.FileThen)(value.after)))
 end
 function walks.Change(value, visitor)
 	--: is(value, repository.Change)
@@ -172,7 +172,7 @@ function kinds.Version(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.Version)
 		--: returns(Version)
-		local own = { key = value.key, description = call_observer.content(keeps(watcher, "Version.description")).create_observed_value(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
+		local own = { key = value.key, description = call_observer.create_content_wrapper(keeps(watcher, "Version.description")).create_observed_value(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
 		if keeps(watcher, "Version.description") then Version_whole[own] = value end
 		return own
 	end
@@ -196,8 +196,8 @@ function kinds.Version(watcher)
 			author_name = value.author_name,
 			saved_at_unix_seconds = value.saved_at_unix_seconds,
 			bring_back = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Version.bring_back")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_bring_back(call_observer.content(keeps(watcher, "Version.bring_back")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Version.bring_back")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_bring_back(call_observer.create_content_wrapper(keeps(watcher, "Version.bring_back")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Version.bring_back", on = on(), given = given_noted, result = result } --: is(call, Version_bring_back)
 				return call
 			end)(told)
@@ -208,14 +208,14 @@ function kinds.Version(watcher)
 			end, 1),
 			list_changes_since = function(given, told)
 			local given_noted = kinds.Version(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_list_changes_since(kinds.Version(watcher).unwrap(given), own_told) end, call_observer.list(kinds.Change(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_list_changes_since(kinds.Version(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.Change(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Version.list_changes_since", on = on(), given = given_noted, result = result } --: is(call, Version_list_changes_since)
 				return call
 			end)(told)
 		end,
 			add_name = own_add_name and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_name(call_observer.text.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_name(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Version.add_name", on = on(), given = given_noted, result = result } --: is(call, Version_add_name)
 				return call
 			end)(told)
@@ -230,7 +230,7 @@ end
 function texts.Version(value)
 	--: is(value, Version)
 	--: returns(String)
-	return call_observer.fields("Version", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("description", call_observer.content_text(value.description)) .. call_observer.field("author_name", call_observer.quoted(value.author_name)) .. call_observer.field("saved_at_unix_seconds", call_observer.number_text(value.saved_at_unix_seconds)))
+	return call_observer.format_record("Version", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)) .. call_observer.format_field("author_name", call_observer.quote_text(value.author_name)) .. call_observer.format_field("saved_at_unix_seconds", call_observer.text_from_number(value.saved_at_unix_seconds)))
 end
 function walks.Version(value, visitor)
 	--: is(value, Version)
@@ -264,7 +264,7 @@ function kinds.NamedVersion(watcher)
 		local wrapped = {
 			name = value.name,
 			version = kinds.Version(watcher).wrap(value.version),
-			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.NamedVersion.remove", on = on(), result = result } --: is(call, NamedVersion_remove)
 				return call
 			end),
@@ -278,7 +278,7 @@ end
 function texts.NamedVersion(value)
 	--: is(value, NamedVersion)
 	--: returns(String)
-	return call_observer.fields("NamedVersion", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("version", texts.Version(value.version)))
+	return call_observer.format_record("NamedVersion", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("version", texts.Version(value.version)))
 end
 function walks.NamedVersion(value, visitor)
 	--: is(value, NamedVersion)
@@ -295,20 +295,20 @@ function kinds.SomeToSave(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.SomeToSave)
 		--: returns(SomeToSave)
-		local own = { description = call_observer.content(keeps(watcher, "SomeToSave.description")).create_observed_value(value.description), changes = value.changes } --: is(own, SomeToSave)
+		local own = { description = call_observer.create_content_wrapper(keeps(watcher, "SomeToSave.description")).create_observed_value(value.description), changes = value.changes } --: is(own, SomeToSave)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, repository.SomeToSave)
 		--: returns(repository.SomeToSave)
-		return { description = value.description, changes = call_observer.list(kinds.Change(watcher)).unwrap(value.changes) }
+		return { description = value.description, changes = call_observer.create_list_wrapper(kinds.Change(watcher)).unwrap(value.changes) }
 	end
 	local function wrap(value)
 		--: is(value, repository.SomeToSave)
 		--: returns(repository.SomeToSave)
 		return {
 			description = value.description,
-			changes = call_observer.list(kinds.Change(watcher)).wrap(value.changes),
+			changes = call_observer.create_list_wrapper(kinds.Change(watcher)).wrap(value.changes),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -316,7 +316,7 @@ end
 function texts.SomeToSave(value)
 	--: is(value, SomeToSave)
 	--: returns(String)
-	return call_observer.fields("SomeToSave", call_observer.field("description", call_observer.content_text(value.description)) .. call_observer.field("changes", call_observer.list_text(texts.Change)(value.changes)))
+	return call_observer.format_record("SomeToSave", call_observer.format_field("description", call_observer.text_from_content(value.description)) .. call_observer.format_field("changes", call_observer.create_list_formatter(texts.Change)(value.changes)))
 end
 function walks.SomeToSave(value, visitor)
 	--: is(value, SomeToSave)
@@ -331,7 +331,7 @@ function kinds.PartToSave(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.PartToSave)
 		--: returns(PartToSave)
-		local own = { change = value.change, content = call_observer.optional(call_observer.content(keeps(watcher, "PartToSave.content"))).create_observed_value(value.content) } --: is(own, PartToSave)
+		local own = { change = value.change, content = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PartToSave.content"))).create_observed_value(value.content) } --: is(own, PartToSave)
 		return own
 	end
 	local function unwrap(value)
@@ -352,7 +352,7 @@ end
 function texts.PartToSave(value)
 	--: is(value, PartToSave)
 	--: returns(String)
-	return call_observer.fields("PartToSave", call_observer.field("change", texts.Change(value.change)) .. call_observer.field("content", call_observer.optional_text(call_observer.content_text)(value.content)))
+	return call_observer.format_record("PartToSave", call_observer.format_field("change", texts.Change(value.change)) .. call_observer.format_field("content", call_observer.create_optional_formatter(call_observer.text_from_content)(value.content)))
 end
 function walks.PartToSave(value, visitor)
 	--: is(value, PartToSave)
@@ -367,20 +367,20 @@ function kinds.PartsToSave(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.PartsToSave)
 		--: returns(PartsToSave)
-		local own = { description = call_observer.content(keeps(watcher, "PartsToSave.description")).create_observed_value(value.description), parts = call_observer.list(kinds.PartToSave(watcher)).create_observed_value(value.parts) } --: is(own, PartsToSave)
+		local own = { description = call_observer.create_content_wrapper(keeps(watcher, "PartsToSave.description")).create_observed_value(value.description), parts = call_observer.create_list_wrapper(kinds.PartToSave(watcher)).create_observed_value(value.parts) } --: is(own, PartsToSave)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, repository.PartsToSave)
 		--: returns(repository.PartsToSave)
-		return { description = value.description, parts = call_observer.list(kinds.PartToSave(watcher)).unwrap(value.parts) }
+		return { description = value.description, parts = call_observer.create_list_wrapper(kinds.PartToSave(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
 		--: is(value, repository.PartsToSave)
 		--: returns(repository.PartsToSave)
 		return {
 			description = value.description,
-			parts = call_observer.list(kinds.PartToSave(watcher)).wrap(value.parts),
+			parts = call_observer.create_list_wrapper(kinds.PartToSave(watcher)).wrap(value.parts),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -388,7 +388,7 @@ end
 function texts.PartsToSave(value)
 	--: is(value, PartsToSave)
 	--: returns(String)
-	return call_observer.fields("PartsToSave", call_observer.field("description", call_observer.content_text(value.description)) .. call_observer.field("parts", call_observer.list_text(texts.PartToSave)(value.parts)))
+	return call_observer.format_record("PartsToSave", call_observer.format_field("description", call_observer.text_from_content(value.description)) .. call_observer.format_field("parts", call_observer.create_list_formatter(texts.PartToSave)(value.parts)))
 end
 function walks.PartsToSave(value, visitor)
 	--: is(value, PartsToSave)
@@ -414,17 +414,17 @@ function kinds.Conflict(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			path = value.path,
-			before = call_observer.optional(kinds.FileThen(watcher)).wrap(value.before),
-			ours = call_observer.optional(kinds.FileThen(watcher)).wrap(value.ours),
-			theirs = call_observer.optional(kinds.FileThen(watcher)).wrap(value.theirs),
+			before = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).wrap(value.before),
+			ours = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).wrap(value.ours),
+			theirs = call_observer.create_optional_wrapper(kinds.FileThen(watcher)).wrap(value.theirs),
 			settle = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Conflict.settle")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_settle(call_observer.content(keeps(watcher, "Conflict.settle")).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Conflict.settle")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_settle(call_observer.create_content_wrapper(keeps(watcher, "Conflict.settle")).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Conflict.settle", on = on(), given = given_noted, result = result } --: is(call, Conflict_settle)
 				return call
 			end)(told)
 		end,
-			settle_by_removing = call_observer.wrap_async_function(own_settle_by_removing, call_observer.no_value, watcher.began, function(result)
+			settle_by_removing = call_observer.wrap_async_function(own_settle_by_removing, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Conflict.settle_by_removing", on = on(), result = result } --: is(call, Conflict_settle_by_removing)
 				return call
 			end),
@@ -438,7 +438,7 @@ end
 function texts.Conflict(value)
 	--: is(value, repository.Conflict)
 	--: returns(String)
-	return call_observer.fields("Conflict", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("before", call_observer.optional_text(texts.FileThen)(value.before)) .. call_observer.field("ours", call_observer.optional_text(texts.FileThen)(value.ours)) .. call_observer.field("theirs", call_observer.optional_text(texts.FileThen)(value.theirs)))
+	return call_observer.format_record("Conflict", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("before", call_observer.create_optional_formatter(texts.FileThen)(value.before)) .. call_observer.format_field("ours", call_observer.create_optional_formatter(texts.FileThen)(value.ours)) .. call_observer.format_field("theirs", call_observer.create_optional_formatter(texts.FileThen)(value.theirs)))
 end
 function walks.Conflict(value, visitor)
 	--: is(value, repository.Conflict)
@@ -468,15 +468,15 @@ function kinds.Conflicted(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			discriminator = "conflicted",
-			conflicts = call_observer.list(kinds.Conflict(watcher)).wrap(value.conflicts),
+			conflicts = call_observer.create_list_wrapper(kinds.Conflict(watcher)).wrap(value.conflicts),
 			finish = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Conflicted.finish")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_finish(call_observer.content(keeps(watcher, "Conflicted.finish")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Conflicted.finish")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_finish(call_observer.create_content_wrapper(keeps(watcher, "Conflicted.finish")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Conflicted.finish", on = on(), given = given_noted, result = result } --: is(call, Conflicted_finish)
 				return call
 			end)(told)
 		end,
-			give_up = own_give_up and call_observer.wrap_async_function(own_give_up, call_observer.no_value, watcher.began, function(result)
+			give_up = own_give_up and call_observer.wrap_async_function(own_give_up, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Conflicted.give_up", on = on(), result = result } --: is(call, Conflicted_give_up)
 				return call
 			end) or nil,
@@ -490,7 +490,7 @@ end
 function texts.Conflicted(value)
 	--: is(value, repository.Conflicted)
 	--: returns(String)
-	return call_observer.fields("Conflicted", call_observer.field("conflicts", call_observer.list_text(texts.Conflict)(value.conflicts)))
+	return call_observer.format_record("Conflicted", call_observer.format_field("conflicts", call_observer.create_list_formatter(texts.Conflict)(value.conflicts)))
 end
 function walks.Conflicted(value, visitor)
 	--: is(value, repository.Conflicted)
@@ -528,7 +528,7 @@ end
 function texts.MergedVersion(value)
 	--: is(value, MergedVersion)
 	--: returns(String)
-	return call_observer.fields("MergedVersion", call_observer.field("version", texts.Version(value.version)))
+	return call_observer.format_record("MergedVersion", call_observer.format_field("version", texts.Version(value.version)))
 end
 function walks.MergedVersion(value, visitor)
 	--: is(value, MergedVersion)
@@ -615,17 +615,17 @@ function kinds.Branch(watcher)
 				return call
 			end, 1),
 			merge = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Branch.merge")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_merge(call_observer.content(keeps(watcher, "Branch.merge")).unwrap(given), own_told) end, kinds.Merged(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Branch.merge")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_merge(call_observer.create_content_wrapper(keeps(watcher, "Branch.merge")).unwrap(given), own_told) end, kinds.Merged(watcher), watcher.began, function(result)
 				local call = { does = "repository.Branch.merge", on = on(), given = given_noted, result = result } --: is(call, Branch_merge)
 				return call
 			end)(told)
 		end,
-			switch_to = own_switch_to and call_observer.wrap_async_function(own_switch_to, call_observer.no_value, watcher.began, function(result)
+			switch_to = own_switch_to and call_observer.wrap_async_function(own_switch_to, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Branch.switch_to", on = on(), result = result } --: is(call, Branch_switch_to)
 				return call
 			end) or nil,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Branch.remove", on = on(), result = result } --: is(call, Branch_remove)
 				return call
 			end) or nil,
@@ -639,7 +639,7 @@ end
 function texts.Branch(value)
 	--: is(value, repository.Branch)
 	--: returns(String)
-	return call_observer.fields("Branch", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("is_current", call_observer.boolean_text(value.is_current)))
+	return call_observer.format_record("Branch", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("is_current", call_observer.text_from_boolean(value.is_current)))
 end
 function walks.Branch(value, visitor)
 	--: is(value, repository.Branch)
@@ -665,13 +665,13 @@ function kinds.Branches(watcher)
 		local kept = {} --: is(kept, List(repository.Branches))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Branch(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Branch(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Branches.list", on = on(), result = result } --: is(call, Branches_list)
 				return call
 			end),
 			add = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add(call_observer.text.unwrap(given), own_told) end, kinds.Branch(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Branch(watcher), watcher.began, function(result)
 				local call = { does = "repository.Branches.add", on = on(), given = given_noted, result = result } --: is(call, Branches_add)
 				return call
 			end)(told)
@@ -725,8 +725,8 @@ function kinds.NeedsLogin(watcher)
 			discriminator = "needs login",
 			for_what = value.for_what,
 			go_on = function(given, told)
-			local given_noted = call_observer.login.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.login.unwrap(given), own_told) end, kinds.Got(watcher), watcher.began, function(result)
+			local given_noted = call_observer.credentials_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.credentials_wrapper.unwrap(given), own_told) end, kinds.Got(watcher), watcher.began, function(result)
 				local call = { does = "repository.NeedsLogin.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsLogin_go_on)
 				return call
 			end)(told)
@@ -741,7 +741,7 @@ end
 function texts.NeedsLogin(value)
 	--: is(value, repository.NeedsLogin)
 	--: returns(String)
-	return call_observer.fields("NeedsLogin", call_observer.field("for_what", call_observer.quoted(value.for_what)))
+	return call_observer.format_record("NeedsLogin", call_observer.format_field("for_what", call_observer.quote_text(value.for_what)))
 end
 function walks.NeedsLogin(value, visitor)
 	--: is(value, repository.NeedsLogin)
@@ -809,7 +809,7 @@ function kinds.Source(watcher)
 				local call = { does = "repository.Source.send_versions", on = on(), result = result } --: is(call, Source_send_versions)
 				return call
 			end),
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Source.remove", on = on(), result = result } --: is(call, Source_remove)
 				return call
 			end) or nil,
@@ -823,7 +823,7 @@ end
 function texts.Source(value)
 	--: is(value, repository.Source)
 	--: returns(String)
-	return call_observer.fields("Source", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)))
+	return call_observer.format_record("Source", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)))
 end
 function walks.Source(value, visitor)
 	--: is(value, repository.Source)
@@ -841,7 +841,7 @@ end
 function texts.NewSource(value)
 	--: is(value, repository.NewSource)
 	--: returns(String)
-	return call_observer.fields("NewSource", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("address", call_observer.quoted(value.address)))
+	return call_observer.format_record("NewSource", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("address", call_observer.quote_text(value.address)))
 end
 
 function kinds.Sources(watcher)
@@ -860,7 +860,7 @@ function kinds.Sources(watcher)
 		local kept = {} --: is(kept, List(repository.Sources))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Source(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Source(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Sources.list", on = on(), result = result } --: is(call, Sources_list)
 				return call
 			end),
@@ -919,17 +919,17 @@ function kinds.Repository(watcher)
 				local call = { does = "repository.Repository.list_versions", on = on(), part = part, result = result } --: is(call, Repository_list_versions)
 				return call
 			end, 1),
-			list_unsaved = call_observer.wrap_async_function(own_list_unsaved, call_observer.list(kinds.Change(watcher)), watcher.began, function(result)
+			list_unsaved = call_observer.wrap_async_function(own_list_unsaved, call_observer.create_list_wrapper(kinds.Change(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_unsaved", on = on(), result = result } --: is(call, Repository_list_unsaved)
 				return call
 			end),
-			list_open_merges = call_observer.wrap_async_function(own_list_open_merges, call_observer.list(kinds.Conflicted(watcher)), watcher.began, function(result)
+			list_open_merges = call_observer.wrap_async_function(own_list_open_merges, call_observer.create_list_wrapper(kinds.Conflicted(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_open_merges", on = on(), result = result } --: is(call, Repository_list_open_merges)
 				return call
 			end),
 			save_version = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Repository.save_version")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_save_version(call_observer.content(keeps(watcher, "Repository.save_version")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Repository.save_version")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_save_version(call_observer.create_content_wrapper(keeps(watcher, "Repository.save_version")).unwrap(given), own_told) end, kinds.Version(watcher), watcher.began, function(result)
 				local call = { does = "repository.Repository.save_version", on = on(), given = given_noted, result = result } --: is(call, Repository_save_version)
 				return call
 			end)(told)
@@ -952,16 +952,16 @@ function kinds.Repository(watcher)
 				local call = { does = "repository.Repository.take_in_what_others_saved", on = on(), result = result } --: is(call, Repository_take_in_what_others_saved)
 				return call
 			end) or nil,
-			undo_last = own_undo_last and call_observer.wrap_async_function(own_undo_last, call_observer.no_value, watcher.began, function(result)
+			undo_last = own_undo_last and call_observer.wrap_async_function(own_undo_last, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "repository.Repository.undo_last", on = on(), result = result } --: is(call, Repository_undo_last)
 				return call
 			end) or nil,
-			list_names = own_list_names and call_observer.wrap_async_function(own_list_names, call_observer.list(kinds.NamedVersion(watcher)), watcher.began, function(result)
+			list_names = own_list_names and call_observer.wrap_async_function(own_list_names, call_observer.create_list_wrapper(kinds.NamedVersion(watcher)), watcher.began, function(result)
 				local call = { does = "repository.Repository.list_names", on = on(), result = result } --: is(call, Repository_list_names)
 				return call
 			end) or nil,
-			branches = call_observer.optional(kinds.Branches(watcher)).wrap(value.branches),
-			sources = call_observer.optional(kinds.Sources(watcher)).wrap(value.sources),
+			branches = call_observer.create_optional_wrapper(kinds.Branches(watcher)).wrap(value.branches),
+			sources = call_observer.create_optional_wrapper(kinds.Sources(watcher)).wrap(value.sources),
 		} --: is(wrapped, repository.Repository)
 		kept[1] = wrapped
 		Repository_originals[wrapped] = value
@@ -972,7 +972,7 @@ end
 function texts.Repository(value)
 	--: is(value, repository.Repository)
 	--: returns(String)
-	return call_observer.fields("Repository", call_observer.field("is_seen_by_others", call_observer.boolean_text(value.is_seen_by_others)) .. call_observer.field("branches", call_observer.optional_text(texts.Branches)(value.branches)) .. call_observer.field("sources", call_observer.optional_text(texts.Sources)(value.sources)))
+	return call_observer.format_record("Repository", call_observer.format_field("is_seen_by_others", call_observer.text_from_boolean(value.is_seen_by_others)) .. call_observer.format_field("branches", call_observer.create_optional_formatter(texts.Branches)(value.branches)) .. call_observer.format_field("sources", call_observer.create_optional_formatter(texts.Sources)(value.sources)))
 end
 function walks.Repository(value, visitor)
 	--: is(value, repository.Repository)
@@ -1086,7 +1086,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Version)(call.result, visitor)
 	elseif call.does == "repository.Version.list_files" then
 		walks.Version(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.FileThen))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.FileThen))(call.result, visitor)
 	elseif call.does == "repository.Version.list_changes_since" then
 		walks.Version(call.on, visitor)
 		walks.Version(call.given, visitor)
@@ -1106,7 +1106,7 @@ function M.visit(call, visitor)
 		walks.Conflicted(call.on, visitor)
 	elseif call.does == "repository.Branch.list_versions" then
 		walks.Branch(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Version))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Version))(call.result, visitor)
 	elseif call.does == "repository.Branch.merge" then
 		walks.Branch(call.on, visitor)
 		call_observer.walk_result(walks.Merged)(call.result, visitor)
@@ -1139,7 +1139,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Source)(call.result, visitor)
 	elseif call.does == "repository.Repository.list_versions" then
 		walks.Repository(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Version))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Version))(call.result, visitor)
 	elseif call.does == "repository.Repository.list_unsaved" then
 		walks.Repository(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.Change))(call.result, visitor)
@@ -1172,69 +1172,69 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "repository.FileThen.read" then
-		return texts.FileThen(call.on) .. ": read()" .. call_observer.result_text(call_observer.content_text)(call.result)
+		return texts.FileThen(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "repository.FileThen.list_lines" then
-		return texts.FileThen(call.on) .. ": list_lines()" .. call_observer.result_text(call_observer.list_text(texts.Line))(call.result)
+		return texts.FileThen(call.on) .. ": list_lines()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Line))(call.result)
 	elseif call.does == "repository.Version.bring_back" then
-		return texts.Version(call.on) .. ": bring_back(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Version)(call.result)
+		return texts.Version(call.on) .. ": bring_back(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Version)(call.result)
 	elseif call.does == "repository.Version.list_files" then
-		return texts.Version(call.on) .. ": list_files(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.FileThen))(call.result)
+		return texts.Version(call.on) .. ": list_files(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.FileThen))(call.result)
 	elseif call.does == "repository.Version.list_changes_since" then
-		return texts.Version(call.on) .. ": list_changes_since(" .. texts.Version(call.given) .. ")" .. call_observer.result_text(call_observer.list_text(texts.Change))(call.result)
+		return texts.Version(call.on) .. ": list_changes_since(" .. texts.Version(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Change))(call.result)
 	elseif call.does == "repository.Version.add_name" then
-		return texts.Version(call.on) .. ": add_name(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Version(call.on) .. ": add_name(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.NamedVersion.remove" then
-		return texts.NamedVersion(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NamedVersion(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Conflict.settle" then
-		return texts.Conflict(call.on) .. ": settle(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Conflict(call.on) .. ": settle(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Conflict.settle_by_removing" then
-		return texts.Conflict(call.on) .. ": settle_by_removing()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Conflict(call.on) .. ": settle_by_removing()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Conflicted.finish" then
-		return texts.Conflicted(call.on) .. ": finish(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Version)(call.result)
+		return texts.Conflicted(call.on) .. ": finish(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Version)(call.result)
 	elseif call.does == "repository.Conflicted.give_up" then
-		return texts.Conflicted(call.on) .. ": give_up()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Conflicted(call.on) .. ": give_up()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Branch.list_versions" then
-		return texts.Branch(call.on) .. ": list_versions(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Version))(call.result)
+		return texts.Branch(call.on) .. ": list_versions(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Version))(call.result)
 	elseif call.does == "repository.Branch.merge" then
-		return texts.Branch(call.on) .. ": merge(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Merged)(call.result)
+		return texts.Branch(call.on) .. ": merge(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Merged)(call.result)
 	elseif call.does == "repository.Branch.switch_to" then
-		return texts.Branch(call.on) .. ": switch_to()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Branch(call.on) .. ": switch_to()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Branch.remove" then
-		return texts.Branch(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Branch(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Branches.list" then
-		return texts.Branches(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Branch))(call.result)
+		return texts.Branches(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Branch))(call.result)
 	elseif call.does == "repository.Branches.add" then
-		return texts.Branches(call.on) .. ": add(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Branch)(call.result)
+		return texts.Branches(call.on) .. ": add(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Branch)(call.result)
 	elseif call.does == "repository.NeedsLogin.go_on" then
-		return texts.NeedsLogin(call.on) .. ": go_on(" .. call_observer.login_text(call.given) .. ")" .. call_observer.result_text(texts.Got)(call.result)
+		return texts.NeedsLogin(call.on) .. ": go_on(" .. call_observer.text_from_credentials(call.given) .. ")" .. call_observer.create_result_formatter(texts.Got)(call.result)
 	elseif call.does == "repository.Source.get_versions" then
-		return texts.Source(call.on) .. ": get_versions()" .. call_observer.result_text(texts.Got)(call.result)
+		return texts.Source(call.on) .. ": get_versions()" .. call_observer.create_result_formatter(texts.Got)(call.result)
 	elseif call.does == "repository.Source.send_versions" then
-		return texts.Source(call.on) .. ": send_versions()" .. call_observer.result_text(texts.Got)(call.result)
+		return texts.Source(call.on) .. ": send_versions()" .. call_observer.create_result_formatter(texts.Got)(call.result)
 	elseif call.does == "repository.Source.remove" then
-		return texts.Source(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Source(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "repository.Sources.list" then
-		return texts.Sources(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Source))(call.result)
+		return texts.Sources(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Source))(call.result)
 	elseif call.does == "repository.Sources.add" then
-		return texts.Sources(call.on) .. ": add(" .. texts.NewSource(call.given) .. ")" .. call_observer.result_text(texts.Source)(call.result)
+		return texts.Sources(call.on) .. ": add(" .. texts.NewSource(call.given) .. ")" .. call_observer.create_result_formatter(texts.Source)(call.result)
 	elseif call.does == "repository.Repository.list_versions" then
-		return texts.Repository(call.on) .. ": list_versions(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Version))(call.result)
+		return texts.Repository(call.on) .. ": list_versions(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Version))(call.result)
 	elseif call.does == "repository.Repository.list_unsaved" then
-		return texts.Repository(call.on) .. ": list_unsaved()" .. call_observer.result_text(call_observer.list_text(texts.Change))(call.result)
+		return texts.Repository(call.on) .. ": list_unsaved()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Change))(call.result)
 	elseif call.does == "repository.Repository.list_open_merges" then
-		return texts.Repository(call.on) .. ": list_open_merges()" .. call_observer.result_text(call_observer.list_text(texts.Conflicted))(call.result)
+		return texts.Repository(call.on) .. ": list_open_merges()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Conflicted))(call.result)
 	elseif call.does == "repository.Repository.save_version" then
-		return texts.Repository(call.on) .. ": save_version(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Version)(call.result)
+		return texts.Repository(call.on) .. ": save_version(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Version)(call.result)
 	elseif call.does == "repository.Repository.save_some" then
-		return texts.Repository(call.on) .. ": save_some(" .. texts.SomeToSave(call.given) .. ")" .. call_observer.result_text(texts.Version)(call.result)
+		return texts.Repository(call.on) .. ": save_some(" .. texts.SomeToSave(call.given) .. ")" .. call_observer.create_result_formatter(texts.Version)(call.result)
 	elseif call.does == "repository.Repository.save_parts" then
-		return texts.Repository(call.on) .. ": save_parts(" .. texts.PartsToSave(call.given) .. ")" .. call_observer.result_text(texts.Version)(call.result)
+		return texts.Repository(call.on) .. ": save_parts(" .. texts.PartsToSave(call.given) .. ")" .. call_observer.create_result_formatter(texts.Version)(call.result)
 	elseif call.does == "repository.Repository.take_in_what_others_saved" then
-		return texts.Repository(call.on) .. ": take_in_what_others_saved()" .. call_observer.result_text(texts.Merged)(call.result)
+		return texts.Repository(call.on) .. ": take_in_what_others_saved()" .. call_observer.create_result_formatter(texts.Merged)(call.result)
 	elseif call.does == "repository.Repository.undo_last" then
-		return texts.Repository(call.on) .. ": undo_last()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Repository(call.on) .. ": undo_last()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.Repository(call.on) .. ": list_names()" .. call_observer.result_text(call_observer.list_text(texts.NamedVersion))(call.result)
+		return texts.Repository(call.on) .. ": list_names()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.NamedVersion))(call.result)
 	end
 end
 

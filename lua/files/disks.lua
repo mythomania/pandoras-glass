@@ -5,7 +5,7 @@
 --     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
 --     A process without work ends after IDLE_MS
 local apart_values = require("library_process.protocol")
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local streams = require("net.streams")
 
 -- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
@@ -13,7 +13,7 @@ local IDLE_MS, MOST = 10000, 32
 
 --: local Value = apart_values.Value
 --: Done = Function({ Optional(List(Value)), Optional(String) }, {})
---: Options = { start = companions.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
+--: Options = { start = worker_processes.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
 --: Disk = { ask = Function({ String, List(Value), Done }, {}), acquire = Function({}, {}), release = Function({}, {}) }
 -- count: of requests without an answer. rest(): when it might be free
 --: Process = { link = Optional(streams.Link), waiting = Map(Number, Done), last = Number, count = Number, free_since = Number, rest = Function({}, {}), ended = Function({}, {}) }

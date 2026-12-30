@@ -77,7 +77,7 @@ function M.open(tools, known, options, told_agent)
 
 	local function attach(program, told)
 		--: is(program, kept_programs.KeptProgram); is(told, results.ResultCallback(kept.RunningSession))
-		local note = fields_of((json.read(program.program_note))) or NONE
+		local note = fields_of((json.parse(program.program_note))) or NONE
 		local before, beginning = kept.earlier_in(note), kept.beginning(tools, program, told)
 		local how_it_is, is_there, was_asked_to_end, lost_count = "runs", false, false, 0 --: is(how_it_is, kept.HowItIs)
 		local has_introduced, has_begun, is_ready, abilities = false, false, false, nil --: is(abilities, Optional(AcpAbilities))
@@ -337,7 +337,7 @@ function M.open(tools, known, options, told_agent)
 					end, function(hear) say(function() return object({ action = "decline" }), "" end, hear) end)
 				else
 					will_answer(key, rpc_talking.refusal(key, NO_METHOD, "this can't be answered here"))
-					add_notice("question", message, "The agent asked something that isn't known here, and it was refused: " .. name .. " " .. json.write(object(question.question_params)), true)
+					add_notice("question", message, "The agent asked something that isn't known here, and it was refused: " .. name .. " " .. json.serialize(object(question.question_params)), true)
 					may_be_lost(message)
 				end
 			end
@@ -357,7 +357,7 @@ function M.open(tools, known, options, told_agent)
 				end
 			end
 			if own then
-				local said = fields_of((fields_of((json.read(message.message_text))) or NONE).result) or NONE
+				local said = fields_of((fields_of((json.parse(message.message_text))) or NONE).result) or NONE
 				local option = text_of((fields_of(said.outcome) or NONE).optionId)
 				if option and own.refusing[option] then
 					-- Only this says why the tool failed.
@@ -421,7 +421,7 @@ function M.open(tools, known, options, told_agent)
 			elseif name == "session/prompt" then hear_end_of_turn(fields_of(value) or NONE, failure, message) end
 		end, on_notification_received = function(name, params, message)
 			if name == "$/cancel_request" then
-				local key = json.write(params.requestId or "")
+				local key = json.serialize(params.requestId or "")
 				if open[key] then will_answer(key, rpc_talking.refusal(key, CANCELLED, "the agent doesn't ask it any more")) end
 			elseif name == "session/update" then
 				local id, update = text_of(params.sessionId), fields_of(params.update) or NONE
@@ -468,7 +468,7 @@ function M.open(tools, known, options, told_agent)
 	local function program_for(id, own_kind, note, lives_on)
 		--: is(id, String); is(own_kind, String); is(note, Fields); is(lives_on, Boolean)
 		--: returns(kept_programs.NewProgram)
-		return { kept_id = id, program_kind = own_kind, program_note = json.write_any(object(note)), runs_in_directory = directory, program_path = options.acp_program_path, program_words = options.acp_program_words, program_variables = options.program_environment, message_framing = "lines", lives_on = lives_on }
+		return { kept_id = id, program_kind = own_kind, program_note = json.serialize_surrogateescape(object(note)), runs_in_directory = directory, program_path = options.acp_program_path, program_words = options.acp_program_words, program_variables = options.program_environment, message_framing = "lines", lives_on = lives_on }
 	end
 	local reading = acp_saved.new(tools, known, options, function()
 		local own_kind = kind .. ", for reading"

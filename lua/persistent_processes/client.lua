@@ -105,7 +105,7 @@ return function(tools, reach)
 		--: returns(KeptProgram)
 		local id = text_of(about.program_id) or ""
 		return { kept_id = id, program_kind = text_of(about.kind) or "", program_note = text_of(about.note) or "", runs_in_directory = text_of(about.directory) or "", most_kept_bytes = number_of(about.most_kept_bytes) or 0, follow_happenings = function(after, follower)
-			local heard, was_up_to_now, running, own = after, false, nil, results.steady(follower)
+			local heard, was_up_to_now, running, own = after, false, nil, results.create_deduplicating_listener(follower)
 			--: is(running, Optional(results.Operation))
 			local function finish(happening)
 				--: is(happening, kept_programs.ProgramHappening)
@@ -113,9 +113,9 @@ return function(tools, reach)
 				if running then running.cancel() end
 				own.on_event(happening)
 			end
-			running = ask({ put_request = function() return { does = "follow", program_id = id, after = heard }, "" end, has_many_answers = true, request_broke = own.interrupted, take_answer = function(answer, body)
+			running = ask({ put_request = function() return { does = "follow", program_id = id, after = heard }, "" end, has_many_answers = true, request_broke = own.on_interrupted, take_answer = function(answer, body)
 				-- Nothing can be missed: it goes on after the last message.
-				own.started({ can_have_missed_events = false })
+				own.on_started({ can_have_missed_events = false })
 				local kind = answer.is
 				if kind == "message" then
 					local number = number_of(answer.number) or heard + 1
@@ -161,13 +161,13 @@ return function(tools, reach)
 	end
 
 	local programs = { follow_programs = function(follower)
-		local own = results.steady(follower)
-		return ask({ put_request = function() return { does = "follow list" }, "" end, has_many_answers = true, request_broke = own.interrupted, take_answer = function(answer)
-			if answer.is ~= "list" then return own.interrupted(text_of(answer.why) or "") end
+		local own = results.create_deduplicating_listener(follower)
+		return ask({ put_request = function() return { does = "follow list" }, "" end, has_many_answers = true, request_broke = own.on_interrupted, take_answer = function(answer)
+			if answer.is ~= "list" then return own.on_interrupted(text_of(answer.why) or "") end
 			local all = {}
 			--: is(all, List(KeptProgram))
 			for _, one in ipairs(items_of(answer.programs) or {}) do all[#all + 1] = made(fields_of(one) or {}) end
-			own.started({ can_have_missed_events = false })
+			own.on_started({ can_have_missed_events = false })
 			own.on_event(all)
 		end })
 	end, start_program = function(new, told)

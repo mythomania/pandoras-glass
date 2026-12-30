@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", {  }, list)
+		return words.create_call("fossil", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossil)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossil)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.itself = command
 end
@@ -56,12 +56,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "3-way-merge" }, list)
+		return words.create_call("fossil", { "3-way-merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossil3WayMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -71,7 +71,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossil3WayMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M._3_way_merge = command
 end
@@ -91,12 +91,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "add" }, list)
+		return words.create_call("fossil", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -106,12 +106,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilAdd)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dotfiles()
 		--: returns(OfFossilAdd)
@@ -124,12 +124,12 @@ do
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilAdd)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.clean(value)
 		--: is(value, String)
 		--: returns(OfFossilAdd)
-		return made({ "--clean", words.text(value) }, {  })
+		return made({ "--clean", words.checked_text(value) }, {  })
 	end
 	function command.reset()
 		--: returns(OfFossilAdd)
@@ -165,12 +165,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "addremove" }, list)
+		return words.create_call("fossil", { "addremove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAddremove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -180,12 +180,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAddremove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilAddremove)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dotfiles()
 		--: returns(OfFossilAddremove)
@@ -194,12 +194,12 @@ do
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilAddremove)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.clean(value)
 		--: is(value, String)
 		--: returns(OfFossilAddremove)
-		return made({ "--clean", words.text(value) }, {  })
+		return made({ "--clean", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilAddremove)
@@ -231,12 +231,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts" }, list)
+		return words.create_call("fossil", { "alerts" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlerts)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -246,7 +246,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlerts)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.digest()
 		--: returns(OfFossilAlerts)
@@ -278,12 +278,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts", "send" }, list)
+		return words.create_call("fossil", { "alerts", "send" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -293,7 +293,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.digest()
 		--: returns(OfFossilAlertsSend)
@@ -325,12 +325,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts", "settings" }, list)
+		return words.create_call("fossil", { "alerts", "settings" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSettings)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -340,7 +340,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSettings)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.alerts_settings = command
 end
@@ -360,12 +360,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts", "subscribers" }, list)
+		return words.create_call("fossil", { "alerts", "subscribers" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSubscribers)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -375,7 +375,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsSubscribers)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.alerts_subscribers = command
 end
@@ -395,12 +395,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts", "test-message" }, list)
+		return words.create_call("fossil", { "alerts", "test-message" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsTestMessage)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -410,7 +410,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsTestMessage)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.body(value)
 		--: is(value, Place)
@@ -428,7 +428,7 @@ do
 	function command.subject(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsTestMessage)
-		return made({ "--subject", words.text(value) }, {  })
+		return made({ "--subject", words.checked_text(value) }, {  })
 	end
 	M.alerts_test_message = command
 end
@@ -448,12 +448,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "alerts", "unsubscribe" }, list)
+		return words.create_call("fossil", { "alerts", "unsubscribe" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsUnsubscribe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -463,7 +463,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAlertsUnsubscribe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.alerts_unsubscribe = command
 end
@@ -483,12 +483,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "all" }, list)
+		return words.create_call("fossil", { "all" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAll)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -498,7 +498,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAll)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfFossilAll)
@@ -534,12 +534,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "all", "git" }, list)
+		return words.create_call("fossil", { "all", "git" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAllGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -549,7 +549,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAllGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.all_git = command
 end
@@ -569,12 +569,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "all", "pull" }, list)
+		return words.create_call("fossil", { "all", "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAllPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -584,7 +584,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAllPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.all_pull = command
 end
@@ -604,12 +604,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "amend" }, list)
+		return words.create_call("fossil", { "amend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -619,32 +619,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--author", words.text(value) }, {  })
+		return made({ "--author", words.checked_text(value) }, {  })
 	end
 	function command.bgcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--bgcolor", words.text(value) }, {  })
+		return made({ "--bgcolor", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.branchcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--branchcolor", words.text(value) }, {  })
+		return made({ "--branchcolor", words.checked_text(value) }, {  })
 	end
 	function command.cancel(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--cancel", words.text(value) }, {  })
+		return made({ "--cancel", words.checked_text(value) }, {  })
 	end
 	function command.close()
 		--: returns(OfFossilAmend)
@@ -653,12 +653,12 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.edit_comment()
 		--: returns(OfFossilAmend)
@@ -667,7 +667,7 @@ do
 	function command.editor(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--editor", words.text(value) }, {  })
+		return made({ "--editor", words.checked_text(value) }, {  })
 	end
 	function command.hide()
 		--: returns(OfFossilAmend)
@@ -676,7 +676,7 @@ do
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	function command.message_file(value)
 		--: is(value, Place)
@@ -694,12 +694,12 @@ do
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--tag", words.text(value) }, {  })
+		return made({ "--tag", words.checked_text(value) }, {  })
 	end
 	function command.user_override(value)
 		--: is(value, String)
 		--: returns(OfFossilAmend)
-		return made({ "--user-override", words.text(value) }, {  })
+		return made({ "--user-override", words.checked_text(value) }, {  })
 	end
 	M.amend = command
 end
@@ -719,12 +719,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "annotate" }, list)
+		return words.create_call("fossil", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -734,7 +734,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.filevers()
 		--: returns(OfFossilAnnotate)
@@ -743,7 +743,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfFossilAnnotate)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.log()
 		--: returns(OfFossilAnnotate)
@@ -752,12 +752,12 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfFossilAnnotate)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.origin(value)
 		--: is(value, String)
 		--: returns(OfFossilAnnotate)
-		return made({ "--origin", words.text(value) }, {  })
+		return made({ "--origin", words.checked_text(value) }, {  })
 	end
 	function command.t()
 		--: returns(OfFossilAnnotate)
@@ -793,12 +793,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "artifact" }, list)
+		return words.create_call("fossil", { "artifact" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilArtifact)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -808,12 +808,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilArtifact)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilArtifact)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.artifact = command
 end
@@ -833,12 +833,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "attachment" }, list)
+		return words.create_call("fossil", { "attachment" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilAttachment)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -848,12 +848,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilAttachment)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.technote(value)
 		--: is(value, String)
 		--: returns(OfFossilAttachment)
-		return made({ "--technote", words.text(value) }, {  })
+		return made({ "--technote", words.checked_text(value) }, {  })
 	end
 	M.attachment = command
 end
@@ -873,12 +873,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "backoffice" }, list)
+		return words.create_call("fossil", { "backoffice" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBackoffice)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -888,7 +888,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBackoffice)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.debug()
 		--: returns(OfFossilBackoffice)
@@ -902,12 +902,12 @@ do
 	function command.min(value)
 		--: is(value, Number)
 		--: returns(OfFossilBackoffice)
-		return made({ "--min", words.number(value) }, {  })
+		return made({ "--min", words.text_from_number(value) }, {  })
 	end
 	function command.poll(value)
 		--: is(value, Number)
 		--: returns(OfFossilBackoffice)
-		return made({ "--poll", words.number(value) }, {  })
+		return made({ "--poll", words.text_from_number(value) }, {  })
 	end
 	function command.trace()
 		--: returns(OfFossilBackoffice)
@@ -939,12 +939,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "backup" }, list)
+		return words.create_call("fossil", { "backup" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBackup)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -954,7 +954,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBackup)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.overwrite()
 		--: returns(OfFossilBackup)
@@ -963,7 +963,7 @@ do
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilBackup)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	M.backup = command
 end
@@ -983,12 +983,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "bisect" }, list)
+		return words.create_call("fossil", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -998,7 +998,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.bisect = command
 end
@@ -1018,12 +1018,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "bisect", "bisect" }, list)
+		return words.create_call("fossil", { "bisect", "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBisectBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1033,7 +1033,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBisectBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfFossilBisectBisect)
@@ -1057,12 +1057,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "blame" }, list)
+		return words.create_call("fossil", { "blame" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBlame)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1072,7 +1072,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBlame)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.filevers()
 		--: returns(OfFossilBlame)
@@ -1081,7 +1081,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfFossilBlame)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.log()
 		--: returns(OfFossilBlame)
@@ -1090,12 +1090,12 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfFossilBlame)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.origin(value)
 		--: is(value, String)
 		--: returns(OfFossilBlame)
-		return made({ "--origin", words.text(value) }, {  })
+		return made({ "--origin", words.checked_text(value) }, {  })
 	end
 	function command.t()
 		--: returns(OfFossilBlame)
@@ -1131,12 +1131,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "branch" }, list)
+		return words.create_call("fossil", { "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1146,7 +1146,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfFossilBranch)
@@ -1159,12 +1159,12 @@ do
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.user_override(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ "--user-override", words.text(value) }, {  })
+		return made({ "--user-override", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfFossilBranch)
@@ -1201,12 +1201,12 @@ do
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.users(value)
 		--: is(value, Number)
 		--: returns(OfFossilBranch)
-		return made({ "--users", words.number(value) }, {  })
+		return made({ "--users", words.text_from_number(value) }, {  })
 	end
 	function command.private()
 		--: returns(OfFossilBranch)
@@ -1215,7 +1215,7 @@ do
 	function command.bgcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ "--bgcolor", words.text(value) }, {  })
+		return made({ "--bgcolor", words.checked_text(value) }, {  })
 	end
 	function command.nosign()
 		--: returns(OfFossilBranch)
@@ -1228,7 +1228,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilBranch)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.branch = command
 end
@@ -1248,12 +1248,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "bundle" }, list)
+		return words.create_call("fossil", { "bundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilBundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1263,17 +1263,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilBundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilBundle)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.checkin(value)
 		--: is(value, String)
 		--: returns(OfFossilBundle)
-		return made({ "--checkin", words.text(value) }, {  })
+		return made({ "--checkin", words.checked_text(value) }, {  })
 	end
 	function command.standalone()
 		--: returns(OfFossilBundle)
@@ -1297,12 +1297,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "cache" }, list)
+		return words.create_call("fossil", { "cache" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCache)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1312,7 +1312,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCache)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.cache = command
 end
@@ -1332,12 +1332,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "cat" }, list)
+		return words.create_call("fossil", { "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1347,7 +1347,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.out(value)
 		--: is(value, Place)
@@ -1357,12 +1357,12 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilCat)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfFossilCat)
-		return made({ "-r", words.text(value) }, {  })
+		return made({ "-r", words.checked_text(value) }, {  })
 	end
 	M.cat = command
 end
@@ -1382,12 +1382,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "cgi" }, list)
+		return words.create_call("fossil", { "cgi" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCgi)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1397,7 +1397,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCgi)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.cgi = command
 end
@@ -1417,12 +1417,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "changes" }, list)
+		return words.create_call("fossil", { "changes" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilChanges)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1432,12 +1432,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilChanges)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_classify(value)
 		--: is(value, String)
 		--: returns(OfFossilChanges)
-		return made({ "--no-classify", words.text(value) }, {  })
+		return made({ "--no-classify", words.checked_text(value) }, {  })
 	end
 	function command.updated()
 		--: returns(OfFossilChanges)
@@ -1462,7 +1462,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilChanges)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dotfiles()
 		--: returns(OfFossilChanges)
@@ -1471,7 +1471,7 @@ do
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilChanges)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.header()
 		--: returns(OfFossilChanges)
@@ -1563,12 +1563,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "chat" }, list)
+		return words.create_call("fossil", { "chat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilChat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1578,12 +1578,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilChat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfFossilChat)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfFossilChat)
@@ -1596,7 +1596,7 @@ do
 	function command.out(value)
 		--: is(value, String)
 		--: returns(OfFossilChat)
-		return made({ "--out", words.text(value) }, {  })
+		return made({ "--out", words.checked_text(value) }, {  })
 	end
 	function command.unsafe()
 		--: returns(OfFossilChat)
@@ -1620,12 +1620,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "chat", "chat" }, list)
+		return words.create_call("fossil", { "chat", "chat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilChatChat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1635,7 +1635,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilChatChat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -1645,17 +1645,17 @@ do
 	function command.as(value)
 		--: is(value, String)
 		--: returns(OfFossilChatChat)
-		return made({ "--as", words.text(value) }, {  })
+		return made({ "--as", words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfFossilChatChat)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfFossilChatChat)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.unsafe()
 		--: returns(OfFossilChatChat)
@@ -1679,12 +1679,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "checkout" }, list)
+		return words.create_call("fossil", { "checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1694,7 +1694,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.latest()
 		--: returns(OfFossilCheckout)
@@ -1738,12 +1738,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "cherrypick" }, list)
+		return words.create_call("fossil", { "cherrypick" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCherrypick)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1753,7 +1753,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCherrypick)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.backout()
 		--: returns(OfFossilCherrypick)
@@ -1762,12 +1762,12 @@ do
 	function command.baseline(value)
 		--: is(value, String)
 		--: returns(OfFossilCherrypick)
-		return made({ "--baseline", words.text(value) }, {  })
+		return made({ "--baseline", words.checked_text(value) }, {  })
 	end
 	function command.binary(value)
 		--: is(value, String)
 		--: returns(OfFossilCherrypick)
-		return made({ "--binary", words.text(value) }, {  })
+		return made({ "--binary", words.checked_text(value) }, {  })
 	end
 	function command.cherrypick()
 		--: returns(OfFossilCherrypick)
@@ -1823,12 +1823,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "clean" }, list)
+		return words.create_call("fossil", { "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1838,7 +1838,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allckouts()
 		--: returns(OfFossilClean)
@@ -1847,7 +1847,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dirsonly()
 		--: returns(OfFossilClean)
@@ -1880,17 +1880,17 @@ do
 	function command.clean(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ "--clean", words.text(value) }, {  })
+		return made({ "--clean", words.checked_text(value) }, {  })
 	end
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.keep(value)
 		--: is(value, String)
 		--: returns(OfFossilClean)
-		return made({ "--keep", words.text(value) }, {  })
+		return made({ "--keep", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilClean)
@@ -1926,12 +1926,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "clone" }, list)
+		return words.create_call("fossil", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1941,17 +1941,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.admin_user(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ "--admin-user", words.text(value) }, {  })
+		return made({ "--admin-user", words.checked_text(value) }, {  })
 	end
 	function command.httpauth(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ "--httpauth", words.text(value) }, {  })
+		return made({ "--httpauth", words.checked_text(value) }, {  })
 	end
 	function command.nested()
 		--: returns(OfFossilClone)
@@ -1976,7 +1976,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.save_http_password()
 		--: returns(OfFossilClone)
@@ -1985,7 +1985,7 @@ do
 	function command.ssh_command(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ "--ssh-command", words.text(value) }, {  })
+		return made({ "--ssh-command", words.checked_text(value) }, {  })
 	end
 	function command.ssl_identity(value)
 		--: is(value, Place)
@@ -1995,7 +1995,7 @@ do
 	function command.transport_command(value)
 		--: is(value, String)
 		--: returns(OfFossilClone)
-		return made({ "--transport-command", words.text(value) }, {  })
+		return made({ "--transport-command", words.checked_text(value) }, {  })
 	end
 	function command.unversioned()
 		--: returns(OfFossilClone)
@@ -2032,12 +2032,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "close" }, list)
+		return words.create_call("fossil", { "close" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilClose)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2047,7 +2047,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilClose)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfFossilClose)
@@ -2071,12 +2071,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "commit" }, list)
+		return words.create_call("fossil", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2086,7 +2086,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.allow_conflict()
 		--: returns(OfFossilCommit)
@@ -2111,17 +2111,17 @@ do
 	function command.bgcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--bgcolor", words.text(value) }, {  })
+		return made({ "--bgcolor", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.branchcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--branchcolor", words.text(value) }, {  })
+		return made({ "--branchcolor", words.checked_text(value) }, {  })
 	end
 	function command.close()
 		--: returns(OfFossilCommit)
@@ -2130,7 +2130,7 @@ do
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.delta()
 		--: returns(OfFossilCommit)
@@ -2139,7 +2139,7 @@ do
 	function command.editor(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--editor", words.text(value) }, {  })
+		return made({ "--editor", words.checked_text(value) }, {  })
 	end
 	function command.hash()
 		--: returns(OfFossilCommit)
@@ -2164,7 +2164,7 @@ do
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	function command.message_file(value)
 		--: is(value, Place)
@@ -2214,12 +2214,12 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--tag", words.text(value) }, {  })
+		return made({ "--tag", words.checked_text(value) }, {  })
 	end
 	function command.trace()
 		--: returns(OfFossilCommit)
@@ -2228,7 +2228,7 @@ do
 	function command.user_override(value)
 		--: is(value, String)
 		--: returns(OfFossilCommit)
-		return made({ "--user-override", words.text(value) }, {  })
+		return made({ "--user-override", words.checked_text(value) }, {  })
 	end
 	M.commit = command
 end
@@ -2248,12 +2248,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "configuration" }, list)
+		return words.create_call("fossil", { "configuration" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilConfiguration)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2263,17 +2263,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilConfiguration)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilConfiguration)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilConfiguration)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.configuration = command
 end
@@ -2293,12 +2293,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "dbstat" }, list)
+		return words.create_call("fossil", { "dbstat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDbstat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2308,7 +2308,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDbstat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.brief()
 		--: returns(OfFossilDbstat)
@@ -2344,12 +2344,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "deconstruct" }, list)
+		return words.create_call("fossil", { "deconstruct" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDeconstruct)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2359,12 +2359,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDeconstruct)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilDeconstruct)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.keep_rid1()
 		--: returns(OfFossilDeconstruct)
@@ -2373,7 +2373,7 @@ do
 	function command.prefixlength(value)
 		--: is(value, Number)
 		--: returns(OfFossilDeconstruct)
-		return made({ "--prefixlength", words.number(value) }, {  })
+		return made({ "--prefixlength", words.text_from_number(value) }, {  })
 	end
 	function command.private()
 		--: returns(OfFossilDeconstruct)
@@ -2401,12 +2401,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "delete" }, list)
+		return words.create_call("fossil", { "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2416,7 +2416,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.soft()
 		--: returns(OfFossilDelete)
@@ -2429,7 +2429,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilDelete)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilDelete)
@@ -2461,12 +2461,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "descendants" }, list)
+		return words.create_call("fossil", { "descendants" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDescendants)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2476,17 +2476,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDescendants)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilDescendants)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilDescendants)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	M.descendants = command
 end
@@ -2506,12 +2506,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "describe" }, list)
+		return words.create_call("fossil", { "describe" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDescribe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2521,7 +2521,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDescribe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.digits()
 		--: returns(OfFossilDescribe)
@@ -2538,7 +2538,7 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfFossilDescribe)
-		return made({ "--match", words.text(value) }, {  })
+		return made({ "--match", words.checked_text(value) }, {  })
 	end
 	M.describe = command
 end
@@ -2558,12 +2558,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "detach" }, list)
+		return words.create_call("fossil", { "detach" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDetach)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2573,7 +2573,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDetach)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.detach = command
 end
@@ -2593,12 +2593,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "diff" }, list)
+		return words.create_call("fossil", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2608,7 +2608,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tk()
 		--: returns(OfFossilDiff)
@@ -2637,12 +2637,12 @@ do
 	function command.binary(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--binary", words.text(value) }, {  })
+		return made({ "--binary", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.brief()
 		--: returns(OfFossilDiff)
@@ -2655,22 +2655,22 @@ do
 	function command.ci(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "-ci", words.text(value) }, {  })
+		return made({ "-ci", words.checked_text(value) }, {  })
 	end
 	function command.checkin(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--checkin", words.text(value) }, {  })
+		return made({ "--checkin", words.checked_text(value) }, {  })
 	end
 	function command.command(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--command", words.text(value) }, {  })
+		return made({ "--command", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, Number)
 		--: returns(OfFossilDiff)
-		return made({ "--context", words.number(value) }, {  })
+		return made({ "--context", words.text_from_number(value) }, {  })
 	end
 	function command.dark()
 		--: returns(OfFossilDiff)
@@ -2679,7 +2679,7 @@ do
 	function command.diff_binary(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--diff-binary", words.text(value) }, {  })
+		return made({ "--diff-binary", words.checked_text(value) }, {  })
 	end
 	function command.exec_abs_paths()
 		--: returns(OfFossilDiff)
@@ -2692,7 +2692,7 @@ do
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfFossilDiff)
@@ -2742,7 +2742,7 @@ do
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfFossilDiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.undo()
 		--: returns(OfFossilDiff)
@@ -2763,7 +2763,7 @@ do
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilDiff)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	function command.ignore_trailing_space()
 		--: returns(OfFossilDiff)
@@ -2787,12 +2787,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "export" }, list)
+		return words.create_call("fossil", { "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2802,7 +2802,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.git()
 		--: returns(OfFossilExport)
@@ -2826,12 +2826,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "extras" }, list)
+		return words.create_call("fossil", { "extras" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilExtras)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2841,7 +2841,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilExtras)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.abs_paths()
 		--: returns(OfFossilExtras)
@@ -2850,7 +2850,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilExtras)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dotfiles()
 		--: returns(OfFossilExtras)
@@ -2863,7 +2863,7 @@ do
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilExtras)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.rel_paths()
 		--: returns(OfFossilExtras)
@@ -2891,12 +2891,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fdiff" }, list)
+		return words.create_call("fossil", { "fdiff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFdiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2906,7 +2906,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFdiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fdiff = command
 end
@@ -2926,12 +2926,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "finfo" }, list)
+		return words.create_call("fossil", { "finfo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFinfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2941,7 +2941,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFinfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.brief()
 		--: returns(OfFossilFinfo)
@@ -2950,7 +2950,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilFinfo)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.id()
 		--: returns(OfFossilFinfo)
@@ -2963,12 +2963,12 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfFossilFinfo)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.offset(value)
 		--: is(value, String)
 		--: returns(OfFossilFinfo)
-		return made({ "--offset", words.text(value) }, {  })
+		return made({ "--offset", words.checked_text(value) }, {  })
 	end
 	function command.print()
 		--: returns(OfFossilFinfo)
@@ -2977,7 +2977,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfFossilFinfo)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.status()
 		--: returns(OfFossilFinfo)
@@ -2990,7 +2990,7 @@ do
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilFinfo)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	M.finfo = command
 end
@@ -3010,12 +3010,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "forget" }, list)
+		return words.create_call("fossil", { "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3025,7 +3025,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.soft()
 		--: returns(OfFossilForget)
@@ -3038,7 +3038,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilForget)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilForget)
@@ -3070,12 +3070,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fts-config" }, list)
+		return words.create_call("fossil", { "fts-config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3085,7 +3085,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fts_config = command
 end
@@ -3105,12 +3105,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fts-config", "disable" }, list)
+		return words.create_call("fossil", { "fts-config", "disable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigDisable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3120,7 +3120,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigDisable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fts_config_disable = command
 end
@@ -3140,12 +3140,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fts-config", "enable" }, list)
+		return words.create_call("fossil", { "fts-config", "enable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigEnable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3155,7 +3155,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigEnable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fts_config_enable = command
 end
@@ -3175,12 +3175,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fts-config", "tokenizer" }, list)
+		return words.create_call("fossil", { "fts-config", "tokenizer" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigTokenizer)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3190,7 +3190,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFtsConfigTokenizer)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fts_config_tokenizer = command
 end
@@ -3210,12 +3210,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "fusefs" }, list)
+		return words.create_call("fossil", { "fusefs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilFusefs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3225,7 +3225,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilFusefs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.debug()
 		--: returns(OfFossilFusefs)
@@ -3249,12 +3249,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "gdiff" }, list)
+		return words.create_call("fossil", { "gdiff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3264,7 +3264,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tk()
 		--: returns(OfFossilGdiff)
@@ -3293,12 +3293,12 @@ do
 	function command.binary(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--binary", words.text(value) }, {  })
+		return made({ "--binary", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.brief()
 		--: returns(OfFossilGdiff)
@@ -3311,22 +3311,22 @@ do
 	function command.ci(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "-ci", words.text(value) }, {  })
+		return made({ "-ci", words.checked_text(value) }, {  })
 	end
 	function command.checkin(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--checkin", words.text(value) }, {  })
+		return made({ "--checkin", words.checked_text(value) }, {  })
 	end
 	function command.command(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--command", words.text(value) }, {  })
+		return made({ "--command", words.checked_text(value) }, {  })
 	end
 	function command.context(value)
 		--: is(value, Number)
 		--: returns(OfFossilGdiff)
-		return made({ "--context", words.number(value) }, {  })
+		return made({ "--context", words.text_from_number(value) }, {  })
 	end
 	function command.dark()
 		--: returns(OfFossilGdiff)
@@ -3335,7 +3335,7 @@ do
 	function command.diff_binary(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--diff-binary", words.text(value) }, {  })
+		return made({ "--diff-binary", words.checked_text(value) }, {  })
 	end
 	function command.exec_abs_paths()
 		--: returns(OfFossilGdiff)
@@ -3348,7 +3348,7 @@ do
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.ignore_all_space()
 		--: returns(OfFossilGdiff)
@@ -3398,7 +3398,7 @@ do
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfFossilGdiff)
-		return made({ "--to", words.text(value) }, {  })
+		return made({ "--to", words.checked_text(value) }, {  })
 	end
 	function command.undo()
 		--: returns(OfFossilGdiff)
@@ -3419,7 +3419,7 @@ do
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilGdiff)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	function command.ignore_trailing_space()
 		--: returns(OfFossilGdiff)
@@ -3443,12 +3443,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "get" }, list)
+		return words.create_call("fossil", { "get" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilGet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3458,7 +3458,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilGet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dest(value)
 		--: is(value, Place)
@@ -3476,7 +3476,7 @@ do
 	function command.sqlar(value)
 		--: is(value, String)
 		--: returns(OfFossilGet)
-		return made({ "--sqlar", words.text(value) }, {  })
+		return made({ "--sqlar", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilGet)
@@ -3500,12 +3500,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "git" }, list)
+		return words.create_call("fossil", { "git" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3515,7 +3515,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfFossilGit)
@@ -3539,12 +3539,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "git", "git" }, list)
+		return words.create_call("fossil", { "git", "git" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilGitGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3554,12 +3554,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilGitGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.autopush(value)
 		--: is(value, String)
 		--: returns(OfFossilGitGit)
-		return made({ "--autopush", words.text(value) }, {  })
+		return made({ "--autopush", words.checked_text(value) }, {  })
 	end
 	function command.debug(value)
 		--: is(value, Place)
@@ -3577,12 +3577,12 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfFossilGitGit)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.mainbranch(value)
 		--: is(value, String)
 		--: returns(OfFossilGitGit)
-		return made({ "--mainbranch", words.text(value) }, {  })
+		return made({ "--mainbranch", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfFossilGitGit)
@@ -3610,12 +3610,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "grep" }, list)
+		return words.create_call("fossil", { "grep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilGrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3625,7 +3625,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilGrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.count()
 		--: returns(OfFossilGrep)
@@ -3673,12 +3673,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "hash-policy" }, list)
+		return words.create_call("fossil", { "hash-policy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilHashPolicy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3688,7 +3688,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilHashPolicy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.hash_policy = command
 end
@@ -3708,12 +3708,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "hook" }, list)
+		return words.create_call("fossil", { "hook" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilHook)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3723,7 +3723,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilHook)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.sequence()
 		--: returns(OfFossilHook)
@@ -3747,12 +3747,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "hook", "hook" }, list)
+		return words.create_call("fossil", { "hook", "hook" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilHookHook)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3762,7 +3762,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilHookHook)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfFossilHookHook)
@@ -3771,17 +3771,17 @@ do
 	function command.base_rcvid(value)
 		--: is(value, Number)
 		--: returns(OfFossilHookHook)
-		return made({ "--base-rcvid", words.number(value) }, {  })
+		return made({ "--base-rcvid", words.text_from_number(value) }, {  })
 	end
 	function command.new_rcvid(value)
 		--: is(value, String)
 		--: returns(OfFossilHookHook)
-		return made({ "--new-rcvid", words.text(value) }, {  })
+		return made({ "--new-rcvid", words.checked_text(value) }, {  })
 	end
 	function command.aux_file(value)
 		--: is(value, String)
 		--: returns(OfFossilHookHook)
-		return made({ "--aux-file", words.text(value) }, {  })
+		return made({ "--aux-file", words.checked_text(value) }, {  })
 	end
 	M.hook_hook = command
 end
@@ -3801,12 +3801,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "http" }, list)
+		return words.create_call("fossil", { "http" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3816,7 +3816,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.acme()
 		--: returns(OfFossilHttp)
@@ -3825,7 +3825,7 @@ do
 	function command.baseurl(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--baseurl", words.text(value) }, {  })
+		return made({ "--baseurl", words.checked_text(value) }, {  })
 	end
 	function command.cert(value)
 		--: is(value, Place)
@@ -3840,7 +3840,7 @@ do
 	function command.ckout_alias(value)
 		--: is(value, Number)
 		--: returns(OfFossilHttp)
-		return made({ "--ckout-alias", words.number(value) }, {  })
+		return made({ "--ckout-alias", words.text_from_number(value) }, {  })
 	end
 	function command.extroot(value)
 		--: is(value, Place)
@@ -3850,12 +3850,12 @@ do
 	function command.files(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--files", words.text(value) }, {  })
+		return made({ "--files", words.checked_text(value) }, {  })
 	end
 	function command.host(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--host", words.text(value) }, {  })
+		return made({ "--host", words.checked_text(value) }, {  })
 	end
 	function command.https()
 		--: returns(OfFossilHttp)
@@ -3869,12 +3869,12 @@ do
 	function command.ipaddr(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--ipaddr", words.text(value) }, {  })
+		return made({ "--ipaddr", words.checked_text(value) }, {  })
 	end
 	function command.jsmode(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--jsmode", words.text(value) }, {  })
+		return made({ "--jsmode", words.checked_text(value) }, {  })
 	end
 	function command.localauth()
 		--: returns(OfFossilHttp)
@@ -3904,7 +3904,7 @@ do
 	function command.notfound(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--notfound", words.text(value) }, {  })
+		return made({ "--notfound", words.checked_text(value) }, {  })
 	end
 	function command.out(value)
 		--: is(value, Place)
@@ -3927,7 +3927,7 @@ do
 	function command.skin(value)
 		--: is(value, String)
 		--: returns(OfFossilHttp)
-		return made({ "--skin", words.text(value) }, {  })
+		return made({ "--skin", words.checked_text(value) }, {  })
 	end
 	function command.th_trace()
 		--: returns(OfFossilHttp)
@@ -3955,12 +3955,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "import" }, list)
+		return words.create_call("fossil", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3970,7 +3970,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.git()
 		--: returns(OfFossilImport)
@@ -3988,7 +3988,7 @@ do
 	function command.rename_master(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--rename-master", words.text(value) }, {  })
+		return made({ "--rename-master", words.checked_text(value) }, {  })
 	end
 	function command.use_author()
 		--: returns(OfFossilImport)
@@ -4037,7 +4037,7 @@ do
 	function command.rename_rev(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--rename-rev", words.text(value) }, {  })
+		return made({ "--rename-rev", words.checked_text(value) }, {  })
 	end
 	function command.ignore_tree(value)
 		--: is(value, Place)
@@ -4067,22 +4067,22 @@ do
 	function command.rename_trunk(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--rename-trunk", words.text(value) }, {  })
+		return made({ "--rename-trunk", words.checked_text(value) }, {  })
 	end
 	function command.rename_branch(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--rename-branch", words.text(value) }, {  })
+		return made({ "--rename-branch", words.checked_text(value) }, {  })
 	end
 	function command.rename_tag(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--rename-tag", words.text(value) }, {  })
+		return made({ "--rename-tag", words.checked_text(value) }, {  })
 	end
 	function command.admin_user(value)
 		--: is(value, String)
 		--: returns(OfFossilImport)
-		return made({ "--admin-user", words.text(value) }, {  })
+		return made({ "--admin-user", words.checked_text(value) }, {  })
 	end
 	M.import = command
 end
@@ -4102,12 +4102,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "info" }, list)
+		return words.create_call("fossil", { "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4117,12 +4117,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilInfo)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilInfo)
@@ -4146,12 +4146,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "init" }, list)
+		return words.create_call("fossil", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4161,7 +4161,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.template()
 		--: returns(OfFossilInit)
@@ -4170,12 +4170,12 @@ do
 	function command.admin_user(value)
 		--: is(value, String)
 		--: returns(OfFossilInit)
-		return made({ "--admin-user", words.text(value) }, {  })
+		return made({ "--admin-user", words.checked_text(value) }, {  })
 	end
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilInit)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.sha1()
 		--: returns(OfFossilInit)
@@ -4207,12 +4207,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "interwiki" }, list)
+		return words.create_call("fossil", { "interwiki" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilInterwiki)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4222,7 +4222,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilInterwiki)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.interwiki = command
 end
@@ -4242,12 +4242,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "json" }, list)
+		return words.create_call("fossil", { "json" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilJson)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4257,7 +4257,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilJson)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.json = command
 end
@@ -4277,12 +4277,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "leaves" }, list)
+		return words.create_call("fossil", { "leaves" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilLeaves)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4292,7 +4292,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilLeaves)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilLeaves)
@@ -4317,7 +4317,7 @@ do
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilLeaves)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	M.leaves = command
 end
@@ -4337,12 +4337,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "login-group" }, list)
+		return words.create_call("fossil", { "login-group" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilLoginGroup)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4352,7 +4352,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilLoginGroup)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.login_group = command
 end
@@ -4372,12 +4372,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "ls" }, list)
+		return words.create_call("fossil", { "ls" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilLs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4387,7 +4387,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilLs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.age()
 		--: returns(OfFossilLs)
@@ -4408,12 +4408,12 @@ do
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfFossilLs)
-		return made({ "-r", words.text(value) }, {  })
+		return made({ "-r", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilLs)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.t()
 		--: returns(OfFossilLs)
@@ -4445,12 +4445,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "md5sum" }, list)
+		return words.create_call("fossil", { "md5sum" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilMd5sum)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4460,7 +4460,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilMd5sum)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.md5sum = command
 end
@@ -4480,12 +4480,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "merge" }, list)
+		return words.create_call("fossil", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4495,7 +4495,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.backout()
 		--: returns(OfFossilMerge)
@@ -4504,12 +4504,12 @@ do
 	function command.baseline(value)
 		--: is(value, String)
 		--: returns(OfFossilMerge)
-		return made({ "--baseline", words.text(value) }, {  })
+		return made({ "--baseline", words.checked_text(value) }, {  })
 	end
 	function command.binary(value)
 		--: is(value, String)
 		--: returns(OfFossilMerge)
-		return made({ "--binary", words.text(value) }, {  })
+		return made({ "--binary", words.checked_text(value) }, {  })
 	end
 	function command.cherrypick()
 		--: returns(OfFossilMerge)
@@ -4565,12 +4565,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "merge-base" }, list)
+		return words.create_call("fossil", { "merge-base" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilMergeBase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4580,7 +4580,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilMergeBase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.ignore_merges()
 		--: returns(OfFossilMergeBase)
@@ -4604,12 +4604,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "merge-info" }, list)
+		return words.create_call("fossil", { "merge-info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilMergeInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4619,7 +4619,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilMergeInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilMergeInfo)
@@ -4628,7 +4628,7 @@ do
 	function command.context(value)
 		--: is(value, Number)
 		--: returns(OfFossilMergeInfo)
-		return made({ "--context", words.number(value) }, {  })
+		return made({ "--context", words.text_from_number(value) }, {  })
 	end
 	function command.dark()
 		--: returns(OfFossilMergeInfo)
@@ -4685,12 +4685,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "mv" }, list)
+		return words.create_call("fossil", { "mv" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilMv)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4700,7 +4700,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilMv)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.soft()
 		--: returns(OfFossilMv)
@@ -4713,7 +4713,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilMv)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilMv)
@@ -4737,12 +4737,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "open" }, list)
+		return words.create_call("fossil", { "open" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilOpen)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4752,7 +4752,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilOpen)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.empty()
 		--: returns(OfFossilOpen)
@@ -4781,12 +4781,12 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilOpen)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.reopen(value)
 		--: is(value, String)
 		--: returns(OfFossilOpen)
-		return made({ "--reopen", words.text(value) }, {  })
+		return made({ "--reopen", words.checked_text(value) }, {  })
 	end
 	function command.repodir(value)
 		--: is(value, Place)
@@ -4824,12 +4824,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "patch" }, list)
+		return words.create_call("fossil", { "patch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4839,7 +4839,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfFossilPatch)
@@ -4848,7 +4848,7 @@ do
 	function command.fossilcmd(value)
 		--: is(value, String)
 		--: returns(OfFossilPatch)
-		return made({ "--fossilcmd", words.text(value) }, {  })
+		return made({ "--fossilcmd", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilPatch)
@@ -4876,12 +4876,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "patch", "patch" }, list)
+		return words.create_call("fossil", { "patch", "patch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPatchPatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4891,7 +4891,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPatchPatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfFossilPatchPatch)
@@ -4923,12 +4923,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "pikchr" }, list)
+		return words.create_call("fossil", { "pikchr" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPikchr)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4938,7 +4938,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPikchr)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.div()
 		--: returns(OfFossilPikchr)
@@ -4994,12 +4994,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "praise" }, list)
+		return words.create_call("fossil", { "praise" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPraise)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5009,7 +5009,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPraise)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.filevers()
 		--: returns(OfFossilPraise)
@@ -5018,7 +5018,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfFossilPraise)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.log()
 		--: returns(OfFossilPraise)
@@ -5027,12 +5027,12 @@ do
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfFossilPraise)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.origin(value)
 		--: is(value, String)
 		--: returns(OfFossilPraise)
-		return made({ "--origin", words.text(value) }, {  })
+		return made({ "--origin", words.checked_text(value) }, {  })
 	end
 	function command.t()
 		--: returns(OfFossilPraise)
@@ -5068,12 +5068,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "publish" }, list)
+		return words.create_call("fossil", { "publish" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPublish)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5083,7 +5083,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPublish)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.only()
 		--: returns(OfFossilPublish)
@@ -5107,12 +5107,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "pull" }, list)
+		return words.create_call("fossil", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5122,7 +5122,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilPull)
@@ -5131,7 +5131,7 @@ do
 	function command.httpauth(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--httpauth", words.text(value) }, {  })
+		return made({ "--httpauth", words.checked_text(value) }, {  })
 	end
 	function command.from_parent_project()
 		--: returns(OfFossilPull)
@@ -5156,17 +5156,17 @@ do
 	function command.project_code(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--project-code", words.text(value) }, {  })
+		return made({ "--project-code", words.checked_text(value) }, {  })
 	end
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ssl_identity(value)
 		--: is(value, Place)
@@ -5176,12 +5176,12 @@ do
 	function command.ssh_command(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--ssh-command", words.text(value) }, {  })
+		return made({ "--ssh-command", words.checked_text(value) }, {  })
 	end
 	function command.transport_command(value)
 		--: is(value, String)
 		--: returns(OfFossilPull)
-		return made({ "--transport-command", words.text(value) }, {  })
+		return made({ "--transport-command", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilPull)
@@ -5209,12 +5209,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "purge" }, list)
+		return words.create_call("fossil", { "purge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPurge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5224,7 +5224,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPurge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.explain()
 		--: returns(OfFossilPurge)
@@ -5252,12 +5252,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "push" }, list)
+		return words.create_call("fossil", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5267,7 +5267,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilPush)
@@ -5276,7 +5276,7 @@ do
 	function command.httpauth(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ "--httpauth", words.text(value) }, {  })
+		return made({ "--httpauth", words.checked_text(value) }, {  })
 	end
 	function command.ipv4()
 		--: returns(OfFossilPush)
@@ -5293,7 +5293,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.private()
 		--: returns(OfFossilPush)
@@ -5302,7 +5302,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ssl_identity(value)
 		--: is(value, Place)
@@ -5312,12 +5312,12 @@ do
 	function command.ssh_command(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ "--ssh-command", words.text(value) }, {  })
+		return made({ "--ssh-command", words.checked_text(value) }, {  })
 	end
 	function command.transport_command(value)
 		--: is(value, String)
 		--: returns(OfFossilPush)
-		return made({ "--transport-command", words.text(value) }, {  })
+		return made({ "--transport-command", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilPush)
@@ -5345,12 +5345,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "rebuild" }, list)
+		return words.create_call("fossil", { "rebuild" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRebuild)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5360,7 +5360,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRebuild)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.analyze()
 		--: returns(OfFossilRebuild)
@@ -5401,7 +5401,7 @@ do
 	function command.pagesize(value)
 		--: is(value, Number)
 		--: returns(OfFossilRebuild)
-		return made({ "--pagesize", words.number(value) }, {  })
+		return made({ "--pagesize", words.text_from_number(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfFossilRebuild)
@@ -5437,12 +5437,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "reconstruct" }, list)
+		return words.create_call("fossil", { "reconstruct" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilReconstruct)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5452,7 +5452,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilReconstruct)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.keep_rid1()
 		--: returns(OfFossilReconstruct)
@@ -5480,12 +5480,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "redo" }, list)
+		return words.create_call("fossil", { "redo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRedo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5495,7 +5495,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRedo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfFossilRedo)
@@ -5519,12 +5519,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "remote" }, list)
+		return words.create_call("fossil", { "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5534,7 +5534,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.remote = command
 end
@@ -5554,12 +5554,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "remote", "remote" }, list)
+		return words.create_call("fossil", { "remote", "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5569,7 +5569,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.remote_remote = command
 end
@@ -5589,12 +5589,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "remote-url" }, list)
+		return words.create_call("fossil", { "remote-url" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteUrl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5604,7 +5604,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteUrl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.remote_url = command
 end
@@ -5624,12 +5624,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "remote-url", "remote" }, list)
+		return words.create_call("fossil", { "remote-url", "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteUrlRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5639,7 +5639,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRemoteUrlRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.remote_url_remote = command
 end
@@ -5659,12 +5659,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "rename" }, list)
+		return words.create_call("fossil", { "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5674,7 +5674,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.soft()
 		--: returns(OfFossilRename)
@@ -5687,7 +5687,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilRename)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilRename)
@@ -5711,12 +5711,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "repack" }, list)
+		return words.create_call("fossil", { "repack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRepack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5726,7 +5726,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRepack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.repack = command
 end
@@ -5746,12 +5746,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "reparent" }, list)
+		return words.create_call("fossil", { "reparent" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilReparent)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5761,7 +5761,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilReparent)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.test()
 		--: returns(OfFossilReparent)
@@ -5774,12 +5774,12 @@ do
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilReparent)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.user_override(value)
 		--: is(value, String)
 		--: returns(OfFossilReparent)
-		return made({ "--user-override", words.text(value) }, {  })
+		return made({ "--user-override", words.checked_text(value) }, {  })
 	end
 	M.reparent = command
 end
@@ -5799,12 +5799,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "revert" }, list)
+		return words.create_call("fossil", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5814,7 +5814,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.noundo()
 		--: returns(OfFossilRevert)
@@ -5823,7 +5823,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfFossilRevert)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	M.revert = command
 end
@@ -5843,12 +5843,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "rm" }, list)
+		return words.create_call("fossil", { "rm" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5858,7 +5858,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.soft()
 		--: returns(OfFossilRm)
@@ -5871,7 +5871,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilRm)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilRm)
@@ -5903,12 +5903,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "rss" }, list)
+		return words.create_call("fossil", { "rss" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5918,32 +5918,32 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-type" .. words.text(value) }, {  })
+		return made({ "-type" .. words.checked_text(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-limit" .. words.text(value) }, {  })
+		return made({ "-limit" .. words.checked_text(value) }, {  })
 	end
 	function command.tkt(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-tkt", words.text(value) }, {  })
+		return made({ "-tkt", words.checked_text(value) }, {  })
 	end
 	function command.tag(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-tag", words.text(value) }, {  })
+		return made({ "-tag", words.checked_text(value) }, {  })
 	end
 	function command.wiki(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-wiki", words.text(value) }, {  })
+		return made({ "-wiki", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, Place)
@@ -5953,7 +5953,7 @@ do
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfFossilRss)
-		return made({ "-url", words.text(value) }, {  })
+		return made({ "-url", words.checked_text(value) }, {  })
 	end
 	M.rss = command
 end
@@ -5973,12 +5973,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "scrub" }, list)
+		return words.create_call("fossil", { "scrub" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilScrub)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5988,7 +5988,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilScrub)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfFossilScrub)
@@ -6020,12 +6020,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "search" }, list)
+		return words.create_call("fossil", { "search" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSearch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6035,7 +6035,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSearch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilSearch)
@@ -6060,12 +6060,12 @@ do
 	function command.highlight(value)
 		--: is(value, Number)
 		--: returns(OfFossilSearch)
-		return made({ "--highlight", words.number(value) }, {  })
+		return made({ "--highlight", words.text_from_number(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfFossilSearch)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.technotes()
 		--: returns(OfFossilSearch)
@@ -6078,7 +6078,7 @@ do
 	function command.width(value)
 		--: is(value, String)
 		--: returns(OfFossilSearch)
-		return made({ "--width", words.text(value) }, {  })
+		return made({ "--width", words.checked_text(value) }, {  })
 	end
 	function command.wiki()
 		--: returns(OfFossilSearch)
@@ -6102,12 +6102,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "server" }, list)
+		return words.create_call("fossil", { "server" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6117,12 +6117,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.acme()
 		--: returns(OfFossilServer)
@@ -6131,7 +6131,7 @@ do
 	function command.baseurl(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--baseurl", words.text(value) }, {  })
+		return made({ "--baseurl", words.checked_text(value) }, {  })
 	end
 	function command.cert(value)
 		--: is(value, Place)
@@ -6146,7 +6146,7 @@ do
 	function command.ckout_alias(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--ckout-alias", words.text(value) }, {  })
+		return made({ "--ckout-alias", words.checked_text(value) }, {  })
 	end
 	function command.create()
 		--: returns(OfFossilServer)
@@ -6170,7 +6170,7 @@ do
 	function command.files(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--files", words.text(value) }, {  })
+		return made({ "--files", words.checked_text(value) }, {  })
 	end
 	function command.fossilcmd(value)
 		--: is(value, Place)
@@ -6197,7 +6197,7 @@ do
 	function command.jsmode(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--jsmode", words.text(value) }, {  })
+		return made({ "--jsmode", words.checked_text(value) }, {  })
 	end
 	function command.mainmenu(value)
 		--: is(value, Place)
@@ -6207,7 +6207,7 @@ do
 	function command.max_latency(value)
 		--: is(value, Number)
 		--: returns(OfFossilServer)
-		return made({ "--max-latency", words.number(value) }, {  })
+		return made({ "--max-latency", words.text_from_number(value) }, {  })
 	end
 	function command.nobrowser()
 		--: returns(OfFossilServer)
@@ -6228,12 +6228,12 @@ do
 	function command.notfound(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--notfound", words.text(value) }, {  })
+		return made({ "--notfound", words.checked_text(value) }, {  })
 	end
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--page", words.text(value) }, {  })
+		return made({ "--page", words.checked_text(value) }, {  })
 	end
 	function command.pkey(value)
 		--: is(value, Place)
@@ -6243,7 +6243,7 @@ do
 	function command.port_(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.repolist()
 		--: returns(OfFossilServer)
@@ -6256,22 +6256,22 @@ do
 	function command.skin(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--skin", words.text(value) }, {  })
+		return made({ "--skin", words.checked_text(value) }, {  })
 	end
 	function command.socket_mode(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--socket-mode", words.text(value) }, {  })
+		return made({ "--socket-mode", words.checked_text(value) }, {  })
 	end
 	function command.socket_name(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--socket-name", words.text(value) }, {  })
+		return made({ "--socket-name", words.checked_text(value) }, {  })
 	end
 	function command.socket_owner(value)
 		--: is(value, String)
 		--: returns(OfFossilServer)
-		return made({ "--socket-owner", words.text(value) }, {  })
+		return made({ "--socket-owner", words.checked_text(value) }, {  })
 	end
 	function command.th_trace()
 		--: returns(OfFossilServer)
@@ -6299,12 +6299,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "settings" }, list)
+		return words.create_call("fossil", { "settings" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSettings)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6314,7 +6314,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSettings)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.changed()
 		--: returns(OfFossilSettings)
@@ -6350,12 +6350,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sha1sum" }, list)
+		return words.create_call("fossil", { "sha1sum" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSha1sum)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6365,7 +6365,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSha1sum)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dereference()
 		--: returns(OfFossilSha1sum)
@@ -6389,12 +6389,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sha3sum" }, list)
+		return words.create_call("fossil", { "sha3sum" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSha3sum)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6404,7 +6404,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSha3sum)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command._224()
 		--: returns(OfFossilSha3sum)
@@ -6425,7 +6425,7 @@ do
 	function command.size(value)
 		--: is(value, Number)
 		--: returns(OfFossilSha3sum)
-		return made({ "--size", words.number(value) }, {  })
+		return made({ "--size", words.text_from_number(value) }, {  })
 	end
 	function command.dereference()
 		--: returns(OfFossilSha3sum)
@@ -6449,12 +6449,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "shell" }, list)
+		return words.create_call("fossil", { "shell" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilShell)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6464,7 +6464,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilShell)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.shell = command
 end
@@ -6484,12 +6484,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sql" }, list)
+		return words.create_call("fossil", { "sql" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSql)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6499,7 +6499,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSql)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_repository()
 		--: returns(OfFossilSql)
@@ -6512,7 +6512,7 @@ do
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilSql)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	function command.test()
 		--: returns(OfFossilSql)
@@ -6536,12 +6536,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sqlar" }, list)
+		return words.create_call("fossil", { "sqlar" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6551,17 +6551,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfFossilSqlar)
@@ -6570,12 +6570,12 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlar)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	M.sqlar = command
 end
@@ -6595,12 +6595,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sqlite3" }, list)
+		return words.create_call("fossil", { "sqlite3" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlite3)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6610,7 +6610,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlite3)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_repository()
 		--: returns(OfFossilSqlite3)
@@ -6623,7 +6623,7 @@ do
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilSqlite3)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	function command.test()
 		--: returns(OfFossilSqlite3)
@@ -6647,12 +6647,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "ssl-config" }, list)
+		return words.create_call("fossil", { "ssl-config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSslConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6662,7 +6662,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSslConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.ssl_config = command
 end
@@ -6682,12 +6682,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "ssl-config", "remove-exception" }, list)
+		return words.create_call("fossil", { "ssl-config", "remove-exception" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSslConfigRemoveException)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6697,7 +6697,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSslConfigRemoveException)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.ssl_config_remove_exception = command
 end
@@ -6717,12 +6717,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "stash" }, list)
+		return words.create_call("fossil", { "stash" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilStash)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6732,17 +6732,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilStash)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.editor(value)
 		--: is(value, String)
 		--: returns(OfFossilStash)
-		return made({ "--editor", words.text(value) }, {  })
+		return made({ "--editor", words.checked_text(value) }, {  })
 	end
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfFossilStash)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	M.stash = command
 end
@@ -6762,12 +6762,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "status" }, list)
+		return words.create_call("fossil", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6777,12 +6777,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_classify(value)
 		--: is(value, String)
 		--: returns(OfFossilStatus)
-		return made({ "--no-classify", words.text(value) }, {  })
+		return made({ "--no-classify", words.checked_text(value) }, {  })
 	end
 	function command.updated()
 		--: returns(OfFossilStatus)
@@ -6807,7 +6807,7 @@ do
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilStatus)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.dotfiles()
 		--: returns(OfFossilStatus)
@@ -6816,7 +6816,7 @@ do
 	function command.ignore(value)
 		--: is(value, String)
 		--: returns(OfFossilStatus)
-		return made({ "--ignore", words.text(value) }, {  })
+		return made({ "--ignore", words.checked_text(value) }, {  })
 	end
 	function command.header()
 		--: returns(OfFossilStatus)
@@ -6908,12 +6908,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "sync" }, list)
+		return words.create_call("fossil", { "sync" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6923,7 +6923,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilSync)
@@ -6932,7 +6932,7 @@ do
 	function command.httpauth(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ "--httpauth", words.text(value) }, {  })
+		return made({ "--httpauth", words.checked_text(value) }, {  })
 	end
 	function command.ipv4()
 		--: returns(OfFossilSync)
@@ -6953,7 +6953,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.private()
 		--: returns(OfFossilSync)
@@ -6966,7 +6966,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.ssl_identity(value)
 		--: is(value, Place)
@@ -6976,12 +6976,12 @@ do
 	function command.ssh_command(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ "--ssh-command", words.text(value) }, {  })
+		return made({ "--ssh-command", words.checked_text(value) }, {  })
 	end
 	function command.transport_command(value)
 		--: is(value, String)
 		--: returns(OfFossilSync)
-		return made({ "--transport-command", words.text(value) }, {  })
+		return made({ "--transport-command", words.checked_text(value) }, {  })
 	end
 	function command.unversioned()
 		--: returns(OfFossilSync)
@@ -7013,12 +7013,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "system" }, list)
+		return words.create_call("fossil", { "system" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilSystem)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7028,7 +7028,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilSystem)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.system = command
 end
@@ -7048,12 +7048,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "tag" }, list)
+		return words.create_call("fossil", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7063,12 +7063,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.date_override(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ "--date-override", words.text(value) }, {  })
+		return made({ "--date-override", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfFossilTag)
@@ -7085,17 +7085,17 @@ do
 	function command.user_override(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ "--user-override", words.text(value) }, {  })
+		return made({ "--user-override", words.checked_text(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfFossilTag)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.inverse()
 		--: returns(OfFossilTag)
@@ -7108,12 +7108,12 @@ do
 	function command.sep(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ "--sep", words.text(value) }, {  })
+		return made({ "--sep", words.checked_text(value) }, {  })
 	end
 	function command.tagtype(value)
 		--: is(value, String)
 		--: returns(OfFossilTag)
-		return made({ "--tagtype", words.text(value) }, {  })
+		return made({ "--tagtype", words.checked_text(value) }, {  })
 	end
 	function command.values()
 		--: returns(OfFossilTag)
@@ -7137,12 +7137,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "tarball" }, list)
+		return words.create_call("fossil", { "tarball" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7152,17 +7152,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfFossilTarball)
@@ -7171,12 +7171,12 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilTarball)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	M.tarball = command
 end
@@ -7196,12 +7196,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "ticket" }, list)
+		return words.create_call("fossil", { "ticket" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTicket)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7211,12 +7211,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTicket)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfFossilTicket)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.quote()
 		--: returns(OfFossilTicket)
@@ -7225,7 +7225,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilTicket)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.ticket = command
 end
@@ -7245,12 +7245,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "timeline" }, list)
+		return words.create_call("fossil", { "timeline" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7260,17 +7260,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.current_branch()
 		--: returns(OfFossilTimeline)
@@ -7291,12 +7291,12 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfFossilTimeline)
-		return made({ "--limit", words.number(value) }, {  })
+		return made({ "--limit", words.text_from_number(value) }, {  })
 	end
 	function command.offset(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ "--offset", words.text(value) }, {  })
+		return made({ "--offset", words.checked_text(value) }, {  })
 	end
 	function command.path_(value)
 		--: is(value, Place)
@@ -7323,12 +7323,12 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.for_user(value)
 		--: is(value, String)
 		--: returns(OfFossilTimeline)
-		return made({ "--for-user", words.text(value) }, {  })
+		return made({ "--for-user", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilTimeline)
@@ -7337,7 +7337,7 @@ do
 	function command.width(value)
 		--: is(value, Number)
 		--: returns(OfFossilTimeline)
-		return made({ "--width", words.number(value) }, {  })
+		return made({ "--width", words.text_from_number(value) }, {  })
 	end
 	M.timeline = command
 end
@@ -7357,12 +7357,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "tls-config" }, list)
+		return words.create_call("fossil", { "tls-config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTlsConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7372,7 +7372,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTlsConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.tls_config = command
 end
@@ -7392,12 +7392,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "tls-config", "remove-exception" }, list)
+		return words.create_call("fossil", { "tls-config", "remove-exception" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTlsConfigRemoveException)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7407,7 +7407,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTlsConfigRemoveException)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.tls_config_remove_exception = command
 end
@@ -7427,12 +7427,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "touch" }, list)
+		return words.create_call("fossil", { "touch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTouch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7442,7 +7442,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTouch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.now()
 		--: returns(OfFossilTouch)
@@ -7459,12 +7459,12 @@ do
 	function command.g(value)
 		--: is(value, String)
 		--: returns(OfFossilTouch)
-		return made({ "-g", words.text(value) }, {  })
+		return made({ "-g", words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfFossilTouch)
-		return made({ "-G", words.text(value) }, {  })
+		return made({ "-G", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilTouch)
@@ -7496,12 +7496,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "tree" }, list)
+		return words.create_call("fossil", { "tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7511,17 +7511,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfFossilTree)
-		return made({ "-r", words.text(value) }, {  })
+		return made({ "-r", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilTree)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.tree = command
 end
@@ -7541,12 +7541,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "ui" }, list)
+		return words.create_call("fossil", { "ui" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7556,12 +7556,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.acme()
 		--: returns(OfFossilUi)
@@ -7570,7 +7570,7 @@ do
 	function command.baseurl(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--baseurl", words.text(value) }, {  })
+		return made({ "--baseurl", words.checked_text(value) }, {  })
 	end
 	function command.cert(value)
 		--: is(value, Place)
@@ -7585,7 +7585,7 @@ do
 	function command.ckout_alias(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--ckout-alias", words.text(value) }, {  })
+		return made({ "--ckout-alias", words.checked_text(value) }, {  })
 	end
 	function command.create()
 		--: returns(OfFossilUi)
@@ -7609,7 +7609,7 @@ do
 	function command.files(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--files", words.text(value) }, {  })
+		return made({ "--files", words.checked_text(value) }, {  })
 	end
 	function command.fossilcmd(value)
 		--: is(value, Place)
@@ -7636,7 +7636,7 @@ do
 	function command.jsmode(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--jsmode", words.text(value) }, {  })
+		return made({ "--jsmode", words.checked_text(value) }, {  })
 	end
 	function command.mainmenu(value)
 		--: is(value, Place)
@@ -7646,7 +7646,7 @@ do
 	function command.max_latency(value)
 		--: is(value, Number)
 		--: returns(OfFossilUi)
-		return made({ "--max-latency", words.number(value) }, {  })
+		return made({ "--max-latency", words.text_from_number(value) }, {  })
 	end
 	function command.nobrowser()
 		--: returns(OfFossilUi)
@@ -7667,12 +7667,12 @@ do
 	function command.notfound(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--notfound", words.text(value) }, {  })
+		return made({ "--notfound", words.checked_text(value) }, {  })
 	end
 	function command.page(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--page", words.text(value) }, {  })
+		return made({ "--page", words.checked_text(value) }, {  })
 	end
 	function command.pkey(value)
 		--: is(value, Place)
@@ -7682,7 +7682,7 @@ do
 	function command.port_(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--port", words.text(value) }, {  })
+		return made({ "--port", words.checked_text(value) }, {  })
 	end
 	function command.repolist()
 		--: returns(OfFossilUi)
@@ -7695,22 +7695,22 @@ do
 	function command.skin(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--skin", words.text(value) }, {  })
+		return made({ "--skin", words.checked_text(value) }, {  })
 	end
 	function command.socket_mode(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--socket-mode", words.text(value) }, {  })
+		return made({ "--socket-mode", words.checked_text(value) }, {  })
 	end
 	function command.socket_name(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--socket-name", words.text(value) }, {  })
+		return made({ "--socket-name", words.checked_text(value) }, {  })
 	end
 	function command.socket_owner(value)
 		--: is(value, String)
 		--: returns(OfFossilUi)
-		return made({ "--socket-owner", words.text(value) }, {  })
+		return made({ "--socket-owner", words.checked_text(value) }, {  })
 	end
 	function command.th_trace()
 		--: returns(OfFossilUi)
@@ -7738,12 +7738,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "undo" }, list)
+		return words.create_call("fossil", { "undo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUndo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7753,7 +7753,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUndo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfFossilUndo)
@@ -7777,12 +7777,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unpublished" }, list)
+		return words.create_call("fossil", { "unpublished" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnpublished)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7792,7 +7792,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnpublished)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfFossilUnpublished)
@@ -7816,12 +7816,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unset" }, list)
+		return words.create_call("fossil", { "unset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7831,7 +7831,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.changed()
 		--: returns(OfFossilUnset)
@@ -7867,12 +7867,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned" }, list)
+		return words.create_call("fossil", { "unversioned" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7882,17 +7882,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ "--glob", words.text(value) }, {  })
+		return made({ "--glob", words.checked_text(value) }, {  })
 	end
 	function command.like(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ "--like", words.text(value) }, {  })
+		return made({ "--like", words.checked_text(value) }, {  })
 	end
 	function command.l()
 		--: returns(OfFossilUnversioned)
@@ -7909,17 +7909,17 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.mtime(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ "--mtime", words.text(value) }, {  })
+		return made({ "--mtime", words.checked_text(value) }, {  })
 	end
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversioned)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	M.unversioned = command
 end
@@ -7939,12 +7939,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "add" }, list)
+		return words.create_call("fossil", { "unversioned", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7954,7 +7954,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.as()
 		--: returns(OfFossilUnversionedAdd)
@@ -7978,12 +7978,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "cat" }, list)
+		return words.create_call("fossil", { "unversioned", "cat" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedCat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7993,7 +7993,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedCat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.unversioned_cat = command
 end
@@ -8013,12 +8013,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "edit" }, list)
+		return words.create_call("fossil", { "unversioned", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8028,12 +8028,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.editor(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedEdit)
-		return made({ "--editor", words.text(value) }, {  })
+		return made({ "--editor", words.checked_text(value) }, {  })
 	end
 	M.unversioned_edit = command
 end
@@ -8053,12 +8053,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "export" }, list)
+		return words.create_call("fossil", { "unversioned", "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8068,7 +8068,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.unversioned_export = command
 end
@@ -8088,12 +8088,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "list" }, list)
+		return words.create_call("fossil", { "unversioned", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8103,17 +8103,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedList)
-		return made({ "--glob", words.text(value) }, {  })
+		return made({ "--glob", words.checked_text(value) }, {  })
 	end
 	function command.like(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedList)
-		return made({ "--like", words.text(value) }, {  })
+		return made({ "--like", words.checked_text(value) }, {  })
 	end
 	function command.l()
 		--: returns(OfFossilUnversionedList)
@@ -8137,12 +8137,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "of" }, list)
+		return words.create_call("fossil", { "unversioned", "of" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedOf)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8152,7 +8152,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedOf)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfFossilUnversionedOf)
@@ -8165,7 +8165,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedOf)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	M.unversioned_of = command
 end
@@ -8185,12 +8185,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "revert" }, list)
+		return words.create_call("fossil", { "unversioned", "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8200,7 +8200,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfFossilUnversionedRevert)
@@ -8213,7 +8213,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedRevert)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	M.unversioned_revert = command
 end
@@ -8233,12 +8233,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "sync" }, list)
+		return words.create_call("fossil", { "unversioned", "sync" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedSync)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8248,7 +8248,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedSync)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfFossilUnversionedSync)
@@ -8261,7 +8261,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedSync)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	M.unversioned_sync = command
 end
@@ -8281,12 +8281,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "unversioned", "touch" }, list)
+		return words.create_call("fossil", { "unversioned", "touch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedTouch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8296,7 +8296,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUnversionedTouch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.unversioned_touch = command
 end
@@ -8316,12 +8316,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "update" }, list)
+		return words.create_call("fossil", { "update" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUpdate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8331,12 +8331,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUpdate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.case_sensitive(value)
 		--: is(value, String)
 		--: returns(OfFossilUpdate)
-		return made({ "--case-sensitive", words.text(value) }, {  })
+		return made({ "--case-sensitive", words.checked_text(value) }, {  })
 	end
 	function command.debug()
 		--: returns(OfFossilUpdate)
@@ -8365,7 +8365,7 @@ do
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfFossilUpdate)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.setmtime()
 		--: returns(OfFossilUpdate)
@@ -8378,7 +8378,7 @@ do
 	function command.width(value)
 		--: is(value, String)
 		--: returns(OfFossilUpdate)
-		return made({ "--width", words.text(value) }, {  })
+		return made({ "--width", words.checked_text(value) }, {  })
 	end
 	M.update = command
 end
@@ -8398,12 +8398,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "user" }, list)
+		return words.create_call("fossil", { "user" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilUser)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8413,7 +8413,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilUser)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.R()
 		--: returns(OfFossilUser)
@@ -8422,7 +8422,7 @@ do
 	function command.repository(value)
 		--: is(value, String)
 		--: returns(OfFossilUser)
-		return made({ "--repository", words.text(value) }, {  })
+		return made({ "--repository", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilUser)
@@ -8446,12 +8446,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "version" }, list)
+		return words.create_call("fossil", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8461,7 +8461,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.v()
 		--: returns(OfFossilVersion)
@@ -8489,12 +8489,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "whatis" }, list)
+		return words.create_call("fossil", { "whatis" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilWhatis)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8504,7 +8504,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilWhatis)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.file()
 		--: returns(OfFossilWhatis)
@@ -8526,7 +8526,7 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfFossilWhatis)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfFossilWhatis)
@@ -8550,12 +8550,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "wiki" }, list)
+		return words.create_call("fossil", { "wiki" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8565,12 +8565,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.technote(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ "--technote", words.text(value) }, {  })
+		return made({ "--technote", words.checked_text(value) }, {  })
 	end
 	function command.html()
 		--: returns(OfFossilWiki)
@@ -8587,17 +8587,17 @@ do
 	function command.mimetype(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ "--mimetype", words.text(value) }, {  })
+		return made({ "--mimetype", words.checked_text(value) }, {  })
 	end
 	function command.technote_tags(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ "--technote-tags", words.text(value) }, {  })
+		return made({ "--technote-tags", words.checked_text(value) }, {  })
 	end
 	function command.technote_bgcolor(value)
 		--: is(value, String)
 		--: returns(OfFossilWiki)
-		return made({ "--technote-bgcolor", words.text(value) }, {  })
+		return made({ "--technote-bgcolor", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfFossilWiki)
@@ -8629,12 +8629,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "xdiff" }, list)
+		return words.create_call("fossil", { "xdiff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilXdiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8644,7 +8644,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilXdiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.xdiff = command
 end
@@ -8664,12 +8664,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("fossil", { "zip" }, list)
+		return words.create_call("fossil", { "zip" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8679,17 +8679,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfFossilZip)
@@ -8698,12 +8698,12 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.R(value)
 		--: is(value, String)
 		--: returns(OfFossilZip)
-		return made({ "-R", words.text(value) }, {  })
+		return made({ "-R", words.checked_text(value) }, {  })
 	end
 	M.zip = command
 end

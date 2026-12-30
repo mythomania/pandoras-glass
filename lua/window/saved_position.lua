@@ -10,119 +10,119 @@
 --
 -- All in logical pixels.
 local json = require("web.json")
-local values = require("web.argument_validation")
+local argument_validation = require("web.argument_validation")
 
 local M = {}
 
 local max, min, floor = math.max, math.min, math.floor
 
 --: local Json = json.Json
---: Box = { x = Number, y = Number, w = Number, h = Number }
+--: WindowBox = { x = Number, y = Number, w = Number, h = Number }
 -- name: of its connector. about: manufacturer, model and serial number, "" if unknown. work: its area without panels. is_active: the one in use.
---: Screen = { name = String, monitor_description = String, x = Number, y = Number, w = Number, h = Number, work = Box, is_active = Boolean }
+--: MonitorGeometry = { name = String, monitor_description = String, x = Number, y = Number, w = Number, h = Number, work_area = WindowBox, is_active = Boolean }
 -- x, y: relative to its screen, whose size is screen_w, screen_h. shows: the visible fraction of its area, 0 to 1. w, h: 0 for a place of at(); x, y are then the window's middle. workspace: in the format of `desktop`. is_sticky: on all workspaces of its screen.
---: WindowPlacement = { screen = String, about = String, screen_w = Number, screen_h = Number, x = Number, y = Number, w = Number, h = Number, shows = Number, workspace = Optional(String), floats = Boolean, is_sticky = Boolean, desktop = Optional(String) }
+--: WindowPlacement = { monitor_connector_name = String, saved_monitor_description = String, screen_w = Number, screen_h = Number, x = Number, y = Number, w = Number, h = Number, visible_fraction = Number, workspace = Optional(String), is_floating = Boolean, is_sticky = Boolean, desktop_name = Optional(String) }
 -- screen: the name of its connector. x, y: relative to it.
---: ScreenPosition = { screen = String, x = Number, y = Number }
---: Kind = { desktop = String, workspace = Optional(String), floats = Boolean, is_sticky = Boolean }
+--: ScreenPosition = { monitor_connector_name = String, x = Number, y = Number }
+--: WindowDesktopState = { desktop_name = String, workspace = Optional(String), is_floating = Boolean, is_sticky = Boolean }
 
-local function shows(box, screens)
-	--: is(box, Box); is(screens, List(Screen))
+local function compute_visible_fraction(box, screens)
+	--: is(box, WindowBox); is(screens, List(MonitorGeometry))
 	--: returns(Number)
 	local area = 0
-	for _, s in ipairs(screens) do
-		area = area + max(0, min(box.x + box.w, s.x + s.w) - max(box.x, s.x)) * max(0, min(box.y + box.h, s.y + s.h) - max(box.y, s.y))
+	for _, screen in ipairs(screens) do
+		area = area + max(0, min(box.x + box.w, screen.x + screen.w) - max(box.x, screen.x)) * max(0, min(box.y + box.h, screen.y + screen.h) - max(box.y, screen.y))
 	end
 	return min(1, area / max(1, box.w * box.h))
 end
 
-function M.placement_from_box(box, screens, on, kind)
-	--: is(box, Box); is(screens, List(Screen)); is(on, Screen); is(kind, Kind)
+function M.placement_from_box(box, screens, screen, desktop_state)
+	--: is(box, WindowBox); is(screens, List(MonitorGeometry)); is(screen, MonitorGeometry); is(desktop_state, WindowDesktopState)
 	--: returns(WindowPlacement)
-	return { screen = on.name, about = on.monitor_description, screen_w = on.w, screen_h = on.h, x = box.x - on.x, y = box.y - on.y, w = box.w, h = box.h, shows = shows(box, screens), workspace = kind.workspace,
-		floats = kind.floats, is_sticky = kind.is_sticky, desktop = kind.desktop }
+	return { monitor_connector_name = screen.name, saved_monitor_description = screen.monitor_description, screen_w = screen.w, screen_h = screen.h, x = box.x - screen.x, y = box.y - screen.y, w = box.w, h = box.h, visible_fraction = compute_visible_fraction(box, screens), workspace = desktop_state.workspace,
+		is_floating = desktop_state.is_floating, is_sticky = desktop_state.is_sticky, desktop_name = desktop_state.desktop_name }
 end
 
-function M.placement_from_center_position(spot)
-	--: is(spot, ScreenPosition)
+function M.placement_from_center_position(center_position)
+	--: is(center_position, ScreenPosition)
 	--: returns(WindowPlacement)
 	-- No screen has this size, so M.target keeps the window within the usable area.
-	return { screen = spot.screen, about = "", screen_w = 0, screen_h = 0, x = spot.x, y = spot.y, w = 0, h = 0, shows = 1, workspace = nil, floats = true, is_sticky = false, desktop = nil }
+	return { monitor_connector_name = center_position.monitor_connector_name, saved_monitor_description = "", screen_w = 0, screen_h = 0, x = center_position.x, y = center_position.y, w = 0, h = 0, visible_fraction = 1, workspace = nil, is_floating = true, is_sticky = false, desktop_name = nil }
 end
 
-function M.sized(place, w, h)
-	--: is(place, WindowPlacement); is(w, Number); is(h, Number)
+function M.with_size(placement, w, h)
+	--: is(placement, WindowPlacement); is(w, Number); is(h, Number)
 	--: returns(WindowPlacement)
-	if place.w > 0 then return place end
-	return { screen = place.screen, about = place.about, screen_w = place.screen_w, screen_h = place.screen_h, x = floor(place.x - w / 2), y = floor(place.y - h / 2), w = w, h = h, shows = place.shows, workspace = place.workspace,
-		floats = place.floats, is_sticky = place.is_sticky, desktop = place.desktop }
+	if placement.w > 0 then return placement end
+	return { monitor_connector_name = placement.monitor_connector_name, saved_monitor_description = placement.saved_monitor_description, screen_w = placement.screen_w, screen_h = placement.screen_h, x = floor(placement.x - w / 2), y = floor(placement.y - h / 2), w = w, h = h, visible_fraction = placement.visible_fraction, workspace = placement.workspace,
+		is_floating = placement.is_floating, is_sticky = placement.is_sticky, desktop_name = placement.desktop_name }
 end
 
-function M.on_desktop(place, name)
-	--: is(place, WindowPlacement); is(name, String)
+function M.for_desktop(placement, desktop_name)
+	--: is(placement, WindowPlacement); is(desktop_name, String)
 	--: returns(WindowPlacement)
-	if (place.desktop or name) == name then return place end
-	return { screen = place.screen, about = place.about, screen_w = place.screen_w, screen_h = place.screen_h, x = place.x, y = place.y, w = place.w, h = place.h, shows = place.shows, workspace = nil,
-		floats = place.floats, is_sticky = false, desktop = name }
+	if (placement.desktop_name or desktop_name) == desktop_name then return placement end
+	return { monitor_connector_name = placement.monitor_connector_name, saved_monitor_description = placement.saved_monitor_description, screen_w = placement.screen_w, screen_h = placement.screen_h, x = placement.x, y = placement.y, w = placement.w, h = placement.h, visible_fraction = placement.visible_fraction, workspace = nil,
+		is_floating = placement.is_floating, is_sticky = false, desktop_name = desktop_name }
 end
 
-function M.screen_of(place, screens)
-	--: is(place, WindowPlacement); is(screens, List(Screen))
-	--: returns(Optional(Screen))
-	local by_name, by_what = nil, nil --: is(by_name, Optional(Screen)); is(by_what, Optional(Screen))
-	for _, s in ipairs(screens) do
-		local is_it = place.about ~= "" and s.monitor_description == place.about
-		if s.name == place.screen then
-			if is_it then return s end
-			by_name = s
-		elseif is_it and not by_what then by_what = s end
+function M.find_screen(placement, screens)
+	--: is(placement, WindowPlacement); is(screens, List(MonitorGeometry))
+	--: returns(Optional(MonitorGeometry))
+	local by_name, by_monitor = nil, nil --: is(by_name, Optional(MonitorGeometry)); is(by_monitor, Optional(MonitorGeometry))
+	for _, screen in ipairs(screens) do
+		local is_same_monitor = placement.saved_monitor_description ~= "" and screen.monitor_description == placement.saved_monitor_description
+		if screen.name == placement.monitor_connector_name then
+			if is_same_monitor then return screen end
+			by_name = screen
+		elseif is_same_monitor and not by_monitor then by_monitor = screen end
 	end
 	-- Prefer the same monitor on another connector to a different monitor on the same one.
-	return by_what or by_name
+	return by_monitor or by_name
 end
 
-function M.target(place, screens, on)
-	--: is(place, WindowPlacement); is(screens, List(Screen)); is(on, Screen)
-	--: returns(Box)
-	local box = { x = on.x + place.x, y = on.y + place.y, w = place.w, h = place.h } --: is(box, Box)
+function M.compute_target_box(placement, screens, screen)
+	--: is(placement, WindowPlacement); is(screens, List(MonitorGeometry)); is(screen, MonitorGeometry)
+	--: returns(WindowBox)
+	local box = { x = screen.x + placement.x, y = screen.y + placement.y, w = placement.w, h = placement.h } --: is(box, WindowBox)
 	-- The user may have moved it partly off the screen on purpose, but don't hide more of it than before.
-	if on.w == place.screen_w and on.h == place.screen_h and shows(box, screens) >= place.shows - 0.01 then return box end
-	local work = on.work
-	local by = min(1, work.w / max(1, box.w), work.h / max(1, box.h))
-	local w, h = floor(box.w * by), floor(box.h * by)
-	return { x = max(work.x, min(box.x, work.x + work.w - w)), y = max(work.y, min(box.y, work.y + work.h - h)), w = w, h = h }
+	if screen.w == placement.screen_w and screen.h == placement.screen_h and compute_visible_fraction(box, screens) >= placement.visible_fraction - 0.01 then return box end
+	local work_area = screen.work_area
+	local scale = min(1, work_area.w / max(1, box.w), work_area.h / max(1, box.h))
+	local w, h = floor(box.w * scale), floor(box.h * scale)
+	return { x = max(work_area.x, min(box.x, work_area.x + work_area.w - w)), y = max(work_area.y, min(box.y, work_area.y + work_area.h - h)), w = w, h = h }
 end
 
-function M.is_same(a, b)
-	--: is(a, WindowPlacement); is(b, Optional(WindowPlacement))
+function M.is_same_placement(placement, other_placement)
+	--: is(placement, WindowPlacement); is(other_placement, Optional(WindowPlacement))
 	--: returns(Boolean)
-	if not b then return false end
-	return a.screen == b.screen and a.about == b.about and a.screen_w == b.screen_w and a.screen_h == b.screen_h and a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h and a.shows == b.shows
-		and a.workspace == b.workspace and a.floats == b.floats and a.is_sticky == b.is_sticky and a.desktop == b.desktop
+	if not other_placement then return false end
+	return placement.monitor_connector_name == other_placement.monitor_connector_name and placement.saved_monitor_description == other_placement.saved_monitor_description and placement.screen_w == other_placement.screen_w and placement.screen_h == other_placement.screen_h and placement.x == other_placement.x and placement.y == other_placement.y and placement.w == other_placement.w and placement.h == other_placement.h and placement.visible_fraction == other_placement.visible_fraction
+		and placement.workspace == other_placement.workspace and placement.is_floating == other_placement.is_floating and placement.is_sticky == other_placement.is_sticky and placement.desktop_name == other_placement.desktop_name
 end
 
-function M.serialize_placement(place)
-	--: is(place, WindowPlacement)
+function M.serialize_placement(placement)
+	--: is(placement, WindowPlacement)
 	--: returns(Json)
-	local fields = { screen = place.screen, about = place.about, screen_w = place.screen_w, screen_h = place.screen_h, x = place.x, y = place.y, w = place.w, h = place.h, shows = place.shows, workspace = place.workspace,
-		floats = place.floats, is_sticky = place.is_sticky, desktop = place.desktop } --: is(fields, Map(String, Json))
+	local fields = { screen = placement.monitor_connector_name, about = placement.saved_monitor_description, screen_w = placement.screen_w, screen_h = placement.screen_h, x = placement.x, y = placement.y, w = placement.w, h = placement.h, shows = placement.visible_fraction, workspace = placement.workspace,
+		floats = placement.is_floating, is_sticky = placement.is_sticky, desktop = placement.desktop_name } --: is(fields, Map(String, Json))
 	return { discriminator = "object", fields = fields }
 end
 
-function M.read(from)
-	--: is(from, Optional(Json))
+function M.placement_from_json(json_value)
+	--: is(json_value, Optional(Json))
 	--: returns(Optional(WindowPlacement))
-	if from == nil then return nil end
-	local given = from
-	local worked, value = pcall(function()
-		local f = values.fields(given)
-		local workspace, desktop = f.workspace, f.desktop
-		local place = { screen = values.text(f.screen), about = values.text(f.about), screen_w = values.number(f.screen_w), screen_h = values.number(f.screen_h), x = values.number(f.x), y = values.number(f.y),
-			w = values.number(f.w), h = values.number(f.h), shows = values.number(f.shows), workspace = type(workspace) == "string" and workspace or nil, floats = values.boolean(f.floats), is_sticky = values.boolean(f.is_sticky), desktop = type(desktop) == "string" and desktop or nil }
-		--: is(place, WindowPlacement)
-		return place
+	if json_value == nil then return nil end
+	local present_value = json_value
+	local is_valid, value = pcall(function()
+		local fields = argument_validation.expect_fields(present_value)
+		local workspace, desktop = fields.workspace, fields.desktop
+		local placement = { monitor_connector_name = argument_validation.expect_text(fields.screen), saved_monitor_description = argument_validation.expect_text(fields.about), screen_w = argument_validation.expect_number(fields.screen_w), screen_h = argument_validation.expect_number(fields.screen_h), x = argument_validation.expect_number(fields.x), y = argument_validation.expect_number(fields.y),
+			w = argument_validation.expect_number(fields.w), h = argument_validation.expect_number(fields.h), visible_fraction = argument_validation.expect_number(fields.shows), workspace = type(workspace) == "string" and workspace or nil, is_floating = argument_validation.expect_boolean(fields.floats), is_sticky = argument_validation.expect_boolean(fields.is_sticky), desktop_name = type(desktop) == "string" and desktop or nil }
+		--: is(placement, WindowPlacement)
+		return placement
 	end)
-	return worked and value or nil
+	return is_valid and value or nil
 end
 
 return M

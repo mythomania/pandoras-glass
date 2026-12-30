@@ -44,7 +44,7 @@ M.PIECE = 8 * 2 ^ 20
 --: local Nothing = results.NoValue
 --: ExpectedContentSize = { size_bytes = Optional(Number) }
 --: Range = { from_byte = Number, count_bytes = Number }
---: Writing = results.Writing(File)
+--: Writing = results.ContentWriter(File)
 --: File = { is_same_as = Function({ File }, { Boolean }), size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), version = Optional(String), is_program = Optional(Boolean), unpacks_before_bytes = Optional(Number), data_losses_on_change = List(results.DataLoss), read = results.ImmutableResult(Function({ results.ResultCallback(results.Content(String)) }, { Running })), read_part = results.ReadOnly(Function({ Range, results.ResultCallback(results.Content(String)) }, { Running })), replace = Optional(results.Idempotent(results.Destructive(Function({ results.Content(String), results.ResultCallback(File) }, { Running })))), replace_in_pieces = Optional(Function({ ExpectedContentSize, results.ResultCallback(Writing) }, { Running })), is_size_needed_first = Optional(Boolean), set_is_program = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(File) }, { Running }))), set_changed_at = Optional(results.Idempotent(Function({ Number, results.ResultCallback(File) }, { Running }))), delete_everywhere = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), list_properties = Optional(results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Running }))), set_property = Optional(results.Idempotent(Function({ property.Property, results.ResultCallback(Nothing) }, { Running }))), add_another_property = Optional(results.Idempotent(Function({ property.Property, results.ResultCallback(Nothing) }, { Running }))), remove_property = Optional(results.Idempotent(results.Destructive(Function({ property.Property, results.ResultCallback(Nothing) }, { Running })))) }
 
 function M.problem_of_size(bytes)
@@ -56,7 +56,7 @@ end
 
 local function finish(steps, writing, told)
 	--: is(steps, results.OperationSequenceWithProgress)
-	--: is(writing, results.Writing(T))
+	--: is(writing, results.ContentWriter(T))
 	--: is(told, results.ResultCallback(T))
 	--: returns()
 	steps.set_current_operation(writing.finish(function(result)
@@ -66,19 +66,19 @@ local function finish(steps, writing, told)
 end
 
 function M.write_whole(begin, content, piece_bytes, told)
-	--: is(begin, Function({ results.ResultCallback(results.Writing(T)) }, { Running }))
+	--: is(begin, Function({ results.ResultCallback(results.ContentWriter(T)) }, { Running }))
 	--: is(content, String)
 	--: is(piece_bytes, Number)
 	--: is(told, results.ResultCallback(T))
 	--: returns(Running)
-	local steps = results.steps_with_progress()
+	local steps = results.create_operation_sequence_with_progress()
 	steps.set_current_operation(begin(function(begun)
-		--: is(begun, results.Result(results.Writing(T)))
+		--: is(begun, results.Result(results.ContentWriter(T)))
 		if begun.discriminator ~= "done" then return told(begun) end
 		local writing, at = begun.value, 0
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then
+			if steps.is_canceled() then
 				writing.cancel(function() told({ discriminator = "stopped" }) end)
 				return
 			end
@@ -101,10 +101,10 @@ function M.read_in_pieces(file, piece_bytes, take, told)
 	--: is(take, Function({ String, results.ResultCallback(Nothing) }, { Running }))
 	--: is(told, results.ResultCallback(Nothing))
 	--: returns(Running)
-	local steps, at, size = results.steps_with_progress(), 0, file.size_bytes
+	local steps, at, size = results.create_operation_sequence_with_progress(), 0, file.size_bytes
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = piece_bytes }, function(part)
 			if part.discriminator ~= "done" then return told(part) end
 			local piece = part.value
@@ -129,7 +129,7 @@ function M.read_whole(file, told)
 	--: is(file, File)
 	--: is(told, results.ResultCallback(String))
 	--: returns(Running)
-	local steps, pieces, count = results.steps_with_progress(), {}, 0
+	local steps, pieces, count = results.create_operation_sequence_with_progress(), {}, 0
 	--: is(pieces, List(String))
 	local function go_on()
 		--: returns()
@@ -142,7 +142,7 @@ function M.read_whole(file, told)
 			if why then return told(results.failed(why)) end
 			steps.report_progress({ completed_count = count, total = file.size_bytes, unit = "bytes" })
 			if #piece < M.PIECE then return told(results.success(table.concat(pieces))) end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			go_on()
 		end))
 	end
@@ -162,7 +162,7 @@ function M.find_size(file, told)
 			if size then return told(results.success(size)) end
 			count = count + #part.value
 			if #part.value < M.PIECE then return told(results.success(count)) end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			go_on()
 		end))
 	end
@@ -172,19 +172,19 @@ end
 
 function M.write_content(from, begin, told)
 	--: is(from, File)
-	--: is(begin, Function({ results.ResultCallback(results.Writing(T)) }, { Running }))
+	--: is(begin, Function({ results.ResultCallback(results.ContentWriter(T)) }, { Running }))
 	--: is(told, results.ResultCallback(T))
 	--: returns(Running)
-	local steps = results.steps_with_progress()
+	local steps = results.create_operation_sequence_with_progress()
 	steps.set_current_operation(begin(function(begun)
-		--: is(begun, results.Result(results.Writing(T)))
+		--: is(begun, results.Result(results.ContentWriter(T)))
 		if begun.discriminator ~= "done" then return told(begun) end
 		local writing = begun.value
 		local reading = M.read_in_pieces(from, M.PIECE, writing.write, function(result)
 			if result.discriminator == "done" then return finish(steps, writing, told) end
 			writing.cancel(function() told(result) end)
 		end)
-		local follow = reading.follow_progress
+		local follow = reading.subscribe_to_progress
 		if follow then follow(steps.report_progress) end
 		steps.set_current_operation(reading)
 	end))

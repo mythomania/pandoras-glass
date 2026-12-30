@@ -12,49 +12,49 @@ local path = require("path")
 
 --: Access = OneOf("read", "write")
 
-local Place = {}
-Place.__index = Place
+local PathCapability = {}
+PathCapability.__index = PathCapability
 
-function Place:child(name)
+function PathCapability:create_child(name)
 	--: is(name, String)
-	--: returns(Optional(Place))
-	if name == "" or name:find("\0", 1, true) or path.is_abs(name) then return nil end
+	--: returns(Optional(PathCapability))
+	if name == "" or name:find("\0", 1, true) or path.is_absolute(name) then return nil end
 	for part in name:gmatch("[^/]+") do
 		if part == ".." then return nil end
 	end
-	local child = setmetatable({ path = path.join(self.path, name), root = self.root, access = self.access, given = self.given }, Place)
-	self.given[child] = true
+	local child = setmetatable({ path = path.join(self.path, name), root_path = self.root_path, access = self.access, issued_capabilities = self.issued_capabilities }, PathCapability)
+	self.issued_capabilities[child] = true
 	return child
 end
 
-function Place:create_restricted_child(name, access)
+function PathCapability:create_restricted_child(name, access)
 	--: is(name, String)
 	--: is(access, Access)
-	--: returns(Optional(Place))
-	local child = self:child(name)
+	--: returns(Optional(PathCapability))
+	local child = self:create_child(name)
 	if not child or access == "write" and self.access ~= "write" then return nil end
-	local alone = setmetatable({ path = child.path, root = child.path, access = access, given = self.given }, Place)
-	self.given[alone] = true
-	return alone
+	local restricted_child = setmetatable({ path = child.path, root_path = child.path, access = access, issued_capabilities = self.issued_capabilities }, PathCapability)
+	self.issued_capabilities[restricted_child] = true
+	return restricted_child
 end
 
 return function()
-	local given = weak_map() --: is(given, Map(Place, Boolean))
+	local issued_capabilities = weak_map() --: is(issued_capabilities, Map(PathCapability, Boolean))
 	local M = {}
-	function M.give(where, access)
-		--: is(where, String)
+	function M.issue_capability(absolute_path, access)
+		--: is(absolute_path, String)
 		--: is(access, Access)
-		--: returns(Place)
-		if not path.is_abs(where) or where:find("\0", 1, true) then error("a place needs an absolute path", 0) end
-		where = path.normalize(where)
-		local place = setmetatable({ path = where, root = where, access = access, given = given }, Place)
-		given[place] = true
-		return place
+		--: returns(PathCapability)
+		if not path.is_absolute(absolute_path) or absolute_path:find("\0", 1, true) then error("a place needs an absolute path", 0) end
+		absolute_path = path.normalize(absolute_path)
+		local path_capability = setmetatable({ path = absolute_path, root_path = absolute_path, access = access, issued_capabilities = issued_capabilities }, PathCapability)
+		issued_capabilities[path_capability] = true
+		return path_capability
 	end
-	function M.is_given(place)
-		--: is(place, Place)
+	function M.is_issued_capability(path_capability)
+		--: is(path_capability, PathCapability)
 		--: returns(Boolean)
-		return given[place] == true
+		return issued_capabilities[path_capability] == true
 	end
 	return M
 end

@@ -12,7 +12,7 @@ local sources = require("commands.reader_selection")
 -- Sections of the manual that are about commands: for everybody, games, and for who looks after the system.
 local SECTIONS = { "man1", "man6", "man8" }
 
---: local Entry = path.Entry
+--: local Entry = path.DirectoryEntry
 --: Files = { list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Options = { files = Files, decompress = Function({ String }, { Optional(String), Optional(String) }), directories = List(String) }
 
@@ -76,7 +76,7 @@ return function(opts)
 				local text, why = text_of(where)
 				if not text then problems[#problems + 1] = why or where
 				else
-					for _, command in ipairs(sources.read((where:match("[^/]*$") or where):gsub("%.gz$", ""), text, included)) do
+					for _, command in ipairs(sources.read_descriptions((where:match("[^/]*$") or where):gsub("%.gz$", ""), text, included)) do
 						-- git-lfs.1 can be a program of its own.
 						if command.command_path[1] == program then commands[#commands + 1] = command end
 					end

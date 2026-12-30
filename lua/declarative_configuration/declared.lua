@@ -8,6 +8,6 @@
 local plans = require("change_plans.change_plan")
 local results = require("results")
 
---: Declared = { plan = Function({ results.ResultCallback(plans.Plan) }, { results.Operation }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.Snapshot)) }, { results.Operation }))) }
+--: Declared = { plan = Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.RestorableState)) }, { results.Operation }))) }
 
 return {}

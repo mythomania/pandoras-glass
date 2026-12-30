@@ -128,7 +128,7 @@ local function bytes_of(address)
 	local head, rest = address:match("^%s*[dD][aA][tT][aA]:([^,]*),(.*)$")
 	if not head or not rest then return nil end
 	rest = rest:gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
-	if head:lower():find(";%s*base64%s*$") then return hash.from_base64((rest:gsub("%s+", ""))) end
+	if head:lower():find(";%s*base64%s*$") then return hash.bytes_from_base64((rest:gsub("%s+", ""))) end
 	return rest
 end
 
@@ -1130,8 +1130,8 @@ local KINDS = { ["\137PNG"] = "png", ["\255\216\255"] = "jpeg", ["GIF8"] = "gif"
 local function as_address(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(String))
-	for start, kind in pairs(KINDS) do if bytes:sub(1, #start) == start then return "data:image/" .. kind .. ";base64," .. hash.base64(bytes) end end
-	if bytes:sub(5, 12) == "ftypavif" then return "data:image/avif;base64," .. hash.base64(bytes) end
+	for start, kind in pairs(KINDS) do if bytes:sub(1, #start) == start then return "data:image/" .. kind .. ";base64," .. hash.base64_from_bytes(bytes) end end
+	if bytes:sub(5, 12) == "ftypavif" then return "data:image/avif;base64," .. hash.base64_from_bytes(bytes) end
 	return nil
 end
 

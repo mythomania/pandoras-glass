@@ -16,11 +16,11 @@
 --     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 
-return function(opts)
-	local arch = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
-	local bind = require("bind.bind")({
-		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = "linux-" .. arch,
-		provided = { ["libc.musl-" .. arch .. ".so.1"] = true },
+return function(options)
+	local architecture = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
+	local binder = require("bind.bind")({
+		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = "linux-" .. architecture,
+		provided = { ["libc.musl-" .. architecture .. ".so.1"] = true },
 		read = function(path)
 			local file = io.open(path, "rb")
 			local bytes = file and file:read("*a")
@@ -28,37 +28,37 @@ return function(opts)
 			return bytes
 		end,
 	})
-	local libraries = require("bind.libraries")(opts.root .. "/")
+	local libraries = require("bind.libraries")(options.root .. "/")
 	-- All of them before anything is called: bind.bind.
-	local function all(entry, path)
-		local library, problems = bind.all(entry, path)
+	local function open_library(library_entry, path)
+		local library, problems = binder.all(library_entry, path)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	local given = { c = all(libraries.libc), memory = bind.memory, share = bind.core.share, getenv = os.getenv, architecture = arch }
-	if not opts.only_c and not opts.companion_of then
-		given.hb = all(libraries.harfbuzz, opts.root .. "/native/linux-" .. arch .. "/libharfbuzz.so")
+	local system_options = { c = open_library(libraries.libc), memory = binder.memory, share = binder.core.share, getenv = os.getenv, architecture = architecture }
+	if not options.only_c and not options.companion_of then
+		system_options.hb = open_library(libraries.harfbuzz, options.root .. "/native/linux-" .. architecture .. "/libharfbuzz.so")
 	end
-	local own = {}
-	for _, one in ipairs(opts.libraries or {}) do
-		local name, path = one:match("^([^=]*)=(.*)$")
-		name = name or one
-		own[name] = all(libraries[name], path or opts.root .. "/native/linux-" .. arch .. "/lib" .. name .. ".so")
+	local requested_libraries = {}
+	for _, library_argument in ipairs(options.libraries or {}) do
+		local name, path = library_argument:match("^([^=]*)=(.*)$")
+		name = name or library_argument
+		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
 	-- The first call into C, after which no library is loaded any more.
-	if opts.process_name then given.c.prctl_PR_SET_NAME(opts.process_name) end
-	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
-	if opts.companion_of then
-		local inside, socket = require("linux.worker_process").inside(given.c, given.memory, tonumber(opts.companion_of), arch, opts.root)
-		if inside then inside.libraries = own end
-		if inside and own.harfbuzz then
-			inside.open_pictures = function(how)
-				return require("linux.worker_images")({ c = given.c, own_harfbuzz = own.harfbuzz, memory = given.memory, architecture = arch, root = opts.root, socket = socket, now_ms = inside.now_ms, seconds_since_1970 = inside.unix_time }, how)
+	if options.process_name then system_options.c.prctl_PR_SET_NAME(options.process_name) end
+	if options.only_c then return { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } end
+	if options.companion_of then
+		local worker_context, socket = require("linux.worker_process").inside(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
+		if worker_context then worker_context.libraries = requested_libraries end
+		if worker_context and requested_libraries.harfbuzz then
+			worker_context.open_pictures = function(image_options)
+				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.unix_time }, image_options)
 			end
 		end
-		return inside
+		return worker_context
 	end
-	for key, value in pairs(opts) do given[key] = value end
-	given.sqlite, given.tls = own.sqlite, own.tls
-	return require("linux.system")(given)
+	for key, value in pairs(options) do system_options[key] = value end
+	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
+	return require("linux.system")(system_options)
 end

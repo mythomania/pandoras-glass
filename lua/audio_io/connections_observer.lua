@@ -25,7 +25,7 @@ end
 function texts.Kind(value)
 	--: is(value, connections.Kind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Direction(_)
@@ -36,7 +36,7 @@ end
 function texts.Direction(value)
 	--: is(value, connections.Direction)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Port(watcher)
@@ -60,20 +60,20 @@ function kinds.Port(watcher)
 			name = value.name,
 			kind = value.kind,
 			direction = value.direction,
-			list_connected = call_observer.wrap_async_function(own_list_connected, call_observer.list(kinds.Port(watcher)), watcher.began, function(result)
+			list_connected = call_observer.wrap_async_function(own_list_connected, call_observer.create_list_wrapper(kinds.Port(watcher)), watcher.began, function(result)
 				local call = { does = "connections.Port.list_connected", on = on(), result = result } --: is(call, Port_list_connected)
 				return call
 			end),
 			connect = function(given, told)
 			local given_noted = kinds.Port(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_connect(kinds.Port(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_connect(kinds.Port(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "connections.Port.connect", on = on(), given = given_noted, result = result } --: is(call, Port_connect)
 				return call
 			end)(told)
 		end,
 			disconnect = function(given, told)
 			local given_noted = kinds.Port(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_disconnect(kinds.Port(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_disconnect(kinds.Port(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "connections.Port.disconnect", on = on(), given = given_noted, result = result } --: is(call, Port_disconnect)
 				return call
 			end)(told)
@@ -88,7 +88,7 @@ end
 function texts.Port(value)
 	--: is(value, connections.Port)
 	--: returns(String)
-	return call_observer.fields("Port", call_observer.field("owner_name", call_observer.quoted(value.owner_name)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("kind", texts.Kind(value.kind)) .. call_observer.field("direction", texts.Direction(value.direction)))
+	return call_observer.format_record("Port", call_observer.format_field("owner_name", call_observer.quote_text(value.owner_name)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("kind", texts.Kind(value.kind)) .. call_observer.format_field("direction", texts.Direction(value.direction)))
 end
 function walks.Port(value, visitor)
 	--: is(value, connections.Port)
@@ -125,7 +125,7 @@ function kinds.Connections(watcher)
 		local kept = {} --: is(kept, List(connections.Connections))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_ports = call_observer.wrap_async_function(own_list_ports, call_observer.list(kinds.Port(watcher)), watcher.began, function(result)
+			list_ports = call_observer.wrap_async_function(own_list_ports, call_observer.create_list_wrapper(kinds.Port(watcher)), watcher.began, function(result)
 				local call = { does = "connections.Connections.list_ports", on = on(), result = result } --: is(call, Connections_list_ports)
 				return call
 			end),
@@ -192,15 +192,15 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "connections.Port.list_connected" then
-		return texts.Port(call.on) .. ": list_connected()" .. call_observer.result_text(call_observer.list_text(texts.Port))(call.result)
+		return texts.Port(call.on) .. ": list_connected()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Port))(call.result)
 	elseif call.does == "connections.Port.connect" then
-		return texts.Port(call.on) .. ": connect(" .. texts.Port(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Port(call.on) .. ": connect(" .. texts.Port(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "connections.Port.disconnect" then
-		return texts.Port(call.on) .. ": disconnect(" .. texts.Port(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Port(call.on) .. ": disconnect(" .. texts.Port(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "connections.Connections.list_ports" then
-		return texts.Connections(call.on) .. ": list_ports()" .. call_observer.result_text(call_observer.list_text(texts.Port))(call.result)
+		return texts.Connections(call.on) .. ": list_ports()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Port))(call.result)
 	else
-		return texts.Connections(call.on) .. ": follow()" .. call_observer.heard_text(texts.SomethingChanged)(call.heard)
+		return texts.Connections(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.SomethingChanged)(call.heard)
 	end
 end
 

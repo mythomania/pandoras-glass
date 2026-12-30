@@ -16,12 +16,12 @@ local sources = require("programs.package_source")
 local whole_run = require("programs.run_to_completion")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), root = String, arch = Optional(String), repositories = List(String), allows_unsigned = Boolean, settings = folders.Folder }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), root = String, arch = Optional(String), repositories = List(String), allows_unsigned = Boolean, settings = folders.Folder }
 --: Package = { name = String, version = String, about = Optional(String), installed_bytes = Number, file_bytes = Number, needed_by = List(String) }
---: Planned = { changes = List(plans.Change), printed = String, asked_for = List(String), download_bytes = Number }
+--: Planned = { changes = List(plans.PlannedChange), printed = String, asked_for = List(String), download_bytes = Number }
 
 local KINDS = { Installing = "adds", Purging = "removes", Upgrading = "changes", Downgrading = "changes", Replacing = "replaces", Reinstalling = "replaces" }
---: is(KINDS, Map(String, plans.ChangeKind))
+--: is(KINDS, Map(String, plans.ChangeAction))
 
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
@@ -73,8 +73,8 @@ return function(options)
 		whole_run.expect(runner, steps, call_of(query.call(call), false), { has_side_effects = false, network = true }, fail, function(whole)
 			-- apk only warns that it couldn't read a repository, and goes on as if there were nothing in it.
 			local missing = whole.stderr_text:match("WARNING: ([%a ]*opening [^\n]*)")
-			if missing then return fail({ discriminator = "not now", error_message = missing, again_in_ms = nil }) end
-			local value, why = json.read(whole.output)
+			if missing then return fail({ discriminator = "not now", error_message = missing, retry_after_ms = nil }) end
+			local value, why = json.parse(whole.output)
 			local list = schema.items(value)
 			if not list then return fail(results.failed(why or "apk told something else than a list")) end
 			local all = {} --: is(all, List(Package))
@@ -128,9 +128,9 @@ return function(options)
 			whole_run.expect(runner, steps, call_of(own, true), { has_side_effects = false, network = true }, fail, function(whole)
 				-- apk only warns that it couldn't read a repository, and goes on as if there were nothing in it.
 				local missing = whole.stderr_text:match("WARNING: ([%a ]*opening [^\n]*)")
-				if missing and own.arguments[1] ~= "del" then return fail({ discriminator = "not now", error_message = missing, again_in_ms = nil }) end
+				if missing and own.arguments[1] ~= "del" then return fail({ discriminator = "not now", error_message = missing, retry_after_ms = nil }) end
 				local changes, lines, wanted = {}, {}, {}
-				--: is(changes, List(plans.Change)); is(lines, List(String)); is(wanted, List(apk.OfApkQuery))
+				--: is(changes, List(plans.PlannedChange)); is(lines, List(String)); is(wanted, List(apk.OfApkQuery))
 				local is_said, is_asked_for = false, false
 				for _, one in ipairs(asked_for) do is_asked_for = is_asked_for or one == asks end
 				for line in whole.output:gmatch("[^\n]+") do
@@ -140,14 +140,14 @@ return function(options)
 						lines[#lines + 1] = line
 						local from, to = versions:match("^(.-) %-> (.*)$")
 						if kind == "adds" then to = versions elseif kind == "removes" then from = versions end
-						changes[#changes + 1] = { discriminator = kind, label = name, previous_value = from, new_value = to, waits_for_restart = false }
+						changes[#changes + 1] = { discriminator = kind, label = name, previous_value = from, new_value = to, requires_restart = false }
 						if kind ~= "removes" then wanted[#wanted + 1] = apk.query.text(name) end
 						is_said = is_said or name == asks
 					end
 				end
 				if asks and not is_said then
 					local is_added = own.arguments[1] == "add"
-					if is_added ~= is_asked_for then changes[#changes + 1] = { discriminator = "changes", label = asks, previous_value = is_added and "there for others" or "asked for", new_value = is_added and "asked for" or "there for others", waits_for_restart = false } end
+					if is_added ~= is_asked_for then changes[#changes + 1] = { discriminator = "changes", label = asks, previous_value = is_added and "there for others" or "asked for", new_value = is_added and "asked for" or "there for others", requires_restart = false } end
 				end
 				local printed = table.concat(lines, "\n")
 				if #wanted == 0 then return next_({ changes = changes, printed = printed, asked_for = asked_for, download_bytes = 0 }) end
@@ -164,12 +164,12 @@ return function(options)
 	local function planner(own, asks)
 		--: is(own, words.Call)
 		--: is(asks, Optional(String))
-		--: returns(Function({ results.ResultCallback(plans.Plan) }, { results.Operation }))
+		--: returns(Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }))
 		return function(told)
-			--: is(told, results.ResultCallback(plans.Plan))
+			--: is(told, results.ResultCallback(plans.ChangePlan))
 			return running.queued(runner, function(steps, told_)
 				look(steps, own, asks, told_, function(planned)
-					local plan = { changes = planned.changes, losses = {}, unknowns = {}, download_bytes = planned.download_bytes, carry_out = plans.once(tools, function(told_end)
+					local plan = { changes = planned.changes, irreversible_losses = {}, unknown_effects = {}, download_size_bytes = planned.download_bytes, apply_changes = plans.create_single_use_apply(tools, function(told_end)
 						--: is(told_end, results.ResultCallback(results.NoValue))
 						return running.queued(runner, function(own_steps, tell)
 							look(own_steps, own, asks, tell, function(now)
@@ -178,7 +178,7 @@ return function(options)
 								whole_run.expect(runner, own_steps, call_of(own, false), { has_side_effects = true, network = true }, tell, function() tell(results.success_without_value) end)
 							end)
 						end, told_end)
-					end) } --: is(plan, plans.Plan)
+					end) } --: is(plan, plans.ChangePlan)
 					told_(results.success(plan))
 				end)
 			end, told)

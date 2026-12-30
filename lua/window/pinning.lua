@@ -16,44 +16,44 @@
 --   places.screen(where) -> the name of its screen, or nil
 --   places.problem(where) -> why this isn't valid, or nil
 
---: Level = OneOf("behind all", "behind windows", "above windows", "above all")
---: Keyboard = OneOf("never", "when clicked", "all")
---: Edges = { top = Boolean, right = Boolean, bottom = Boolean, left = Boolean }
---: Gaps = { top = Number, right = Number, bottom = Number, left = Number }
---: KeepsFree = { discriminator = "keeps free", size = Optional(Number) }
---: StaysOut = { discriminator = "stays out" }
---: Ignores = { discriminator = "ignores" }
---: Room = OneOf(KeepsFree, StaysOut, Ignores)
---: Ordinary = { discriminator = "ordinary" }
---: Pinned = { discriminator = "pinned", level = Level, edges = Edges, gaps = Optional(Gaps), width = Optional(Number), height = Optional(Number), room = Room, screen = Optional(String), keyboard = Keyboard }
---: WindowRole = OneOf(Ordinary, Pinned)
+--: PinnedLevel = OneOf("behind all", "behind windows", "above windows", "above all")
+--: KeyboardFocusMode = OneOf("never", "when clicked", "all")
+--: ScreenEdges = { top = Boolean, right = Boolean, bottom = Boolean, left = Boolean }
+--: EdgeGaps = { top = Number, right = Number, bottom = Number, left = Number }
+--: ReservesSpace = { discriminator = "keeps free", reserved_size = Optional(Number) }
+--: AvoidsReservedSpace = { discriminator = "stays out" }
+--: IgnoresReservedSpace = { discriminator = "ignores" }
+--: ReservedSpaceMode = OneOf(ReservesSpace, AvoidsReservedSpace, IgnoresReservedSpace)
+--: OrdinaryWindow = { discriminator = "ordinary" }
+--: PinnedWindow = { discriminator = "pinned", level = PinnedLevel, edges = ScreenEdges, gaps = Optional(EdgeGaps), width = Optional(Number), height = Optional(Number), reserved_space_mode = ReservedSpaceMode, screen = Optional(String), keyboard_focus_mode = KeyboardFocusMode }
+--: WindowRole = OneOf(OrdinaryWindow, PinnedWindow)
 
 local M = {}
 
-M.ORDINARY = { discriminator = "ordinary" } --: is(M.ORDINARY, Ordinary)
+M.ORDINARY = { discriminator = "ordinary" } --: is(M.ORDINARY, OrdinaryWindow)
 
-function M.kept_edge(pinned)
-	--: is(pinned, Pinned)
+function M.find_reservable_edge(pinned)
+	--: is(pinned, PinnedWindow)
 	--: returns(Optional(String))
-	local e = pinned.edges
-	local is_across, is_down = e.left == e.right, e.top == e.bottom
-	if is_across and not is_down then return e.top and "top" or "bottom" end
-	if is_down and not is_across then return e.left and "left" or "right" end
+	local edges = pinned.edges
+	local is_horizontally_symmetric, is_vertically_symmetric = edges.left == edges.right, edges.top == edges.bottom
+	if is_horizontally_symmetric and not is_vertically_symmetric then return edges.top and "top" or "bottom" end
+	if is_vertically_symmetric and not is_horizontally_symmetric then return edges.left and "left" or "right" end
 	return nil
 end
 
-function M.screen(where)
-	--: is(where, WindowRole)
+function M.find_screen_name(window_role)
+	--: is(window_role, WindowRole)
 	--: returns(Optional(String))
-	if where.discriminator == "ordinary" then return nil end
-	return where.screen
+	if window_role.discriminator == "ordinary" then return nil end
+	return window_role.screen
 end
 
-function M.problem(where)
-	--: is(where, WindowRole)
+function M.find_validation_error(window_role)
+	--: is(window_role, WindowRole)
 	--: returns(Optional(String))
-	if where.discriminator == "ordinary" then return nil end
-	if where.room.discriminator == "keeps free" and not M.kept_edge(where) then return "room can only be kept free at one edge of the screen" end
+	if window_role.discriminator == "ordinary" then return nil end
+	if window_role.reserved_space_mode.discriminator == "keeps free" and not M.find_reservable_edge(window_role) then return "room can only be kept free at one edge of the screen" end
 	return nil
 end
 

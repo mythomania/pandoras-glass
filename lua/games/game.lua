@@ -56,9 +56,9 @@ end
 function M.properties_from_metadata(metadata)
 	--: is(metadata, GameMetadata)
 	--: returns(List(property.Property))
-	local properties, played_seconds, last_played_unix_seconds = { property.title(metadata.title) }, metadata.played_seconds, metadata.last_played_unix_seconds
+	local properties, played_seconds, last_played_unix_seconds = { property.create_title_property(metadata.title) }, metadata.played_seconds, metadata.last_played_unix_seconds
 	--: is(properties, List(property.Property))
-	for _, tag in ipairs(metadata.tags) do properties[#properties + 1] = property.tag(tag) end
+	for _, tag in ipairs(metadata.tags) do properties[#properties + 1] = property.create_tag_property(tag) end
 	if metadata.description ~= "" then properties[#properties + 1] = property.create_note_property(metadata.description) end
 	if played_seconds then properties[#properties + 1] = { discriminator = "number", name = "played_seconds", number = played_seconds } end
 	if last_played_unix_seconds then properties[#properties + 1] = { discriminator = "time", name = "last_played_at", unix_seconds = last_played_unix_seconds } end
@@ -70,7 +70,7 @@ local function create_page_lister(library)
 	--: returns(Function({ results.ResultCallback(results.ListPage(LibraryEntry)) }, { results.Operation }))
 	return function(callback)
 		--: is(callback, results.ResultCallback(results.ListPage(LibraryEntry)))
-		return library.list_games(function(result) if result.discriminator == "done" then callback(results.list_page_result(result.value.value, nil, result.value.losses)) else callback(result) end end)
+		return library.list_games(function(result) if result.discriminator == "done" then callback(results.list_page_result(result.value.value, nil, result.value.data_losses)) else callback(result) end end)
 	end
 end
 local function properties_from_entry(entry)
@@ -83,14 +83,14 @@ end
 function M.create_searchable_source(library)
 	--: is(library, Library)
 	--: returns(searchable.SearchableSource(LibraryEntry))
-	return searchable.by_looking(create_page_lister(library), properties_from_entry)
+	return searchable.create_searchable_from_list(create_page_lister(library), properties_from_entry)
 end
 
 -- Returns a source for search.indexed_source. It's checked for changes regularly, because libraries don't report changes.
 function M.create_index_source(event_loop, library)
 	--: is(event_loop, results.EventLoop); is(library, Library)
-	--: returns(index_source.Source(LibraryEntry))
-	return index_source.create_source_from_list({ event_loop = event_loop, list = create_page_lister(library), get_key = function(entry) return entry.key end, find_one = library.find_game, properties_of = properties_from_entry, follow = nil, again_ms = index_source.AGAIN_MS })
+	--: returns(index_source.IndexSource(LibraryEntry))
+	return index_source.create_source_from_list({ event_loop = event_loop, list_all_items = create_page_lister(library), get_key = function(entry) return entry.key end, find_one = library.find_game, properties_from_item = properties_from_entry, subscribe_to_item_changes = nil, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

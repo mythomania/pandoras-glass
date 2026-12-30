@@ -24,7 +24,7 @@ local M = {}
 --: }
 --: Options = {
 --:     event_loop = results.EventLoop,
---:     installed = installs.Installed,
+--:     installed = installs.InstalledPrograms,
 --:     path = Function({}, { Optional(String) }),
 --: }
 
@@ -82,14 +82,14 @@ function M.read(text)
 end
 
 function M.find_interpreter(line, installed)
-	--: is(line, Line); is(installed, installs.Installed)
+	--: is(line, Line); is(installed, installs.InstalledPrograms)
 	--: returns(Optional(String), Optional(List(String)))
 	local name = line.name
 	if not name then
-		if line.interpreter.text:sub(1, 1) ~= "/" or installed.find_state(line.interpreter.text) ~= "runs" then return nil, nil end
+		if line.interpreter.text:sub(1, 1) ~= "/" or installed.get_program_state(line.interpreter.text) ~= "runs" then return nil, nil end
 		return line.interpreter.text, line.words
 	end
-	local path = name.text:sub(1, 1) == "/" and installed.find_state(name.text) == "runs" and name.text or installs.find_path(installed, name.text)
+	local path = name.text:sub(1, 1) == "/" and installed.get_program_state(name.text) == "runs" and name.text or installs.find_program_path(installed, name.text)
 	if not path then return nil, nil end
 	return path, line.words
 end
@@ -114,13 +114,13 @@ end
 
 -- What is wrong with a path that the line names.
 local function look_at(installed, word, out)
-	--: is(installed, installs.Installed); is(word, Word); is(out, List(Found))
+	--: is(installed, installs.InstalledPrograms); is(word, Word); is(out, List(Found))
 	--: returns(Boolean)
 	if word.text:sub(1, 1) ~= "/" then
 		out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. " is a relative path: looked for in the working folder.", fixes = {} }
 		return false
 	end
-	local state = installed.find_state(word.text)
+	local state = installed.get_program_state(word.text)
 	if state == "runs" then return true end
 	out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. (state == "missing" and " not found." or " isn't executable."), fixes = {} }
 	return false
@@ -133,12 +133,12 @@ local function look(options, line)
 	local name, argument = line.name, line.argument
 	if look_at(installed, line.interpreter, out) and name then
 		if name.text:find("/", 1, true) then look_at(installed, name, out)
-		elseif not installs.find_path(installed, name.text) then
+		elseif not installs.find_program_path(installed, name.text) then
 			if not line.is_split and argument and name.text:find("[ \t]") then
 				out[#out + 1] = { from_byte = name.from_byte, to_byte = name.to_byte, kind = "doubt", message = "env looks for one program named " .. quoted(name.text) .. ". With -S it splits the arguments.",
 					fixes = { { title = "Insert -S", from_byte = argument.from_byte, to_byte = argument.from_byte, text = "-S " } } }
 			else
-				local folders = installed.list_folders()
+				local folders = installed.list_search_path_folders()
 				local shown = {} --: is(shown, List(String))
 				for i = 1, math.min(#folders, MOST_FOLDERS) do shown[i] = folders[i] or "" end
 				local where = #folders == 0 and " (empty)." or (#folders == 1 and " (1 folder): " or (" (%d folders): "):format(#folders)) .. table.concat(shown, ", ") .. (#folders > #shown and ", …" or ".")
@@ -147,7 +147,7 @@ local function look(options, line)
 		end
 	end
 	local path = options.path()
-	if path and installed.find_state(path) == "not_executable" then
+	if path and installed.get_program_state(path) == "not_executable" then
 		out[#out + 1] = { from_byte = 0, to_byte = 2, kind = "hint", message = quoted(path:match("[^/]*$") or path) .. " isn't executable.", fixes = {} }
 	end
 	table.sort(out, function(a, b) return a.from_byte < b.from_byte end)

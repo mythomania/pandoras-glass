@@ -43,16 +43,16 @@ M.condition_of = condition_of
 local function rule_of(value)
 	--: is(value, Json)
 	--: returns(Rule)
-	local f, when, names = values.fields(value), {}, {}
+	local f, when, names = values.expect_fields(value), {}, {}
 	--: is(when, List(property.Condition)); is(names, List(String))
-	local conditions = f.when and values.fields(f.when) or {}
+	local conditions = f.when and values.expect_fields(f.when) or {}
 	for name in pairs(conditions) do names[#names + 1] = name end
 	table.sort(names)
 	for _, name in ipairs(names) do
 		local value_of = conditions[name]
 		if value_of ~= nil then when[#when + 1] = condition_of(name, value_of) end
 	end
-	local days, remember = f.days, REMEMBER[values.text(f.remember)]
+	local days, remember = f.days, REMEMBER[values.expect_text(f.remember)]
 	if days ~= nil and (type(days) ~= "number" or days <= 0) then error("“days” has to be a number above 0", 0) end
 	if not remember then error("“remember” has to be “no”, “until the program ends” or “on disk”", 0) end
 	return { when = when, remember = remember, days = type(days) == "number" and days or nil, said = value }
@@ -91,7 +91,7 @@ M.KIND = { data_type = { discriminator = "record", fields = {
 end, write = function(rule) return rule.said end } --: is(M.KIND, declared.ValueType(Rule))
 
 local usual = {} --: is(usual, List(Rule))
-for _, one in ipairs(values.items(json.read_any([[
+for _, one in ipairs(values.expect_items(json.parse_surrogateescape([[
 [
 	{ "when": { "secret": true }, "remember": "no" },
 	{ "when": { "origin": "this program", "encrypted_disk": true }, "remember": "until the program ends" },

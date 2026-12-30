@@ -13,117 +13,117 @@ local M = {}
 --: StackedWindow = { id = String, x = Number, y = Number, w = Number, h = Number, is_filling = Boolean }
 
 -- The minimum size of a window, and how much of it stays inside.
-local LEAST_W, LEAST_H, REACH = 320, 160, 64
-M.LEAST_W, M.LEAST_H = LEAST_W, LEAST_H
+local MIN_WIDTH, MIN_HEIGHT, MIN_VISIBLE_LENGTH = 320, 160, 64
+M.MIN_WIDTH, M.MIN_HEIGHT = MIN_WIDTH, MIN_HEIGHT
 -- The distance of new windows from the edges and from each other.
-local GAP, STEP = 16, 32
+local GAP, CASCADE_OFFSET = 16, 32
 
-local function clamp(value, least, most)
-	--: is(value, Number); is(least, Number); is(most, Number)
+local function clamp(value, min_value, max_value)
+	--: is(value, Number); is(min_value, Number); is(max_value, Number)
 	--: returns(Number)
-	return math.max(least, math.min(value, most))
+	return math.max(min_value, math.min(value, max_value))
 end
 
-local Stack = {}
-Stack.__index = Stack
+local WindowStack = {}
+WindowStack.__index = WindowStack
 
-function M.new(w, h)
+function M.create_window_stack(w, h)
 	--: is(w, Number); is(h, Number)
-	--: returns(Stack)
-	local all = {} --: is(all, List(StackedWindow))
-	return setmetatable({ w = w, h = h, all = all }, Stack)
+	--: returns(WindowStack)
+	local windows = {} --: is(windows, List(StackedWindow))
+	return setmetatable({ w = w, h = h, windows = windows }, WindowStack)
 end
 
-function Stack:find_window(id)
+function WindowStack:find_window(id)
 	--: is(id, String)
 	--: returns(Optional(StackedWindow), Number)
-	for i, one in ipairs(self.all) do if one.id == id then return one, i end end
+	for index, stacked_window in ipairs(self.windows) do if stacked_window.id == id then return stacked_window, index end end
 	return nil, 0
 end
 
-function Stack:active()
+function WindowStack:get_active_id()
 	--: returns(Optional(String))
-	local last = self.all[#self.all]
-	return last and last.id or nil
+	local active_window = self.windows[#self.windows]
+	return active_window and active_window.id or nil
 end
 
-function Stack:add_window(id, w, h)
+function WindowStack:add_window(id, w, h)
 	--: is(id, String); is(w, Number); is(h, Number)
 	--: returns()
-	local last = self.all[#self.all]
-	w, h = clamp(w, LEAST_W, math.max(LEAST_W, self.w - 2 * GAP)), clamp(h, LEAST_H, math.max(LEAST_H, self.h - 2 * GAP))
+	local active_window = self.windows[#self.windows]
+	w, h = clamp(w, MIN_WIDTH, math.max(MIN_WIDTH, self.w - 2 * GAP)), clamp(h, MIN_HEIGHT, math.max(MIN_HEIGHT, self.h - 2 * GAP))
 	local x, y = (self.w - w) / 2, (self.h - h) / 2
-	if last then
-		if last.x + last.w + GAP + w + GAP <= self.w then x, y = last.x + last.w + GAP, last.y
-		elseif last.x - GAP - w >= GAP then x, y = last.x - GAP - w, last.y
-		else x, y = last.x + STEP, last.y + STEP end
+	if active_window then
+		if active_window.x + active_window.w + GAP + w + GAP <= self.w then x, y = active_window.x + active_window.w + GAP, active_window.y
+		elseif active_window.x - GAP - w >= GAP then x, y = active_window.x - GAP - w, active_window.y
+		else x, y = active_window.x + CASCADE_OFFSET, active_window.y + CASCADE_OFFSET end
 		if x + w > self.w then x = GAP end
 		if y + h > self.h then y = GAP end
 	end
-	local one = { id = id, x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h), is_filling = false } --: is(one, StackedWindow)
-	self.all[#self.all + 1] = one
+	local stacked_window = { id = id, x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h), is_filling = false } --: is(stacked_window, StackedWindow)
+	self.windows[#self.windows + 1] = stacked_window
 end
 
-function Stack:remove(id)
+function WindowStack:remove_window(id)
 	--: is(id, String)
 	--: returns()
-	local _, i = self:find_window(id)
-	if i > 0 then table.remove(self.all, i) end
+	local _, index = self:find_window(id)
+	if index > 0 then table.remove(self.windows, index) end
 end
 
-function Stack:raise(id)
+function WindowStack:raise_window(id)
 	--: is(id, String)
 	--: returns()
-	local one, i = self:find_window(id)
-	if not one then return end
-	table.remove(self.all, i)
-	self.all[#self.all + 1] = one
+	local stacked_window, index = self:find_window(id)
+	if not stacked_window then return end
+	table.remove(self.windows, index)
+	self.windows[#self.windows + 1] = stacked_window
 end
 
-function Stack:move(id, x, y)
+function WindowStack:move_window(id, x, y)
 	--: is(id, String); is(x, Number); is(y, Number)
 	--: returns()
-	local one = self:find_window(id)
-	if one then one.x, one.y, one.is_filling = x, y, false end
+	local stacked_window = self:find_window(id)
+	if stacked_window then stacked_window.x, stacked_window.y, stacked_window.is_filling = x, y, false end
 end
 
-function Stack:resize(id, x, y, w, h)
+function WindowStack:resize_window(id, x, y, w, h)
 	--: is(id, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
 	--: returns()
-	local one = self:find_window(id)
-	if not one then return end
+	local stacked_window = self:find_window(id)
+	if not stacked_window then return end
 	-- When the minimum size is reached, the opposite edge stays in place.
-	if w < LEAST_W and x ~= one.x then x = x - (LEAST_W - w) end
-	if h < LEAST_H and y ~= one.y then y = y - (LEAST_H - h) end
-	one.x, one.y, one.w, one.h, one.is_filling = x, y, math.max(LEAST_W, w), math.max(LEAST_H, h), false
+	if w < MIN_WIDTH and x ~= stacked_window.x then x = x - (MIN_WIDTH - w) end
+	if h < MIN_HEIGHT and y ~= stacked_window.y then y = y - (MIN_HEIGHT - h) end
+	stacked_window.x, stacked_window.y, stacked_window.w, stacked_window.h, stacked_window.is_filling = x, y, math.max(MIN_WIDTH, w), math.max(MIN_HEIGHT, h), false
 end
 
-function Stack:fill(id, is_filling)
+function WindowStack:set_filling(id, is_filling)
 	--: is(id, String); is(is_filling, Boolean)
 	--: returns()
-	local one = self:find_window(id)
-	if one then one.is_filling = is_filling end
+	local stacked_window = self:find_window(id)
+	if stacked_window then stacked_window.is_filling = is_filling end
 end
 
-function Stack:fit(w, h)
+function WindowStack:set_area_size(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns()
 	self.w, self.h = w, h
 end
 
-function Stack:is_single()
+function WindowStack:shows_single_window()
 	--: returns(Boolean)
-	return self.w < 2 * LEAST_W + 3 * GAP
+	return self.w < 2 * MIN_WIDTH + 3 * GAP
 end
 
-function Stack:get_window_geometry(id)
+function WindowStack:get_window_geometry(id)
 	--: is(id, String)
 	--: returns(Optional(WindowGeometry))
-	local one, i = self:find_window(id)
-	if not one then return nil end
-	local is_single = self:is_single()
-	if is_single or one.is_filling then return { x = 0, y = 0, w = self.w, h = self.h, order = i, is_filling = true, is_visible = not is_single or i == #self.all } end
-	return { x = clamp(one.x, REACH - one.w, self.w - REACH), y = clamp(one.y, 0, math.max(0, self.h - REACH)), w = one.w, h = one.h, order = i, is_filling = false, is_visible = true }
+	local stacked_window, index = self:find_window(id)
+	if not stacked_window then return nil end
+	local is_single = self:shows_single_window()
+	if is_single or stacked_window.is_filling then return { x = 0, y = 0, w = self.w, h = self.h, order = index, is_filling = true, is_visible = not is_single or index == #self.windows } end
+	return { x = clamp(stacked_window.x, MIN_VISIBLE_LENGTH - stacked_window.w, self.w - MIN_VISIBLE_LENGTH), y = clamp(stacked_window.y, 0, math.max(0, self.h - MIN_VISIBLE_LENGTH)), w = stacked_window.w, h = stacked_window.h, order = index, is_filling = false, is_visible = true }
 end
 
 return M

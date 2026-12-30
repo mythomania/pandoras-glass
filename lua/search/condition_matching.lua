@@ -7,236 +7,236 @@
 -- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every thing: those with only "not" conditions or empty texts, and empty sets.
 -- "text has" conditions are indexed under the substring that has the fewest sets so far, so adding a set never requires rebuilding the index.
 local property = require("search.property")
-local ranges = require("search.ranges")
+local interval_tree = require("search.ranges")
 
 local M = {}
 
 -- places: where it's indexed. options: under how many of its conditions it could be indexed
---: function Set_(T) return { conditions = List(property.Condition), what = T, places = List(Place(T)), options = Number } end
---: function Place(T) return { sets = Map(Set_(T), Boolean), count = Number, next_look = Number, remove = Function({}, {}) } end
+--: function ConditionSet(T) return { folded_conditions = List(property.Condition), matched_value = T, containing_buckets = List(IndexBucket(T)), candidate_count = Number } end
+--: function IndexBucket(T) return { condition_sets = Map(ConditionSet(T), Boolean), set_count = Number, next_rebalance_count = Number, remove_bucket = Function({}, {}) } end
 --: function ConditionMatcher(T) return { add_conditions = Function({ List(property.Condition), T }, { Function({}, {}) }), find_matches = Function({ List(property.Property), Optional(List(property.UnreadText)) }, { List(T) }) } end
 -- A place that may not exist yet. cost: how many sets are in it, plus a penalty for kinds of places that match many things
---: function Option(T) return { cost = Number, get = Function({}, { List(Place(T)) }) } end
+--: function BucketCandidate(T) return { estimated_cost = Number, get_buckets = Function({}, { List(IndexBucket(T)) }) } end
 
 -- The possible lengths of indexed substrings (bytes). The first one that the text is long enough for is used.
-local LENGTHS = { 8, 4, 3, 2, 1 }
+local SUBSTRING_LENGTHS = { 8, 4, 3, 2, 1 }
 -- The length of the prefix that is indexed for "text is" (bytes).
-local VALUE = 60
+local TEXT_PREFIX_LENGTH = 60
 -- The penalty for "has" and "is so" conditions, which match many things.
-local COMMON = 16
+local COMMON_CONDITION_COST = 16
 -- When a place has this many sets, and each time that number doubles, sets that can be indexed elsewhere are moved.
-local CROWDED = 32
+local MIN_REBALANCE_COUNT = 32
 
 function M.new()
 	--: returns(ConditionMatcher(T))
-	local by_value, by_piece, by_has, by_yes, by_range, always, lengths = {}, {}, {}, {}, {}, nil, {}
-	--: is(by_value, Map(String, Place(T))); is(by_piece, Map(String, Place(T))); is(by_has, Map(String, Place(T))); is(by_yes, Map(String, Place(T)))
-	--: is(by_range, Map(String, ranges.Ranges(Place(T)))); is(always, Optional(Place(T))); is(lengths, Map(Number, Number))
+	local buckets_by_text, buckets_by_substring, buckets_by_name, buckets_by_boolean, interval_trees_by_name, unindexed_bucket, bucket_counts_by_length = {}, {}, {}, {}, {}, nil, {}
+	--: is(buckets_by_text, Map(String, IndexBucket(T))); is(buckets_by_substring, Map(String, IndexBucket(T))); is(buckets_by_name, Map(String, IndexBucket(T))); is(buckets_by_boolean, Map(String, IndexBucket(T)))
+	--: is(interval_trees_by_name, Map(String, interval_tree.IntervalTree(IndexBucket(T)))); is(unindexed_bucket, Optional(IndexBucket(T))); is(bucket_counts_by_length, Map(Number, Number))
 
-	local function empty(remove)
-		--: is(remove, Function({}, {}))
-		--: returns(Place(T))
-		return { sets = {}, count = 0, next_look = CROWDED, remove = remove }
+	local function create_bucket(remove_bucket)
+		--: is(remove_bucket, Function({}, {}))
+		--: returns(IndexBucket(T))
+		return { condition_sets = {}, set_count = 0, next_rebalance_count = MIN_REBALANCE_COUNT, remove_bucket = remove_bucket }
 	end
-	local function option(map, key, extra)
-		--: is(map, Map(String, Place(T))); is(key, String); is(extra, Number)
-		--: returns(Option(T))
-		local known = map[key]
-		return { cost = (known and known.count or 0) + extra, get = function()
-			local own = map[key]
-			if own then return { own } end
-			local new = empty(function() map[key] = nil end)
-			map[key] = new
-			return { new }
+	local function create_candidate(buckets_by_key, key, extra_cost)
+		--: is(buckets_by_key, Map(String, IndexBucket(T))); is(key, String); is(extra_cost, Number)
+		--: returns(BucketCandidate(T))
+		local existing_bucket = buckets_by_key[key]
+		return { estimated_cost = (existing_bucket and existing_bucket.set_count or 0) + extra_cost, get_buckets = function()
+			local bucket = buckets_by_key[key]
+			if bucket then return { bucket } end
+			local new_bucket = create_bucket(function() buckets_by_key[key] = nil end)
+			buckets_by_key[key] = new_bucket
+			return { new_bucket }
 		end }
 	end
-	local function range(name, from, to)
-		--: is(name, String); is(from, Number); is(to, Number)
-		--: returns(Option(T))
-		local count, known = 0, by_range[name]
+	local function create_range_candidate(name, min_number, max_number)
+		--: is(name, String); is(min_number, Number); is(max_number, Number)
+		--: returns(BucketCandidate(T))
+		local set_count, existing_tree = 0, interval_trees_by_name[name]
 		-- Counts the sets at one end of the range, because there may be none in the middle.
-		if known then known.around(from > -math.huge and from or to, function(place) count = count + place.count end) end
-		return { cost = count + 1, get = function()
-			local own = by_range[name]
-			if not own then
-				local new = ranges.new(function() return empty(function() end) end) --: is(new, ranges.Ranges(Place(T)))
-				own = new
-				by_range[name] = new
+		if existing_tree then existing_tree.for_each_containing(min_number > -math.huge and min_number or max_number, function(bucket) set_count = set_count + bucket.set_count end) end
+		return { estimated_cost = set_count + 1, get_buckets = function()
+			local tree = interval_trees_by_name[name]
+			if not tree then
+				local new_tree = interval_tree.new(function() return create_bucket(function() end) end) --: is(new_tree, interval_tree.IntervalTree(IndexBucket(T)))
+				tree = new_tree
+				interval_trees_by_name[name] = new_tree
 			end
-			local place, there = own.get(from, to), own
-			place.remove = function() there.remove(from, to) end
-			return { place }
+			local bucket, containing_tree = tree.get_or_create_value(min_number, max_number), tree
+			bucket.remove_bucket = function() containing_tree.remove_interval(min_number, max_number) end
+			return { bucket }
 		end }
 	end
 
-	local best
+	local find_best_candidate
 	-- Where a condition can be indexed, or nil. Names get the prefix "=", to distinguish an empty name from none.
-	local function option_of(one)
-		--: is(one, property.Condition)
-		--: returns(Optional(Option(T)))
-		if one.discriminator == "not" then return nil end
-		if one.discriminator == "any of" then
-			local parts, cost = {}, 0
-			--: is(parts, List(Option(T)))
-			for i, inner in ipairs(one.conditions) do
-				local own = best({ inner })
-				if not own then return nil end
-				parts[i], cost = own, cost + own.cost
+	local function find_candidate(condition)
+		--: is(condition, property.Condition)
+		--: returns(Optional(BucketCandidate(T)))
+		if condition.discriminator == "not" then return nil end
+		if condition.discriminator == "any of" then
+			local candidates, cost = {}, 0
+			--: is(candidates, List(BucketCandidate(T)))
+			for i, inner_condition in ipairs(condition.conditions) do
+				local candidate = find_best_candidate({ inner_condition })
+				if not candidate then return nil end
+				candidates[i], cost = candidate, cost + candidate.estimated_cost
 			end
-			return { cost = cost, get = function()
-				local all = {}
-				--: is(all, List(Place(T)))
-				for _, part in ipairs(parts) do for _, place in ipairs(part.get()) do all[#all + 1] = place end end
-				return all
+			return { estimated_cost = cost, get_buckets = function()
+				local buckets = {}
+				--: is(buckets, List(IndexBucket(T)))
+				for _, candidate in ipairs(candidates) do for _, bucket in ipairs(candidate.get_buckets()) do buckets[#buckets + 1] = bucket end end
+				return buckets
 			end }
 		end
-		local name = one.name and "=" .. one.name or ""
-		if one.discriminator == "has" then return option(by_has, name, COMMON) end
-		if one.discriminator == "is so" then return option(by_yes, name .. (one.is_true and "\0yes" or "\0no"), COMMON) end
-		if one.discriminator == "number from to" then return range("number " .. name, one.min_number or -math.huge, one.max_number or math.huge) end
-		if one.discriminator == "time from before" then return range("time " .. name, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge) end
-		if one.discriminator == "text is" then return option(by_value, name .. "\0" .. one.text:sub(1, VALUE), 0) end
-		if one.discriminator ~= "text has" then return nil end
-		local text, length = one.text, 0
-		for _, own in ipairs(LENGTHS) do if #text >= own then length = own break end end
+		local name = condition.name and "=" .. condition.name or ""
+		if condition.discriminator == "has" then return create_candidate(buckets_by_name, name, COMMON_CONDITION_COST) end
+		if condition.discriminator == "is so" then return create_candidate(buckets_by_boolean, name .. (condition.is_true and "\0yes" or "\0no"), COMMON_CONDITION_COST) end
+		if condition.discriminator == "number from to" then return create_range_candidate("number " .. name, condition.min_number or -math.huge, condition.max_number or math.huge) end
+		if condition.discriminator == "time from before" then return create_range_candidate("time " .. name, condition.from_unix_seconds or -math.huge, condition.before_unix_seconds or math.huge) end
+		if condition.discriminator == "text is" then return create_candidate(buckets_by_text, name .. "\0" .. condition.text:sub(1, TEXT_PREFIX_LENGTH), 0) end
+		if condition.discriminator ~= "text has" then return nil end
+		local text, length = condition.text, 0
+		for _, substring_length in ipairs(SUBSTRING_LENGTHS) do if #text >= substring_length then length = substring_length break end end
 		if length == 0 then return nil end
-		local least = nil
-		--: is(least, Optional(Option(T)))
-		for at = 1, #text - length + 1 do
-			local own = option(by_piece, text:sub(at, at + length - 1), 1)
-			if not least or own.cost < least.cost then least = own end
+		local cheapest_candidate = nil
+		--: is(cheapest_candidate, Optional(BucketCandidate(T)))
+		for position = 1, #text - length + 1 do
+			local candidate = create_candidate(buckets_by_substring, text:sub(position, position + length - 1), 1)
+			if not cheapest_candidate or candidate.estimated_cost < cheapest_candidate.estimated_cost then cheapest_candidate = candidate end
 		end
-		local found = least
-		if not found then return nil end
-		return { cost = found.cost + (length < 3 and COMMON or 0), get = function()
-			local place = found.get()
-			local first = place[1]
-			if first and first.count == 0 then
-				local remove = first.remove
-				lengths[length] = (lengths[length] or 0) + 1
-				first.remove = function()
-					lengths[length] = (lengths[length] or 0) - 1
-					if lengths[length] == 0 then lengths[length] = nil end
-					remove()
+		local chosen_candidate = cheapest_candidate
+		if not chosen_candidate then return nil end
+		return { estimated_cost = chosen_candidate.estimated_cost + (length < 3 and COMMON_CONDITION_COST or 0), get_buckets = function()
+			local buckets = chosen_candidate.get_buckets()
+			local first_bucket = buckets[1]
+			if first_bucket and first_bucket.set_count == 0 then
+				local remove_bucket = first_bucket.remove_bucket
+				bucket_counts_by_length[length] = (bucket_counts_by_length[length] or 0) + 1
+				first_bucket.remove_bucket = function()
+					bucket_counts_by_length[length] = (bucket_counts_by_length[length] or 0) - 1
+					if bucket_counts_by_length[length] == 0 then bucket_counts_by_length[length] = nil end
+					remove_bucket()
 				end
 			end
-			return place
+			return buckets
 		end }
 	end
-	best = function(conditions)
+	find_best_candidate = function(conditions)
 		--: is(conditions, List(property.Condition))
-		--: returns(Optional(Option(T)), Number)
-		local least, count = nil, 0
-		--: is(least, Optional(Option(T)))
-		for _, one in ipairs(conditions) do
-			local own = option_of(one)
-			if own then
-				count = count + 1
-				if not least or own.cost < least.cost then least = own end
+		--: returns(Optional(BucketCandidate(T)), Number)
+		local cheapest_candidate, candidate_count = nil, 0
+		--: is(cheapest_candidate, Optional(BucketCandidate(T)))
+		for _, condition in ipairs(conditions) do
+			local candidate = find_candidate(condition)
+			if candidate then
+				candidate_count = candidate_count + 1
+				if not cheapest_candidate or candidate.estimated_cost < cheapest_candidate.estimated_cost then cheapest_candidate = candidate end
 			end
 		end
-		return least, count
+		return cheapest_candidate, candidate_count
 	end
 
-	local function take_out(set)
-		--: is(set, Set_(T))
+	local function remove_from_buckets(condition_set)
+		--: is(condition_set, ConditionSet(T))
 		--: returns()
-		for _, place in ipairs(set.places) do
-			if place.sets[set] then
-				place.sets[set], place.count = nil, place.count - 1
-				if place.count == 0 then place.remove() end
+		for _, bucket in ipairs(condition_set.containing_buckets) do
+			if bucket.condition_sets[condition_set] then
+				bucket.condition_sets[condition_set], bucket.set_count = nil, bucket.set_count - 1
+				if bucket.set_count == 0 then bucket.remove_bucket() end
 			end
 		end
-		set.places = {}
+		condition_set.containing_buckets = {}
 	end
-	local function put_in(set, own)
-		--: is(set, Set_(T)); is(own, Option(T))
+	local function add_to_buckets(condition_set, candidate)
+		--: is(condition_set, ConditionSet(T)); is(candidate, BucketCandidate(T))
 		--: returns()
-		set.places = own.get()
-		for _, place in ipairs(set.places) do
-			if not place.sets[set] then place.sets[set], place.count = true, place.count + 1 end
+		condition_set.containing_buckets = candidate.get_buckets()
+		for _, bucket in ipairs(condition_set.containing_buckets) do
+			if not bucket.condition_sets[condition_set] then bucket.condition_sets[condition_set], bucket.set_count = true, bucket.set_count + 1 end
 		end
 	end
 
-	local function spread(place)
-		--: is(place, Place(T))
+	local function rebalance(bucket)
+		--: is(bucket, IndexBucket(T))
 		--: returns()
-		if place.count < place.next_look then return end
-		place.next_look = place.count * 2
-		local others = {}
-		--: is(others, List(Set_(T)))
-		for set in pairs(place.sets) do if set.options > 1 then others[#others + 1] = set end end
-		for _, set in ipairs(others) do
-			local own = best(set.conditions)
+		if bucket.set_count < bucket.next_rebalance_count then return end
+		bucket.next_rebalance_count = bucket.set_count * 2
+		local movable_sets = {}
+		--: is(movable_sets, List(ConditionSet(T)))
+		for condition_set in pairs(bucket.condition_sets) do if condition_set.candidate_count > 1 then movable_sets[#movable_sets + 1] = condition_set end end
+		for _, condition_set in ipairs(movable_sets) do
+			local candidate = find_best_candidate(condition_set.folded_conditions)
 			-- Only if the other place is less than half as full, so that sets don't move back and forth.
-			if own and own.cost * 2 < place.count then
-				take_out(set)
-				put_in(set, own)
+			if candidate and candidate.estimated_cost * 2 < bucket.set_count then
+				remove_from_buckets(condition_set)
+				add_to_buckets(condition_set, candidate)
 			end
 		end
 	end
 
-	return { add_conditions = function(conditions, what)
+	return { add_conditions = function(conditions, value)
 		--: is(conditions, List(property.Condition))
-		local folded = property.folded_conditions(conditions)
-		local own, count = best(folded)
-		local set = { conditions = folded, what = what, places = {}, options = count } --: is(set, Set_(T))
-		if own then put_in(set, own)
+		local folded_conditions = property.case_fold_conditions(conditions)
+		local candidate, candidate_count = find_best_candidate(folded_conditions)
+		local condition_set = { folded_conditions = folded_conditions, matched_value = value, containing_buckets = {}, candidate_count = candidate_count } --: is(condition_set, ConditionSet(T))
+		if candidate then add_to_buckets(condition_set, candidate)
 		else
-			local place = always or empty(function() always = nil end)
-			always = place
-			put_in(set, { cost = 0, get = function() return { place } end })
+			local bucket = unindexed_bucket or create_bucket(function() unindexed_bucket = nil end)
+			unindexed_bucket = bucket
+			add_to_buckets(condition_set, { estimated_cost = 0, get_buckets = function() return { bucket } end })
 		end
-		for _, place in ipairs(set.places) do spread(place) end
-		return function() take_out(set) end
+		for _, bucket in ipairs(condition_set.containing_buckets) do rebalance(bucket) end
+		return function() remove_from_buckets(condition_set) end
 	end, find_matches = function(properties, unread)
 		--: is(properties, List(property.Property)); is(unread, Optional(List(property.UnreadText)))
-		local known, found, seen, looked = property.folded(properties), {}, {}, {}
-		--: is(found, List(T)); is(seen, Map(Set_(T), Boolean)); is(looked, Map(Place(T), Boolean))
-		local function look(place)
-			--: is(place, Optional(Place(T)))
+		local folded_properties, matched_values, seen_sets, visited_buckets = property.case_fold_properties(properties), {}, {}, {}
+		--: is(matched_values, List(T)); is(seen_sets, Map(ConditionSet(T), Boolean)); is(visited_buckets, Map(IndexBucket(T), Boolean))
+		local function visit_bucket(bucket)
+			--: is(bucket, Optional(IndexBucket(T)))
 			--: returns()
-			if not place or looked[place] then return end
-			looked[place] = true
-			for set in pairs(place.sets) do
-				if not seen[set] then
-					seen[set] = true
-					if property.fits_folded(known, set.conditions, unread) then found[#found + 1] = set.what end
+			if not bucket or visited_buckets[bucket] then return end
+			visited_buckets[bucket] = true
+			for condition_set in pairs(bucket.condition_sets) do
+				if not seen_sets[condition_set] then
+					seen_sets[condition_set] = true
+					if property.matches_case_folded_conditions(folded_properties, condition_set.folded_conditions, unread) then matched_values[#matched_values + 1] = condition_set.matched_value end
 				end
 			end
 		end
-		local function look_around(kind, name, number)
-			--: is(kind, String); is(name, String); is(number, Number)
+		local function visit_ranges(key_prefix, name, number)
+			--: is(key_prefix, String); is(name, String); is(number, Number)
 			--: returns()
-			for _, own_name in ipairs({ kind .. "=" .. name, kind }) do
-				local own = by_range[own_name]
-				if own then own.around(number, look) end
+			for _, tree_key in ipairs({ key_prefix .. "=" .. name, key_prefix }) do
+				local tree = interval_trees_by_name[tree_key]
+				if tree then tree.for_each_containing(number, visit_bucket) end
 			end
 		end
-		look(always)
-		for _, one in ipairs(known) do
-			local name = "=" .. one.name
-			look(by_has[name])
-			if one.discriminator == "text" then
-				local text = one.text
-				local value = "\0" .. text:sub(1, VALUE)
-				look(by_value[name .. value])
-				look(by_value[value])
-				for length in pairs(lengths) do
-					for at = 1, #text - length + 1 do
-						local place = by_piece[text:sub(at, at + length - 1)]
-						if place then look(place) end
+		visit_bucket(unindexed_bucket)
+		for _, folded_property in ipairs(folded_properties) do
+			local name = "=" .. folded_property.name
+			visit_bucket(buckets_by_name[name])
+			if folded_property.discriminator == "text" then
+				local text = folded_property.text
+				local text_key = "\0" .. text:sub(1, TEXT_PREFIX_LENGTH)
+				visit_bucket(buckets_by_text[name .. text_key])
+				visit_bucket(buckets_by_text[text_key])
+				for length in pairs(bucket_counts_by_length) do
+					for position = 1, #text - length + 1 do
+						local bucket = buckets_by_substring[text:sub(position, position + length - 1)]
+						if bucket then visit_bucket(bucket) end
 					end
 				end
-			elseif one.discriminator == "number" then look_around("number ", one.name, one.number)
-			elseif one.discriminator == "time" then look_around("time ", one.name, one.unix_seconds)
+			elseif folded_property.discriminator == "number" then visit_ranges("number ", folded_property.name, folded_property.number)
+			elseif folded_property.discriminator == "time" then visit_ranges("time ", folded_property.name, folded_property.unix_seconds)
 			else
-				local value = one.is_true and "\0yes" or "\0no"
-				look(by_yes[name .. value])
-				look(by_yes[value])
+				local boolean_key = folded_property.is_true and "\0yes" or "\0no"
+				visit_bucket(buckets_by_boolean[name .. boolean_key])
+				visit_bucket(buckets_by_boolean[boolean_key])
 			end
 		end
-		return found
+		return matched_values
 	end }
 end
 

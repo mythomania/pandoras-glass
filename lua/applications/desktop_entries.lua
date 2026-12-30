@@ -68,14 +68,14 @@ local function desktop_entries(options)
 			at = at + 1
 			local place = options.folders[at]
 			local folder = place and place.folder
-			if not place or not folder then return told(results.with_losses(all, losses)) end
+			if not place or not folder then return told(results.success_with_data_losses(all, losses)) end
 			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then
 					losses[#losses + 1] = { lost_item_description = "an applications folder", reason = results.error_message_from_result(listed) }
 					return next_folder()
 				end
-				local files = {} --: is(files, List(folders.PlacedFile))
+				local files = {} --: is(files, List(folders.FileEntry))
 				for _, one in ipairs(listed.value) do if one.discriminator == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
 					--: returns()

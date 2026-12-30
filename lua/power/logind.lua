@@ -44,7 +44,7 @@ function M.find(options, told)
 			for _, one in ipairs(answer.inhibitors) do
 				if one.item4 == "block" and (":" .. one.item1 .. ":"):find(":" .. what .. ":", 1, true) then who[#who + 1] = one.item2 .. (one.item3 ~= "" and ": " .. one.item3 or "") end
 			end
-			if #who > 0 then return fail({ discriminator = "not now", error_message = table.concat(who, "; "), again_in_ms = nil }) end
+			if #who > 0 then return fail({ discriminator = "not now", error_message = table.concat(who, "; "), retry_after_ms = nil }) end
 			next_()
 		end)
 	end
@@ -115,14 +115,14 @@ function M.find(options, told)
 	end
 
 	local function follow(follower)
-		--: is(follower, results.Follower(computers.Happening))
+		--: is(follower, results.EventListener(computers.Happening))
 		--: returns(results.Operation)
-		local steady, is_first = results.steady(follower), true
+		local steady, is_first = results.create_deduplicating_listener(follower), true
 		local sleeps = manager.hear.PrepareForSleep(object, function(signal) if signal then steady.on_event(signal.start and "goes to sleep" or "woke up") end end)
 		local turns_off = manager.hear.PrepareForShutdown(object, function(signal) if signal and signal.start then steady.on_event("turns off") end end)
 		local there = object.subscribe_to_availability(function(is_there)
-			if not is_there then return steady.interrupted("logind isn't there") end
-			steady.started({ can_have_missed_events = not is_first })
+			if not is_there then return steady.on_interrupted("logind isn't there") end
+			steady.on_started({ can_have_missed_events = not is_first })
 			is_first = false
 		end)
 		return { cancel = function()

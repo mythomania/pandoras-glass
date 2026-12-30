@@ -7,13 +7,13 @@ local M = {}
 
 function M.create()
 	--: returns(WeakTable(K, V))
-	local all = weak_map() --: is(all, Map(K, V))
+	local entries = weak_map() --: is(entries, Map(K, V))
 	local function get(key)
 		if key == nil then return nil end
-		return all[key]
+		return entries[key]
 	end
 	local function set(key, value)
-		if key ~= nil then all[key] = value end
+		if key ~= nil then entries[key] = value end
 	end
 	return { get = get, set = set }
 end

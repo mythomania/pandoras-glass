@@ -74,7 +74,7 @@ end
 function texts.LivePictures(value)
 	--: is(value, live_media.LivePictures)
 	--: returns(String)
-	return call_observer.fields("LivePictures", call_observer.field("width_px", call_observer.number_text(value.width_px)) .. call_observer.field("height_px", call_observer.number_text(value.height_px)) .. call_observer.field("pictures_per_second", call_observer.optional_text(call_observer.number_text)(value.pictures_per_second)))
+	return call_observer.format_record("LivePictures", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("pictures_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.pictures_per_second)))
 end
 
 function kinds.LiveSound(_)
@@ -85,7 +85,7 @@ end
 function texts.LiveSound(value)
 	--: is(value, live_media.LiveSound)
 	--: returns(String)
-	return call_observer.fields("LiveSound", call_observer.field("channels", call_observer.number_text(value.channels)) .. call_observer.field("samples_per_second", call_observer.number_text(value.samples_per_second)))
+	return call_observer.format_record("LiveSound", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)))
 end
 
 function kinds.Kind(_)
@@ -96,7 +96,7 @@ end
 function texts.Kind(value)
 	--: is(value, live_media.Kind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.PictureNow(watcher)
@@ -113,7 +113,7 @@ end
 function texts.PictureNow(value)
 	--: is(value, PictureNow)
 	--: returns(String)
-	return call_observer.fields("PictureNow", call_observer.field("image", pixel_buffer_observer.texts.Image(value.image)) .. call_observer.field("at_seconds", call_observer.number_text(value.at_seconds)))
+	return call_observer.format_record("PictureNow", call_observer.format_field("image", pixel_buffer_observer.texts.Image(value.image)) .. call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)))
 end
 
 function kinds.SoundNow(watcher)
@@ -130,7 +130,7 @@ end
 function texts.SoundNow(value)
 	--: is(value, SoundNow)
 	--: returns(String)
-	return call_observer.fields("SoundNow", call_observer.field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.field("at_seconds", call_observer.number_text(value.at_seconds)))
+	return call_observer.format_record("SoundNow", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)))
 end
 
 function kinds.Missed(_)
@@ -141,7 +141,7 @@ end
 function texts.Missed(value)
 	--: is(value, live_media.Missed)
 	--: returns(String)
-	return call_observer.fields("Missed", call_observer.field("what", texts.Kind(value.what)) .. call_observer.field("seconds", call_observer.number_text(value.seconds)))
+	return call_observer.format_record("Missed", call_observer.format_field("what", texts.Kind(value.what)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)))
 end
 
 function kinds.On(watcher)
@@ -213,7 +213,7 @@ function kinds.Live(watcher)
 			sound = value.sound,
 			follow = function(given, told)
 			local given_noted = kinds.On(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_follow(kinds.On(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_follow(kinds.On(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "live_media.Live.follow", on = on(), given = given_noted, result = result } --: is(call, Live_follow)
 				return call
 			end)(told)
@@ -228,7 +228,7 @@ end
 function texts.Live(value)
 	--: is(value, live_media.Live)
 	--: returns(String)
-	return call_observer.fields("Live", call_observer.field("pictures", call_observer.optional_text(texts.LivePictures)(value.pictures)) .. call_observer.field("sound", call_observer.optional_text(texts.LiveSound)(value.sound)))
+	return call_observer.format_record("Live", call_observer.format_field("pictures", call_observer.create_optional_formatter(texts.LivePictures)(value.pictures)) .. call_observer.format_field("sound", call_observer.create_optional_formatter(texts.LiveSound)(value.sound)))
 end
 function walks.Live(value, visitor)
 	--: is(value, live_media.Live)
@@ -282,7 +282,7 @@ function M.to_text(call)
 	elseif call.does == "live_media.On.missed" then
 		return texts.On(call.on) .. ": missed" .. "(" .. texts.Missed(call.given) .. ")"
 	else
-		return texts.Live(call.on) .. ": follow(" .. texts.On(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Live(call.on) .. ": follow(" .. texts.On(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	end
 end
 

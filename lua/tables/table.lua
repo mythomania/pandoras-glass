@@ -336,7 +336,7 @@ end
 function M.fits(columns, values, conditions)
 	--: is(columns, List(Column)); is(values, List(Value)); is(conditions, List(property.Condition))
 	--: returns(Boolean)
-	return #conditions == 0 or property.fits(M.properties(columns, values), conditions) == true
+	return #conditions == 0 or property.matches_conditions(M.properties(columns, values), conditions) == true
 end
 
 local function is_about(condition, name)
@@ -352,7 +352,7 @@ end
 function M.fitting(columns, conditions)
 	--: is(columns, List(Column)); is(conditions, List(property.Condition))
 	--: returns(Function({ List(Value) }, { Boolean }))
-	local folded, wanted, own = property.folded_conditions(conditions), {}, {}
+	local folded, wanted, own = property.case_fold_conditions(conditions), {}, {}
 	--: is(wanted, List(Number)); is(own, List(Column))
 	for i, column in ipairs(columns) do
 		for _, one in ipairs(conditions) do
@@ -367,7 +367,7 @@ function M.fitting(columns, conditions)
 		if #folded == 0 then return true end
 		local some = {} --: is(some, List(Value))
 		for i, index in ipairs(wanted) do some[i] = M.value_or_nothing(values[index]) end
-		return property.fits_folded(property.folded(M.properties(own, some)), folded) == true
+		return property.matches_case_folded_conditions(property.case_fold_properties(M.properties(own, some)), folded) == true
 	end
 end
 

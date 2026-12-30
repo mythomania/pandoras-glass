@@ -2,28 +2,28 @@
 --
 --   sources.read(name, text, include) -> List(commands.description's Command). name: "git-log.1", "pijul.help" (what
 --     `pijul --help` printed; "pijul record.help" is that of `pijul record`) or "hg.fish". include: as in commands.roff
-local description = require("commands.description")
-local fish = require("commands.fish")
-local plain = require("commands.help_text_reader")
-local reading = require("commands.description_builder")
-local roff = require("commands.roff")
+local command_description = require("commands.description")
+local read_fish_completions = require("commands.fish")
+local blocks_from_help_text = require("commands.help_text_reader")
+local build_command_descriptions = require("commands.description_builder")
+local blocks_from_roff = require("commands.roff")
 
 local M = {}
 
-function M.read(name, text, include)
-	--: is(name, String)
+function M.read_descriptions(source_name, text, read_included_page)
+	--: is(source_name, String)
 	--: is(text, String)
-	--: is(include, Function({ String }, { Optional(String) }))
-	--: returns(List(description.Command))
-	name = name:match("[^/]*$") or name
-	local called = name:match("^(.*)%.help$")
-	if called then
-		local words = {}
-		for word in called:gmatch("%S+") do words[#words + 1] = word end
-		return reading(plain(text), words, name)
+	--: is(read_included_page, Function({ String }, { Optional(String) }))
+	--: returns(List(command_description.Command))
+	source_name = source_name:match("[^/]*$") or source_name
+	local command_name = source_name:match("^(.*)%.help$")
+	if command_name then
+		local command_path = {}
+		for word in command_name:gmatch("%S+") do command_path[#command_path + 1] = word end
+		return build_command_descriptions(blocks_from_help_text(text), command_path, source_name)
 	end
-	if name:find("%.fish$") then return fish(text, name) end
-	return reading(roff(text, include), {}, name)
+	if source_name:find("%.fish$") then return read_fish_completions(text, source_name) end
+	return build_command_descriptions(blocks_from_roff(text, read_included_page), {}, source_name)
 end
 
 return M

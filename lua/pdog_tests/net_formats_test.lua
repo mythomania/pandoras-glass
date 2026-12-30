@@ -19,12 +19,12 @@ local types = require("net.service_types")
 local yaml = require("net.yaml")
 
 local function text(name) return support.read(support.root .. "/data/net/" .. name) end
-local function value(written) return assert(json.read(written)) end
+local function value(written) return assert(json.parse(written)) end
 local function lists_of(service) return services.operation(service, "calendar-query") end
 
 return {
 	yaml_as_json = function()
-		eq(json.write(assert(yaml.read("a: [1, 'x']\nb:\n  - c: |\n      two\n      lines\n  - yes\nd: ~\n"))), '{"a":[1,"x"],"b":[{"c":"two\\u000alines\\u000a"},"yes"],"d":null}')
+		eq(json.serialize(assert(yaml.read("a: [1, 'x']\nb:\n  - c: |\n      two\n      lines\n  - yes\nd: ~\n"))), '{"a":[1,"x"],"b":[{"c":"two\\u000alines\\u000a"},"yes"],"d":null}')
 	end,
 
 	-- The example of AWS's documentation: "GET Object" in "Authenticating Requests: Using the Authorization Header".
@@ -45,7 +45,7 @@ return {
 		local made = assert(support.compile("local require = ... " .. written, "made"))(function(name) return ({ ["web.json"] = json, ["net.schema"] = schema, ["net.service"] = services })[name] end)
 		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
 		local connection = { service_description = own.service_description, call = function(name, arguments, hearing)
-			asked = name .. json.write({ discriminator = "object", fields = arguments })
+			asked = name .. json.serialize({ discriminator = "object", fields = arguments })
 			hearing.on_ended({ discriminator = "answer", value = answer, notes = {} })
 		end }
 		made.user(connection, { id = "7", order = "UP" }, function(got)
@@ -63,7 +63,7 @@ return {
 	graphql_selects_what_is_there = function()
 		local own = assert(graphql.parse("type Query { user(id: ID!): User } type User { name: String! friends(first: Int!): [User!]! home: Place } type Place { city: String }"))
 		local query, variables = graphql.request(own, "user", { id = "7" }, 3)
-		eq(json.write({ discriminator = "object", fields = variables }), '{"id":"7"}')
+		eq(json.serialize({ discriminator = "object", fields = variables }), '{"id":"7"}')
 		assert(query:find("name", 1, true) and query:find("home%s*{%s*city%s*}") and not query:find("friends", 1, true), query)
 	end,
 
@@ -80,7 +80,7 @@ return {
 		local grammar = abnf.read('line = name ":" SP count *("," count)\nname = 1*ALPHA\ncount = 1*DIGIT\n')
 		local speaker = abnf.speaker(grammar, { values = {}, whole = { name = true, count = true }, words = {} })
 		local got = speaker.read("line", "a: 1,22")
-		eq(json.write(got), '{"count":["1","22"],"name":"a"}')
+		eq(json.serialize(got), '{"count":["1","22"],"name":"a"}')
 		eq(speaker.write("line", got), "a: 1,22")
 	end,
 
@@ -112,7 +112,7 @@ return {
 		eq(#notes, 0)
 		eq(#types.validate_value(got[1], format.names.VCALENDAR, format.names), 0)
 		local event = got[1].fields.VEVENT.items[1].fields
-		eq(json.write(event.CATEGORIES), '[{"value":["a","b,c"]}]')
+		eq(json.serialize(event.CATEGORIES), '[{"value":["a","b,c"]}]')
 		eq(event.SUMMARY.fields.value, ("é"):rep(42) .. "; so")
 		eq(event.DTSTART.fields.parameters.fields.TZID, "Europe/Berlin")
 		eq(content_lines.write(format, got[1]), written)
@@ -122,7 +122,7 @@ return {
 		local cards = content_lines.read(text("vcard.abnf"))
 		local card = "BEGIN:VCARD\r\nVERSION:4.0\r\nitem1.EMAIL;TYPE=\"a,b\":a@example.org\r\nFN:Ann\r\nN:Lee;Ann;Jo,Mary;;\r\nEND:VCARD\r\n"
 		local own = content_lines.parse(cards, card)
-		eq(json.write(own[1].fields.N.fields.value), '[["Lee"],["Ann"],["Jo","Mary"],[""],[""]]')
+		eq(json.serialize(own[1].fields.N.fields.value), '[["Lee"],["Ann"],["Jo","Mary"],[""],[""]]')
 		eq(content_lines.write(cards, own[1]), card)
 	end,
 
@@ -144,7 +144,7 @@ return {
 		-- An answer has the same form, with a status where the operation was.
 		local status, groups = ipp.parse(registry, asked:sub(1, 2) .. "\0\0" .. asked:sub(5))
 		eq(status, 0)
-		eq(json.write(groups["job-attributes"][1]), '{"copies":2,"media-col":{"media-size":{"x-dimension":21000,"y-dimension":29700}},"print-quality":"high","sides":"one-sided"}')
+		eq(json.serialize(groups["job-attributes"][1]), '{"copies":2,"media-col":{"media-size":{"x-dimension":21000,"y-dimension":29700}},"print-quality":"high","sides":"one-sided"}')
 		eq(ipp.parse(registry, asked:sub(1, 40)), nil)
 		local about = ipp.describe(registry, value('{"operations-supported":["Print-Job"],"sides-supported":["one-sided"],"copies-supported":{"from":1,"to":9}}').fields)
 		eq(#about.operations, 1)

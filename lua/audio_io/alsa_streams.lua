@@ -25,7 +25,7 @@ local number_in = alsa_library.number_in
 local OPEN_MS = 5000
 --: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
 -- begun: whether it was told that it hears from now on
---: Hearing = { follower = results.Follower(sound_lines.SoundLineEvent), is_begun = Boolean }
+--: Hearing = { follower = results.EventListener(sound_lines.SoundLineEvent), is_begun = Boolean }
 -- sent: samples given to the process since the beginning. room: what it still takes. delay: how many weren't heard yet, or how old the last one was, at at_ms
 --: State = { hearing = List(Hearing), is_over = Boolean, why = String, sent = Number, room = Number, delay = Number, at_ms = Number, is_recording_now = Boolean, knows_delay = Boolean, not_listed = Function({}, {}) }
 
@@ -82,16 +82,16 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		end)
 	end
 	local function follow(follower)
-		--: is(follower, results.Follower(sound_lines.SoundLineEvent))
+		--: is(follower, results.EventListener(sound_lines.SoundLineEvent))
 		--: returns(results.Operation)
 		local own = { follower = follower, is_begun = false } --: is(own, Hearing)
 		local is_stopped = false
 		local function begin()
 			if is_stopped or own.is_begun then return end
-			if state.is_over then return follower.interrupted(state.why) end
+			if state.is_over then return follower.on_interrupted(state.why) end
 			own.is_begun = true
 			state.hearing[#state.hearing + 1] = own
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			if state.room > 0 and not options.is_recording and not is_stopped then follower.on_event({ discriminator = "room", samples = state.room }) end
 		end
 		local function stop()
@@ -119,7 +119,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 					end
 					return begin()
 				end
-				if not is_stopped then follower.interrupted(results.error_message_from_result(result)) end
+				if not is_stopped then follower.on_interrupted(results.error_message_from_result(result)) end
 			end)
 		else tools.schedule(begin, tools.now_ms()) end
 		return { cancel = stop }
@@ -163,7 +163,7 @@ return function(options)
 		state.is_over, state.why, state.hearing = true, why, {}
 		state.not_listed()
 		forget(state)
-		for _, one in ipairs(all) do one.follower.interrupted(why) end
+		for _, one in ipairs(all) do one.follower.on_interrupted(why) end
 	end
 	alsa.on_gone(function(why)
 		local all = {} --: is(all, List(State))

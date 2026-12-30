@@ -9,7 +9,7 @@
 --
 -- That a word is somewhere in a mail or in its text, the server is believed, as every mail that it finds would have to be read otherwise. Conditions within "not" and "any of" aren't
 -- asked for, but looked at here, which reads mails if it's about their text.
-local by_asking = require("search.searchable").by_asking
+local by_asking = require("search.searchable").create_searchable_from_requests
 local mails = require("mail.mail")
 local property = require("search.property")
 local results = require("results")
@@ -25,7 +25,7 @@ local M = {}
 function M.properties_of(mail)
 	--: is(mail, Mail)
 	--: returns(List(property.Property), Optional(List(property.UnreadText)))
-	local all = { property.title(mail.subject), { discriminator = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { discriminator = "yes or no", name = "is_read", is_true = mail.is_read } }
+	local all = { property.create_title_property(mail.subject), { discriminator = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { discriminator = "yes or no", name = "is_read", is_true = mail.is_read } }
 	--: is(all, List(property.Property))
 	local flagged, sender = mail.is_flagged, mail.sender
 	if flagged ~= nil then all[#all + 1] = { discriminator = "yes or no", name = "is_flagged", is_true = flagged } end
@@ -39,7 +39,7 @@ function M.properties_of(mail)
 	end
 	if sender then add("sender", sender) end
 	for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do for _, one in ipairs(list) do add("recipient", one) end end
-	for _, one in ipairs(mail.labels) do all[#all + 1] = property.tag(one) end
+	for _, one in ipairs(mail.labels) do all[#all + 1] = property.create_tag_property(one) end
 	local text = { name = property.names.text, read = function(told)
 		return mail.read(function(read) if read.discriminator == "done" then told(results.success(read.value.text or read.value.html or "")) else told(read) end end)
 	end }

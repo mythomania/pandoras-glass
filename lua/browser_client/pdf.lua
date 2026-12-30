@@ -19,7 +19,7 @@ local M = {}
 local WIDE, HIGH, SAYS_W, SAYS_H = 760, 900, 380, 110
 
 function M.new(browser, framed, types)
-	--: is(browser, browsers.Window); is(framed, Optional(NewFramed)); is(types, described.Types)
+	--: is(browser, browsers.Window); is(framed, Optional(NewFramed)); is(types, described.TypeDescriptions)
 	--: returns(way.Viewer)
 	local function open(around, told)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))

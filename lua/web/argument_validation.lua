@@ -6,42 +6,42 @@ local M = {}
 
 --: local Json = json.Json
 
-function M.wrong(what)
-	--: is(what, String)
-	error("not what was expected: " .. what, 0)
+function M.reject(expected_description)
+	--: is(expected_description, String)
+	error("not what was expected: " .. expected_description, 0)
 end
-local wrong = M.wrong
+local reject = M.reject
 
 -- That there are exactly n arguments; one that is nil comes as null.
-function M.count(arguments, n)
+function M.expect_count(arguments, expected_count)
 	--: is(arguments, List(Json))
-	--: is(n, Number)
-	if #arguments ~= n then error("not as many arguments as it takes", 0) end
+	--: is(expected_count, Number)
+	if #arguments ~= expected_count then error("not as many arguments as it takes", 0) end
 end
 
-function M.text(value)
+function M.expect_text(value)
 	--: is(value, Optional(Json))
 	--: returns(String)
-	if type(value) ~= "string" then return wrong("a text") end
+	if type(value) ~= "string" then return reject("a text") end
 	return value
 end
 
-function M.number(value)
+function M.expect_number(value)
 	--: is(value, Optional(Json))
 	--: returns(Number)
-	if type(value) ~= "number" then return wrong("a number") end
+	if type(value) ~= "number" then return reject("a number") end
 	return value
 end
 
-function M.boolean(value)
+function M.expect_boolean(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	if type(value) ~= "boolean" then return wrong("true or false") end
+	if type(value) ~= "boolean" then return reject("true or false") end
 	return value
 end
 
 -- Whether it's missing or null.
-function M.is_nil(value)
+function M.is_null_or_missing(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
 	return value == nil or type(value) == "table" and value.discriminator == "null"
@@ -54,26 +54,26 @@ function M.is_list(value)
 end
 
 -- Of a list. A null in it is still there, as it would be the end of a list in Lua.
-function M.items(value)
+function M.expect_items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
 	if type(value) == "table" and value.discriminator == "list" then return value.items end
-	return wrong("a list")
+	return reject("a list")
 end
 
-function M.fields(value)
+function M.expect_fields(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
 	if type(value) == "table" and value.discriminator == "object" then return value.fields end
-	return wrong("a record")
+	return reject("a record")
 end
 
 -- That there's no field that names doesn't have.
-function M.reject_unknown_fields(fields, names)
+function M.reject_unknown_fields(fields, allowed_names)
 	--: is(fields, Map(String, Json))
-	--: is(names, Map(String, Boolean))
+	--: is(allowed_names, Map(String, Boolean))
 	for name in pairs(fields) do
-		if not names[name] then error("a field too many", 0) end
+		if not allowed_names[name] then error("a field too many", 0) end
 	end
 end
 

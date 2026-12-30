@@ -4,7 +4,7 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: KeptSecret = {  }
---: Note = { name = String, content = call_observer.Content }
+--: Note = { name = String, content = call_observer.ObservedContent }
 --: NewSecret = { name = String, notes = List(Note) }
 --: Secret_find_notes = { does = "secrets.Secret.find_notes", on = secrets.Secret, result = Optional(results.Result(List(Note))) }
 --: Secret_read_secret = { does = "secrets.Secret.read_secret", on = secrets.Secret, result = Optional(results.Result(KeptSecret)) }
@@ -57,7 +57,7 @@ function kinds.Note(watcher)
 	local function create_observed_value(value)
 		--: is(value, secrets.Note)
 		--: returns(Note)
-		local own = { name = value.name, content = call_observer.content(keeps(watcher, "Note.content")).create_observed_value(value.content) } --: is(own, Note)
+		local own = { name = value.name, content = call_observer.create_content_wrapper(keeps(watcher, "Note.content")).create_observed_value(value.content) } --: is(own, Note)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -65,7 +65,7 @@ end
 function texts.Note(value)
 	--: is(value, Note)
 	--: returns(String)
-	return call_observer.fields("Note", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Note", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Secret(watcher)
@@ -87,7 +87,7 @@ function kinds.Secret(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			find_notes = call_observer.wrap_async_function(own_find_notes, call_observer.list(kinds.Note(watcher)), watcher.began, function(result)
+			find_notes = call_observer.wrap_async_function(own_find_notes, call_observer.create_list_wrapper(kinds.Note(watcher)), watcher.began, function(result)
 				local call = { does = "secrets.Secret.find_notes", on = on(), result = result } --: is(call, Secret_find_notes)
 				return call
 			end),
@@ -97,12 +97,12 @@ function kinds.Secret(watcher)
 			end),
 			replace_secret = function(given, told)
 			local given_noted = kinds.KeptSecret(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_replace_secret(kinds.KeptSecret(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_replace_secret(kinds.KeptSecret(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "secrets.Secret.replace_secret", on = on(), given = given_noted, result = result } --: is(call, Secret_replace_secret)
 				return call
 			end)(told)
 		end,
-			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "secrets.Secret.remove", on = on(), result = result } --: is(call, Secret_remove)
 				return call
 			end),
@@ -116,7 +116,7 @@ end
 function texts.Secret(value)
 	--: is(value, secrets.Secret)
 	--: returns(String)
-	return call_observer.fields("Secret", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Secret", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Secret(value, visitor)
 	--: is(value, secrets.Secret)
@@ -132,7 +132,7 @@ function kinds.NewSecret(watcher)
 	local function create_observed_value(value)
 		--: is(value, secrets.NewSecret)
 		--: returns(NewSecret)
-		local own = { name = value.name, notes = call_observer.list(kinds.Note(watcher)).create_observed_value(value.notes) } --: is(own, NewSecret)
+		local own = { name = value.name, notes = call_observer.create_list_wrapper(kinds.Note(watcher)).create_observed_value(value.notes) } --: is(own, NewSecret)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -140,7 +140,7 @@ end
 function texts.NewSecret(value)
 	--: is(value, NewSecret)
 	--: returns(String)
-	return call_observer.fields("NewSecret", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("notes", call_observer.list_text(texts.Note)(value.notes)))
+	return call_observer.format_record("NewSecret", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("notes", call_observer.create_list_formatter(texts.Note)(value.notes)))
 end
 
 function kinds.OpenSecrets(watcher)
@@ -160,7 +160,7 @@ function kinds.OpenSecrets(watcher)
 		local kept = {} --: is(kept, List(secrets.OpenSecrets))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Secret(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Secret(watcher)), watcher.began, function(result)
 				local call = { does = "secrets.OpenSecrets.list", on = on(), result = result } --: is(call, OpenSecrets_list)
 				return call
 			end),
@@ -171,7 +171,7 @@ function kinds.OpenSecrets(watcher)
 				return call
 			end)(told)
 		end,
-			lock = own_lock and call_observer.wrap_async_function(own_lock, call_observer.no_value, watcher.began, function(result)
+			lock = own_lock and call_observer.wrap_async_function(own_lock, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "secrets.OpenSecrets.lock", on = on(), result = result } --: is(call, OpenSecrets_lock)
 				return call
 			end) or nil,
@@ -216,7 +216,7 @@ end
 function texts.AreOpen(value)
 	--: is(value, secrets.AreOpen)
 	--: returns(String)
-	return call_observer.fields("AreOpen", call_observer.field("secrets", texts.OpenSecrets(value.secrets)))
+	return call_observer.format_record("AreOpen", call_observer.format_field("secrets", texts.OpenSecrets(value.secrets)))
 end
 function walks.AreOpen(value, visitor)
 	--: is(value, secrets.AreOpen)
@@ -259,7 +259,7 @@ end
 function texts.NeedsPassword(value)
 	--: is(value, secrets.NeedsPassword)
 	--: returns(String)
-	return call_observer.fields("NeedsPassword", call_observer.field("is_first", call_observer.boolean_text(value.is_first)))
+	return call_observer.format_record("NeedsPassword", call_observer.format_field("is_first", call_observer.text_from_boolean(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, secrets.NeedsPassword)
@@ -400,23 +400,23 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "secrets.Secret.find_notes" then
-		return texts.Secret(call.on) .. ": find_notes()" .. call_observer.result_text(call_observer.list_text(texts.Note))(call.result)
+		return texts.Secret(call.on) .. ": find_notes()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Note))(call.result)
 	elseif call.does == "secrets.Secret.read_secret" then
-		return texts.Secret(call.on) .. ": read_secret()" .. call_observer.result_text(texts.KeptSecret)(call.result)
+		return texts.Secret(call.on) .. ": read_secret()" .. call_observer.create_result_formatter(texts.KeptSecret)(call.result)
 	elseif call.does == "secrets.Secret.replace_secret" then
-		return texts.Secret(call.on) .. ": replace_secret(" .. texts.KeptSecret(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Secret(call.on) .. ": replace_secret(" .. texts.KeptSecret(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "secrets.Secret.remove" then
-		return texts.Secret(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Secret(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "secrets.OpenSecrets.list" then
-		return texts.OpenSecrets(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Secret))(call.result)
+		return texts.OpenSecrets(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Secret))(call.result)
 	elseif call.does == "secrets.OpenSecrets.add" then
-		return texts.OpenSecrets(call.on) .. ": add(" .. texts.NewSecret(call.given) .. ")" .. call_observer.result_text(texts.Secret)(call.result)
+		return texts.OpenSecrets(call.on) .. ": add(" .. texts.NewSecret(call.given) .. ")" .. call_observer.create_result_formatter(texts.Secret)(call.result)
 	elseif call.does == "secrets.OpenSecrets.lock" then
-		return texts.OpenSecrets(call.on) .. ": lock()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.OpenSecrets(call.on) .. ": lock()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "secrets.NeedsPassword.go_on" then
-		return texts.NeedsPassword(call.on) .. ": go_on(" .. texts.KeptSecret(call.given) .. ")" .. call_observer.result_text(texts.Opening)(call.result)
+		return texts.NeedsPassword(call.on) .. ": go_on(" .. texts.KeptSecret(call.given) .. ")" .. call_observer.create_result_formatter(texts.Opening)(call.result)
 	else
-		return texts.Secrets(call.on) .. ": open()" .. call_observer.result_text(texts.Opening)(call.result)
+		return texts.Secrets(call.on) .. ": open()" .. call_observer.create_result_formatter(texts.Opening)(call.result)
 	end
 end
 

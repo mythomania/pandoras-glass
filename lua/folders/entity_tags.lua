@@ -7,40 +7,40 @@
 -- Without a time of birth, a new item can have the inode number of a deleted one. Files then have to have the same content, too; two folders or links can't be told apart.
 local M = {}
 
---: Parts = { kind = String, item = String, content = String }
-local KINDS = { file = true, dir = true, link = true, other = true } --: is(KINDS, Set(String))
+--: EntityTagParts = { file_type = String, item_identity = String, content_state = String }
+local FILE_TYPES = { file = true, dir = true, link = true, other = true } --: is(FILE_TYPES, Set(String))
 
 -- item: the inode number and the time of birth, which can be missing.
-local function parts_of(text)
-	--: is(text, String)
-	--: returns(Optional(Parts))
-	local kind, item = text:match("^(%a+) %d+ (%d+ .*)$")
-	if not kind or not item or not KINDS[kind] then return nil end
-	local content = "" --: is(content, String)
-	if kind == "file" then
-		local own, rest = item:match("^(%d+ .*) (%d+ %-?%d+%.%d+)$")
-		if not own or not rest then return nil end
-		item, content = own, rest
+local function parts_from_entity_tag(entity_tag)
+	--: is(entity_tag, String)
+	--: returns(Optional(EntityTagParts))
+	local file_type, item_identity = entity_tag:match("^(%a+) %d+ (%d+ .*)$")
+	if not file_type or not item_identity or not FILE_TYPES[file_type] then return nil end
+	local content_state = "" --: is(content_state, String)
+	if file_type == "file" then
+		local file_identity, file_content_state = item_identity:match("^(%d+ .*) (%d+ %-?%d+%.%d+)$")
+		if not file_identity or not file_content_state then return nil end
+		item_identity, content_state = file_identity, file_content_state
 	end
-	local parts = { kind = kind, item = item, content = content } --: is(parts, Parts)
+	local parts = { file_type = file_type, item_identity = item_identity, content_state = content_state } --: is(parts, EntityTagParts)
 	return parts
 end
 
-function M.is_same_item(one, other)
-	--: is(one, String); is(other, String)
+function M.is_same_item(entity_tag, other_entity_tag)
+	--: is(entity_tag, String); is(other_entity_tag, String)
 	--: returns(Boolean)
-	if one == other then return true end
-	local a, b = parts_of(one), parts_of(other)
-	if not a or not b or a.kind ~= b.kind or a.item ~= b.item then return false end
-	return not a.item:match("^%d+ $") or a.content == b.content
+	if entity_tag == other_entity_tag then return true end
+	local parts, other_parts = parts_from_entity_tag(entity_tag), parts_from_entity_tag(other_entity_tag)
+	if not parts or not other_parts or parts.file_type ~= other_parts.file_type or parts.item_identity ~= other_parts.item_identity then return false end
+	return not parts.item_identity:match("^%d+ $") or parts.content_state == other_parts.content_state
 end
 
-function M.is_of_file(text)
-	--: is(text, String)
+function M.is_file_entity_tag(entity_tag)
+	--: is(entity_tag, String)
 	--: returns(Optional(Boolean))
-	local parts = parts_of(text)
+	local parts = parts_from_entity_tag(entity_tag)
 	if not parts then return nil end
-	return parts.kind == "file"
+	return parts.file_type == "file"
 end
 
 return M

@@ -28,7 +28,7 @@ local results = require("results")
 --: Playing = { program_name = Optional(String), about = Optional(String), levels = Optional(Levels), move_to = Optional(results.Idempotent(Function({ SoundDevice, results.ResultCallback(Nothing) }, { Running }))) }
 --: Recording = { program_name = Optional(String), about = Optional(String), from_name = Optional(String), is_of_output = Optional(Boolean), stop = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: SomethingChanged = {}
---: SoundDevices = { list_outputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_inputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_playing = results.ReadOnly(Function({ results.ResultCallback(List(Playing)) }, { Running })), list_recording = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Recording))) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running }))) }
+--: SoundDevices = { list_outputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_inputs = results.ReadOnly(Function({ results.ResultCallback(List(SoundDevice)) }, { Running })), list_playing = results.ReadOnly(Function({ results.ResultCallback(List(Playing)) }, { Running })), list_recording = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Recording))) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running }))) }
 
 local M = {}
 

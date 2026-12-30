@@ -27,7 +27,7 @@ function M.new(o)
 		for name, text in pairs(texts) do fields[name] = text end
 		local value = { discriminator = "object", fields = { out = out, texts = { discriminator = "object", fields = fields } } } --: is(value, Json)
 		local ok, why = pcall(function()
-			storage.setItem(key(at), json.write_any(value))
+			storage.setItem(key(at), json.serialize_surrogateescape(value))
 		end)
 		if not ok then o.log("Can't keep what isn't saved. " .. why) end
 		return ok == true
@@ -37,7 +37,7 @@ function M.new(o)
 		storage.setItem(key(to), text)
 		storage.removeItem(key(at))
 	end, find = function(at)
-		local value = json.read(storage.getItem(key(at)) or "null")
+		local value = json.parse(storage.getItem(key(at)) or "null")
 		if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 		local out, given, texts = value.fields.out, value.fields.texts, {} --: is(texts, Map(String, String))
 		if out == nil or type(given) ~= "table" or given.discriminator ~= "object" then return nil end

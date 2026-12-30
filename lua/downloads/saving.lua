@@ -12,9 +12,9 @@ return function(tools, visitor, address, place, told)
 	--: is(visitor, visiting.Visitor)
 	--: is(address, addresses.Address)
 	--: is(place, folders.EntryDestination)
-	--: is(told, results.ResultCallback(folders.PlacedFile))
+	--: is(told, results.ResultCallback(folders.FileEntry))
 	local waiting, count, total, status, ended, writing, is_over, is_writing, hearing = {}, 0, nil, "", false, nil, false, false, {}
-	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.NewFileWriting)); is(hearing, List(Function({ results.Progress }, {})))
+	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.NewFileWriter)); is(hearing, List(Function({ results.Progress }, {})))
 	local running = nil
 	--: is(running, Optional(results.Operation))
 	local function fail(result)
@@ -31,7 +31,7 @@ return function(tools, visitor, address, place, told)
 		if is_over or is_writing or #waiting == 0 and not ended then return end
 		local own = writing
 		if not own then
-			local in_pieces = place.folder.add_file_in_pieces
+			local in_pieces = place.folder.add_file_in_chunks
 			if in_pieces then
 				is_writing = true
 				in_pieces({ name = place.name, size_bytes = total }, function(begun)
@@ -81,6 +81,6 @@ return function(tools, visitor, address, place, told)
 		ended = true
 		go_on()
 	end })
-	local own = { cancel = function() fail({ discriminator = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Operation)
+	local own = { cancel = function() fail({ discriminator = "stopped" }) end, subscribe_to_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Operation)
 	return own
 end

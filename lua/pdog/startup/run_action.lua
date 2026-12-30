@@ -75,7 +75,7 @@ return function(o)
 		-- An argument that isn't a JSON object is a path, so that the command can stand for an editor. Paths are seen from here, not from where the program was started.
 		local fields = {} --: is(fields, Map(String, Json))
 		if given:find("^%s*{") then
-			local read = json.read_any(given)
+			local read = json.parse_surrogateescape(given)
 			if type(read) ~= "table" or read.discriminator ~= "object" then return refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") end
 			for name, value in pairs(read.fields) do fields[name] = value end
 		elseif given ~= "" then fields.thing = given end
@@ -101,7 +101,7 @@ return function(o)
 			end
 		end
 		local carried
-		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.write_any({ discriminator = "object", fields = fields }) or "", token, ticket) end
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
 		local socket = require("linux.sockets")(c, memory, log)
 		local await, answer, is_started, left = require("linux.request_socket").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
 		local function quoted(text)

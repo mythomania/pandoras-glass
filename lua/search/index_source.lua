@@ -14,141 +14,141 @@
 --   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for something that can only list everything: list(told): parts. find_one: nil if finding one takes as long as listing all
 --   sources.one_by_one(find_one, at_once) -> a find_several. find_one(key, told): a Changed(T), or nil. at_once: how many are asked for at the same time; nil: 8
 --   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower): as in calendars and notebooks. key_of(happening)
-local changes = require("search.change_detection")
-local finding = require("search.searchable")
-local keys_of = require("search.item_keys")
+local change_detection = require("search.change_detection")
+local searchable = require("search.searchable")
+local item_keys = require("search.item_keys")
 local property = require("search.property")
 local results = require("results")
-local telling = require("search.index_protocol")
+local index_protocol = require("search.index_protocol")
 
 local M = {}
 
---: local Running = results.Operation
---: function FetchedItems(T) return { items_by_key = Map(String, changes.ChangedItem(T)), losses = Map(String, String) } end
+--: local Operation = results.Operation
+--: function FetchedItems(T) return { items_by_key = Map(String, change_detection.ChangedItem(T)), losses = Map(String, String) } end
 --: ChangeCallback = Function({ Optional(List(String)), Boolean }, {})
---: SubscribeToChanges = Function({ ChangeCallback, Function({ results.ErrorResult }, {}) }, { Running })
---: function FindSeveral(T) return Function({ List(String), results.ResultCallback(FetchedItems(T)) }, { Running }) end
+--: SubscribeToChanges = Function({ ChangeCallback, Function({ results.ErrorResult }, {}) }, { Operation })
+--: function FindByKeys(T) return Function({ List(String), results.ResultCallback(FetchedItems(T)) }, { Operation }) end
 --: function RequestProperties(T) return Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
---: function Source(T) return { list_changes = Function({ changes.PreviousState, results.ResultCallback(changes.ChangeSet(T)) }, { Running }), find_by_keys = FindSeveral(T), ask_for = RequestProperties(T), list_properties_found_while_reading = Optional(Function({ T }, { List(property.Property) })), list_waiting = Optional(Function({}, { List(String) })), follow = Optional(SubscribeToChanges), is_notified_immediately = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
---: function Listed(T) return { event_loop = results.EventLoop, list = Function({ results.ResultCallback(results.ListPage(T)) }, { Running }), get_key = Function({ T }, { String }), find_one = Optional(Function({ String, results.ResultCallback(Optional(T)) }, { Running })),
---:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(SubscribeToChanges), is_notified_immediately = Optional(Function({}, { Boolean })), again_ms = Number } end
+--: function IndexSource(T) return { list_changes = Function({ change_detection.PreviousState, results.ResultCallback(change_detection.ChangeSet(T)) }, { Operation }), find_by_keys = FindByKeys(T), request_item_properties = RequestProperties(T), list_properties_found_while_reading = Optional(Function({ T }, { List(property.Property) })), list_unreported_changed_keys = Optional(Function({}, { List(String) })), subscribe_to_item_changes = Optional(SubscribeToChanges), is_notified_immediately = Function({}, { Boolean }), check_interval_ms = Number, has_hierarchical_keys = Boolean, version = String } end
+--: function ListSourceOptions(T) return { event_loop = results.EventLoop, list_all_items = Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }), get_key = Function({ T }, { String }), find_one = Optional(Function({ String, results.ResultCallback(Optional(T)) }, { Operation })),
+--:     properties_from_item = Function({ T }, { List(property.Property) }), subscribe_to_item_changes = Optional(SubscribeToChanges), is_notified_immediately = Optional(Function({}, { Boolean })), check_interval_ms = Number } end
 
 -- For sources without notifications: often enough to find new things the same day, and rarely enough that the load isn't noticeable.
-M.AGAIN_MS = 15 * 60 * 1000
+M.DEFAULT_CHECK_INTERVAL_MS = 15 * 60 * 1000
 -- The number of simultaneous requests.
-local AT_ONCE = 8
+local MAX_SIMULTANEOUS_REQUESTS = 8
 
-function M.one_by_one(find_one, at_once)
-	--: is(find_one, Function({ String, results.ResultCallback(Optional(changes.ChangedItem(T))) }, { Running })); is(at_once, Optional(Number))
-	--: returns(FindSeveral(T))
-	return function(keys, told)
-		--: is(keys, List(String)); is(told, results.ResultCallback(FetchedItems(T)))
-		local found, asked, at, count, is_over, is_asking = { items_by_key = {}, losses = {} }, {}, 0, 0, false, false
-		--: is(found, FetchedItems(T)); is(asked, Map(String, Running)); is(is_over, Boolean); is(is_asking, Boolean)
-		local go_on
+function M.create_find_by_keys(find_one, max_simultaneous_requests)
+	--: is(find_one, Function({ String, results.ResultCallback(Optional(change_detection.ChangedItem(T))) }, { Operation })); is(max_simultaneous_requests, Optional(Number))
+	--: returns(FindByKeys(T))
+	return function(keys, callback)
+		--: is(keys, List(String)); is(callback, results.ResultCallback(FetchedItems(T)))
+		local fetched_items, operations_by_key, index, running_count, is_finished, is_requesting = { items_by_key = {}, losses = {} }, {}, 0, 0, false, false
+		--: is(fetched_items, FetchedItems(T)); is(operations_by_key, Map(String, Operation)); is(is_finished, Boolean); is(is_requesting, Boolean)
+		local request_next
 		local function stop()
-			for _, one in pairs(asked) do one.cancel() end
+			for _, operation in pairs(operations_by_key) do operation.cancel() end
 		end
-		go_on = function()
-			if is_asking then return end
-			is_asking = true
-			while not is_over and count < (at_once or AT_ONCE) and at < #keys do
-				at, count = at + 1, count + 1
-				local key, is_told = keys[at] or "", false
-				--: is(is_told, Boolean)
-				local running = find_one(key, function(one)
-					count, asked[key], is_told = count - 1, nil, true
-					if is_over then return end
-					if one.discriminator == "failed" then found.losses[key] = one.error_message
-					elseif one.discriminator ~= "done" then
-						is_over = true
+		request_next = function()
+			if is_requesting then return end
+			is_requesting = true
+			while not is_finished and running_count < (max_simultaneous_requests or MAX_SIMULTANEOUS_REQUESTS) and index < #keys do
+				index, running_count = index + 1, running_count + 1
+				local key, has_result = keys[index] or "", false
+				--: is(has_result, Boolean)
+				local operation = find_one(key, function(result)
+					running_count, operations_by_key[key], has_result = running_count - 1, nil, true
+					if is_finished then return end
+					if result.discriminator == "failed" then fetched_items.losses[key] = result.error_message
+					elseif result.discriminator ~= "done" then
+						is_finished = true
 						stop()
-						return told(one)
-					else found.items_by_key[key] = one.value end
-					go_on()
+						return callback(result)
+					else fetched_items.items_by_key[key] = result.value end
+					request_next()
 				end)
-				if not is_told then asked[key] = running end
+				if not has_result then operations_by_key[key] = operation end
 			end
-			is_asking = false
-			if not is_over and count == 0 and at >= #keys then
-				is_over = true
-				told(results.success(found))
+			is_requesting = false
+			if not is_finished and running_count == 0 and index >= #keys then
+				is_finished = true
+				callback(results.success(fetched_items))
 			end
 		end
-		go_on()
+		request_next()
 		return { cancel = function()
-			at = #keys
+			index = #keys
 			stop()
 		end }
 	end
 end
 
-function M.following(follow_changes, key_of)
-	--: is(follow_changes, Function({ results.Follower(T) }, { Running })); is(key_of, Function({ T }, { String }))
+function M.create_change_subscription(follow_changes, get_key)
+	--: is(follow_changes, Function({ results.EventListener(T) }, { Operation })); is(get_key, Function({ T }, { String }))
 	--: returns(SubscribeToChanges, Function({}, { Boolean }))
-	local is_hearing = false
-	return function(tell)
+	local is_subscribed = false
+	return function(callback)
 		local is_first = true
-		return follow_changes({ started = function(gap)
-			is_hearing = true
-			if not is_first or gap.can_have_missed_events then tell(nil, true) end
+		return follow_changes({ on_started = function(subscription_start)
+			is_subscribed = true
+			if not is_first or subscription_start.can_have_missed_events then callback(nil, true) end
 			is_first = false
-		end, on_event = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() is_hearing = false end })
-	end, function() return is_hearing end
+		end, on_event = function(event) callback({ get_key(event) }, false) end, on_interrupted = function() is_subscribed = false end })
+	end, function() return is_subscribed end
 end
 
 function M.create_source_from_list(options)
-	--: is(options, Listed(T))
-	--: returns(Source(T))
-	local tools, key_of, properties_of, find_one = options.event_loop, options.get_key, options.properties_of, options.find_one
-	local function whole(thing)
-		--: is(thing, T)
-		--: returns(changes.ChangedItem(T))
-		local out = {}
-		--: is(out, List(String))
-		telling.put_properties(out, properties_of(thing))
-		return { key = key_of(thing), stamp = keys_of.of_content(out), item = thing }
+	--: is(options, ListSourceOptions(T))
+	--: returns(IndexSource(T))
+	local event_loop, get_key, get_properties, find_one = options.event_loop, options.get_key, options.properties_from_item, options.find_one
+	local function create_changed_item(item)
+		--: is(item, T)
+		--: returns(change_detection.ChangedItem(T))
+		local property_texts = {}
+		--: is(property_texts, List(String))
+		index_protocol.append_properties(property_texts, get_properties(item))
+		return { key = get_key(item), stamp = item_keys.key_from_content(property_texts), item = item }
 	end
-	local function by_listing(keys, told)
-		--: is(keys, List(String)); is(told, results.ResultCallback(FetchedItems(T)))
-		return results.list_all(options.list, function(all)
-			if all.discriminator ~= "done" then return told(all) end
-			local wanted, found = {}, { items_by_key = {}, losses = {} }
-			--: is(wanted, Set(String)); is(found, FetchedItems(T))
-			for _, key in ipairs(keys) do wanted[key] = true end
-			for _, one in ipairs(all.value) do if wanted[key_of(one)] then found.items_by_key[key_of(one)] = whole(one) end end
-			told(results.success(found))
+	local function find_by_listing(keys, callback)
+		--: is(keys, List(String)); is(callback, results.ResultCallback(FetchedItems(T)))
+		return results.list_all(options.list_all_items, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local requested_keys, fetched_items = {}, { items_by_key = {}, losses = {} }
+			--: is(requested_keys, Set(String)); is(fetched_items, FetchedItems(T))
+			for _, key in ipairs(keys) do requested_keys[key] = true end
+			for _, item in ipairs(result.value) do if requested_keys[get_key(item)] then fetched_items.items_by_key[get_key(item)] = create_changed_item(item) end end
+			callback(results.success(fetched_items))
 		end)
 	end
-	--: is(by_listing, FindSeveral(T))
-	local several = nil
-	--: is(several, Optional(FindSeveral(T)))
+	--: is(find_by_listing, FindByKeys(T))
+	local find_by_keys = nil
+	--: is(find_by_keys, Optional(FindByKeys(T)))
 	if find_one then
-		local ask = find_one
-		several = M.one_by_one(function(key, told) return ask(key, function(one)
-			if one.discriminator ~= "done" then return told(one) end
-			local thing = one.value
-			if thing == nil then return told(results.success(nil)) end
-			told(results.success(whole(thing)))
+		local request_item = find_one
+		find_by_keys = M.create_find_by_keys(function(key, callback) return request_item(key, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local item = result.value
+			if item == nil then return callback(results.success(nil)) end
+			callback(results.success(create_changed_item(item)))
 		end) end)
 	end
-	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
-	--: is(ask_for, RequestProperties(T))
-	return { list_changes = function(known, told)
+	local function request_properties(_, item, _, continuation) return continuation(get_properties(item), nil) end
+	--: is(request_properties, RequestProperties(T))
+	return { list_changes = function(previous_state, callback)
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(results.list_all_with_losses(options.list, function(all)
-			if all.discriminator ~= "done" then return told(all) end
-			local things = {}
-			--: is(things, List(changes.ChangedItem(T)))
-			for i, one in ipairs(all.value.value) do things[i] = whole(one) end
-			steps.set_current_operation(changes.of_all(things, known, function(new)
-				if new.discriminator ~= "done" then return told(new) end
-				new.value.losses = all.value.losses
-				told(new)
+		steps.set_current_operation(results.list_all_with_data_losses(options.list_all_items, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local changed_items = {}
+			--: is(changed_items, List(change_detection.ChangedItem(T)))
+			for i, item in ipairs(result.value.value) do changed_items[i] = create_changed_item(item) end
+			steps.set_current_operation(change_detection.change_set_from_all_items(changed_items, previous_state, function(changes_result)
+				if changes_result.discriminator ~= "done" then return callback(changes_result) end
+				changes_result.value.losses = result.value.data_losses
+				callback(changes_result)
 			end))
 		end))
 		return steps.operation
-	end, find_by_keys = several or by_listing, ask_for = ask_for, follow = options.follow, is_notified_immediately = options.is_notified_immediately or function() return false end, again_ms = options.again_ms, is_tree = false, version = "1" }
+	end, find_by_keys = find_by_keys or find_by_listing, request_item_properties = request_properties, subscribe_to_item_changes = options.subscribe_to_item_changes, is_notified_immediately = options.is_notified_immediately or function() return false end, check_interval_ms = options.check_interval_ms, has_hierarchical_keys = false, version = "1" }
 end
 
 return M

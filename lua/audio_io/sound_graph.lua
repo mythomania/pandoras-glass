@@ -71,11 +71,11 @@ local results = require("results")
 --:   keys = List(String),
 --: }
 --: Levels = {
---:   follow = results.ReadOnly(Function({ results.Follower(Heard) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.EventListener(Heard) }, { Running })),
 --: }
 --: SoundGraph = {
 --:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { Running })),
---:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running })),
 --:   connect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
 --:   disconnect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
 --:   levels = Optional(results.ImmutableResult(Function({ Keys, results.ResultCallback(Levels) }, { Running }))),

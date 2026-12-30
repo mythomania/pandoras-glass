@@ -67,7 +67,7 @@ local function folder_at(steps, outer, path, is_made, fail, next_)
 end
 
 local function file_at(steps, outer, path, fail, next_)
-	--: is(steps, results.OperationSequence); is(outer, folders.Folder); is(path, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(folders.PlacedFile) }, {}))
+	--: is(steps, results.OperationSequence); is(outer, folders.Folder); is(path, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(folders.FileEntry) }, {}))
 	--: returns()
 	folder_at(steps, outer, paths.folder(path), false, fail, function(folder)
 		if not folder then return next_(nil) end
@@ -127,15 +127,15 @@ function M.create_notebook_backend(options)
 
 	-- All folders in it, and all files.
 	local function look(steps, fail, next_)
-		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, folders.Subfolder), Map(String, folders.PlacedFile) }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, folders.Subfolder), Map(String, folders.FileEntry) }, {}))
 		--: returns()
 		local all, files, left = {}, {}, { "" }
-		--: is(all, Map(String, folders.Subfolder)); is(files, Map(String, folders.PlacedFile)); is(left, List(String))
+		--: is(all, Map(String, folders.Subfolder)); is(files, Map(String, folders.FileEntry)); is(left, List(String))
 		local function go_on()
 			--: returns()
 			local path = table.remove(left)
 			if not path then return next_(all, files) end
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local folder = all[path]
 			steps.set_current_operation(results.list_all(folder and folder.list or outer.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
@@ -188,7 +188,7 @@ function M.create_notebook_backend(options)
 	end
 
 	local function move(steps, placed, folder, name, fail, next_)
-		--: is(steps, results.OperationSequence); is(placed, folders.PlacedFile); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ folders.PlacedFile }, {}))
+		--: is(steps, results.OperationSequence); is(placed, folders.FileEntry); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ folders.FileEntry }, {}))
 		--: returns()
 		local move_to = placed.move_to
 		if not move_to then return fail(results.failed("files can't be moved there")) end
@@ -221,11 +221,11 @@ function M.create_notebook_backend(options)
 					return steps.set_current_operation(remove(function(removed) if removed.discriminator == "done" then told(results.success(keepings.create_write_result(""))) else told(removed) end end))
 				end
 				local function replace(at, path, fail)
-					--: is(at, folders.PlacedFile); is(path, String); is(fail, Function({ results.ErrorResult }, {}))
+					--: is(at, folders.FileEntry); is(path, String); is(fail, Function({ results.ErrorResult }, {}))
 					--: returns()
 					if after == before then return told(results.success(keepings.create_write_result(path))) end
 					local own = at.file.replace
-					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file has several hard links, and only this one would be changed" or "this file can't be changed")) end
+					if not own then return fail(results.failed((at.known_hard_link_count or 1) > 1 and "this file has several hard links, and only this one would be changed" or "this file can't be changed")) end
 					steps.set_current_operation(own(after, function(done) if done.discriminator == "done" then told(results.success(keepings.create_write_result(path))) else fail(done) end end))
 				end
 				if not new_key or new_key == key then return replace(placed, key, told) end
@@ -246,7 +246,7 @@ function M.create_notebook_backend(options)
 	end
 
 	local function listed_as(path, placed, now)
-		--: is(path, String); is(placed, folders.PlacedFile); is(now, Number)
+		--: is(path, String); is(placed, folders.FileEntry); is(now, Number)
 		--: returns(keepings.Listed)
 		local at, size, version = placed.file.changed_at_unix_seconds, placed.file.size_bytes, ""
 		if at and size and now - at > TOO_NEW_SECONDS then version = ("%.9f %.0f"):format(at, size) end
@@ -272,7 +272,7 @@ function M.create_notebook_backend(options)
 		return steps.operation
 	end, write = write, write_all = nil, add_file = outer.add_file and function(file, told)
 		local steps = results.create_operation_sequence()
-		local problem = folders.problem_of_name(file.name)
+		local problem = folders.find_name_error(file.name)
 		if problem then return results.deliver_later(options.tools, told, results.failed(problem)) end
 		free_place(steps, paths.join(options.files_in, file.name), told, function(folder, name)
 			add(steps, folder, name, file.content, told, function() told(results.success(paths.join(options.files_in, name))) end)
@@ -309,11 +309,11 @@ function M.create_notebook_backend(options)
 					end
 				end
 				local function begin(path, folder, follow)
-					--: is(path, String); is(folder, Optional(folders.Subfolder)); is(follow, Optional(Function({ results.Follower(String) }, { Running })))
+					--: is(path, String); is(folder, Optional(folders.Subfolder)); is(follow, Optional(Function({ results.EventListener(String) }, { Running })))
 					--: returns()
 					if follow and not followed[path] then
 						local is_first = true
-						local follower = { started = function()
+						local follower = { on_started = function()
 							if not is_first then tell(nil) end
 							is_first = false
 						end, on_event = function(name)
@@ -330,11 +330,11 @@ function M.create_notebook_backend(options)
 							end
 							if not inner or followed[own] then return hear(nil, false) end
 							steps.set_current_operation(inner.find_one(name, function(found) if found.discriminator == "done" then hear(found.value, true) else hear(nil, false) end end))
-						end, interrupted = function(why)
+						end, on_interrupted = function(why)
 							-- Another that can't be followed any more is one that is gone.
 							if path == "" then told(results.failed(why)) else follow_all() end
 						end }
-						--: is(follower, results.Follower(String))
+						--: is(follower, results.EventListener(String))
 						local own = { folder = folder, running = follow(follower) } --: is(own, Followed)
 						followed[path] = own
 					end

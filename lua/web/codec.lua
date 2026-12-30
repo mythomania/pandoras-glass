@@ -22,53 +22,53 @@
 --   M.holds() -> what was written since M.begin()
 local json = require("web.json")
 local results = require("results")
-local values = require("web.argument_validation")
+local json_validation = require("web.argument_validation")
 
 local M = {}
 
 --: local Json = json.Json
---: Does = OneOf("reads", "can repeat", "changes")
+--: SideEffects = OneOf("reads", "can repeat", "changes")
 --: Sensitivity = OneOf("nothing private", "content", "a password")
---: Written = { discriminator = "done", value = String, sensitivity = Sensitivity }
---: Bytes = { discriminator = "bytes", bytes = String, sensitivity = Sensitivity }
---: Told = OneOf(Written, Bytes, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
---: HeardOne = { discriminator = "heard", value = String, sensitivity = Sensitivity }
---: Started = { discriminator = "started", can_have_missed_events = Boolean }
---: Interrupted = { discriminator = "interrupted", error_message = String }
---: EncodedSubscriptionEvent = OneOf(HeardOne, Started, Interrupted)
---: RemoteMethod = { side_effects = Does, item_method_name = Optional(String), destroys = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Operation }), follow = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
---: Entry = { address = String, type_name = String, text = String, sensitivity = Sensitivity, calls = Map(String, RemoteMethod) }
---: CallRequest = { address = String, name = String, side_effects = Does, argument_json = Optional(String), version = String }
+--: EncodedSuccess = { discriminator = "done", value = String, sensitivity = Sensitivity }
+--: BytesSuccess = { discriminator = "bytes", bytes = String, sensitivity = Sensitivity }
+--: EncodedResult = OneOf(EncodedSuccess, BytesSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
+--: EncodedEvent = { discriminator = "heard", value = String, sensitivity = Sensitivity }
+--: SubscriptionStarted = { discriminator = "started", can_have_missed_events = Boolean }
+--: SubscriptionInterrupted = { discriminator = "interrupted", error_message = String }
+--: EncodedSubscriptionEvent = OneOf(EncodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+--: RemoteMethod = { side_effects = SideEffects, item_method_name = Optional(String), can_destroy_data = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ EncodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
+--: RegisteredObject = { address = String, type_name = String, object_json = String, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
+--: CallRequest = { address = String, name = String, side_effects = SideEffects, argument_json = Optional(String), types_hash = String }
 -- type: of a thing that was asked for by its address.
---: HeardDone = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
---: DecodedResult = OneOf(HeardDone, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
---: HeardValue = { discriminator = "heard", value = Json }
---: DecodedSubscriptionEvent = OneOf(HeardValue, Started, Interrupted)
---: Endpoint = { register_object = Function({ String, String, String, Map(String, RemoteMethod) }, { Entry }), find_object = Function({ String }, { Optional(Entry) }), create_item_path = Function({ String, Optional(String), Number }, { String }), ask = Function({ CallRequest, Function({ DecodedResult }, {}) }, { results.Operation }), follow = Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })) }
---: function JsonCodec(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key = Function({ T }, { Optional(String) }), version = String, bytes = Optional(Function({ T }, { String })) } end
+--: DecodedSuccess = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
+--: DecodedResult = OneOf(DecodedSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
+--: DecodedEvent = { discriminator = "heard", value = Json }
+--: DecodedSubscriptionEvent = OneOf(DecodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+--: Endpoint = { register_object = Function({ String, String, String, Map(String, RemoteMethod) }, { RegisteredObject }), find_object = Function({ String }, { Optional(RegisteredObject) }), create_item_path = Function({ String, Optional(String), Number }, { String }), send_request = Function({ CallRequest, Function({ DecodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })) }
+--: function JsonCodec(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key_from_value = Function({ T }, { Optional(String) }), types_hash = String, bytes_from_value = Optional(Function({ T }, { String })) } end
 
-local function only_data() error("this holds a thing that isn't data", 0) end
+local function reject_object() error("this holds a thing that isn't data", 0) end
 -- For what is only data, such as to keep it.
-M.DATA = { register_object = only_data, find_object = function() return nil end, create_item_path = function(way, name) return way .. "/" .. (name or "") end, ask = only_data, follow = nil } --: is(M.DATA, Endpoint)
+M.DATA_ONLY_ENDPOINT = { register_object = reject_object, find_object = function() return nil end, create_item_path = function(path, key) return path .. "/" .. (key or "") end, send_request = reject_object, subscribe_to_events = nil } --: is(M.DATA_ONLY_ENDPOINT, Endpoint)
 
 -- Writing one answer never waits for anything, so this belongs to one at a time.
-local written = "nothing private" --: is(written, Sensitivity)
-function M.reset_sensitivity() written = "nothing private" end
+local current_sensitivity = "nothing private" --: is(current_sensitivity, Sensitivity)
+function M.reset_sensitivity() current_sensitivity = "nothing private" end
 function M.get_sensitivity()
 	--: returns(Sensitivity)
-	return written
+	return current_sensitivity
 end
-local function write_content(text)
+local function serialize_content(text)
 	--: is(text, String)
 	--: returns(String)
-	if written ~= "a password" then written = "content" end
-	return json.any_text(text)
+	if current_sensitivity ~= "a password" then current_sensitivity = "content" end
+	return json.serialize_surrogateescape_text(text)
 end
-local function write_password(text)
+local function serialize_password(text)
 	--: is(text, String)
 	--: returns(String)
-	written = "a password"
-	return json.any_text(text)
+	current_sensitivity = "a password"
+	return json.serialize_surrogateescape_text(text)
 end
 
 local function no_key()
@@ -76,228 +76,228 @@ local function no_key()
 	return nil
 end
 
-M.text = { write = function(value) return json.any_text(value) end, read = values.text, key = no_key, version = "" } --: is(M.text, JsonCodec(String))
-M.number = { write = function(value) return json.number(value) end, read = values.number, key = no_key, version = "" } --: is(M.number, JsonCodec(Number))
-M.boolean = { write = function(value) return value and "true" or "false" end, read = values.boolean, key = no_key, version = "" } --: is(M.boolean, JsonCodec(Boolean))
-M.password = { write = write_password, read = values.text, key = no_key, version = "" } --: is(M.password, JsonCodec(String))
-M.content = { write = write_content, read = values.text, key = no_key, version = "", bytes = function(value)
-	write_content("")
+M.text = { write = function(value) return json.serialize_surrogateescape_text(value) end, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.text, JsonCodec(String))
+M.number = { write = function(value) return json.serialize_number(value) end, read = json_validation.expect_number, key_from_value = no_key, types_hash = "" } --: is(M.number, JsonCodec(Number))
+M.boolean = { write = function(value) return value and "true" or "false" end, read = json_validation.expect_boolean, key_from_value = no_key, types_hash = "" } --: is(M.boolean, JsonCodec(Boolean))
+M.password = { write = serialize_password, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.password, JsonCodec(String))
+M.content = { write = serialize_content, read = json_validation.expect_text, key_from_value = no_key, types_hash = "", bytes_from_value = function(value)
+	serialize_content("")
 	return value
 end } --: is(M.content, JsonCodec(String))
 M.no_value = { write = function() return "{}" end, read = function(value)
-	values.fields(value)
+	json_validation.expect_fields(value)
 	return {}
-end, key = no_key, version = "" } --: is(M.no_value, JsonCodec(results.NoValue))
-M.login = { write = function(value) return '{"user_name":' .. json.any_text(value.user_name) .. ',"password":' .. write_password(value.password) .. "}" end, read = function(value)
-	local f = values.fields(value)
-	return { user_name = values.text(f.user_name), password = values.text(f.password) }
-end, key = no_key, version = "" } --: is(M.login, JsonCodec(results.Login))
+end, key_from_value = no_key, types_hash = "" } --: is(M.no_value, JsonCodec(results.NoValue))
+M.login = { write = function(value) return '{"user_name":' .. json.serialize_surrogateescape_text(value.user_name) .. ',"password":' .. serialize_password(value.password) .. "}" end, read = function(value)
+	local f = json_validation.expect_fields(value)
+	return { user_name = json_validation.expect_text(f.user_name), password = json_validation.expect_text(f.password) }
+end, key_from_value = no_key, types_hash = "" } --: is(M.login, JsonCodec(results.Credentials))
 
 -- A field of a record: nothing if it's nil.
-function M.field(name, text)
+function M.serialize_field(name, value_json)
 	--: is(name, String)
-	--: is(text, String)
+	--: is(value_json, String)
 	--: returns(String)
-	if text == "null" then return "" end
-	return '"' .. name .. '":' .. text
+	if value_json == "null" then return "" end
+	return '"' .. name .. '":' .. value_json
 end
-function M.join(fields)
+function M.join_fields(fields)
 	--: is(fields, List(String))
 	--: returns(String)
-	local all = {} --: is(all, List(String))
-	for _, one in ipairs(fields) do if one ~= "" then all[#all + 1] = one end end
-	return table.concat(all, ",")
+	local present_fields = {} --: is(present_fields, List(String))
+	for _, field in ipairs(fields) do if field ~= "" then present_fields[#present_fields + 1] = field end end
+	return table.concat(present_fields, ",")
 end
 
-function M.optional(kind)
-	--: is(kind, JsonCodec(T))
+function M.optional(value_codec)
+	--: is(value_codec, JsonCodec(T))
 	--: returns(JsonCodec(Optional(T)))
-	return { write = function(value, way)
+	return { write = function(value, path)
 		if value == nil then return "null" end
-		return kind.write(value, way)
+		return value_codec.write(value, path)
 	end, read = function(value)
-		if values.is_nil(value) then return nil end
-		return kind.read(value)
-	end, key = no_key, version = kind.version }
+		if json_validation.is_null_or_missing(value) then return nil end
+		return value_codec.read(value)
+	end, key_from_value = no_key, types_hash = value_codec.types_hash }
 end
 
-M.loss = { write = function(value)
-	local content, since = value.content, value.since_unix_seconds
-	return '{"what":' .. json.any_text(value.lost_item_description) .. ',"why":' .. json.any_text(value.reason) .. (content and ',"content":' .. write_content(content) or "") .. (since and ',"since_unix_seconds":' .. json.number(since) or "") .. "}"
+M.data_loss = { write = function(value)
+	local content, since_unix_seconds = value.content, value.since_unix_seconds
+	return '{"what":' .. json.serialize_surrogateescape_text(value.lost_item_description) .. ',"why":' .. json.serialize_surrogateescape_text(value.reason) .. (content and ',"content":' .. serialize_content(content) or "") .. (since_unix_seconds and ',"since_unix_seconds":' .. json.serialize_number(since_unix_seconds) or "") .. "}"
 end, read = function(value)
-	local f = values.fields(value)
+	local f = json_validation.expect_fields(value)
 	local content = nil --: is(content, Optional(String))
-	if not values.is_nil(f.content) then content = values.text(f.content) end
-	local since = nil --: is(since, Optional(Number))
-	if not values.is_nil(f.since_unix_seconds) then since = values.number(f.since_unix_seconds) end
-	return { lost_item_description = values.text(f.what), content = content, reason = values.text(f.why), since_unix_seconds = since }
-end, key = no_key, version = "" } --: is(M.loss, JsonCodec(results.DataLoss))
+	if not json_validation.is_null_or_missing(f.content) then content = json_validation.expect_text(f.content) end
+	local since_unix_seconds = nil --: is(since_unix_seconds, Optional(Number))
+	if not json_validation.is_null_or_missing(f.since_unix_seconds) then since_unix_seconds = json_validation.expect_number(f.since_unix_seconds) end
+	return { lost_item_description = json_validation.expect_text(f.what), content = content, reason = json_validation.expect_text(f.why), since_unix_seconds = since_unix_seconds }
+end, key_from_value = no_key, types_hash = "" } --: is(M.data_loss, JsonCodec(results.DataLoss))
 
-function M.list(kind, side)
-	--: is(kind, JsonCodec(T))
-	--: is(side, Endpoint)
+function M.list(item_codec, endpoint)
+	--: is(item_codec, JsonCodec(T))
+	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(List(T)))
-	return { write = function(value, way)
-		local all = {} --: is(all, List(String))
-		for i, one in ipairs(value) do all[i] = kind.write(one, side.create_item_path(way, kind.key(one), i)) end
-		return "[" .. table.concat(all, ",") .. "]"
+	return { write = function(value, path)
+		local parts = {} --: is(parts, List(String))
+		for index, item in ipairs(value) do parts[index] = item_codec.write(item, endpoint.create_item_path(path, item_codec.key_from_value(item), index)) end
+		return "[" .. table.concat(parts, ",") .. "]"
 	end, read = function(value)
-		local all = {} --: is(all, List(T))
-		for _, one in ipairs(values.items(value)) do
-			local item = kind.read(one)
-			if item ~= nil then all[#all + 1] = item end
+		local items = {} --: is(items, List(T))
+		for _, json_value in ipairs(json_validation.expect_items(value)) do
+			local item = item_codec.read(json_value)
+			if item ~= nil then items[#items + 1] = item end
 		end
-		return all
-	end, key = no_key, version = kind.version }
+		return items
+	end, key_from_value = no_key, types_hash = item_codec.types_hash }
 end
 
-function M.with_losses(kind, side)
-	--: is(kind, JsonCodec(T))
-	--: is(side, Endpoint)
+function M.with_data_losses(value_codec, endpoint)
+	--: is(value_codec, JsonCodec(T))
+	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(results.WithDataLosses(T)))
-	local losses = M.list(M.loss, side)
-	return { write = function(value, way) return '{"value":' .. kind.write(value.value, way) .. ',"losses":' .. losses.write(value.losses, way) .. "}" end, read = function(value)
-		local f = values.fields(value)
-		return { value = kind.read(f.value), losses = losses.read(f.losses) }
-	end, key = no_key, version = kind.version }
+	local data_losses_codec = M.list(M.data_loss, endpoint)
+	return { write = function(value, path) return '{"value":' .. value_codec.write(value.value, path) .. ',"losses":' .. data_losses_codec.write(value.data_losses, path) .. "}" end, read = function(value)
+		local f = json_validation.expect_fields(value)
+		return { value = value_codec.read(f.value), data_losses = data_losses_codec.read(f.losses) }
+	end, key_from_value = no_key, types_hash = value_codec.types_hash }
 end
 
 -- A reference to a thing that came from the computer. fields: those that tell it from others in a OneOf
-function M.reference(at, fields)
-	--: is(at, String)
+function M.serialize_reference(address, fields)
+	--: is(address, String)
 	--: is(fields, List(String))
 	--: returns(String)
-	local all = { M.field("at", json.any_text(at)) } --: is(all, List(String))
-	for _, one in ipairs(fields) do all[#all + 1] = one end
-	return "{" .. M.join(all) .. "}"
+	local all_fields = { M.serialize_field("at", json.serialize_surrogateescape_text(address)) } --: is(all_fields, List(String))
+	for _, field in ipairs(fields) do all_fields[#all_fields + 1] = field end
+	return "{" .. M.join_fields(all_fields) .. "}"
 end
 
 -- What a thing can, as the computer said it.
-function M.names(value)
+function M.read_method_names(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Boolean))
-	local all = {} --: is(all, Map(String, Boolean))
-	for _, one in ipairs(values.items(value)) do all[values.text(one)] = true end
-	return all
+	local method_names = {} --: is(method_names, Map(String, Boolean))
+	for _, json_value in ipairs(json_validation.expect_items(value)) do method_names[json_validation.expect_text(json_value)] = true end
+	return method_names
 end
 
 -- Whether two are known to be the same one: at the same place, and as it was. at: nil if it isn't from the computer.
-function M.is_same(at, other)
-	--: is(at, Optional(String))
-	--: is(other, Optional(String))
+function M.is_same_address(address, other_address)
+	--: is(address, Optional(String))
+	--: is(other_address, Optional(String))
 	--: returns(Boolean)
-	return at ~= nil and at == other
+	return address ~= nil and address == other_address
 end
 
 -- On the computer: a call that somebody far away made.
-function M.give(call, kind, way, hear)
+function M.serve_call(call, value_codec, path, callback)
 	--: is(call, Function({ results.ResultCallback(T) }, { results.Operation }))
-	--: is(kind, JsonCodec(T))
-	--: is(way, String)
-	--: is(hear, Function({ Told }, {}))
+	--: is(value_codec, JsonCodec(T))
+	--: is(path, String)
+	--: is(callback, Function({ EncodedResult }, {}))
 	--: returns(results.Operation)
 	return call(function(result)
-		if result.discriminator ~= "done" then return hear(result) end
-		local bytes = kind.bytes
+		if result.discriminator ~= "done" then return callback(result) end
+		local bytes = value_codec.bytes_from_value
 		M.reset_sensitivity()
-		if bytes then return hear({ discriminator = "bytes", bytes = bytes(result.value), sensitivity = M.get_sensitivity() }) end
-		local value = kind.write(result.value, way)
-		hear({ discriminator = "done", value = value, sensitivity = M.get_sensitivity() })
+		if bytes then return callback({ discriminator = "bytes", bytes = bytes(result.value), sensitivity = M.get_sensitivity() }) end
+		local value_json = value_codec.write(result.value, path)
+		callback({ discriminator = "done", value = value_json, sensitivity = M.get_sensitivity() })
 	end)
 end
 
 -- What is followed can't be called.
-function M.only_followed(_, _, hear)
-	--: is(_, Optional(Json)); is(_, String); is(hear, Function({ Told }, {}))
+function M.reject_subscription_only_call(_, _, callback)
+	--: is(_, Optional(Json)); is(_, String); is(callback, Function({ EncodedResult }, {}))
 	--: returns(results.Operation)
-	hear(results.failed("This is only available as live updates."))
+	callback(results.failed("This is only available as live updates."))
 	return { cancel = function() end }
 end
 
 -- On the computer: somebody far away follows.
-function M.give_followed(follow, kind, way, hear)
-	--: is(follow, Function({ results.Follower(T) }, { results.Operation }))
-	--: is(kind, JsonCodec(T))
-	--: is(way, String)
-	--: is(hear, Function({ EncodedSubscriptionEvent }, {}))
+function M.serve_subscription(subscribe, event_codec, path, callback)
+	--: is(subscribe, Function({ results.EventListener(T) }, { results.Operation }))
+	--: is(event_codec, JsonCodec(T))
+	--: is(path, String)
+	--: is(callback, Function({ EncodedSubscriptionEvent }, {}))
 	--: returns(results.Operation)
-	return follow({ started = function(gap) hear({ discriminator = "started", can_have_missed_events = gap.can_have_missed_events }) end, interrupted = function(why) hear({ discriminator = "interrupted", error_message = why }) end,
+	return subscribe({ on_started = function(subscription_start) callback({ discriminator = "started", can_have_missed_events = subscription_start.can_have_missed_events }) end, on_interrupted = function(error_message) callback({ discriminator = "interrupted", error_message = error_message }) end,
 		on_event = function(value)
 			M.reset_sensitivity()
-			local text = kind.write(value, way)
-			hear({ discriminator = "heard", value = text, sensitivity = M.get_sensitivity() })
+			local event_json = event_codec.write(value, path)
+			callback({ discriminator = "heard", value = event_json, sensitivity = M.get_sensitivity() })
 		end })
 end
 
 -- In the page: follows what is there.
-function M.follow(side, at, name, kind, follower)
-	--: is(side, Endpoint)
-	--: is(at, String)
+function M.subscribe_to_remote_events(endpoint, address, name, event_codec, listener)
+	--: is(endpoint, Endpoint)
+	--: is(address, String)
 	--: is(name, String)
-	--: is(kind, JsonCodec(T))
-	--: is(follower, results.Follower(T))
+	--: is(event_codec, JsonCodec(T))
+	--: is(listener, results.EventListener(T))
 	--: returns(results.Operation)
-	local follow = side.follow
-	if not follow then
-		follower.interrupted("Live updates aren't supported here yet.")
+	local subscribe = endpoint.subscribe_to_events
+	if not subscribe then
+		listener.on_interrupted("Live updates aren't supported here yet.")
 		return { cancel = function() end }
 	end
-	return follow(at, name, function(heard)
-		if heard.discriminator == "started" then return follower.started({ can_have_missed_events = heard.can_have_missed_events }) end
-		if heard.discriminator == "interrupted" then return follower.interrupted(heard.error_message) end
-		local worked, ok = pcall(function()
-			follower.on_event(kind.read(heard.value))
+	return subscribe(address, name, function(event)
+		if event.discriminator == "started" then return listener.on_started({ can_have_missed_events = event.can_have_missed_events }) end
+		if event.discriminator == "interrupted" then return listener.on_interrupted(event.error_message) end
+		local is_success, is_handled = pcall(function()
+			listener.on_event(event_codec.read(event.value))
 			return true
 		end)
-		if not worked then ok = nil end
-		if not ok then follower.interrupted("This page can't read the computer's response. Reload the page.") end
+		if not is_success then is_handled = nil end
+		if not is_handled then listener.on_interrupted("This page can't read the computer's response. Reload the page.") end
 	end)
 end
 
 -- In the page: calls what is there. given: JSON, or nil.
-function M.ask(side, at, name, does, given, kind, told)
-	--: is(side, Endpoint)
-	--: is(at, String)
+function M.call_remote_method(endpoint, address, name, side_effects, argument_json, value_codec, callback)
+	--: is(endpoint, Endpoint)
+	--: is(address, String)
 	--: is(name, String)
-	--: is(does, Does)
-	--: is(given, Optional(String))
-	--: is(kind, JsonCodec(T))
-	--: is(told, results.ResultCallback(T))
+	--: is(side_effects, SideEffects)
+	--: is(argument_json, Optional(String))
+	--: is(value_codec, JsonCodec(T))
+	--: is(callback, results.ResultCallback(T))
 	--: returns(results.Operation)
-	return side.ask({ address = at, name = name, side_effects = does, argument_json = given, version = kind.version }, function(heard)
-		if heard.discriminator ~= "done" then return told(heard) end
+	return endpoint.send_request({ address = address, name = name, side_effects = side_effects, argument_json = argument_json, types_hash = value_codec.types_hash }, function(decoded_result)
+		if decoded_result.discriminator ~= "done" then return callback(decoded_result) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
 		pcall(function()
-			result = results.success(kind.read(heard.value))
+			result = results.success(value_codec.read(decoded_result.value))
 		end)
-		told(result)
+		callback(result)
 	end)
 end
 
 -- A list in parts. The way of the next part is that of the list with "+" after it, so that what is in it has the same way whichever part it's in.
-function M.list_page(kind, side)
-	--: is(kind, JsonCodec(T))
-	--: is(side, Endpoint)
+function M.list_page(item_codec, endpoint)
+	--: is(item_codec, JsonCodec(T))
+	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(results.ListPage(T)))
-	local list, losses = M.list(kind, side), M.list(M.loss, side)
-	return { write = function(value, way)
-		local more, text = value.list_more, '{"items":' .. list.write(value.items, way)
-		if #value.losses > 0 then text = text .. ',"losses":' .. losses.write(value.losses, way) end
-		if not more then return text .. "}" end
-		local entry = side.register_object(way .. "+", "", "", { list_more = { side_effects = "reads", call = function(_, _, hear) return M.give(more, M.list_page(kind, side), way .. "+", hear) end } })
-		return text .. ',"more":' .. json.any_text(entry.address) .. "}"
+	local items_codec, data_losses_codec = M.list(item_codec, endpoint), M.list(M.data_loss, endpoint)
+	return { write = function(value, path)
+		local list_more, json_text = value.list_more, '{"items":' .. items_codec.write(value.items, path)
+		if #value.data_losses > 0 then json_text = json_text .. ',"losses":' .. data_losses_codec.write(value.data_losses, path) end
+		if not list_more then return json_text .. "}" end
+		local entry = endpoint.register_object(path .. "+", "", "", { list_more = { side_effects = "reads", call = function(_, _, callback) return M.serve_call(list_more, M.list_page(item_codec, endpoint), path .. "+", callback) end } })
+		return json_text .. ',"more":' .. json.serialize_surrogateescape_text(entry.address) .. "}"
 	end, read = function(value)
-		local f = values.fields(value)
-		local items, lost, list_more = list.read(f.items), {}, nil
-		--: is(lost, List(results.DataLoss))
-		if not values.is_nil(f.losses) then lost = losses.read(f.losses) end
+		local f = json_validation.expect_fields(value)
+		local items, data_losses, list_more = items_codec.read(f.items), {}, nil
+		--: is(data_losses, List(results.DataLoss))
+		if not json_validation.is_null_or_missing(f.losses) then data_losses = data_losses_codec.read(f.losses) end
 		--: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation })))
-		if not values.is_nil(f.more) then
-			local at = values.text(f.more)
-			list_more = function(told) return M.ask(side, at, "list_more", "reads", nil, M.list_page(kind, side), told) end
+		if not json_validation.is_null_or_missing(f.more) then
+			local address = json_validation.expect_text(f.more)
+			list_more = function(callback) return M.call_remote_method(endpoint, address, "list_more", "reads", nil, M.list_page(item_codec, endpoint), callback) end
 		end
-		return { items = items, losses = lost, list_more = list_more }
-	end, key = no_key, version = kind.version }
+		return { items = items, data_losses = data_losses, list_more = list_more }
+	end, key_from_value = no_key, types_hash = item_codec.types_hash }
 end
 
 return M

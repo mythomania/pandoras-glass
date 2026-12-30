@@ -5,89 +5,89 @@
 --     get: the value for this range, created with make() if it doesn't exist. around: calls f(value) for each range with from <= number <= to
 local M = {}
 
---: function Node(T) return { from = Number, to = Number, what = T, weight = Number, furthest = Number, left = Optional(Node(T)), right = Optional(Node(T)) } end
---: function Ranges(T) return { get = Function({ Number, Number }, { T }), remove = Function({ Number, Number }, {}), around = Function({ Number, Function({ T }, {}) }, {}) } end
+--: function IntervalNode(T) return { start_number = Number, end_number = Number, interval_value = T, treap_priority = Number, max_end_in_subtree = Number, left_child = Optional(IntervalNode(T)), right_child = Optional(IntervalNode(T)) } end
+--: function IntervalTree(T) return { get_or_create_value = Function({ Number, Number }, { T }), remove_interval = Function({ Number, Number }, {}), for_each_containing = Function({ Number, Function({ T }, {}) }, {}) } end
 
-local function measure(node)
-	--: is(node, Node(T))
-	--: returns(Node(T))
-	local left, right = node.left, node.right
-	node.furthest = math.max(node.to, left and left.furthest or -math.huge, right and right.furthest or -math.huge)
+local function update_max_end(node)
+	--: is(node, IntervalNode(T))
+	--: returns(IntervalNode(T))
+	local left, right = node.left_child, node.right_child
+	node.max_end_in_subtree = math.max(node.end_number, left and left.max_end_in_subtree or -math.huge, right and right.max_end_in_subtree or -math.huge)
 	return node
 end
 
 -- Merges two trees, where all of `left` sorts before all of `right`. The node with the higher priority becomes the root.
-local function joined(left, right)
-	--: is(left, Optional(Node(T))); is(right, Optional(Node(T)))
-	--: returns(Optional(Node(T)))
+local function join(left, right)
+	--: is(left, Optional(IntervalNode(T))); is(right, Optional(IntervalNode(T)))
+	--: returns(Optional(IntervalNode(T)))
 	if not left then return right end
 	if not right then return left end
-	if left.weight > right.weight then
-		left.right = joined(left.right, right)
-		return measure(left)
+	if left.treap_priority > right.treap_priority then
+		left.right_child = join(left.right_child, right)
+		return update_max_end(left)
 	end
-	right.left = joined(left, right.left)
-	return measure(right)
+	right.left_child = join(left, right.left_child)
+	return update_max_end(right)
 end
 
-local function comes_before(from, to, node)
-	--: is(from, Number); is(to, Number); is(node, Node(T))
+local function comes_before(start_number, end_number, node)
+	--: is(start_number, Number); is(end_number, Number); is(node, IntervalNode(T))
 	--: returns(Boolean)
-	return from < node.from or from == node.from and to < node.to
+	return start_number < node.start_number or start_number == node.start_number and end_number < node.end_number
 end
 
 -- Splits the tree into what sorts before this range, and what sorts after it.
-local function cut(node, from, to)
-	--: is(node, Optional(Node(T))); is(from, Number); is(to, Number)
-	--: returns(Optional(Node(T)), Optional(Node(T)))
+local function split(node, start_number, end_number)
+	--: is(node, Optional(IntervalNode(T))); is(start_number, Number); is(end_number, Number)
+	--: returns(Optional(IntervalNode(T)), Optional(IntervalNode(T)))
 	if not node then return nil, nil end
-	if comes_before(from, to, node) then
-		local before, after = cut(node.left, from, to)
-		node.left = after
-		return before, measure(node)
+	if comes_before(start_number, end_number, node) then
+		local before, after = split(node.left_child, start_number, end_number)
+		node.left_child = after
+		return before, update_max_end(node)
 	end
-	local before, after = cut(node.right, from, to)
-	node.right = before
-	return measure(node), after
+	local before, after = split(node.right_child, start_number, end_number)
+	node.right_child = before
+	return update_max_end(node), after
 end
 
-local function without(node, from, to)
-	--: is(node, Optional(Node(T))); is(from, Number); is(to, Number)
-	--: returns(Optional(Node(T)))
+local function remove_from_tree(node, start_number, end_number)
+	--: is(node, Optional(IntervalNode(T))); is(start_number, Number); is(end_number, Number)
+	--: returns(Optional(IntervalNode(T)))
 	if not node then return nil end
-	if node.from == from and node.to == to then return joined(node.left, node.right) end
-	if comes_before(from, to, node) then node.left = without(node.left, from, to) else node.right = without(node.right, from, to) end
-	return measure(node)
+	if node.start_number == start_number and node.end_number == end_number then return join(node.left_child, node.right_child) end
+	if comes_before(start_number, end_number, node) then node.left_child = remove_from_tree(node.left_child, start_number, end_number) else node.right_child = remove_from_tree(node.right_child, start_number, end_number) end
+	return update_max_end(node)
 end
 
-local function each_around(node, number, f)
-	--: is(node, Optional(Node(T))); is(number, Number); is(f, Function({ T }, {}))
+local function visit_containing(node, number, callback)
+	--: is(node, Optional(IntervalNode(T))); is(number, Number); is(callback, Function({ T }, {}))
 	--: returns()
-	if not node or node.furthest < number then return end
-	each_around(node.left, number, f)
-	if node.from > number then return end
-	if node.to >= number then f(node.what) end
-	each_around(node.right, number, f)
+	if not node or node.max_end_in_subtree < number then return end
+	visit_containing(node.left_child, number, callback)
+	if node.start_number > number then return end
+	if node.end_number >= number then callback(node.interval_value) end
+	visit_containing(node.right_child, number, callback)
 end
 
-function M.new(make)
-	--: is(make, Function({}, { T }))
-	--: returns(Ranges(T))
-	local top, seed = nil, 1
-	--: is(top, Optional(Node(T)))
-	return { get = function(from, to)
-		local node = top
+function M.new(create_value)
+	--: is(create_value, Function({}, { T }))
+	--: returns(IntervalTree(T))
+	local root, random_state = nil, 1
+	--: is(root, Optional(IntervalNode(T)))
+	return { get_or_create_value = function(start_number, end_number)
+		local node = root
 		while node do
-			if node.from == from and node.to == to then return node.what end
-			if comes_before(from, to, node) then node = node.left else node = node.right end
+			if node.start_number == start_number and node.end_number == end_number then return node.interval_value end
+			if comes_before(start_number, end_number, node) then node = node.left_child else node = node.right_child end
 		end
 		-- Park and Miller's generator. Any priorities that are unrelated to the insertion order keep the tree balanced.
-		seed = seed * 16807 % 2147483647
-		local own = { from = from, to = to, what = make(), weight = seed, furthest = to, left = nil, right = nil } --: is(own, Node(T))
-		local before, after = cut(top, from, to)
-		top = joined(joined(before, own), after)
-		return own.what
-	end, remove = function(from, to) top = without(top, from, to) end, around = function(number, f) each_around(top, number, f) end }
+		random_state = random_state * 16807 % 2147483647
+		local new_node = { start_number = start_number, end_number = end_number, interval_value = create_value(), treap_priority = random_state, max_end_in_subtree = end_number, left_child = nil, right_child = nil } --: is(new_node, IntervalNode(T))
+		local before, after = split(root, start_number, end_number)
+		root = join(join(before, new_node), after)
+		return new_node.interval_value
+	end, remove_interval = function(start_number, end_number) root = remove_from_tree(root, start_number, end_number) end, for_each_containing = function(number, callback) visit_containing(root, number, callback) end }
 end
 
 return M

@@ -35,9 +35,9 @@ return function(o)
 			return side, false
 		end
 		if not place then return nil, false end
-		local read = addresses.read(place.address, true)
+		local read = addresses.parse_address(place.address, true)
 		local address = place.address
-		local side = { open = function(told) return o.place(address, told) end, names = place.names, written = read and addresses.write(addresses.append_names(read, place.names)) or nil } --: is(side, Side)
+		local side = { open = function(told) return o.place(address, told) end, names = place.names, written = read and addresses.text_from_address(addresses.append_names(read, place.names)) or nil } --: is(side, Side)
 		return side, true
 	end
 
@@ -52,7 +52,7 @@ return function(o)
 			local name = names[i]
 			if not name then return next_(nil, from) end
 			local is_last = not names[i + 1]
-			steps.set_current_operation(folders.find_seen(from, name, is_last and seen or nil, function(found)
+			steps.set_current_operation(folders.get_unchanged_entry(from, name, is_last and seen or nil, function(found)
 				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				if is_last then return next_(entry, from) end
@@ -68,7 +68,7 @@ return function(o)
 		local from, from_far = side_of(one.address)
 		local to, to_far = side_of(thing.strip_version(folder_at))
 		if not from or not to or not (from_far or to_far) then return nil end
-		local steps = results.steps_with_progress()
+		local steps = results.create_operation_sequence_with_progress()
 		local function fail(why)
 			--: is(why, String)
 			--: returns()
@@ -83,7 +83,7 @@ return function(o)
 		local function follow(running)
 			--: is(running, results.Operation)
 			--: returns()
-			local hear = running.follow_progress
+			local hear = running.subscribe_to_progress
 			if hear then hear(steps.report_progress) end
 			steps.set_current_operation(running)
 		end
@@ -102,12 +102,12 @@ return function(o)
 						if entry.discriminator == "file" then
 							local place = { folder = target, name = name } --: is(place, folders.EntryDestination)
 							local function copied(result)
-								--: is(result, results.Result(results.WithDataLosses(folders.PlacedFile)))
+								--: is(result, results.Result(results.WithDataLosses(folders.FileEntry)))
 								if result.discriminator ~= "done" then return fail(results.error_message_from_result(result)) end
-								told(nil, result.value.losses, nil)
+								told(nil, result.value.data_losses, nil)
 							end
-							--: is(copied, results.ResultCallback(results.WithDataLosses(folders.PlacedFile)))
-							return follow(takes and folders.move_by_copying(entry, place, copied) or folders.add_copy(entry.file, place, copied))
+							--: is(copied, results.ResultCallback(results.WithDataLosses(folders.FileEntry)))
+							return follow(takes and folders.move_by_copying(entry, place, copied) or folders.copy_file(entry.file, place, copied))
 						end
 						local part = name .. ".part"
 						follow(folders.copy_folder(entry, { folder = target, name = part }, nil, function(copied)
@@ -116,7 +116,7 @@ return function(o)
 							if not rename then return told("It can't be renamed there.", {}, part) end
 							steps.set_current_operation(rename(name, function(renamed)
 								if renamed.discriminator ~= "done" then return told(results.error_message_from_result(renamed), {}, part) end
-								local losses = copied.value.losses
+								local losses = copied.value.data_losses
 								if not takes then return told(nil, losses, nil) end
 								-- Only now that all of it is there under its name. If something was lost on the way, the original stays.
 								if #losses > 0 then return told("“" .. one.name .. "” was copied, but not everything of it, so the original was kept.", losses, nil) end

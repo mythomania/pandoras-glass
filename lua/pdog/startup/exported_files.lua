@@ -12,7 +12,7 @@ return function(o)
 	local sys, hash = o.sys, require("web.hash")
 	local function made(path) return sys.files.make_private(path) and path or nil end
 	-- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
-	local cache, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
+	local cache, KEPT_FOR = sys.create_app_folder("cache"), 7 * 86400
 	local given = cache and made(cache .. "/given")
 	-- With all in it, as what was unpacked for another program can be a folder (docs/archives.md). Links aren't followed.
 	local function remove_given(path)
@@ -34,7 +34,7 @@ return function(o)
 	local function file_with(name, content)
 		--: is(name, String); is(content, String)
 		--: returns(Optional(String))
-		local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
+		local place = given and made(given .. "/" .. hash.hex_from_bytes(hash.sha256(content)):sub(1, 24))
 		local path = place and place .. "/" .. name:gsub("/", " ")
 		local there = path and sys.files.status(path)
 		if not path or not (there and there.size == #content or sys.replace_file(path, content, true)) then return nil end
@@ -42,7 +42,7 @@ return function(o)
 	end
 	return { file_with = file_with, address_with = function(name, content)
 		local path = file_with(name, content)
-		return path and percent.file(path)
+		return path and percent.file_url_from_path(path)
 	end, place = function(key) return given and made(given .. "/" .. key) or nil end, holds = function(path)
 		--: is(path, String)
 		return given ~= nil and path:sub(1, #given + 1) == given .. "/"

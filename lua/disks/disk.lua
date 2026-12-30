@@ -36,7 +36,7 @@ local M = {}
 --: local Nothing = results.NoValue
 --: Space = { total_bytes = Number, free_bytes = Number }
 --: IsOpen = { discriminator = "open", folder = folders.Folder, place = Optional(String) }
---: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Opened) }, { Running }) }
+--: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Credentials, results.ResultCallback(Opened) }, { Running }) }
 --: Opened = OneOf(IsOpen, NeedsPassword)
 --: Volume = {
 --:   id = String,
@@ -60,12 +60,12 @@ local M = {}
 --:   size_bytes = Number,
 --:   is_removable = Boolean,
 --:   volumes = List(Volume),
---:   plan_division = Optional(Function({ List(Wanted), results.ResultCallback(plans.Plan) }, { Running })),
+--:   plan_division = Optional(Function({ List(Wanted), results.ResultCallback(plans.ChangePlan) }, { Running })),
 --:   take_out = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
 --: }
 --: Disks = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(List(Disk)) }, { Running })),
---:   follow = Optional(results.ReadOnly(Function({ results.Follower(List(Disk)) }, { Running }))),
+--:   follow = Optional(results.ReadOnly(Function({ results.EventListener(List(Disk)) }, { Running }))),
 --:   add_image = Optional(Function({ String, results.ResultCallback(String) }, { Running })),
 --: }
 

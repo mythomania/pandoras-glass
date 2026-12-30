@@ -41,7 +41,7 @@ function M.new(browser)
 		--: is(fields, Map(String, Json))
 		--: returns()
 		local own = socket
-		if own and own.readyState == OPEN then own.send(json.write({ discriminator = "object", fields = fields })) end
+		if own and own.readyState == OPEN then own.send(json.serialize({ discriminator = "object", fields = fields })) end
 	end
 	local function say_follow(one)
 		--: is(one, Followed)
@@ -77,7 +77,7 @@ function M.new(browser)
 	local function deal(data)
 		--: is(data, String)
 		--: returns()
-		local said = json.read(data)
+		local said = json.parse(data)
 		if type(said) ~= "table" or said.discriminator ~= "object" then return end
 		local f = said.fields
 		local is, call, id, why, value = f.discriminator, f.call, f.id, f.why, f.value
@@ -179,7 +179,7 @@ function M.new(browser)
 			followed[one.id] = nil
 			say({ discriminator = "leave", id = one.id })
 			look()
-		end, follow_progress = nil }
+		end, subscribe_to_progress = nil }
 	end, wait_for = function(call, progress, signal, ready)
 		local all, is_over = waiting[call], false
 		local own = { ready = function() end, progress = progress } --: is(own, Waiting)

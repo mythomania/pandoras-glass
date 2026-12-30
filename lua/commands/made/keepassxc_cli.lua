@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", {  }, list)
+		return words.create_call("keepassxc-cli", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCli)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCli)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.debug_info()
 		--: returns(OfKeepassxcCli)
@@ -72,12 +72,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", { "add" }, list)
+		return words.create_call("keepassxc-cli", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -87,7 +87,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfKeepassxcCliAdd)
@@ -105,22 +105,22 @@ do
 	function command.yubikey(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--yubikey", words.text(value) }, {  })
+		return made({ "--yubikey", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--url", words.text(value) }, {  })
+		return made({ "--url", words.checked_text(value) }, {  })
 	end
 	function command.notes(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--notes", words.text(value) }, {  })
+		return made({ "--notes", words.checked_text(value) }, {  })
 	end
 	function command.password_prompt()
 		--: returns(OfKeepassxcCliAdd)
@@ -133,7 +133,7 @@ do
 	function command.length(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--length", words.text(value) }, {  })
+		return made({ "--length", words.checked_text(value) }, {  })
 	end
 	function command.lower()
 		--: returns(OfKeepassxcCliAdd)
@@ -158,7 +158,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.exclude_similar()
 		--: returns(OfKeepassxcCliAdd)
@@ -171,7 +171,7 @@ do
 	function command.custom(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliAdd)
-		return made({ "--custom", words.text(value) }, {  })
+		return made({ "--custom", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfKeepassxcCliAdd)
@@ -195,12 +195,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", { "edit" }, list)
+		return words.create_call("keepassxc-cli", { "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -210,7 +210,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfKeepassxcCliEdit)
@@ -228,22 +228,22 @@ do
 	function command.yubikey(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--yubikey", words.text(value) }, {  })
+		return made({ "--yubikey", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--url", words.text(value) }, {  })
+		return made({ "--url", words.checked_text(value) }, {  })
 	end
 	function command.notes(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--notes", words.text(value) }, {  })
+		return made({ "--notes", words.checked_text(value) }, {  })
 	end
 	function command.password_prompt()
 		--: returns(OfKeepassxcCliEdit)
@@ -252,7 +252,7 @@ do
 	function command.title(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--title", words.text(value) }, {  })
+		return made({ "--title", words.checked_text(value) }, {  })
 	end
 	function command.generate()
 		--: returns(OfKeepassxcCliEdit)
@@ -261,7 +261,7 @@ do
 	function command.length(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--length", words.text(value) }, {  })
+		return made({ "--length", words.checked_text(value) }, {  })
 	end
 	function command.lower()
 		--: returns(OfKeepassxcCliEdit)
@@ -286,7 +286,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.exclude_similar()
 		--: returns(OfKeepassxcCliEdit)
@@ -299,7 +299,7 @@ do
 	function command.custom(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliEdit)
-		return made({ "--custom", words.text(value) }, {  })
+		return made({ "--custom", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfKeepassxcCliEdit)
@@ -323,12 +323,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", { "ls" }, list)
+		return words.create_call("keepassxc-cli", { "ls" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliLs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -338,7 +338,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliLs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfKeepassxcCliLs)
@@ -356,7 +356,7 @@ do
 	function command.yubikey(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliLs)
-		return made({ "--yubikey", words.text(value) }, {  })
+		return made({ "--yubikey", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfKeepassxcCliLs)
@@ -388,12 +388,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", { "rm" }, list)
+		return words.create_call("keepassxc-cli", { "rm" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliRm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -403,7 +403,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliRm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfKeepassxcCliRm)
@@ -421,7 +421,7 @@ do
 	function command.yubikey(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliRm)
-		return made({ "--yubikey", words.text(value) }, {  })
+		return made({ "--yubikey", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfKeepassxcCliRm)
@@ -445,12 +445,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("keepassxc-cli", { "show" }, list)
+		return words.create_call("keepassxc-cli", { "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -460,7 +460,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfKeepassxcCliShow)
@@ -478,7 +478,7 @@ do
 	function command.yubikey(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliShow)
-		return made({ "--yubikey", words.text(value) }, {  })
+		return made({ "--yubikey", words.checked_text(value) }, {  })
 	end
 	function command.totp()
 		--: returns(OfKeepassxcCliShow)
@@ -487,7 +487,7 @@ do
 	function command.attributes(value)
 		--: is(value, String)
 		--: returns(OfKeepassxcCliShow)
-		return made({ "--attributes", words.text(value) }, {  })
+		return made({ "--attributes", words.checked_text(value) }, {  })
 	end
 	function command.show_protected()
 		--: returns(OfKeepassxcCliShow)

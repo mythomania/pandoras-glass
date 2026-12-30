@@ -67,7 +67,7 @@ local function link_to(path)
 	--: returns(String)
 	local out = "" --: is(out, String)
 	-- As pdog.board_files writes the names on the way to a file.
-	for name in path:gmatch("[^/]+") do out = out .. "/" .. percent.key(name):gsub("%?", "%%3F") end
+	for name in path:gmatch("[^/]+") do out = out .. "/" .. percent.encode_key(name):gsub("%?", "%%3F") end
 	return out
 end
 
@@ -152,7 +152,7 @@ function M.new(o)
 		local source = o.lift()
 		if not source then return false end
 		local own, plain = copying.write(source), copying.text_from_board(source)
-		local as_text = plain and selections.text(plain) or nil
+		local as_text = plain and selections.create_text_source(plain) or nil
 		local types = { copying.TYPE } --: is(types, List(String))
 		for _, one in ipairs(as_text and as_text.types or {}) do types[#types + 1] = one end
 		o.copy({ types = types, write = function(mime, give)
@@ -188,7 +188,7 @@ function M.new(o)
 				end)
 			end
 			if take then return take(given, boards.supports_feature(board, "picture"), put_came) end
-			if not selections.text_type(given.types) then return o.show_message(NOT_HERE) end
+			if not selections.find_text_type(given.types) then return o.show_message(NOT_HERE) end
 			selections.read_text(given, function(text) put_came({ { text = text, link = nil, picture = nil, width_px = 0, height_px = 0, path = nil, name = "" } }, nil) end)
 		end)
 	end }

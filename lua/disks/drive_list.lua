@@ -46,8 +46,8 @@ end
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 local function number(name, value)
@@ -81,7 +81,7 @@ return function(options)
 	--: is(options, Options)
 	local tools, all = options.event_loop, options.disks
 	local known, is_listed = {}, false --: is(known, Map(String, Known))
-	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(rows.Changes)))
 	local watchers = {} --: is(watchers, List(Function({ String, String }, {})))
 	local stop_following = nil --: is(stop_following, Optional(Function({}, {})))
 	local look_again = function() end
@@ -276,7 +276,7 @@ return function(options)
 			is_ticking = false
 		end
 		if follow then
-			stop = follow({ started = function() end, interrupted = function() end, on_event = function(found)
+			stop = follow({ on_started = function() end, on_interrupted = function() end, on_event = function(found)
 				--: is(found, List(disks.Disk))
 				rows_of(found, take)
 			end }).cancel
@@ -326,9 +326,9 @@ return function(options)
 			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(rows.Changes))
+		--: is(follower, results.EventListener(rows.Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		begin()
 		if not is_ticking then
 			is_ticking = true

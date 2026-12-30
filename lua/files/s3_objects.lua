@@ -50,7 +50,7 @@ local function trouble(outcome, or_else)
 	--: is(or_else, results.Failed)
 	--: returns(results.ErrorResult)
 	if outcome.discriminator == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
-	if outcome.discriminator == "refused" and outcome.code == "ConditionalRequestConflict" then return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = nil } end
+	if outcome.discriminator == "refused" and outcome.code == "ConditionalRequestConflict" then return { discriminator = "not now", error_message = outcome.error_message, retry_after_ms = nil } end
 	return outcomes.error_result_from_outcome(outcome, true)
 end
 
@@ -155,7 +155,7 @@ function S.new(options)
 		--: returns(Running)
 		local steps = results.create_operation_sequence()
 		local function begin()
-			if steps.is_stopped() then return tools.schedule(function() next_turn(key) told({ discriminator = "stopped" }) end, tools.now_ms()) end
+			if steps.is_canceled() then return tools.schedule(function() next_turn(key) told({ discriminator = "stopped" }) end, tools.now_ms()) end
 			start(steps, function(result)
 				next_turn(key)
 				told(result)
@@ -204,7 +204,7 @@ function S.new(options)
 		--: is(before, Optional(S3ObjectSummary))
 		--: is(about, Optional(S3ObjectProperties))
 		--: is(make, Function({ S3ObjectSummary }, { T }))
-		--: returns(Function({ results.ResultCallback(results.Writing(T)) }, { Running }))
+		--: returns(Function({ results.ResultCallback(results.ContentWriter(T)) }, { Running }))
 		local or_else = before and results.failed(name .. " has changed since it was loaded") or there(name)
 		return function(told)
 			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
@@ -268,7 +268,7 @@ function S.new(options)
 				local own = upload
 				if not own then return results.deliver_later(tools, gone, results.success_without_value) end
 				return s3.AbortMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own }, function() gone(results.success_without_value) end)
-			end } --: is(writing, results.Writing(T))
+			end } --: is(writing, results.ContentWriter(T))
 			local steps = results.create_operation_sequence()
 			-- Checked at once, so that nobody spends hours writing something that will be refused. The decisive check is the server's at the end.
 			steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
@@ -288,7 +288,7 @@ function S.new(options)
 		--: returns(Running)
 		return s3.DeleteObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag }, function(answer, outcome)
 			if not answer then return told(trouble(outcome, results.failed(found.name .. " has changed since it was loaded"))) end
-			places.removed(key)
+			places.record_removal(key)
 			told(results.success_without_value)
 		end)
 	end
@@ -333,8 +333,8 @@ function S.new(options)
 			if latest then latest.object_summary = now end
 			return M.file(key, now, latest)
 		end
-		return places.file(key, {
-			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at_unix_seconds, version = found.tag ~= "" and found.tag or nil, data_losses_on_change = {},
+		return places.register_file(key, {
+			is_same_as = places_of.never_same, size_bytes = found.size, changed_at_unix_seconds = found.changed_at_unix_seconds, version = found.tag ~= "" and found.tag or nil, data_losses_on_change = {},
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
 				if problem then return results.deliver_later(tools, told, results.failed(problem)) end

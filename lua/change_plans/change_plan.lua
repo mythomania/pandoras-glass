@@ -20,27 +20,27 @@ local results = require("results")
 
 local M = {}
 
---: ChangeKind = OneOf("adds", "changes", "replaces", "removes", "runs")
---: Change = { discriminator = ChangeKind, label = String, previous_value = Optional(String), new_value = Optional(String), waits_for_restart = Boolean }
+--: ChangeAction = OneOf("adds", "changes", "replaces", "removes", "runs")
+--: PlannedChange = { discriminator = ChangeAction, label = String, previous_value = Optional(String), new_value = Optional(String), requires_restart = Boolean }
 --: IrreversibleLoss = { lost_item_description = String, reason = String }
---: Plan = { changes = List(Change), losses = List(IrreversibleLoss), unknowns = List(String), download_bytes = Optional(Number), carry_out = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
---: Snapshot = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.ResultCallback(Plan) }, { results.Operation }) }
+--: ChangePlan = { changes = List(PlannedChange), irreversible_losses = List(IrreversibleLoss), unknown_effects = List(String), download_size_bytes = Optional(Number), apply_changes = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+--: RestorableState = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_restore = Function({ results.ResultCallback(ChangePlan) }, { results.Operation }) }
 
 function M.is_empty(plan)
-	--: is(plan, Plan)
+	--: is(plan, ChangePlan)
 	--: returns(Boolean)
-	return #plan.changes == 0 and #plan.unknowns == 0
+	return #plan.changes == 0 and #plan.unknown_effects == 0
 end
 
-function M.once(tools, carry_out)
-	--: is(tools, results.EventLoop)
-	--: is(carry_out, Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
+function M.create_single_use_apply(event_loop, apply_changes)
+	--: is(event_loop, results.EventLoop)
+	--: is(apply_changes, Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 	--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
-	local is_used = false
-	return function(told)
-		if is_used then return results.deliver_later(tools, told, results.failed("this plan was carried out already")) end
-		is_used = true
-		return carry_out(told)
+	local is_applied = false
+	return function(callback)
+		if is_applied then return results.deliver_later(event_loop, callback, results.failed("this plan was carried out already")) end
+		is_applied = true
+		return apply_changes(callback)
 	end
 end
 

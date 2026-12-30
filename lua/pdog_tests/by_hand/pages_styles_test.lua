@@ -305,7 +305,7 @@ function T.random_styles_are_what_chromium_says()
 	--: is(pages, List(String)); is(quoted, List(String)); is(asked, List(String))
 	for i = 1, support.setting("PAGES", 200) do
 		pages[i] = random_page(random)
-		quoted[i] = json.text(pages[i] or "")
+		quoted[i] = json.serialize_text(pages[i] or "")
 	end
 	local wanted_marks = {}
 	--: is(wanted_marks, List(String))
@@ -330,7 +330,7 @@ function T.random_styles_are_what_chromium_says()
 				local name, value = mark.what:match("^([%w%-_]+): ?(.*)$")
 				if type(name) == "string" and type(value) == "string" and mark.why == "" and not value:find("var(", 1, true) and not value:find(";", 1, true) and not mark.what:find("; ", 1, true) and not marks_seen[mark.what] and page.quirks ~= "quirks" then
 					marks_seen[mark.what] = true
-					asked[#asked + 1], wanted_marks[#wanted_marks + 1] = "[" .. json.text(name) .. "," .. json.text(value) .. "]", mark.what
+					asked[#asked + 1], wanted_marks[#wanted_marks + 1] = "[" .. json.serialize_text(name) .. "," .. json.serialize_text(value) .. "]", mark.what
 				end
 			end
 		end
@@ -343,7 +343,7 @@ function T.random_styles_are_what_chromium_says()
 	local said, taken = went_well and directory.read("styles.json") or "[]", went_well and directory.read("taken.json") or "[]"
 	directory.remove()
 	assert(went_well, printed)
-	local theirs = items_of(json.read(said))
+	local theirs = items_of(json.parse(said))
 	eq(#theirs, #pages, "the pages that Chromium read")
 	local wrong, count, seen_wrong, compared = {}, 0, {}, 0
 	--: is(wrong, List(String)); is(seen_wrong, Set(String))
@@ -396,7 +396,7 @@ function T.random_styles_are_what_chromium_says()
 	-- The other way around: what the browser doesn't take isn't outside, it's nothing.
 	local too_much = {}
 	--: is(too_much, List(String))
-	for i, one in ipairs(items_of(json.read(taken))) do
+	for i, one in ipairs(items_of(json.parse(taken))) do
 		if one == false then too_much[#too_much + 1] = wanted_marks[i] end
 	end
 	if support.setting("SHOW", 0) == 1 then error(#too_much .. " of " .. #wanted_marks .. " marks are of what the browser doesn't take:\n" .. table.concat(too_much, "\n")) end

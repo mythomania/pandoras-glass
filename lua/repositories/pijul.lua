@@ -29,7 +29,7 @@ local schema = require("net.schema")
 local times = require("services.times")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
+--: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.PathCapability, folder = folders.Folder, identity = String, environment = List(String) }
 --: local Steps = results.OperationSequence
 -- content: of a link where it leads
 --: Entry = { discriminator = OneOf("file", "link"), content = String, can_run = Boolean }
@@ -106,7 +106,7 @@ return function(options)
 		look(steps, list.call(arguments), fail, function(output)
 			local all = {}
 			--: is(all, List(Logged))
-			for i, one in ipairs(schema.items((json.read(output))) or {}) do
+			for i, one in ipairs(schema.items((json.parse(output))) or {}) do
 				local fields = schema.fields(one)
 				local state, hash, authors = schema.text(fields and fields.state), schema.text(fields and fields.hash), schema.items(fields and fields.authors) or {}
 				if not fields or not state or not hash then return fail(results.failed("pijul told something else than its log")) end
@@ -125,7 +125,7 @@ return function(options)
 		--: is(next_, Function({ Statuses }, {}))
 		--: returns()
 		look(steps, pijul.status.call({ pijul.status.output_format("json") }), fail, function(output)
-			local fields = schema.fields((json.read(output)))
+			local fields = schema.fields((json.parse(output)))
 			local changes, untracked, channel = schema.items(fields and fields.changes), schema.items(fields and fields.untracked), schema.text(fields and fields.channel)
 			if not changes or not untracked or not channel then return fail(results.failed("pijul told something else than what has changed")) end
 			local all = {}
@@ -362,7 +362,7 @@ return function(options)
 				local path = table.remove(left)
 				if not path then return next_(all) end
 				look(steps, pijul.credit.call({ pijul.credit.output_format("json"), pijul.credit.raw("--"), pijul.credit.raw(path) }), fail, function(output)
-					for _, one in ipairs(schema.items((json.read(output))) or {}) do
+					for _, one in ipairs(schema.items((json.parse(output))) or {}) do
 						local fields = schema.fields(one)
 						if fields and fields.type == "conflict" then
 							all[#all + 1] = { path = path, is_in_text = true }
@@ -462,7 +462,7 @@ return function(options)
 						--: is(clashes, List(Clash)); is(seen, Set(String))
 						for line in output:gmatch("[^\n]+") do
 							--: is(line, String)
-							local fields = schema.fields((json.read(line)))
+							local fields = schema.fields((json.parse(line)))
 							for _, one in ipairs(schema.items(fields and fields.conflicts) or {}) do
 								local clash = schema.fields(one)
 								local path = schema.text(clash and clash.path)
@@ -635,7 +635,7 @@ return function(options)
 				look(steps, pijul.credit.call({ pijul.credit.output_format("json"), pijul.credit.raw("--channel=" .. channel), pijul.credit.raw("--"), pijul.credit.raw(path) }), fail, function(output)
 					local all = {}
 					--: is(all, List(repositories.Line))
-					for _, one in ipairs(schema.items((json.read(output))) or {}) do
+					for _, one in ipairs(schema.items((json.parse(output))) or {}) do
 						local fields = schema.fields(one)
 						local content = fields and schema.text(fields.content)
 						if content then

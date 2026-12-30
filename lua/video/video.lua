@@ -77,7 +77,7 @@ local planes = require("draw.planes")
 local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
 local rewritten = require("draw.changed_pixels")
-local waiting = require("event_loop")
+local event_loops = require("event_loop")
 local source = require("video.video_source")
 local styled = require("video.styled")
 
@@ -85,8 +85,8 @@ local styled = require("video.styled")
 -- read once (ms, all threads together).
 local START_MS, STEP_MS, MOST_MS, INDEX_MS = 20000, 20000, 120000, 600000
 -- What a process may have: addresses, and shared memory. Pictures of 3840x2160 with 10 bits and four threads take 1 GB.
-local LIMITS = { memory = 3 * 2 ^ 30, file = 2 ^ 28 }
---: is(LIMITS, processes.Limits)
+local LIMITS = { max_memory_bytes = 3 * 2 ^ 30, max_shared_memory_bytes = 2 ^ 28 }
+--: is(LIMITS, processes.SandboxLimits)
 -- The most bytes that all texts of a film may have, and the most problems that are kept.
 local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
 -- How many colors a picture of the subtitles has. For how long this side makes their pixels until the program can do something else (ms).
@@ -104,7 +104,7 @@ Request.__index = Request
 local function new_request() return setmetatable({ is_cancelled = false }, Request) end
 function Request:cancel() self.is_cancelled = true end
 
---: VideoOpenerOptions = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
+--: VideoOpenerOptions = { files = files.Files, memory = memories.Memory, root = String, socket = event_loops.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
 --: VideoSource = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
 --: extends(VideoSource, source.MediaSource)
 --: Size = { width = Number, height = Number }
@@ -124,7 +124,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Question = { word = String, numbers = List(Number), most_ms = Number, before_ms = Number, answered = Answered, request = Request }
 -- A process for one track of the film, which is started when it's needed. word, track: what it's told first.
 -- num, den: seconds in a tick of it. is_told: the process knows its track.
---: Worker = { word = String, track = Number, num = Number, den = Number, process = Optional(processes.Process), questions = List(Question), is_busy = Boolean, problems = Number, is_told = Boolean }
+--: Worker = { word = String, track = Number, num = Number, den = Number, process = Optional(processes.SandboxedProcess), questions = List(Question), is_busy = Boolean, problems = Number, is_told = Boolean }
 
 local Film = {}
 Film.__index = Film
@@ -169,7 +169,7 @@ local function heard(self, worker, question, answer, why)
 	local process = worker.process
 	if not answer or not process then
 		-- The next question gets a new one.
-		if process and process:problem() then worker.process = nil end
+		if process and process:get_error_message() then worker.process = nil end
 		return finish(self, worker, question, nil, why)
 	end
 	local numbers = answer.numbers
@@ -185,11 +185,11 @@ local function heard(self, worker, question, answer, why)
 	worker.problems = problems
 	if numbers[1] == 1 then return finish(self, worker, question, answer) end
 	if question.request.is_cancelled then return finish(self, worker, question) end
-	if process:calculated_ms() - question.before_ms > question.most_ms then
+	if process:get_cpu_ms() - question.before_ms > question.most_ms then
 		stop(worker)
 		return finish(self, worker, question, nil, "it took too long")
 	end
-	process:ask({}, "more", STEP_MS, function(said, trouble) heard(self, worker, question, said, trouble) end)
+	process:send_request({}, "more", STEP_MS, function(said, trouble) heard(self, worker, question, said, trouble) end)
 end
 
 -- Asks the process of the worker, which is there, what this is about, or whatever has to be said to it before.
@@ -200,9 +200,9 @@ local function say(self, worker, question)
 	local process = worker.process
 	if not process then return end
 	if worker.is_told then
-		return process:ask(question.numbers, question.word, STEP_MS, function(answer, why) heard(self, worker, question, answer, why) end)
+		return process:send_request(question.numbers, question.word, STEP_MS, function(answer, why) heard(self, worker, question, answer, why) end)
 	end
-	process:ask({ worker.track }, worker.word, STEP_MS, function(answer, why)
+	process:send_request({ worker.track }, worker.word, STEP_MS, function(answer, why)
 		if not answer then return heard(self, worker, question, nil, why) end
 		worker.is_told = true
 		say(self, worker, question)
@@ -224,14 +224,14 @@ function go_on(self, worker)
 	worker.is_busy = true
 	local process, why = worker.process, nil
 	if not process then
-		local work = { directory = opts.root .. "/lua/", module = "video/sandboxed_video_decoder", libraries = { self.library }, film = file, readable = {},
-			limits = LIMITS, start_ms = START_MS }
+		local work = { module_folder_path = opts.root .. "/lua/", module_name = "video/sandboxed_video_decoder", libraries = { self.library }, input_file = file, readable_file_paths = {},
+			limits = LIMITS, max_start_cpu_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
 		process, why = opts.start(work)
 		if not process then return finish(self, worker, question, nil, why) end
 		worker.process, worker.problems, worker.is_told = process, 0, worker.word == "about" or worker.word == "index"
 	end
-	question.before_ms = process:calculated_ms()
+	question.before_ms = process:get_cpu_ms()
 	say(self, worker, question)
 end
 
@@ -290,11 +290,11 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 	--: is(takes_planes, Optional(Boolean))
 	--: returns(Request)
 	local w, h = size.width, size.height
-	if not (w >= 1 and h >= 1 and w % 1 == 0 and h % 1 == 0 and w * h * 4 <= LIMITS.file) then
+	if not (w >= 1 and h >= 1 and w % 1 == 0 and h % 1 == 0 and w * h * 4 <= LIMITS.max_shared_memory_bytes) then
 		error("a picture can't be " .. w .. "x" .. h .. " large")
 	end
 	-- What is beyond all times of files is before or after all pictures.
-	tick = max(-message.MOST, math.min(message.MOST, tick))
+	tick = max(-message.MAX_INTEGER, math.min(message.MAX_INTEGER, tick))
 	ask(self, worker, request, word, { tick, w, h, takes_planes and 1 or 0 }, MOST_MS, function(answer, why)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
@@ -306,10 +306,10 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		if is == 3 then
 			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
 			size_of = format and planes.layout(format).size or math.huge
-			if not takes_planes or size_of > LIMITS.file then return done(nil, "the frame can't be read") end
+			if not takes_planes or size_of > LIMITS.max_shared_memory_bytes then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))
-		if not process:read(0, px:bytes()) then return done(nil, "the frame can't be read") end
+		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
 			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
@@ -422,9 +422,9 @@ local function with_index(self, request, done)
 		local process = indexer.process
 		if not answer or not process then return done(nil, why) end
 		local count = answer.numbers[2] or 0
-		local is_right = count >= 0 and count * 8 <= LIMITS.file
+		local is_right = count >= 0 and count * 8 <= LIMITS.max_shared_memory_bytes
 		local ticks = self.opts.memory.Doubles(is_right and count or 0)
-		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the frame timestamps can't be read") end
+		if not is_right or not process:read_from_shared_memory(0, ticks:bytes()) then return done(nil, "the frame timestamps can't be read") end
 		stop(indexer)
 		self.ticks, pictures.count = ticks, count
 		done(ticks)
@@ -470,13 +470,13 @@ function Film:sound(n, from, count, done)
 	if not sound or not worker then error("this film has no sound " .. n) end
 	local size = count * sound.channels
 	if not (from >= 0 and from % 1 == 0 and from < 2 ^ 50) then error("there is no sample " .. from) end
-	if not (count >= 1 and count % 1 == 0 and size * 4 <= LIMITS.file) then error("samples can't be given " .. count .. " at once") end
+	if not (count >= 1 and count % 1 == 0 and size * 4 <= LIMITS.max_shared_memory_bytes) then error("samples can't be given " .. count .. " at once") end
 	local request = new_request()
 	ask(self, worker, request, "samples", { from, count }, MOST_MS, function(answer, why)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local floats = self.opts.memory.Floats(size)
-		if not process:read(0, floats:bytes()) then return done(nil, "the audio can't be read") end
+		if not process:read_from_shared_memory(0, floats:bytes()) then return done(nil, "the audio can't be read") end
 		local ends_at = answer.numbers[2] or -1
 		if ends_at >= 0 then sound.length, sound.is_measured = ends_at / sound.rate, true end
 		done(floats)
@@ -516,7 +516,7 @@ function Film:peaks(n, told)
 			local is_right = count >= 0 and count <= MOST_PEAKS and count % 1 == 0 and per >= 1 and rate >= 1
 			local bits = math.ceil(count / 8)
 			local room = self.opts.memory.Bytes(is_right and 6 * count + bits or 0)
-			if not is_right or count > 0 and not process:read(0, room) then
+			if not is_right or count > 0 and not process:read_from_shared_memory(0, room) then
 				stop(worker)
 				return told(nil, "the audio can't be read")
 			end
@@ -629,7 +629,7 @@ function Film:lines(n, from, to, done)
 	local function tick(at)
 		--: is(at, Number)
 		--: returns(Number)
-		return max(-message.MOST, math.min(message.MOST, tick_at(self, worker, at)))
+		return max(-message.MAX_INTEGER, math.min(message.MAX_INTEGER, tick_at(self, worker, at)))
 	end
 	local request = new_request()
 	-- One tick more, as `to` can be in the middle of one.
@@ -637,10 +637,10 @@ function Film:lines(n, from, to, done)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local size, texts = answer.numbers[2] or -1, answer.numbers[3] or -1
-		local is_right = texts >= 0 and size >= texts and size <= LIMITS.file and size % 1 == 0 and texts % 1 == 0
+		local is_right = texts >= 0 and size >= texts and size <= LIMITS.max_shared_memory_bytes and size % 1 == 0 and texts % 1 == 0
 		local room = self.opts.memory.Bytes(is_right and size or 0)
 		local all, unpainted = nil, nil
-		if is_right and process:read(0, room) then all, unpainted = read_lines(room, texts, self.start, worker, self.opts.memory.UInt32s(0)) end
+		if is_right and process:read_from_shared_memory(0, room) then all, unpainted = read_lines(room, texts, self.start, worker, self.opts.memory.UInt32s(0)) end
 		if not all then return done(nil, "the subtitles can't be read") end
 		local list = {}
 		--: is(list, List(Line))
@@ -737,7 +737,7 @@ local function read_about(self, all)
 	local function fits(w, h)
 		--: is(w, Number); is(h, Number)
 		--: returns(Boolean)
-		return w >= 1 and h >= 1 and w * h * 4 <= LIMITS.file
+		return w >= 1 and h >= 1 and w * h * 4 <= LIMITS.max_shared_memory_bytes
 	end
 	local function problem(why)
 		--: is(why, String)
@@ -870,7 +870,7 @@ local function films(opts)
 					local size = answer.numbers[2] or 0
 					local is_right = size >= 0 and size <= MOST_TEXT
 					local room = memory.Bytes(is_right and size or 0)
-					is_right = is_right and process:read(0, room)
+					is_right = is_right and process:read_from_shared_memory(0, room)
 					local ok, wrong = pcall(function()
 						if not is_right then error("the decoder returned invalid data", 0) end
 						read_about(self, room:text(0, size))

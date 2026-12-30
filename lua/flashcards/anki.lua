@@ -88,7 +88,7 @@ function M.open(options)
 	local function ask(steps, action, params, is_change, fail, next_)
 		--: is(steps, results.OperationSequence); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Json) }, {}))
 		--: returns()
-		if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 		steps.set_current_operation(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
 			if answer.error then return fail(results.failed(answer.error)) end
 			next_(answer.result)
@@ -145,7 +145,7 @@ function M.open(options)
 		--: is(all, List(String))
 		for i, name in ipairs({ "fields", "due", "reps", "queue", "mod" }) do
 			local own = field(entry.info, name)
-			all[i] = own ~= nil and json.write(own) or ""
+			all[i] = own ~= nil and json.serialize(own) or ""
 		end
 		return table.concat(all, "\n") .. "\n" .. table.concat(entry.tags, " ")
 	end
@@ -159,7 +159,7 @@ function M.open(options)
 		local id, note = schema.number(field(info, "cardId")) or 0, schema.number(field(info, "note")) or 0
 		local own_properties = {}
 		--: is(own_properties, List(property.Property))
-		for i, tag in ipairs(entry.tags) do own_properties[i] = property.tag(tag) end
+		for i, tag in ipairs(entry.tags) do own_properties[i] = property.create_tag_property(tag) end
 		local answer = schema.text(field(info, "answer")) or ""
 		-- Anki shows the question once more above it.
 		answer = answer:match("<hr id=[\"']?answer[\"']?>(.*)$") or answer
@@ -241,7 +241,7 @@ function M.open(options)
 				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
-				if property.fits(known, wanted) then all[#all + 1] = one end
+				if property.matches_conditions(known, wanted) then all[#all + 1] = one end
 			end
 			told(results.list_page_result(all, nil))
 		end)

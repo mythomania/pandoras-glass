@@ -16,405 +16,405 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local http = require("net.http")
-local outcomes = require("services.results_from_responses")
-local places_of = require("folders.path_locations")
+local results_from_responses = require("services.results_from_responses")
+local path_locations = require("folders.path_locations")
 local results = require("results")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.EventLoop)
---: Options = { tools = Tools, connection = services.Connection, path = String }
---: local Running = results.Operation
---: local Nothing = results.NoValue
+--: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(EventLoopWithRandom, results.EventLoop)
+--: WebdavFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
 -- tag: changes with the content. etag: a strong ETag for conditions, or nil
---: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String, etag = Optional(String) }
---: Latest = { found = Found }
+--: WebdavItem = { path = String, is_folder = Boolean, size_bytes = Number, changed_at_unix_seconds = Optional(Number), content_tag = String, strong_etag = Optional(String) }
+--: LatestWebdavItem = { webdav_item = WebdavItem }
 
 local PROPERTIES = { prop = { "resourcetype", "getcontentlength", "getlastmodified", "getetag" } }
 --: is(PROPERTIES, dav.Propfind_propfind)
 
-local function read(response)
+local function item_from_response(response)
 	--: is(response, dav.DAV_response)
-	--: returns(Optional(Found))
+	--: returns(Optional(WebdavItem))
 	local href = response.href and response.href[1]
 	if not href then return nil end
-	local found = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size = 0, changed_at = nil, tag = "", etag = nil }
-	--: is(found, Found)
-	local is_there = false
-	for _, some in ipairs(response.propstat or {}) do
-		if some.status:find(" 2%d%d") then
-			local prop = some.prop
-			is_there = true
-			found.is_folder = prop.resourcetype ~= nil and prop.resourcetype.collection ~= nil
-			found.size = tonumber(prop.getcontentlength or "") or 0
-			found.changed_at = http.seconds(prop.getlastmodified or "")
-			local etag = prop.getetag
+	local item = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
+	--: is(item, WebdavItem)
+	local has_properties = false
+	for _, property_status in ipairs(response.propstat or {}) do
+		if property_status.status:find(" 2%d%d") then
+			local properties = property_status.prop
+			has_properties = true
+			item.is_folder = properties.resourcetype ~= nil and properties.resourcetype.collection ~= nil
+			item.size_bytes = tonumber(properties.getcontentlength or "") or 0
+			item.changed_at_unix_seconds = http.seconds(properties.getlastmodified or "")
+			local etag = properties.getetag
 			-- RFC 9110, section 13.1.1: If-Match never matches a weak ETag.
-			found.etag = etag and etag:sub(1, 1) == '"' and etag or nil
-			found.tag = (prop.getetag or "") .. " " .. (prop.getcontentlength or "") .. " " .. (prop.getlastmodified or "")
+			item.strong_etag = etag and etag:sub(1, 1) == '"' and etag or nil
+			item.content_tag = (properties.getetag or "") .. " " .. (properties.getcontentlength or "") .. " " .. (properties.getlastmodified or "")
 		end
 	end
-	return is_there and found or nil
+	return has_properties and item or nil
 end
 
 return function(options)
-	--: is(options, Options)
-	local tools, connection = options.tools, options.connection
+	--: is(options, WebdavFolderOptions)
+	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
-	local places = places_of.new()
+	local locations = path_locations.new()
 
-	local function href(path)
+	local function href_from_path(path)
 		--: is(path, String)
 		--: returns(String)
 		return http.escape(path, "/")
 	end
 
 	-- next_(nil) if nothing is there.
-	local function look(steps, path, fail, next_)
-		--: is(steps, results.OperationSequence)
+	local function find_item(operation_sequence, path, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Optional(Found) }, {}))
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ Optional(WebdavItem) }, {}))
 		--: returns()
-		steps.set_current_operation(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
-			if outcome.discriminator == "refused" and outcome.code == "404" then return next_(nil) end
-			if not answer then return fail(outcomes.error_result_from_outcome(outcome, false)) end
-			local response = answer.response and answer.response[1]
-			local now = response and read(response)
+		operation_sequence.set_current_operation(dav.propfind(connection, { href = href_from_path(path), depth = "0", propfind = PROPERTIES }, function(multistatus, outcome)
+			if outcome.discriminator == "refused" and outcome.code == "404" then return continuation(nil) end
+			if not multistatus then return on_error(results_from_responses.error_result_from_outcome(outcome, false)) end
+			local response = multistatus.response and multistatus.response[1]
+			local current_item = response and item_from_response(response)
 			-- The path in the response isn't trusted.
-			if now then now.path = path end
-			next_(now)
+			if current_item then current_item.path = path end
+			continuation(current_item)
 		end))
 	end
 
-	local function there(name)
+	local function already_exists_error(name)
 		--: is(name, String)
 		--: returns(results.Failed)
 		return results.failed(name .. " already exists")
 	end
 
 	-- before: the file to replace, or nil if the name must be free. make: creates the result.
-	local function write(path, name, content, before, make, told)
+	local function write_file(path, name, content, expected_item, create_result, callback)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(content, String)
-		--: is(before, Optional(Found))
-		--: is(make, Function({ Found }, { T }))
-		--: is(told, results.ResultCallback(T))
-		--: returns(Running)
-		local steps = results.create_operation_sequence()
-		local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
-		local function give_up(trouble)
-			--: is(trouble, results.ErrorResult)
+		--: is(expected_item, Optional(WebdavItem))
+		--: is(create_result, Function({ WebdavItem }, { T }))
+		--: is(callback, results.ResultCallback(T))
+		--: returns(Operation)
+		local operation_sequence = results.create_operation_sequence()
+		local temporary_path = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
+		local function remove_temporary_file(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			dav.delete(connection, { href = href(part) }, function() end)
-			told(trouble)
+			dav.delete(connection, { href = href_from_path(temporary_path) }, function() end)
+			callback(error_result)
 		end
-		local function check(fail, next_)
-			--: is(fail, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({}, {}))
+		local function check_target(on_error, continuation)
+			--: is(on_error, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({}, {}))
 			--: returns()
-			look(steps, path, fail, function(now)
-				if before and (not now or now.is_folder or now.tag ~= before.tag) then return fail(results.failed(name .. " has changed since it was loaded")) end
-				if not before and now then return fail(there(name)) end
-				next_()
+			find_item(operation_sequence, path, on_error, function(current_item)
+				if expected_item and (not current_item or current_item.is_folder or current_item.content_tag ~= expected_item.content_tag) then return on_error(results.failed(name .. " has changed since it was loaded")) end
+				if not expected_item and current_item then return on_error(already_exists_error(name)) end
+				continuation()
 			end)
 		end
-		local function move()
-			steps.set_current_operation(dav.move(connection, { href = href(part), destination = href(path), overwrite = before and "T" or "F" }, function(answer, outcome)
-				if not answer then
-					if outcome.discriminator == "refused" and outcome.code == "412" and not before then return give_up(there(name)) end
-					return give_up(outcomes.error_result_from_outcome(outcome, true))
+		local function move_to_target()
+			operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(temporary_path), destination = href_from_path(path), overwrite = expected_item and "T" or "F" }, function(response, outcome)
+				if not response then
+					if outcome.discriminator == "refused" and outcome.code == "412" and not expected_item then return remove_temporary_file(already_exists_error(name)) end
+					return remove_temporary_file(results_from_responses.error_result_from_outcome(outcome, true))
 				end
-				look(steps, path, function() told({ discriminator = "unclear", error_message = "it was written, but can't be found" }) end, function(now)
-					if now then told(results.success(make(now))) else told({ discriminator = "unclear", error_message = "it was written, but doesn't exist" }) end
+				find_item(operation_sequence, path, function() callback({ discriminator = "unclear", error_message = "it was written, but can't be found" }) end, function(written_item)
+					if written_item then callback(results.success(create_result(written_item))) else callback({ discriminator = "unclear", error_message = "it was written, but doesn't exist" }) end
 				end)
 			end))
 		end
-		check(told, function()
-			steps.set_current_operation(dav.put(connection, { href = href(part), content = content }, outcomes.expect(false, give_up, function() check(give_up, move) end)))
+		check_target(callback, function()
+			operation_sequence.set_current_operation(dav.put(connection, { href = href_from_path(temporary_path), content = content }, results_from_responses.expect(false, remove_temporary_file, function() check_target(remove_temporary_file, move_to_target) end)))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	local function changed(name)
+	local function changed_error(name)
 		--: is(name, String)
 		--: returns(results.Failed)
 		return results.failed(name .. " has changed since it was loaded")
 	end
 	-- Compares everything that the server provides.
-	local function is_still(now, before)
-		--: is(now, Optional(Found)); is(before, Found)
+	local function is_unchanged(current_item, expected_item)
+		--: is(current_item, Optional(WebdavItem)); is(expected_item, WebdavItem)
 		--: returns(Boolean)
-		return now ~= nil and now.is_folder == before.is_folder and (before.is_folder or now.tag == before.tag)
+		return current_item ~= nil and current_item.is_folder == expected_item.is_folder and (expected_item.is_folder or current_item.content_tag == expected_item.content_tag)
 	end
-	local function the_folder(path)
+	local function folder_item_from_path(path)
 		--: is(path, String)
-		--: returns(Found)
-		return { path = path, is_folder = true, size = 0, changed_at = nil, tag = "", etag = nil }
+		--: returns(WebdavItem)
+		return { path = path, is_folder = true, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
 	end
 
 	-- before: as it was listed. to: without a "/" at the end
-	local function rename(path, name, before, to, to_name, told, next_)
+	local function rename(path, name, expected_item, new_path, new_name, on_error, continuation)
 		--: is(path, String)
 		--: is(name, String)
-		--: is(before, Found)
-		--: is(to, String)
-		--: is(to_name, String)
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Found }, {}))
-		--: returns(Running)
-		local problem = folders.problem_of_name(to_name)
-		if problem then
-			local why = results.failed(problem)
-			tools.schedule(function() told(why) end, tools.now_ms())
+		--: is(expected_item, WebdavItem)
+		--: is(new_path, String)
+		--: is(new_name, String)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ WebdavItem }, {}))
+		--: returns(Operation)
+		local error_message = folders.find_name_error(new_name)
+		if error_message then
+			local error_result = results.failed(error_message)
+			event_loop.schedule(function() on_error(error_result) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
-		local steps = results.create_operation_sequence()
-		look(steps, path, told, function(now)
-			if not is_still(now, before) then return told(changed(name)) end
+		local operation_sequence = results.create_operation_sequence()
+		find_item(operation_sequence, path, on_error, function(current_item)
+			if not is_unchanged(current_item, expected_item) then return on_error(changed_error(name)) end
 			-- rclone replaces an empty folder at the target even with `overwrite` = "F".
-			look(steps, to, told, function(other)
-				if other then return told(there(to_name)) end
-				local target = before.is_folder and to .. "/" or to
-				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F", ["if-match"] = before.etag }, function(answer, outcome)
-					if not answer then
-						if outcome.discriminator ~= "refused" or outcome.code ~= "412" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+			find_item(operation_sequence, new_path, on_error, function(existing_item)
+				if existing_item then return on_error(already_exists_error(new_name)) end
+				local target_path = expected_item.is_folder and new_path .. "/" or new_path
+				operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(path), destination = href_from_path(target_path), overwrite = "F", ["if-match"] = expected_item.strong_etag }, function(response, outcome)
+					if not response then
+						if outcome.discriminator ~= "refused" or outcome.code ~= "412" then return on_error(results_from_responses.error_result_from_outcome(outcome, true)) end
 						-- 412 doesn't say whether If-Match or `overwrite` failed.
-						return look(steps, to, told, function(since) told(since and there(to_name) or changed(name)) end)
+						return find_item(operation_sequence, new_path, on_error, function(blocking_item) on_error(blocking_item and already_exists_error(new_name) or changed_error(name)) end)
 					end
-					look(steps, target, function() told({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved)
-						if not moved then return told({ discriminator = "unclear", error_message = "it was done, but the result doesn't exist" }) end
+					find_item(operation_sequence, target_path, function() on_error({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved_item)
+						if not moved_item then return on_error({ discriminator = "unclear", error_message = "it was done, but the result doesn't exist" }) end
 						-- The ETag isn't compared, because it may change with a rename.
-						if moved.is_folder ~= before.is_folder or moved.size ~= before.size and not moved.is_folder then
-							return steps.set_current_operation(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
-								told(results.failed(name .. " has changed since it was loaded" .. (back.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. to_name)))
+						if moved_item.is_folder ~= expected_item.is_folder or moved_item.size_bytes ~= expected_item.size_bytes and not moved_item.is_folder then
+							return operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(target_path), destination = href_from_path(path), overwrite = "F" }, function(_, restore_outcome)
+								on_error(results.failed(name .. " has changed since it was loaded" .. (restore_outcome.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. new_name)))
 							end))
 						end
-						places.renamed((path:gsub("/$", "")), to)
-						next_(moved)
+						locations.record_rename((path:gsub("/$", "")), new_path)
+						continuation(moved_item)
 					end)
 				end))
 			end)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 	-- Returns nil and calls told if the folder isn't on this server
-	local function into(place, told)
-		--: is(place, folders.EntryDestination)
-		--: is(told, Function({ results.ErrorResult }, {}))
+	local function find_destination_path(destination, on_error)
+		--: is(destination, folders.EntryDestination)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
 		--: returns(Optional(String))
-		local own = places.find_folder_path(place.folder)
-		if own then return own .. "/" .. place.name end
-		tools.schedule(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
+		local folder_path = locations.find_folder_path(destination.folder)
+		if folder_path then return folder_path .. "/" .. destination.name end
+		event_loop.schedule(function() on_error(results.failed("that folder isn't on this server")) end, event_loop.now_ms())
 		return nil
 	end
 
 	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
-	function M.file(name, found, latest)
+	function M.file(name, item, latest_item)
 		--: is(name, String)
-		--: is(found, Found)
-		--: is(latest, Latest)
+		--: is(item, WebdavItem)
+		--: is(latest_item, LatestWebdavItem)
 		--: returns(files.File)
-		local path = found.path
-		return places.file(path, {
-			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag, data_losses_on_change = {},
-			read = function(told)
-				local problem = files.problem_of_size(found.size)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return dav.get(connection, { href = href(path) }, outcomes.expect(false, told, function(answer)
-					--: is(answer, dav.Get_gives)
-					told(results.success(answer.content or ""))
+		local path = item.path
+		return locations.register_file(path, {
+			is_same_as = path_locations.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, version = item.content_tag, data_losses_on_change = {},
+			read = function(callback)
+				local error_message = files.problem_of_size(item.size_bytes)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.expect(false, callback, function(response)
+					--: is(response, dav.Get_gives)
+					callback(results.success(response.content or ""))
 				end))
 			end,
-			read_part = function(range, told)
-				local steps = results.create_operation_sequence()
-				look(steps, path, told, function(now)
-					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " has changed since it was loaded")) end
-					local from = range.from_byte
-					local count = math.min(range.count_bytes, found.size - from)
-					if count <= 0 then return told(results.success("")) end
-					steps.set_current_operation(dav.get(connection, { href = href(path), range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, outcomes.expect(false, told, function(answer)
-						--: is(answer, dav.Get_gives)
-						local content = answer.content or ""
+			read_part = function(range, callback)
+				local operation_sequence = results.create_operation_sequence()
+				find_item(operation_sequence, path, callback, function(current_item)
+					if not current_item or current_item.is_folder or current_item.content_tag ~= item.content_tag then return callback(results.failed(name .. " has changed since it was loaded")) end
+					local start_offset = range.from_byte
+					local byte_count = math.min(range.count_bytes, item.size_bytes - start_offset)
+					if byte_count <= 0 then return callback(results.success("")) end
+					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.expect(false, callback, function(response)
+						--: is(response, dav.Get_gives)
+						local content = response.content or ""
 						-- RFC 9110, section 14.2: a server may ignore `range` and return the whole content.
-						if #content == found.size then content = content:sub(from + 1, from + count) end
-						if #content ~= count then return told(results.failed(name .. " has changed since it was loaded")) end
-						told(results.success(content))
+						if #content == item.size_bytes then content = content:sub(start_offset + 1, start_offset + byte_count) end
+						if #content ~= byte_count then return callback(results.failed(name .. " has changed since it was loaded")) end
+						callback(results.success(content))
 					end)))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
-			replace = function(content, told)
-				return write(path, name, content, found, function(now)
-					latest.found = now
-					return M.file(name, now, latest)
-				end, told)
+			replace = function(content, callback)
+				return write_file(path, name, content, item, function(new_item)
+					latest_item.webdav_item = new_item
+					return M.file(name, new_item, latest_item)
+				end, callback)
 			end,
 		})
 	end
 
-	function M.placed(name, found)
+	function M.create_file_entry(name, item)
 		--: is(name, String)
-		--: is(found, Found)
-		--: returns(folders.PlacedFile)
-		local path, latest = found.path, { found = found }
-		--: is(latest, Latest)
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.ResultCallback(folders.PlacedFile))
-			--: returns(Running)
-			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.success(M.placed(to_name, now))) end)
+		--: is(item, WebdavItem)
+		--: returns(folders.FileEntry)
+		local path, latest_item = item.path, { webdav_item = item }
+		--: is(latest_item, LatestWebdavItem)
+		local function rename_file(new_path, new_name, callback)
+			--: is(new_path, String)
+			--: is(new_name, String)
+			--: is(callback, results.ResultCallback(folders.FileEntry))
+			--: returns(Operation)
+			return rename(path, name, latest_item.webdav_item, new_path, new_name, callback, function(new_item) callback(results.success(M.create_file_entry(new_name, new_item))) end)
 		end
-		return places.register_placed_file(path, {
-			discriminator = "file", entity_tag = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
-			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
-			move_to = function(place, told)
-				local to = into(place, told)
-				if not to then return { cancel = function() end } end
-				return renamed(to, place.name, told)
+		return locations.register_placed_file(path, {
+			discriminator = "file", entity_tag = (item.strong_etag or item.changed_at_unix_seconds) and item.content_tag or "", name = name, file = M.file(name, item, latest_item), has_same_path = path_locations.never_same,
+			rename = function(new_name, callback) return rename_file(path:sub(1, #path - #name) .. new_name, new_name, callback) end,
+			move_to = function(destination, callback)
+				local new_path = find_destination_path(destination, callback)
+				if not new_path then return { cancel = function() end } end
+				return rename_file(new_path, destination.name, callback)
 			end,
-			remove = function(told)
-				local steps = results.create_operation_sequence()
-				look(steps, path, told, function(now)
-					if not is_still(now, latest.found) then return told(changed(name)) end
-					steps.set_current_operation(dav.delete(connection, { href = href(path), ["if-match"] = latest.found.etag }, function(_, outcome)
-						if outcome.discriminator == "refused" and outcome.code == "412" then return told(changed(name)) end
-						if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
-						places.removed(path)
-						told(results.success_without_value)
+			remove = function(callback)
+				local operation_sequence = results.create_operation_sequence()
+				find_item(operation_sequence, path, callback, function(current_item)
+					if not is_unchanged(current_item, latest_item.webdav_item) then return callback(changed_error(name)) end
+					operation_sequence.set_current_operation(dav.delete(connection, { href = href_from_path(path), ["if-match"] = latest_item.webdav_item.strong_etag }, function(_, outcome)
+						if outcome.discriminator == "refused" and outcome.code == "412" then return callback(changed_error(name)) end
+						if outcome.discriminator ~= "answer" then return callback(results_from_responses.error_result_from_outcome(outcome, true)) end
+						locations.record_removal(path)
+						callback(results.success_without_value)
 					end))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
 		})
 	end
 
 	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
-	local function list(path, name_there, told)
+	local function list(path, listed_name, callback)
 		--: is(path, String)
-		--: is(name_there, Optional(String))
-		--: is(told, results.ResultCallback(List(folders.Entry)))
-		--: returns(Running)
-		return dav.propfind(connection, { href = href(path), depth = "1", propfind = PROPERTIES }, outcomes.expect(false, told, function(answer)
-			--: is(answer, dav.DAV_multistatus)
-			local items = {}
-			--: is(items, List(folders.Entry))
-			for _, response in ipairs(answer.response or {}) do
-				local found = read(response)
-				if name_there and found and not found.is_folder and found.path == path:sub(1, -2) then return told(changed(name_there)) end
-				local name = found and found.path:sub(1, #path) == path and found.path:sub(#path + 1):match("^([^/]+)/?$")
-				if found and name then items[#items + 1] = found.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, found) end
+		--: is(listed_name, Optional(String))
+		--: is(callback, results.ResultCallback(List(folders.Entry)))
+		--: returns(Operation)
+		return dav.propfind(connection, { href = href_from_path(path), depth = "1", propfind = PROPERTIES }, results_from_responses.expect(false, callback, function(multistatus)
+			--: is(multistatus, dav.DAV_multistatus)
+			local entries = {}
+			--: is(entries, List(folders.Entry))
+			for _, response in ipairs(multistatus.response or {}) do
+				local item = item_from_response(response)
+				if listed_name and item and not item.is_folder and item.path == path:sub(1, -2) then return callback(changed_error(listed_name)) end
+				local name = item and item.path:sub(1, #path) == path and item.path:sub(#path + 1):match("^([^/]+)/?$")
+				if item and name then entries[#entries + 1] = item.is_folder and M.create_subfolder_entry(path .. name .. "/", name) or M.create_file_entry(name, item) end
 			end
-			told(results.success(items))
+			callback(results.success(entries))
 		end))
 	end
 
-	function M.subfolder(path, name)
+	function M.create_subfolder_entry(path, name)
 		--: is(path, String)
 		--: is(name, String)
 		--: returns(folders.Subfolder)
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.ResultCallback(folders.Subfolder))
-			--: returns(Running)
-			return rename(path, name, the_folder(path), to, to_name, told, function() told(results.success(M.subfolder(to .. "/", to_name))) end)
+		local function rename_folder(new_path, new_name, callback)
+			--: is(new_path, String)
+			--: is(new_name, String)
+			--: is(callback, results.ResultCallback(folders.Subfolder))
+			--: returns(Operation)
+			return rename(path, name, folder_item_from_path(path), new_path, new_name, callback, function() callback(results.success(M.create_subfolder_entry(new_path .. "/", new_name))) end)
 		end
-		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path, name), { entity_tag = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
-			local steps, part = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
-			local aside = path:sub(1, -#name - 2) .. part .. "/"
+		return locations.register_subfolder((path:gsub("/$", "")), folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
+			local operation_sequence, temporary_name = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
+			local temporary_path = path:sub(1, -#name - 2) .. temporary_name .. "/"
 			-- next_: if the folder is empty, otherwise not_so
-			local function empty(from, not_so, next_)
-				--: is(from, String)
-				--: is(not_so, Function({ results.ErrorResult }, {}))
-				--: is(next_, Function({}, {}))
+			local function check_empty(folder_path, on_error, continuation)
+				--: is(folder_path, String)
+				--: is(on_error, Function({ results.ErrorResult }, {}))
+				--: is(continuation, Function({}, {}))
 				--: returns()
-				steps.set_current_operation(list(from, name, function(listed)
-					if listed.discriminator ~= "done" then return not_so(listed) end
-					if #listed.value > 0 then return not_so(results.failed(name .. " isn't empty")) end
-					next_()
+				operation_sequence.set_current_operation(list(folder_path, name, function(entries_result)
+					if entries_result.discriminator ~= "done" then return on_error(entries_result) end
+					if #entries_result.value > 0 then return on_error(results.failed(name .. " isn't empty")) end
+					continuation()
 				end))
 			end
-			local function delete(from, not_so)
-				--: is(from, String)
-				--: is(not_so, Function({ results.ErrorResult }, {}))
+			local function delete_folder(folder_path, on_error)
+				--: is(folder_path, String)
+				--: is(on_error, Function({ results.ErrorResult }, {}))
 				--: returns()
-				steps.set_current_operation(dav.delete(connection, { href = href(from) }, function(_, outcome)
-					if outcome.discriminator ~= "answer" then return not_so(outcomes.error_result_from_outcome(outcome, true)) end
-					places.removed((path:gsub("/$", "")))
-					told(results.success_without_value)
+				operation_sequence.set_current_operation(dav.delete(connection, { href = href_from_path(folder_path) }, function(_, outcome)
+					if outcome.discriminator ~= "answer" then return on_error(results_from_responses.error_result_from_outcome(outcome, true)) end
+					locations.record_removal((path:gsub("/$", "")))
+					callback(results.success_without_value)
 				end))
 			end
-			local function give_back(trouble)
-				--: is(trouble, results.ErrorResult)
+			local function restore_name(error_result)
+				--: is(error_result, results.ErrorResult)
 				--: returns()
-				steps.set_current_operation(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
-					told(outcome.discriminator == "answer" and trouble or results.failed(results.error_message_from_result(trouble) .. ". It's now called " .. part))
+				operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(temporary_path), destination = href_from_path(path), overwrite = "F" }, function(_, outcome)
+					callback(outcome.discriminator == "answer" and error_result or results.failed(results.error_message_from_result(error_result) .. ". It's now called " .. temporary_name))
 				end))
 			end
-			empty(path, told, function()
-				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(aside), overwrite = "F" }, function(_, outcome)
-					if outcome.discriminator == "refused" then return delete(path, told) end
-					if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
-					empty(aside, give_back, function() delete(aside, give_back) end)
+			check_empty(path, callback, function()
+				operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(path), destination = href_from_path(temporary_path), overwrite = "F" }, function(_, outcome)
+					if outcome.discriminator == "refused" then return delete_folder(path, callback) end
+					if outcome.discriminator ~= "answer" then return callback(results_from_responses.error_result_from_outcome(outcome, true)) end
+					check_empty(temporary_path, restore_name, function() delete_folder(temporary_path, restore_name) end)
 				end))
 			end)
-			return steps.operation
-		end, rename = function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, move_to = function(place, told)
-			local to = into(place, told)
-			if not to then return { cancel = function() end } end
-			return renamed(to, place.name, told)
+			return operation_sequence.operation
+		end, rename = function(new_name, callback) return rename_folder(path:sub(1, -#name - 2) .. new_name, new_name, callback) end, move_to = function(destination, callback)
+			local new_path = find_destination_path(destination, callback)
+			if not new_path then return { cancel = function() end } end
+			return rename_folder(new_path, destination.name, callback)
 		end }))
 	end
 
 	-- name_there: as for list
-	function M.folder(path, name_there)
+	function M.folder(path, listed_name)
 		--: is(path, String)
-		--: is(name_there, Optional(String))
+		--: is(listed_name, Optional(String))
 		--: returns(folders.Folder)
-		return places.folder((path:gsub("/$", "")), {
-			find_one = function(name, told)
-				if folders.problem_of_name(name) then return results.deliver_later(tools, told, results.success(nil)) end
-				local steps = results.create_operation_sequence()
-				look(steps, path .. name, told, function(now)
-					if not now and not name_there then return told(results.success(nil)) end
-					if not now then
+		return locations.register_folder((path:gsub("/$", "")), {
+			find_one = function(name, callback)
+				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
+				local operation_sequence = results.create_operation_sequence()
+				find_item(operation_sequence, path .. name, callback, function(current_item)
+					if not current_item and not listed_name then return callback(results.success(nil)) end
+					if not current_item then
 						-- Distinguishes a missing entry from a missing folder.
-						return look(steps, path, told, function(own)
-							if own and own.is_folder then told(results.success(nil)) else told(changed(name_there or "")) end
+						return find_item(operation_sequence, path, callback, function(folder_item)
+							if folder_item and folder_item.is_folder then callback(results.success(nil)) else callback(changed_error(listed_name or "")) end
 						end)
 					end
-					told(results.success(now.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, now)))
+					callback(results.success(current_item.is_folder and M.create_subfolder_entry(path .. name .. "/", name) or M.create_file_entry(name, current_item)))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
-			list = function(told)
-				return list(path, name_there, function(listed)
-					if listed.discriminator == "done" then told(results.list_page_result(listed.value, nil)) else told(listed) end
+			list = function(callback)
+				return list(path, listed_name, function(entries_result)
+					if entries_result.discriminator == "done" then callback(results.list_page_result(entries_result.value, nil)) else callback(entries_result) end
 				end)
 			end,
-			add_file = function(file, told)
-				local problem = folders.problem_of_name(file.name)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return write(path .. file.name, file.name, file.content, nil, function(now) return M.placed(file.name, now) end, told)
+			add_file = function(new_file, callback)
+				local error_message = folders.find_name_error(new_file.name)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				return write_file(path .. new_file.name, new_file.name, new_file.content, nil, function(new_item) return M.create_file_entry(new_file.name, new_item) end, callback)
 			end,
-			add_folder = function(name, told)
-				local problem = folders.problem_of_name(name)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				local steps = results.create_operation_sequence()
+			add_folder = function(name, callback)
+				local error_message = folders.find_name_error(name)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				local operation_sequence = results.create_operation_sequence()
 				-- rclone reports success for MKCOL if the folder already exists.
-				look(steps, path .. name, told, function(now)
-					if now then return told(there(name)) end
-					steps.set_current_operation(dav.mkcol(connection, { href = href(path .. name .. "/") }, function(_, outcome)
-						if outcome.discriminator == "answer" then told(results.success(M.subfolder(path .. name .. "/", name)))
+				find_item(operation_sequence, path .. name, callback, function(existing_item)
+					if existing_item then return callback(already_exists_error(name)) end
+					operation_sequence.set_current_operation(dav.mkcol(connection, { href = href_from_path(path .. name .. "/") }, function(_, outcome)
+						if outcome.discriminator == "answer" then callback(results.success(M.create_subfolder_entry(path .. name .. "/", name)))
 						-- RFC 4918, section 9.3.1
-						elseif outcome.discriminator == "refused" and outcome.code == "405" then told(there(name))
-						else told(outcomes.error_result_from_outcome(outcome, true)) end
+						elseif outcome.discriminator == "refused" and outcome.code == "405" then callback(already_exists_error(name))
+						else callback(results_from_responses.error_result_from_outcome(outcome, true)) end
 					end))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
 		})
 	end

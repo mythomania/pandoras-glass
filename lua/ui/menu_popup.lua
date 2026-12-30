@@ -76,7 +76,7 @@ local function open(o)
 	end
 	local _, _, w, h = tree.box_of(menu)
 	local popup, why = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
-		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, translucent = true })
+		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
 	if not popup then
 		ui:close()
 		return nil, why
@@ -86,7 +86,7 @@ local function open(o)
 end
 
 function Popped:event(e)
-	--: is(e, windows.Event)
+	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	local popup, input = self.popup, self.input
 	if self.gone then return false end
@@ -123,7 +123,7 @@ end
 
 function Popped:show()
 	local popup, ui = self.popup, self.ui
-	if self.gone or not popup:ready() then return end
+	if self.gone or not popup:can_draw_frame() then return end
 	ui:update()
 	if not ui.hub.stale then return end
 	local list, changed = ui:frame()
@@ -131,7 +131,7 @@ function Popped:show()
 	self.input:hover()
 end
 
-function Popped:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:ready()) end
+function Popped:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:can_draw_frame()) end
 
 function Popped:next_ms() return self.kept:timers():run(self.now_ms()) end
 

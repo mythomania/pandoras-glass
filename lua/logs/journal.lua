@@ -20,7 +20,7 @@ local schema = require("net.schema")
 
 local M = {}
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), directory = Optional(places.Place) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), directory = Optional(places.PathCapability) }
 --: Raw = { first_value_by_name = Map(String, String), fields = List(logs.Field) }
 --: Journal = { log = logs.Log, read = Function({ results.OperationSequence, List(journalctl.OfJournalctl), Function({ results.ErrorResult }, {}), Function({ List(Raw) }, {}) }, {}) }
 
@@ -53,7 +53,7 @@ end
 local function raw_of(line)
 	--: is(line, String)
 	--: returns(Optional(Raw))
-	local fields = schema.fields((json.read(line)))
+	local fields = schema.fields((json.parse(line)))
 	if not fields then return nil end
 	local raw = { first_value_by_name = {}, fields = {} } --: is(raw, Raw)
 	local names = {} --: is(names, List(String))
@@ -125,7 +125,7 @@ function M.new(options)
 		for _, one in ipairs(arguments) do all[#all + 1] = one end
 		local pieces, said = {}, {}
 		--: is(pieces, List(String)); is(said, List(String))
-		local own, why = options.program:run(own_words.call(all), { directory = options.place, environment = options.environment, input = nil, network = nil, notes_files = nil }, { output = function(bytes)
+		local own, why = options.program:run(own_words.call(all), { process_working_directory = options.place, environment = options.environment, accepts_input = nil, allows_network = nil, records_file_changes = nil }, { on_output = function(bytes)
 			local from = 1
 			while true do
 				local at = bytes:find("\n", from, true)
@@ -142,10 +142,10 @@ function M.new(options)
 			if text:find("insufficient permissions", 1, true) then return ended(results.failed(text)) end
 			local hidden = text:find("not seeing messages", 1, true) and text or nil
 			-- It returns 1 also if nothing has the words that it looks for, but then it has nothing else to say.
-			if ending.code == 0 or ending.code == 1 and (text == "" or hidden) then return ended(nil, hidden) end
-			if ending.stopped then return ended({ discriminator = "stopped" }) end
-			if not ending.code then return ended({ discriminator = "not now", error_message = "journalctl was ended", again_in_ms = nil }) end
-			ended(results.failed(text ~= "" and text or ("journalctl ended with %d"):format(ending.code or 0)))
+			if ending.process_exit_code == 0 or ending.process_exit_code == 1 and (text == "" or hidden) then return ended(nil, hidden) end
+			if ending.was_stopped then return ended({ discriminator = "stopped" }) end
+			if not ending.process_exit_code then return ended({ discriminator = "not now", error_message = "journalctl was ended", retry_after_ms = nil }) end
+			ended(results.failed(text ~= "" and text or ("journalctl ended with %d"):format(ending.process_exit_code or 0)))
 		end })
 		if own then
 			local running = own
@@ -236,7 +236,7 @@ function M.new(options)
 			-- It only finds a program by its whole name, as it's written. The names that it has are listed at once, however many entries there are.
 			local steps, has_one = results.create_operation_sequence(), false
 			steps.set_current_operation(run_lines({ own_words.field("SYSLOG_IDENTIFIER") }, function(name)
-				if property.fits({ { discriminator = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
+				if property.matches_conditions({ { discriminator = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
 			end, function(trouble)
 				if trouble then return hear(trouble) end
 				if not has_one then return hear(results.list_page_result({}, nil)) end
@@ -244,27 +244,27 @@ function M.new(options)
 			end))
 			return steps.operation
 		end
-		return finding.by_looking(list, logs.properties_of).find_items(conditions, told)
+		return finding.create_searchable_from_list(list, logs.properties_of).find_items(conditions, told)
 	end
 
 	local function follow(follower)
-		--: is(follower, results.Follower(logs.Entry))
+		--: is(follower, results.EventListener(logs.Entry))
 		--: returns(results.Operation)
-		local steady, is_stopped, is_begun, last, current = results.steady(follower), false, false, nil, nil
+		local steady, is_stopped, is_begun, last, current = results.create_deduplicating_listener(follower), false, false, nil, nil
 		--: is(last, Optional(String)); is(current, Optional(results.Operation))
 		local begin = function() end
 		local function fail(trouble)
 			--: is(trouble, Optional(results.ErrorResult))
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(trouble and results.error_message_from_result(trouble) or "journalctl ended")
+			steady.on_interrupted(trouble and results.error_message_from_result(trouble) or "journalctl ended")
 			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		local function go_on()
 			if is_stopped then return end
 			is_begun = true
 			-- From an entry on that is known, or else from the very first, nothing can be missed.
-			steady.started({ can_have_missed_events = false })
+			steady.on_started({ can_have_missed_events = false })
 			local arguments = { own_words.follow(), own_words.no_tail() }
 			local cursor = last
 			if cursor then arguments[#arguments + 1] = own_words.after_cursor(cursor) end

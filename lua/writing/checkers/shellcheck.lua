@@ -64,7 +64,7 @@ end
 local function read(ended, lines)
 	--: is(ended, checked.Ended); is(lines, checked.Lines)
 	if ended.code > 1 then return nil, ended.said:match("^%s*(.-)%s*$") end
-	local value, why = json.read(ended.output)
+	local value, why = json.parse(ended.output)
 	if value == nil then return nil, why end
 	local out = {} --: is(out, List(checked.Found))
 	for _, one in ipairs(items_of(field(value, "comments"))) do

@@ -97,7 +97,7 @@ return function(options)
 				--: is(losses, List(results.DataLoss))
 				if own.problem then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.problem } end
 				local opened = { picture = given_picture(own), icc_profile = own.profile, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
-				told(results.with_losses(opened, losses))
+				told(results.success_with_data_losses(opened, losses))
 			end, function(answer)
 				local is_stopped = false
 				options.open_picture({ bytes = read.value }, function(own, why)
@@ -124,7 +124,7 @@ return function(options)
 			local function next_piece()
 				--: returns()
 				if at >= count then return told(results.success(out)) end
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				local many = min(count - at, math.floor(MOST_SAMPLES / sound.channels))
 				steps.set_current_operation(asked(function(result)
 					--: is(result, results.Result(memories.Floats))
@@ -253,7 +253,7 @@ return function(options)
 						own:close()
 						copy.remove()
 					end } --: is(opened, opening.OpenedFilm)
-					told(results.with_losses(opened, losses))
+					told(results.success_with_data_losses(opened, losses))
 				end
 				local function look_for_cover(seconds)
 					--: is(seconds, Number)

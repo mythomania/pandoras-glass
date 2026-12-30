@@ -67,7 +67,7 @@ function M.new(tools, secret, columns, now)
 		order[#order + 1], own.pages[page.id], own.pages[(page.id:gsub("%-", ""))] = page, page, page
 		return page
 	end
-	local function answer(status, value) return server.answer(status, "application/json", json.write(value)) end
+	local function answer(status, value) return server.answer(status, "application/json", json.serialize(value)) end
 	local function refuse(status, code, why) return answer(status .. " Refused", object({ object = "error", status = status, code = code, message = why })) end
 	local function no(why) return refuse(400, "validation_error", why) end
 	local function not_there() return refuse(404, "object_not_found", "Could not find page. Make sure the relevant pages are shared with your integration.") end
@@ -98,9 +98,9 @@ function M.new(tools, secret, columns, now)
 		if not head:lower():find("\r\nnotion-version: 2026-12-01", 1, true) then return refuse(400, "missing_version", "Notion-Version header should be defined.") end
 		if own.refuse_next > 0 then
 			own.refuse_next = own.refuse_next - 1
-			return server.answer("429 Too Many Requests", "application/json", json.write(object({ object = "error", status = 429, code = "rate_limited", message = "You have been rate limited." })), "Retry-After: 0\r\n")
+			return server.answer("429 Too Many Requests", "application/json", json.serialize(object({ object = "error", status = 429, code = "rate_limited", message = "You have been rate limited." })), "Retry-After: 0\r\n")
 		end
-		local path, sent = target:match("^[^?]*"), body ~= "" and json.read(body).fields or nil
+		local path, sent = target:match("^[^?]*"), body ~= "" and json.parse(body).fields or nil
 		if path == "/v1/data_sources/" .. own.source_id then
 			local all = {}
 			for name, kind in pairs(columns) do all[name] = object({ id = name:lower(), name = name, type = kind }) end

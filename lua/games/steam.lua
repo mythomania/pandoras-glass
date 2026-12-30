@@ -118,7 +118,7 @@ local function create_steam_library(options)
 				if result.discriminator ~= "done" then return callback(result) end
 				local deadline_ms = event_loop.now_ms() + options.launch_timeout_ms
 				local function check_for_start()
-					if operation_sequence.is_stopped() then return end
+					if operation_sequence.is_canceled() then return end
 					for _, running_game in ipairs(running_steam_games and running_steam_games.list_running_games() or {}) do if running_game.app_id == app_id and not previous_process_ids[running_game.process_id] then return callback(results.success(create_session(running_game))) end end
 					if not running_steam_games or event_loop.now_ms() >= deadline_ms then return callback({ discriminator = "unclear", error_message = "sent to Steam, but no running game was detected" }) end
 					event_loop.schedule(check_for_start, event_loop.now_ms() + POLL_INTERVAL_MS)
@@ -176,11 +176,11 @@ local function create_steam_library(options)
 		--: is(entries, List(games.LibraryEntry)); is(data_losses, List(results.DataLoss)); is(metadata_by_app_id, Map(String, games.GameMetadata))
 		local function add_owned_games()
 			local list_owned_games = options.list_owned_games
-			if not list_owned_games then return callback(results.with_losses(entries, data_losses)) end
+			if not list_owned_games then return callback(results.success_with_data_losses(entries, data_losses)) end
 			operation_sequence.set_current_operation(list_owned_games(function(owned_games_result)
 				if owned_games_result.discriminator ~= "done" then
 					data_losses[#data_losses + 1] = { lost_item_description = "games that aren't installed", reason = results.error_message_from_result(owned_games_result) }
-					return callback(results.with_losses(entries, data_losses))
+					return callback(results.success_with_data_losses(entries, data_losses))
 				end
 				for _, owned_game in ipairs(owned_games_result.value) do
 					local installed_metadata = metadata_by_app_id[owned_game.app_id]
@@ -190,7 +190,7 @@ local function create_steam_library(options)
 					elseif not requested_app_id or requested_app_id == owned_game.app_id then entries[#entries + 1] = create_entry(owned_game.app_id, owned_game.metadata, false, nil)
 					else continue end
 				end
-				callback(results.with_losses(entries, data_losses))
+				callback(results.success_with_data_losses(entries, data_losses))
 			end))
 		end
 		local function add_app_manifest(manifest_text, manifest_name)
@@ -240,7 +240,7 @@ local function create_steam_library(options)
 					return read_steamapps_folders(steamapps_folders, folder_index + 1)
 				end
 				local manifest_files = {}
-				--: is(manifest_files, List(folders.PlacedFile))
+				--: is(manifest_files, List(folders.FileEntry))
 				for _, folder_entry in ipairs(list_result.value) do if folder_entry.discriminator == "file" then if folder_entry.name:find("^appmanifest_%d+%.acf$") then manifest_files[#manifest_files + 1] = folder_entry end else continue end end
 				local function read_next_file()
 					--: returns()
@@ -289,7 +289,7 @@ local function create_steam_library(options)
 		if not key:find("^%d+$") then return results.deliver_later(event_loop, callback, results.success(nil)) end
 		return read_library(key, function(library_result)
 			if library_result.discriminator ~= "done" then return callback(library_result) end
-			local entry, data_loss = library_result.value.value[1], library_result.value.losses[1]
+			local entry, data_loss = library_result.value.value[1], library_result.value.data_losses[1]
 			if not entry and data_loss then return callback(results.failed("game not found, and some of Steam's files can't be read: " .. data_loss.reason)) end
 			callback(results.success(entry))
 		end)

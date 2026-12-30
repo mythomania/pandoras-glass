@@ -24,7 +24,7 @@ local function day_of(year, month, day)
 	--: is(year, Optional(String)); is(month, Optional(String)); is(day, Optional(String))
 	--: returns(Optional(days.Day))
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
-	return days.is_real(own) and own or nil
+	return days.is_valid_day(own) and own or nil
 end
 local function date_written(day)
 	--: is(day, days.Day)
@@ -76,7 +76,7 @@ function M.read(box, parts, take_tag)
 		return tostring(name):sub(ends) == "" and "" or gap .. tostring(name):sub(ends)
 	end)
 	return { block = box.block, title = noted.plain_text_from_line(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { discriminator = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
-		done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
+		done_at_unix_seconds = done and days.day_number_from_day(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
 
 function M.apply_task_change(content, task, doing, own, take_tag, clock)

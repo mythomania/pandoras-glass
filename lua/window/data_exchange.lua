@@ -11,14 +11,14 @@ local latin1 = require("window.latin1")
 -- others that ends like a drag that was canceled. On the clipboard: something else is there now.
 -- can_move: of a drag of files: other programs may move them if the person asks for that. nil: they may only copy.
 -- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
---: DataSource = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), can_move = Optional(Boolean), types_to_store = Optional(List(String)) }
+--: DataSource = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), allows_move = Optional(Boolean), types_to_store = Optional(List(String)) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- read_part(type, most, fn) -> stop: the same, but fn(nil) as soon as there are more than `most` bytes; not called after stop(). nil: not supported here.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
 -- keys() -> the modifiers held, at the drop those held then, or nil if the desktop doesn't tell; nil: not supported here. can_move() -> whether the program it's from allows moving.
 -- shows(verb): "copy", "move" or "link", for the pointer, where the program under it decides about that.
---: Keys = { ctrl = Boolean, shift = Boolean, alt = Boolean }
---: DataOffer = { keys = Optional(Function({}, { Optional(Keys) })), can_move = Optional(Function({}, { Boolean })), set_drop_effect = Optional(Function({ String }, {})), read_part = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), accept_type = Function({ Optional(String) }, {}), finish_reading = Function({}, {}) }
+--: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean }
+--: DataOffer = { get_pressed_modifiers = Optional(Function({}, { Optional(PressedModifiers) })), is_move_allowed = Optional(Function({}, { Boolean })), set_drop_effect = Optional(Function({ String }, {})), read_with_limit = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), accept_type = Function({ Optional(String) }, {}), finish_reading = Function({}, {}) }
 --: DataOfferCallback = Function({ Optional(DataOffer) }, {})
 
 
@@ -27,46 +27,46 @@ local M = {}
 -- The text types to offer and to request, best first; STRING is Latin-1.
 local TEXT_TYPES = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING" }
 
-local function text_of(text)
+local function create_text_source(text)
 	--: is(text, String)
 	--: returns(DataSource)
-	return { types = TEXT_TYPES, write = function(mime, give) give(mime == "STRING" and latin1.from_utf8(text) or text) end }
+	return { types = TEXT_TYPES, write = function(media_type, callback) callback(media_type == "STRING" and latin1.from_utf8(text) or text) end }
 end
 
-local function text_type(types)
+local function find_text_type(types)
 	--: is(types, Map(String, Boolean))
 	--: returns(Optional(String))
-	for _, t in ipairs(TEXT_TYPES) do
-		if types[t] then return t end
+	for _, media_type in ipairs(TEXT_TYPES) do
+		if types[media_type] then return media_type end
 	end
 	return nil
 end
 
-local function read_text(given, fn)
-	--: is(given, DataOffer)
-	--: is(fn, Function({ Optional(String) }, {}))
+local function read_text(data_offer, callback)
+	--: is(data_offer, DataOffer)
+	--: is(callback, Function({ Optional(String) }, {}))
 	--: returns()
-	local mime = text_type(given.types) or TEXT_TYPES[1] or ""
-	given.read(mime, function(data)
-		if data and mime == "STRING" then data = latin1.to_utf8(data) end
-		fn(data)
+	local media_type = find_text_type(data_offer.types) or TEXT_TYPES[1] or ""
+	data_offer.read(media_type, function(bytes)
+		if bytes and media_type == "STRING" then bytes = latin1.to_utf8(bytes) end
+		callback(bytes)
 	end)
 end
 
-local function nothing() end
+local function do_nothing() end
 
-function M.from_here(offered, later)
-	--: is(offered, DataSource)
-	--: is(later, Function({ Function({}, {}) }, {}))
+function M.create_local_offer(data_source, schedule)
+	--: is(data_source, DataSource)
+	--: is(schedule, Function({ Function({}, {}) }, {}))
 	--: returns(DataOffer)
 	local types = {} --: is(types, Map(String, Boolean))
-	for _, mime in ipairs(offered.types) do types[mime] = true end
-	return { types = types, read = function(mime, fn)
-		if not types[mime] then return later(function() fn(nil) end) end
-		offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
-	end, accept_type = nothing, finish_reading = nothing }
+	for _, media_type in ipairs(data_source.types) do types[media_type] = true end
+	return { types = types, read = function(media_type, callback)
+		if not types[media_type] then return schedule(function() callback(nil) end) end
+		data_source.write(media_type, function(bytes) schedule(function() callback(bytes) end) end)
+	end, accept_type = do_nothing, finish_reading = do_nothing }
 end
 
-M.text, M.text_type, M.read_text = text_of, text_type, read_text
+M.create_text_source, M.find_text_type, M.read_text = create_text_source, find_text_type, read_text
 
 return M

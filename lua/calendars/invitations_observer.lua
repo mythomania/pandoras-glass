@@ -168,7 +168,7 @@ end
 function texts.Invited(value)
 	--: is(value, Invited)
 	--: returns(String)
-	return call_observer.fields("Invited", call_observer.field("event", calendar_observer.texts.Event(value.event)))
+	return call_observer.format_record("Invited", call_observer.format_field("event", calendar_observer.texts.Event(value.event)))
 end
 function walks.Invited(value, visitor)
 	--: is(value, Invited)
@@ -217,7 +217,7 @@ end
 function texts.EventCancellation(value)
 	--: is(value, EventCancellation)
 	--: returns(String)
-	return call_observer.fields("EventCancellation", call_observer.field("event", calendar_observer.texts.Event(value.event)))
+	return call_observer.format_record("EventCancellation", call_observer.format_field("event", calendar_observer.texts.Event(value.event)))
 end
 function walks.EventCancellation(value, visitor)
 	--: is(value, EventCancellation)
@@ -267,7 +267,7 @@ end
 function texts.Answered(value)
 	--: is(value, Answered)
 	--: returns(String)
-	return call_observer.fields("Answered", call_observer.field("event", calendar_observer.texts.Event(value.event)) .. call_observer.field("guest", calendar_observer.texts.Guest(value.guest)))
+	return call_observer.format_record("Answered", call_observer.format_field("event", calendar_observer.texts.Event(value.event)) .. call_observer.format_field("guest", calendar_observer.texts.Guest(value.guest)))
 end
 function walks.Answered(value, visitor)
 	--: is(value, Answered)
@@ -338,14 +338,14 @@ function kinds.Invitations(watcher)
 		local wrapped = {
 			read = function(given, told)
 			local given_noted = kind_mail_MailContent(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kind_mail_MailContent(watcher).unwrap(given), own_told) end, call_observer.with_losses(call_observer.list(kinds.Invitation(watcher))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_read(kind_mail_MailContent(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Invitation(watcher))), watcher.began, function(result)
 				local call = { does = "invitations.Invitations.read", on = on(), given = given_noted, result = result } --: is(call, Invitations_read)
 				return call
 			end)(told)
 		end,
 			invite = function(given, told)
 			local given_noted = kind_calendar_Event(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_invite(kind_calendar_Event(watcher).unwrap(given), own_told) end, call_observer.list(kind_mail_FailedRecipient(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_invite(kind_calendar_Event(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kind_mail_FailedRecipient(watcher)), watcher.began, function(result)
 				local call = { does = "invitations.Invitations.invite", on = on(), given = given_noted, result = result } --: is(call, Invitations_invite)
 				return call
 			end)(told)
@@ -514,7 +514,7 @@ function M.visit(call, visitor)
 	elseif call.does == "invitations.Invitations.read" then
 		walks.Invitations(call.on, visitor)
 		walk_mail_MailContent(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.Invitation)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.Invitation)))(call.result, visitor)
 	else
 		walks.Invitations(call.on, visitor)
 		walk_calendar_Event(call.given, visitor)
@@ -607,15 +607,15 @@ function M.to_text(call)
 	elseif call.does == "mail.MailSender.send_mail" then
 		return mail_observer.to_text(call)
 	elseif call.does == "invitations.Invited.answer" then
-		return texts.Invited(call.on) .. ": answer(" .. calendar_observer.texts.Answer(call.given) .. ")" .. call_observer.result_text(calendar_observer.texts.Event)(call.result)
+		return texts.Invited(call.on) .. ": answer(" .. calendar_observer.texts.Answer(call.given) .. ")" .. call_observer.create_result_formatter(calendar_observer.texts.Event)(call.result)
 	elseif call.does == "invitations.EventCancellation.accept" then
-		return texts.EventCancellation(call.on) .. ": accept()" .. call_observer.result_text(calendar_observer.texts.Event)(call.result)
+		return texts.EventCancellation(call.on) .. ": accept()" .. call_observer.create_result_formatter(calendar_observer.texts.Event)(call.result)
 	elseif call.does == "invitations.Answered.accept" then
-		return texts.Answered(call.on) .. ": accept()" .. call_observer.result_text(calendar_observer.texts.Event)(call.result)
+		return texts.Answered(call.on) .. ": accept()" .. call_observer.create_result_formatter(calendar_observer.texts.Event)(call.result)
 	elseif call.does == "invitations.Invitations.read" then
-		return texts.Invitations(call.on) .. ": read(" .. mail_observer.texts.MailContent(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.Invitation)))(call.result)
+		return texts.Invitations(call.on) .. ": read(" .. mail_observer.texts.MailContent(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Invitation)))(call.result)
 	else
-		return texts.Invitations(call.on) .. ": invite(" .. calendar_observer.texts.Event(call.given) .. ")" .. call_observer.result_text(call_observer.list_text(mail_observer.texts.FailedRecipient))(call.result)
+		return texts.Invitations(call.on) .. ": invite(" .. calendar_observer.texts.Event(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(mail_observer.texts.FailedRecipient))(call.result)
 	end
 end
 

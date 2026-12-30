@@ -158,9 +158,9 @@ function M.clock(text)
 	--: returns(Optional(Number))
 	local year, month, date = text:match("^(%d%d%d%d)[:%-](%d%d)[:%-](%d%d)")
 	local day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(date or "") or 0 } --: is(day, days.Day)
-	if not days.is_real(day) or day.year == 0 then return nil end
+	if not days.is_valid_day(day) or day.year == 0 then return nil end
 	local hour, minute, second = text:match("^.%d%d%d.%d%d.%d%d[ T](%d%d):(%d%d):?(%d?%d?)")
-	return days.clock(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, tonumber(second or "") or 0)
+	return days.clock_from_date_and_time(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, tonumber(second or "") or 0)
 end
 
 function M.date(text)

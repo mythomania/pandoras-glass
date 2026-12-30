@@ -15,7 +15,7 @@ local M = {}
 --: Charging = OneOf("charging", "discharging", "full", "neither", "unknown")
 --: Battery = { name = String, charge = Number, charging_state = Charging, health = Optional(Number), seconds_left = Optional(Number) }
 --: PowerState = { is_plugged_in = Optional(Boolean), batteries = List(Battery) }
---: PowerSupply = { find_state = results.ReadOnly(Function({ results.ResultCallback(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(PowerState) }, { Running }))) }
+--: PowerSupply = { find_state = results.ReadOnly(Function({ results.ResultCallback(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(PowerState) }, { Running }))) }
 
 function M.comparison_key_from_state(state)
 	--: is(state, PowerState)

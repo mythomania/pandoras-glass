@@ -2,7 +2,7 @@
 local input_methods = require("input.input_method")
 
 -- rect: of the caret, in logical pixels from the window's top-left
---: State = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, multiline = Optional(Boolean), purpose = Optional(String) }
---: Event = { discriminator = "ime", preedit = Optional(input_methods.Preedit), commit = Optional(String), delete = Optional(input_methods.Deletion) }
+--: TextInputState = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, multiline = Optional(Boolean), purpose = Optional(String) }
+--: InputMethodEvent = { discriminator = "ime", preedit = Optional(input_methods.Preedit), commit = Optional(String), delete = Optional(input_methods.Deletion) }
 
 return {}

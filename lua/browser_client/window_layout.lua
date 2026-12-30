@@ -50,7 +50,7 @@ function M.new(browser, activated)
 		for _, one in ipairs(docks[id] or {}) do if own and one.root == own.root then return one end end
 		return nil
 	end
-	local stack = stacks.new(browser.innerWidth, browser.innerHeight)
+	local stack = stacks.create_window_stack(browser.innerWidth, browser.innerHeight)
 	-- The window is wider by what is docked to what it shows, as far as the desk has room.
 	local function grow(id, dock)
 		--: is(id, String); is(dock, Dock)
@@ -59,7 +59,7 @@ function M.new(browser, activated)
 		if not one or not dock.grows or dock.grown or one.is_filling then return end
 		local w = math.max(one.w, math.min(one.w + dock.width() + BETWEEN, page.clientWidth))
 		dock.before, dock.grown = one.w, w
-		stack:resize(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
+		stack:resize_window(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
 	end
 	-- It gives that back, if nobody has resized the window since.
 	local function shrink(id, dock)
@@ -67,7 +67,7 @@ function M.new(browser, activated)
 		--: returns()
 		local now, grown = stack:find_window(id), dock.grown
 		dock.grown = nil
-		if now and grown and now.w == grown then stack:resize(id, now.x, now.y, dock.before, now.h) end
+		if now and grown and now.w == grown then stack:resize_window(id, now.x, now.y, dock.before, now.h) end
 	end
 	local held = nil --: is(held, Optional(Held))
 
@@ -79,7 +79,7 @@ function M.new(browser, activated)
 
 	-- Has every window where the stack says it is.
 	local function place()
-		local is_single, active = stack:is_single(), stack:active()
+		local is_single, active = stack:shows_single_window(), stack:get_active_id()
 		-- A window that fills the page is scrolled with it, and that place belongs to the document.
 		if not node.classList.contains("overlaps") then
 			for _, one in pairs(all) do if one.is_shown then one.y = page.scrollTop end end
@@ -125,9 +125,9 @@ function M.new(browser, activated)
 		--: returns()
 		local own = all[id]
 		if not own then return end
-		if stack:active() ~= id then
+		if stack:get_active_id() ~= id then
 			for _, one in pairs(all) do one.keep() end
-			stack:raise(id)
+			stack:raise_window(id)
 			place()
 			activated(id)
 		end
@@ -136,7 +136,7 @@ function M.new(browser, activated)
 	end
 
 	browser.listen.resize(function()
-		stack:fit(page.clientWidth, browser.innerHeight)
+		stack:set_area_size(page.clientWidth, browser.innerHeight)
 		place()
 	end)
 
@@ -144,7 +144,7 @@ function M.new(browser, activated)
 	local function edge_at(e)
 		--: is(e, browsers.PointerEvent)
 		--: returns(Optional(Edge))
-		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil end
+		if browser.Element.of(e.target) ~= node or stack:shows_single_window() then return nil end
 		local x, y, found = e.clientX, e.clientY, nil --: is(found, Optional(Edge))
 		for id in pairs(all) do
 			local at = stack:get_window_geometry(id)
@@ -158,7 +158,7 @@ function M.new(browser, activated)
 	local function between_at(e)
 		--: is(e, browsers.PointerEvent)
 		--: returns(Optional(String), Optional(Dock))
-		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil, nil end
+		if browser.Element.of(e.target) ~= node or stack:shows_single_window() then return nil, nil end
 		for id in pairs(docks) do
 			local at, dock = stack:get_window_geometry(id), dock_of(id)
 			local x = at and dock and at.x + at.w - docked_width(dock, at.w) or 0
@@ -196,7 +196,7 @@ function M.new(browser, activated)
 		if not edge then return end
 		local id, at, across, down = edge.id, edge.at, edge.across, edge.down
 		activate(id)
-		hold(e, function(dx, dy) stack:resize(id, across < 0 and at.x + dx or at.x, down < 0 and at.y + dy or at.y, at.w + across * dx, at.h + down * dy) end, function()
+		hold(e, function(dx, dy) stack:resize_window(id, across < 0 and at.x + dx or at.x, down < 0 and at.y + dy or at.y, at.w + across * dx, at.h + down * dy) end, function()
 			local own = all[id]
 			if own then own.moved() end
 		end)
@@ -245,8 +245,8 @@ function M.new(browser, activated)
 		for _, one in pairs(all) do one.keep() end
 		stack:add_window(id, w, h)
 		if at then
-			stack:move(id, at.x, at.y)
-			stack:fill(id, at.is_filling)
+			stack:move_window(id, at.x, at.y)
+			stack:set_filling(id, at.is_filling)
 		end
 		node.append(root)
 		local own = { root = root, keep = function() end, moved = function() end, y = 0, is_shown = false } --: is(own, Entry)
@@ -271,13 +271,13 @@ function M.new(browser, activated)
 		place()
 		return own
 	end, remove = function(id)
-		local own, was_active = all[id], stack:active() == id
-		stack:remove(id)
+		local own, was_active = all[id], stack:get_active_id() == id
+		stack:remove_window(id)
 		all[id] = nil
 		if own then own.root.remove() end
 		return was_active
-	end, place = place, activate = activate, active = function() return stack:active() end, is_single = function() return stack:is_single() end, focus = function()
-		local id = stack:active()
+	end, place = place, activate = activate, active = function() return stack:get_active_id() end, is_single = function() return stack:shows_single_window() end, focus = function()
+		local id = stack:get_active_id()
 		local own = id and all[id]
 		if own then own.root.focus({ preventScroll = true }) end
 	end, stands = function(id)
@@ -286,13 +286,13 @@ function M.new(browser, activated)
 	end, fill = function(id)
 		local at, own = stack:get_window_geometry(id), all[id]
 		if not at or not own then return end
-		stack:fill(id, not at.is_filling)
+		stack:set_filling(id, not at.is_filling)
 		place()
 		own.moved()
 	end, move = function(id, e)
 		local at, own = stack:get_window_geometry(id), all[id]
 		if not at or not own or at.is_filling then return false end
-		hold(e, function(dx, dy) stack:move(id, at.x + dx, at.y + dy) end, function() own.moved() end)
+		hold(e, function(dx, dy) stack:move_window(id, at.x + dx, at.y + dy) end, function() own.moved() end)
 		return true
 	end, drag = drag }
 end

@@ -20,7 +20,7 @@ return function(o)
 	local own = { change = function(what, told)
 		local reader = o.readers[what.format]
 		if not reader or count >= MOST then
-			local no = { discriminator = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
+			local no = { discriminator = "not now", error_message = "Too many boards are being read.", retry_after_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
 			local unknown = results.failed("Unsupported board format.") --: is(unknown, results.Result(board_views.Changed))
 			return results.deliver_later(o.tools, told, reader and no or unknown)
 		end
@@ -54,7 +54,7 @@ return function(o)
 			return results.deliver_later(o.tools, told, unknown)
 		end
 		if count >= MOST then
-			local later = { discriminator = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(later, results.Result(String))
+			local later = { discriminator = "not now", error_message = "Too many boards are being read.", retry_after_ms = AGAIN_MS } --: is(later, results.Result(String))
 			return results.deliver_later(o.tools, told, later)
 		end
 		count = count + 1
@@ -83,9 +83,9 @@ return function(o)
 					pause()
 				end
 				local holds = {} --: is(holds, List(String))
-				for i, one in ipairs(file.board.supported_features) do holds[i] = json.any_text(one) end
+				for i, one in ipairs(file.board.supported_features) do holds[i] = json.serialize_surrogateescape_text(one) end
 				local background = file.board.background
-				written = '{"items":[' .. table.concat(items, ",") .. '],"supported_features":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.any_text(background) or "") .. "}"
+				written = '{"items":[' .. table.concat(items, ",") .. '],"supported_features":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.serialize_surrogateescape_text(background) or "") .. "}"
 			end, function() if written then finish(results.success(written)) else finish(results.failed(trouble or "Can't read this board.")) end end)
 		end
 		local text = what.text

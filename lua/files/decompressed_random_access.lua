@@ -6,7 +6,7 @@
 --   unpacked.inflating(tools, file, from_byte, count_bytes, head, tail) -> a Stream: inflates this range of the file, with `head` before and `tail` behind it
 --   unpacked.slowly(tools, steps, text, take, next_): take(slice) for each slice, letting other tasks run in between; take returns an error or nil. Then next_(that)
 local files = require("files.file")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local memories = require("bind.memory")
 local results = require("results")
 
@@ -35,7 +35,7 @@ function M.slowly(tools, steps, text, take, next_)
 		local why = take(text:sub(at + 1, at + M.IN_A_ROW))
 		at = at + M.IN_A_ROW
 		if why or at >= #text then return next_(why) end
-		if steps.is_stopped() then return next_("it was stopped") end
+		if steps.is_canceled() then return next_("it was stopped") end
 		tools.schedule(go_on, tools.now_ms())
 	end
 	go_on()
@@ -48,7 +48,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 	--: is(count_bytes, Optional(Number))
 	--: is(head, String); is(tail, String)
 	--: returns(Stream)
-	local decoder, packed, packed_at, read, is_all, is_over = inflates(tools.memory).decoder(), head, 0, 0, false, false
+	local decoder, packed, packed_at, read, is_all, is_over = create_inflate(tools.memory).decoder(), head, 0, 0, false, false
 	return { close = function() is_over = true end, read = function(told)
 		local steps, parts = results.create_operation_sequence(), {}
 		--: is(parts, List(String))
@@ -60,7 +60,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 		local function go_on()
 			--: returns()
 			if is_over then return told(results.success("")) end
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if packed_at < #packed then
 				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
 				packed_at = packed_at + #some
@@ -132,7 +132,7 @@ function M.reader(tools, start, size)
 		end
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			-- Skips what precedes the range.
 			if at < from then
 				local skipped = math.min(from - at, #rest)

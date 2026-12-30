@@ -94,14 +94,14 @@ local function service_sources(o)
 		--: returns()
 		sources[#sources + 1] = { scope = scope, source = source }
 	end
-	local bus = sys.bus
+	local bus = sys.connect_dbus
 	if bus and sys.files.status(SYSTEMD_RUNS) then
 		local systemd = require("schedules.systemd_service_source")
 		add_source("system", systemd(tools, require("dbus.interactive_authorization")(bus("system").service("org.freedesktop.systemd1"), ASKS)))
 		add_source("user", systemd(tools, bus("session").service("org.freedesktop.systemd1")))
 	end
-	local installed, commands_in = sys.installed, sys.commands
-	local sv = installed and require("commands.installed_programs").find_path(installed, "sv")
+	local installed, commands_in = sys.installed_programs, sys.create_command_runner
+	local sv = installed and require("commands.installed_programs").find_program_path(installed, "sv")
 	if sv and commands_in then
 		local commands = commands_in(nil)
 		local program = commands.open(sv)
@@ -145,7 +145,7 @@ return function(o)
 		sources[#sources + 1] = listing_source.new({ id = at, label = named.label, scope = named.scope, said = said, kind = kind, shows = shows, written = o.written, list = list,
 			row_of = row_of, at_of = function(key) return rows_at .. key end, open = o.open })
 	end
-	local rows = o.sys.process_rows
+	local rows = o.sys.create_process_listing
 	if rows then
 		-- Made when it's first asked for, as it opens files of its own.
 		local listing = nil --: is(listing, Optional(program_rows.Listing))
@@ -163,7 +163,7 @@ return function(o)
 		add_source(PROGRAMS, list_kinds.programs, "Running program", { "process_number" }, list_programs, function(row) return row end)
 	end
 	-- Only linux.system has buses, and the init systems that this knows are Linux's.
-	if o.sys.bus then
+	if o.sys.connect_dbus then
 		-- Made when it's first asked for, as it connects to the buses.
 		local listing = nil --: is(listing, Optional(service_rows.Listing))
 		begins[SERVICES] = function(side)
@@ -220,7 +220,7 @@ return function(o)
 	add_source(HISTORY, list_kinds.history, "Step", { "thing", "state" }, list_steps, function(row) return row end)
 	-- Only linux.system has drives.
 	local mount_image, watch_drives = nil, nil --: is(mount_image, Optional(Function({ String, Function({ Optional(String), String }, {}) }, {}))); is(watch_drives, Optional(Function({}, {})))
-	local disks_here = o.sys.drives
+	local disks_here = o.sys.open_disks
 	if disks_here then
 		-- Made when it's first asked for, as it connects to the system's bus.
 		local known = nil --: is(known, Optional(listed_drives.DriveListService))

@@ -15,7 +15,7 @@ local system_clipboard = require("clipboard.system_clipboard")
 local zones = require("times.zones")
 
 
---: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, zone = zones.Zone, say = Function({ String }, {}), file_name = String }
+--: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, zone = zones.TimeZone, say = Function({ String }, {}), file_name = String }
 
 return function(o)
 	--: is(o, Options)
@@ -32,10 +32,10 @@ return function(o)
 	local keeper, why_no_store = open_store()
 	if not keeper then log("The clipboard history is only kept until the program ends: " .. tostring(why_no_store)) end
 	local own_rules = clipboard_rules.settings_from_config(declared_settings.NONE.clipboard_history)
-	local clipboards = sys.clipboards
+	local clipboards = sys.system_clipboards
 	local history = require("clipboard.history").new({ disk = keeper and require("clipboard.persistent_history_store")({ store_manager = keeper, now_ms = sys.now_ms, schedule = sys.schedule }) or nil, memory = require("clipboard.memory_history_store")(),
 		settings = function() return own_rules end, special = copying.special, unix_time = sys.unix_time, hour = function()
-			local _, hour = days.date_and_time_from_clock(zones.clock(zone, sys.unix_time()))
+			local _, hour = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.unix_time()))
 			return hour
 		end, now_ms = sys.now_ms, schedule = sys.schedule, log = log })
 	-- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.

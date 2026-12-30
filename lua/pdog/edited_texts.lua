@@ -68,13 +68,13 @@ function M.new(o)
 	end
 
 	pcall(function()
-		for key, one in pairs(values.fields(o.saved)) do
+		for key, one in pairs(values.expect_fields(o.saved)) do
 			pcall(function()
-				local f, texts = values.fields(one), {} --: is(texts, Map(String, Number))
-				for name, number in pairs(values.fields(f.texts)) do texts[name] = values.number(number) end
+				local f, texts = values.expect_fields(one), {} --: is(texts, Map(String, Number))
+				for name, number in pairs(values.expect_fields(f.texts)) do texts[name] = values.expect_number(number) end
 				local more = {} --: is(more, List(Json))
-				for i, state in ipairs(type(f.more) == "table" and values.items(f.more) or {}) do more[i] = state end
-				all[key] = { texts = texts, how = f.how, more = more, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
+				for i, state in ipairs(type(f.more) == "table" and values.expect_items(f.more) or {}) do more[i] = state end
+				all[key] = { texts = texts, how = f.how, more = more, is_unsaved = values.expect_boolean(f.is_unsaved), seen = values.expect_number(f.seen) }
 			end)
 		end
 	end)

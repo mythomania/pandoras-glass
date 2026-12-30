@@ -40,7 +40,7 @@ local function written(fields)
 	--: is(fields, Fields)
 	--: returns(String)
 	fields.jsonrpc = "2.0"
-	return json.write({ discriminator = "object", fields = fields })
+	return json.serialize({ discriminator = "object", fields = fields })
 end
 
 function M.request(number, name, params)
@@ -58,14 +58,14 @@ end
 function M.reply(key, result)
 	--: is(key, String); is(result, Json)
 	--: returns(String)
-	return written({ id = json.read(key) or NULL, result = result })
+	return written({ id = json.parse(key) or NULL, result = result })
 end
 function M.refusal(key, code, why)
 	--: is(code, Number); is(why, String)
 	--: is(key, String)
 	--: returns(String)
 	local failure = { discriminator = "object", fields = { code = code, message = why } } --: is(failure, Json)
-	return written({ id = json.read(key) or NULL, error = failure })
+	return written({ id = json.parse(key) or NULL, error = failure })
 end
 
 function M.new(tools, random, program, uses)
@@ -77,7 +77,7 @@ function M.new(tools, random, program, uses)
 	local function heard_message(message)
 		--: is(message, KeptMessage)
 		--: returns()
-		local fields = fields_of((json.read(message.message_text, DEEPEST)))
+		local fields = fields_of((json.parse(message.message_text, DEEPEST)))
 		if not fields then return uses.on_invalid_message(message) end
 		local name, id, params = text_of(fields.method), fields.id, fields_of(fields.params) or {}
 		local is_ours = message.written_by == "us"
@@ -92,7 +92,7 @@ function M.new(tools, random, program, uses)
 			return uses.on_request_sent(request)
 		end
 		if id == nil then return uses.on_invalid_message(message) end
-		local key = json.write(id)
+		local key = json.serialize(id)
 		if name then
 			questions[key] = true
 			return uses.on_request_received({ question_key = key, question_name = name, question_params = params, question_message = message })

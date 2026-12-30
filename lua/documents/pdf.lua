@@ -15,7 +15,7 @@ local tags = require("documents.source_mapped_xml")
 
 local M = {}
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability }
 
 local pdftotext = made.itself
 local children, attribute = tags.children, tags.attribute
@@ -85,7 +85,7 @@ function M.reader(options)
 				--: is(document, documents.Document)
 				local losses = { { lost_item_description = "headings, lists, tables, links and pictures", reason = "a PDF only says where each letter is" } }
 				--: is(losses, List(results.DataLoss))
-				done(results.with_losses(document, losses))
+				done(results.success_with_data_losses(document, losses))
 			end)
 		end, told)
 	end }

@@ -431,7 +431,7 @@ function CHECKS.copying(world, own, eq)
 	large = world.value(function(told) return large.file.set_is_program(true, told) end)
 	local progress = nil
 	local function copy(name) return world.ask(function(told)
-		local running = folders.add_copy(large, { folder = folder, name = name }, told)
+		local running = folders.copy_file(large, { folder = folder, name = name }, told)
 		running.follow_progress(function(now) progress = now end)
 		return running
 	end) end

@@ -6,8 +6,8 @@ local structured_data = require("pages.structured_data")
 local structured_data_observer = require("pages.structured_data_observer")
 
 --: Place = OneOf("Answer.values", "Page.text")
---: Answer = { field = page.Field, values = List(call_observer.Content) }
---: Page = { address = String, title = String, language = String, text = call_observer.Content, links = List(page.Link), forms = List(page.Form), feeds = List(page.Feed), facts = List(structured_data.StructuredDataItem) }
+--: Answer = { field = page.Field, values = List(call_observer.ObservedContent) }
+--: Page = { address = String, title = String, language = String, text = call_observer.ObservedContent, links = List(page.Link), forms = List(page.Form), feeds = List(page.Feed), facts = List(structured_data.StructuredDataItem) }
 --: Link_open = { does = "page.Link.open", on = page.Link, result = Optional(results.Result(Page)) }
 --: Form_submit = { does = "page.Form.submit", on = page.Form, given = List(Answer), result = Optional(results.Result(Page)) }
 --: Web_open = { does = "page.Web.open", on = page.Web, given = String, result = Optional(results.Result(Page)) }
@@ -72,7 +72,7 @@ end
 function texts.Link(value)
 	--: is(value, page.Link)
 	--: returns(String)
-	return call_observer.fields("Link", call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("relation", call_observer.quoted(value.relation)))
+	return call_observer.format_record("Link", call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("relation", call_observer.quote_text(value.relation)))
 end
 function walks.Link(value, visitor)
 	--: is(value, page.Link)
@@ -90,7 +90,7 @@ end
 function texts.Choice(value)
 	--: is(value, page.Choice)
 	--: returns(String)
-	return call_observer.fields("Choice", call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("value", call_observer.quoted(value.value)))
+	return call_observer.format_record("Choice", call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("value", call_observer.quote_text(value.value)))
 end
 
 function kinds.FieldType(_)
@@ -101,7 +101,7 @@ end
 function texts.FieldType(value)
 	--: is(value, page.FieldType)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Field(_)
@@ -112,7 +112,7 @@ end
 function texts.Field(value)
 	--: is(value, page.Field)
 	--: returns(String)
-	return call_observer.fields("Field", call_observer.field("discriminator", texts.FieldType(value.discriminator)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("label", call_observer.quoted(value.label)) .. call_observer.field("value", call_observer.quoted(value.value)) .. call_observer.field("choices", call_observer.list_text(texts.Choice)(value.choices)) .. call_observer.field("can_be_several", call_observer.boolean_text(value.can_be_several)) .. call_observer.field("is_required", call_observer.boolean_text(value.is_required)) .. call_observer.field("is_chosen", call_observer.boolean_text(value.is_chosen)))
+	return call_observer.format_record("Field", call_observer.format_field("discriminator", texts.FieldType(value.discriminator)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("label", call_observer.quote_text(value.label)) .. call_observer.format_field("value", call_observer.quote_text(value.value)) .. call_observer.format_field("choices", call_observer.create_list_formatter(texts.Choice)(value.choices)) .. call_observer.format_field("can_be_several", call_observer.text_from_boolean(value.can_be_several)) .. call_observer.format_field("is_required", call_observer.text_from_boolean(value.is_required)) .. call_observer.format_field("is_chosen", call_observer.text_from_boolean(value.is_chosen)))
 end
 
 function kinds.Answer(watcher)
@@ -121,7 +121,7 @@ function kinds.Answer(watcher)
 	local function create_observed_value(value)
 		--: is(value, page.Answer)
 		--: returns(Answer)
-		local own = { field = value.field, values = call_observer.list(call_observer.content(keeps(watcher, "Answer.values"))).create_observed_value(value.values) } --: is(own, Answer)
+		local own = { field = value.field, values = call_observer.create_list_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Answer.values"))).create_observed_value(value.values) } --: is(own, Answer)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -129,7 +129,7 @@ end
 function texts.Answer(value)
 	--: is(value, Answer)
 	--: returns(String)
-	return call_observer.fields("Answer", call_observer.field("field", texts.Field(value.field)) .. call_observer.field("values", call_observer.list_text(call_observer.content_text)(value.values)))
+	return call_observer.format_record("Answer", call_observer.format_field("field", texts.Field(value.field)) .. call_observer.format_field("values", call_observer.create_list_formatter(call_observer.text_from_content)(value.values)))
 end
 
 function kinds.Form(watcher)
@@ -151,8 +151,8 @@ function kinds.Form(watcher)
 			fields = value.fields,
 			button = value.button,
 			submit = function(given, told)
-			local given_noted = call_observer.list(kinds.Answer(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_submit(call_observer.list(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_list_wrapper(kinds.Answer(watcher)).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_submit(call_observer.create_list_wrapper(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
 				local call = { does = "page.Form.submit", on = on(), given = given_noted, result = result } --: is(call, Form_submit)
 				return call
 			end)(told)
@@ -167,7 +167,7 @@ end
 function texts.Form(value)
 	--: is(value, page.Form)
 	--: returns(String)
-	return call_observer.fields("Form", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("fields", call_observer.list_text(texts.Field)(value.fields)) .. call_observer.field("button", call_observer.quoted(value.button)))
+	return call_observer.format_record("Form", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("fields", call_observer.create_list_formatter(texts.Field)(value.fields)) .. call_observer.format_field("button", call_observer.quote_text(value.button)))
 end
 function walks.Form(value, visitor)
 	--: is(value, page.Form)
@@ -185,7 +185,7 @@ end
 function texts.Feed(value)
 	--: is(value, page.Feed)
 	--: returns(String)
-	return call_observer.fields("Feed", call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("address", call_observer.quoted(value.address)))
+	return call_observer.format_record("Feed", call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("address", call_observer.quote_text(value.address)))
 end
 
 function kinds.Page(watcher)
@@ -194,13 +194,13 @@ function kinds.Page(watcher)
 	local function create_observed_value(value)
 		--: is(value, page.Page)
 		--: returns(Page)
-		local own = { address = value.address, title = value.title, language = value.language, text = call_observer.content(keeps(watcher, "Page.text")).create_observed_value(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
+		local own = { address = value.address, title = value.title, language = value.language, text = call_observer.create_content_wrapper(keeps(watcher, "Page.text")).create_observed_value(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, page.Page)
 		--: returns(page.Page)
-		return { address = value.address, title = value.title, language = value.language, text = value.text, links = call_observer.list(kinds.Link(watcher)).unwrap(value.links), forms = call_observer.list(kinds.Form(watcher)).unwrap(value.forms), feeds = value.feeds, facts = value.facts }
+		return { address = value.address, title = value.title, language = value.language, text = value.text, links = call_observer.create_list_wrapper(kinds.Link(watcher)).unwrap(value.links), forms = call_observer.create_list_wrapper(kinds.Form(watcher)).unwrap(value.forms), feeds = value.feeds, facts = value.facts }
 	end
 	local function wrap(value)
 		--: is(value, page.Page)
@@ -210,8 +210,8 @@ function kinds.Page(watcher)
 			title = value.title,
 			language = value.language,
 			text = value.text,
-			links = call_observer.list(kinds.Link(watcher)).wrap(value.links),
-			forms = call_observer.list(kinds.Form(watcher)).wrap(value.forms),
+			links = call_observer.create_list_wrapper(kinds.Link(watcher)).wrap(value.links),
+			forms = call_observer.create_list_wrapper(kinds.Form(watcher)).wrap(value.forms),
 			feeds = value.feeds,
 			facts = value.facts,
 		}
@@ -221,7 +221,7 @@ end
 function texts.Page(value)
 	--: is(value, Page)
 	--: returns(String)
-	return call_observer.fields("Page", call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("language", call_observer.quoted(value.language)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("links", call_observer.list_text(texts.Link)(value.links)) .. call_observer.field("forms", call_observer.list_text(texts.Form)(value.forms)) .. call_observer.field("feeds", call_observer.list_text(texts.Feed)(value.feeds)) .. call_observer.field("facts", call_observer.list_text(structured_data_observer.texts.StructuredDataItem)(value.facts)))
+	return call_observer.format_record("Page", call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("language", call_observer.quote_text(value.language)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("links", call_observer.create_list_formatter(texts.Link)(value.links)) .. call_observer.format_field("forms", call_observer.create_list_formatter(texts.Form)(value.forms)) .. call_observer.format_field("feeds", call_observer.create_list_formatter(texts.Feed)(value.feeds)) .. call_observer.format_field("facts", call_observer.create_list_formatter(structured_data_observer.texts.StructuredDataItem)(value.facts)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
@@ -247,8 +247,8 @@ function kinds.Web(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			open = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(call_observer.text.unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_open(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
 				local call = { does = "page.Web.open", on = on(), given = given_noted, result = result } --: is(call, Web_open)
 				return call
 			end)(told)
@@ -314,11 +314,11 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "page.Link.open" then
-		return texts.Link(call.on) .. ": open()" .. call_observer.result_text(texts.Page)(call.result)
+		return texts.Link(call.on) .. ": open()" .. call_observer.create_result_formatter(texts.Page)(call.result)
 	elseif call.does == "page.Form.submit" then
-		return texts.Form(call.on) .. ": submit(" .. call_observer.list_text(texts.Answer)(call.given) .. ")" .. call_observer.result_text(texts.Page)(call.result)
+		return texts.Form(call.on) .. ": submit(" .. call_observer.create_list_formatter(texts.Answer)(call.given) .. ")" .. call_observer.create_result_formatter(texts.Page)(call.result)
 	else
-		return texts.Web(call.on) .. ": open(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Page)(call.result)
+		return texts.Web(call.on) .. ": open(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Page)(call.result)
 	end
 end
 

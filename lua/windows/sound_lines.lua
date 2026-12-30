@@ -21,7 +21,7 @@ return function(options)
 	local function line_of(own, channels, rate)
 		--: is(own, win.win_sound); is(channels, Number); is(rate, Number)
 		--: returns(lines.Line)
-		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.Follower(lines.SoundLineEvent), Boolean))
+		local about, following = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(following, Map(results.EventListener(lines.SoundLineEvent), Boolean))
 		-- has_told: of the room that there is, until something is written
 		local is_closed, has_told, lost, over = false, false, 0, nil --: is(over, Optional(String))
 		local function look()
@@ -31,16 +31,16 @@ return function(options)
 		end
 		local unwatch = function() end --: is(unwatch, Function({}, {}))
 		local function tell(f)
-			--: is(f, Function({ results.Follower(lines.SoundLineEvent) }, {}))
+			--: is(f, Function({ results.EventListener(lines.SoundLineEvent) }, {}))
 			--: returns()
-			local all = {} --: is(all, List(results.Follower(lines.SoundLineEvent)))
+			local all = {} --: is(all, List(results.EventListener(lines.SoundLineEvent)))
 			for one in pairs(following) do all[#all + 1] = one end
 			for _, one in ipairs(all) do if following[one] and not is_closed then f(one) end end
 		end
 		unwatch = turns.watch(function() return not over and not has_told and next(following) ~= nil and c.win_sound_has_room(own) ~= 0 end, function()
 			look()
 			local why = over
-			if why then return tell(function(one) one.interrupted(why) end) end
+			if why then return tell(function(one) one.on_interrupted(why) end) end
 			has_told = true
 			local room, missed = about:get(1), lost
 			lost = 0
@@ -48,13 +48,13 @@ return function(options)
 			tell(function(one) one.on_event({ discriminator = "room", samples = room }) end)
 		end)
 		local line = { samples_per_second = rate, channels = channels, has_exclusive_access = false, follow = function(follower)
-			--: is(follower, results.Follower(lines.SoundLineEvent))
+			--: is(follower, results.EventListener(lines.SoundLineEvent))
 			local is_stopped = false
 			turns.wake(function()
 				if is_stopped or is_closed then return end
-				if over then return follower.interrupted(over) end
+				if over then return follower.on_interrupted(over) end
 				following[follower], has_told = true, false
-				follower.started({ can_have_missed_events = false })
+				follower.on_started({ can_have_missed_events = false })
 			end, options.now_ms())
 			return { cancel = function() is_stopped, following[follower] = true, nil end }
 		end, write = function(samples, count)
@@ -99,7 +99,7 @@ return function(options)
 			local ok, reason = c.win_sound_about(own, about)
 			if ok then return finish(results.success(line_of(own, wanted.channels, about:get(0)))) end
 			-- Somebody can plug one in.
-			if reason ~= c.WIN_NOT_YET then finish({ discriminator = "not now", error_message = "no speaker can be had: " .. why_of(reason), again_in_ms = nil }) end
+			if reason ~= c.WIN_NOT_YET then finish({ discriminator = "not now", error_message = "no speaker can be had: " .. why_of(reason), retry_after_ms = nil }) end
 		end)
 		local running = { cancel = function() turns.wake(function() finish({ discriminator = "stopped" }) end, options.now_ms()) end } --: is(running, results.Operation)
 		return running

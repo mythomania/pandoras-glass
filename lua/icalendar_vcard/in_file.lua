@@ -138,9 +138,9 @@ local function reading(read, kind, make)
 			--: is(all, List(changes.ChangedItem(Card)))
 			for i, uid in ipairs(order) do
 				local text = texts[uid] or ""
-				all[i] = { key = uid, stamp = keys.of_content({ text }), item = make(uid, text) }
+				all[i] = { key = uid, stamp = keys.key_from_content({ text }), item = make(uid, text) }
 			end
-			steps.set_current_operation(changes.of_all(all, known, told))
+			steps.set_current_operation(changes.change_set_from_all_items(all, known, told))
 		end))
 		return steps.operation
 	end, find_one = function(key, told)
@@ -170,7 +170,7 @@ function M.of(options)
 		--: is(new, Optional(String))
 		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
-		return file.change(function(text)
+		return file.edit_text(function(text)
 			local whole = split(text, kind)
 			if not whole then return nil, not_whole(kind) end
 			if cards_in(whole, kind)[uid] ~= before then return nil, before and "it has changed since it was loaded" or "it already exists" end
@@ -204,9 +204,9 @@ function M.of(options)
 		steps.set_current_operation(options.folder.find_one(options.name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local placed = found.value
-			local token = placed and placed.discriminator == "file" and changes.stamp(placed.file, options.unix_time()) or ""
+			local token = placed and placed.discriminator == "file" and changes.stamp_from_file(placed.file, options.unix_time()) or ""
 			if token ~= "" and token == known.token then
-				local none = changes.none(false) --: is(none, changes.ChangeSet(Card))
+				local none = changes.create_empty_change_set(false) --: is(none, changes.ChangeSet(Card))
 				none.token = token
 				return told(results.success(none))
 			end

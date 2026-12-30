@@ -10,13 +10,13 @@ local own = {
 			{ name = "entity_tag", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.remote_files.Put"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.remote_files.ToCopy"] = { discriminator = "record",
 		fields = {
 			{ name = "folder", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
@@ -26,20 +26,20 @@ local own = {
 			{ name = "to_name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.remote_files.Copied"] = { discriminator = "record",
 		fields = {
 			{ name = "losses", data_type = { discriminator = "list", element_type = { discriminator = "loss" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.remote_files.RemoteFiles"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "put_in_trash", side_effects = "changes", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_files.What" }, result_type = { discriminator = "type", name = "pdog.remote_files.Put" }, is_optional = false },
-			{ name = "copy", side_effects = "changes", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_files.ToCopy" }, result_type = { discriminator = "type", name = "pdog.remote_files.Copied" }, is_optional = false },
+			{ name = "put_in_trash", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_files.What" }, result_type = { discriminator = "type", name = "pdog.remote_files.Put" }, is_optional = false },
+			{ name = "copy", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_files.ToCopy" }, result_type = { discriminator = "type", name = "pdog.remote_files.Copied" }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+} --: is(own, described.TypeDescriptions)
 
 return described.merge(own, { folder_types })

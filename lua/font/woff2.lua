@@ -2,7 +2,7 @@
 --
 --   woff2.read(bytes, brotli, memory) -> the font file in them, or nil and why. brotli: brotli(memory, dictionary)
 local bit = require("bit")
-local brotli_of = require("brotli")
+local create_brotli = require("brotli")
 local font_file = require("text.font_file")
 local memories = require("bind.memory")
 
@@ -299,7 +299,7 @@ end
 --: Entry = { tag = String, version = Number, size = Number }
 
 function M.read(bytes, brotli, memory)
-	--: is(bytes, View); is(brotli, brotli_of.brotli); is(memory, memories.Memory)
+	--: is(bytes, View); is(brotli, create_brotli.brotli); is(memory, memories.Memory)
 	--: returns(Optional(String), Optional(String))
 	local worked, value_or_why = pcall(function()
 		local all = reader(bytes, 0, bytes:size())

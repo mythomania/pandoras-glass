@@ -134,7 +134,7 @@ local function read_card(all)
 	--: returns()
 	local content = all.fields.ccv3 or all.fields.chara
 	if not content then return end
-	local out = generators.card(hash.from_base64(content))
+	local out = generators.card(hash.bytes_from_base64(content))
 	all.taken.ccv3, all.taken.chara = true, true
 	section(all, "Character card", out)
 	says(all, "character card")

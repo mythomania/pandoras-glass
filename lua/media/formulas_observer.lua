@@ -29,7 +29,7 @@ end
 function texts.Channel(value)
 	--: is(value, formulas.Channel)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.ColorOf(_)
@@ -40,7 +40,7 @@ end
 function texts.ColorOf(value)
 	--: is(value, formulas.ColorOf)
 	--: returns(String)
-	return call_observer.fields("ColorOf", call_observer.field("picture", call_observer.number_text(value.picture)) .. call_observer.field("channel", texts.Channel(value.channel)))
+	return call_observer.format_record("ColorOf", call_observer.format_field("picture", call_observer.text_from_number(value.picture)) .. call_observer.format_field("channel", texts.Channel(value.channel)))
 end
 
 function kinds.Across(_)
@@ -84,7 +84,7 @@ end
 function texts.Sum(value)
 	--: is(value, formulas.Sum)
 	--: returns(String)
-	return call_observer.fields("Sum", call_observer.field("of", call_observer.list_text(texts.Formula)(value.of)))
+	return call_observer.format_record("Sum", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
 end
 
 function kinds.Product(_)
@@ -95,7 +95,7 @@ end
 function texts.Product(value)
 	--: is(value, formulas.Product)
 	--: returns(String)
-	return call_observer.fields("Product", call_observer.field("of", call_observer.list_text(texts.Formula)(value.of)))
+	return call_observer.format_record("Product", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
 end
 
 function kinds.Least(_)
@@ -106,7 +106,7 @@ end
 function texts.Least(value)
 	--: is(value, formulas.Least)
 	--: returns(String)
-	return call_observer.fields("Least", call_observer.field("of", call_observer.list_text(texts.Formula)(value.of)))
+	return call_observer.format_record("Least", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
 end
 
 function kinds.Greatest(_)
@@ -117,7 +117,7 @@ end
 function texts.Greatest(value)
 	--: is(value, formulas.Greatest)
 	--: returns(String)
-	return call_observer.fields("Greatest", call_observer.field("of", call_observer.list_text(texts.Formula)(value.of)))
+	return call_observer.format_record("Greatest", call_observer.format_field("of", call_observer.create_list_formatter(texts.Formula)(value.of)))
 end
 
 function kinds.Difference(_)
@@ -128,7 +128,7 @@ end
 function texts.Difference(value)
 	--: is(value, formulas.Difference)
 	--: returns(String)
-	return call_observer.fields("Difference", call_observer.field("a", texts.Formula(value.a)) .. call_observer.field("b", texts.Formula(value.b)))
+	return call_observer.format_record("Difference", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)))
 end
 
 function kinds.Quotient(_)
@@ -139,7 +139,7 @@ end
 function texts.Quotient(value)
 	--: is(value, formulas.Quotient)
 	--: returns(String)
-	return call_observer.fields("Quotient", call_observer.field("a", texts.Formula(value.a)) .. call_observer.field("b", texts.Formula(value.b)))
+	return call_observer.format_record("Quotient", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)))
 end
 
 function kinds.Power(_)
@@ -150,7 +150,7 @@ end
 function texts.Power(value)
 	--: is(value, formulas.Power)
 	--: returns(String)
-	return call_observer.fields("Power", call_observer.field("base", texts.Formula(value.base)) .. call_observer.field("exponent", texts.Formula(value.exponent)))
+	return call_observer.format_record("Power", call_observer.format_field("base", texts.Formula(value.base)) .. call_observer.format_field("exponent", texts.Formula(value.exponent)))
 end
 
 function kinds.Sine(_)
@@ -161,7 +161,7 @@ end
 function texts.Sine(value)
 	--: is(value, formulas.Sine)
 	--: returns(String)
-	return call_observer.fields("Sine", call_observer.field("of_radians", texts.Formula(value.of_radians)))
+	return call_observer.format_record("Sine", call_observer.format_field("of_radians", texts.Formula(value.of_radians)))
 end
 
 function kinds.IfLess(_)
@@ -172,7 +172,7 @@ end
 function texts.IfLess(value)
 	--: is(value, formulas.IfLess)
 	--: returns(String)
-	return call_observer.fields("IfLess", call_observer.field("a", texts.Formula(value.a)) .. call_observer.field("b", texts.Formula(value.b)) .. call_observer.field("then_", texts.Formula(value.then_)) .. call_observer.field("otherwise", texts.Formula(value.otherwise)))
+	return call_observer.format_record("IfLess", call_observer.format_field("a", texts.Formula(value.a)) .. call_observer.format_field("b", texts.Formula(value.b)) .. call_observer.format_field("then_", texts.Formula(value.then_)) .. call_observer.format_field("otherwise", texts.Formula(value.otherwise)))
 end
 
 function kinds.Formula(_)
@@ -183,7 +183,7 @@ end
 function texts.Formula(value)
 	--: is(value, formulas.Formula)
 	--: returns(String)
-		if type(value) == "number" then return call_observer.number_text(value)
+		if type(value) == "number" then return call_observer.text_from_number(value)
 		elseif value.discriminator == "moving" then return animated_values_observer.texts.Moving(value)
 		elseif value.discriminator == "color of" then return texts.ColorOf(value)
 		elseif value.discriminator == "x px" then return texts.Across(value)

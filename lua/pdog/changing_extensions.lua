@@ -392,14 +392,14 @@ function M.new(o)
 					--: returns(Optional(String))
 					return type(value) == "string" and value or nil
 				end
-				local does = f.does == "install" and "install" or f.does == "uninstall" and "uninstall" or f.does == "update" and "update" or values.wrong("a change")
+				local does = f.does == "install" and "install" or f.does == "uninstall" and "uninstall" or f.does == "update" and "update" or values.reject("a change")
 				local replaced, came = {}, {} --: is(replaced, List(ReplacedExtension)); is(came, List(String))
-				for i, one in ipairs(values.items(f.replaced)) do
-					local s = values.fields(one)
-					replaced[i] = { replaced_id = values.text(s.id), replaced_version = values.text(s.version), replaced_package = values.text(s.package) }
+				for i, one in ipairs(values.expect_items(f.replaced)) do
+					local s = values.expect_fields(one)
+					replaced[i] = { replaced_id = values.expect_text(s.id), replaced_version = values.expect_text(s.version), replaced_package = values.expect_text(s.package) }
 				end
-				for i, one in ipairs(values.items(f.came)) do came[i] = values.text(one) end
-				local own = { change_words = values.text(f.text), change_does = does, changed_program = values.text(f.program), changed_id = values.text(f.id), from_package = text(f.package), package_version = text(f.version),
+				for i, one in ipairs(values.expect_items(f.came)) do came[i] = values.expect_text(one) end
+				local own = { change_words = values.expect_text(f.text), change_does = does, changed_program = values.expect_text(f.program), changed_id = values.expect_text(f.id), from_package = text(f.package), package_version = text(f.version),
 					replaced_extensions = replaced, came_ids = came, version_after = text(f.after) } --: is(own, ExtensionChange)
 				return change_of(own)
 			end)

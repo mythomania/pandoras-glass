@@ -644,7 +644,7 @@ function M.reader(tools)
 		local none = {}
 		--: is(none, List(results.DataLoss))
 		if not document then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.with_losses(document, none))
+		return results.deliver_later(tools, told, results.success_with_data_losses(document, none))
 	end }
 end
 
@@ -657,7 +657,7 @@ function M.writer(tools)
 		--: is(losses, List(results.DataLoss))
 		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end)
 		if title then text = "#+title: " .. title:gsub("\n", " ") .. "\n\n" .. text end
-		return results.deliver_later(tools, told, results.with_losses(text .. "\n", losses))
+		return results.deliver_later(tools, told, results.success_with_data_losses(text .. "\n", losses))
 	end }
 end
 

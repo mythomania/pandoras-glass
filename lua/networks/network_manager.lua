@@ -81,7 +81,7 @@ end
 local function secured(settings, key, login)
 	--: is(settings, Settings)
 	--: is(key, String)
-	--: is(login, results.Login)
+	--: is(login, results.Credentials)
 	--: returns()
 	local own = {} --: is(own, Map(String, values.Variant))
 	for name, value in pairs(settings[SECURITY] or {}) do own[name] = value end
@@ -109,7 +109,7 @@ return function(tools, bus)
 	-- login: nil for what is kept, or for none.
 	local function join(way, login, told)
 		--: is(way, Way)
-		--: is(login, Optional(results.Login))
+		--: is(login, Optional(results.Credentials))
 		--: is(told, results.ResultCallback(networks.Joined))
 		--: returns(results.Operation)
 		local steps, is_over, path, made = results.create_operation_sequence(), false, nil, nil
@@ -351,7 +351,7 @@ return function(tools, bus)
 						local way = { profile = profile, device = "/", point = "/", name = profile.name, key = nil } --: is(way, Way)
 						all[#all + 1] = { name = profile.ssid or profile.name, of_kind = kind, is_joined = joined ~= nil and joined.state == ACTIVATED, is_known = true, is_in_reach = is_in_reach == true, strength = nil,
 							protection = profile.ssid and (profile.settings[SECURITY] and "password" or "nothing") or "unknown", join = function(tell)
-								if kind == "Wi-Fi" then return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end
+								if kind == "Wi-Fi" then return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", retry_after_ms = nil }) end
 								return join(way, nil, tell)
 							end, leave = leave(joined), forget = forget({ profile }) }
 					end

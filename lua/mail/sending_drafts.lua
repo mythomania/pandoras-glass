@@ -21,7 +21,7 @@ local function send_draft(given, told)
 			local function over(losses)
 				--: is(losses, List(results.DataLoss))
 				--: returns()
-				told(results.with_losses(sent, losses))
+				told(results.success_with_data_losses(sent, losses))
 			end
 			local function clear()
 				if not remove then return over({ { lost_item_description = "the removal of the draft", reason = "the server can't remove it" } }) end
@@ -50,7 +50,7 @@ local function send_draft(given, told)
 	end
 	steps.set_current_operation(own.read(function(read)
 		if read.discriminator ~= "done" then return told(read) end
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 		send()
 	end))
 	return steps.operation

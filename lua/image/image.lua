@@ -47,7 +47,7 @@ local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
-local waiting = require("event_loop")
+local event_loops = require("event_loop")
 local libraries_of = require("video.libraries")
 local source = require("video.video_source")
 
@@ -56,8 +56,8 @@ local floor, max, min = math.floor, math.max, math.min
 -- For how long a process may calculate until it's ready, and for one question (ms, all threads together).
 local START_MS, STEP_MS = 20000, 120000
 -- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
-local LIMITS = { memory = 2 ^ 32, file = 2 ^ 27 }
---: is(LIMITS, processes.Limits)
+local LIMITS = { max_memory_bytes = 2 ^ 32, max_shared_memory_bytes = 2 ^ 27 }
+--: is(LIMITS, processes.SandboxLimits)
 -- How many processes work at a time. Beyond that, one that has nothing to do is ended for another one. Only those of animations stay, up to MOST_MOVING in all, since a new one would
 -- have to decode everything from the first picture again.
 local PROCESSES, MOST_MOVING = 4, 12
@@ -69,18 +69,18 @@ local MOST_TEXT = 2 ^ 25
 -- Of a drawing. With it, a tile of image.mipmap_tiles is made of whole pixels.
 local FINEST = -9
 
---: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings), containers = Optional(Containers) }
+--: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, socket = event_loops.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings), containers = Optional(Containers) }
 -- begins: whether a file that begins with these bytes holds an image. take(file, fit, done): done(bytes, why, taken): the file of that image. fit: of a Picture that is read once: a small one is enough for this
 --: Taken = { note = Optional(String), width = Optional(Number), height = Optional(Number) }
 --: Containers = { begins = Function({ String }, { Boolean }), take = Function({ files.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}) }
 -- begins: whether a file that begins with these bytes is one. prepare: its process has said what it lacks: puts it together with the file, for another process. read: for pictures in it, or nil if it is itself
 -- in another one, as that could go on without end
 --: ReadEmbeddedImage = Function({ String, Size, Function({ Optional(Image) }, {}) }, {})
---: Drawings = { module = String, limits = processes.Limits, step_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
+--: Drawings = { module = String, limits = processes.SandboxLimits, step_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
 --: Size = { width = Number, height = Number }
 --: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
 --: extends(ImageRectangle, turned.Area)
---: local Limits = processes.Limits
+--: local Limits = processes.SandboxLimits
 --: ImageReadOptions = { number = Optional(Number), crop_rectangle = Optional(ImageRectangle), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), should_average_pixels = Optional(Boolean), is_deep = Optional(Boolean) }
 --: ImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
 --: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, image_info = Optional(ImageInfo) }
@@ -107,7 +107,7 @@ Picture.__index = Picture
 --: ImageReadCallback = Function({ Optional(Image), Optional(String) }, {})
 -- run: does it, with a process that knows the picture, and calls the function when it's done, whatever came of it. failed: gets why
 -- it couldn't begin.
---: Job = { request = Request, fit = Optional(Size), run = Function({ processes.Process, Function({}, {}) }, {}), failed = Function({ Optional(String) }, {}) }
+--: Job = { request = Request, fit = Optional(Size), run = Function({ processes.SandboxedProcess, Function({}, {}) }, {}), failed = Function({ Optional(String) }, {}) }
 -- All pictures of a program. waiting: those that have jobs, in the order of these. working: how many processes there are.
 --: Pool = { opts = ImageReaderOptions, waiting = List(Picture), working = List(Picture) }
 
@@ -173,22 +173,22 @@ end
 -- Has the process say what is in the file, then goes on. done(why, lacks, wants): lacks: as "about" of image.sandboxed_image_decoder says it; wants: what `prepare` of Drawings gets, or nil.
 local function look(self, process, fit, done)
 	--: is(self, Picture)
-	--: is(process, processes.Process)
+	--: is(process, processes.SandboxedProcess)
 	--: is(fit, Optional(Size))
 	--: is(done, Function({ Optional(String), Number, Optional(String) }, {}))
 	--: returns()
 	local drawings = self.is_drawn and self.pool.opts.drawings or nil
 	local function whole(v) return min(2 ^ 30, max(1, floor(v))) end
-	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", self.step_ms, function(answer, why)
+	process:send_request({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", self.step_ms, function(answer, why)
 		if not answer then return done(why or "it can't be read", 0) end
 		local lacks = answer.numbers[3] or 0
 		if lacks > 0 then return done("this file can't be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
 		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("the decoder returned invalid data", 0) end
 		local wants, finest = drawings and answer.numbers[4] or 0, drawings and answer.numbers[5] or 0
-		if wants < 0 or wants > (drawings and drawings.limits.file or 0) or finest < FINEST or finest > 0 then return done("the decoder returned invalid data", 0) end
+		if wants < 0 or wants > (drawings and drawings.limits.max_shared_memory_bytes or 0) or finest < FINEST or finest > 0 then return done("the decoder returned invalid data", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more + wants)
-		if not process:read(0, room) then return done("the decoder returned invalid data", 0) end
+		if not process:read_from_shared_memory(0, room) then return done("the decoder returned invalid data", 0) end
 		local ok, wrong = pcall(function()
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
 		end)
@@ -200,7 +200,7 @@ local function look(self, process, fit, done)
 			local is_turned = self.exif_orientation > 4
 			self.width, self.height, self.stored_w, self.stored_h = across, down, is_turned and down or across, is_turned and across or down
 			self.finest = finest
-			return process:ask({ self.stored_w, self.stored_h }, "enlarge", self.step_ms, function(heard, trouble)
+			return process:send_request({ self.stored_w, self.stored_h }, "enlarge", self.step_ms, function(heard, trouble)
 				done(not heard and (trouble or "it can't be read") or nil, 0, heard and wants > 0 and room:text(size + more, wants) or nil)
 			end)
 		end
@@ -240,7 +240,7 @@ local function begin(self)
 		end
 	end
 	local process = self.process
-	if process and not process:problem() then return job.run(process, finish) end
+	if process and not process:get_error_message() then return job.run(process, finish) end
 	if process then stop(self) end
 	local file, why = self.file, nil
 	if not file then
@@ -286,8 +286,8 @@ local function begin(self)
 		self.library, self.is_small = library, library == small
 		local of = self.is_drawn and drawings or nil
 		self.step_ms = of and of.step_ms or STEP_MS
-		local work = of and { directory = pool.opts.root .. "/lua/", module = of.module, libraries = {}, film = its_file, readable = {}, limits = of.limits, start_ms = START_MS } or { directory = pool.opts.root .. "/lua/", module = "image/sandboxed_image_decoder", libraries = { library }, film = its_file, readable = {},
-			limits = LIMITS, start_ms = START_MS }
+		local work = of and { module_folder_path = pool.opts.root .. "/lua/", module_name = of.module, libraries = {}, input_file = its_file, readable_file_paths = {}, limits = of.limits, max_start_cpu_ms = START_MS } or { module_folder_path = pool.opts.root .. "/lua/", module_name = "image/sandboxed_image_decoder", libraries = { library }, input_file = its_file, readable_file_paths = {},
+			limits = LIMITS, max_start_cpu_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
 		local new, trouble = pool.opts.start(work)
 		if not new then return fail(trouble) end
@@ -430,13 +430,13 @@ end
 
 -- As get_rows and finish, for 16 bits per color: puts the rows into deep, turned. first: where the first pixel goes. done(nil), or done(why).
 local function get_deep(self, process, from, count, wide, deep, first, right, down, done)
-	--: is(self, Picture); is(process, processes.Process); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
+	--: is(self, Picture); is(process, processes.SandboxedProcess); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
 	--: returns()
 	local memory = self.pool.opts.memory
-	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
+	process:send_request({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(why or "the image can't be read") end
 		local values = memory.UInt16s(wide * count * 4)
-		if not process:read(0, values:bytes()) then return done("the image can't be read") end
+		if not process:read_from_shared_memory(0, values:bytes()) then return done("the image can't be read") end
 		for y = 0, count - 1 do
 			for x = 0, wide - 1 do
 				local at, to = (y * wide + x) * 4, (first + y * down + x * right) * 4
@@ -444,10 +444,10 @@ local function get_deep(self, process, from, count, wide, deep, first, right, do
 			end
 		end
 		if not self.alpha_apart then return done(nil) end
-		process:ask({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
+		process:send_request({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.UInt16s(wide * count)
 			if not its then return done(trouble or "the image can't be read") end
-			if not process:read(0, alpha:bytes()) then return done("the image can't be read") end
+			if not process:read_from_shared_memory(0, alpha:bytes()) then return done("the image can't be read") end
 			for y = 0, count - 1 do
 				for x = 0, wide - 1 do deep:set((first + y * down + x * right) * 4 + 3, alpha:get(y * wide + x)) end
 			end
@@ -459,22 +459,22 @@ end
 -- Asks for some rows of the piece. done(pixels, alpha, why).
 local function get_rows(self, process, from, count, wide, done)
 	--: is(self, Picture)
-	--: is(process, processes.Process)
+	--: is(process, processes.SandboxedProcess)
 	--: is(from, Number)
 	--: is(count, Number)
 	--: is(wide, Number)
 	--: is(done, Function({ Optional(memories.UInt32s), Optional(memories.Bytes), Optional(String) }, {}))
 	--: returns()
 	local memory = self.pool.opts.memory
-	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
+	process:send_request({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(nil, nil, why) end
 		local px = memory.UInt32s(wide * count)
-		if not process:read(0, px:bytes()) then return done(nil, nil, "the image can't be read") end
+		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, nil, "the image can't be read") end
 		if not self.alpha_apart then return done(px, nil, nil) end
-		process:ask({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
+		process:send_request({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.Bytes(wide * count)
 			if not its then return done(nil, nil, trouble) end
-			if not process:read(0, alpha) then return done(nil, nil, "the image can't be read") end
+			if not process:read_from_shared_memory(0, alpha) then return done(nil, nil, "the image can't be read") end
 			done(px, alpha, nil)
 		end)
 	end)
@@ -483,7 +483,7 @@ end
 local read_with
 function read_with(self, process, options, request, done)
 	--: is(self, Picture)
-	--: is(process, processes.Process)
+	--: is(process, processes.SandboxedProcess)
 	--: is(options, ImageReadOptions)
 	--: is(request, Request)
 	--: is(done, ImageReadCallback)
@@ -566,7 +566,7 @@ function read_with(self, process, options, request, done)
 			end, ask_w, function() get(from + count) end)
 		end)
 	end
-	process:ask({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (is_deep and 4 or 0) }, "piece", self.step_ms,
+	process:send_request({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (is_deep and 4 or 0) }, "piece", self.step_ms,
 		function(answer, why)
 			if not answer then return done(nil, why) end
 			get(0)
@@ -583,7 +583,7 @@ local function read(self, options, done)
 	-- Only for a whole picture is it known now how small it may be decoded.
 	local fit = not part and (size or options.fit) or nil
 	add(self, { request = request, fit = fit or { width = 2 ^ 30, height = 2 ^ 30 }, failed = function(why) done(nil, why) end, run = function(process, finish)
-		--: is(process, processes.Process)
+		--: is(process, processes.SandboxedProcess)
 		--: is(finish, Function({}, {}))
 		local ok, trouble = pcall(function()
 			read_with(self, process, options, request, function(image, why)
@@ -640,7 +640,7 @@ local function new(pool, from, is_once, is_inside)
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, exif_orientation = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
 		alpha_apart = false, finest = 0, enlarged = 1, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil, is_packed = false, shows_preview = false, note = nil, outer = nil }, Picture)
-	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
+	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.SandboxedProcess)); is(self.lengths, Optional(List(Number)))
 	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadEmbeddedImage)); is(self.note, Optional(String)); is(self.outer, Optional(Size))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(ImageInfo))
 	return self

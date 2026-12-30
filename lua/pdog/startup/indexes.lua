@@ -16,15 +16,15 @@ return function(o)
 	--: is(o, Options)
 	local sys, log, state, settings, notebook_folders = o.sys, o.log, o.state, o.settings, o.notebook_folders
 	local metadata = { properties = o.properties }
-	local indexes_at = (sys.own_path("cache") or state) .. "/indexes"
+	local indexes_at = (sys.find_app_folder_path("cache") or state) .. "/indexes"
 	-- Its process has low priority, and is only there once a folder is indexed.
 	local slow_disk = nil --: is(slow_disk, Optional(folders_on_disk.DiskFolders))
 	local function open_indexes()
 		local text_files, open_text = require("pdog.text_files"), require("pdog.open_text")
-		local limit, room = sys.get_max_watched_folders(), sys.room
+		local limit, room = sys.get_max_watched_folders(), sys.find_free_disk_bytes
 		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time }, settings = settings,
 			folder_at = function(path)
-				local disk = slow_disk or sys.disk_folders(true)
+				local disk = slow_disk or sys.create_disk_folders(true)
 				slow_disk = disk
 				return disk.get_folder(path)
 			end, is_folder = function(path) return sys.files.find_file_type(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.get_storage_properties(path, directory) end,
@@ -38,7 +38,7 @@ return function(o)
 			end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
 				local there = sys.files.status(indexes_at .. "/" .. name)
 				return there and there.size or 0
-			end, power = sys.power(), room = function() return room(indexes_at) end,
+			end, power = sys.find_power_supply(), room = function() return room(indexes_at) end,
 			-- Other programs need them as well: at most a quarter of what the system allows all together.
 			most_followed = limit and math.min(20000, math.floor(limit / 4)) or 20000,
 			read_text = function(bytes)

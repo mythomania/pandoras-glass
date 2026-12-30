@@ -1066,7 +1066,7 @@ local function offered_of(self, cut)
 	end)
 	local types = { copied.OWN, "text/html" }
 	--: is(types, List(String))
-	local text = selections.text("")
+	local text = selections.create_text_source("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
 	return { types = types, types_to_store = { copied.OWN, text.types[1] or "" }, on_offer_ended = id and function()
 		grid:end_cut(id)
@@ -1077,7 +1077,7 @@ local function offered_of(self, cut)
 			local read = values
 			if not read or read.discriminator ~= "done" then return give(nil) end
 			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
-			selections.text(grids.text_of_values(read.value)).write(type_, give)
+			selections.create_text_source(grids.text_of_values(read.value)).write(type_, give)
 		end
 		if values then return go_on() end
 		waiting[#waiting + 1] = go_on

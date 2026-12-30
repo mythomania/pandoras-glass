@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", {  }, list)
+		return words.create_call("git", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.version()
 		--: returns(OfGit)
@@ -62,12 +62,12 @@ do
 	function command.c(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ "-c", words.text(value) }, {  })
+		return made({ "-c", words.checked_text(value) }, {  })
 	end
 	function command.config_env(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ "--config-env=" .. words.text(value) }, {  })
+		return made({ "--config-env=" .. words.checked_text(value) }, {  })
 	end
 	function command.exec_path(value)
 		--: is(value, Optional(Place))
@@ -148,12 +148,12 @@ do
 	function command.list_cmds(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ "--list-cmds=" .. words.text(value) }, {  })
+		return made({ "--list-cmds=" .. words.checked_text(value) }, {  })
 	end
 	function command.attr_source(value)
 		--: is(value, String)
 		--: returns(OfGit)
-		return made({ "--attr-source=" .. words.text(value) }, {  })
+		return made({ "--attr-source=" .. words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end
@@ -173,12 +173,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "add" }, list)
+		return words.create_call("git", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -188,7 +188,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitAdd)
@@ -237,12 +237,12 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitAdd)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitAdd)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfGitAdd)
@@ -299,7 +299,7 @@ do
 	function command.chmod(value)
 		--: is(value, String)
 		--: returns(OfGitAdd)
-		return made({ "--chmod=" .. words.text(value) }, {  })
+		return made({ "--chmod=" .. words.checked_text(value) }, {  })
 	end
 	function command.pathspec_from_file(value)
 		--: is(value, Place)
@@ -328,12 +328,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "am" }, list)
+		return words.create_call("git", { "am" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitAm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -343,7 +343,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitAm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.signoff()
 		--: returns(OfGitAm)
@@ -384,7 +384,7 @@ do
 	function command.quoted_cr(value)
 		--: is(value, String)
 		--: returns(OfGitAm)
-		return made({ "--quoted-cr=" .. words.text(value) }, {  })
+		return made({ "--quoted-cr=" .. words.checked_text(value) }, {  })
 	end
 	function command.empty(value)
 		--: is(value, OneOf("drop", "keep", "stop"))
@@ -438,7 +438,7 @@ do
 	function command.whitespace(value)
 		--: is(value, String)
 		--: returns(OfGitAm)
-		return made({ "--whitespace=" .. words.text(value) }, {  })
+		return made({ "--whitespace=" .. words.checked_text(value) }, {  })
 	end
 	function command.directory(value)
 		--: is(value, Place)
@@ -490,7 +490,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitAm)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitAm)
@@ -507,7 +507,7 @@ do
 	function command.resolvemsg(value)
 		--: is(value, String)
 		--: returns(OfGitAm)
-		return made({ "--resolvemsg=" .. words.text(value) }, {  })
+		return made({ "--resolvemsg=" .. words.checked_text(value) }, {  })
 	end
 	function command.abort()
 		--: returns(OfGitAm)
@@ -548,12 +548,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "annotate" }, list)
+		return words.create_call("git", { "annotate" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -563,7 +563,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b()
 		--: returns(OfGitAnnotate)
@@ -580,12 +580,12 @@ do
 	function command.L(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.L_(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.l()
 		--: returns(OfGitAnnotate)
@@ -603,7 +603,7 @@ do
 	function command.reverse(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "--reverse", words.text(value) }, {  })
+		return made({ "--reverse", words.checked_text(value) }, {  })
 	end
 	function command.first_parent()
 		--: returns(OfGitAnnotate)
@@ -624,7 +624,7 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.contents(value)
 		--: is(value, Place)
@@ -634,7 +634,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.progress()
 		--: returns(OfGitAnnotate)
@@ -647,17 +647,17 @@ do
 	function command.M(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitAnnotate)
-		if value then return made({ "-M" .. words.number(value) }, {  }) end return made({ "-M" }, {})
+		if value then return made({ "-M" .. words.text_from_number(value) }, {  }) end return made({ "-M" }, {})
 	end
 	function command.C(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitAnnotate)
-		if value then return made({ "-C" .. words.number(value) }, {  }) end return made({ "-C" }, {})
+		if value then return made({ "-C" .. words.text_from_number(value) }, {  }) end return made({ "-C" }, {})
 	end
 	function command.ignore_rev(value)
 		--: is(value, String)
 		--: returns(OfGitAnnotate)
-		return made({ "--ignore-rev", words.text(value) }, {  })
+		return made({ "--ignore-rev", words.checked_text(value) }, {  })
 	end
 	function command.ignore_revs_file(value)
 		--: is(value, Place)
@@ -694,12 +694,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "apply" }, list)
+		return words.create_call("git", { "apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -709,7 +709,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stat()
 		--: returns(OfGitApply)
@@ -775,12 +775,12 @@ do
 	function command.p(value)
 		--: is(value, Number)
 		--: returns(OfGitApply)
-		return made({ "-p" .. words.number(value) }, {  })
+		return made({ "-p" .. words.text_from_number(value) }, {  })
 	end
 	function command.C(value)
 		--: is(value, Number)
 		--: returns(OfGitApply)
-		return made({ "-C" .. words.number(value) }, {  })
+		return made({ "-C" .. words.text_from_number(value) }, {  })
 	end
 	function command.unidiff_zero()
 		--: returns(OfGitApply)
@@ -805,12 +805,12 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ "--include=" .. words.text(value) }, {  })
+		return made({ "--include=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_space_change()
 		--: returns(OfGitApply)
@@ -823,7 +823,7 @@ do
 	function command.whitespace(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ "--whitespace=" .. words.text(value) }, {  })
+		return made({ "--whitespace=" .. words.checked_text(value) }, {  })
 	end
 	function command.inaccurate_eof()
 		--: returns(OfGitApply)
@@ -844,7 +844,7 @@ do
 	function command.directory(value)
 		--: is(value, String)
 		--: returns(OfGitApply)
-		return made({ "--directory=" .. words.text(value) }, {  })
+		return made({ "--directory=" .. words.checked_text(value) }, {  })
 	end
 	function command.unsafe_paths()
 		--: returns(OfGitApply)
@@ -872,12 +872,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "archimport" }, list)
+		return words.create_call("git", { "archimport" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitArchimport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -887,7 +887,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitArchimport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.h()
 		--: returns(OfGitArchimport)
@@ -912,7 +912,7 @@ do
 	function command.D(value)
 		--: is(value, String)
 		--: returns(OfGitArchimport)
-		return made({ "-D", words.text(value) }, {  })
+		return made({ "-D", words.checked_text(value) }, {  })
 	end
 	function command.a()
 		--: returns(OfGitArchimport)
@@ -921,7 +921,7 @@ do
 	function command.t(value)
 		--: is(value, String)
 		--: returns(OfGitArchimport)
-		return made({ "-t", words.text(value) }, {  })
+		return made({ "-t", words.checked_text(value) }, {  })
 	end
 	M.archimport = command
 end
@@ -941,12 +941,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "archive" }, list)
+		return words.create_call("git", { "archive" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -956,7 +956,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.list()
 		--: returns(OfGitArchive)
@@ -965,7 +965,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.list_()
 		--: returns(OfGitArchive)
@@ -978,7 +978,7 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -993,7 +993,7 @@ do
 	function command.add_virtual_file(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--add-virtual-file=" .. words.text(value) }, {  })
+		return made({ "--add-virtual-file=" .. words.checked_text(value) }, {  })
 	end
 	function command.worktree_attributes()
 		--: returns(OfGitArchive)
@@ -1002,17 +1002,17 @@ do
 	function command.mtime(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--mtime=" .. words.text(value) }, {  })
+		return made({ "--mtime=" .. words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--remote=" .. words.text(value) }, {  })
+		return made({ "--remote=" .. words.checked_text(value) }, {  })
 	end
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfGitArchive)
-		return made({ "--exec=" .. words.text(value) }, {  })
+		return made({ "--exec=" .. words.checked_text(value) }, {  })
 	end
 	M.archive = command
 end
@@ -1032,12 +1032,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "backfill" }, list)
+		return words.create_call("git", { "backfill" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBackfill)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1047,12 +1047,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBackfill)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.min_batch_size(value)
 		--: is(value, Number)
 		--: returns(OfGitBackfill)
-		return made({ "--min-batch-size=" .. words.number(value) }, {  })
+		return made({ "--min-batch-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.sparse()
 		--: returns(OfGitBackfill)
@@ -1088,12 +1088,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "bisect" }, list)
+		return words.create_call("git", { "bisect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBisect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1103,7 +1103,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBisect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.term_(value)
 		--: is(value, OneOf("bad", "new"))
@@ -1121,7 +1121,7 @@ do
 	function command.reset_when_found(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBisect)
-		if value then return made({ "--reset-when-found=" .. words.text(value) }, {  }) end return made({ "--reset-when-found" }, {})
+		if value then return made({ "--reset-when-found=" .. words.checked_text(value) }, {  }) end return made({ "--reset-when-found" }, {})
 	end
 	M.bisect = command
 end
@@ -1141,12 +1141,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "blame" }, list)
+		return words.create_call("git", { "blame" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1156,7 +1156,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b()
 		--: returns(OfGitBlame)
@@ -1173,12 +1173,12 @@ do
 	function command.L(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.L_(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.l()
 		--: returns(OfGitBlame)
@@ -1196,7 +1196,7 @@ do
 	function command.reverse(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "--reverse", words.text(value) }, {  })
+		return made({ "--reverse", words.checked_text(value) }, {  })
 	end
 	function command.first_parent()
 		--: returns(OfGitBlame)
@@ -1217,7 +1217,7 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.contents(value)
 		--: is(value, Place)
@@ -1227,7 +1227,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.progress()
 		--: returns(OfGitBlame)
@@ -1240,17 +1240,17 @@ do
 	function command.M(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitBlame)
-		if value then return made({ "-M" .. words.number(value) }, {  }) end return made({ "-M" }, {})
+		if value then return made({ "-M" .. words.text_from_number(value) }, {  }) end return made({ "-M" }, {})
 	end
 	function command.C(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitBlame)
-		if value then return made({ "-C" .. words.number(value) }, {  }) end return made({ "-C" }, {})
+		if value then return made({ "-C" .. words.text_from_number(value) }, {  }) end return made({ "-C" }, {})
 	end
 	function command.ignore_rev(value)
 		--: is(value, String)
 		--: returns(OfGitBlame)
-		return made({ "--ignore-rev", words.text(value) }, {  })
+		return made({ "--ignore-rev", words.checked_text(value) }, {  })
 	end
 	function command.ignore_revs_file(value)
 		--: is(value, Place)
@@ -1305,7 +1305,7 @@ do
 	function command.abbrev(value)
 		--: is(value, Number)
 		--: returns(OfGitBlame)
-		return made({ "--abbrev=" .. words.number(value) }, {  })
+		return made({ "--abbrev=" .. words.text_from_number(value) }, {  })
 	end
 	M.blame = command
 end
@@ -1325,12 +1325,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "branch" }, list)
+		return words.create_call("git", { "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1340,7 +1340,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.track(value)
 		--: is(value, Optional(OneOf("direct", "inherit")))
@@ -1350,7 +1350,7 @@ do
 	function command.set_upstream_to(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--set-upstream-to=" .. words.text(value) }, {  })
+		return made({ "--set-upstream-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.delete()
 		--: returns(OfGitBranch)
@@ -1387,7 +1387,7 @@ do
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitBranch)
@@ -1404,7 +1404,7 @@ do
 	function command.column(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--column=" .. words.text(value) }, {  }) end return made({ "--column" }, {})
+		if value then return made({ "--column=" .. words.checked_text(value) }, {  }) end return made({ "--column" }, {})
 	end
 	function command.no_column()
 		--: returns(OfGitBranch)
@@ -1413,7 +1413,7 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.remotes()
 		--: returns(OfGitBranch)
@@ -1434,7 +1434,7 @@ do
 	function command.delete_merged(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--delete-merged", words.text(value) }, {  })
+		return made({ "--delete-merged", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfGitBranch)
@@ -1455,7 +1455,7 @@ do
 	function command.abbrev(value)
 		--: is(value, Number)
 		--: returns(OfGitBranch)
-		return made({ "--abbrev=" .. words.number(value) }, {  })
+		return made({ "--abbrev=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_abbrev()
 		--: returns(OfGitBranch)
@@ -1481,7 +1481,7 @@ do
 	function command.set_upstream_to_(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--set-upstream-to=" .. words.text(value) }, {  })
+		return made({ "--set-upstream-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.unset_upstream()
 		--: returns(OfGitBranch)
@@ -1494,37 +1494,37 @@ do
 	function command.contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--contains", words.text(value) }, {  }) end return made({ "--contains" }, {})
+		if value then return made({ "--contains", words.checked_text(value) }, {  }) end return made({ "--contains" }, {})
 	end
 	function command.no_contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--no-contains", words.text(value) }, {  }) end return made({ "--no-contains" }, {})
+		if value then return made({ "--no-contains", words.checked_text(value) }, {  }) end return made({ "--no-contains" }, {})
 	end
 	function command.merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--merged", words.text(value) }, {  }) end return made({ "--merged" }, {})
+		if value then return made({ "--merged", words.checked_text(value) }, {  }) end return made({ "--merged" }, {})
 	end
 	function command.no_merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBranch)
-		if value then return made({ "--no-merged", words.text(value) }, {  }) end return made({ "--no-merged" }, {})
+		if value then return made({ "--no-merged", words.checked_text(value) }, {  }) end return made({ "--no-merged" }, {})
 	end
 	function command.forked(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--forked", words.text(value) }, {  })
+		return made({ "--forked", words.checked_text(value) }, {  })
 	end
 	function command.points_at(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--points-at", words.text(value) }, {  })
+		return made({ "--points-at", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitBranch)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	M.branch = command
 end
@@ -1544,12 +1544,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "bugreport" }, list)
+		return words.create_call("git", { "bugreport" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBugreport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1559,7 +1559,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBugreport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output_directory()
 		--: returns(OfGitBugreport)
@@ -1573,7 +1573,7 @@ do
 	function command.suffix(value)
 		--: is(value, String)
 		--: returns(OfGitBugreport)
-		return made({ "--suffix", words.text(value) }, {  })
+		return made({ "--suffix", words.checked_text(value) }, {  })
 	end
 	function command.no_suffix()
 		--: returns(OfGitBugreport)
@@ -1586,7 +1586,7 @@ do
 	function command.diagnose(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitBugreport)
-		if value then return made({ "--diagnose=" .. words.text(value) }, {  }) end return made({ "--diagnose" }, {})
+		if value then return made({ "--diagnose=" .. words.checked_text(value) }, {  }) end return made({ "--diagnose" }, {})
 	end
 	M.bugreport = command
 end
@@ -1606,12 +1606,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "bundle" }, list)
+		return words.create_call("git", { "bundle" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitBundle)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1621,7 +1621,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitBundle)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitBundle)
@@ -1634,7 +1634,7 @@ do
 	function command.version(value)
 		--: is(value, String)
 		--: returns(OfGitBundle)
-		return made({ "--version=" .. words.text(value) }, {  })
+		return made({ "--version=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet_()
 		--: returns(OfGitBundle)
@@ -1658,12 +1658,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "cat-file" }, list)
+		return words.create_call("git", { "cat-file" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1673,7 +1673,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.t()
 		--: returns(OfGitCatFile)
@@ -1718,7 +1718,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_filter()
 		--: returns(OfGitCatFile)
@@ -1736,7 +1736,7 @@ do
 	function command.batch_(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ "--batch=" .. words.text(value) }, {  })
+		return made({ "--batch=" .. words.checked_text(value) }, {  })
 	end
 	function command.batch_check()
 		--: returns(OfGitCatFile)
@@ -1745,7 +1745,7 @@ do
 	function command.batch_check_(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ "--batch-check=" .. words.text(value) }, {  })
+		return made({ "--batch-check=" .. words.checked_text(value) }, {  })
 	end
 	function command.batch_command()
 		--: returns(OfGitCatFile)
@@ -1754,7 +1754,7 @@ do
 	function command.batch_command_(value)
 		--: is(value, String)
 		--: returns(OfGitCatFile)
-		return made({ "--batch-command=" .. words.text(value) }, {  })
+		return made({ "--batch-command=" .. words.checked_text(value) }, {  })
 	end
 	function command.batch_all_objects()
 		--: returns(OfGitCatFile)
@@ -1798,12 +1798,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "check-attr" }, list)
+		return words.create_call("git", { "check-attr" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckAttr)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1813,7 +1813,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckAttr)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitCheckAttr)
@@ -1838,7 +1838,7 @@ do
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfGitCheckAttr)
-		return made({ "--source=" .. words.text(value) }, {  })
+		return made({ "--source=" .. words.checked_text(value) }, {  })
 	end
 	M.check_attr = command
 end
@@ -1858,12 +1858,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "check-ignore" }, list)
+		return words.create_call("git", { "check-ignore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckIgnore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1873,7 +1873,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckIgnore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitCheckIgnore)
@@ -1917,12 +1917,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "check-mailmap" }, list)
+		return words.create_call("git", { "check-mailmap" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckMailmap)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1932,7 +1932,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckMailmap)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stdin()
 		--: returns(OfGitCheckMailmap)
@@ -1946,7 +1946,7 @@ do
 	function command.mailmap_blob(value)
 		--: is(value, String)
 		--: returns(OfGitCheckMailmap)
-		return made({ "--mailmap-blob=" .. words.text(value) }, {  })
+		return made({ "--mailmap-blob=" .. words.checked_text(value) }, {  })
 	end
 	M.check_mailmap = command
 end
@@ -1966,12 +1966,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "check-ref-format" }, list)
+		return words.create_call("git", { "check-ref-format" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckRefFormat)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1981,7 +1981,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckRefFormat)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branch()
 		--: returns(OfGitCheckRefFormat)
@@ -2021,12 +2021,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "checkout" }, list)
+		return words.create_call("git", { "checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2036,7 +2036,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.detach()
 		--: returns(OfGitCheckout)
@@ -2077,12 +2077,12 @@ do
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.B(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ "-B", words.text(value) }, {  })
+		return made({ "-B", words.checked_text(value) }, {  })
 	end
 	function command.track(value)
 		--: is(value, Optional(OneOf("direct", "inherit")))
@@ -2112,7 +2112,7 @@ do
 	function command.orphan(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ "--orphan", words.text(value) }, {  })
+		return made({ "--orphan", words.checked_text(value) }, {  })
 	end
 	function command.ignore_skip_worktree_bits()
 		--: returns(OfGitCheckout)
@@ -2125,7 +2125,7 @@ do
 	function command.conflict(value)
 		--: is(value, String)
 		--: returns(OfGitCheckout)
-		return made({ "--conflict=" .. words.text(value) }, {  })
+		return made({ "--conflict=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch_()
 		--: returns(OfGitCheckout)
@@ -2134,12 +2134,12 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitCheckout)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitCheckout)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.ignore_other_worktrees()
 		--: returns(OfGitCheckout)
@@ -2196,12 +2196,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "checkout", "checkout" }, list)
+		return words.create_call("git", { "checkout", "checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2211,17 +2211,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutCheckout)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.B(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutCheckout)
-		return made({ "-B", words.text(value) }, {  })
+		return made({ "-B", words.checked_text(value) }, {  })
 	end
 	function command.detach()
 		--: returns(OfGitCheckoutCheckout)
@@ -2255,7 +2255,7 @@ do
 	function command.conflict(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutCheckout)
-		return made({ "--conflict=" .. words.text(value) }, {  })
+		return made({ "--conflict=" .. words.checked_text(value) }, {  })
 	end
 	function command.p()
 		--: returns(OfGitCheckoutCheckout)
@@ -2283,12 +2283,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "checkout-index" }, list)
+		return words.create_call("git", { "checkout-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2298,7 +2298,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.index()
 		--: returns(OfGitCheckoutIndex)
@@ -2323,12 +2323,12 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutIndex)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.stage(value)
 		--: is(value, String)
 		--: returns(OfGitCheckoutIndex)
-		return made({ "--stage=" .. words.text(value) }, {  })
+		return made({ "--stage=" .. words.checked_text(value) }, {  })
 	end
 	function command.temp()
 		--: returns(OfGitCheckoutIndex)
@@ -2364,12 +2364,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "cherry" }, list)
+		return words.create_call("git", { "cherry" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCherry)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2379,7 +2379,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCherry)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.v()
 		--: returns(OfGitCherry)
@@ -2403,12 +2403,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "cherry-pick" }, list)
+		return words.create_call("git", { "cherry-pick" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCherryPick)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2418,7 +2418,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCherryPick)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.edit()
 		--: returns(OfGitCherryPick)
@@ -2431,7 +2431,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitCherryPick)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.x()
 		--: returns(OfGitCherryPick)
@@ -2444,7 +2444,7 @@ do
 	function command.mainline(value)
 		--: is(value, Number)
 		--: returns(OfGitCherryPick)
-		return made({ "--mainline", words.number(value) }, {  })
+		return made({ "--mainline", words.text_from_number(value) }, {  })
 	end
 	function command.no_commit()
 		--: returns(OfGitCherryPick)
@@ -2457,7 +2457,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitCherryPick)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitCherryPick)
@@ -2487,12 +2487,12 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitCherryPick)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitCherryPick)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.rerere_autoupdate()
 		--: returns(OfGitCherryPick)
@@ -2536,12 +2536,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "citool" }, list)
+		return words.create_call("git", { "citool" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCitool)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2551,7 +2551,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCitool)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.citool = command
 end
@@ -2571,12 +2571,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "clean" }, list)
+		return words.create_call("git", { "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2586,7 +2586,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.d()
 		--: returns(OfGitClean)
@@ -2611,7 +2611,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitClean)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.x()
 		--: returns(OfGitClean)
@@ -2639,12 +2639,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "clone" }, list)
+		return words.create_call("git", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2654,7 +2654,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.local_()
 		--: returns(OfGitClone)
@@ -2671,12 +2671,12 @@ do
 	function command.reference(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--reference=" .. words.text(value) }, {  })
+		return made({ "--reference=" .. words.checked_text(value) }, {  })
 	end
 	function command.reference_if_able(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--reference-if-able=" .. words.text(value) }, {  })
+		return made({ "--reference-if-able=" .. words.checked_text(value) }, {  })
 	end
 	function command.dissociate()
 		--: returns(OfGitClone)
@@ -2697,7 +2697,7 @@ do
 	function command.server_option(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--server-option=" .. words.text(value) }, {  })
+		return made({ "--server-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_checkout()
 		--: returns(OfGitClone)
@@ -2722,7 +2722,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.also_filter_submodules()
 		--: returns(OfGitClone)
@@ -2735,22 +2735,22 @@ do
 	function command.origin(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--origin=" .. words.text(value) }, {  })
+		return made({ "--origin=" .. words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--branch=" .. words.text(value) }, {  })
+		return made({ "--branch=" .. words.checked_text(value) }, {  })
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.upload_pack(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--upload-pack=" .. words.text(value) }, {  })
+		return made({ "--upload-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, Place)
@@ -2760,22 +2760,22 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--config=" .. words.text(value) }, {  })
+		return made({ "--config=" .. words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_since(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--shallow-since=" .. words.text(value) }, {  })
+		return made({ "--shallow-since=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_exclude(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--shallow-exclude=" .. words.text(value) }, {  })
+		return made({ "--shallow-exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.single_branch()
 		--: returns(OfGitClone)
@@ -2796,7 +2796,7 @@ do
 	function command.recurse_submodules(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitClone)
-		if value then return made({ "--recurse-submodules=" .. words.text(value) }, {  }) end return made({ "--recurse-submodules" }, {})
+		if value then return made({ "--recurse-submodules=" .. words.checked_text(value) }, {  }) end return made({ "--recurse-submodules" }, {})
 	end
 	function command.shallow_submodules()
 		--: returns(OfGitClone)
@@ -2822,17 +2822,17 @@ do
 	function command.ref_format(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--ref-format=" .. words.text(value) }, {  })
+		return made({ "--ref-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.jobs(value)
 		--: is(value, Number)
 		--: returns(OfGitClone)
-		return made({ "--jobs=" .. words.number(value) }, {  })
+		return made({ "--jobs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.bundle_uri(value)
 		--: is(value, String)
 		--: returns(OfGitClone)
-		return made({ "--bundle-uri=" .. words.text(value) }, {  })
+		return made({ "--bundle-uri=" .. words.checked_text(value) }, {  })
 	end
 	M.clone = command
 end
@@ -2852,12 +2852,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "column" }, list)
+		return words.create_call("git", { "column" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2867,42 +2867,42 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.command(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ "--command=" .. words.text(value) }, {  })
+		return made({ "--command=" .. words.checked_text(value) }, {  })
 	end
 	function command.mode(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ "--mode=" .. words.text(value) }, {  })
+		return made({ "--mode=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_mode(value)
 		--: is(value, Number)
 		--: returns(OfGitColumn)
-		return made({ "--raw-mode=" .. words.number(value) }, {  })
+		return made({ "--raw-mode=" .. words.text_from_number(value) }, {  })
 	end
 	function command.width(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ "--width=" .. words.text(value) }, {  })
+		return made({ "--width=" .. words.checked_text(value) }, {  })
 	end
 	function command.indent(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ "--indent=" .. words.text(value) }, {  })
+		return made({ "--indent=" .. words.checked_text(value) }, {  })
 	end
 	function command.nl(value)
 		--: is(value, String)
 		--: returns(OfGitColumn)
-		return made({ "--nl=" .. words.text(value) }, {  })
+		return made({ "--nl=" .. words.checked_text(value) }, {  })
 	end
 	function command.padding(value)
 		--: is(value, Number)
 		--: returns(OfGitColumn)
-		return made({ "--padding=" .. words.number(value) }, {  })
+		return made({ "--padding=" .. words.text_from_number(value) }, {  })
 	end
 	M.column = command
 end
@@ -2922,12 +2922,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "commit" }, list)
+		return words.create_call("git", { "commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2937,7 +2937,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfGitCommit)
@@ -2958,32 +2958,32 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitCommit)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitCommit)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.reuse_message(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--reuse-message=" .. words.text(value) }, {  })
+		return made({ "--reuse-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.reedit_message(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--reedit-message=" .. words.text(value) }, {  })
+		return made({ "--reedit-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.fixup(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--fixup=" .. words.text(value) }, {  })
+		return made({ "--fixup=" .. words.checked_text(value) }, {  })
 	end
 	function command.squash(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--squash=" .. words.text(value) }, {  })
+		return made({ "--squash=" .. words.checked_text(value) }, {  })
 	end
 	function command.reset_author()
 		--: returns(OfGitCommit)
@@ -3017,17 +3017,17 @@ do
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--date=" .. words.text(value) }, {  })
+		return made({ "--date=" .. words.checked_text(value) }, {  })
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, Place)
@@ -3045,7 +3045,7 @@ do
 	function command.trailer(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--trailer", words.text(value) }, {  })
+		return made({ "--trailer", words.checked_text(value) }, {  })
 	end
 	function command.verify()
 		--: returns(OfGitCommit)
@@ -3066,7 +3066,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitCommit)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfGitCommit)
@@ -3104,7 +3104,7 @@ do
 	function command.untracked_files(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitCommit)
-		if value then return made({ "--untracked-files=" .. words.text(value) }, {  }) end return made({ "--untracked-files" }, {})
+		if value then return made({ "--untracked-files=" .. words.checked_text(value) }, {  }) end return made({ "--untracked-files" }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitCommit)
@@ -3129,7 +3129,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitCommit)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitCommit)
@@ -3153,12 +3153,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "commit-graph" }, list)
+		return words.create_call("git", { "commit-graph" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraph)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3168,7 +3168,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraph)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.shallow()
 		--: returns(OfGitCommitGraph)
@@ -3209,12 +3209,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "commit-graph", "verify" }, list)
+		return words.create_call("git", { "commit-graph", "verify" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraphVerify)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3224,7 +3224,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraphVerify)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.commit_graph_verify = command
 end
@@ -3244,12 +3244,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "commit-graph", "write" }, list)
+		return words.create_call("git", { "commit-graph", "write" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraphWrite)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3259,7 +3259,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCommitGraphWrite)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.commit_graph_write = command
 end
@@ -3279,12 +3279,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "commit-tree" }, list)
+		return words.create_call("git", { "commit-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCommitTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3294,17 +3294,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCommitTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.p(value)
 		--: is(value, String)
 		--: returns(OfGitCommitTree)
-		return made({ "-p", words.text(value) }, {  })
+		return made({ "-p", words.checked_text(value) }, {  })
 	end
 	function command.m(value)
 		--: is(value, String)
 		--: returns(OfGitCommitTree)
-		return made({ "-m", words.text(value) }, {  })
+		return made({ "-m", words.checked_text(value) }, {  })
 	end
 	function command.F(value)
 		--: is(value, Place)
@@ -3314,7 +3314,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitCommitTree)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitCommitTree)
@@ -3338,12 +3338,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "config" }, list)
+		return words.create_call("git", { "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3353,7 +3353,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.replace_all()
 		--: returns(OfGitConfig)
@@ -3366,7 +3366,7 @@ do
 	function command.comment(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--comment", words.text(value) }, {  })
+		return made({ "--comment", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfGitConfig)
@@ -3379,7 +3379,7 @@ do
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--url=" .. words.text(value) }, {  })
+		return made({ "--url=" .. words.checked_text(value) }, {  })
 	end
 	function command.global()
 		--: returns(OfGitConfig)
@@ -3405,12 +3405,12 @@ do
 	function command.blob(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--blob", words.text(value) }, {  })
+		return made({ "--blob", words.checked_text(value) }, {  })
 	end
 	function command.value(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--value=" .. words.text(value) }, {  })
+		return made({ "--value=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_value()
 		--: returns(OfGitConfig)
@@ -3423,7 +3423,7 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	function command.bool()
 		--: returns(OfGitConfig)
@@ -3476,7 +3476,7 @@ do
 	function command.get_colorbool(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--get-colorbool" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--get-colorbool" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.includes()
 		--: returns(OfGitConfig)
@@ -3489,7 +3489,7 @@ do
 	function command.default(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--default", words.text(value) }, {  })
+		return made({ "--default", words.checked_text(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfGitConfig)
@@ -3498,52 +3498,52 @@ do
 	function command.get(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--get" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--get" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.get_all(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--get-all" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--get-all" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.get_regexp(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--get-regexp", words.text(value) }, {  })
+		return made({ "--get-regexp", words.checked_text(value) }, {  })
 	end
 	function command.get_urlmatch(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGitConfig)
-		return made({ "--get-urlmatch", words.text(value), words.text(value_2) }, {  })
+		return made({ "--get-urlmatch", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.get_color(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--get-color" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--get-color" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.add(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGitConfig)
-		return made({ "--add", words.text(value), words.text(value_2) }, {  })
+		return made({ "--add", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.unset(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--unset" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--unset" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.unset_all(values)
 		--: is(values, List(String))
 		--: returns(OfGitConfig)
-		local list = { "--unset-all" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--unset-all" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.rename_section(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfGitConfig)
-		return made({ "--rename-section", words.text(value), words.text(value_2) }, {  })
+		return made({ "--rename-section", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.remove_section(value)
 		--: is(value, String)
 		--: returns(OfGitConfig)
-		return made({ "--remove-section", words.text(value) }, {  })
+		return made({ "--remove-section", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfGitConfig)
@@ -3567,12 +3567,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "config", "config" }, list)
+		return words.create_call("git", { "config", "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitConfigConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3582,7 +3582,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitConfigConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.config_config = command
 end
@@ -3602,12 +3602,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "count-objects" }, list)
+		return words.create_call("git", { "count-objects" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCountObjects)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3617,7 +3617,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCountObjects)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.human_readable()
 		--: returns(OfGitCountObjects)
@@ -3649,12 +3649,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "cvsexportcommit" }, list)
+		return words.create_call("git", { "cvsexportcommit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCvsexportcommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3664,7 +3664,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCvsexportcommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.h()
 		--: returns(OfGitCvsexportcommit)
@@ -3685,7 +3685,7 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfGitCvsexportcommit)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.f()
 		--: returns(OfGitCvsexportcommit)
@@ -3737,12 +3737,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "cvsimport" }, list)
+		return words.create_call("git", { "cvsimport" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3752,7 +3752,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.v()
 		--: returns(OfGitCvsimport)
@@ -3761,7 +3761,7 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.C(value)
 		--: is(value, Place)
@@ -3771,12 +3771,12 @@ do
 	function command.r(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-r", words.text(value) }, {  })
+		return made({ "-r", words.checked_text(value) }, {  })
 	end
 	function command.o(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-o", words.text(value) }, {  })
+		return made({ "-o", words.checked_text(value) }, {  })
 	end
 	function command.i()
 		--: returns(OfGitCvsimport)
@@ -3793,17 +3793,17 @@ do
 	function command.s(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-s", words.text(value) }, {  })
+		return made({ "-s", words.checked_text(value) }, {  })
 	end
 	function command.p(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-p", words.text(value) }, {  })
+		return made({ "-p", words.checked_text(value) }, {  })
 	end
 	function command.z(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-z", words.text(value) }, {  })
+		return made({ "-z", words.checked_text(value) }, {  })
 	end
 	function command.P(value)
 		--: is(value, Place)
@@ -3817,12 +3817,12 @@ do
 	function command.M(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-M", words.text(value) }, {  })
+		return made({ "-M", words.checked_text(value) }, {  })
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-S", words.text(value) }, {  })
+		return made({ "-S", words.checked_text(value) }, {  })
 	end
 	function command.a()
 		--: returns(OfGitCvsimport)
@@ -3831,7 +3831,7 @@ do
 	function command.L(value)
 		--: is(value, String)
 		--: returns(OfGitCvsimport)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.A(value)
 		--: is(value, Place)
@@ -3864,12 +3864,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "daemon" }, list)
+		return words.create_call("git", { "daemon" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -3879,7 +3879,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.strict_paths()
 		--: returns(OfGitDaemon)
@@ -3897,7 +3897,7 @@ do
 	function command.interpolated_path(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--interpolated-path=" .. words.text(value) }, {  })
+		return made({ "--interpolated-path=" .. words.checked_text(value) }, {  })
 	end
 	function command.export_all()
 		--: returns(OfGitDaemon)
@@ -3910,27 +3910,27 @@ do
 	function command.listen(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--listen=" .. words.text(value) }, {  })
+		return made({ "--listen=" .. words.checked_text(value) }, {  })
 	end
 	function command.port(value)
 		--: is(value, Number)
 		--: returns(OfGitDaemon)
-		return made({ "--port=" .. words.number(value) }, {  })
+		return made({ "--port=" .. words.text_from_number(value) }, {  })
 	end
 	function command.init_timeout(value)
 		--: is(value, Number)
 		--: returns(OfGitDaemon)
-		return made({ "--init-timeout=" .. words.number(value) }, {  })
+		return made({ "--init-timeout=" .. words.text_from_number(value) }, {  })
 	end
 	function command.timeout(value)
 		--: is(value, Number)
 		--: returns(OfGitDaemon)
-		return made({ "--timeout=" .. words.number(value) }, {  })
+		return made({ "--timeout=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_connections(value)
 		--: is(value, Number)
 		--: returns(OfGitDaemon)
-		return made({ "--max-connections=" .. words.number(value) }, {  })
+		return made({ "--max-connections=" .. words.text_from_number(value) }, {  })
 	end
 	function command.syslog()
 		--: returns(OfGitDaemon)
@@ -3939,7 +3939,7 @@ do
 	function command.log_destination(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--log-destination=" .. words.text(value) }, {  })
+		return made({ "--log-destination=" .. words.checked_text(value) }, {  })
 	end
 	function command.user_path()
 		--: returns(OfGitDaemon)
@@ -3970,32 +3970,32 @@ do
 	function command.user(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--user=" .. words.text(value) }, {  })
+		return made({ "--user=" .. words.checked_text(value) }, {  })
 	end
 	function command.group(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--group=" .. words.text(value) }, {  })
+		return made({ "--group=" .. words.checked_text(value) }, {  })
 	end
 	function command.enable(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--enable=" .. words.text(value) }, {  })
+		return made({ "--enable=" .. words.checked_text(value) }, {  })
 	end
 	function command.disable(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--disable=" .. words.text(value) }, {  })
+		return made({ "--disable=" .. words.checked_text(value) }, {  })
 	end
 	function command.allow_override(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--allow-override=" .. words.text(value) }, {  })
+		return made({ "--allow-override=" .. words.checked_text(value) }, {  })
 	end
 	function command.forbid_override(value)
 		--: is(value, String)
 		--: returns(OfGitDaemon)
-		return made({ "--forbid-override=" .. words.text(value) }, {  })
+		return made({ "--forbid-override=" .. words.checked_text(value) }, {  })
 	end
 	function command.informative_errors()
 		--: returns(OfGitDaemon)
@@ -4028,12 +4028,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "describe" }, list)
+		return words.create_call("git", { "describe" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDescribe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4043,17 +4043,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDescribe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dirty(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDescribe)
-		if value then return made({ "--dirty=" .. words.text(value) }, {  }) end return made({ "--dirty" }, {})
+		if value then return made({ "--dirty=" .. words.checked_text(value) }, {  }) end return made({ "--dirty" }, {})
 	end
 	function command.broken(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDescribe)
-		if value then return made({ "--broken=" .. words.text(value) }, {  }) end return made({ "--broken" }, {})
+		if value then return made({ "--broken=" .. words.checked_text(value) }, {  }) end return made({ "--broken" }, {})
 	end
 	function command.all()
 		--: returns(OfGitDescribe)
@@ -4070,12 +4070,12 @@ do
 	function command.abbrev(value)
 		--: is(value, Number)
 		--: returns(OfGitDescribe)
-		return made({ "--abbrev=" .. words.number(value) }, {  })
+		return made({ "--abbrev=" .. words.text_from_number(value) }, {  })
 	end
 	function command.candidates(value)
 		--: is(value, Number)
 		--: returns(OfGitDescribe)
-		return made({ "--candidates=" .. words.number(value) }, {  })
+		return made({ "--candidates=" .. words.text_from_number(value) }, {  })
 	end
 	function command.exact_match()
 		--: returns(OfGitDescribe)
@@ -4092,12 +4092,12 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfGitDescribe)
-		return made({ "--match", words.text(value) }, {  })
+		return made({ "--match", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitDescribe)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	function command.always()
 		--: returns(OfGitDescribe)
@@ -4125,12 +4125,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diagnose" }, list)
+		return words.create_call("git", { "diagnose" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiagnose)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4140,7 +4140,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiagnose)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output_directory()
 		--: returns(OfGitDiagnose)
@@ -4158,7 +4158,7 @@ do
 	function command.suffix_(value)
 		--: is(value, String)
 		--: returns(OfGitDiagnose)
-		return made({ "--suffix", words.text(value) }, {  })
+		return made({ "--suffix", words.checked_text(value) }, {  })
 	end
 	function command.mode(value)
 		--: is(value, OneOf("stats", "all"))
@@ -4183,12 +4183,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff" }, list)
+		return words.create_call("git", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4198,7 +4198,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.cached()
 		--: returns(OfGitDiff)
@@ -4223,7 +4223,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitDiff)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -4233,17 +4233,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitDiff)
@@ -4276,7 +4276,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -4286,7 +4286,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitDiff)
@@ -4303,7 +4303,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitDiff)
@@ -4312,7 +4312,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitDiff)
@@ -4337,12 +4337,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitDiff)
@@ -4351,7 +4351,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitDiff)
@@ -4360,7 +4360,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitDiff)
@@ -4369,17 +4369,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitDiff)
@@ -4400,7 +4400,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitDiff)
@@ -4413,22 +4413,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiff)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiff)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiff)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitDiff)
@@ -4441,27 +4441,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitDiff)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiff)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitDiff)
@@ -4474,7 +4474,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -4526,12 +4526,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitDiff)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitDiff)
@@ -4569,12 +4569,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitDiff)
@@ -4587,7 +4587,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitDiff)
@@ -4596,7 +4596,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitDiff)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.base()
 		--: returns(OfGitDiff)
@@ -4632,12 +4632,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff", "diff" }, list)
+		return words.create_call("git", { "diff", "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiffDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4647,7 +4647,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiffDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_index()
 		--: returns(OfGitDiffDiff)
@@ -4679,12 +4679,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff-files" }, list)
+		return words.create_call("git", { "diff-files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -4694,7 +4694,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command._0()
 		--: returns(OfGitDiffFiles)
@@ -4723,7 +4723,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffFiles)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -4733,17 +4733,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitDiffFiles)
@@ -4776,7 +4776,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -4786,7 +4786,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitDiffFiles)
@@ -4803,7 +4803,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitDiffFiles)
@@ -4812,7 +4812,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitDiffFiles)
@@ -4837,12 +4837,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitDiffFiles)
@@ -4851,7 +4851,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitDiffFiles)
@@ -4860,7 +4860,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitDiffFiles)
@@ -4869,17 +4869,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitDiffFiles)
@@ -4900,7 +4900,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitDiffFiles)
@@ -4913,22 +4913,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitDiffFiles)
@@ -4941,27 +4941,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffFiles)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffFiles)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitDiffFiles)
@@ -4974,7 +4974,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -5026,12 +5026,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffFiles)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitDiffFiles)
@@ -5069,12 +5069,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitDiffFiles)
@@ -5087,7 +5087,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitDiffFiles)
@@ -5096,7 +5096,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitDiffFiles)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.base()
 		--: returns(OfGitDiffFiles)
@@ -5136,12 +5136,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff-index" }, list)
+		return words.create_call("git", { "diff-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5151,7 +5151,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.patch()
 		--: returns(OfGitDiffIndex)
@@ -5164,7 +5164,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffIndex)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -5174,17 +5174,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitDiffIndex)
@@ -5217,7 +5217,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -5227,7 +5227,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitDiffIndex)
@@ -5244,7 +5244,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitDiffIndex)
@@ -5253,7 +5253,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitDiffIndex)
@@ -5278,12 +5278,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitDiffIndex)
@@ -5292,7 +5292,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitDiffIndex)
@@ -5301,7 +5301,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitDiffIndex)
@@ -5310,17 +5310,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitDiffIndex)
@@ -5341,7 +5341,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitDiffIndex)
@@ -5354,22 +5354,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitDiffIndex)
@@ -5382,27 +5382,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffIndex)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffIndex)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitDiffIndex)
@@ -5415,7 +5415,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -5467,12 +5467,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffIndex)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitDiffIndex)
@@ -5510,12 +5510,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitDiffIndex)
@@ -5528,7 +5528,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitDiffIndex)
@@ -5537,7 +5537,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitDiffIndex)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.cached()
 		--: returns(OfGitDiffIndex)
@@ -5569,12 +5569,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff-pairs" }, list)
+		return words.create_call("git", { "diff-pairs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -5584,7 +5584,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.patch()
 		--: returns(OfGitDiffPairs)
@@ -5597,7 +5597,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffPairs)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -5607,17 +5607,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitDiffPairs)
@@ -5650,7 +5650,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -5660,7 +5660,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitDiffPairs)
@@ -5677,7 +5677,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitDiffPairs)
@@ -5686,7 +5686,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitDiffPairs)
@@ -5711,12 +5711,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitDiffPairs)
@@ -5725,7 +5725,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitDiffPairs)
@@ -5734,7 +5734,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitDiffPairs)
@@ -5743,17 +5743,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitDiffPairs)
@@ -5774,7 +5774,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitDiffPairs)
@@ -5787,22 +5787,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitDiffPairs)
@@ -5815,27 +5815,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffPairs)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffPairs)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitDiffPairs)
@@ -5848,7 +5848,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -5900,12 +5900,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffPairs)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitDiffPairs)
@@ -5943,12 +5943,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitDiffPairs)
@@ -5961,7 +5961,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitDiffPairs)
@@ -5970,7 +5970,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitDiffPairs)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	M.diff_pairs = command
 end
@@ -5990,12 +5990,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "diff-tree" }, list)
+		return words.create_call("git", { "diff-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6005,7 +6005,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.patch()
 		--: returns(OfGitDiffTree)
@@ -6018,7 +6018,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffTree)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -6028,17 +6028,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitDiffTree)
@@ -6071,7 +6071,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -6081,7 +6081,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitDiffTree)
@@ -6098,7 +6098,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitDiffTree)
@@ -6107,7 +6107,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitDiffTree)
@@ -6132,12 +6132,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitDiffTree)
@@ -6146,7 +6146,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitDiffTree)
@@ -6155,7 +6155,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitDiffTree)
@@ -6164,17 +6164,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitDiffTree)
@@ -6195,7 +6195,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitDiffTree)
@@ -6208,22 +6208,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitDiffTree)
@@ -6236,27 +6236,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffTree)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitDiffTree)
@@ -6269,7 +6269,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -6321,12 +6321,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffTree)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitDiffTree)
@@ -6364,12 +6364,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitDiffTree)
@@ -6382,7 +6382,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitDiffTree)
@@ -6391,7 +6391,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.r()
 		--: returns(OfGitDiffTree)
@@ -6424,12 +6424,12 @@ do
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.abbrev_commit()
 		--: returns(OfGitDiffTree)
@@ -6446,12 +6446,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitDiffTree)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.expand_tabs(value)
 		--: is(value, Number)
 		--: returns(OfGitDiffTree)
-		return made({ "--expand-tabs=" .. words.number(value) }, {  })
+		return made({ "--expand-tabs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expand_tabs_()
 		--: returns(OfGitDiffTree)
@@ -6464,7 +6464,7 @@ do
 	function command.notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--notes=" .. words.text(value) }, {  }) end return made({ "--notes" }, {})
+		if value then return made({ "--notes=" .. words.checked_text(value) }, {  }) end return made({ "--notes" }, {})
 	end
 	function command.no_notes()
 		--: returns(OfGitDiffTree)
@@ -6477,7 +6477,7 @@ do
 	function command.show_notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitDiffTree)
-		if value then return made({ "--show-notes=" .. words.text(value) }, {  }) end return made({ "--show-notes" }, {})
+		if value then return made({ "--show-notes=" .. words.checked_text(value) }, {  }) end return made({ "--show-notes" }, {})
 	end
 	function command.standard_notes()
 		--: returns(OfGitDiffTree)
@@ -6529,12 +6529,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "difftool" }, list)
+		return words.create_call("git", { "difftool" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitDifftool)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6544,7 +6544,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitDifftool)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dir_diff()
 		--: returns(OfGitDifftool)
@@ -6571,7 +6571,7 @@ do
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfGitDifftool)
-		return made({ "--tool=" .. words.text(value) }, {  })
+		return made({ "--tool=" .. words.checked_text(value) }, {  })
 	end
 	function command.tool_help()
 		--: returns(OfGitDifftool)
@@ -6588,7 +6588,7 @@ do
 	function command.extcmd(value)
 		--: is(value, String)
 		--: returns(OfGitDifftool)
-		return made({ "--extcmd=" .. words.text(value) }, {  })
+		return made({ "--extcmd=" .. words.checked_text(value) }, {  })
 	end
 	function command.gui()
 		--: returns(OfGitDifftool)
@@ -6624,12 +6624,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fast-export" }, list)
+		return words.create_call("git", { "fast-export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFastExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6639,12 +6639,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFastExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.progress(value)
 		--: is(value, Number)
 		--: returns(OfGitFastExport)
-		return made({ "--progress=" .. words.number(value) }, {  })
+		return made({ "--progress=" .. words.text_from_number(value) }, {  })
 	end
 	function command.signed_tags(value)
 		--: is(value, OneOf("verbatim", "warn-verbatim", "warn-strip", "strip", "abort"))
@@ -6706,7 +6706,7 @@ do
 	function command.anonymize_map(value)
 		--: is(value, String)
 		--: returns(OfGitFastExport)
-		return made({ "--anonymize-map=" .. words.text(value) }, {  })
+		return made({ "--anonymize-map=" .. words.checked_text(value) }, {  })
 	end
 	function command.reference_excluded_parents()
 		--: returns(OfGitFastExport)
@@ -6743,12 +6743,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fast-import" }, list)
+		return words.create_call("git", { "fast-import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6758,7 +6758,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfGitFastImport)
@@ -6779,22 +6779,22 @@ do
 	function command.signed_tags(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--signed-tags=" .. words.text(value) }, {  })
+		return made({ "--signed-tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.signed_commits(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--signed-commits=" .. words.text(value) }, {  })
+		return made({ "--signed-commits=" .. words.checked_text(value) }, {  })
 	end
 	function command.cat_blob_fd(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--cat-blob-fd=" .. words.text(value) }, {  })
+		return made({ "--cat-blob-fd=" .. words.checked_text(value) }, {  })
 	end
 	function command.date_format(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--date-format=" .. words.text(value) }, {  })
+		return made({ "--date-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.done()
 		--: returns(OfGitFastImport)
@@ -6826,27 +6826,27 @@ do
 	function command.rewrite_submodules_from(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--rewrite-submodules-from=" .. words.text(value) }, {  })
+		return made({ "--rewrite-submodules-from=" .. words.checked_text(value) }, {  })
 	end
 	function command.rewrite_submodules_to(value)
 		--: is(value, String)
 		--: returns(OfGitFastImport)
-		return made({ "--rewrite-submodules-to=" .. words.text(value) }, {  })
+		return made({ "--rewrite-submodules-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.active_branches(value)
 		--: is(value, Number)
 		--: returns(OfGitFastImport)
-		return made({ "--active-branches=" .. words.number(value) }, {  })
+		return made({ "--active-branches=" .. words.text_from_number(value) }, {  })
 	end
 	function command.big_file_threshold(value)
 		--: is(value, Number)
 		--: returns(OfGitFastImport)
-		return made({ "--big-file-threshold=" .. words.number(value) }, {  })
+		return made({ "--big-file-threshold=" .. words.text_from_number(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, Number)
 		--: returns(OfGitFastImport)
-		return made({ "--depth=" .. words.number(value) }, {  })
+		return made({ "--depth=" .. words.text_from_number(value) }, {  })
 	end
 	function command.export_pack_edges(value)
 		--: is(value, Place)
@@ -6856,7 +6856,7 @@ do
 	function command.max_pack_size(value)
 		--: is(value, Number)
 		--: returns(OfGitFastImport)
-		return made({ "--max-pack-size=" .. words.number(value) }, {  })
+		return made({ "--max-pack-size=" .. words.text_from_number(value) }, {  })
 	end
 	M.fast_import = command
 end
@@ -6876,12 +6876,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fetch" }, list)
+		return words.create_call("git", { "fetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -6891,7 +6891,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitFetch)
@@ -6912,22 +6912,22 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.deepen(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--deepen=" .. words.text(value) }, {  })
+		return made({ "--deepen=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_since(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--shallow-since=" .. words.text(value) }, {  })
+		return made({ "--shallow-since=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_exclude(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--shallow-exclude=" .. words.text(value) }, {  })
+		return made({ "--shallow-exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.unshallow()
 		--: returns(OfGitFetch)
@@ -6940,17 +6940,17 @@ do
 	function command.negotiation_restrict(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--negotiation-restrict=" .. words.text(value) }, {  })
+		return made({ "--negotiation-restrict=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiation_tip(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--negotiation-tip=" .. words.text(value) }, {  })
+		return made({ "--negotiation-tip=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiation_include(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--negotiation-include=" .. words.text(value) }, {  })
+		return made({ "--negotiation-include=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiate_only()
 		--: returns(OfGitFetch)
@@ -6967,7 +6967,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.write_fetch_head()
 		--: returns(OfGitFetch)
@@ -7036,7 +7036,7 @@ do
 	function command.refmap(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--refmap=" .. words.text(value) }, {  })
+		return made({ "--refmap=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags()
 		--: returns(OfGitFetch)
@@ -7050,7 +7050,7 @@ do
 	function command.jobs(value)
 		--: is(value, Number)
 		--: returns(OfGitFetch)
-		return made({ "--jobs=" .. words.number(value) }, {  })
+		return made({ "--jobs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_recurse_submodules()
 		--: returns(OfGitFetch)
@@ -7077,7 +7077,7 @@ do
 	function command.upload_pack(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--upload-pack", words.text(value) }, {  })
+		return made({ "--upload-pack", words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfGitFetch)
@@ -7094,7 +7094,7 @@ do
 	function command.server_option(value)
 		--: is(value, String)
 		--: returns(OfGitFetch)
-		return made({ "--server-option=" .. words.text(value) }, {  })
+		return made({ "--server-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_forced_updates()
 		--: returns(OfGitFetch)
@@ -7134,12 +7134,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fetch-pack" }, list)
+		return words.create_call("git", { "fetch-pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7149,7 +7149,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitFetchPack)
@@ -7186,27 +7186,27 @@ do
 	function command.upload_pack(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ "--upload-pack=" .. words.text(value) }, {  })
+		return made({ "--upload-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ "--exec=" .. words.text(value) }, {  })
+		return made({ "--exec=" .. words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, Number)
 		--: returns(OfGitFetchPack)
-		return made({ "--depth=" .. words.number(value) }, {  })
+		return made({ "--depth=" .. words.text_from_number(value) }, {  })
 	end
 	function command.shallow_since(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ "--shallow-since=" .. words.text(value) }, {  })
+		return made({ "--shallow-since=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_exclude(value)
 		--: is(value, String)
 		--: returns(OfGitFetchPack)
-		return made({ "--shallow-exclude=" .. words.text(value) }, {  })
+		return made({ "--shallow-exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.deepen_relative()
 		--: returns(OfGitFetchPack)
@@ -7246,12 +7246,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "filter-branch" }, list)
+		return words.create_call("git", { "filter-branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7261,12 +7261,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.setup(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--setup", words.text(value) }, {  })
+		return made({ "--setup", words.checked_text(value) }, {  })
 	end
 	function command.subdirectory_filter(value)
 		--: is(value, Place)
@@ -7276,37 +7276,37 @@ do
 	function command.env_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--env-filter", words.text(value) }, {  })
+		return made({ "--env-filter", words.checked_text(value) }, {  })
 	end
 	function command.tree_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--tree-filter", words.text(value) }, {  })
+		return made({ "--tree-filter", words.checked_text(value) }, {  })
 	end
 	function command.index_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--index-filter", words.text(value) }, {  })
+		return made({ "--index-filter", words.checked_text(value) }, {  })
 	end
 	function command.parent_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--parent-filter", words.text(value) }, {  })
+		return made({ "--parent-filter", words.checked_text(value) }, {  })
 	end
 	function command.msg_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--msg-filter", words.text(value) }, {  })
+		return made({ "--msg-filter", words.checked_text(value) }, {  })
 	end
 	function command.commit_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--commit-filter", words.text(value) }, {  })
+		return made({ "--commit-filter", words.checked_text(value) }, {  })
 	end
 	function command.tag_name_filter(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--tag-name-filter", words.text(value) }, {  })
+		return made({ "--tag-name-filter", words.checked_text(value) }, {  })
 	end
 	function command.prune_empty()
 		--: returns(OfGitFilterBranch)
@@ -7315,7 +7315,7 @@ do
 	function command.original(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--original", words.text(value) }, {  })
+		return made({ "--original", words.checked_text(value) }, {  })
 	end
 	function command.d(value)
 		--: is(value, Place)
@@ -7329,7 +7329,7 @@ do
 	function command.state_branch(value)
 		--: is(value, String)
 		--: returns(OfGitFilterBranch)
-		return made({ "--state-branch", words.text(value) }, {  })
+		return made({ "--state-branch", words.checked_text(value) }, {  })
 	end
 	M.filter_branch = command
 end
@@ -7349,12 +7349,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fmt-merge-msg" }, list)
+		return words.create_call("git", { "fmt-merge-msg" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFmtMergeMsg)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7364,12 +7364,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFmtMergeMsg)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.log(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitFmtMergeMsg)
-		if value then return made({ "--log=" .. words.number(value) }, {  }) end return made({ "--log" }, {})
+		if value then return made({ "--log=" .. words.text_from_number(value) }, {  }) end return made({ "--log" }, {})
 	end
 	function command.no_log()
 		--: returns(OfGitFmtMergeMsg)
@@ -7386,12 +7386,12 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitFmtMergeMsg)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.into_name(value)
 		--: is(value, String)
 		--: returns(OfGitFmtMergeMsg)
-		return made({ "--into-name", words.text(value) }, {  })
+		return made({ "--into-name", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -7416,12 +7416,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "for-each-ref" }, list)
+		return words.create_call("git", { "for-each-ref" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7431,7 +7431,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.perl()
 		--: returns(OfGitForEachRef)
@@ -7452,22 +7452,22 @@ do
 	function command.count(value)
 		--: is(value, Number)
 		--: returns(OfGitForEachRef)
-		return made({ "--count=" .. words.number(value) }, {  })
+		return made({ "--count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--format=" .. words.text(value) }, {  }) end return made({ "--format" }, {})
+		if value then return made({ "--format=" .. words.checked_text(value) }, {  }) end return made({ "--format" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.shell()
 		--: returns(OfGitForEachRef)
@@ -7488,27 +7488,27 @@ do
 	function command.points_at(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ "--points-at=" .. words.text(value) }, {  })
+		return made({ "--points-at=" .. words.checked_text(value) }, {  })
 	end
 	function command.merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--merged=" .. words.text(value) }, {  }) end return made({ "--merged" }, {})
+		if value then return made({ "--merged=" .. words.checked_text(value) }, {  }) end return made({ "--merged" }, {})
 	end
 	function command.no_merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--no-merged=" .. words.text(value) }, {  }) end return made({ "--no-merged" }, {})
+		if value then return made({ "--no-merged=" .. words.checked_text(value) }, {  }) end return made({ "--no-merged" }, {})
 	end
 	function command.contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--contains=" .. words.text(value) }, {  }) end return made({ "--contains" }, {})
+		if value then return made({ "--contains=" .. words.checked_text(value) }, {  }) end return made({ "--contains" }, {})
 	end
 	function command.no_contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitForEachRef)
-		if value then return made({ "--no-contains=" .. words.text(value) }, {  }) end return made({ "--no-contains" }, {})
+		if value then return made({ "--no-contains=" .. words.checked_text(value) }, {  }) end return made({ "--no-contains" }, {})
 	end
 	function command.ignore_case()
 		--: returns(OfGitForEachRef)
@@ -7521,7 +7521,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_root_refs()
 		--: returns(OfGitForEachRef)
@@ -7530,7 +7530,7 @@ do
 	function command.start_after(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRef)
-		return made({ "--start-after=" .. words.text(value) }, {  })
+		return made({ "--start-after=" .. words.checked_text(value) }, {  })
 	end
 	M.for_each_ref = command
 end
@@ -7550,12 +7550,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "for-each-repo" }, list)
+		return words.create_call("git", { "for-each-repo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRepo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7565,12 +7565,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRepo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfGitForEachRepo)
-		return made({ "--config=" .. words.text(value) }, {  })
+		return made({ "--config=" .. words.checked_text(value) }, {  })
 	end
 	function command.keep_going()
 		--: returns(OfGitForEachRepo)
@@ -7594,12 +7594,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "format-patch" }, list)
+		return words.create_call("git", { "format-patch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -7609,7 +7609,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.output_directory()
 		--: returns(OfGitFormatPatch)
@@ -7622,7 +7622,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -7632,17 +7632,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.indent_heuristic()
 		--: returns(OfGitFormatPatch)
@@ -7667,7 +7667,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -7677,7 +7677,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitFormatPatch)
@@ -7694,7 +7694,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitFormatPatch)
@@ -7703,7 +7703,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitFormatPatch)
@@ -7732,22 +7732,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitFormatPatch)
@@ -7760,12 +7760,12 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -7813,12 +7813,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitFormatPatch)
@@ -7848,12 +7848,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitFormatPatch)
@@ -7866,7 +7866,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitFormatPatch)
@@ -7875,7 +7875,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_directory_(value)
 		--: is(value, Place)
@@ -7893,7 +7893,7 @@ do
 	function command.start_number(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "--start-number", words.number(value) }, {  })
+		return made({ "--start-number", words.text_from_number(value) }, {  })
 	end
 	function command.numbered_files()
 		--: returns(OfGitFormatPatch)
@@ -7914,7 +7914,7 @@ do
 	function command.attach(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--attach=" .. words.text(value) }, {  }) end return made({ "--attach" }, {})
+		if value then return made({ "--attach=" .. words.checked_text(value) }, {  }) end return made({ "--attach" }, {})
 	end
 	function command.no_attach()
 		--: returns(OfGitFormatPatch)
@@ -7923,12 +7923,12 @@ do
 	function command.inline(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--inline=" .. words.text(value) }, {  }) end return made({ "--inline" }, {})
+		if value then return made({ "--inline=" .. words.checked_text(value) }, {  }) end return made({ "--inline" }, {})
 	end
 	function command.thread(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--thread=" .. words.text(value) }, {  }) end return made({ "--thread" }, {})
+		if value then return made({ "--thread=" .. words.checked_text(value) }, {  }) end return made({ "--thread" }, {})
 	end
 	function command.no_thread()
 		--: returns(OfGitFormatPatch)
@@ -7937,7 +7937,7 @@ do
 	function command.in_reply_to(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--in-reply-to=" .. words.text(value) }, {  })
+		return made({ "--in-reply-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_if_in_upstream()
 		--: returns(OfGitFormatPatch)
@@ -7950,7 +7950,7 @@ do
 	function command.cover_from_description(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--cover-from-description=" .. words.text(value) }, {  })
+		return made({ "--cover-from-description=" .. words.checked_text(value) }, {  })
 	end
 	function command.description_file(value)
 		--: is(value, Place)
@@ -7960,32 +7960,32 @@ do
 	function command.subject_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--subject-prefix=" .. words.text(value) }, {  })
+		return made({ "--subject-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.filename_max_length(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "--filename-max-length=" .. words.number(value) }, {  })
+		return made({ "--filename-max-length=" .. words.text_from_number(value) }, {  })
 	end
 	function command.rfc(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--rfc=" .. words.text(value) }, {  }) end return made({ "--rfc" }, {})
+		if value then return made({ "--rfc=" .. words.checked_text(value) }, {  }) end return made({ "--rfc" }, {})
 	end
 	function command.reroll_count(value)
 		--: is(value, Number)
 		--: returns(OfGitFormatPatch)
-		return made({ "--reroll-count=" .. words.number(value) }, {  })
+		return made({ "--reroll-count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--to=" .. words.text(value) }, {  })
+		return made({ "--to=" .. words.checked_text(value) }, {  })
 	end
 	function command.cc(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--cc=" .. words.text(value) }, {  })
+		return made({ "--cc=" .. words.checked_text(value) }, {  })
 	end
 	function command.from()
 		--: returns(OfGitFormatPatch)
@@ -7994,7 +7994,7 @@ do
 	function command.from_(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--from=" .. words.text(value) }, {  })
+		return made({ "--from=" .. words.checked_text(value) }, {  })
 	end
 	function command.force_in_body_from()
 		--: returns(OfGitFormatPatch)
@@ -8007,7 +8007,7 @@ do
 	function command.add_header(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--add-header=" .. words.text(value) }, {  })
+		return made({ "--add-header=" .. words.checked_text(value) }, {  })
 	end
 	function command.cover_letter()
 		--: returns(OfGitFormatPatch)
@@ -8020,7 +8020,7 @@ do
 	function command.commit_list_format(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--commit-list-format=" .. words.text(value) }, {  })
+		return made({ "--commit-list-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.encode_email_headers()
 		--: returns(OfGitFormatPatch)
@@ -8033,22 +8033,22 @@ do
 	function command.interdiff(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--interdiff=" .. words.text(value) }, {  })
+		return made({ "--interdiff=" .. words.checked_text(value) }, {  })
 	end
 	function command.range_diff(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--range-diff=" .. words.text(value) }, {  })
+		return made({ "--range-diff=" .. words.checked_text(value) }, {  })
 	end
 	function command.creation_factor(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--creation-factor=" .. words.text(value) }, {  })
+		return made({ "--creation-factor=" .. words.checked_text(value) }, {  })
 	end
 	function command.notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--notes=" .. words.text(value) }, {  }) end return made({ "--notes" }, {})
+		if value then return made({ "--notes=" .. words.checked_text(value) }, {  }) end return made({ "--notes" }, {})
 	end
 	function command.no_notes()
 		--: returns(OfGitFormatPatch)
@@ -8057,7 +8057,7 @@ do
 	function command.signature(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--signature=" .. words.text(value) }, {  })
+		return made({ "--signature=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_signature()
 		--: returns(OfGitFormatPatch)
@@ -8071,7 +8071,7 @@ do
 	function command.suffix(value)
 		--: is(value, String)
 		--: returns(OfGitFormatPatch)
-		return made({ "--suffix=" .. words.text(value) }, {  })
+		return made({ "--suffix=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfGitFormatPatch)
@@ -8092,7 +8092,7 @@ do
 	function command.base(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitFormatPatch)
-		if value then return made({ "--base=" .. words.text(value) }, {  }) end return made({ "--base" }, {})
+		if value then return made({ "--base=" .. words.checked_text(value) }, {  }) end return made({ "--base" }, {})
 	end
 	function command.root()
 		--: returns(OfGitFormatPatch)
@@ -8120,12 +8120,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fsck" }, list)
+		return words.create_call("git", { "fsck" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFsck)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8135,7 +8135,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFsck)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.unreachable()
 		--: returns(OfGitFsck)
@@ -8223,12 +8223,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "fsck-objects" }, list)
+		return words.create_call("git", { "fsck-objects" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitFsckObjects)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8238,7 +8238,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitFsckObjects)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.fsck_objects = command
 end
@@ -8258,12 +8258,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "gc" }, list)
+		return words.create_call("git", { "gc" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitGc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8273,7 +8273,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitGc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.aggressive()
 		--: returns(OfGitGc)
@@ -8302,7 +8302,7 @@ do
 	function command.max_cruft_size(value)
 		--: is(value, Number)
 		--: returns(OfGitGc)
-		return made({ "--max-cruft-size=" .. words.number(value) }, {  })
+		return made({ "--max-cruft-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expire_to(value)
 		--: is(value, Place)
@@ -8312,7 +8312,7 @@ do
 	function command.prune(value)
 		--: is(value, String)
 		--: returns(OfGitGc)
-		return made({ "--prune=" .. words.text(value) }, {  })
+		return made({ "--prune=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prune()
 		--: returns(OfGitGc)
@@ -8348,12 +8348,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "get-tar-commit-id" }, list)
+		return words.create_call("git", { "get-tar-commit-id" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitGetTarCommitId)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8363,7 +8363,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitGetTarCommitId)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.get_tar_commit_id = command
 end
@@ -8383,12 +8383,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "grep" }, list)
+		return words.create_call("git", { "grep" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitGrep)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8398,7 +8398,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitGrep)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.text_()
 		--: returns(OfGitGrep)
@@ -8459,7 +8459,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitGrep)
-		return made({ "--max-depth", words.text(value) }, {  })
+		return made({ "--max-depth", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfGitGrep)
@@ -8528,7 +8528,7 @@ do
 	function command.open_files_in_pager(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitGrep)
-		if value then return made({ "--open-files-in-pager=" .. words.text(value) }, {  }) end return made({ "--open-files-in-pager" }, {})
+		if value then return made({ "--open-files-in-pager=" .. words.checked_text(value) }, {  }) end return made({ "--open-files-in-pager" }, {})
 	end
 	function command.null()
 		--: returns(OfGitGrep)
@@ -8545,7 +8545,7 @@ do
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitGrep)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitGrep)
@@ -8566,17 +8566,17 @@ do
 	function command.context(value)
 		--: is(value, Number)
 		--: returns(OfGitGrep)
-		return made({ "--context", words.number(value) }, {  })
+		return made({ "--context", words.text_from_number(value) }, {  })
 	end
 	function command.after_context(value)
 		--: is(value, Number)
 		--: returns(OfGitGrep)
-		return made({ "--after-context", words.number(value) }, {  })
+		return made({ "--after-context", words.text_from_number(value) }, {  })
 	end
 	function command.before_context(value)
 		--: is(value, Number)
 		--: returns(OfGitGrep)
-		return made({ "--before-context", words.number(value) }, {  })
+		return made({ "--before-context", words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitGrep)
@@ -8585,12 +8585,12 @@ do
 	function command.max_count(value)
 		--: is(value, Number)
 		--: returns(OfGitGrep)
-		return made({ "--max-count", words.number(value) }, {  })
+		return made({ "--max-count", words.text_from_number(value) }, {  })
 	end
 	function command.threads(value)
 		--: is(value, Number)
 		--: returns(OfGitGrep)
-		return made({ "--threads", words.number(value) }, {  })
+		return made({ "--threads", words.text_from_number(value) }, {  })
 	end
 	function command.f(value)
 		--: is(value, Place)
@@ -8612,7 +8612,7 @@ do
 	function command.not_(value)
 		--: is(value, String)
 		--: returns(OfGitGrep)
-		return made({ "--not" .. words.text(value) }, {  })
+		return made({ "--not" .. words.checked_text(value) }, {  })
 	end
 	function command.all_match()
 		--: returns(OfGitGrep)
@@ -8640,12 +8640,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "gui" }, list)
+		return words.create_call("git", { "gui" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitGui)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8655,7 +8655,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitGui)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.gui = command
 end
@@ -8675,12 +8675,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "hash-object" }, list)
+		return words.create_call("git", { "hash-object" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHashObject)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8690,12 +8690,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHashObject)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.t(value)
 		--: is(value, String)
 		--: returns(OfGitHashObject)
-		return made({ "-t", words.text(value) }, {  })
+		return made({ "-t", words.checked_text(value) }, {  })
 	end
 	function command.w()
 		--: returns(OfGitHashObject)
@@ -8740,12 +8740,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "help" }, list)
+		return words.create_call("git", { "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8755,7 +8755,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitHelp)
@@ -8843,12 +8843,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "history" }, list)
+		return words.create_call("git", { "history" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHistory)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8858,7 +8858,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHistory)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfGitHistory)
@@ -8896,12 +8896,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "history", "drop" }, list)
+		return words.create_call("git", { "history", "drop" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryDrop)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8911,7 +8911,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryDrop)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.history_drop = command
 end
@@ -8931,12 +8931,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "history", "fixup" }, list)
+		return words.create_call("git", { "history", "fixup" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryFixup)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8946,7 +8946,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryFixup)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.history_fixup = command
 end
@@ -8966,12 +8966,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "history", "reword" }, list)
+		return words.create_call("git", { "history", "reword" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryReword)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -8981,7 +8981,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHistoryReword)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.history_reword = command
 end
@@ -9001,12 +9001,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "history", "split" }, list)
+		return words.create_call("git", { "history", "split" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHistorySplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9016,7 +9016,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHistorySplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.history_split = command
 end
@@ -9036,12 +9036,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "hook" }, list)
+		return words.create_call("git", { "hook" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHook)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9051,7 +9051,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHook)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.jobs()
 		--: returns(OfGitHook)
@@ -9100,12 +9100,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "hook", "list" }, list)
+		return words.create_call("git", { "hook", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHookList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9115,7 +9115,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHookList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.z()
 		--: returns(OfGitHookList)
@@ -9143,12 +9143,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "http-backend" }, list)
+		return words.create_call("git", { "http-backend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHttpBackend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9158,7 +9158,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHttpBackend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.http_backend = command
 end
@@ -9178,12 +9178,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "http-backend", "http-backend" }, list)
+		return words.create_call("git", { "http-backend", "http-backend" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHttpBackendHttpBackend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9193,7 +9193,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHttpBackendHttpBackend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.http_backend_http_backend = command
 end
@@ -9213,12 +9213,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "http-fetch" }, list)
+		return words.create_call("git", { "http-fetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHttpFetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9228,7 +9228,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHttpFetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.c()
 		--: returns(OfGitHttpFetch)
@@ -9270,12 +9270,12 @@ do
 	function command.packfile(value)
 		--: is(value, String)
 		--: returns(OfGitHttpFetch)
-		return made({ "--packfile=" .. words.text(value) }, {  })
+		return made({ "--packfile=" .. words.checked_text(value) }, {  })
 	end
 	function command.index_pack_arg(value)
 		--: is(value, String)
 		--: returns(OfGitHttpFetch)
-		return made({ "--index-pack-arg=" .. words.text(value) }, {  })
+		return made({ "--index-pack-arg=" .. words.checked_text(value) }, {  })
 	end
 	function command.recover()
 		--: returns(OfGitHttpFetch)
@@ -9299,12 +9299,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "http-push" }, list)
+		return words.create_call("git", { "http-push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitHttpPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9314,7 +9314,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitHttpPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitHttpPush)
@@ -9358,12 +9358,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "imap-send" }, list)
+		return words.create_call("git", { "imap-send" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitImapSend)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9373,7 +9373,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitImapSend)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.folder()
 		--: returns(OfGitImapSend)
@@ -9430,12 +9430,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "index-pack" }, list)
+		return words.create_call("git", { "index-pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitIndexPack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9445,7 +9445,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitIndexPack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.v()
 		--: returns(OfGitIndexPack)
@@ -9479,12 +9479,12 @@ do
 	function command.index_version(value)
 		--: is(value, String)
 		--: returns(OfGitIndexPack)
-		return made({ "--index-version=" .. words.text(value) }, {  })
+		return made({ "--index-version=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitIndexPack)
-		if value then return made({ "--strict=" .. words.text(value) }, {  }) end return made({ "--strict" }, {})
+		if value then return made({ "--strict=" .. words.checked_text(value) }, {  }) end return made({ "--strict" }, {})
 	end
 	function command.progress_title()
 		--: returns(OfGitIndexPack)
@@ -9497,27 +9497,27 @@ do
 	function command.fsck_objects(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitIndexPack)
-		if value then return made({ "--fsck-objects=" .. words.text(value) }, {  }) end return made({ "--fsck-objects" }, {})
+		if value then return made({ "--fsck-objects=" .. words.checked_text(value) }, {  }) end return made({ "--fsck-objects" }, {})
 	end
 	function command.threads(value)
 		--: is(value, Number)
 		--: returns(OfGitIndexPack)
-		return made({ "--threads=" .. words.number(value) }, {  })
+		return made({ "--threads=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_input_size(value)
 		--: is(value, String)
 		--: returns(OfGitIndexPack)
-		return made({ "--max-input-size=" .. words.text(value) }, {  })
+		return made({ "--max-input-size=" .. words.checked_text(value) }, {  })
 	end
 	function command.object_format(value)
 		--: is(value, String)
 		--: returns(OfGitIndexPack)
-		return made({ "--object-format=" .. words.text(value) }, {  })
+		return made({ "--object-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.promisor(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitIndexPack)
-		if value then return made({ "--promisor=" .. words.text(value) }, {  }) end return made({ "--promisor" }, {})
+		if value then return made({ "--promisor=" .. words.checked_text(value) }, {  }) end return made({ "--promisor" }, {})
 	end
 	M.index_pack = command
 end
@@ -9537,12 +9537,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "init" }, list)
+		return words.create_call("git", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9552,7 +9552,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitInit)
@@ -9569,12 +9569,12 @@ do
 	function command.object_format(value)
 		--: is(value, String)
 		--: returns(OfGitInit)
-		return made({ "--object-format=" .. words.text(value) }, {  })
+		return made({ "--object-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.ref_format(value)
 		--: is(value, String)
 		--: returns(OfGitInit)
-		return made({ "--ref-format=" .. words.text(value) }, {  })
+		return made({ "--ref-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.template(value)
 		--: is(value, Place)
@@ -9589,12 +9589,12 @@ do
 	function command.initial_branch(value)
 		--: is(value, String)
 		--: returns(OfGitInit)
-		return made({ "--initial-branch=" .. words.text(value) }, {  })
+		return made({ "--initial-branch=" .. words.checked_text(value) }, {  })
 	end
 	function command.shared(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitInit)
-		if value then return made({ "--shared=" .. words.text(value) }, {  }) end return made({ "--shared" }, {})
+		if value then return made({ "--shared=" .. words.checked_text(value) }, {  }) end return made({ "--shared" }, {})
 	end
 	M.init = command
 end
@@ -9614,12 +9614,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "init-db" }, list)
+		return words.create_call("git", { "init-db" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitInitDb)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9629,7 +9629,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitInitDb)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.q()
 		--: returns(OfGitInitDb)
@@ -9656,7 +9656,7 @@ do
 	function command.shared(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitInitDb)
-		if value then return made({ "--shared=" .. words.text(value) }, {  }) end return made({ "--shared" }, {})
+		if value then return made({ "--shared=" .. words.checked_text(value) }, {  }) end return made({ "--shared" }, {})
 	end
 	M.init_db = command
 end
@@ -9676,12 +9676,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "instaweb" }, list)
+		return words.create_call("git", { "instaweb" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitInstaweb)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9691,7 +9691,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitInstaweb)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.local_()
 		--: returns(OfGitInstaweb)
@@ -9700,12 +9700,12 @@ do
 	function command.httpd(value)
 		--: is(value, String)
 		--: returns(OfGitInstaweb)
-		return made({ "--httpd=" .. words.text(value) }, {  })
+		return made({ "--httpd=" .. words.checked_text(value) }, {  })
 	end
 	function command.port(value)
 		--: is(value, String)
 		--: returns(OfGitInstaweb)
-		return made({ "--port=" .. words.text(value) }, {  })
+		return made({ "--port=" .. words.checked_text(value) }, {  })
 	end
 	function command.start()
 		--: returns(OfGitInstaweb)
@@ -9757,12 +9757,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "interpret-trailers" }, list)
+		return words.create_call("git", { "interpret-trailers" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9772,7 +9772,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.in_place()
 		--: returns(OfGitInterpretTrailers)
@@ -9793,7 +9793,7 @@ do
 	function command.trailer(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ "--trailer=" .. words.text(value) }, {  })
+		return made({ "--trailer=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_trailer()
 		--: returns(OfGitInterpretTrailers)
@@ -9802,7 +9802,7 @@ do
 	function command.where(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ "--where=" .. words.text(value) }, {  })
+		return made({ "--where=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_where()
 		--: returns(OfGitInterpretTrailers)
@@ -9811,7 +9811,7 @@ do
 	function command.if_exists(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ "--if-exists=" .. words.text(value) }, {  })
+		return made({ "--if-exists=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_if_exists()
 		--: returns(OfGitInterpretTrailers)
@@ -9820,7 +9820,7 @@ do
 	function command.if_missing(value)
 		--: is(value, String)
 		--: returns(OfGitInterpretTrailers)
-		return made({ "--if-missing=" .. words.text(value) }, {  })
+		return made({ "--if-missing=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_if_missing()
 		--: returns(OfGitInterpretTrailers)
@@ -9880,12 +9880,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "last-modified" }, list)
+		return words.create_call("git", { "last-modified" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLastModified)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9895,7 +9895,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLastModified)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.recursive()
 		--: returns(OfGitLastModified)
@@ -9916,7 +9916,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitLastModified)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.z()
 		--: returns(OfGitLastModified)
@@ -9940,12 +9940,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "log" }, list)
+		return words.create_call("git", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -9955,7 +9955,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.follow()
 		--: returns(OfGitLog)
@@ -9973,12 +9973,12 @@ do
 	function command.decorate_refs(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--decorate-refs=" .. words.text(value) }, {  })
+		return made({ "--decorate-refs=" .. words.checked_text(value) }, {  })
 	end
 	function command.decorate_refs_exclude(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--decorate-refs-exclude=" .. words.text(value) }, {  })
+		return made({ "--decorate-refs-exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.clear_decorations()
 		--: returns(OfGitLog)
@@ -10015,72 +10015,72 @@ do
 	function command.L(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "-L" .. words.text(value) }, {  })
+		return made({ "-L" .. words.checked_text(value) }, {  })
 	end
 	function command.L_(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "-L" .. words.text(value) }, {  })
+		return made({ "-L" .. words.checked_text(value) }, {  })
 	end
 	function command.max_count(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--max-count=" .. words.number(value) }, {  })
+		return made({ "--max-count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_count_oldest(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--max-count-oldest=" .. words.number(value) }, {  })
+		return made({ "--max-count-oldest=" .. words.text_from_number(value) }, {  })
 	end
 	function command.skip(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--skip=" .. words.number(value) }, {  })
+		return made({ "--skip=" .. words.text_from_number(value) }, {  })
 	end
 	function command.since(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--since=" .. words.text(value) }, {  })
+		return made({ "--since=" .. words.checked_text(value) }, {  })
 	end
 	function command.after(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--after=" .. words.text(value) }, {  })
+		return made({ "--after=" .. words.checked_text(value) }, {  })
 	end
 	function command.since_as_filter(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--since-as-filter=" .. words.text(value) }, {  })
+		return made({ "--since-as-filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.until_(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--until=" .. words.text(value) }, {  })
+		return made({ "--until=" .. words.checked_text(value) }, {  })
 	end
 	function command.before(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--before=" .. words.text(value) }, {  })
+		return made({ "--before=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.committer(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--committer=" .. words.text(value) }, {  })
+		return made({ "--committer=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep_reflog(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--grep-reflog=" .. words.text(value) }, {  })
+		return made({ "--grep-reflog=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--grep=" .. words.text(value) }, {  })
+		return made({ "--grep=" .. words.checked_text(value) }, {  })
 	end
 	function command.all_match()
 		--: returns(OfGitLog)
@@ -10125,12 +10125,12 @@ do
 	function command.min_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--min-parents=" .. words.number(value) }, {  })
+		return made({ "--min-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--max-parents=" .. words.number(value) }, {  })
+		return made({ "--max-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_min_parents()
 		--: returns(OfGitLog)
@@ -10163,27 +10163,27 @@ do
 	function command.branches(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--branches=" .. words.text(value) }, {  }) end return made({ "--branches" }, {})
+		if value then return made({ "--branches=" .. words.checked_text(value) }, {  }) end return made({ "--branches" }, {})
 	end
 	function command.tags(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--tags=" .. words.text(value) }, {  }) end return made({ "--tags" }, {})
+		if value then return made({ "--tags=" .. words.checked_text(value) }, {  }) end return made({ "--tags" }, {})
 	end
 	function command.remotes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--remotes=" .. words.text(value) }, {  }) end return made({ "--remotes" }, {})
+		if value then return made({ "--remotes=" .. words.checked_text(value) }, {  }) end return made({ "--remotes" }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--glob=" .. words.text(value) }, {  })
+		return made({ "--glob=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_hidden(value)
 		--: is(value, OneOf("fetch", "receive", "uploadpack"))
@@ -10273,7 +10273,7 @@ do
 	function command.ancestry_path(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--ancestry-path=" .. words.text(value) }, {  }) end return made({ "--ancestry-path" }, {})
+		if value then return made({ "--ancestry-path=" .. words.checked_text(value) }, {  }) end return made({ "--ancestry-path" }, {})
 	end
 	function command.date_order()
 		--: returns(OfGitLog)
@@ -10303,12 +10303,12 @@ do
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.abbrev_commit()
 		--: returns(OfGitLog)
@@ -10325,12 +10325,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.expand_tabs(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--expand-tabs=" .. words.number(value) }, {  })
+		return made({ "--expand-tabs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expand_tabs_()
 		--: returns(OfGitLog)
@@ -10343,7 +10343,7 @@ do
 	function command.notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--notes=" .. words.text(value) }, {  }) end return made({ "--notes" }, {})
+		if value then return made({ "--notes=" .. words.checked_text(value) }, {  }) end return made({ "--notes" }, {})
 	end
 	function command.no_notes()
 		--: returns(OfGitLog)
@@ -10356,7 +10356,7 @@ do
 	function command.show_notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--show-notes=" .. words.text(value) }, {  }) end return made({ "--show-notes" }, {})
+		if value then return made({ "--show-notes=" .. words.checked_text(value) }, {  }) end return made({ "--show-notes" }, {})
 	end
 	function command.standard_notes()
 		--: returns(OfGitLog)
@@ -10377,7 +10377,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--date=" .. words.text(value) }, {  })
+		return made({ "--date=" .. words.checked_text(value) }, {  })
 	end
 	function command.parents()
 		--: returns(OfGitLog)
@@ -10398,12 +10398,12 @@ do
 	function command.show_linear_break(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--show-linear-break=" .. words.text(value) }, {  }) end return made({ "--show-linear-break" }, {})
+		if value then return made({ "--show-linear-break=" .. words.checked_text(value) }, {  }) end return made({ "--show-linear-break" }, {})
 	end
 	function command.graph_lane_limit(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--graph-lane-limit=" .. words.number(value) }, {  })
+		return made({ "--graph-lane-limit=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_graph_indent()
 		--: returns(OfGitLog)
@@ -10448,7 +10448,7 @@ do
 	function command.diff_merges(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--diff-merges=" .. words.text(value) }, {  })
+		return made({ "--diff-merges=" .. words.checked_text(value) }, {  })
 	end
 	function command.combined_all_paths()
 		--: returns(OfGitLog)
@@ -10457,7 +10457,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -10467,17 +10467,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitLog)
@@ -10514,7 +10514,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -10524,7 +10524,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitLog)
@@ -10541,7 +10541,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitLog)
@@ -10550,7 +10550,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitLog)
@@ -10575,12 +10575,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitLog)
@@ -10589,7 +10589,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitLog)
@@ -10598,7 +10598,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitLog)
@@ -10607,17 +10607,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitLog)
@@ -10638,7 +10638,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitLog)
@@ -10651,22 +10651,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitLog)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitLog)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitLog)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitLog)
@@ -10679,27 +10679,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitLog)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitLog)
@@ -10712,7 +10712,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -10764,12 +10764,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitLog)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitLog)
@@ -10799,12 +10799,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitLog)
@@ -10817,7 +10817,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitLog)
@@ -10826,7 +10826,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitLog)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	M.log = command
 end
@@ -10846,12 +10846,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "ls-files" }, list)
+		return words.create_call("git", { "ls-files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLsFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -10861,7 +10861,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLsFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.cached()
 		--: returns(OfGitLsFiles)
@@ -10918,7 +10918,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitLsFiles)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_from(value)
 		--: is(value, Place)
@@ -10941,7 +10941,7 @@ do
 	function command.with_tree(value)
 		--: is(value, String)
 		--: returns(OfGitLsFiles)
-		return made({ "--with-tree=" .. words.text(value) }, {  })
+		return made({ "--with-tree=" .. words.checked_text(value) }, {  })
 	end
 	function command.t()
 		--: returns(OfGitLsFiles)
@@ -10966,7 +10966,7 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitLsFiles)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.debug()
 		--: returns(OfGitLsFiles)
@@ -10983,7 +10983,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitLsFiles)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	M.ls_files = command
 end
@@ -11003,12 +11003,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "ls-files", "ls-files" }, list)
+		return words.create_call("git", { "ls-files", "ls-files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLsFilesLsFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11018,7 +11018,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLsFilesLsFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stage()
 		--: returns(OfGitLsFilesLsFiles)
@@ -11042,12 +11042,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "ls-remote" }, list)
+		return words.create_call("git", { "ls-remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLsRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11057,7 +11057,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLsRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branches()
 		--: returns(OfGitLsRemote)
@@ -11086,7 +11086,7 @@ do
 	function command.upload_pack(value)
 		--: is(value, String)
 		--: returns(OfGitLsRemote)
-		return made({ "--upload-pack=" .. words.text(value) }, {  })
+		return made({ "--upload-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.exit_code()
 		--: returns(OfGitLsRemote)
@@ -11103,12 +11103,12 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfGitLsRemote)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.server_option(value)
 		--: is(value, String)
 		--: returns(OfGitLsRemote)
-		return made({ "--server-option=" .. words.text(value) }, {  })
+		return made({ "--server-option=" .. words.checked_text(value) }, {  })
 	end
 	M.ls_remote = command
 end
@@ -11128,12 +11128,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "ls-tree" }, list)
+		return words.create_call("git", { "ls-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitLsTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11143,7 +11143,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitLsTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.d()
 		--: returns(OfGitLsTree)
@@ -11180,7 +11180,7 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitLsTree)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.full_name()
 		--: returns(OfGitLsTree)
@@ -11193,7 +11193,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitLsTree)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	M.ls_tree = command
 end
@@ -11213,12 +11213,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mailinfo" }, list)
+		return words.create_call("git", { "mailinfo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMailinfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11228,7 +11228,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMailinfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.k()
 		--: returns(OfGitMailinfo)
@@ -11245,7 +11245,7 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitMailinfo)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.n()
 		--: returns(OfGitMailinfo)
@@ -11266,7 +11266,7 @@ do
 	function command.quoted_cr(value)
 		--: is(value, String)
 		--: returns(OfGitMailinfo)
-		return made({ "--quoted-cr=" .. words.text(value) }, {  })
+		return made({ "--quoted-cr=" .. words.checked_text(value) }, {  })
 	end
 	M.mailinfo = command
 end
@@ -11286,12 +11286,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mailsplit" }, list)
+		return words.create_call("git", { "mailsplit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMailsplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11301,7 +11301,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMailsplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.o(value)
 		--: is(value, Place)
@@ -11315,12 +11315,12 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfGitMailsplit)
-		return made({ "-d" .. words.text(value) }, {  })
+		return made({ "-d" .. words.checked_text(value) }, {  })
 	end
 	function command.f(value)
 		--: is(value, String)
 		--: returns(OfGitMailsplit)
-		return made({ "-f" .. words.text(value) }, {  })
+		return made({ "-f" .. words.checked_text(value) }, {  })
 	end
 	function command.keep_cr()
 		--: returns(OfGitMailsplit)
@@ -11348,12 +11348,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "maintenance" }, list)
+		return words.create_call("git", { "maintenance" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMaintenance)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11363,7 +11363,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMaintenance)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.auto()
 		--: returns(OfGitMaintenance)
@@ -11380,7 +11380,7 @@ do
 	function command.task(value)
 		--: is(value, String)
 		--: returns(OfGitMaintenance)
-		return made({ "--task=" .. words.text(value) }, {  })
+		return made({ "--task=" .. words.checked_text(value) }, {  })
 	end
 	function command.scheduler(value)
 		--: is(value, OneOf("auto", "crontab", "systemd-timer", "launchctl", "schtasks"))
@@ -11405,12 +11405,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge" }, list)
+		return words.create_call("git", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11420,7 +11420,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.n()
 		--: returns(OfGitMerge)
@@ -11449,7 +11449,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.ff()
 		--: returns(OfGitMerge)
@@ -11466,7 +11466,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitMerge)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitMerge)
@@ -11475,7 +11475,7 @@ do
 	function command.log(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitMerge)
-		if value then return made({ "--log=" .. words.number(value) }, {  }) end return made({ "--log" }, {})
+		if value then return made({ "--log=" .. words.text_from_number(value) }, {  }) end return made({ "--log" }, {})
 	end
 	function command.no_log()
 		--: returns(OfGitMerge)
@@ -11520,12 +11520,12 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify_signatures()
 		--: returns(OfGitMerge)
@@ -11574,12 +11574,12 @@ do
 	function command.m(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ "-m", words.text(value) }, {  })
+		return made({ "-m", words.checked_text(value) }, {  })
 	end
 	function command.into_name(value)
 		--: is(value, String)
 		--: returns(OfGitMerge)
-		return made({ "--into-name", words.text(value) }, {  })
+		return made({ "--into-name", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -11632,12 +11632,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-base" }, list)
+		return words.create_call("git", { "merge-base" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeBase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11647,7 +11647,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeBase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitMergeBase)
@@ -11691,12 +11691,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-file" }, list)
+		return words.create_call("git", { "merge-file" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeFile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11706,7 +11706,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeFile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.object_id()
 		--: returns(OfGitMergeFile)
@@ -11715,7 +11715,7 @@ do
 	function command.L(value)
 		--: is(value, String)
 		--: returns(OfGitMergeFile)
-		return made({ "-L", words.text(value) }, {  })
+		return made({ "-L", words.checked_text(value) }, {  })
 	end
 	function command.p()
 		--: returns(OfGitMergeFile)
@@ -11768,12 +11768,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-index" }, list)
+		return words.create_call("git", { "merge-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11783,7 +11783,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.a()
 		--: returns(OfGitMergeIndex)
@@ -11815,12 +11815,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-one-file" }, list)
+		return words.create_call("git", { "merge-one-file" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeOneFile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11830,7 +11830,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeOneFile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.merge_one_file = command
 end
@@ -11850,12 +11850,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-tree" }, list)
+		return words.create_call("git", { "merge-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11865,7 +11865,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.write_tree()
 		--: returns(OfGitMergeTree)
@@ -11906,12 +11906,12 @@ do
 	function command.merge_base(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTree)
-		return made({ "--merge-base=" .. words.text(value) }, {  })
+		return made({ "--merge-base=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTree)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	M.merge_tree = command
 end
@@ -11931,12 +11931,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "merge-tree", "merge-tree" }, list)
+		return words.create_call("git", { "merge-tree", "merge-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTreeMergeTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11946,7 +11946,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergeTreeMergeTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stdin()
 		--: returns(OfGitMergeTreeMergeTree)
@@ -11970,12 +11970,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mergetool" }, list)
+		return words.create_call("git", { "mergetool" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMergetool)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -11985,17 +11985,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMergetool)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tool(value)
 		--: is(value, String)
 		--: returns(OfGitMergetool)
-		return made({ "--tool=" .. words.text(value) }, {  })
+		return made({ "--tool=" .. words.checked_text(value) }, {  })
 	end
 	function command.tool_(value)
 		--: is(value, String)
 		--: returns(OfGitMergetool)
-		return made({ "--tool=" .. words.text(value) }, {  })
+		return made({ "--tool=" .. words.checked_text(value) }, {  })
 	end
 	function command.tool_help()
 		--: returns(OfGitMergetool)
@@ -12020,7 +12020,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitMergetool)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	M.mergetool = command
 end
@@ -12040,12 +12040,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mktag" }, list)
+		return words.create_call("git", { "mktag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMktag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12055,7 +12055,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMktag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.strict()
 		--: returns(OfGitMktag)
@@ -12079,12 +12079,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mktree" }, list)
+		return words.create_call("git", { "mktree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMktree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12094,7 +12094,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMktree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.z()
 		--: returns(OfGitMktree)
@@ -12126,12 +12126,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "multi-pack-index" }, list)
+		return words.create_call("git", { "multi-pack-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMultiPackIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12141,12 +12141,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMultiPackIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.batch_size(value)
 		--: is(value, String)
 		--: returns(OfGitMultiPackIndex)
-		return made({ "--batch-size=" .. words.text(value) }, {  })
+		return made({ "--batch-size=" .. words.checked_text(value) }, {  })
 	end
 	function command.object_dir(value)
 		--: is(value, Place)
@@ -12164,7 +12164,7 @@ do
 	function command.preferred_pack(value)
 		--: is(value, String)
 		--: returns(OfGitMultiPackIndex)
-		return made({ "--preferred-pack=" .. words.text(value) }, {  })
+		return made({ "--preferred-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.bitmap()
 		--: returns(OfGitMultiPackIndex)
@@ -12198,7 +12198,7 @@ do
 	function command.base(value)
 		--: is(value, String)
 		--: returns(OfGitMultiPackIndex)
-		return made({ "--base=" .. words.text(value) }, {  })
+		return made({ "--base=" .. words.checked_text(value) }, {  })
 	end
 	M.multi_pack_index = command
 end
@@ -12218,12 +12218,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "mv" }, list)
+		return words.create_call("git", { "mv" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitMv)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12233,7 +12233,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitMv)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfGitMv)
@@ -12269,12 +12269,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "name-rev" }, list)
+		return words.create_call("git", { "name-rev" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitNameRev)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12284,7 +12284,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitNameRev)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tags()
 		--: returns(OfGitNameRev)
@@ -12293,12 +12293,12 @@ do
 	function command.refs(value)
 		--: is(value, String)
 		--: returns(OfGitNameRev)
-		return made({ "--refs=" .. words.text(value) }, {  })
+		return made({ "--refs=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitNameRev)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfGitNameRev)
@@ -12338,12 +12338,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "notes" }, list)
+		return words.create_call("git", { "notes" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12353,7 +12353,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.e()
 		--: returns(OfGitNotes)
@@ -12366,7 +12366,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -12376,12 +12376,12 @@ do
 	function command.reuse_message(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--reuse-message=" .. words.text(value) }, {  })
+		return made({ "--reuse-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.reedit_message(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--reedit-message=" .. words.text(value) }, {  })
+		return made({ "--reedit-message=" .. words.checked_text(value) }, {  })
 	end
 	function command.allow_empty()
 		--: returns(OfGitNotes)
@@ -12390,7 +12390,7 @@ do
 	function command.separator(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--separator=" .. words.text(value) }, {  })
+		return made({ "--separator=" .. words.checked_text(value) }, {  })
 	end
 	function command.separator_()
 		--: returns(OfGitNotes)
@@ -12411,7 +12411,7 @@ do
 	function command.ref(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--ref=" .. words.text(value) }, {  })
+		return made({ "--ref=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_missing()
 		--: returns(OfGitNotes)
@@ -12428,7 +12428,7 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitNotes)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.commit()
 		--: returns(OfGitNotes)
@@ -12464,12 +12464,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4" }, list)
+		return words.create_call("git", { "p4" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12479,7 +12479,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.git_dir(value)
 		--: is(value, Place)
@@ -12493,7 +12493,7 @@ do
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ "--branch", words.text(value) }, {  })
+		return made({ "--branch", words.checked_text(value) }, {  })
 	end
 	function command.detect_branches()
 		--: returns(OfGitP4)
@@ -12523,12 +12523,12 @@ do
 	function command.max_changes(value)
 		--: is(value, Number)
 		--: returns(OfGitP4)
-		return made({ "--max-changes", words.number(value) }, {  })
+		return made({ "--max-changes", words.text_from_number(value) }, {  })
 	end
 	function command.changes_block_size(value)
 		--: is(value, Number)
 		--: returns(OfGitP4)
-		return made({ "--changes-block-size", words.number(value) }, {  })
+		return made({ "--changes-block-size", words.text_from_number(value) }, {  })
 	end
 	function command.keep_path()
 		--: returns(OfGitP4)
@@ -12550,7 +12550,7 @@ do
 	function command.origin(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ "--origin", words.text(value) }, {  })
+		return made({ "--origin", words.checked_text(value) }, {  })
 	end
 	function command.M()
 		--: returns(OfGitP4)
@@ -12579,7 +12579,7 @@ do
 	function command.update_shelve(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ "--update-shelve", words.text(value) }, {  })
+		return made({ "--update-shelve", words.checked_text(value) }, {  })
 	end
 	function command.conflict(value)
 		--: is(value, OneOf("ask", "skip", "quit"))
@@ -12589,7 +12589,7 @@ do
 	function command.commit(value)
 		--: is(value, String)
 		--: returns(OfGitP4)
-		return made({ "--commit", words.text(value) }, {  })
+		return made({ "--commit", words.checked_text(value) }, {  })
 	end
 	function command.disable_rebase()
 		--: returns(OfGitP4)
@@ -12617,12 +12617,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4", "clone" }, list)
+		return words.create_call("git", { "p4", "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4Clone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12632,7 +12632,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4Clone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.p4_clone = command
 end
@@ -12652,12 +12652,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4", "rebase" }, list)
+		return words.create_call("git", { "p4", "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4Rebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12667,7 +12667,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4Rebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.p4_rebase = command
 end
@@ -12687,12 +12687,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4", "submit" }, list)
+		return words.create_call("git", { "p4", "submit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4Submit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12702,7 +12702,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4Submit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.p4_submit = command
 end
@@ -12722,12 +12722,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4", "sync" }, list)
+		return words.create_call("git", { "p4", "sync" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4Sync)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12737,7 +12737,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4Sync)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.p4_sync = command
 end
@@ -12757,12 +12757,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "p4", "unshelve" }, list)
+		return words.create_call("git", { "p4", "unshelve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitP4Unshelve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12772,7 +12772,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitP4Unshelve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.p4_unshelve = command
 end
@@ -12792,12 +12792,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "pack-objects" }, list)
+		return words.create_call("git", { "pack-objects" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -12807,7 +12807,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stdout()
 		--: returns(OfGitPackObjects)
@@ -12832,7 +12832,7 @@ do
 	function command.stdin_packs(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitPackObjects)
-		if value then return made({ "--stdin-packs=" .. words.text(value) }, {  }) end return made({ "--stdin-packs" }, {})
+		if value then return made({ "--stdin-packs=" .. words.checked_text(value) }, {  }) end return made({ "--stdin-packs" }, {})
 	end
 	function command.cruft()
 		--: returns(OfGitPackObjects)
@@ -12841,27 +12841,27 @@ do
 	function command.cruft_expiration(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ "--cruft-expiration=" .. words.text(value) }, {  })
+		return made({ "--cruft-expiration=" .. words.checked_text(value) }, {  })
 	end
 	function command.window(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--window=" .. words.number(value) }, {  })
+		return made({ "--window=" .. words.text_from_number(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--depth=" .. words.number(value) }, {  })
+		return made({ "--depth=" .. words.text_from_number(value) }, {  })
 	end
 	function command.window_memory(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--window-memory=" .. words.number(value) }, {  })
+		return made({ "--window-memory=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_pack_size(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--max-pack-size=" .. words.number(value) }, {  })
+		return made({ "--max-pack-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.honor_pack_keep()
 		--: returns(OfGitPackObjects)
@@ -12870,7 +12870,7 @@ do
 	function command.keep_pack(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ "--keep-pack=" .. words.text(value) }, {  })
+		return made({ "--keep-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.incremental()
 		--: returns(OfGitPackObjects)
@@ -12911,7 +12911,7 @@ do
 	function command.compression(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--compression=" .. words.number(value) }, {  })
+		return made({ "--compression=" .. words.text_from_number(value) }, {  })
 	end
 	function command.sparse()
 		--: returns(OfGitPackObjects)
@@ -12936,12 +12936,12 @@ do
 	function command.threads(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--threads=" .. words.number(value) }, {  })
+		return made({ "--threads=" .. words.text_from_number(value) }, {  })
 	end
 	function command.index_version(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ "--index-version=" .. words.text(value) }, {  })
+		return made({ "--index-version=" .. words.checked_text(value) }, {  })
 	end
 	function command.keep_true_parents()
 		--: returns(OfGitPackObjects)
@@ -12950,7 +12950,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_filter()
 		--: returns(OfGitPackObjects)
@@ -12959,7 +12959,7 @@ do
 	function command.missing(value)
 		--: is(value, String)
 		--: returns(OfGitPackObjects)
-		return made({ "--missing=" .. words.text(value) }, {  })
+		return made({ "--missing=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_promisor_objects()
 		--: returns(OfGitPackObjects)
@@ -12984,7 +12984,7 @@ do
 	function command.name_hash_version(value)
 		--: is(value, Number)
 		--: returns(OfGitPackObjects)
-		return made({ "--name-hash-version=" .. words.number(value) }, {  })
+		return made({ "--name-hash-version=" .. words.text_from_number(value) }, {  })
 	end
 	function command.path_walk()
 		--: returns(OfGitPackObjects)
@@ -13008,12 +13008,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "pack-redundant" }, list)
+		return words.create_call("git", { "pack-redundant" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPackRedundant)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13023,7 +13023,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPackRedundant)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitPackRedundant)
@@ -13055,12 +13055,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "pack-refs" }, list)
+		return words.create_call("git", { "pack-refs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPackRefs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13070,7 +13070,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPackRefs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitPackRefs)
@@ -13087,12 +13087,12 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfGitPackRefs)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitPackRefs)
-		return made({ "--exclude", words.text(value) }, {  })
+		return made({ "--exclude", words.checked_text(value) }, {  })
 	end
 	M.pack_refs = command
 end
@@ -13112,12 +13112,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "patch-id" }, list)
+		return words.create_call("git", { "patch-id" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPatchId)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13127,7 +13127,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPatchId)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbatim()
 		--: returns(OfGitPatchId)
@@ -13159,12 +13159,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "prune" }, list)
+		return words.create_call("git", { "prune" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPrune)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13174,7 +13174,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPrune)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfGitPrune)
@@ -13191,7 +13191,7 @@ do
 	function command.expire(value)
 		--: is(value, String)
 		--: returns(OfGitPrune)
-		return made({ "--expire", words.text(value) }, {  })
+		return made({ "--expire", words.checked_text(value) }, {  })
 	end
 	M.prune = command
 end
@@ -13211,12 +13211,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "prune-packed" }, list)
+		return words.create_call("git", { "prune-packed" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPrunePacked)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13226,7 +13226,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPrunePacked)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfGitPrunePacked)
@@ -13262,12 +13262,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "pull" }, list)
+		return words.create_call("git", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13277,7 +13277,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitPull)
@@ -13315,7 +13315,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.ff_only()
 		--: returns(OfGitPull)
@@ -13332,7 +13332,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitPull)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitPull)
@@ -13341,7 +13341,7 @@ do
 	function command.log(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitPull)
-		if value then return made({ "--log=" .. words.number(value) }, {  }) end return made({ "--log" }, {})
+		if value then return made({ "--log=" .. words.text_from_number(value) }, {  }) end return made({ "--log" }, {})
 	end
 	function command.no_log()
 		--: returns(OfGitPull)
@@ -13386,12 +13386,12 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify_signatures()
 		--: returns(OfGitPull)
@@ -13449,22 +13449,22 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.deepen(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--deepen=" .. words.text(value) }, {  })
+		return made({ "--deepen=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_since(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--shallow-since=" .. words.text(value) }, {  })
+		return made({ "--shallow-since=" .. words.checked_text(value) }, {  })
 	end
 	function command.shallow_exclude(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--shallow-exclude=" .. words.text(value) }, {  })
+		return made({ "--shallow-exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.unshallow()
 		--: returns(OfGitPull)
@@ -13477,17 +13477,17 @@ do
 	function command.negotiation_restrict(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--negotiation-restrict=" .. words.text(value) }, {  })
+		return made({ "--negotiation-restrict=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiation_tip(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--negotiation-tip=" .. words.text(value) }, {  })
+		return made({ "--negotiation-tip=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiation_include(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--negotiation-include=" .. words.text(value) }, {  })
+		return made({ "--negotiation-include=" .. words.checked_text(value) }, {  })
 	end
 	function command.negotiate_only()
 		--: returns(OfGitPull)
@@ -13504,7 +13504,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfGitPull)
@@ -13529,7 +13529,7 @@ do
 	function command.refmap(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--refmap=" .. words.text(value) }, {  })
+		return made({ "--refmap=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags()
 		--: returns(OfGitPull)
@@ -13538,7 +13538,7 @@ do
 	function command.jobs(value)
 		--: is(value, Number)
 		--: returns(OfGitPull)
-		return made({ "--jobs=" .. words.number(value) }, {  })
+		return made({ "--jobs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.set_upstream()
 		--: returns(OfGitPull)
@@ -13547,7 +13547,7 @@ do
 	function command.upload_pack(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--upload-pack", words.text(value) }, {  })
+		return made({ "--upload-pack", words.checked_text(value) }, {  })
 	end
 	function command.progress()
 		--: returns(OfGitPull)
@@ -13556,7 +13556,7 @@ do
 	function command.server_option(value)
 		--: is(value, String)
 		--: returns(OfGitPull)
-		return made({ "--server-option=" .. words.text(value) }, {  })
+		return made({ "--server-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_forced_updates()
 		--: returns(OfGitPull)
@@ -13592,12 +13592,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "push" }, list)
+		return words.create_call("git", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13607,7 +13607,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.branches()
 		--: returns(OfGitPush)
@@ -13677,17 +13677,17 @@ do
 	function command.push_option(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--push-option=" .. words.text(value) }, {  })
+		return made({ "--push-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.receive_pack(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--receive-pack=" .. words.text(value) }, {  })
+		return made({ "--receive-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--exec=" .. words.text(value) }, {  })
+		return made({ "--exec=" .. words.checked_text(value) }, {  })
 	end
 	function command.force_with_lease()
 		--: returns(OfGitPush)
@@ -13700,12 +13700,12 @@ do
 	function command.force_with_lease_(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--force-with-lease=" .. words.text(value) }, {  })
+		return made({ "--force-with-lease=" .. words.checked_text(value) }, {  })
 	end
 	function command.force_with_lease__(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--force-with-lease=" .. words.text(value) }, {  })
+		return made({ "--force-with-lease=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfGitPush)
@@ -13722,7 +13722,7 @@ do
 	function command.repo(value)
 		--: is(value, String)
 		--: returns(OfGitPush)
-		return made({ "--repo=" .. words.text(value) }, {  })
+		return made({ "--repo=" .. words.checked_text(value) }, {  })
 	end
 	function command.set_upstream()
 		--: returns(OfGitPush)
@@ -13791,12 +13791,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "quiltimport" }, list)
+		return words.create_call("git", { "quiltimport" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitQuiltimport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13806,7 +13806,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitQuiltimport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfGitQuiltimport)
@@ -13819,7 +13819,7 @@ do
 	function command.author(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfGitQuiltimport)
-		return made({ "--author", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--author", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.patches(value)
 		--: is(value, Place)
@@ -13853,12 +13853,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "range-diff" }, list)
+		return words.create_call("git", { "range-diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRangeDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13868,12 +13868,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRangeDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRangeDiff)
-		if value then return made({ "--color" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitRangeDiff)
@@ -13886,7 +13886,7 @@ do
 	function command.creation_factor(value)
 		--: is(value, String)
 		--: returns(OfGitRangeDiff)
-		return made({ "--creation-factor=" .. words.text(value) }, {  })
+		return made({ "--creation-factor=" .. words.checked_text(value) }, {  })
 	end
 	function command.left_only()
 		--: returns(OfGitRangeDiff)
@@ -13899,7 +13899,7 @@ do
 	function command.diff_merges(value)
 		--: is(value, String)
 		--: returns(OfGitRangeDiff)
-		return made({ "--diff-merges=" .. words.text(value) }, {  })
+		return made({ "--diff-merges=" .. words.checked_text(value) }, {  })
 	end
 	function command.remerge_diff()
 		--: returns(OfGitRangeDiff)
@@ -13908,7 +13908,7 @@ do
 	function command.notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRangeDiff)
-		if value then return made({ "--notes=" .. words.text(value) }, {  }) end return made({ "--notes" }, {})
+		if value then return made({ "--notes=" .. words.checked_text(value) }, {  }) end return made({ "--notes" }, {})
 	end
 	function command.no_notes()
 		--: returns(OfGitRangeDiff)
@@ -13932,12 +13932,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "read-tree" }, list)
+		return words.create_call("git", { "read-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitReadTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -13947,7 +13947,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitReadTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.m()
 		--: returns(OfGitReadTree)
@@ -13984,7 +13984,7 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitReadTree)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.index_output(value)
 		--: is(value, Place)
@@ -14029,12 +14029,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rebase" }, list)
+		return words.create_call("git", { "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14044,7 +14044,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.interactive()
 		--: returns(OfGitRebase)
@@ -14053,7 +14053,7 @@ do
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--exec", words.text(value) }, {  })
+		return made({ "--exec", words.checked_text(value) }, {  })
 	end
 	function command.continue()
 		--: returns(OfGitRebase)
@@ -14082,7 +14082,7 @@ do
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--onto", words.text(value) }, {  })
+		return made({ "--onto", words.checked_text(value) }, {  })
 	end
 	function command.keep_base()
 		--: returns(OfGitRebase)
@@ -14124,12 +14124,12 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.rerere_autoupdate()
 		--: returns(OfGitRebase)
@@ -14142,7 +14142,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRebase)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitRebase)
@@ -14175,7 +14175,7 @@ do
 	function command.C(value)
 		--: is(value, Number)
 		--: returns(OfGitRebase)
-		return made({ "-C" .. words.number(value) }, {  })
+		return made({ "-C" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_ff()
 		--: returns(OfGitRebase)
@@ -14200,7 +14200,7 @@ do
 	function command.whitespace(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--whitespace=" .. words.text(value) }, {  })
+		return made({ "--whitespace=" .. words.checked_text(value) }, {  })
 	end
 	function command.committer_date_is_author_date()
 		--: returns(OfGitRebase)
@@ -14221,7 +14221,7 @@ do
 	function command.trailer(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--trailer=" .. words.text(value) }, {  })
+		return made({ "--trailer=" .. words.checked_text(value) }, {  })
 	end
 	function command.interactive_()
 		--: returns(OfGitRebase)
@@ -14239,7 +14239,7 @@ do
 	function command.exec_(value)
 		--: is(value, String)
 		--: returns(OfGitRebase)
-		return made({ "--exec", words.text(value) }, {  })
+		return made({ "--exec", words.checked_text(value) }, {  })
 	end
 	function command.root()
 		--: returns(OfGitRebase)
@@ -14295,12 +14295,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "receive-pack" }, list)
+		return words.create_call("git", { "receive-pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitReceivePack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14310,7 +14310,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitReceivePack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.http_backend_info_refs()
 		--: returns(OfGitReceivePack)
@@ -14338,12 +14338,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "reflog" }, list)
+		return words.create_call("git", { "reflog" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitReflog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14353,7 +14353,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitReflog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitReflog)
@@ -14366,12 +14366,12 @@ do
 	function command.expire(value)
 		--: is(value, String)
 		--: returns(OfGitReflog)
-		return made({ "--expire=" .. words.text(value) }, {  })
+		return made({ "--expire=" .. words.checked_text(value) }, {  })
 	end
 	function command.expire_unreachable(value)
 		--: is(value, String)
 		--: returns(OfGitReflog)
-		return made({ "--expire-unreachable=" .. words.text(value) }, {  })
+		return made({ "--expire-unreachable=" .. words.checked_text(value) }, {  })
 	end
 	function command.updateref()
 		--: returns(OfGitReflog)
@@ -14411,12 +14411,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "refs" }, list)
+		return words.create_call("git", { "refs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14426,7 +14426,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_reflog()
 		--: returns(OfGitRefs)
@@ -14447,7 +14447,7 @@ do
 	function command.ref_format(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--ref-format=" .. words.text(value) }, {  })
+		return made({ "--ref-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfGitRefs)
@@ -14476,22 +14476,22 @@ do
 	function command.count(value)
 		--: is(value, Number)
 		--: returns(OfGitRefs)
-		return made({ "--count=" .. words.number(value) }, {  })
+		return made({ "--count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--format=" .. words.text(value) }, {  }) end return made({ "--format" }, {})
+		if value then return made({ "--format=" .. words.checked_text(value) }, {  }) end return made({ "--format" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.shell()
 		--: returns(OfGitRefs)
@@ -14512,27 +14512,27 @@ do
 	function command.points_at(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--points-at=" .. words.text(value) }, {  })
+		return made({ "--points-at=" .. words.checked_text(value) }, {  })
 	end
 	function command.merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--merged=" .. words.text(value) }, {  }) end return made({ "--merged" }, {})
+		if value then return made({ "--merged=" .. words.checked_text(value) }, {  }) end return made({ "--merged" }, {})
 	end
 	function command.no_merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--no-merged=" .. words.text(value) }, {  }) end return made({ "--no-merged" }, {})
+		if value then return made({ "--no-merged=" .. words.checked_text(value) }, {  }) end return made({ "--no-merged" }, {})
 	end
 	function command.contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--contains=" .. words.text(value) }, {  }) end return made({ "--contains" }, {})
+		if value then return made({ "--contains=" .. words.checked_text(value) }, {  }) end return made({ "--contains" }, {})
 	end
 	function command.no_contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRefs)
-		if value then return made({ "--no-contains=" .. words.text(value) }, {  }) end return made({ "--no-contains" }, {})
+		if value then return made({ "--no-contains=" .. words.checked_text(value) }, {  }) end return made({ "--no-contains" }, {})
 	end
 	function command.ignore_case()
 		--: returns(OfGitRefs)
@@ -14545,7 +14545,7 @@ do
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_root_refs()
 		--: returns(OfGitRefs)
@@ -14554,7 +14554,7 @@ do
 	function command.start_after(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--start-after=" .. words.text(value) }, {  })
+		return made({ "--start-after=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfGitRefs)
@@ -14571,7 +14571,7 @@ do
 	function command.include(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--include", words.text(value) }, {  })
+		return made({ "--include", words.checked_text(value) }, {  })
 	end
 	function command.create_reflog()
 		--: returns(OfGitRefs)
@@ -14580,7 +14580,7 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitRefs)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_deref()
 		--: returns(OfGitRefs)
@@ -14604,12 +14604,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "remote" }, list)
+		return words.create_call("git", { "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14619,7 +14619,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitRemote)
@@ -14628,12 +14628,12 @@ do
 	function command.t(value)
 		--: is(value, String)
 		--: returns(OfGitRemote)
-		return made({ "-t", words.text(value) }, {  })
+		return made({ "-t", words.checked_text(value) }, {  })
 	end
 	function command.m(value)
 		--: is(value, String)
 		--: returns(OfGitRemote)
-		return made({ "-m", words.text(value) }, {  })
+		return made({ "-m", words.checked_text(value) }, {  })
 	end
 	function command.f()
 		--: returns(OfGitRemote)
@@ -14710,12 +14710,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "repack" }, list)
+		return words.create_call("git", { "repack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14725,7 +14725,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.a()
 		--: returns(OfGitRepack)
@@ -14746,17 +14746,17 @@ do
 	function command.cruft_expiration(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ "--cruft-expiration=" .. words.text(value) }, {  })
+		return made({ "--cruft-expiration=" .. words.checked_text(value) }, {  })
 	end
 	function command.max_cruft_size(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--max-cruft-size=" .. words.number(value) }, {  })
+		return made({ "--max-cruft-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.combine_cruft_below_size(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--combine-cruft-below-size=" .. words.number(value) }, {  })
+		return made({ "--combine-cruft-below-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expire_to(value)
 		--: is(value, Place)
@@ -14786,32 +14786,32 @@ do
 	function command.window(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--window=" .. words.number(value) }, {  })
+		return made({ "--window=" .. words.text_from_number(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--depth=" .. words.number(value) }, {  })
+		return made({ "--depth=" .. words.text_from_number(value) }, {  })
 	end
 	function command.threads(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--threads=" .. words.number(value) }, {  })
+		return made({ "--threads=" .. words.text_from_number(value) }, {  })
 	end
 	function command.window_memory(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--window-memory=" .. words.number(value) }, {  })
+		return made({ "--window-memory=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_pack_size(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--max-pack-size=" .. words.number(value) }, {  })
+		return made({ "--max-pack-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.filter_to(value)
 		--: is(value, Place)
@@ -14837,12 +14837,12 @@ do
 	function command.keep_pack(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ "--keep-pack=" .. words.text(value) }, {  })
+		return made({ "--keep-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.unpack_unreachable(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ "--unpack-unreachable=" .. words.text(value) }, {  })
+		return made({ "--unpack-unreachable=" .. words.checked_text(value) }, {  })
 	end
 	function command.keep_unreachable()
 		--: returns(OfGitRepack)
@@ -14855,17 +14855,17 @@ do
 	function command.geometric(value)
 		--: is(value, String)
 		--: returns(OfGitRepack)
-		return made({ "--geometric=" .. words.text(value) }, {  })
+		return made({ "--geometric=" .. words.checked_text(value) }, {  })
 	end
 	function command.write_midx(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRepack)
-		if value then return made({ "--write-midx=" .. words.text(value) }, {  }) end return made({ "--write-midx" }, {})
+		if value then return made({ "--write-midx=" .. words.checked_text(value) }, {  }) end return made({ "--write-midx" }, {})
 	end
 	function command.name_hash_version(value)
 		--: is(value, Number)
 		--: returns(OfGitRepack)
-		return made({ "--name-hash-version=" .. words.number(value) }, {  })
+		return made({ "--name-hash-version=" .. words.text_from_number(value) }, {  })
 	end
 	function command.path_walk()
 		--: returns(OfGitRepack)
@@ -14889,12 +14889,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "replace" }, list)
+		return words.create_call("git", { "replace" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitReplace)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14904,7 +14904,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitReplace)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfGitReplace)
@@ -14917,7 +14917,7 @@ do
 	function command.edit(value)
 		--: is(value, String)
 		--: returns(OfGitReplace)
-		return made({ "--edit", words.text(value) }, {  })
+		return made({ "--edit", words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitReplace)
@@ -14926,7 +14926,7 @@ do
 	function command.graft(values)
 		--: is(values, List(String))
 		--: returns(OfGitReplace)
-		local list = { "--graft" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {})
+		local list = { "--graft" } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})
 	end
 	function command.convert_graft_file()
 		--: returns(OfGitReplace)
@@ -14935,12 +14935,12 @@ do
 	function command.list(value)
 		--: is(value, String)
 		--: returns(OfGitReplace)
-		return made({ "--list", words.text(value) }, {  })
+		return made({ "--list", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitReplace)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	M.replace = command
 end
@@ -14960,12 +14960,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "repo" }, list)
+		return words.create_call("git", { "repo" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRepo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -14975,7 +14975,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRepo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.format(value)
 		--: is(value, OneOf("lines", "nul"))
@@ -15012,12 +15012,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "repo", "info" }, list)
+		return words.create_call("git", { "repo", "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRepoInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15027,7 +15027,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRepoInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.format(value)
 		--: is(value, OneOf("lines", "nul"))
@@ -15064,12 +15064,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "repo", "structure" }, list)
+		return words.create_call("git", { "repo", "structure" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRepoStructure)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15079,7 +15079,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRepoStructure)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.format(value)
 		--: is(value, OneOf("table", "lines", "nul"))
@@ -15108,12 +15108,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "request-pull" }, list)
+		return words.create_call("git", { "request-pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRequestPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15123,7 +15123,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRequestPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.p()
 		--: returns(OfGitRequestPull)
@@ -15147,12 +15147,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere" }, list)
+		return words.create_call("git", { "rerere" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerere)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15162,7 +15162,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerere)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere = command
 end
@@ -15182,12 +15182,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "clear" }, list)
+		return words.create_call("git", { "rerere", "clear" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereClear)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15197,7 +15197,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereClear)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_clear = command
 end
@@ -15217,12 +15217,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "diff" }, list)
+		return words.create_call("git", { "rerere", "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15232,7 +15232,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_diff = command
 end
@@ -15252,12 +15252,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "forget" }, list)
+		return words.create_call("git", { "rerere", "forget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereForget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15267,7 +15267,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereForget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_forget = command
 end
@@ -15287,12 +15287,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "gc" }, list)
+		return words.create_call("git", { "rerere", "gc" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereGc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15302,7 +15302,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereGc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_gc = command
 end
@@ -15322,12 +15322,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "remaining" }, list)
+		return words.create_call("git", { "rerere", "remaining" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereRemaining)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15337,7 +15337,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereRemaining)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_remaining = command
 end
@@ -15357,12 +15357,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rerere", "status" }, list)
+		return words.create_call("git", { "rerere", "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRerereStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15372,7 +15372,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRerereStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.rerere_status = command
 end
@@ -15392,12 +15392,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "reset" }, list)
+		return words.create_call("git", { "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15407,7 +15407,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.N()
 		--: returns(OfGitReset)
@@ -15473,12 +15473,12 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitReset)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitReset)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	M.reset = command
 end
@@ -15498,12 +15498,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "restore" }, list)
+		return words.create_call("git", { "restore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRestore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15513,12 +15513,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRestore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.source(value)
 		--: is(value, String)
 		--: returns(OfGitRestore)
-		return made({ "--source=" .. words.text(value) }, {  })
+		return made({ "--source=" .. words.checked_text(value) }, {  })
 	end
 	function command.staged()
 		--: returns(OfGitRestore)
@@ -15535,7 +15535,7 @@ do
 	function command.source_(value)
 		--: is(value, String)
 		--: returns(OfGitRestore)
-		return made({ "--source=" .. words.text(value) }, {  })
+		return made({ "--source=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch_()
 		--: returns(OfGitRestore)
@@ -15544,12 +15544,12 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitRestore)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitRestore)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.worktree_()
 		--: returns(OfGitRestore)
@@ -15586,7 +15586,7 @@ do
 	function command.conflict(value)
 		--: is(value, String)
 		--: returns(OfGitRestore)
-		return made({ "--conflict=" .. words.text(value) }, {  })
+		return made({ "--conflict=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_unmerged()
 		--: returns(OfGitRestore)
@@ -15639,12 +15639,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rev-list" }, list)
+		return words.create_call("git", { "rev-list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -15654,77 +15654,77 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.max_count(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--max-count=" .. words.number(value) }, {  })
+		return made({ "--max-count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_count_oldest(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--max-count-oldest=" .. words.number(value) }, {  })
+		return made({ "--max-count-oldest=" .. words.text_from_number(value) }, {  })
 	end
 	function command.skip(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--skip=" .. words.number(value) }, {  })
+		return made({ "--skip=" .. words.text_from_number(value) }, {  })
 	end
 	function command.since(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--since=" .. words.text(value) }, {  })
+		return made({ "--since=" .. words.checked_text(value) }, {  })
 	end
 	function command.after(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--after=" .. words.text(value) }, {  })
+		return made({ "--after=" .. words.checked_text(value) }, {  })
 	end
 	function command.since_as_filter(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--since-as-filter=" .. words.text(value) }, {  })
+		return made({ "--since-as-filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.until_(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--until=" .. words.text(value) }, {  })
+		return made({ "--until=" .. words.checked_text(value) }, {  })
 	end
 	function command.before(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--before=" .. words.text(value) }, {  })
+		return made({ "--before=" .. words.checked_text(value) }, {  })
 	end
 	function command.max_age(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--max-age=" .. words.text(value) }, {  })
+		return made({ "--max-age=" .. words.checked_text(value) }, {  })
 	end
 	function command.min_age(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--min-age=" .. words.text(value) }, {  })
+		return made({ "--min-age=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.committer(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--committer=" .. words.text(value) }, {  })
+		return made({ "--committer=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep_reflog(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--grep-reflog=" .. words.text(value) }, {  })
+		return made({ "--grep-reflog=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--grep=" .. words.text(value) }, {  })
+		return made({ "--grep=" .. words.checked_text(value) }, {  })
 	end
 	function command.all_match()
 		--: returns(OfGitRevList)
@@ -15769,12 +15769,12 @@ do
 	function command.min_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--min-parents=" .. words.number(value) }, {  })
+		return made({ "--min-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--max-parents=" .. words.number(value) }, {  })
+		return made({ "--max-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_min_parents()
 		--: returns(OfGitRevList)
@@ -15807,27 +15807,27 @@ do
 	function command.branches(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--branches=" .. words.text(value) }, {  }) end return made({ "--branches" }, {})
+		if value then return made({ "--branches=" .. words.checked_text(value) }, {  }) end return made({ "--branches" }, {})
 	end
 	function command.tags(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--tags=" .. words.text(value) }, {  }) end return made({ "--tags" }, {})
+		if value then return made({ "--tags=" .. words.checked_text(value) }, {  }) end return made({ "--tags" }, {})
 	end
 	function command.remotes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--remotes=" .. words.text(value) }, {  }) end return made({ "--remotes" }, {})
+		if value then return made({ "--remotes=" .. words.checked_text(value) }, {  }) end return made({ "--remotes" }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--glob=" .. words.text(value) }, {  })
+		return made({ "--glob=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_hidden(value)
 		--: is(value, OneOf("fetch", "receive", "uploadpack"))
@@ -15865,7 +15865,7 @@ do
 	function command.disk_usage_(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--disk-usage=" .. words.text(value) }, {  })
+		return made({ "--disk-usage=" .. words.checked_text(value) }, {  })
 	end
 	function command.cherry_mark()
 		--: returns(OfGitRevList)
@@ -15906,7 +15906,7 @@ do
 	function command.progress(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--progress=" .. words.text(value) }, {  })
+		return made({ "--progress=" .. words.checked_text(value) }, {  })
 	end
 	function command.z()
 		--: returns(OfGitRevList)
@@ -15939,7 +15939,7 @@ do
 	function command.ancestry_path(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--ancestry-path=" .. words.text(value) }, {  }) end return made({ "--ancestry-path" }, {})
+		if value then return made({ "--ancestry-path=" .. words.checked_text(value) }, {  }) end return made({ "--ancestry-path" }, {})
 	end
 	function command.bisect()
 		--: returns(OfGitRevList)
@@ -16004,7 +16004,7 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_filter()
 		--: returns(OfGitRevList)
@@ -16021,7 +16021,7 @@ do
 	function command.missing(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--missing=" .. words.text(value) }, {  })
+		return made({ "--missing=" .. words.checked_text(value) }, {  })
 	end
 	function command.missing_only()
 		--: returns(OfGitRevList)
@@ -16043,12 +16043,12 @@ do
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.abbrev_commit()
 		--: returns(OfGitRevList)
@@ -16065,12 +16065,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.expand_tabs(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--expand-tabs=" .. words.number(value) }, {  })
+		return made({ "--expand-tabs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expand_tabs_()
 		--: returns(OfGitRevList)
@@ -16091,7 +16091,7 @@ do
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitRevList)
-		return made({ "--date=" .. words.text(value) }, {  })
+		return made({ "--date=" .. words.checked_text(value) }, {  })
 	end
 	function command.header()
 		--: returns(OfGitRevList)
@@ -16128,12 +16128,12 @@ do
 	function command.show_linear_break(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevList)
-		if value then return made({ "--show-linear-break=" .. words.text(value) }, {  }) end return made({ "--show-linear-break" }, {})
+		if value then return made({ "--show-linear-break=" .. words.checked_text(value) }, {  }) end return made({ "--show-linear-break" }, {})
 	end
 	function command.graph_lane_limit(value)
 		--: is(value, Number)
 		--: returns(OfGitRevList)
-		return made({ "--graph-lane-limit=" .. words.number(value) }, {  })
+		return made({ "--graph-lane-limit=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_graph_indent()
 		--: returns(OfGitRevList)
@@ -16165,12 +16165,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rev-parse" }, list)
+		return words.create_call("git", { "rev-parse" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -16180,7 +16180,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.parseopt()
 		--: returns(OfGitRevParse)
@@ -16221,12 +16221,12 @@ do
 	function command.default(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--default", words.text(value) }, {  })
+		return made({ "--default", words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.verify()
 		--: returns(OfGitRevParse)
@@ -16243,7 +16243,7 @@ do
 	function command.short(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevParse)
-		if value then return made({ "--short=" .. words.text(value) }, {  }) end return made({ "--short" }, {})
+		if value then return made({ "--short=" .. words.checked_text(value) }, {  }) end return made({ "--short" }, {})
 	end
 	function command.not_()
 		--: returns(OfGitRevParse)
@@ -16274,27 +16274,27 @@ do
 	function command.branches(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevParse)
-		if value then return made({ "--branches=" .. words.text(value) }, {  }) end return made({ "--branches" }, {})
+		if value then return made({ "--branches=" .. words.checked_text(value) }, {  }) end return made({ "--branches" }, {})
 	end
 	function command.tags(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevParse)
-		if value then return made({ "--tags=" .. words.text(value) }, {  }) end return made({ "--tags" }, {})
+		if value then return made({ "--tags=" .. words.checked_text(value) }, {  }) end return made({ "--tags" }, {})
 	end
 	function command.remotes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevParse)
-		if value then return made({ "--remotes=" .. words.text(value) }, {  }) end return made({ "--remotes" }, {})
+		if value then return made({ "--remotes=" .. words.checked_text(value) }, {  }) end return made({ "--remotes" }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--glob=" .. words.text(value) }, {  })
+		return made({ "--glob=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_hidden(value)
 		--: is(value, OneOf("fetch", "receive", "uploadpack"))
@@ -16304,7 +16304,7 @@ do
 	function command.disambiguate(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--disambiguate=" .. words.text(value) }, {  })
+		return made({ "--disambiguate=" .. words.checked_text(value) }, {  })
 	end
 	function command.local_env_vars()
 		--: returns(OfGitRevParse)
@@ -16385,22 +16385,22 @@ do
 	function command.since(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--since=" .. words.text(value) }, {  })
+		return made({ "--since=" .. words.checked_text(value) }, {  })
 	end
 	function command.after(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--after=" .. words.text(value) }, {  })
+		return made({ "--after=" .. words.checked_text(value) }, {  })
 	end
 	function command.until_(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--until=" .. words.text(value) }, {  })
+		return made({ "--until=" .. words.checked_text(value) }, {  })
 	end
 	function command.before(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--before=" .. words.text(value) }, {  })
+		return made({ "--before=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfGitRevParse)
@@ -16417,7 +16417,7 @@ do
 	function command.bar(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--bar", words.text(value) }, {  })
+		return made({ "--bar", words.checked_text(value) }, {  })
 	end
 	function command.no_bar()
 		--: returns(OfGitRevParse)
@@ -16426,7 +16426,7 @@ do
 	function command.baz(value)
 		--: is(value, String)
 		--: returns(OfGitRevParse)
-		return made({ "--baz", words.text(value) }, {  })
+		return made({ "--baz", words.checked_text(value) }, {  })
 	end
 	function command.no_baz()
 		--: returns(OfGitRevParse)
@@ -16444,7 +16444,7 @@ do
 	function command.C(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevParse)
-		if value then return made({ "-C" .. words.text(value) }, {  }) end return made({ "-C" }, {})
+		if value then return made({ "-C" .. words.checked_text(value) }, {  }) end return made({ "-C" }, {})
 	end
 	M.rev_parse = command
 end
@@ -16464,12 +16464,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "revert" }, list)
+		return words.create_call("git", { "revert" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRevert)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -16479,7 +16479,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRevert)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.edit()
 		--: returns(OfGitRevert)
@@ -16488,7 +16488,7 @@ do
 	function command.mainline(value)
 		--: is(value, Number)
 		--: returns(OfGitRevert)
-		return made({ "--mainline", words.number(value) }, {  })
+		return made({ "--mainline", words.text_from_number(value) }, {  })
 	end
 	function command.no_edit()
 		--: returns(OfGitRevert)
@@ -16497,7 +16497,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitRevert)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_commit()
 		--: returns(OfGitRevert)
@@ -16506,7 +16506,7 @@ do
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitRevert)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitRevert)
@@ -16519,12 +16519,12 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitRevert)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.strategy_option(value)
 		--: is(value, String)
 		--: returns(OfGitRevert)
-		return made({ "--strategy-option=" .. words.text(value) }, {  })
+		return made({ "--strategy-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.rerere_autoupdate()
 		--: returns(OfGitRevert)
@@ -16572,12 +16572,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "rm" }, list)
+		return words.create_call("git", { "rm" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitRm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -16587,7 +16587,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitRm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfGitRm)
@@ -16648,12 +16648,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "send-email" }, list)
+		return words.create_call("git", { "send-email" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -16663,7 +16663,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.annotate()
 		--: returns(OfGitSendEmail)
@@ -16672,12 +16672,12 @@ do
 	function command.bcc(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--bcc=" .. words.text(value) }, {  })
+		return made({ "--bcc=" .. words.checked_text(value) }, {  })
 	end
 	function command.cc(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--cc=" .. words.text(value) }, {  })
+		return made({ "--cc=" .. words.checked_text(value) }, {  })
 	end
 	function command.compose()
 		--: returns(OfGitSendEmail)
@@ -16686,17 +16686,17 @@ do
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--from=" .. words.text(value) }, {  })
+		return made({ "--from=" .. words.checked_text(value) }, {  })
 	end
 	function command.reply_to(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--reply-to=" .. words.text(value) }, {  })
+		return made({ "--reply-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.in_reply_to(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--in-reply-to=" .. words.text(value) }, {  })
+		return made({ "--in-reply-to=" .. words.checked_text(value) }, {  })
 	end
 	function command.outlook_id_fix()
 		--: returns(OfGitSendEmail)
@@ -16709,22 +16709,22 @@ do
 	function command.subject(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--subject=" .. words.text(value) }, {  })
+		return made({ "--subject=" .. words.checked_text(value) }, {  })
 	end
 	function command.to(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--to=" .. words.text(value) }, {  })
+		return made({ "--to=" .. words.checked_text(value) }, {  })
 	end
 	function command._8bit_encoding(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--8bit-encoding=" .. words.text(value) }, {  })
+		return made({ "--8bit-encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.compose_encoding(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--compose-encoding=" .. words.text(value) }, {  })
+		return made({ "--compose-encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.transfer_encoding(value)
 		--: is(value, OneOf("7bit", "8bit", "quoted-printable", "base64", "auto"))
@@ -16742,32 +16742,32 @@ do
 	function command.envelope_sender(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--envelope-sender=" .. words.text(value) }, {  })
+		return made({ "--envelope-sender=" .. words.checked_text(value) }, {  })
 	end
 	function command.sendmail_cmd(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--sendmail-cmd=" .. words.text(value) }, {  })
+		return made({ "--sendmail-cmd=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_encryption(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-encryption=" .. words.text(value) }, {  })
+		return made({ "--smtp-encryption=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_domain(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-domain=" .. words.text(value) }, {  })
+		return made({ "--smtp-domain=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_auth(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-auth=" .. words.text(value) }, {  })
+		return made({ "--smtp-auth=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_pass(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitSendEmail)
-		if value then return made({ "--smtp-pass=" .. words.text(value) }, {  }) end return made({ "--smtp-pass" }, {})
+		if value then return made({ "--smtp-pass=" .. words.checked_text(value) }, {  }) end return made({ "--smtp-pass" }, {})
 	end
 	function command.no_smtp_auth()
 		--: returns(OfGitSendEmail)
@@ -16776,17 +16776,17 @@ do
 	function command.smtp_server(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-server=" .. words.text(value) }, {  })
+		return made({ "--smtp-server=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_server_port(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-server-port=" .. words.text(value) }, {  })
+		return made({ "--smtp-server-port=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_server_option(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-server-option=" .. words.text(value) }, {  })
+		return made({ "--smtp-server-option=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_ssl()
 		--: returns(OfGitSendEmail)
@@ -16810,12 +16810,12 @@ do
 	function command.smtp_user(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-user=" .. words.text(value) }, {  })
+		return made({ "--smtp-user=" .. words.checked_text(value) }, {  })
 	end
 	function command.smtp_debug(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--smtp-debug=" .. words.text(value) }, {  })
+		return made({ "--smtp-debug=" .. words.checked_text(value) }, {  })
 	end
 	function command.imap_sent_folder(value)
 		--: is(value, Place)
@@ -16833,12 +16833,12 @@ do
 	function command.batch_size(value)
 		--: is(value, Number)
 		--: returns(OfGitSendEmail)
-		return made({ "--batch-size=" .. words.number(value) }, {  })
+		return made({ "--batch-size=" .. words.text_from_number(value) }, {  })
 	end
 	function command.relogin_delay(value)
 		--: is(value, Number)
 		--: returns(OfGitSendEmail)
-		return made({ "--relogin-delay=" .. words.number(value) }, {  })
+		return made({ "--relogin-delay=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_to()
 		--: returns(OfGitSendEmail)
@@ -16859,17 +16859,17 @@ do
 	function command.to_cmd(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--to-cmd=" .. words.text(value) }, {  })
+		return made({ "--to-cmd=" .. words.checked_text(value) }, {  })
 	end
 	function command.cc_cmd(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--cc-cmd=" .. words.text(value) }, {  })
+		return made({ "--cc-cmd=" .. words.checked_text(value) }, {  })
 	end
 	function command.header_cmd(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--header-cmd=" .. words.text(value) }, {  })
+		return made({ "--header-cmd=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_header_cmd()
 		--: returns(OfGitSendEmail)
@@ -16886,7 +16886,7 @@ do
 	function command.identity(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--identity=" .. words.text(value) }, {  })
+		return made({ "--identity=" .. words.checked_text(value) }, {  })
 	end
 	function command.signed_off_by_cc()
 		--: returns(OfGitSendEmail)
@@ -16915,7 +16915,7 @@ do
 	function command.suppress_cc(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--suppress-cc=" .. words.text(value) }, {  })
+		return made({ "--suppress-cc=" .. words.checked_text(value) }, {  })
 	end
 	function command.suppress_from()
 		--: returns(OfGitSendEmail)
@@ -16944,7 +16944,7 @@ do
 	function command.confirm(value)
 		--: is(value, String)
 		--: returns(OfGitSendEmail)
-		return made({ "--confirm=" .. words.text(value) }, {  })
+		return made({ "--confirm=" .. words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfGitSendEmail)
@@ -17000,12 +17000,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "send-pack" }, list)
+		return words.create_call("git", { "send-pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSendPack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -17015,7 +17015,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSendPack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.mirror()
 		--: returns(OfGitSendPack)
@@ -17024,12 +17024,12 @@ do
 	function command.receive_pack(value)
 		--: is(value, String)
 		--: returns(OfGitSendPack)
-		return made({ "--receive-pack=" .. words.text(value) }, {  })
+		return made({ "--receive-pack=" .. words.checked_text(value) }, {  })
 	end
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfGitSendPack)
-		return made({ "--exec=" .. words.text(value) }, {  })
+		return made({ "--exec=" .. words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfGitSendPack)
@@ -17075,7 +17075,7 @@ do
 	function command.push_option(value)
 		--: is(value, String)
 		--: returns(OfGitSendPack)
-		return made({ "--push-option=" .. words.text(value) }, {  })
+		return made({ "--push-option=" .. words.checked_text(value) }, {  })
 	end
 	M.send_pack = command
 end
@@ -17095,12 +17095,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "shortlog" }, list)
+		return words.create_call("git", { "shortlog" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -17110,12 +17110,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.pretty(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--pretty=" .. words.text(value) }, {  })
+		return made({ "--pretty=" .. words.checked_text(value) }, {  })
 	end
 	function command.numbered()
 		--: returns(OfGitShortlog)
@@ -17132,17 +17132,17 @@ do
 	function command.format(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "--format=" .. words.text(value) }, {  }) end return made({ "--format" }, {})
+		if value then return made({ "--format=" .. words.checked_text(value) }, {  }) end return made({ "--format" }, {})
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--date=" .. words.text(value) }, {  })
+		return made({ "--date=" .. words.checked_text(value) }, {  })
 	end
 	function command.group(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--group=" .. words.text(value) }, {  })
+		return made({ "--group=" .. words.checked_text(value) }, {  })
 	end
 	function command.committer()
 		--: returns(OfGitShortlog)
@@ -17151,67 +17151,67 @@ do
 	function command.w(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "-w" .. words.text(value) }, {  }) end return made({ "-w" }, {})
+		if value then return made({ "-w" .. words.checked_text(value) }, {  }) end return made({ "-w" }, {})
 	end
 	function command.max_count(value)
 		--: is(value, Number)
 		--: returns(OfGitShortlog)
-		return made({ "--max-count=" .. words.number(value) }, {  })
+		return made({ "--max-count=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_count_oldest(value)
 		--: is(value, Number)
 		--: returns(OfGitShortlog)
-		return made({ "--max-count-oldest=" .. words.number(value) }, {  })
+		return made({ "--max-count-oldest=" .. words.text_from_number(value) }, {  })
 	end
 	function command.skip(value)
 		--: is(value, Number)
 		--: returns(OfGitShortlog)
-		return made({ "--skip=" .. words.number(value) }, {  })
+		return made({ "--skip=" .. words.text_from_number(value) }, {  })
 	end
 	function command.since(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--since=" .. words.text(value) }, {  })
+		return made({ "--since=" .. words.checked_text(value) }, {  })
 	end
 	function command.after(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--after=" .. words.text(value) }, {  })
+		return made({ "--after=" .. words.checked_text(value) }, {  })
 	end
 	function command.since_as_filter(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--since-as-filter=" .. words.text(value) }, {  })
+		return made({ "--since-as-filter=" .. words.checked_text(value) }, {  })
 	end
 	function command.until_(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--until=" .. words.text(value) }, {  })
+		return made({ "--until=" .. words.checked_text(value) }, {  })
 	end
 	function command.before(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--before=" .. words.text(value) }, {  })
+		return made({ "--before=" .. words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--author=" .. words.text(value) }, {  })
+		return made({ "--author=" .. words.checked_text(value) }, {  })
 	end
 	function command.committer_(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--committer=" .. words.text(value) }, {  })
+		return made({ "--committer=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep_reflog(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--grep-reflog=" .. words.text(value) }, {  })
+		return made({ "--grep-reflog=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--grep=" .. words.text(value) }, {  })
+		return made({ "--grep=" .. words.checked_text(value) }, {  })
 	end
 	function command.all_match()
 		--: returns(OfGitShortlog)
@@ -17256,12 +17256,12 @@ do
 	function command.min_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitShortlog)
-		return made({ "--min-parents=" .. words.number(value) }, {  })
+		return made({ "--min-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_parents(value)
 		--: is(value, Number)
 		--: returns(OfGitShortlog)
-		return made({ "--max-parents=" .. words.number(value) }, {  })
+		return made({ "--max-parents=" .. words.text_from_number(value) }, {  })
 	end
 	function command.no_min_parents()
 		--: returns(OfGitShortlog)
@@ -17294,27 +17294,27 @@ do
 	function command.branches(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "--branches=" .. words.text(value) }, {  }) end return made({ "--branches" }, {})
+		if value then return made({ "--branches=" .. words.checked_text(value) }, {  }) end return made({ "--branches" }, {})
 	end
 	function command.tags(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "--tags=" .. words.text(value) }, {  }) end return made({ "--tags" }, {})
+		if value then return made({ "--tags=" .. words.checked_text(value) }, {  }) end return made({ "--tags" }, {})
 	end
 	function command.remotes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "--remotes=" .. words.text(value) }, {  }) end return made({ "--remotes" }, {})
+		if value then return made({ "--remotes=" .. words.checked_text(value) }, {  }) end return made({ "--remotes" }, {})
 	end
 	function command.glob(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--glob=" .. words.text(value) }, {  })
+		return made({ "--glob=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude(value)
 		--: is(value, String)
 		--: returns(OfGitShortlog)
-		return made({ "--exclude=" .. words.text(value) }, {  })
+		return made({ "--exclude=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_hidden(value)
 		--: is(value, OneOf("fetch", "receive", "uploadpack"))
@@ -17404,7 +17404,7 @@ do
 	function command.ancestry_path(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShortlog)
-		if value then return made({ "--ancestry-path=" .. words.text(value) }, {  }) end return made({ "--ancestry-path" }, {})
+		if value then return made({ "--ancestry-path=" .. words.checked_text(value) }, {  }) end return made({ "--ancestry-path" }, {})
 	end
 	M.shortlog = command
 end
@@ -17424,12 +17424,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "show" }, list)
+		return words.create_call("git", { "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -17439,17 +17439,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.abbrev_commit()
 		--: returns(OfGitShow)
@@ -17466,12 +17466,12 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--encoding=" .. words.text(value) }, {  })
+		return made({ "--encoding=" .. words.checked_text(value) }, {  })
 	end
 	function command.expand_tabs(value)
 		--: is(value, Number)
 		--: returns(OfGitShow)
-		return made({ "--expand-tabs=" .. words.number(value) }, {  })
+		return made({ "--expand-tabs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.expand_tabs_()
 		--: returns(OfGitShow)
@@ -17484,7 +17484,7 @@ do
 	function command.notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--notes=" .. words.text(value) }, {  }) end return made({ "--notes" }, {})
+		if value then return made({ "--notes=" .. words.checked_text(value) }, {  }) end return made({ "--notes" }, {})
 	end
 	function command.no_notes()
 		--: returns(OfGitShow)
@@ -17497,7 +17497,7 @@ do
 	function command.show_notes(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--show-notes=" .. words.text(value) }, {  }) end return made({ "--show-notes" }, {})
+		if value then return made({ "--show-notes=" .. words.checked_text(value) }, {  }) end return made({ "--show-notes" }, {})
 	end
 	function command.standard_notes()
 		--: returns(OfGitShow)
@@ -17546,7 +17546,7 @@ do
 	function command.diff_merges(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--diff-merges=" .. words.text(value) }, {  })
+		return made({ "--diff-merges=" .. words.checked_text(value) }, {  })
 	end
 	function command.combined_all_paths()
 		--: returns(OfGitShow)
@@ -17555,7 +17555,7 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitShow)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, Place)
@@ -17565,17 +17565,17 @@ do
 	function command.output_indicator_new(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--output-indicator-new=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-new=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_old(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--output-indicator-old=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-old=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_indicator_context(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--output-indicator-context=" .. words.text(value) }, {  })
+		return made({ "--output-indicator-context=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitShow)
@@ -17612,7 +17612,7 @@ do
 	function command.anchored(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--anchored=" .. words.text(value) }, {  })
+		return made({ "--anchored=" .. words.checked_text(value) }, {  })
 	end
 	function command.diff_algorithm(value)
 		--: is(value, OneOf("patience", "minimal", "histogram", "myers"))
@@ -17622,7 +17622,7 @@ do
 	function command.stat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--stat=" .. words.text(value) }, {  }) end return made({ "--stat" }, {})
+		if value then return made({ "--stat=" .. words.checked_text(value) }, {  }) end return made({ "--stat" }, {})
 	end
 	function command.compact_summary()
 		--: returns(OfGitShow)
@@ -17639,7 +17639,7 @@ do
 	function command.dirstat(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--dirstat=" .. words.text(value) }, {  }) end return made({ "--dirstat" }, {})
+		if value then return made({ "--dirstat=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat" }, {})
 	end
 	function command.cumulative()
 		--: returns(OfGitShow)
@@ -17648,7 +17648,7 @@ do
 	function command.dirstat_by_file(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--dirstat-by-file=" .. words.text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
+		if value then return made({ "--dirstat-by-file=" .. words.checked_text(value) }, {  }) end return made({ "--dirstat-by-file" }, {})
 	end
 	function command.summary()
 		--: returns(OfGitShow)
@@ -17673,12 +17673,12 @@ do
 	function command.submodule(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--submodule=" .. words.text(value) }, {  }) end return made({ "--submodule" }, {})
+		if value then return made({ "--submodule=" .. words.checked_text(value) }, {  }) end return made({ "--submodule" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitShow)
@@ -17687,7 +17687,7 @@ do
 	function command.color_moved(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--color-moved=" .. words.text(value) }, {  }) end return made({ "--color-moved" }, {})
+		if value then return made({ "--color-moved=" .. words.checked_text(value) }, {  }) end return made({ "--color-moved" }, {})
 	end
 	function command.no_color_moved()
 		--: returns(OfGitShow)
@@ -17696,7 +17696,7 @@ do
 	function command.color_moved_ws(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--color-moved-ws=" .. words.text(value) }, {  })
+		return made({ "--color-moved-ws=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_color_moved_ws()
 		--: returns(OfGitShow)
@@ -17705,17 +17705,17 @@ do
 	function command.word_diff(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--word-diff=" .. words.text(value) }, {  }) end return made({ "--word-diff" }, {})
+		if value then return made({ "--word-diff=" .. words.checked_text(value) }, {  }) end return made({ "--word-diff" }, {})
 	end
 	function command.word_diff_regex(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--word-diff-regex=" .. words.text(value) }, {  })
+		return made({ "--word-diff-regex=" .. words.checked_text(value) }, {  })
 	end
 	function command.color_words(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--color-words=" .. words.text(value) }, {  }) end return made({ "--color-words" }, {})
+		if value then return made({ "--color-words=" .. words.checked_text(value) }, {  }) end return made({ "--color-words" }, {})
 	end
 	function command.no_renames()
 		--: returns(OfGitShow)
@@ -17736,7 +17736,7 @@ do
 	function command.ws_error_highlight(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--ws-error-highlight=" .. words.text(value) }, {  })
+		return made({ "--ws-error-highlight=" .. words.checked_text(value) }, {  })
 	end
 	function command.full_index()
 		--: returns(OfGitShow)
@@ -17749,22 +17749,22 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitShow)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.break_rewrites(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--break-rewrites=" .. words.text(value) }, {  }) end return made({ "--break-rewrites" }, {})
+		if value then return made({ "--break-rewrites=" .. words.checked_text(value) }, {  }) end return made({ "--break-rewrites" }, {})
 	end
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitShow)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	function command.find_copies(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitShow)
-		if value then return made({ "--find-copies=" .. words.number(value) }, {  }) end return made({ "--find-copies" }, {})
+		if value then return made({ "--find-copies=" .. words.text_from_number(value) }, {  }) end return made({ "--find-copies" }, {})
 	end
 	function command.find_copies_harder()
 		--: returns(OfGitShow)
@@ -17777,27 +17777,27 @@ do
 	function command.l(value)
 		--: is(value, Number)
 		--: returns(OfGitShow)
-		return made({ "-l" .. words.number(value) }, {  })
+		return made({ "-l" .. words.text_from_number(value) }, {  })
 	end
 	function command.diff_filter(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShow)
-		if value then return made({ "--diff-filter=" .. words.text(value) }, {  }) end return made({ "--diff-filter" }, {})
+		if value then return made({ "--diff-filter=" .. words.checked_text(value) }, {  }) end return made({ "--diff-filter" }, {})
 	end
 	function command.S(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "-S" .. words.text(value) }, {  })
+		return made({ "-S" .. words.checked_text(value) }, {  })
 	end
 	function command.G(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "-G" .. words.text(value) }, {  })
+		return made({ "-G" .. words.checked_text(value) }, {  })
 	end
 	function command.find_object(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--find-object=" .. words.text(value) }, {  })
+		return made({ "--find-object=" .. words.checked_text(value) }, {  })
 	end
 	function command.pickaxe_all()
 		--: returns(OfGitShow)
@@ -17810,7 +17810,7 @@ do
 	function command.O(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "-O" .. words.text(value) }, {  })
+		return made({ "-O" .. words.checked_text(value) }, {  })
 	end
 	function command.skip_to(value)
 		--: is(value, Place)
@@ -17862,12 +17862,12 @@ do
 	function command.ignore_matching_lines(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--ignore-matching-lines=" .. words.text(value) }, {  })
+		return made({ "--ignore-matching-lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitShow)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.function_context()
 		--: returns(OfGitShow)
@@ -17897,12 +17897,12 @@ do
 	function command.src_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--src-prefix=" .. words.text(value) }, {  })
+		return made({ "--src-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.dst_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--dst-prefix=" .. words.text(value) }, {  })
+		return made({ "--dst-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_prefix()
 		--: returns(OfGitShow)
@@ -17915,7 +17915,7 @@ do
 	function command.line_prefix(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--line-prefix=" .. words.text(value) }, {  })
+		return made({ "--line-prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ita_invisible_in_index()
 		--: returns(OfGitShow)
@@ -17924,7 +17924,7 @@ do
 	function command.max_depth(value)
 		--: is(value, String)
 		--: returns(OfGitShow)
-		return made({ "--max-depth=" .. words.text(value) }, {  })
+		return made({ "--max-depth=" .. words.checked_text(value) }, {  })
 	end
 	M.show = command
 end
@@ -17944,12 +17944,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "show-branch" }, list)
+		return words.create_call("git", { "show-branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitShowBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -17959,7 +17959,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitShowBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfGitShowBranch)
@@ -18000,7 +18000,7 @@ do
 	function command.more(value)
 		--: is(value, Number)
 		--: returns(OfGitShowBranch)
-		return made({ "--more=" .. words.number(value) }, {  })
+		return made({ "--more=" .. words.text_from_number(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfGitShowBranch)
@@ -18029,12 +18029,12 @@ do
 	function command.reflog_(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShowBranch)
-		if value then return made({ "--reflog=" .. words.text(value) }, {  }) end return made({ "--reflog" }, {})
+		if value then return made({ "--reflog=" .. words.checked_text(value) }, {  }) end return made({ "--reflog" }, {})
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShowBranch)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.no_color()
 		--: returns(OfGitShowBranch)
@@ -18058,12 +18058,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "show-index" }, list)
+		return words.create_call("git", { "show-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitShowIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18073,12 +18073,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitShowIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.object_format(value)
 		--: is(value, String)
 		--: returns(OfGitShowIndex)
-		return made({ "--object-format=" .. words.text(value) }, {  })
+		return made({ "--object-format=" .. words.checked_text(value) }, {  })
 	end
 	M.show_index = command
 end
@@ -18098,12 +18098,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "show-ref" }, list)
+		return words.create_call("git", { "show-ref" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitShowRef)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18113,7 +18113,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitShowRef)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dereference()
 		--: returns(OfGitShowRef)
@@ -18142,7 +18142,7 @@ do
 	function command.hash(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitShowRef)
-		if value then return made({ "--hash=" .. words.number(value) }, {  }) end return made({ "--hash" }, {})
+		if value then return made({ "--hash=" .. words.text_from_number(value) }, {  }) end return made({ "--hash" }, {})
 	end
 	function command.verify()
 		--: returns(OfGitShowRef)
@@ -18155,7 +18155,7 @@ do
 	function command.abbrev(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitShowRef)
-		if value then return made({ "--abbrev=" .. words.number(value) }, {  }) end return made({ "--abbrev" }, {})
+		if value then return made({ "--abbrev=" .. words.text_from_number(value) }, {  }) end return made({ "--abbrev" }, {})
 	end
 	function command.quiet_()
 		--: returns(OfGitShowRef)
@@ -18164,7 +18164,7 @@ do
 	function command.exclude_existing(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitShowRef)
-		if value then return made({ "--exclude-existing=" .. words.text(value) }, {  }) end return made({ "--exclude-existing" }, {})
+		if value then return made({ "--exclude-existing=" .. words.checked_text(value) }, {  }) end return made({ "--exclude-existing" }, {})
 	end
 	M.show_ref = command
 end
@@ -18184,12 +18184,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout" }, list)
+		return words.create_call("git", { "sparse-checkout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18199,7 +18199,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout = command
 end
@@ -18219,12 +18219,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "add" }, list)
+		return words.create_call("git", { "sparse-checkout", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18234,7 +18234,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_add = command
 end
@@ -18254,12 +18254,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "check-rules" }, list)
+		return words.create_call("git", { "sparse-checkout", "check-rules" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutCheckRules)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18269,7 +18269,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutCheckRules)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_check_rules = command
 end
@@ -18289,12 +18289,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "clean" }, list)
+		return words.create_call("git", { "sparse-checkout", "clean" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutClean)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18304,7 +18304,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutClean)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_clean = command
 end
@@ -18324,12 +18324,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "disable" }, list)
+		return words.create_call("git", { "sparse-checkout", "disable" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutDisable)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18339,7 +18339,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutDisable)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_disable = command
 end
@@ -18359,12 +18359,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "init" }, list)
+		return words.create_call("git", { "sparse-checkout", "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18374,7 +18374,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_init = command
 end
@@ -18394,12 +18394,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "list" }, list)
+		return words.create_call("git", { "sparse-checkout", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18409,7 +18409,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_list = command
 end
@@ -18429,12 +18429,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "reapply" }, list)
+		return words.create_call("git", { "sparse-checkout", "reapply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutReapply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18444,7 +18444,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutReapply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_reapply = command
 end
@@ -18464,12 +18464,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "sparse-checkout", "set" }, list)
+		return words.create_call("git", { "sparse-checkout", "set" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutSet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18479,7 +18479,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSparseCheckoutSet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.sparse_checkout_set = command
 end
@@ -18499,12 +18499,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stage" }, list)
+		return words.create_call("git", { "stage" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStage)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18514,7 +18514,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStage)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.stage = command
 end
@@ -18534,12 +18534,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash" }, list)
+		return words.create_call("git", { "stash" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18549,7 +18549,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.include_untracked()
 		--: returns(OfGitStash)
@@ -18562,12 +18562,12 @@ do
 	function command.label_theirs(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--label-theirs=" .. words.text(value) }, {  })
+		return made({ "--label-theirs=" .. words.checked_text(value) }, {  })
 	end
 	function command.label_base(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--label-base=" .. words.text(value) }, {  })
+		return made({ "--label-base=" .. words.checked_text(value) }, {  })
 	end
 	function command.patch()
 		--: returns(OfGitStash)
@@ -18608,17 +18608,17 @@ do
 	function command.label_ours(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--label-ours=" .. words.text(value) }, {  })
+		return made({ "--label-ours=" .. words.checked_text(value) }, {  })
 	end
 	function command.label_theirs_(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--label-theirs=" .. words.text(value) }, {  })
+		return made({ "--label-theirs=" .. words.checked_text(value) }, {  })
 	end
 	function command.label_base_(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--label-base=" .. words.text(value) }, {  })
+		return made({ "--label-base=" .. words.checked_text(value) }, {  })
 	end
 	function command.keep_index()
 		--: returns(OfGitStash)
@@ -18635,12 +18635,12 @@ do
 	function command.unified(value)
 		--: is(value, Number)
 		--: returns(OfGitStash)
-		return made({ "--unified=" .. words.number(value) }, {  })
+		return made({ "--unified=" .. words.text_from_number(value) }, {  })
 	end
 	function command.inter_hunk_context(value)
 		--: is(value, Number)
 		--: returns(OfGitStash)
-		return made({ "--inter-hunk-context=" .. words.number(value) }, {  })
+		return made({ "--inter-hunk-context=" .. words.text_from_number(value) }, {  })
 	end
 	function command.staged_()
 		--: returns(OfGitStash)
@@ -18666,7 +18666,7 @@ do
 	function command.to_ref(value)
 		--: is(value, String)
 		--: returns(OfGitStash)
-		return made({ "--to-ref", words.text(value) }, {  })
+		return made({ "--to-ref", words.checked_text(value) }, {  })
 	end
 	M.stash = command
 end
@@ -18686,12 +18686,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "apply" }, list)
+		return words.create_call("git", { "stash", "apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18701,7 +18701,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.index()
 		--: returns(OfGitStashApply)
@@ -18733,12 +18733,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "branch" }, list)
+		return words.create_call("git", { "stash", "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18748,7 +18748,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.stash_branch = command
 end
@@ -18768,12 +18768,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "drop" }, list)
+		return words.create_call("git", { "stash", "drop" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashDrop)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18783,7 +18783,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashDrop)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.q()
 		--: returns(OfGitStashDrop)
@@ -18811,12 +18811,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "export" }, list)
+		return words.create_call("git", { "stash", "export" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashExport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18826,7 +18826,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashExport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.print()
 		--: returns(OfGitStashExport)
@@ -18835,7 +18835,7 @@ do
 	function command.to_ref(value)
 		--: is(value, String)
 		--: returns(OfGitStashExport)
-		return made({ "--to-ref", words.text(value) }, {  })
+		return made({ "--to-ref", words.checked_text(value) }, {  })
 	end
 	M.stash_export = command
 end
@@ -18855,12 +18855,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "import" }, list)
+		return words.create_call("git", { "stash", "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18870,7 +18870,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.stash_import = command
 end
@@ -18890,12 +18890,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "list" }, list)
+		return words.create_call("git", { "stash", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18905,7 +18905,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.stash_list = command
 end
@@ -18925,12 +18925,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "pop" }, list)
+		return words.create_call("git", { "stash", "pop" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashPop)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18940,7 +18940,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashPop)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.index()
 		--: returns(OfGitStashPop)
@@ -18972,12 +18972,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "push" }, list)
+		return words.create_call("git", { "stash", "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -18987,7 +18987,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.p()
 		--: returns(OfGitStashPush)
@@ -19068,12 +19068,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "save" }, list)
+		return words.create_call("git", { "stash", "save" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashSave)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19083,7 +19083,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashSave)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.p()
 		--: returns(OfGitStashSave)
@@ -19147,12 +19147,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stash", "show" }, list)
+		return words.create_call("git", { "stash", "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStashShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19162,7 +19162,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStashShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.u()
 		--: returns(OfGitStashShow)
@@ -19194,12 +19194,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "status" }, list)
+		return words.create_call("git", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19209,7 +19209,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.short()
 		--: returns(OfGitStatus)
@@ -19226,7 +19226,7 @@ do
 	function command.porcelain(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitStatus)
-		if value then return made({ "--porcelain=" .. words.text(value) }, {  }) end return made({ "--porcelain" }, {})
+		if value then return made({ "--porcelain=" .. words.checked_text(value) }, {  }) end return made({ "--porcelain" }, {})
 	end
 	function command.long()
 		--: returns(OfGitStatus)
@@ -19239,17 +19239,17 @@ do
 	function command.untracked_files(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitStatus)
-		if value then return made({ "--untracked-files=" .. words.text(value) }, {  }) end return made({ "--untracked-files" }, {})
+		if value then return made({ "--untracked-files=" .. words.checked_text(value) }, {  }) end return made({ "--untracked-files" }, {})
 	end
 	function command.ignore_submodules(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitStatus)
-		if value then return made({ "--ignore-submodules=" .. words.text(value) }, {  }) end return made({ "--ignore-submodules" }, {})
+		if value then return made({ "--ignore-submodules=" .. words.checked_text(value) }, {  }) end return made({ "--ignore-submodules" }, {})
 	end
 	function command.ignored(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitStatus)
-		if value then return made({ "--ignored=" .. words.text(value) }, {  }) end return made({ "--ignored" }, {})
+		if value then return made({ "--ignored=" .. words.checked_text(value) }, {  }) end return made({ "--ignored" }, {})
 	end
 	function command.z()
 		--: returns(OfGitStatus)
@@ -19258,7 +19258,7 @@ do
 	function command.column(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitStatus)
-		if value then return made({ "--column=" .. words.text(value) }, {  }) end return made({ "--column" }, {})
+		if value then return made({ "--column=" .. words.checked_text(value) }, {  }) end return made({ "--column" }, {})
 	end
 	function command.no_column()
 		--: returns(OfGitStatus)
@@ -19283,7 +19283,7 @@ do
 	function command.find_renames(value)
 		--: is(value, Optional(Number))
 		--: returns(OfGitStatus)
-		if value then return made({ "--find-renames=" .. words.number(value) }, {  }) end return made({ "--find-renames" }, {})
+		if value then return made({ "--find-renames=" .. words.text_from_number(value) }, {  }) end return made({ "--find-renames" }, {})
 	end
 	M.status = command
 end
@@ -19303,12 +19303,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "stripspace" }, list)
+		return words.create_call("git", { "stripspace" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitStripspace)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19318,7 +19318,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitStripspace)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.strip_comments()
 		--: returns(OfGitStripspace)
@@ -19354,12 +19354,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule" }, list)
+		return words.create_call("git", { "submodule" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19369,7 +19369,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitSubmodule)
@@ -19394,7 +19394,7 @@ do
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ "--branch=" .. words.text(value) }, {  })
+		return made({ "--branch=" .. words.checked_text(value) }, {  })
 	end
 	function command.force_()
 		--: returns(OfGitSubmodule)
@@ -19411,7 +19411,7 @@ do
 	function command.summary_limit(value)
 		--: is(value, Number)
 		--: returns(OfGitSubmodule)
-		return made({ "--summary-limit=" .. words.number(value) }, {  })
+		return made({ "--summary-limit=" .. words.text_from_number(value) }, {  })
 	end
 	function command.remote()
 		--: returns(OfGitSubmodule)
@@ -19440,12 +19440,12 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ "--name=" .. words.text(value) }, {  })
+		return made({ "--name=" .. words.checked_text(value) }, {  })
 	end
 	function command.reference(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ "--reference=" .. words.text(value) }, {  })
+		return made({ "--reference=" .. words.checked_text(value) }, {  })
 	end
 	function command.dissociate()
 		--: returns(OfGitSubmodule)
@@ -19458,7 +19458,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitSubmodule)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.recommend_shallow()
 		--: returns(OfGitSubmodule)
@@ -19471,7 +19471,7 @@ do
 	function command.jobs(value)
 		--: is(value, Number)
 		--: returns(OfGitSubmodule)
-		return made({ "--jobs=" .. words.number(value) }, {  })
+		return made({ "--jobs=" .. words.text_from_number(value) }, {  })
 	end
 	function command.single_branch()
 		--: returns(OfGitSubmodule)
@@ -19499,12 +19499,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "add" }, list)
+		return words.create_call("git", { "submodule", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19514,12 +19514,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.f()
 		--: returns(OfGitSubmoduleAdd)
@@ -19532,22 +19532,22 @@ do
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.reference(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ "--reference", words.text(value) }, {  })
+		return made({ "--reference", words.checked_text(value) }, {  })
 	end
 	function command.ref_format(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ "--ref-format", words.text(value) }, {  })
+		return made({ "--ref-format", words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleAdd)
-		return made({ "--depth", words.text(value) }, {  })
+		return made({ "--depth", words.checked_text(value) }, {  })
 	end
 	M.submodule_add = command
 end
@@ -19567,12 +19567,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "deinit" }, list)
+		return words.create_call("git", { "submodule", "deinit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleDeinit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19582,7 +19582,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleDeinit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.f()
 		--: returns(OfGitSubmoduleDeinit)
@@ -19614,12 +19614,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "foreach" }, list)
+		return words.create_call("git", { "submodule", "foreach" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleForeach)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19629,7 +19629,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleForeach)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.recursive()
 		--: returns(OfGitSubmoduleForeach)
@@ -19653,12 +19653,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "init" }, list)
+		return words.create_call("git", { "submodule", "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19668,7 +19668,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.submodule_init = command
 end
@@ -19688,12 +19688,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "set-branch" }, list)
+		return words.create_call("git", { "submodule", "set-branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSetBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19703,7 +19703,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSetBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.b()
 		--: returns(OfGitSubmoduleSetBranch)
@@ -19739,12 +19739,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "set-url" }, list)
+		return words.create_call("git", { "submodule", "set-url" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSetUrl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19754,7 +19754,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSetUrl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.submodule_set_url = command
 end
@@ -19774,12 +19774,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "status" }, list)
+		return words.create_call("git", { "submodule", "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19789,7 +19789,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.cached()
 		--: returns(OfGitSubmoduleStatus)
@@ -19817,12 +19817,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "summary" }, list)
+		return words.create_call("git", { "submodule", "summary" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSummary)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19832,7 +19832,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSummary)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.cached()
 		--: returns(OfGitSubmoduleSummary)
@@ -19868,12 +19868,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "sync" }, list)
+		return words.create_call("git", { "submodule", "sync" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSync)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19883,7 +19883,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleSync)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.recursive()
 		--: returns(OfGitSubmoduleSync)
@@ -19907,12 +19907,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "submodule", "update" }, list)
+		return words.create_call("git", { "submodule", "update" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -19922,7 +19922,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.init()
 		--: returns(OfGitSubmoduleUpdate)
@@ -19963,17 +19963,17 @@ do
 	function command.reference(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ "--reference=" .. words.text(value) }, {  })
+		return made({ "--reference=" .. words.checked_text(value) }, {  })
 	end
 	function command.ref_format(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ "--ref-format=" .. words.text(value) }, {  })
+		return made({ "--ref-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfGitSubmoduleUpdate)
@@ -19982,12 +19982,12 @@ do
 	function command.jobs(value)
 		--: is(value, Number)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ "--jobs", words.number(value) }, {  })
+		return made({ "--jobs", words.text_from_number(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfGitSubmoduleUpdate)
-		return made({ "--filter=" .. words.text(value) }, {  })
+		return made({ "--filter=" .. words.checked_text(value) }, {  })
 	end
 	M.submodule_update = command
 end
@@ -20007,12 +20007,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree" }, list)
+		return words.create_call("git", { "subtree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20022,7 +20022,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.quiet()
 		--: returns(OfGitSubtree)
@@ -20035,12 +20035,12 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.gpg_sign(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitSubtree)
-		if value then return made({ "--gpg-sign=" .. words.text(value) }, {  }) end return made({ "--gpg-sign" }, {})
+		if value then return made({ "--gpg-sign=" .. words.checked_text(value) }, {  }) end return made({ "--gpg-sign" }, {})
 	end
 	function command.no_gpg_sign()
 		--: returns(OfGitSubtree)
@@ -20053,17 +20053,17 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.annotate(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ "--annotate=" .. words.text(value) }, {  })
+		return made({ "--annotate=" .. words.checked_text(value) }, {  })
 	end
 	function command.branch(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ "--branch=" .. words.text(value) }, {  })
+		return made({ "--branch=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_joins()
 		--: returns(OfGitSubtree)
@@ -20072,7 +20072,7 @@ do
 	function command.onto(value)
 		--: is(value, String)
 		--: returns(OfGitSubtree)
-		return made({ "--onto=" .. words.text(value) }, {  })
+		return made({ "--onto=" .. words.checked_text(value) }, {  })
 	end
 	function command.rejoin()
 		--: returns(OfGitSubtree)
@@ -20096,12 +20096,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree", "add" }, list)
+		return words.create_call("git", { "subtree", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20111,7 +20111,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree_add = command
 end
@@ -20131,12 +20131,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree", "merge" }, list)
+		return words.create_call("git", { "subtree", "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20146,7 +20146,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree_merge = command
 end
@@ -20166,12 +20166,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree", "pull" }, list)
+		return words.create_call("git", { "subtree", "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreePull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20181,7 +20181,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreePull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree_pull = command
 end
@@ -20201,12 +20201,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree", "push" }, list)
+		return words.create_call("git", { "subtree", "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreePush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20216,7 +20216,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreePush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree_push = command
 end
@@ -20236,12 +20236,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "subtree", "split" }, list)
+		return words.create_call("git", { "subtree", "split" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeSplit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20251,7 +20251,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSubtreeSplit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.subtree_split = command
 end
@@ -20271,12 +20271,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn" }, list)
+		return words.create_call("git", { "svn" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20286,7 +20286,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.shared(value)
 		--: is(value, Optional(OneOf("false", "true", "umask", "group", "all", "world", "everybody")))
@@ -20301,7 +20301,7 @@ do
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ "--revision", words.text(value) }, {  })
+		return made({ "--revision", words.checked_text(value) }, {  })
 	end
 	function command.rmdir()
 		--: returns(OfGitSvn)
@@ -20336,7 +20336,7 @@ do
 	function command.strategy(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ "--strategy=" .. words.text(value) }, {  })
+		return made({ "--strategy=" .. words.checked_text(value) }, {  })
 	end
 	function command.rebase_merges()
 		--: returns(OfGitSvn)
@@ -20357,12 +20357,12 @@ do
 	function command.id(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ "--id", words.text(value) }, {  })
+		return made({ "--id", words.checked_text(value) }, {  })
 	end
 	function command.svn_remote(value)
 		--: is(value, String)
 		--: returns(OfGitSvn)
-		return made({ "--svn-remote", words.text(value) }, {  })
+		return made({ "--svn-remote", words.checked_text(value) }, {  })
 	end
 	function command.follow_parent()
 		--: returns(OfGitSvn)
@@ -20386,12 +20386,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "blame" }, list)
+		return words.create_call("git", { "svn", "blame" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnBlame)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20401,7 +20401,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnBlame)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.git_format()
 		--: returns(OfGitSvnBlame)
@@ -20425,12 +20425,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "branch" }, list)
+		return words.create_call("git", { "svn", "branch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnBranch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20440,7 +20440,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnBranch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.message()
 		--: returns(OfGitSvnBranch)
@@ -20485,12 +20485,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "clone" }, list)
+		return words.create_call("git", { "svn", "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20500,7 +20500,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.preserve_empty_dirs()
 		--: returns(OfGitSvnClone)
@@ -20529,12 +20529,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "commit-diff" }, list)
+		return words.create_call("git", { "svn", "commit-diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnCommitDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20544,12 +20544,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnCommitDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitSvnCommitDiff)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -20574,12 +20574,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "create-ignore" }, list)
+		return words.create_call("git", { "svn", "create-ignore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnCreateIgnore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20589,7 +20589,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnCreateIgnore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_create_ignore = command
 end
@@ -20609,12 +20609,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "dcommit" }, list)
+		return words.create_call("git", { "svn", "dcommit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnDcommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20624,7 +20624,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnDcommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_rebase()
 		--: returns(OfGitSvnDcommit)
@@ -20633,12 +20633,12 @@ do
 	function command.commit_url(value)
 		--: is(value, String)
 		--: returns(OfGitSvnDcommit)
-		return made({ "--commit-url", words.text(value) }, {  })
+		return made({ "--commit-url", words.checked_text(value) }, {  })
 	end
 	function command.mergeinfo(value)
 		--: is(value, String)
 		--: returns(OfGitSvnDcommit)
-		return made({ "--mergeinfo=" .. words.text(value) }, {  })
+		return made({ "--mergeinfo=" .. words.checked_text(value) }, {  })
 	end
 	function command.interactive()
 		--: returns(OfGitSvnDcommit)
@@ -20662,12 +20662,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "fetch" }, list)
+		return words.create_call("git", { "svn", "fetch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFetch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20677,7 +20677,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFetch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.localtime()
 		--: returns(OfGitSvnFetch)
@@ -20690,22 +20690,22 @@ do
 	function command.ignore_refs(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFetch)
-		return made({ "--ignore-refs=" .. words.text(value) }, {  })
+		return made({ "--ignore-refs=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_paths(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFetch)
-		return made({ "--ignore-paths=" .. words.text(value) }, {  })
+		return made({ "--ignore-paths=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_paths(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFetch)
-		return made({ "--include-paths=" .. words.text(value) }, {  })
+		return made({ "--include-paths=" .. words.checked_text(value) }, {  })
 	end
 	function command.log_window_size(value)
 		--: is(value, Number)
 		--: returns(OfGitSvnFetch)
-		return made({ "--log-window-size=" .. words.number(value) }, {  })
+		return made({ "--log-window-size=" .. words.text_from_number(value) }, {  })
 	end
 	M.svn_fetch = command
 end
@@ -20725,12 +20725,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "find-rev" }, list)
+		return words.create_call("git", { "svn", "find-rev" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFindRev)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20740,7 +20740,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnFindRev)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.before()
 		--: returns(OfGitSvnFindRev)
@@ -20768,12 +20768,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "gc" }, list)
+		return words.create_call("git", { "svn", "gc" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnGc)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20783,7 +20783,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnGc)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_gc = command
 end
@@ -20803,12 +20803,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "info" }, list)
+		return words.create_call("git", { "svn", "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20818,7 +20818,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_info = command
 end
@@ -20838,12 +20838,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "init" }, list)
+		return words.create_call("git", { "svn", "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20853,22 +20853,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.trunk(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--trunk=" .. words.text(value) }, {  })
+		return made({ "--trunk=" .. words.checked_text(value) }, {  })
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--tags=" .. words.text(value) }, {  })
+		return made({ "--tags=" .. words.checked_text(value) }, {  })
 	end
 	function command.branches(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--branches=" .. words.text(value) }, {  })
+		return made({ "--branches=" .. words.checked_text(value) }, {  })
 	end
 	function command.stdlayout()
 		--: returns(OfGitSvnInit)
@@ -20889,37 +20889,37 @@ do
 	function command.rewrite_root(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--rewrite-root=" .. words.text(value) }, {  })
+		return made({ "--rewrite-root=" .. words.checked_text(value) }, {  })
 	end
 	function command.rewrite_uuid(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--rewrite-uuid=" .. words.text(value) }, {  })
+		return made({ "--rewrite-uuid=" .. words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--username=" .. words.text(value) }, {  })
+		return made({ "--username=" .. words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_refs(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--ignore-refs=" .. words.text(value) }, {  })
+		return made({ "--ignore-refs=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_paths(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--ignore-paths=" .. words.text(value) }, {  })
+		return made({ "--ignore-paths=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_paths(value)
 		--: is(value, String)
 		--: returns(OfGitSvnInit)
-		return made({ "--include-paths=" .. words.text(value) }, {  })
+		return made({ "--include-paths=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_minimize_url()
 		--: returns(OfGitSvnInit)
@@ -20943,12 +20943,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "log" }, list)
+		return words.create_call("git", { "svn", "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -20958,12 +20958,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, String)
 		--: returns(OfGitSvnLog)
-		return made({ "--revision=" .. words.text(value) }, {  })
+		return made({ "--revision=" .. words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfGitSvnLog)
@@ -20972,7 +20972,7 @@ do
 	function command.limit(value)
 		--: is(value, Number)
 		--: returns(OfGitSvnLog)
-		return made({ "--limit=" .. words.number(value) }, {  })
+		return made({ "--limit=" .. words.text_from_number(value) }, {  })
 	end
 	function command.incremental()
 		--: returns(OfGitSvnLog)
@@ -21004,12 +21004,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "mkdirs" }, list)
+		return words.create_call("git", { "svn", "mkdirs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnMkdirs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21019,7 +21019,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnMkdirs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_mkdirs = command
 end
@@ -21039,12 +21039,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "propget" }, list)
+		return words.create_call("git", { "svn", "propget" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnPropget)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21054,7 +21054,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnPropget)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_propget = command
 end
@@ -21074,12 +21074,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "proplist" }, list)
+		return words.create_call("git", { "svn", "proplist" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnProplist)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21089,7 +21089,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnProplist)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_proplist = command
 end
@@ -21109,12 +21109,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "propset" }, list)
+		return words.create_call("git", { "svn", "propset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnPropset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21124,7 +21124,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnPropset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_propset = command
 end
@@ -21144,12 +21144,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "rebase" }, list)
+		return words.create_call("git", { "svn", "rebase" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnRebase)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21159,7 +21159,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnRebase)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.local_()
 		--: returns(OfGitSvnRebase)
@@ -21183,12 +21183,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "reset" }, list)
+		return words.create_call("git", { "svn", "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21198,12 +21198,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.revision(value)
 		--: is(value, Number)
 		--: returns(OfGitSvnReset)
-		return made({ "--revision=" .. words.number(value) }, {  })
+		return made({ "--revision=" .. words.text_from_number(value) }, {  })
 	end
 	function command.parent()
 		--: returns(OfGitSvnReset)
@@ -21227,12 +21227,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "set-tree" }, list)
+		return words.create_call("git", { "svn", "set-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnSetTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21242,7 +21242,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnSetTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_set_tree = command
 end
@@ -21262,12 +21262,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "show-externals" }, list)
+		return words.create_call("git", { "svn", "show-externals" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnShowExternals)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21277,7 +21277,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnShowExternals)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_show_externals = command
 end
@@ -21297,12 +21297,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "show-ignore" }, list)
+		return words.create_call("git", { "svn", "show-ignore" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnShowIgnore)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21312,7 +21312,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnShowIgnore)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_show_ignore = command
 end
@@ -21332,12 +21332,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "svn" }, list)
+		return words.create_call("git", { "svn", "svn" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnSvn)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21347,7 +21347,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnSvn)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_svn = command
 end
@@ -21367,12 +21367,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "svn", "tag" }, list)
+		return words.create_call("git", { "svn", "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSvnTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21382,7 +21382,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSvnTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.svn_tag = command
 end
@@ -21402,12 +21402,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "switch" }, list)
+		return words.create_call("git", { "switch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21417,7 +21417,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_guess()
 		--: returns(OfGitSwitch)
@@ -21430,12 +21430,12 @@ do
 	function command.create(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ "--create", words.text(value) }, {  })
+		return made({ "--create", words.checked_text(value) }, {  })
 	end
 	function command.force_create(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ "--force-create", words.text(value) }, {  })
+		return made({ "--force-create", words.checked_text(value) }, {  })
 	end
 	function command.detach_()
 		--: returns(OfGitSwitch)
@@ -21464,7 +21464,7 @@ do
 	function command.conflict(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ "--conflict=" .. words.text(value) }, {  })
+		return made({ "--conflict=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfGitSwitch)
@@ -21490,7 +21490,7 @@ do
 	function command.orphan(value)
 		--: is(value, String)
 		--: returns(OfGitSwitch)
-		return made({ "--orphan", words.text(value) }, {  })
+		return made({ "--orphan", words.checked_text(value) }, {  })
 	end
 	function command.ignore_other_worktrees()
 		--: returns(OfGitSwitch)
@@ -21522,12 +21522,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "symbolic-ref" }, list)
+		return words.create_call("git", { "symbolic-ref" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitSymbolicRef)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21537,7 +21537,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitSymbolicRef)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_recurse()
 		--: returns(OfGitSymbolicRef)
@@ -21570,7 +21570,7 @@ do
 	function command.m(value)
 		--: is(value, String)
 		--: returns(OfGitSymbolicRef)
-		return made({ "-m", words.text(value) }, {  })
+		return made({ "-m", words.checked_text(value) }, {  })
 	end
 	M.symbolic_ref = command
 end
@@ -21590,12 +21590,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "tag" }, list)
+		return words.create_call("git", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21605,7 +21605,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.annotate()
 		--: returns(OfGitTag)
@@ -21622,7 +21622,7 @@ do
 	function command.local_user(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--local-user=" .. words.text(value) }, {  })
+		return made({ "--local-user=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfGitTag)
@@ -21639,7 +21639,7 @@ do
 	function command.n(value)
 		--: is(value, Number)
 		--: returns(OfGitTag)
-		return made({ "-n" .. words.number(value) }, {  })
+		return made({ "-n" .. words.text_from_number(value) }, {  })
 	end
 	function command.list()
 		--: returns(OfGitTag)
@@ -21648,12 +21648,12 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--sort=" .. words.text(value) }, {  })
+		return made({ "--sort=" .. words.checked_text(value) }, {  })
 	end
 	function command.color(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--color=" .. words.text(value) }, {  }) end return made({ "--color" }, {})
+		if value then return made({ "--color=" .. words.checked_text(value) }, {  }) end return made({ "--color" }, {})
 	end
 	function command.ignore_case()
 		--: returns(OfGitTag)
@@ -21666,7 +21666,7 @@ do
 	function command.column(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--column=" .. words.text(value) }, {  }) end return made({ "--column" }, {})
+		if value then return made({ "--column=" .. words.checked_text(value) }, {  }) end return made({ "--column" }, {})
 	end
 	function command.no_column()
 		--: returns(OfGitTag)
@@ -21675,32 +21675,32 @@ do
 	function command.contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--contains", words.text(value) }, {  }) end return made({ "--contains" }, {})
+		if value then return made({ "--contains", words.checked_text(value) }, {  }) end return made({ "--contains" }, {})
 	end
 	function command.no_contains(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--no-contains", words.text(value) }, {  }) end return made({ "--no-contains" }, {})
+		if value then return made({ "--no-contains", words.checked_text(value) }, {  }) end return made({ "--no-contains" }, {})
 	end
 	function command.merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--merged", words.text(value) }, {  }) end return made({ "--merged" }, {})
+		if value then return made({ "--merged", words.checked_text(value) }, {  }) end return made({ "--merged" }, {})
 	end
 	function command.no_merged(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--no-merged", words.text(value) }, {  }) end return made({ "--no-merged" }, {})
+		if value then return made({ "--no-merged", words.checked_text(value) }, {  }) end return made({ "--no-merged" }, {})
 	end
 	function command.points_at(value)
 		--: is(value, Optional(String))
 		--: returns(OfGitTag)
-		if value then return made({ "--points-at", words.text(value) }, {  }) end return made({ "--points-at" }, {})
+		if value then return made({ "--points-at", words.checked_text(value) }, {  }) end return made({ "--points-at" }, {})
 	end
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--message=" .. words.text(value) }, {  })
+		return made({ "--message=" .. words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, Place)
@@ -21710,7 +21710,7 @@ do
 	function command.trailer(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--trailer", words.text(value) }, {  })
+		return made({ "--trailer", words.checked_text(value) }, {  })
 	end
 	function command.edit()
 		--: returns(OfGitTag)
@@ -21719,7 +21719,7 @@ do
 	function command.cleanup(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--cleanup=" .. words.text(value) }, {  })
+		return made({ "--cleanup=" .. words.checked_text(value) }, {  })
 	end
 	function command.create_reflog()
 		--: returns(OfGitTag)
@@ -21728,7 +21728,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitTag)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	M.tag = command
 end
@@ -21748,12 +21748,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "unpack-file" }, list)
+		return words.create_call("git", { "unpack-file" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUnpackFile)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21763,7 +21763,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUnpackFile)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.unpack_file = command
 end
@@ -21783,12 +21783,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "unpack-objects" }, list)
+		return words.create_call("git", { "unpack-objects" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUnpackObjects)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21798,7 +21798,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUnpackObjects)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.n()
 		--: returns(OfGitUnpackObjects)
@@ -21819,7 +21819,7 @@ do
 	function command.max_input_size(value)
 		--: is(value, String)
 		--: returns(OfGitUnpackObjects)
-		return made({ "--max-input-size=" .. words.text(value) }, {  })
+		return made({ "--max-input-size=" .. words.checked_text(value) }, {  })
 	end
 	M.unpack_objects = command
 end
@@ -21839,12 +21839,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "update-index" }, list)
+		return words.create_call("git", { "update-index" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateIndex)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -21854,7 +21854,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateIndex)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.add()
 		--: returns(OfGitUpdateIndex)
@@ -21887,12 +21887,12 @@ do
 	function command.cacheinfo(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateIndex)
-		return made({ "--cacheinfo", words.text(value) }, {  })
+		return made({ "--cacheinfo", words.checked_text(value) }, {  })
 	end
 	function command.cacheinfo_(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, Place)
 		--: returns(OfGitUpdateIndex)
-		return made({ "--cacheinfo", words.text(value), words.text(value_2), value_3.path }, { value_3 })
+		return made({ "--cacheinfo", words.checked_text(value), words.checked_text(value_2), value_3.path }, { value_3 })
 	end
 	function command.index_info()
 		--: returns(OfGitUpdateIndex)
@@ -21901,7 +21901,7 @@ do
 	function command.chmod(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateIndex)
-		return made({ "--chmod=" .. words.text(value) }, {  })
+		return made({ "--chmod=" .. words.checked_text(value) }, {  })
 	end
 	function command.assume_unchanged()
 		--: returns(OfGitUpdateIndex)
@@ -21970,7 +21970,7 @@ do
 	function command.index_version(value)
 		--: is(value, Number)
 		--: returns(OfGitUpdateIndex)
-		return made({ "--index-version", words.number(value) }, {  })
+		return made({ "--index-version", words.text_from_number(value) }, {  })
 	end
 	function command.show_index_version()
 		--: returns(OfGitUpdateIndex)
@@ -22030,12 +22030,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "update-ref" }, list)
+		return words.create_call("git", { "update-ref" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateRef)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22045,12 +22045,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateRef)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.m(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateRef)
-		return made({ "-m", words.text(value) }, {  })
+		return made({ "-m", words.checked_text(value) }, {  })
 	end
 	function command.no_deref()
 		--: returns(OfGitUpdateRef)
@@ -22059,7 +22059,7 @@ do
 	function command.d(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateRef)
-		return made({ "-d", words.text(value) }, {  })
+		return made({ "-d", words.checked_text(value) }, {  })
 	end
 	function command.create_reflog()
 		--: returns(OfGitUpdateRef)
@@ -22095,12 +22095,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "update-server-info" }, list)
+		return words.create_call("git", { "update-server-info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateServerInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22110,7 +22110,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUpdateServerInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfGitUpdateServerInfo)
@@ -22138,12 +22138,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "upload-archive" }, list)
+		return words.create_call("git", { "upload-archive" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUploadArchive)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22153,7 +22153,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUploadArchive)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.upload_archive = command
 end
@@ -22173,12 +22173,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "url-parse" }, list)
+		return words.create_call("git", { "url-parse" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitUrlParse)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22188,12 +22188,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitUrlParse)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.component(value)
 		--: is(value, String)
 		--: returns(OfGitUrlParse)
-		return made({ "--component", words.text(value) }, {  })
+		return made({ "--component", words.checked_text(value) }, {  })
 	end
 	M.url_parse = command
 end
@@ -22213,12 +22213,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "var" }, list)
+		return words.create_call("git", { "var" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitVar)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22228,7 +22228,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitVar)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.l()
 		--: returns(OfGitVar)
@@ -22252,12 +22252,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "verify-commit" }, list)
+		return words.create_call("git", { "verify-commit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyCommit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22267,7 +22267,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyCommit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitVerifyCommit)
@@ -22299,12 +22299,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "verify-pack" }, list)
+		return words.create_call("git", { "verify-pack" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyPack)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22314,7 +22314,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyPack)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitVerifyPack)
@@ -22350,12 +22350,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "verify-tag" }, list)
+		return words.create_call("git", { "verify-tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22365,7 +22365,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.verbose()
 		--: returns(OfGitVerifyTag)
@@ -22374,7 +22374,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfGitVerifyTag)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.raw_()
 		--: returns(OfGitVerifyTag)
@@ -22402,12 +22402,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "version" }, list)
+		return words.create_call("git", { "version" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitVersion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22417,7 +22417,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitVersion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.build_options()
 		--: returns(OfGitVersion)
@@ -22441,12 +22441,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "whatchanged" }, list)
+		return words.create_call("git", { "whatchanged" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitWhatchanged)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22456,7 +22456,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitWhatchanged)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.whatchanged = command
 end
@@ -22476,12 +22476,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "worktree" }, list)
+		return words.create_call("git", { "worktree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22491,7 +22491,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.detach()
 		--: returns(OfGitWorktree)
@@ -22504,12 +22504,12 @@ do
 	function command.b(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ "-b", words.text(value) }, {  })
+		return made({ "-b", words.checked_text(value) }, {  })
 	end
 	function command.B(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ "-B", words.text(value) }, {  })
+		return made({ "-B", words.checked_text(value) }, {  })
 	end
 	function command.detach_()
 		--: returns(OfGitWorktree)
@@ -22578,12 +22578,12 @@ do
 	function command.expire(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ "--expire", words.text(value) }, {  })
+		return made({ "--expire", words.checked_text(value) }, {  })
 	end
 	function command.reason(value)
 		--: is(value, String)
 		--: returns(OfGitWorktree)
-		return made({ "--reason", words.text(value) }, {  })
+		return made({ "--reason", words.checked_text(value) }, {  })
 	end
 	M.worktree = command
 end
@@ -22603,12 +22603,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "worktree", "add" }, list)
+		return words.create_call("git", { "worktree", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitWorktreeAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22618,7 +22618,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitWorktreeAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.worktree_add = command
 end
@@ -22638,12 +22638,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "worktree", "repair" }, list)
+		return words.create_call("git", { "worktree", "repair" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitWorktreeRepair)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22653,7 +22653,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitWorktreeRepair)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.worktree_repair = command
 end
@@ -22673,12 +22673,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("git", { "write-tree" }, list)
+		return words.create_call("git", { "write-tree" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfGitWriteTree)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -22688,7 +22688,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfGitWriteTree)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.missing_ok()
 		--: returns(OfGitWriteTree)
@@ -22697,7 +22697,7 @@ do
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfGitWriteTree)
-		return made({ "--prefix=" .. words.text(value) }, {  })
+		return made({ "--prefix=" .. words.checked_text(value) }, {  })
 	end
 	M.write_tree = command
 end

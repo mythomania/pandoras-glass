@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", {  }, list)
+		return words.create_call("claude", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,17 +36,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.permission_prompt_tool(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--permission-prompt-tool", words.text(value) }, {  })
+		return made({ "--permission-prompt-tool", words.checked_text(value) }, {  })
 	end
 	function command.resume_session_at(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--resume-session-at", words.text(value) }, {  })
+		return made({ "--resume-session-at", words.checked_text(value) }, {  })
 	end
 	function command.add_dir(value)
 		--: is(value, Place)
@@ -56,7 +56,7 @@ do
 	function command.agent(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--agent", words.text(value) }, {  })
+		return made({ "--agent", words.checked_text(value) }, {  })
 	end
 	function command.agents(value)
 		--: is(value, Place)
@@ -66,7 +66,7 @@ do
 	function command.settings(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--settings", words.text(value) }, {  })
+		return made({ "--settings", words.checked_text(value) }, {  })
 	end
 	function command.plugin_dir(value)
 		--: is(value, Place)
@@ -88,7 +88,7 @@ do
 	function command.allowed_tools(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--allowed-tools", words.text(value) }, {  })
+		return made({ "--allowed-tools", words.checked_text(value) }, {  })
 	end
 	function command.append_system_prompt(value)
 		--: is(value, Place)
@@ -98,7 +98,7 @@ do
 	function command.autocompact(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--autocompact", words.text(value) }, {  })
+		return made({ "--autocompact", words.checked_text(value) }, {  })
 	end
 	function command.ax_screen_reader()
 		--: returns(OfClaude)
@@ -115,7 +115,7 @@ do
 	function command.resume(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--resume", words.text(value) }, {  })
+		return made({ "--resume", words.checked_text(value) }, {  })
 	end
 	function command.bare()
 		--: returns(OfClaude)
@@ -129,7 +129,7 @@ do
 	function command.betas(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--betas", words.text(value) }, {  })
+		return made({ "--betas", words.checked_text(value) }, {  })
 	end
 	function command.brief()
 		--: returns(OfClaude)
@@ -155,7 +155,7 @@ do
 	function command.debug(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--debug", words.text(value) }, {  }) end return made({ "--debug" }, {})
+		if value then return made({ "--debug", words.checked_text(value) }, {  }) end return made({ "--debug" }, {})
 	end
 	function command.debug_file(value)
 		--: is(value, Place)
@@ -177,17 +177,17 @@ do
 	function command.disallowed_tools(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--disallowed-tools", words.text(value) }, {  })
+		return made({ "--disallowed-tools", words.checked_text(value) }, {  })
 	end
 	function command.effort(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--effort", words.text(value) }, {  })
+		return made({ "--effort", words.checked_text(value) }, {  })
 	end
 	function command.environment(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--environment", words.text(value) }, {  })
+		return made({ "--environment", words.checked_text(value) }, {  })
 	end
 	function command.exclude_dynamic_system_prompt_sections()
 		--: returns(OfClaude)
@@ -196,12 +196,12 @@ do
 	function command.fallback_model(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--fallback-model", words.text(value) }, {  })
+		return made({ "--fallback-model", words.checked_text(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--file", words.text(value) }, {  })
+		return made({ "--file", words.checked_text(value) }, {  })
 	end
 	function command.fork_session()
 		--: returns(OfClaude)
@@ -214,7 +214,7 @@ do
 	function command.from_pr(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--from-pr", words.text(value) }, {  }) end return made({ "--from-pr" }, {})
+		if value then return made({ "--from-pr", words.checked_text(value) }, {  }) end return made({ "--from-pr" }, {})
 	end
 	function command.help()
 		--: returns(OfClaude)
@@ -231,7 +231,7 @@ do
 	function command.output_format(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--output-format=" .. words.text(value) }, {  })
+		return made({ "--output-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.include_partial_messages()
 		--: returns(OfClaude)
@@ -240,32 +240,32 @@ do
 	function command.input_format(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--input-format", words.text(value) }, {  })
+		return made({ "--input-format", words.checked_text(value) }, {  })
 	end
 	function command.json_schema(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--json-schema", words.text(value) }, {  })
+		return made({ "--json-schema", words.checked_text(value) }, {  })
 	end
 	function command.max_budget_usd(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--max-budget-usd", words.text(value) }, {  })
+		return made({ "--max-budget-usd", words.checked_text(value) }, {  })
 	end
 	function command.mcp_config(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--mcp-config", words.text(value) }, {  })
+		return made({ "--mcp-config", words.checked_text(value) }, {  })
 	end
 	function command.model(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--model", words.text(value) }, {  })
+		return made({ "--model", words.checked_text(value) }, {  })
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.no_chrome()
 		--: returns(OfClaude)
@@ -278,12 +278,12 @@ do
 	function command.permission_mode(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--permission-mode", words.text(value) }, {  })
+		return made({ "--permission-mode", words.checked_text(value) }, {  })
 	end
 	function command.permission_prompts(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--permission-prompts", words.text(value) }, {  })
+		return made({ "--permission-prompts", words.checked_text(value) }, {  })
 	end
 	function command.print()
 		--: returns(OfClaude)
@@ -292,22 +292,22 @@ do
 	function command.plugin_url(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--plugin-url", words.text(value) }, {  })
+		return made({ "--plugin-url", words.checked_text(value) }, {  })
 	end
 	function command.prompt_suggestions(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--prompt-suggestions", words.text(value) }, {  }) end return made({ "--prompt-suggestions" }, {})
+		if value then return made({ "--prompt-suggestions", words.checked_text(value) }, {  }) end return made({ "--prompt-suggestions" }, {})
 	end
 	function command.remote_control(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--remote-control", words.text(value) }, {  }) end return made({ "--remote-control" }, {})
+		if value then return made({ "--remote-control", words.checked_text(value) }, {  }) end return made({ "--remote-control" }, {})
 	end
 	function command.remote_control_session_name_prefix(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--remote-control-session-name-prefix", words.text(value) }, {  })
+		return made({ "--remote-control-session-name-prefix", words.checked_text(value) }, {  })
 	end
 	function command.replay_user_messages()
 		--: returns(OfClaude)
@@ -324,12 +324,12 @@ do
 	function command.session_id(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--session-id", words.text(value) }, {  })
+		return made({ "--session-id", words.checked_text(value) }, {  })
 	end
 	function command.setting_sources(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--setting-sources", words.text(value) }, {  })
+		return made({ "--setting-sources", words.checked_text(value) }, {  })
 	end
 	function command.strict_mcp_config()
 		--: returns(OfClaude)
@@ -338,12 +338,12 @@ do
 	function command.system_prompt_snapshot(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--system-prompt-snapshot", words.text(value) }, {  })
+		return made({ "--system-prompt-snapshot", words.checked_text(value) }, {  })
 	end
 	function command.teleport(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--teleport", words.text(value) }, {  }) end return made({ "--teleport" }, {})
+		if value then return made({ "--teleport", words.checked_text(value) }, {  }) end return made({ "--teleport" }, {})
 	end
 	function command.tmux()
 		--: returns(OfClaude)
@@ -352,7 +352,7 @@ do
 	function command.tools(value)
 		--: is(value, String)
 		--: returns(OfClaude)
-		return made({ "--tools", words.text(value) }, {  })
+		return made({ "--tools", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfClaude)
@@ -365,7 +365,7 @@ do
 	function command.worktree(value)
 		--: is(value, Optional(String))
 		--: returns(OfClaude)
-		if value then return made({ "--worktree", words.text(value) }, {  }) end return made({ "--worktree" }, {})
+		if value then return made({ "--worktree", words.checked_text(value) }, {  }) end return made({ "--worktree" }, {})
 	end
 	M.itself = command
 end
@@ -385,12 +385,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "accept-program" }, list)
+		return words.create_call("claude", { "accept-program" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAcceptProgram)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -400,7 +400,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAcceptProgram)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAcceptProgram)
@@ -424,12 +424,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "agents" }, list)
+		return words.create_call("claude", { "agents" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -439,7 +439,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.add_dir(value)
 		--: is(value, Place)
@@ -449,7 +449,7 @@ do
 	function command.agent(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--agent", words.text(value) }, {  })
+		return made({ "--agent", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfClaudeAgents)
@@ -471,7 +471,7 @@ do
 	function command.effort(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--effort", words.text(value) }, {  })
+		return made({ "--effort", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfClaudeAgents)
@@ -484,17 +484,17 @@ do
 	function command.mcp_config(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--mcp-config", words.text(value) }, {  })
+		return made({ "--mcp-config", words.checked_text(value) }, {  })
 	end
 	function command.model(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--model", words.text(value) }, {  })
+		return made({ "--model", words.checked_text(value) }, {  })
 	end
 	function command.permission_mode(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--permission-mode", words.text(value) }, {  })
+		return made({ "--permission-mode", words.checked_text(value) }, {  })
 	end
 	function command.plugin_dir(value)
 		--: is(value, Place)
@@ -508,12 +508,12 @@ do
 	function command.setting_sources(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--setting-sources", words.text(value) }, {  })
+		return made({ "--setting-sources", words.checked_text(value) }, {  })
 	end
 	function command.settings(value)
 		--: is(value, String)
 		--: returns(OfClaudeAgents)
-		return made({ "--settings", words.text(value) }, {  })
+		return made({ "--settings", words.checked_text(value) }, {  })
 	end
 	function command.strict_mcp_config()
 		--: returns(OfClaudeAgents)
@@ -537,12 +537,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "attach" }, list)
+		return words.create_call("claude", { "attach" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAttach)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -552,7 +552,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAttach)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.attach = command
 end
@@ -572,12 +572,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auth" }, list)
+		return words.create_call("claude", { "auth" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuth)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -587,7 +587,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuth)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAuth)
@@ -611,12 +611,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auth", "help" }, list)
+		return words.create_call("claude", { "auth", "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -626,7 +626,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.auth_help = command
 end
@@ -646,12 +646,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auth", "login" }, list)
+		return words.create_call("claude", { "auth", "login" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthLogin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -661,7 +661,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthLogin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.claudeai()
 		--: returns(OfClaudeAuthLogin)
@@ -674,7 +674,7 @@ do
 	function command.email(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthLogin)
-		return made({ "--email", words.text(value) }, {  })
+		return made({ "--email", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfClaudeAuthLogin)
@@ -702,12 +702,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auth", "logout" }, list)
+		return words.create_call("claude", { "auth", "logout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthLogout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -717,7 +717,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthLogout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAuthLogout)
@@ -741,12 +741,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auth", "status" }, list)
+		return words.create_call("claude", { "auth", "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -756,7 +756,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAuthStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAuthStatus)
@@ -788,12 +788,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode" }, list)
+		return words.create_call("claude", { "auto-mode" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoMode)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -803,7 +803,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoMode)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAutoMode)
@@ -827,12 +827,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode", "config" }, list)
+		return words.create_call("claude", { "auto-mode", "config" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeConfig)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -842,7 +842,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeConfig)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAutoModeConfig)
@@ -866,12 +866,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode", "critique" }, list)
+		return words.create_call("claude", { "auto-mode", "critique" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeCritique)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -881,7 +881,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeCritique)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAutoModeCritique)
@@ -890,7 +890,7 @@ do
 	function command.model(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeCritique)
-		return made({ "--model", words.text(value) }, {  })
+		return made({ "--model", words.checked_text(value) }, {  })
 	end
 	M.auto_mode_critique = command
 end
@@ -910,12 +910,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode", "defaults" }, list)
+		return words.create_call("claude", { "auto-mode", "defaults" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeDefaults)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -925,7 +925,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeDefaults)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAutoModeDefaults)
@@ -934,7 +934,7 @@ do
 	function command.label(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeDefaults)
-		return made({ "--label", words.text(value) }, {  })
+		return made({ "--label", words.checked_text(value) }, {  })
 	end
 	M.auto_mode_defaults = command
 end
@@ -954,12 +954,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode", "help" }, list)
+		return words.create_call("claude", { "auto-mode", "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -969,7 +969,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.auto_mode_help = command
 end
@@ -989,12 +989,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "auto-mode", "reset" }, list)
+		return words.create_call("claude", { "auto-mode", "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1004,7 +1004,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeAutoModeReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeAutoModeReset)
@@ -1032,12 +1032,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "doctor" }, list)
+		return words.create_call("claude", { "doctor" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeDoctor)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1047,7 +1047,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeDoctor)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeDoctor)
@@ -1071,12 +1071,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "gateway" }, list)
+		return words.create_call("claude", { "gateway" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeGateway)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1086,12 +1086,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeGateway)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.check(value)
 		--: is(value, String)
 		--: returns(OfClaudeGateway)
-		return made({ "--check", words.text(value) }, {  })
+		return made({ "--check", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, Place)
@@ -1120,12 +1120,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "import" }, list)
+		return words.create_call("claude", { "import" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeImport)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1135,7 +1135,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeImport)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.dry_run()
 		--: returns(OfClaudeImport)
@@ -1167,12 +1167,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "install" }, list)
+		return words.create_call("claude", { "install" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeInstall)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1182,7 +1182,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeInstall)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.force()
 		--: returns(OfClaudeInstall)
@@ -1210,12 +1210,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "logs" }, list)
+		return words.create_call("claude", { "logs" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeLogs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1225,7 +1225,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeLogs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.logs = command
 end
@@ -1245,12 +1245,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp" }, list)
+		return words.create_call("claude", { "mcp" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1260,7 +1260,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcp)
@@ -1284,12 +1284,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "add" }, list)
+		return words.create_call("claude", { "mcp", "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1299,17 +1299,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.callback_port(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--callback-port", words.text(value) }, {  })
+		return made({ "--callback-port", words.checked_text(value) }, {  })
 	end
 	function command.client_id(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--client-id", words.text(value) }, {  })
+		return made({ "--client-id", words.checked_text(value) }, {  })
 	end
 	function command.client_secret()
 		--: returns(OfClaudeMcpAdd)
@@ -1318,12 +1318,12 @@ do
 	function command.env(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--env", words.text(value) }, {  })
+		return made({ "--env", words.checked_text(value) }, {  })
 	end
 	function command.header(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--header", words.text(value) }, {  })
+		return made({ "--header", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfClaudeMcpAdd)
@@ -1332,12 +1332,12 @@ do
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--scope", words.text(value) }, {  })
+		return made({ "--scope", words.checked_text(value) }, {  })
 	end
 	function command.transport(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAdd)
-		return made({ "--transport", words.text(value) }, {  })
+		return made({ "--transport", words.checked_text(value) }, {  })
 	end
 	function command.web()
 		--: returns(OfClaudeMcpAdd)
@@ -1361,12 +1361,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "add-from-claude-desktop" }, list)
+		return words.create_call("claude", { "mcp", "add-from-claude-desktop" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddFromClaudeDesktop)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1376,7 +1376,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddFromClaudeDesktop)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpAddFromClaudeDesktop)
@@ -1385,7 +1385,7 @@ do
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddFromClaudeDesktop)
-		return made({ "--scope", words.text(value) }, {  })
+		return made({ "--scope", words.checked_text(value) }, {  })
 	end
 	M.mcp_add_from_claude_desktop = command
 end
@@ -1405,12 +1405,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "add-json" }, list)
+		return words.create_call("claude", { "mcp", "add-json" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddJson)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1420,7 +1420,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddJson)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.client_secret()
 		--: returns(OfClaudeMcpAddJson)
@@ -1433,7 +1433,7 @@ do
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpAddJson)
-		return made({ "--scope", words.text(value) }, {  })
+		return made({ "--scope", words.checked_text(value) }, {  })
 	end
 	M.mcp_add_json = command
 end
@@ -1453,12 +1453,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "get" }, list)
+		return words.create_call("claude", { "mcp", "get" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpGet)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1468,7 +1468,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpGet)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpGet)
@@ -1492,12 +1492,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "help" }, list)
+		return words.create_call("claude", { "mcp", "help" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpHelp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1507,7 +1507,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpHelp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.mcp_help = command
 end
@@ -1527,12 +1527,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "list" }, list)
+		return words.create_call("claude", { "mcp", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1542,7 +1542,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpList)
@@ -1566,12 +1566,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "login" }, list)
+		return words.create_call("claude", { "mcp", "login" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpLogin)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1581,7 +1581,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpLogin)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpLogin)
@@ -1609,12 +1609,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "logout" }, list)
+		return words.create_call("claude", { "mcp", "logout" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpLogout)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1624,7 +1624,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpLogout)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpLogout)
@@ -1648,12 +1648,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "remove" }, list)
+		return words.create_call("claude", { "mcp", "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1663,7 +1663,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpRemove)
@@ -1672,7 +1672,7 @@ do
 	function command.scope(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpRemove)
-		return made({ "--scope", words.text(value) }, {  })
+		return made({ "--scope", words.checked_text(value) }, {  })
 	end
 	M.mcp_remove = command
 end
@@ -1692,12 +1692,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "reset-project-choices" }, list)
+		return words.create_call("claude", { "mcp", "reset-project-choices" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpResetProjectChoices)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1707,7 +1707,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpResetProjectChoices)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeMcpResetProjectChoices)
@@ -1731,12 +1731,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "mcp", "serve" }, list)
+		return words.create_call("claude", { "mcp", "serve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpServe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1746,7 +1746,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeMcpServe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.debug()
 		--: returns(OfClaudeMcpServe)
@@ -1778,12 +1778,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "purge" }, list)
+		return words.create_call("claude", { "purge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudePurge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1793,7 +1793,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudePurge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfClaudePurge)
@@ -1833,12 +1833,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "respawn" }, list)
+		return words.create_call("claude", { "respawn" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeRespawn)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1848,7 +1848,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeRespawn)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfClaudeRespawn)
@@ -1872,12 +1872,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "rm" }, list)
+		return words.create_call("claude", { "rm" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeRm)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1887,17 +1887,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeRm)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.discard_unpushed(value)
 		--: is(value, String)
 		--: returns(OfClaudeRm)
-		return made({ "--discard-unpushed", words.text(value) }, {  })
+		return made({ "--discard-unpushed", words.checked_text(value) }, {  })
 	end
 	function command.force_remove_worktree(value)
 		--: is(value, String)
 		--: returns(OfClaudeRm)
-		return made({ "--force-remove-worktree", words.text(value) }, {  })
+		return made({ "--force-remove-worktree", words.checked_text(value) }, {  })
 	end
 	M.rm = command
 end
@@ -1917,12 +1917,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "setup-token" }, list)
+		return words.create_call("claude", { "setup-token" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeSetupToken)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1932,7 +1932,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeSetupToken)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeSetupToken)
@@ -1956,12 +1956,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("claude", { "ultrareview" }, list)
+		return words.create_call("claude", { "ultrareview" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfClaudeUltrareview)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1971,7 +1971,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfClaudeUltrareview)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfClaudeUltrareview)
@@ -1992,7 +1992,7 @@ do
 	function command.timeout(value)
 		--: is(value, String)
 		--: returns(OfClaudeUltrareview)
-		return made({ "--timeout", words.text(value) }, {  })
+		return made({ "--timeout", words.checked_text(value) }, {  })
 	end
 	function command.trust_workspace()
 		--: returns(OfClaudeUltrareview)

@@ -83,7 +83,7 @@ function M.new(o)
 			local bytes = got.value
 			local request = o.open({ bytes = bytes, enlarged = enlarged }, function(picture, why)
 				if not picture then return fail(results.failed(why or "Can't read the image.")) end
-				if steps.is_stopped() then
+				if steps.is_canceled() then
 					picture:close()
 					return fail({ discriminator = "stopped" })
 				end

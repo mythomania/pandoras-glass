@@ -51,14 +51,14 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	end
 	if not list_properties then return add_read({}) end
 	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
-	steps.set_current_operation(list_properties(function(known) if known.discriminator == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
+	steps.set_current_operation(list_properties(function(known) if known.discriminator == "done" then return add_read(property_kind.with_values_parsed_from_texts(known.value)) else return fail(known) end end))
 end
 
 function M.by_properties(list, read_text, read_properties)
 	--: is(read_properties, Optional(ReadProperties))
 	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running })); is(read_text, Optional(ReadText))
 	--: returns(finding.SearchableSource(files.File))
-	return finding.by_asking(list, function(steps, file, fail, next_)
+	return finding.create_searchable_from_requests(list, function(steps, file, fail, next_)
 		--: is(file, files.File)
 		return M.ask_for(steps, file, nil, read_text, fail, next_, read_properties)
 	end)
@@ -71,7 +71,7 @@ function M.with_texts(findable, read_text)
 		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 		local known, rest = {}, {}
 		--: is(known, List(property.Condition)); is(rest, List(property.Condition))
-		for _, one in ipairs(conditions) do if property.depends_on(one, property.names.text) then rest[#rest + 1] = one else known[#known + 1] = one end end
+		for _, one in ipairs(conditions) do if property.condition_depends_on_text(one, property.names.text) then rest[#rest + 1] = one else known[#known + 1] = one end end
 		if #rest == 0 then return findable.find_items(known, told) end
 		return M.by_properties(function(hear) return findable.find_items(known, hear) end, read_text).find_items(rest, told)
 	end }

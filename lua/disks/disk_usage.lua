@@ -276,7 +276,7 @@ local function row_of(use)
 	local parent, name = key:match("^(.*)/([^/]*)$")
 	local properties = { { discriminator = "number", name = NAMES.bytes, number = use.bytes }, { discriminator = "number", name = NAMES.files, number = use.files }, { discriminator = "number", name = NAMES.unknown, number = use.unknown },
 		{ discriminator = "number", name = NAMES.smaller_count, number = use.smaller_count }, { discriminator = "number", name = NAMES.smaller_bytes, number = use.smaller_bytes } } --: is(properties, List(property.Property))
-	if key ~= "" then properties[#properties + 1] = { discriminator = "text", name = listing.PARENT, text = parent or "" } end
+	if key ~= "" then properties[#properties + 1] = { discriminator = "text", name = listing.PARENT_KEY_PROPERTY_NAME, text = parent or "" } end
 	if use.is_folder then properties[#properties + 1] = { discriminator = "text", name = "kind", text = "folder" } end
 	local row = { key = key, name = name or key, properties = properties } --: is(row, listing.Row)
 	return row
@@ -309,7 +309,7 @@ function M.listing(begin)
 	--: returns(listing.Listing)
 	local last = {} --: is(last, List(DiskUsageEntry))
 	local own = { list = function(told)
-		local steps = results.steps_with_progress()
+		local steps = results.create_operation_sequence_with_progress()
 		local stop = begin(function(state)
 			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
 			if not state.is_finished then return end
@@ -331,8 +331,8 @@ function M.listing(begin)
 		told(results.success(found))
 		return { cancel = function() end }
 	end, follow_changes = function(follower)
-		local steps, known = results.steps_with_progress(), {} --: is(known, Map(String, DiskUsageEntry))
-		follower.started({ can_have_missed_events = false })
+		local steps, known = results.create_operation_sequence_with_progress(), {} --: is(known, Map(String, DiskUsageEntry))
+		follower.on_started({ can_have_missed_events = false })
 		local stop = begin(function(state)
 			local rows, gone, now = {}, {}, {} --: is(rows, List(listing.Row)); is(gone, List(String)); is(now, Map(String, DiskUsageEntry))
 			for _, use in ipairs(state.entries) do
@@ -345,7 +345,7 @@ function M.listing(begin)
 			if #rows > 0 or #gone > 0 then follower.on_event({ rows = rows, deleted_keys = gone }) end
 			if state.is_finished and not state.error_message then last = state.entries end
 			local why = state.error_message
-			if why then follower.interrupted(why) end
+			if why then follower.on_interrupted(why) end
 			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
 		end)
 		steps.set_current_operation({ cancel = stop })

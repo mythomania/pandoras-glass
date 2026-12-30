@@ -13,8 +13,8 @@ local collector = {
 	forget_code = function() jit.flush() end,
 }
 
-return function(opts)
-	local given = { collector = collector }
-	for key, value in pairs(opts) do given[key] = value end
-	return dofile(opts.root .. (jit.os == "Windows" and "/lua/windows.lua" or "/lua/linux.lua"))(given)
+return function(options)
+	local system_options = { collector = collector }
+	for key, value in pairs(options) do system_options[key] = value end
+	return dofile(options.root .. (jit.os == "Windows" and "/lua/windows.lua" or "/lua/linux.lua"))(system_options)
 end

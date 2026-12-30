@@ -25,7 +25,7 @@ local PNG = "\137PNG\r\n\26\n"
 return function(o)
 	--: is(o, Options)
 	local function most_bytes() return o.settings.now().max_thumbnails_megabytes.value * 1000000 end
-	local found, why = o.sys.small_looks({ staying = nil, most_bytes = most_bytes })
+	local found, why = o.sys.open_preview_cache({ permanent_drives = nil, get_max_size_bytes = most_bytes })
 	if not found then
 		o.log("Thumbnails can't be kept: " .. (why or "unknown error"))
 		return nil

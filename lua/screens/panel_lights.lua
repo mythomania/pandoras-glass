@@ -39,7 +39,7 @@ function M.lights(tools, look, listen, change)
 			if not (share >= 0 and share <= 1) then return results.deliver_later(tools, told, results.failed("a brightness is from 0 to 1")) end
 			return change(panel.name, math.floor(share * panel.max_level + 0.5), told)
 		end, contrast = nil, follow = function(follower)
-			--: is(follower, results.Follower(Number))
+			--: is(follower, results.EventListener(Number))
 			return looked_again.follow(tools, find, listen, tostring, follower)
 		end }
 	end

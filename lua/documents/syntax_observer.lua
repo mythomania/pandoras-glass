@@ -4,10 +4,10 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Node.name", "Problem.message", "SyntaxReader.read")
---: Node = { node_type = syntax.What, called = String, from_byte = Number, to_byte = Number, name = Optional(call_observer.Content), is_wrong = Boolean, nodes = List(Node) }
---: Problem = { from_byte = Number, to_byte = Number, message = call_observer.Content }
+--: Node = { node_type = syntax.What, called = String, from_byte = Number, to_byte = Number, name = Optional(call_observer.ObservedContent), is_wrong = Boolean, nodes = List(Node) }
+--: Problem = { from_byte = Number, to_byte = Number, message = call_observer.ObservedContent }
 --: Syntax = { tree = Node, problems = List(Problem) }
---: Call = { does = "syntax.SyntaxReader.read", on = syntax.SyntaxReader, given = call_observer.Content, result = Optional(results.Result(Syntax)) }
+--: Call = { does = "syntax.SyntaxReader.read", on = syntax.SyntaxReader, given = call_observer.ObservedContent, result = Optional(results.Result(Syntax)) }
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SyntaxReader = Optional(Function({ syntax.SyntaxReader }, {})) }
 
@@ -31,7 +31,7 @@ end
 function texts.What(value)
 	--: is(value, syntax.What)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Node(watcher)
@@ -40,7 +40,7 @@ function kinds.Node(watcher)
 	local function create_observed_value(value)
 		--: is(value, syntax.Node)
 		--: returns(Node)
-		local own = { node_type = value.node_type, called = value.called, from_byte = value.from_byte, to_byte = value.to_byte, name = call_observer.optional(call_observer.content(keeps(watcher, "Node.name"))).create_observed_value(value.name), is_wrong = value.is_wrong, nodes = call_observer.list(kinds.Node(watcher)).create_observed_value(value.nodes) } --: is(own, Node)
+		local own = { node_type = value.node_type, called = value.called, from_byte = value.from_byte, to_byte = value.to_byte, name = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Node.name"))).create_observed_value(value.name), is_wrong = value.is_wrong, nodes = call_observer.create_list_wrapper(kinds.Node(watcher)).create_observed_value(value.nodes) } --: is(own, Node)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -48,7 +48,7 @@ end
 function texts.Node(value)
 	--: is(value, Node)
 	--: returns(String)
-	return call_observer.fields("Node", call_observer.field("node_type", texts.What(value.node_type)) .. call_observer.field("called", call_observer.quoted(value.called)) .. call_observer.field("from_byte", call_observer.number_text(value.from_byte)) .. call_observer.field("to_byte", call_observer.number_text(value.to_byte)) .. call_observer.field("name", call_observer.optional_text(call_observer.content_text)(value.name)) .. call_observer.field("is_wrong", call_observer.boolean_text(value.is_wrong)) .. call_observer.field("nodes", call_observer.list_text(texts.Node)(value.nodes)))
+	return call_observer.format_record("Node", call_observer.format_field("node_type", texts.What(value.node_type)) .. call_observer.format_field("called", call_observer.quote_text(value.called)) .. call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.text_from_content)(value.name)) .. call_observer.format_field("is_wrong", call_observer.text_from_boolean(value.is_wrong)) .. call_observer.format_field("nodes", call_observer.create_list_formatter(texts.Node)(value.nodes)))
 end
 
 function kinds.Problem(watcher)
@@ -57,7 +57,7 @@ function kinds.Problem(watcher)
 	local function create_observed_value(value)
 		--: is(value, syntax.Problem)
 		--: returns(Problem)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, message = call_observer.content(keeps(watcher, "Problem.message")).create_observed_value(value.message) } --: is(own, Problem)
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, message = call_observer.create_content_wrapper(keeps(watcher, "Problem.message")).create_observed_value(value.message) } --: is(own, Problem)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -65,7 +65,7 @@ end
 function texts.Problem(value)
 	--: is(value, Problem)
 	--: returns(String)
-	return call_observer.fields("Problem", call_observer.field("from_byte", call_observer.number_text(value.from_byte)) .. call_observer.field("to_byte", call_observer.number_text(value.to_byte)) .. call_observer.field("message", call_observer.content_text(value.message)))
+	return call_observer.format_record("Problem", call_observer.format_field("from_byte", call_observer.text_from_number(value.from_byte)) .. call_observer.format_field("to_byte", call_observer.text_from_number(value.to_byte)) .. call_observer.format_field("message", call_observer.text_from_content(value.message)))
 end
 
 function kinds.Syntax(watcher)
@@ -74,7 +74,7 @@ function kinds.Syntax(watcher)
 	local function create_observed_value(value)
 		--: is(value, syntax.Syntax)
 		--: returns(Syntax)
-		local own = { tree = kinds.Node(watcher).create_observed_value(value.tree), problems = call_observer.list(kinds.Problem(watcher)).create_observed_value(value.problems) } --: is(own, Syntax)
+		local own = { tree = kinds.Node(watcher).create_observed_value(value.tree), problems = call_observer.create_list_wrapper(kinds.Problem(watcher)).create_observed_value(value.problems) } --: is(own, Syntax)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -82,7 +82,7 @@ end
 function texts.Syntax(value)
 	--: is(value, Syntax)
 	--: returns(String)
-	return call_observer.fields("Syntax", call_observer.field("tree", texts.Node(value.tree)) .. call_observer.field("problems", call_observer.list_text(texts.Problem)(value.problems)))
+	return call_observer.format_record("Syntax", call_observer.format_field("tree", texts.Node(value.tree)) .. call_observer.format_field("problems", call_observer.create_list_formatter(texts.Problem)(value.problems)))
 end
 
 function kinds.SyntaxReader(watcher)
@@ -102,8 +102,8 @@ function kinds.SyntaxReader(watcher)
 		local wrapped = {
 			language_name = value.language_name,
 			read = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "SyntaxReader.read")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(call_observer.content(keeps(watcher, "SyntaxReader.read")).unwrap(given), own_told) end, kinds.Syntax(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "SyntaxReader.read")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read(call_observer.create_content_wrapper(keeps(watcher, "SyntaxReader.read")).unwrap(given), own_told) end, kinds.Syntax(watcher), watcher.began, function(result)
 				local call = { does = "syntax.SyntaxReader.read", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
@@ -118,7 +118,7 @@ end
 function texts.SyntaxReader(value)
 	--: is(value, syntax.SyntaxReader)
 	--: returns(String)
-	return call_observer.fields("SyntaxReader", call_observer.field("language_name", call_observer.quoted(value.language_name)))
+	return call_observer.format_record("SyntaxReader", call_observer.format_field("language_name", call_observer.quote_text(value.language_name)))
 end
 function walks.SyntaxReader(value, visitor)
 	--: is(value, syntax.SyntaxReader)
@@ -145,7 +145,7 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	return texts.SyntaxReader(call.on) .. ": read(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Syntax)(call.result)
+	return texts.SyntaxReader(call.on) .. ": read(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Syntax)(call.result)
 end
 
 -- For the wrappers of interfaces that have these types in them.

@@ -48,14 +48,14 @@ function M.address_of(browser, side, file, kind)
 	--: is(browser, browsers.Window); is(side, carried.Endpoint); is(file, files.File); is(kind, String)
 	--: returns(String)
 	-- What goes to the computer for one that came from it is where it is.
-	local said = json.read(file_codec.File(side).write(file, ""))
+	local said = json.parse(file_codec.File(side).write(file, ""))
 	local at = type(said) == "table" and said.discriminator == "object" and said.fields.at or nil
 	if type(at) ~= "string" then error("this file isn't from the computer", 0) end
 	return address(browser, at, kind)
 end
 
 local function link(browser, types, one)
-	--: is(browser, browsers.Window); is(types, described.Types); is(one, Thing)
+	--: is(browser, browsers.Window); is(types, described.TypeDescriptions); is(one, Thing)
 	--: returns(Optional(browsers.HTMLAnchorElement))
 	local part = thing.find_part_of_type(types, one, KIND)
 	local node = browser.HTMLAnchorElement.of(browser.document.createElement("a"))
@@ -66,7 +66,7 @@ local function link(browser, types, one)
 end
 
 function M.download(browser, types, things)
-	--: is(browser, browsers.Window); is(types, described.Types); is(things, List(Thing))
+	--: is(browser, browsers.Window); is(types, described.TypeDescriptions); is(things, List(Thing))
 	--: returns()
 	for _, one in ipairs(things) do
 		local node = link(browser, types, one)
@@ -75,7 +75,7 @@ function M.download(browser, types, things)
 end
 
 function M.dragged(browser, types, things)
-	--: is(browser, browsers.Window); is(types, described.Types); is(things, List(Thing))
+	--: is(browser, browsers.Window); is(types, described.TypeDescriptions); is(things, List(Thing))
 	--: returns(Optional(String))
 	local one = things[1]
 	local node = one and #things == 1 and link(browser, types, one) or nil

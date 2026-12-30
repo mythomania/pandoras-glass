@@ -11,8 +11,8 @@ local plans = require("change_plans.change_plan")
 local results = require("results")
 
 --: local Running = results.Operation
---: Installed = { name = String, version = Optional(String), size_bytes = Optional(Number), plan_removal = Function({ results.ResultCallback(plans.Plan) }, { Running }), plan_update = Optional(Function({ results.ResultCallback(plans.Plan) }, { Running })) }
---: Available = { name = String, version = Optional(String), about = Optional(String), is_installed = Optional(Boolean), plan_installation = Function({ results.ResultCallback(plans.Plan) }, { Running }) }
---: ProgramSource = { list_installed = results.ReadOnly(Function({ results.ResultCallback(List(Installed)) }, { Running })), search = results.ReadOnly(Function({ String, results.ResultCallback(results.ListPage(Available)) }, { Running })), plan_updates = Function({ results.ResultCallback(plans.Plan) }, { Running }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.Snapshot)) }, { Running }))) }
+--: Installed = { name = String, version = Optional(String), size_bytes = Optional(Number), plan_removal = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }), plan_update = Optional(Function({ results.ResultCallback(plans.ChangePlan) }, { Running })) }
+--: Available = { name = String, version = Optional(String), about = Optional(String), is_installed = Optional(Boolean), plan_installation = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }) }
+--: ProgramSource = { list_installed = results.ReadOnly(Function({ results.ResultCallback(List(Installed)) }, { Running })), search = results.ReadOnly(Function({ String, results.ResultCallback(results.ListPage(Available)) }, { Running })), plan_updates = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.RestorableState)) }, { Running }))) }
 
 return {}

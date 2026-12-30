@@ -17,105 +17,105 @@ local percent = require("web.percent")
 
 local M = {}
 
---: Address = { scheme = String, user = Optional(String), host = String, port = Optional(Number), path = String }
+--: RemoteAddress = { scheme = String, user = Optional(String), host = String, port = Optional(Number), path = String }
 
 -- Bytes that end a part of an address, or that an address can't have unwritten (RFC 3986, 2.2 and 2.3).
-local function coded(text, kept)
-	--: is(text, String); is(kept, String)
+local function percent_encode(text, unescaped_characters)
+	--: is(text, String); is(unescaped_characters, String)
 	--: returns(String)
-	local function write(one)
-		--: is(one, String)
+	local function escape_character(character)
+		--: is(character, String)
 		--: returns(String)
-		return ("%%%02X"):format(one:byte() or 0)
+		return ("%%%02X"):format(character:byte() or 0)
 	end
-	if kept == "/" then return (text:gsub("[^%w%-%._~/]", write)) end
-	return (text:gsub("[^%w%-%._~]", write))
+	if unescaped_characters == "/" then return (text:gsub("[^%w%-%._~/]", escape_character)) end
+	return (text:gsub("[^%w%-%._~]", escape_character))
 end
 
 -- Without "." and empty parts; ".." leaves a folder, but never the top.
-local function tidy(path)
+local function normalize_path(path)
 	--: is(path, String)
 	--: returns(String)
 	local parts, is_absolute = {}, path:sub(1, 1) == "/" --: is(parts, List(String))
-	for part in path:gmatch("[^/]+") do
-		if part == ".." then
-			if #parts > 0 and parts[#parts] ~= ".." then parts[#parts] = nil elseif not is_absolute then parts[#parts + 1] = part end
-		elseif part ~= "." then parts[#parts + 1] = part end
+	for path_part in path:gmatch("[^/]+") do
+		if path_part == ".." then
+			if #parts > 0 and parts[#parts] ~= ".." then parts[#parts] = nil elseif not is_absolute then parts[#parts + 1] = path_part end
+		elseif path_part ~= "." then parts[#parts + 1] = path_part end
 	end
 	return (is_absolute and "/" or "") .. table.concat(parts, "/")
 end
 
-local function made(user, host, port, path)
+local function create_address(user, host, port, path)
 	--: is(user, Optional(String)); is(host, String); is(port, Optional(String)); is(path, String)
-	--: returns(Optional(Address), Optional(String))
+	--: returns(Optional(RemoteAddress), Optional(String))
 	if user == "" then user = nil end
 	-- A host that begins with "-" would be read as an option by ssh.
 	if host == "" or host:find("^%-") or host:find("[%s%z/\\]") then return nil, "“" .. host .. "” isn't a valid host name." end
 	if user and (user:find("^%-") or user:find("[%s%z:/]")) then return nil, "“" .. user .. "” isn't a valid user name." end
-	local number = nil --: is(number, Optional(Number))
+	local port_number = nil --: is(port_number, Optional(Number))
 	if port and port ~= "" then
-		number = tonumber(port)
-		if not number or not port:find("^%d+$") or number < 1 or number > 65535 then return nil, "“" .. port .. "” isn't a valid port." end
+		port_number = tonumber(port)
+		if not port_number or not port:find("^%d+$") or port_number < 1 or port_number > 65535 then return nil, "“" .. port .. "” isn't a valid port." end
 	end
 	if path:find("%z") then return nil, "The path isn't valid." end
-	local address = { scheme = "sftp", user = user, host = host, port = number, path = tidy(path) } --: is(address, Address)
+	local address = { scheme = "sftp", user = user, host = host, port = port_number, path = normalize_path(path) } --: is(address, RemoteAddress)
 	return address, nil
 end
 
-function M.read(text, is_named)
-	--: is(text, String); is(is_named, Boolean)
-	--: returns(Optional(Address), Optional(String))
+function M.parse_address(text, is_known_address)
+	--: is(text, String); is(is_known_address, Boolean)
+	--: returns(Optional(RemoteAddress), Optional(String))
 	text = text:match("^%s*(.-)%s*$") or ""
-	local scheme, rest = text:match("^(%a[%w+.-]*)://(.*)$")
-	if scheme and rest then
+	local scheme, remaining_text = text:match("^(%a[%w+.-]*)://(.*)$")
+	if scheme and remaining_text then
 		scheme = scheme:lower()
 		if scheme ~= "sftp" and scheme ~= "ssh" then return nil, "Addresses that start with “" .. scheme .. "://” aren't supported." end
-		local authority, path = rest:match("^([^/]*)(.*)$")
+		local authority, path = remaining_text:match("^([^/]*)(.*)$")
 		if not authority or not path then return nil, "Not a valid address." end
-		local user, server = authority:match("^(.*)@([^@]*)$")
-		server = server or authority
+		local user, host_and_port = authority:match("^(.*)@([^@]*)$")
+		host_and_port = host_and_port or authority
 		-- A password in an address would be kept with it, and shown.
 		if user and user:find(":", 1, true) then return nil, "Enter the address without the password. You're asked for it when it's needed." end
-		local host, port = server:match("^%[(.*)%]:?(%d*)$")
-		if not host then host, port = server:match("^([^:]*):?(.*)$") end
-		path = percent.decoded(path)
+		local host, port = host_and_port:match("^%[(.*)%]:?(%d*)$")
+		if not host then host, port = host_and_port:match("^([^:]*):?(.*)$") end
+		path = percent.decode(path)
 		if path == "/~" or path:sub(1, 3) == "/~/" then path = path:sub(4) elseif path == "/" and scheme == "ssh" then path = "" end
-		return made(user and percent.decoded(user), percent.decoded(host or ""), port, path)
+		return create_address(user and percent.decode(user), percent.decode(host or ""), port, path)
 	end
-	local server, path = text:match("^([^:/%s]+):(.*)$")
+	local user_and_host, path = text:match("^([^:/%s]+):(.*)$")
 	-- A host alone, where nothing else can be meant: the folder that the login leads to.
-	if not server and is_named and text:find("^[^:/%s]+$") then server, path = text, "" end
-	if not server or not path then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
-	local user, host = server:match("^(.*)@([^@]*)$")
-	if not user and not is_named then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
+	if not user_and_host and is_known_address and text:find("^[^:/%s]+$") then user_and_host, path = text, "" end
+	if not user_and_host or not path then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
+	local user, host = user_and_host:match("^(.*)@([^@]*)$")
+	if not user and not is_known_address then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
 	-- "C:\…" and "a:b c" are no machines.
 	if path:find("^\\") or path:find("^//") then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
-	return made(user, host or server, nil, path)
+	return create_address(user, host or user_and_host, nil, path)
 end
 
-local function server(address, user)
-	--: is(address, Address); is(user, Optional(String))
+local function format_server(address, user)
+	--: is(address, RemoteAddress); is(user, Optional(String))
 	--: returns(String)
 	local host = address.host
-	if host:find(":", 1, true) then host = "[" .. host .. "]" else host = coded(host, "") end
-	return (user and coded(user, "") .. "@" or "") .. host .. (address.port and ":" .. address.port or "")
+	if host:find(":", 1, true) then host = "[" .. host .. "]" else host = percent_encode(host, "") end
+	return (user and percent_encode(user, "") .. "@" or "") .. host .. (address.port and ":" .. address.port or "")
 end
 
-function M.write(address)
-	--: is(address, Address)
+function M.text_from_address(address)
+	--: is(address, RemoteAddress)
 	--: returns(String)
 	local path = address.path
-	return "sftp://" .. server(address, address.user) .. (path:sub(1, 1) == "/" and coded(path, "/") or path == "" and "" or "/~/" .. coded(path, "/"))
+	return "sftp://" .. format_server(address, address.user) .. (path:sub(1, 1) == "/" and percent_encode(path, "/") or path == "" and "" or "/~/" .. percent_encode(path, "/"))
 end
 
-function M.server_of(address)
-	--: is(address, Address)
+function M.server_from_address(address)
+	--: is(address, RemoteAddress)
 	--: returns(String)
-	return server(address, address.user)
+	return format_server(address, address.user)
 end
 
 function M.display_text_from_address(address)
-	--: is(address, Address)
+	--: is(address, RemoteAddress)
 	--: returns(String)
 	local path = address.path
 	local host = address.host:find(":", 1, true) and "[" .. address.host .. "]" or address.host
@@ -123,28 +123,28 @@ function M.display_text_from_address(address)
 end
 
 function M.append_names(address, names)
-	--: is(address, Address); is(names, List(String))
-	--: returns(Address)
+	--: is(address, RemoteAddress); is(names, List(String))
+	--: returns(RemoteAddress)
 	local path = address.path
 	for _, name in ipairs(names) do path = (path == "/" or path == "") and path .. name or path .. "/" .. name end
-	local own = { scheme = address.scheme, user = address.user, host = address.host, port = address.port, path = path } --: is(own, Address)
-	return own
+	local child_address = { scheme = address.scheme, user = address.user, host = address.host, port = address.port, path = path } --: is(child_address, RemoteAddress)
+	return child_address
 end
 
 function M.find_parent_address(address)
-	--: is(address, Address)
-	--: returns(Optional(Address))
+	--: is(address, RemoteAddress)
+	--: returns(Optional(RemoteAddress))
 	local path = address.path
 	if path == "/" or path == "" then return nil end
-	local parent = path:match("^(.*)/[^/]+$")
-	if not parent then parent = "" elseif parent == "" then parent = "/" end
-	local own = { scheme = address.scheme, user = address.user, host = address.host, port = address.port, path = parent } --: is(own, Address)
-	return own
+	local parent_path = path:match("^(.*)/[^/]+$")
+	if not parent_path then parent_path = "" elseif parent_path == "" then parent_path = "/" end
+	local parent_address = { scheme = address.scheme, user = address.user, host = address.host, port = address.port, path = parent_path } --: is(parent_address, RemoteAddress)
+	return parent_address
 end
 
 -- What a folder at this address is called in a window: its own name, or the machine for the folder that the login leads to.
 function M.folder_name_from_address(address)
-	--: is(address, Address)
+	--: is(address, RemoteAddress)
 	--: returns(String)
 	return address.path:match("([^/]+)$") or address.host
 end

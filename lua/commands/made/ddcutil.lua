@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("ddcutil", {  }, list)
+		return words.create_call("ddcutil", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfDdcutil)
@@ -69,47 +69,47 @@ do
 	function command.display(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--display=" .. words.number(value) }, {  })
+		return made({ "--display=" .. words.text_from_number(value) }, {  })
 	end
 	function command.dis(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--dis=" .. words.number(value) }, {  })
+		return made({ "--dis=" .. words.text_from_number(value) }, {  })
 	end
 	function command.bus(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--bus=" .. words.text(value) }, {  })
+		return made({ "--bus=" .. words.checked_text(value) }, {  })
 	end
 	function command.hiddev(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--hiddev=" .. words.number(value) }, {  })
+		return made({ "--hiddev=" .. words.text_from_number(value) }, {  })
 	end
 	function command.usb(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--usb=" .. words.text(value) }, {  })
+		return made({ "--usb=" .. words.checked_text(value) }, {  })
 	end
 	function command.mfg(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--mfg=" .. words.text(value) }, {  })
+		return made({ "--mfg=" .. words.checked_text(value) }, {  })
 	end
 	function command.model(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--model=" .. words.text(value) }, {  })
+		return made({ "--model=" .. words.checked_text(value) }, {  })
 	end
 	function command.sn(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--sn=" .. words.number(value) }, {  })
+		return made({ "--sn=" .. words.text_from_number(value) }, {  })
 	end
 	function command.edid(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--edid=" .. words.text(value) }, {  })
+		return made({ "--edid=" .. words.checked_text(value) }, {  })
 	end
 	function command.show_unsupported()
 		--: returns(OfDdcutil)
@@ -146,22 +146,22 @@ do
 	function command.stats(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--stats=" .. words.text(value) }, {  })
+		return made({ "--stats=" .. words.checked_text(value) }, {  })
 	end
 	function command.vstats(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--vstats=" .. words.text(value) }, {  })
+		return made({ "--vstats=" .. words.checked_text(value) }, {  })
 	end
 	function command.istats(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--istats=" .. words.text(value) }, {  })
+		return made({ "--istats=" .. words.checked_text(value) }, {  })
 	end
 	function command.syslog(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--syslog=" .. words.text(value) }, {  })
+		return made({ "--syslog=" .. words.checked_text(value) }, {  })
 	end
 	function command.enable_capabilities_cache()
 		--: returns(OfDdcutil)
@@ -174,7 +174,7 @@ do
 	function command.sleep_multiplier(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--sleep-multiplier=" .. words.number(value) }, {  })
+		return made({ "--sleep-multiplier=" .. words.text_from_number(value) }, {  })
 	end
 	function command.enable_dynamic_sleep()
 		--: returns(OfDdcutil)
@@ -187,17 +187,17 @@ do
 	function command.min_dynamic_multiplier(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--min-dynamic-multiplier=" .. words.number(value) }, {  })
+		return made({ "--min-dynamic-multiplier=" .. words.text_from_number(value) }, {  })
 	end
 	function command.max_setvcp_and_verify_tries(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--max-setvcp-and-verify-tries=" .. words.number(value) }, {  })
+		return made({ "--max-setvcp-and-verify-tries=" .. words.text_from_number(value) }, {  })
 	end
 	function command.discard_cache(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--discard-cache=" .. words.text(value) }, {  })
+		return made({ "--discard-cache=" .. words.checked_text(value) }, {  })
 	end
 	function command.discard_capabilities_cache()
 		--: returns(OfDdcutil)
@@ -210,7 +210,7 @@ do
 	function command.maxtries(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--maxtries=" .. words.text(value) }, {  })
+		return made({ "--maxtries=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify()
 		--: returns(OfDdcutil)
@@ -223,7 +223,7 @@ do
 	function command.mccs(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--mccs=" .. words.text(value) }, {  })
+		return made({ "--mccs=" .. words.checked_text(value) }, {  })
 	end
 	function command.enable_udf()
 		--: returns(OfDdcutil)
@@ -272,22 +272,22 @@ do
 	function command.ignore_usb_vid_pid(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--ignore-usb-vid-pid=" .. words.text(value) }, {  })
+		return made({ "--ignore-usb-vid-pid=" .. words.checked_text(value) }, {  })
 	end
 	function command.ignore_hiddev(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--ignore-hiddev=" .. words.number(value) }, {  })
+		return made({ "--ignore-hiddev=" .. words.text_from_number(value) }, {  })
 	end
 	function command.ignore_bus(value)
 		--: is(value, Number)
 		--: returns(OfDdcutil)
-		return made({ "--ignore-bus=" .. words.number(value) }, {  })
+		return made({ "--ignore-bus=" .. words.text_from_number(value) }, {  })
 	end
 	function command.ignore_mmid(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--ignore-mmid=" .. words.text(value) }, {  })
+		return made({ "--ignore-mmid=" .. words.checked_text(value) }, {  })
 	end
 	function command.force_slave_address()
 		--: returns(OfDdcutil)
@@ -300,12 +300,12 @@ do
 	function command.edid_read_size(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--edid-read-size=" .. words.text(value) }, {  })
+		return made({ "--edid-read-size=" .. words.checked_text(value) }, {  })
 	end
 	function command.i2c_source_addr(value)
 		--: is(value, String)
 		--: returns(OfDdcutil)
-		return made({ "--i2c-source-addr=" .. words.text(value) }, {  })
+		return made({ "--i2c-source-addr=" .. words.checked_text(value) }, {  })
 	end
 	function command.permit_unknown_feature()
 		--: returns(OfDdcutil)
@@ -341,12 +341,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("ddcutil", { "getvcp" }, list)
+		return words.create_call("ddcutil", { "getvcp" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDdcutilGetvcp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -356,7 +356,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDdcutilGetvcp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.getvcp = command
 end
@@ -376,12 +376,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("ddcutil", { "loadvcp" }, list)
+		return words.create_call("ddcutil", { "loadvcp" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfDdcutilLoadvcp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -391,7 +391,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfDdcutilLoadvcp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.loadvcp = command
 end

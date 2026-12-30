@@ -27,7 +27,7 @@ local results = require("results")
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
 --:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
---:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
 --: }
 
 return { PATH = "path", ORIGIN = "original_path", TRASHED = "trashed_at_unix_seconds" }

@@ -37,7 +37,7 @@ for name in ("summary ai-title custom-title agent-name agent-color agent-setting
 local function read_json(text)
 	--: is(text, String)
 	--: returns(Optional(Fields))
-	return fields_of((json.read(text, 200)))
+	return fields_of((json.parse(text, 200)))
 end
 
 return function(options)
@@ -72,7 +72,7 @@ return function(options)
 				--: is(result, results.Result(List(folders.Entry)))
 				if result.discriminator ~= "done" then return told(result) end
 				local left = {}
-				--: is(left, List(folders.PlacedFile))
+				--: is(left, List(folders.FileEntry))
 				for _, one in ipairs(result.value) do
 					local file = one.discriminator == "file" and one
 					if file and file.name:find("^agent%-.*%.meta%.json$") then left[#left + 1] = file end
@@ -269,8 +269,8 @@ return function(options)
 
 		local folder_changes = source.folder.follow_changes
 		local function follow(changes, follower)
-			--: is(changes, Function({ results.Follower(String) }, { Running }))
-			--: is(follower, results.Follower(sessions.Happening))
+			--: is(changes, Function({ results.EventListener(String) }, { Running }))
+			--: is(follower, results.EventListener(sessions.Happening))
 			--: returns(Running)
 			local steps, running, is_over = results.create_operation_sequence(), {}, false
 			--: is(running, Map(String, sessions.Entry))
@@ -313,7 +313,7 @@ return function(options)
 						if begins and not done[begins.tool_id] then running[begins.tool_id] = begins.entry end
 					end
 				end
-				steps.set_current_operation(lines.follow(changes, source, { started = follower.started, interrupted = follower.interrupted, on_event = hear }))
+				steps.set_current_operation(lines.follow(changes, source, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = hear }))
 			end))
 			return { cancel = function()
 				is_over = true
@@ -383,7 +383,7 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(listing.newest_first(folder, "^%x+%-[%x%-]+%.jsonl$", 1, function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.losses, find_about, told))
+			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.data_losses, find_about, told))
 		end))
 		return steps.operation
 	end }

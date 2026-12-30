@@ -17,180 +17,180 @@ local days = require("times.days")
 
 local M = {}
 
---: Zone = { name = String, offset_seconds = Function({ Number }, { Number }), posix_tz_string = Optional(String) }
---: Beginning = { month = Number, nth = Number, weekday = Number, clock_seconds = Number }
---: Observance = { offset_seconds = Number, start_rule = Optional(Beginning) }
---: Rule = { standard = Observance, summer = Optional(Observance) }
+--: TimeZone = { name = String, get_offset_seconds = Function({ Number }, { Number }), posix_tz_string = Optional(String) }
+--: TransitionRule = { month = Number, nth = Number, weekday = Number, clock_seconds = Number }
+--: Observance = { offset_seconds = Number, start_rule = Optional(TransitionRule) }
+--: PosixTimeZoneRule = { standard_time = Observance, daylight_time = Optional(Observance) }
 
-function M.fixed(name, offset)
+function M.create_fixed_zone(name, offset_seconds)
 	--: is(name, String)
-	--: is(offset, Number)
-	--: returns(Zone)
-	return { name = name, offset_seconds = function() return offset end, posix_tz_string = nil }
+	--: is(offset_seconds, Number)
+	--: returns(TimeZone)
+	return { name = name, get_offset_seconds = function() return offset_seconds end, posix_tz_string = nil }
 end
-M.utc = { name = "UTC", offset_seconds = function() return 0 end, posix_tz_string = "UTC0" } --: is(M.utc, Zone)
+M.utc = { name = "UTC", get_offset_seconds = function() return 0 end, posix_tz_string = "UTC0" } --: is(M.utc, TimeZone)
 
-function M.changing(name, first_offset, changes)
+function M.create_changing_zone(name, initial_offset_seconds, find_offset_seconds)
 	--: is(name, String)
-	--: is(first_offset, Number)
-	--: is(changes, Function({ Number }, { Optional(Number) }))
-	--: returns(Zone)
-	return { name = name, offset_seconds = function(at) return changes(at) or first_offset end, posix_tz_string = nil }
+	--: is(initial_offset_seconds, Number)
+	--: is(find_offset_seconds, Function({ Number }, { Optional(Number) }))
+	--: returns(TimeZone)
+	return { name = name, get_offset_seconds = function(unix_seconds) return find_offset_seconds(unix_seconds) or initial_offset_seconds end, posix_tz_string = nil }
 end
 
-function M.clock(zone, unix_seconds)
-	--: is(zone, Zone)
+function M.clock_from_unix_seconds(zone, unix_seconds)
+	--: is(zone, TimeZone)
 	--: is(unix_seconds, Number)
 	--: returns(Number)
-	return unix_seconds + zone.offset_seconds(unix_seconds)
+	return unix_seconds + zone.get_offset_seconds(unix_seconds)
 end
 
-function M.unix_seconds(zone, clock)
-	--: is(zone, Zone)
+function M.unix_seconds_from_clock(zone, clock)
+	--: is(zone, TimeZone)
 	--: is(clock, Number)
 	--: returns(Number)
-	local before, after = zone.offset_seconds(clock - 86400), zone.offset_seconds(clock + 86400)
-	if zone.offset_seconds(clock - before) == before then return clock - before end
-	if zone.offset_seconds(clock - after) == after then return clock - after end
-	return clock - before
+	local offset_before, offset_after = zone.get_offset_seconds(clock - 86400), zone.get_offset_seconds(clock + 86400)
+	if zone.get_offset_seconds(clock - offset_before) == offset_before then return clock - offset_before end
+	if zone.get_offset_seconds(clock - offset_after) == offset_after then return clock - offset_after end
+	return clock - offset_before
 end
 
 -- "-1", "3:30", "<+0330>-3:30": hours and what may follow.
-local function duration(text)
+local function parse_duration(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
 	local sign, hours, minutes, seconds = text:match("^([+-]?)(%d+):?(%d*):?(%d*)$")
 	if not hours then return nil end
-	local all = (tonumber(hours) or 0) * 3600 + (tonumber(minutes or "") or 0) * 60 + (tonumber(seconds or "") or 0)
-	return sign == "-" and -all or all
+	local total_seconds = (tonumber(hours) or 0) * 3600 + (tonumber(minutes or "") or 0) * 60 + (tonumber(seconds or "") or 0)
+	return sign == "-" and -total_seconds or total_seconds
 end
 
-local function beginning(text)
+local function parse_transition_rule(text)
 	--: is(text, String)
-	--: returns(Optional(Beginning))
-	local month, nth, weekday, rest = text:match("^M(%d+)%.(%d)%.(%d)(.*)$")
-	if not month or not nth or not weekday or not rest then return nil end
-	local clock = 7200
-	if rest ~= "" then clock = duration(rest:sub(2)) or 7200 end
-	local own, day = tonumber(nth) or 1, tonumber(weekday) or 0
-	return { month = tonumber(month) or 1, nth = own == 5 and -1 or own, weekday = day == 0 and 7 or day, clock_seconds = clock }
+	--: returns(Optional(TransitionRule))
+	local month, nth, weekday, time_text = text:match("^M(%d+)%.(%d)%.(%d)(.*)$")
+	if not month or not nth or not weekday or not time_text then return nil end
+	local clock_seconds = 7200
+	if time_text ~= "" then clock_seconds = parse_duration(time_text:sub(2)) or 7200 end
+	local week_number, weekday_number = tonumber(nth) or 1, tonumber(weekday) or 0
+	return { month = tonumber(month) or 1, nth = week_number == 5 and -1 or week_number, weekday = weekday_number == 0 and 7 or weekday_number, clock_seconds = clock_seconds }
 end
 
 function M.parse_posix_tz(text)
 	--: is(text, String)
-	--: returns(Optional(Rule))
-	local rest = text:match("^<[^>]+>(.*)$") or text:match("^%a+(.*)$")
-	local standard, after = (rest or ""):match("^([+-]?[%d:]+)(.*)$")
-	local offset = duration(standard or "")
-	if not offset or not after then return nil end
-	if after == "" then return { standard = { offset_seconds = -offset, start_rule = nil }, summer = nil } end
-	local more = after:match("^<[^>]+>(.*)$") or after:match("^%a+(.*)$")
-	local own, first, last = (more or ""):match("^([^,]*),([^,]+),([^,]+)$")
-	local begins, ends = beginning(first or ""), beginning(last or "")
-	if not own or not begins or not ends then return nil end
-	local summer = own ~= "" and duration(own) or offset - 3600
-	return { standard = { offset_seconds = -offset, start_rule = ends }, summer = { offset_seconds = -(summer or 0), start_rule = begins } }
+	--: returns(Optional(PosixTimeZoneRule))
+	local remaining_text = text:match("^<[^>]+>(.*)$") or text:match("^%a+(.*)$")
+	local standard_text, daylight_part = (remaining_text or ""):match("^([+-]?[%d:]+)(.*)$")
+	local offset_seconds = parse_duration(standard_text or "")
+	if not offset_seconds or not daylight_part then return nil end
+	if daylight_part == "" then return { standard_time = { offset_seconds = -offset_seconds, start_rule = nil }, daylight_time = nil } end
+	local daylight_text = daylight_part:match("^<[^>]+>(.*)$") or daylight_part:match("^%a+(.*)$")
+	local daylight_offset_text, start_text, end_text = (daylight_text or ""):match("^([^,]*),([^,]+),([^,]+)$")
+	local start_rule, end_rule = parse_transition_rule(start_text or ""), parse_transition_rule(end_text or "")
+	if not daylight_offset_text or not start_rule or not end_rule then return nil end
+	local daylight_offset_seconds = daylight_offset_text ~= "" and parse_duration(daylight_offset_text) or offset_seconds - 3600
+	return { standard_time = { offset_seconds = -offset_seconds, start_rule = end_rule }, daylight_time = { offset_seconds = -(daylight_offset_seconds or 0), start_rule = start_rule } }
 end
 
 -- When it begins in that year, by the clock before.
-local function clock_of(begins, year)
-	--: is(begins, Beginning)
+local function get_transition_clock(transition_rule, year)
+	--: is(transition_rule, TransitionRule)
 	--: is(year, Number)
 	--: returns(Number)
-	local length = days.in_month(year, begins.month)
-	local first = days.number({ year = year, month = begins.month, day = 1 })
-	local day = 1 + (begins.weekday - days.weekday(first)) % 7
-	if begins.nth == -1 then day = day + 28 <= length and day + 28 or day + 21 else day = day + 7 * (begins.nth - 1) end
-	return (first + day - 1) * 86400 + begins.clock_seconds
+	local month_length = days.get_days_in_month(year, transition_rule.month)
+	local first_day_number = days.day_number_from_day({ year = year, month = transition_rule.month, day = 1 })
+	local day = 1 + (transition_rule.weekday - days.weekday_from_day_number(first_day_number)) % 7
+	if transition_rule.nth == -1 then day = day + 28 <= month_length and day + 28 or day + 21 else day = day + 7 * (transition_rule.nth - 1) end
+	return (first_day_number + day - 1) * 86400 + transition_rule.clock_seconds
 end
 
-local function by_rule(rule)
-	--: is(rule, Rule)
+local function create_offset_function(rule)
+	--: is(rule, PosixTimeZoneRule)
 	--: returns(Function({ Number }, { Number }))
-	local summer, standard = rule.summer, rule.standard
-	local begins, ends = summer and summer.start_rule, standard.start_rule
-	if not summer or not begins or not ends then return function() return standard.offset_seconds end end
-	return function(at)
-		--: is(at, Number)
-		local year = days.date_and_time_from_clock(at + standard.offset_seconds).year
-		local from, to = clock_of(begins, year) - standard.offset_seconds, clock_of(ends, year) - summer.offset_seconds
-		local is_summer
-		if from < to then is_summer = at >= from and at < to else is_summer = at >= from or at < to end
-		return is_summer and summer.offset_seconds or standard.offset_seconds
+	local daylight_time, standard_time = rule.daylight_time, rule.standard_time
+	local start_rule, end_rule = daylight_time and daylight_time.start_rule, standard_time.start_rule
+	if not daylight_time or not start_rule or not end_rule then return function() return standard_time.offset_seconds end end
+	return function(unix_seconds)
+		--: is(unix_seconds, Number)
+		local year = days.date_and_time_from_clock(unix_seconds + standard_time.offset_seconds).year
+		local start_unix_seconds, end_unix_seconds = get_transition_clock(start_rule, year) - standard_time.offset_seconds, get_transition_clock(end_rule, year) - daylight_time.offset_seconds
+		local is_daylight_time
+		if start_unix_seconds < end_unix_seconds then is_daylight_time = unix_seconds >= start_unix_seconds and unix_seconds < end_unix_seconds else is_daylight_time = unix_seconds >= start_unix_seconds or unix_seconds < end_unix_seconds end
+		return is_daylight_time and daylight_time.offset_seconds or standard_time.offset_seconds
 	end
 end
 
-local function signed(bytes, at, size)
+local function read_signed_integer(bytes, position, byte_count)
 	--: is(bytes, String)
-	--: is(at, Number)
-	--: is(size, Number)
+	--: is(position, Number)
+	--: is(byte_count, Number)
 	--: returns(Number)
-	local value = bytes:byte(at) or 0
+	local value = bytes:byte(position) or 0
 	if value >= 128 then value = value - 256 end
-	for i = at + 1, at + size - 1 do value = value * 256 + (bytes:byte(i) or 0) end
+	for i = position + 1, position + byte_count - 1 do value = value * 256 + (bytes:byte(i) or 0) end
 	return value
 end
 
-function M.read(name, bytes)
+function M.parse_tzif(name, bytes)
 	--: is(name, String)
 	--: is(bytes, String)
-	--: returns(Optional(Zone), Optional(String))
+	--: returns(Optional(TimeZone), Optional(String))
 	-- The first part has times of 32 bits, for programs that know no other.
-	local function counts(at)
-		--: is(at, Number)
+	local function read_header_counts(header_position)
+		--: is(header_position, Number)
 		--: returns(Number, Number, Number, Number, Number, Number)
-		local own = {}
-		--: is(own, List(Number))
-		for i = 1, 6 do own[i] = signed(bytes, at + 16 + i * 4, 4) end
-		return own[1] or 0, own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0
+		local header_counts = {}
+		--: is(header_counts, List(Number))
+		for i = 1, 6 do header_counts[i] = read_signed_integer(bytes, header_position + 16 + i * 4, 4) end
+		return header_counts[1] or 0, header_counts[2] or 0, header_counts[3] or 0, header_counts[4] or 0, header_counts[5] or 0, header_counts[6] or 0
 	end
 	if bytes:sub(1, 4) ~= "TZif" then return nil, "not a TZif file" end
-	local at, size = 1, 4
-	local is_utc, is_standard, leaps, times, kinds, letters = counts(at)
+	local header_position, time_size = 1, 4
+	local utc_indicator_count, standard_indicator_count, leap_second_count, transition_count, type_count, abbreviation_byte_count = read_header_counts(header_position)
 	if (bytes:byte(5) or 0) >= 0x32 then
-		at, size = at + 44 + times * 5 + kinds * 6 + letters + leaps * 8 + is_standard + is_utc, 8
-		is_utc, is_standard, leaps, times, kinds, letters = counts(at)
+		header_position, time_size = header_position + 44 + transition_count * 5 + type_count * 6 + abbreviation_byte_count + leap_second_count * 8 + standard_indicator_count + utc_indicator_count, 8
+		utc_indicator_count, standard_indicator_count, leap_second_count, transition_count, type_count, abbreviation_byte_count = read_header_counts(header_position)
 	end
-	if #bytes < at + 43 + times * (size + 1) + kinds * 6 or kinds == 0 then return nil, "the file is incomplete" end
-	local starts, offsets = {}, {}
-	--: is(starts, List(Number)); is(offsets, List(Number))
-	local body = at + 44
-	local infos = body + times * (size + 1)
-	for i = 1, times do
-		starts[i] = signed(bytes, body + (i - 1) * size, size)
-		offsets[i] = signed(bytes, infos + (bytes:byte(body + times * size + i - 1) or 0) * 6, 4)
+	if #bytes < header_position + 43 + transition_count * (time_size + 1) + type_count * 6 or type_count == 0 then return nil, "the file is incomplete" end
+	local transition_unix_seconds, offsets = {}, {}
+	--: is(transition_unix_seconds, List(Number)); is(offsets, List(Number))
+	local transitions_position = header_position + 44
+	local types_position = transitions_position + transition_count * (time_size + 1)
+	for i = 1, transition_count do
+		transition_unix_seconds[i] = read_signed_integer(bytes, transitions_position + (i - 1) * time_size, time_size)
+		offsets[i] = read_signed_integer(bytes, types_position + (bytes:byte(transitions_position + transition_count * time_size + i - 1) or 0) * 6, 4)
 	end
-	local first = signed(bytes, infos, 4)
-	local footer = size == 8 and bytes:sub(infos + kinds * 6 + letters + leaps * 12 + is_standard + is_utc):match("^\n([^\n]*)\n") or nil
+	local initial_offset_seconds = read_signed_integer(bytes, types_position, 4)
+	local footer = time_size == 8 and bytes:sub(types_position + type_count * 6 + abbreviation_byte_count + leap_second_count * 12 + standard_indicator_count + utc_indicator_count):match("^\n([^\n]*)\n") or nil
 	local rule = footer and M.parse_posix_tz(footer)
-	local later = rule and by_rule(rule)
-	local last = starts[#starts]
-	return { name = name, posix_tz_string = footer, offset_seconds = function(when)
-		if later and (not last or when >= last) then return later(when) end
-		local low, high = 0, #starts
-		while low < high do
-			local middle = math.ceil((low + high) / 2)
-			if (starts[middle] or 0) <= when then low = middle else high = middle - 1 end
+	local get_later_offset_seconds = rule and create_offset_function(rule)
+	local last_transition_unix_seconds = transition_unix_seconds[#transition_unix_seconds]
+	return { name = name, posix_tz_string = footer, get_offset_seconds = function(unix_seconds)
+		if get_later_offset_seconds and (not last_transition_unix_seconds or unix_seconds >= last_transition_unix_seconds) then return get_later_offset_seconds(unix_seconds) end
+		local low_index, high_index = 0, #transition_unix_seconds
+		while low_index < high_index do
+			local middle_index = math.ceil((low_index + high_index) / 2)
+			if (transition_unix_seconds[middle_index] or 0) <= unix_seconds then low_index = middle_index else high_index = middle_index - 1 end
 		end
-		return offsets[low] or first
+		return offsets[low_index] or initial_offset_seconds
 	end }
 end
 
-function M.of(read)
-	--: is(read, Function({ String }, { Optional(String) }))
-	--: returns(Function({ String }, { Optional(Zone) }))
-	local known = {}
-	--: is(known, Map(String, Zone))
+function M.create_zone_finder(read_zone_file)
+	--: is(read_zone_file, Function({ String }, { Optional(String) }))
+	--: returns(Function({ String }, { Optional(TimeZone) }))
+	local zone_cache = {}
+	--: is(zone_cache, Map(String, TimeZone))
 	return function(name)
 		--: is(name, String)
 		if name == "UTC" or name == "Etc/UTC" then return M.utc end
-		local own = known[name]
-		if own then return own end
+		local cached_zone = zone_cache[name]
+		if cached_zone then return cached_zone end
 		-- Calendars from strangers have names, and `read` can be the disk.
 		if not name:find("^%a[%w+_/-]*$") or name:find("//", 1, true) then return nil end
-		local bytes = read(name)
-		local zone = bytes and M.read(name, bytes) or nil
-		known[name] = zone
+		local bytes = read_zone_file(name)
+		local zone = bytes and M.parse_tzif(name, bytes) or nil
+		zone_cache[name] = zone
 		return zone
 	end
 end

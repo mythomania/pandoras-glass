@@ -17,7 +17,7 @@ local HISTORY = 4 * 2 ^ 20
 return function(o)
 	--: is(o, Options)
 	local sys = o.sys
-	local terminal_programs, installed, list_environment = sys.terminal_programs, sys.installed, sys.list_environment
+	local terminal_programs, installed, list_environment = sys.create_terminal_process_starter, sys.installed_programs, sys.list_environment
 	if not terminal_programs or not installed or not list_environment then return nil end
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local environment = {} --: is(environment, List(String))

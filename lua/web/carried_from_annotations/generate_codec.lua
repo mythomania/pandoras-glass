@@ -11,267 +11,267 @@
 local M = {}
 
 -- Another one whenever something is written as JSON in another way, as pages keep what they got.
-local FORMAT = "3"
+local FORMAT_VERSION = "3"
 
-local GIVEN = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
-local OF_RESULTS = { NoValue = "carried.no_value", Login = "carried.login", DataLoss = "carried.loss", Content = "carried.content", Password = "carried.password" }
-local AROUND = { List = "carried.list(%s, side)", Optional = "carried.optional(%s)", ["results.WithDataLosses"] = "carried.with_losses(%s, side)" }
+local PRIMITIVE_CODECS = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
+local RESULTS_CODECS = { NoValue = "carried.no_value", Login = "carried.login", DataLoss = "carried.loss", Content = "carried.content", Password = "carried.password" }
+local GENERIC_CODEC_FORMATS = { List = "carried.list(%s, side)", Optional = "carried.optional(%s)", ["results.WithDataLosses"] = "carried.with_losses(%s, side)" }
 
-function M.write(watched, parse, name, read, hash)
-	local own = watched.analyze(parse, name, read)
-	local types, short, fail = own.types, own.declared.short, own.fail
-	local out, needed = {}, {}
-	local function put(text, ...) out[#out + 1] = select("#", ...) > 0 and text:format(...) or text end
+function M.write(wrapper_generator, parse, module_name, read_module, hash)
+	local interface = wrapper_generator.analyze(parse, module_name, read_module)
+	local types, module_alias, report_unsupported = interface.types, interface.declared.short, interface.fail
+	local module_lines, module_names_by_alias = {}, {}
+	local function add_line(line_format, ...) module_lines[#module_lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
 
-	local function kind(node)
-		local special = own.of_results(node)
-		if special and OF_RESULTS[special] then return OF_RESULTS[special] end
-		node = own.named(node)
-		local other, other_name = own.other_of(node)
-		if other then
-			needed[other.declared.short] = other.declared.name
-			return ("%s_codec.%s(side)"):format(other.declared.short, other_name)
+	local function codec_expression(node)
+		local results_type_name = interface.of_results(node)
+		if results_type_name and RESULTS_CODECS[results_type_name] then return RESULTS_CODECS[results_type_name] end
+		node = interface.named(node)
+		local other_interface, other_type_name = interface.other_of(node)
+		if other_interface then
+			module_names_by_alias[other_interface.declared.short] = other_interface.declared.name
+			return ("%s_codec.%s(side)"):format(other_interface.declared.short, other_type_name)
 		end
 		if node.type == "Name" then
 			if types[node.name] then return ("M.%s(side)"):format(node.name) end
-			if GIVEN[node.name] then return GIVEN[node.name] end
+			if PRIMITIVE_CODECS[node.name] then return PRIMITIVE_CODECS[node.name] end
 		elseif node.type == "Call" then
-			local called, args = own.call_of(node)
-			if AROUND[called] then return AROUND[called]:format(kind(args[1])) end
+			local callee_name, arguments = interface.call_of(node)
+			if GENERIC_CODEC_FORMATS[callee_name] then return GENERIC_CODEC_FORMATS[callee_name]:format(codec_expression(arguments[1])) end
 		end
-		fail(node, "this type")
+		report_unsupported(node, "this type")
 	end
 	-- The function of the same thing that tells one of those that this one lists, by its key.
-	local function one_of(own_name, call, gives)
-		local calls = own.by_field[own_name]
-		local other = calls.find_one
-		if not other or other == call or other.way ~= "called" or not other.given or kind(other.given) ~= "carried.text" then return "" end
-		local around, args = own.call_of(other.gives)
-		if around ~= "Optional" then return "" end
-		local one = kind(args[1])
-		local list = AROUND.List:format(one)
-		if call.way == "listed" and gives == one or gives == list or gives == AROUND["results.WithDataLosses"]:format(list) then return ' item_method_name = "find_one",' end
+	local function item_method_field_code(type_name, method, result_codec)
+		local methods_by_name = interface.by_field[type_name]
+		local find_one_method = methods_by_name.find_one
+		if not find_one_method or find_one_method == method or find_one_method.way ~= "called" or not find_one_method.given or codec_expression(find_one_method.given) ~= "carried.text" then return "" end
+		local callee_name, arguments = interface.call_of(find_one_method.gives)
+		if callee_name ~= "Optional" then return "" end
+		local item_codec = codec_expression(arguments[1])
+		local list_codec = GENERIC_CODEC_FORMATS.List:format(item_codec)
+		if method.way == "listed" and result_codec == item_codec or result_codec == list_codec or result_codec == GENERIC_CODEC_FORMATS["results.WithDataLosses"]:format(list_codec) then return ' item_method_name = "find_one",' end
 		return ""
 	end
-	local function does(marks)
+	local function side_effects_from_marks(marks)
 		marks = marks or {}
 		return marks.ReadOnly and "reads" or marks.Idempotent and "can repeat" or "changes"
 	end
-	local function has_side(text) return text:find("side", 1, true) and "side" or "_" end
+	local function endpoint_parameter_name(body_code) return body_code:find("side", 1, true) and "side" or "_" end
 
 	-- What has an address (above).
-	local function has_functions(name) return own.is_thing(types[name]) end
-	local found_by_key = {}
-	for _, own_name in ipairs(own.declared.order) do
-		local call = types[own_name].type == "Table" and has_functions(own_name) and own.by_field[own_name].find_one
-		if call and call.way == "called" and call.given and kind(call.given) == "carried.text" then
-			local around, args = own.call_of(call.gives)
-			local one = around == "Optional" and own.named(args[1])
-			if one and one.type == "Name" and types[one.name] and types[one.name].type == "Table" then found_by_key[one.name] = true end
+	local function has_functions(type_name) return interface.is_thing(types[type_name]) end
+	local types_found_by_key = {}
+	for _, type_name in ipairs(interface.declared.order) do
+		local find_one_method = types[type_name].type == "Table" and has_functions(type_name) and interface.by_field[type_name].find_one
+		if find_one_method and find_one_method.way == "called" and find_one_method.given and codec_expression(find_one_method.given) == "carried.text" then
+			local callee_name, arguments = interface.call_of(find_one_method.gives)
+			local item_type = callee_name == "Optional" and interface.named(arguments[1])
+			if item_type and item_type.type == "Name" and types[item_type.name] and types[item_type.name].type == "Table" then types_found_by_key[item_type.name] = true end
 		end
 	end
-	local function is_addressed(own_name) return has_functions(own_name) or found_by_key[own_name] == true end
+	local function has_address(type_name) return has_functions(type_name) or types_found_by_key[type_name] == true end
 	-- What each part of the module is made of, so that what it needs is known before it's written.
-	local function table_of(own_name, node)
-		local thing, body = is_addressed(own_name), {}
-		local function add(text, ...) body[#body + 1] = select("#", ...) > 0 and text:format(...) or text end
-		local written, reads, calls, literals, key = {}, {}, {}, {}, nil
+	local function record_codec_body(type_name, node)
+		local is_resource, body_lines = has_address(type_name), {}
+		local function add_body_line(line_format, ...) body_lines[#body_lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
+		local write_expressions, read_fields, method_blocks, literal_expressions, key_field_name = {}, {}, {}, {}, nil
 		for _, item in ipairs(node.items) do
-			local field, value = item.key.value, item.value
-			local called, is_optional = own.function_of(value)
-			if called then
-				local call = own.by_field[own_name][field]
-				if call.way == "compared" then reads[#reads + 1] = ("%s = function(other) return carried.is_same(at, %s_at.get(other)) end"):format(field, call.takes.name)
-				elseif call.way == "followed" then
-					local gives, how, tabs = kind(call.gives), does(called.marks), is_optional and "\t\t\t" or "\t\t"
-					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
-					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_%s, %s, own_way, hear) end }'):format(tabs, field, how, field, gives)
+			local field_name, field_type = item.key.value, item.value
+			local function_type, is_optional = interface.function_of(field_type)
+			if function_type then
+				local method = interface.by_field[type_name][field_name]
+				if method.way == "compared" then read_fields[#read_fields + 1] = ("%s = function(other) return carried.is_same(at, %s_at.get(other)) end"):format(field_name, method.takes.name)
+				elseif method.way == "followed" then
+					local result_codec, side_effects, indentation = codec_expression(method.gives), side_effects_from_marks(function_type.marks), is_optional and "\t\t\t" or "\t\t"
+					local lines = { ("\t\tlocal own_%s = value.%s"):format(field_name, field_name) }
+					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field_name) end
+					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_%s, %s, own_way, hear) end }'):format(indentation, field_name, side_effects, field_name, result_codec)
 					if is_optional then lines[#lines + 1] = "\t\tend" end
-					calls[#calls + 1] = table.concat(lines, "\n")
-					local followed = ('function(follower) return carried.follow(side, at, "%s", %s, follower) end'):format(field, gives)
-					reads[#reads + 1] = is_optional and ('%s = can["%s"] and side.follow and %s or nil'):format(field, field, followed) or ("%s = %s"):format(field, followed)
-				elseif call.way == "answered" or call.way == "begun" then fail(value, "a function that can't say how it went")
+					method_blocks[#method_blocks + 1] = table.concat(lines, "\n")
+					local subscribe_code = ('function(follower) return carried.follow(side, at, "%s", %s, follower) end'):format(field_name, result_codec)
+					read_fields[#read_fields + 1] = is_optional and ('%s = can["%s"] and side.follow and %s or nil'):format(field_name, field_name, subscribe_code) or ("%s = %s"):format(field_name, subscribe_code)
+				elseif method.way == "answered" or method.way == "begun" then report_unsupported(field_type, "a function that can't say how it went")
 				else
-					local gives, how = kind(call.gives), does(called.marks)
-					local one = one_of(own_name, call, gives)
-					if call.way == "listed" then gives = ("carried.list_page(%s, side)"):format(gives) end
-					local tabs = is_optional and "\t\t\t" or "\t\t"
-					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
-					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s",%s%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "",
-						called.marks and called.marks.ImmutableResult and " is_immutable = true," or "", call.given and "given" or "_")
-					if call.given then
-						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(tabs, kind(call.given))
-						lines[#lines + 1] = ("%s\treturn carried.give(function(told) return own_%s(own_given, told) end, %s, own_way, hear)"):format(tabs, field, gives)
-					else lines[#lines + 1] = ("%s\treturn carried.give(own_%s, %s, own_way, hear)"):format(tabs, field, gives) end
-					lines[#lines + 1] = tabs .. "end }"
+					local result_codec, side_effects = codec_expression(method.gives), side_effects_from_marks(function_type.marks)
+					local item_method_code = item_method_field_code(type_name, method, result_codec)
+					if method.way == "listed" then result_codec = ("carried.list_page(%s, side)"):format(result_codec) end
+					local indentation = is_optional and "\t\t\t" or "\t\t"
+					local lines = { ("\t\tlocal own_%s = value.%s"):format(field_name, field_name) }
+					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field_name) end
+					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s",%s%s%s call = function(%s, own_way, hear)'):format(indentation, field_name, side_effects, item_method_code, function_type.marks and function_type.marks.Destructive and " destroys = true," or "",
+						function_type.marks and function_type.marks.ImmutableResult and " is_immutable = true," or "", method.given and "given" or "_")
+					if method.given then
+						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(indentation, codec_expression(method.given))
+						lines[#lines + 1] = ("%s\treturn carried.give(function(told) return own_%s(own_given, told) end, %s, own_way, hear)"):format(indentation, field_name, result_codec)
+					else lines[#lines + 1] = ("%s\treturn carried.give(own_%s, %s, own_way, hear)"):format(indentation, field_name, result_codec) end
+					lines[#lines + 1] = indentation .. "end }"
 					if is_optional then lines[#lines + 1] = "\t\tend" end
-					calls[#calls + 1] = table.concat(lines, "\n")
-					local asked = ('function(%s) return carried.ask(side, at, "%s", "%s", %s, %s, told) end'):format(call.given and "given, told" or "told", field, how,
-						call.given and kind(call.given) .. '.write(given, "")' or "nil", gives)
-					reads[#reads + 1] = is_optional and ('%s = can["%s"] and %s or nil'):format(field, field, asked) or ("%s = %s"):format(field, asked)
+					method_blocks[#method_blocks + 1] = table.concat(lines, "\n")
+					local request_code = ('function(%s) return carried.ask(side, at, "%s", "%s", %s, %s, told) end'):format(method.given and "given, told" or "told", field_name, side_effects,
+						method.given and codec_expression(method.given) .. '.write(given, "")' or "nil", result_codec)
+					read_fields[#read_fields + 1] = is_optional and ('%s = can["%s"] and %s or nil'):format(field_name, field_name, request_code) or ("%s = %s"):format(field_name, request_code)
 				end
-			elseif value.type == "String" then
-				literals[#literals + 1] = ('carried.field("%s", %q)'):format(field, '"' .. value.value .. '"')
-				written[#written + 1] = literals[#literals]
-				reads[#reads + 1] = ("%s = %q"):format(field, value.value)
+			elseif field_type.type == "String" then
+				literal_expressions[#literal_expressions + 1] = ('carried.field("%s", %q)'):format(field_name, '"' .. field_type.value .. '"')
+				write_expressions[#write_expressions + 1] = literal_expressions[#literal_expressions]
+				read_fields[#read_fields + 1] = ("%s = %q"):format(field_name, field_type.value)
 			else
-				local around, inner = own.call_of(value)
-				local marks = value.marks or around == "Optional" and inner[1].marks
-				if marks and marks.Key then key = field end
-				local how = kind(value)
-				written[#written + 1] = ('carried.field("%s", %s.write(value.%s, way .. "/%s"))'):format(field, how, field, field)
-				reads[#reads + 1] = ("%s = %s.read(f.%s)"):format(field, how, field)
+				local callee_name, arguments = interface.call_of(field_type)
+				local marks = field_type.marks or callee_name == "Optional" and arguments[1].marks
+				if marks and marks.Key then key_field_name = field_name end
+				local field_codec = codec_expression(field_type)
+				write_expressions[#write_expressions + 1] = ('carried.field("%s", %s.write(value.%s, way .. "/%s"))'):format(field_name, field_codec, field_name, field_name)
+				read_fields[#read_fields + 1] = ("%s = %s.read(f.%s)"):format(field_name, field_codec, field_name)
 			end
 		end
-		add("\tlocal function write(%s, %s)", (#written > #literals or thing) and "value" or "_", (#written > #literals or thing) and "way" or "_")
-		if #written > #literals or thing then
-			add("\t\t--: is(value, %s.%s)", short, own_name)
-			add("\t\t--: is(way, String)")
-		else add("\t\t--: is(_, %s.%s); is(_, String)", short, own_name) end
-		add("\t\t--: returns(String)")
-		if thing then
-			add("\t\tlocal at = %s_at.get(value)", own_name)
-			add("\t\tif at then return carried.reference(at, { %s }) end", table.concat(literals, ", "))
-			add("\t\tlocal calls = {} --: is(calls, Map(String, carried.RemoteMethod))")
-			for _, one in ipairs(calls) do add("%s", one) end
-			add("\t\tlocal entry = side.register_object(way, \"%s\", carried.join({ %s }), calls)", name .. "." .. own_name, table.concat(written, ", "))
-			for _, one in ipairs({ own_name, unpack(own.declared.extended[own_name] or {}) }) do add("\t\t%s_of.set(entry, value)", one) end
-			add("\t\treturn entry.text")
-		else add('\t\treturn "{" .. carried.join({ %s }) .. "}"', table.concat(written, ", ")) end
-		add("\tend")
-		add("\tlocal function read(value)")
-		add("\t\t--: is(value, Optional(json.Json))")
-		add("\t\t--: returns(%s.%s)", short, own_name)
-		add(#reads == #literals and not thing and "\t\tvalues.fields(value)" or "\t\tlocal f = values.fields(value)")
-		if thing then
-			add("\t\tlocal at = values.text(f.at)")
-			add("\t\tif values.is_nil(f.can) then")
-			add("\t\t\tlocal entry = side.find_object(at)")
-			add("\t\t\treturn entry and %s_of.get(entry) or values.wrong(\"%s\")", own_name, own_name)
-			add("\t\tend")
-			if table.concat(reads):find('can["', 1, true) then add("\t\tlocal can = carried.names(f.can)") end
-			add("\t\tlocal own = {")
-			for _, one in ipairs(reads) do add("\t\t\t%s,", one) end
-			add("\t\t} --: is(own, %s.%s)", short, own_name)
-			for _, one in ipairs({ own_name, unpack(own.declared.extended[own_name] or {}) }) do add("\t\t%s_at.set(own, at)", one) end
-			add("\t\treturn own")
-		else add("\t\treturn { %s }", table.concat(reads, ", ")) end
-		add("\tend")
-		if key then
-			add("\tlocal function key(value)")
-			add("\t\t--: is(value, %s.%s)", short, own_name)
-			add("\t\t--: returns(Optional(String))")
-			add("\t\treturn value.%s", key)
+		add_body_line("\tlocal function write(%s, %s)", (#write_expressions > #literal_expressions or is_resource) and "value" or "_", (#write_expressions > #literal_expressions or is_resource) and "way" or "_")
+		if #write_expressions > #literal_expressions or is_resource then
+			add_body_line("\t\t--: is(value, %s.%s)", module_alias, type_name)
+			add_body_line("\t\t--: is(way, String)")
+		else add_body_line("\t\t--: is(_, %s.%s); is(_, String)", module_alias, type_name) end
+		add_body_line("\t\t--: returns(String)")
+		if is_resource then
+			add_body_line("\t\tlocal at = %s_at.get(value)", type_name)
+			add_body_line("\t\tif at then return carried.reference(at, { %s }) end", table.concat(literal_expressions, ", "))
+			add_body_line("\t\tlocal calls = {} --: is(calls, Map(String, carried.RemoteMethod))")
+			for _, method_block in ipairs(method_blocks) do add_body_line("%s", method_block) end
+			add_body_line("\t\tlocal entry = side.register_object(way, \"%s\", carried.join({ %s }), calls)", module_name .. "." .. type_name, table.concat(write_expressions, ", "))
+			for _, extended_type_name in ipairs({ type_name, unpack(interface.declared.extended[type_name] or {}) }) do add_body_line("\t\t%s_of.set(entry, value)", extended_type_name) end
+			add_body_line("\t\treturn entry.text")
+		else add_body_line('\t\treturn "{" .. carried.join({ %s }) .. "}"', table.concat(write_expressions, ", ")) end
+		add_body_line("\tend")
+		add_body_line("\tlocal function read(value)")
+		add_body_line("\t\t--: is(value, Optional(json.Json))")
+		add_body_line("\t\t--: returns(%s.%s)", module_alias, type_name)
+		add_body_line(#read_fields == #literal_expressions and not is_resource and "\t\tvalues.fields(value)" or "\t\tlocal f = values.fields(value)")
+		if is_resource then
+			add_body_line("\t\tlocal at = values.text(f.at)")
+			add_body_line("\t\tif values.is_nil(f.can) then")
+			add_body_line("\t\t\tlocal entry = side.find_object(at)")
+			add_body_line("\t\t\treturn entry and %s_of.get(entry) or values.wrong(\"%s\")", type_name, type_name)
+			add_body_line("\t\tend")
+			if table.concat(read_fields):find('can["', 1, true) then add_body_line("\t\tlocal can = carried.names(f.can)") end
+			add_body_line("\t\tlocal own = {")
+			for _, read_field in ipairs(read_fields) do add_body_line("\t\t\t%s,", read_field) end
+			add_body_line("\t\t} --: is(own, %s.%s)", module_alias, type_name)
+			for _, extended_type_name in ipairs({ type_name, unpack(interface.declared.extended[type_name] or {}) }) do add_body_line("\t\t%s_at.set(own, at)", extended_type_name) end
+			add_body_line("\t\treturn own")
+		else add_body_line("\t\treturn { %s }", table.concat(read_fields, ", ")) end
+		add_body_line("\tend")
+		if key_field_name then
+			add_body_line("\tlocal function key(value)")
+			add_body_line("\t\t--: is(value, %s.%s)", module_alias, type_name)
+			add_body_line("\t\t--: returns(Optional(String))")
+			add_body_line("\t\treturn value.%s", key_field_name)
 		else
-			add("\tlocal function key()")
-			add("\t\t--: returns(Optional(String))")
-			add("\t\treturn nil")
+			add_body_line("\tlocal function key()")
+			add_body_line("\t\t--: returns(Optional(String))")
+			add_body_line("\t\treturn nil")
 		end
-		add("\tend")
-		return table.concat(body, "\n")
+		add_body_line("\tend")
+		return table.concat(body_lines, "\n")
 	end
 
-	local function union_of(own_name, node)
-		local called, args = own.call_of(node)
-		if called ~= "OneOf" then fail(node, "this type") end
-		local body, is_choice = {}, true
-		local function add(text, ...) body[#body + 1] = select("#", ...) > 0 and text:format(...) or text end
-		for _, one in ipairs(args) do is_choice = is_choice and one.type == "String" end
+	local function union_codec_body(type_name, node)
+		local callee_name, arguments = interface.call_of(node)
+		if callee_name ~= "OneOf" then report_unsupported(node, "this type") end
+		local body_lines, is_string_union = {}, true
+		local function add_body_line(line_format, ...) body_lines[#body_lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
+		for _, union_member in ipairs(arguments) do is_string_union = is_string_union and union_member.type == "String" end
 		local cases = {}
-		for i, one in ipairs(args) do
-			if not is_choice then
-				for _, item in ipairs(one.type == "Name" and types[one.name] and types[one.name].items or fail(one, "this type")) do
-					if item.value.type == "String" then cases[i] = { name = one.name, field = item.key.value, text = item.value.value } break end
+		for index, union_member in ipairs(arguments) do
+			if not is_string_union then
+				for _, item in ipairs(union_member.type == "Name" and types[union_member.name] and types[union_member.name].items or report_unsupported(union_member, "this type")) do
+					if item.value.type == "String" then cases[index] = { name = union_member.name, field = item.key.value, text = item.value.value } break end
 				end
-				if not cases[i] then fail(one, "this type") end
+				if not cases[index] then report_unsupported(union_member, "this type") end
 			end
 		end
-		local function branches(what, more)
-			for i, one in ipairs(cases) do
-				if i == #cases then add("\t\treturn M.%s(side).%s(value%s)", one.name, what, more)
-				else add("\t\tif value.%s == %q then return M.%s(side).%s(value%s) end", one.field, one.text, one.name, what, more) end
+		local function add_branches(codec_function_name, extra_arguments)
+			for index, case in ipairs(cases) do
+				if index == #cases then add_body_line("\t\treturn M.%s(side).%s(value%s)", case.name, codec_function_name, extra_arguments)
+				else add_body_line("\t\tif value.%s == %q then return M.%s(side).%s(value%s) end", case.field, case.text, case.name, codec_function_name, extra_arguments) end
 			end
 		end
-		add("\tlocal function write(value%s)", is_choice and "" or ", way")
-		add("\t\t--: is(value, %s.%s)", short, own_name)
-		if not is_choice then add("\t\t--: is(way, String)") end
-		add("\t\t--: returns(String)")
-		if is_choice then add("\t\treturn json.any_text(value)") else branches("write", ", way") end
-		add("\tend")
-		add("\tlocal function read(value)")
-		add("\t\t--: is(value, Optional(json.Json))")
-		add("\t\t--: returns(%s.%s)", short, own_name)
-		if is_choice then
-			add("\t\tlocal text = values.text(value)")
-			for _, one in ipairs(args) do add("\t\tif text == %q then return %q end", one.value, one.value) end
+		add_body_line("\tlocal function write(value%s)", is_string_union and "" or ", way")
+		add_body_line("\t\t--: is(value, %s.%s)", module_alias, type_name)
+		if not is_string_union then add_body_line("\t\t--: is(way, String)") end
+		add_body_line("\t\t--: returns(String)")
+		if is_string_union then add_body_line("\t\treturn json.any_text(value)") else add_branches("write", ", way") end
+		add_body_line("\tend")
+		add_body_line("\tlocal function read(value)")
+		add_body_line("\t\t--: is(value, Optional(json.Json))")
+		add_body_line("\t\t--: returns(%s.%s)", module_alias, type_name)
+		if is_string_union then
+			add_body_line("\t\tlocal text = values.text(value)")
+			for _, union_member in ipairs(arguments) do add_body_line("\t\tif text == %q then return %q end", union_member.value, union_member.value) end
 		else
-			add("\t\tlocal which = values.text(values.fields(value).%s)", cases[1].field)
-			for _, one in ipairs(cases) do add("\t\tif which == %q then return M.%s(side).read(value) end", one.text, one.name) end
+			add_body_line("\t\tlocal which = values.text(values.fields(value).%s)", cases[1].field)
+			for _, case in ipairs(cases) do add_body_line("\t\tif which == %q then return M.%s(side).read(value) end", case.text, case.name) end
 		end
-		add("\t\treturn values.wrong(\"%s\")", own_name)
-		add("\tend")
-		add("\tlocal function key(%s)", is_choice and "_" or "value")
-		add("\t\t--: is(%s, %s.%s)", is_choice and "_" or "value", short, own_name)
-		add("\t\t--: returns(Optional(String))")
-		if is_choice then add("\t\treturn nil") else branches("key", "") end
-		add("\tend")
-		return table.concat(body, "\n")
+		add_body_line("\t\treturn values.wrong(\"%s\")", type_name)
+		add_body_line("\tend")
+		add_body_line("\tlocal function key(%s)", is_string_union and "_" or "value")
+		add_body_line("\t\t--: is(%s, %s.%s)", is_string_union and "_" or "value", module_alias, type_name)
+		add_body_line("\t\t--: returns(Optional(String))")
+		if is_string_union then add_body_line("\t\treturn nil") else add_branches("key", "") end
+		add_body_line("\tend")
+		return table.concat(body_lines, "\n")
 	end
 
 	local bodies = {}
-	for i, own_name in ipairs(own.declared.order) do
-		local node = types[own_name]
-		bodies[i] = node.type == "Table" and table_of(own_name, node) or union_of(own_name, node)
+	for index, type_name in ipairs(interface.declared.order) do
+		local node = types[type_name]
+		bodies[index] = node.type == "Table" and record_codec_body(type_name, node) or union_codec_body(type_name, node)
 	end
-	put("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.", (name:gsub("%.", "/")))
-	put('local carried = require("web.codec")')
-	put("local %s = require(%q)", short, name)
-	put('local json = require("web.json")')
-	put('local values = require("web.argument_validation")')
-	local has_things = false
-	for _, own_name in ipairs(own.declared.order) do has_things = has_things or is_addressed(own_name) end
-	if has_things then put('local weak = require("web.weak_map")') end
-	local others = {}
-	for other in pairs(needed) do others[#others + 1] = other end
-	table.sort(others)
-	for _, other in ipairs(others) do put("local %s_codec = require(\"%s_codec\")", other, needed[other]) end
-	put("")
-	local annotations, seen = {}, {}
-	local function add_annotations(one)
-		if seen[one.name] then return end
-		seen[one.name] = true
-		for line in one.source:gmatch("[^\n]+") do if line:find("^%-%-: ") then annotations[#annotations + 1] = line end end
-		local used = {}
-		for _, other in pairs(one.others) do used[#used + 1] = other end
-		table.sort(used, function(a, b) return a.name < b.name end)
-		for _, other in ipairs(used) do add_annotations(other) end
+	add_line("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.", (module_name:gsub("%.", "/")))
+	add_line('local carried = require("web.codec")')
+	add_line("local %s = require(%q)", module_alias, module_name)
+	add_line('local json = require("web.json")')
+	add_line('local values = require("web.argument_validation")')
+	local has_resources = false
+	for _, type_name in ipairs(interface.declared.order) do has_resources = has_resources or has_address(type_name) end
+	if has_resources then add_line('local weak = require("web.weak_map")') end
+	local module_aliases = {}
+	for other_alias in pairs(module_names_by_alias) do module_aliases[#module_aliases + 1] = other_alias end
+	table.sort(module_aliases)
+	for _, other_alias in ipairs(module_aliases) do add_line("local %s_codec = require(\"%s_codec\")", other_alias, module_names_by_alias[other_alias]) end
+	add_line("")
+	local annotations, visited_names = {}, {}
+	local function add_annotations(module_declarations)
+		if visited_names[module_declarations.name] then return end
+		visited_names[module_declarations.name] = true
+		for line in module_declarations.source:gmatch("[^\n]+") do if line:find("^%-%-: ") then annotations[#annotations + 1] = line end end
+		local used_modules = {}
+		for _, used_module in pairs(module_declarations.others) do used_modules[#used_modules + 1] = used_module end
+		table.sort(used_modules, function(left, right) return left.name < right.name end)
+		for _, used_module in ipairs(used_modules) do add_annotations(used_module) end
 	end
-	add_annotations(own.declared)
-	put("-- Another one if the types are others, so that nothing old is read as something new.")
-	put("local VERSION = %q", hash(FORMAT .. table.concat(annotations, "\n")))
-	put("local M = {}")
-	put("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
-	for _, own_name in ipairs(own.declared.order) do
-		if is_addressed(own_name) then
-			put("local %s_of = weak.create() --: is(%s_of, weak.WeakTable(carried.Entry, %s.%s))", own_name, own_name, short, own_name)
-			put("local %s_at = weak.create() --: is(%s_at, weak.WeakTable(%s.%s, String))", own_name, own_name, short, own_name)
+	add_annotations(interface.declared)
+	add_line("-- Another one if the types are others, so that nothing old is read as something new.")
+	add_line("local VERSION = %q", hash(FORMAT_VERSION .. table.concat(annotations, "\n")))
+	add_line("local M = {}")
+	add_line("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
+	for _, type_name in ipairs(interface.declared.order) do
+		if has_address(type_name) then
+			add_line("local %s_of = weak.create() --: is(%s_of, weak.WeakTable(carried.Entry, %s.%s))", type_name, type_name, module_alias, type_name)
+			add_line("local %s_at = weak.create() --: is(%s_at, weak.WeakTable(%s.%s, String))", type_name, type_name, module_alias, type_name)
 		end
 	end
-	for i, own_name in ipairs(own.declared.order) do
-		local side = has_side(bodies[i])
-		put("")
-		put("function M.%s(%s)", own_name, side)
-		put("\t--: is(%s, carried.Endpoint)", side)
-		put("\t--: returns(carried.JsonCodec(%s.%s))", short, own_name)
-		put("%s", bodies[i])
-		put("\treturn { write = write, read = read, key = key, version = VERSION }")
-		put("end")
+	for index, type_name in ipairs(interface.declared.order) do
+		local endpoint_name = endpoint_parameter_name(bodies[index])
+		add_line("")
+		add_line("function M.%s(%s)", type_name, endpoint_name)
+		add_line("\t--: is(%s, carried.Endpoint)", endpoint_name)
+		add_line("\t--: returns(carried.JsonCodec(%s.%s))", module_alias, type_name)
+		add_line("%s", bodies[index])
+		add_line("\treturn { write = write, read = read, key = key, version = VERSION }")
+		add_line("end")
 	end
-	put("")
-	put("return M")
-	return table.concat(out, "\n") .. "\n"
+	add_line("")
+	add_line("return M")
+	return table.concat(module_lines, "\n") .. "\n"
 end
 
 return M

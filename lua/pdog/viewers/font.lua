@@ -57,7 +57,7 @@ end
 local function counted(count, one, many)
 	--: is(count, Number); is(one, String); is(many, String)
 	--: returns(String)
-	return count == 1 and "1 " .. one or json.number(count) .. " " .. many
+	return count == 1 and "1 " .. one or json.serialize_number(count) .. " " .. many
 end
 
 local function numbers_of(value)
@@ -65,7 +65,7 @@ local function numbers_of(value)
 	--: returns(Map(String, Number))
 	local worked, value = pcall(function()
 		local out = {} --: is(out, Map(String, Number))
-		for tag, one in pairs(values.fields(value)) do out[tag] = values.number(one) end
+		for tag, one in pairs(values.expect_fields(value)) do out[tag] = values.expect_number(one) end
 		return out
 	end)
 	return worked and value or {}
@@ -249,7 +249,7 @@ function M.new(opener, installing)
 				local fields = {} --: is(fields, Map(String, json.Json))
 				for name, value in pairs(all.fields) do fields[name] = value end
 				fields.text = text
-				return { discriminator = "object", fields = fields, order = all.order }
+				return { discriminator = "object", fields = fields, field_order = all.field_order }
 			end or nil, back = then_look(change.back), forth = then_look(change.forth) } --: is(new, way.Change)
 			return new
 		end

@@ -27,7 +27,7 @@ local function number(text, at, count)
 end
 local function text_property(name, text)
 	--: is(name, String); is(text, String)
-	--: returns(property.Text)
+	--: returns(property.TextProperty)
 	return { discriminator = "text", name = name, text = text }
 end
 

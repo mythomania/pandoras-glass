@@ -6,7 +6,7 @@
 --     can't use the index: if there are only such parts, all texts are checked
 local fold = require("unicode.folding")
 
-local LENGTH = 3
+local TRIGRAM_LENGTH = 3
 
 local M = {}
 
@@ -14,52 +14,52 @@ local M = {}
 
 function M.new()
 	--: returns(TrigramIndex(T))
-	local all, texts_of, by_piece = {}, {}, {}
-	--: is(all, List(T)); is(texts_of, List(List(String))); is(by_piece, Map(String, List(Number)))
-	local function has(texts, part)
+	local items, texts_by_number, numbers_by_trigram = {}, {}, {}
+	--: is(items, List(T)); is(texts_by_number, List(List(String))); is(numbers_by_trigram, Map(String, List(Number)))
+	local function contains_part(texts, part)
 		--: is(texts, List(String)); is(part, String)
 		--: returns(Boolean)
 		for _, text in ipairs(texts) do if text:find(part, 1, true) then return true end end
 		return false
 	end
-	return { add = function(what, texts)
-		--: is(what, T); is(texts, List(String))
-		local number, folded, seen = #all + 1, {}, {}
-		--: is(folded, List(String)); is(seen, Set(String))
+	return { add = function(item, texts)
+		--: is(item, T); is(texts, List(String))
+		local item_number, folded_texts, seen = #items + 1, {}, {}
+		--: is(folded_texts, List(String)); is(seen, Set(String))
 		for i, text in ipairs(texts) do
-			local own = fold(text)
-			folded[i] = own
-			for at = 1, #own - LENGTH + 1 do
-				local piece = own:sub(at, at + LENGTH - 1)
-				if not seen[piece] then
-					local numbers = by_piece[piece] or {}
-					seen[piece], numbers[#numbers + 1], by_piece[piece] = true, number, numbers
+			local folded_text = fold(text)
+			folded_texts[i] = folded_text
+			for position = 1, #folded_text - TRIGRAM_LENGTH + 1 do
+				local trigram = folded_text:sub(position, position + TRIGRAM_LENGTH - 1)
+				if not seen[trigram] then
+					local item_numbers = numbers_by_trigram[trigram] or {}
+					seen[trigram], item_numbers[#item_numbers + 1], numbers_by_trigram[trigram] = true, item_number, item_numbers
 				end
 			end
 		end
-		all[number], texts_of[number] = what, folded
+		items[item_number], texts_by_number[item_number] = item, folded_texts
 	end, find = function(parts)
 		--: is(parts, List(String))
-		local folded, rarest, found = {}, nil, {}
-		--: is(folded, List(String)); is(rarest, Optional(List(Number))); is(found, List(T))
+		local folded_parts, rarest_item_numbers, found_items = {}, nil, {}
+		--: is(folded_parts, List(String)); is(rarest_item_numbers, Optional(List(Number))); is(found_items, List(T))
 		for i, part in ipairs(parts) do
-			local own = fold(part)
-			folded[i] = own
-			for at = 1, #own - LENGTH + 1 do
-				local numbers = by_piece[own:sub(at, at + LENGTH - 1)]
-				if not numbers then return {} end
-				if not rarest or #numbers < #rarest then rarest = numbers end
+			local folded_part = fold(part)
+			folded_parts[i] = folded_part
+			for position = 1, #folded_part - TRIGRAM_LENGTH + 1 do
+				local item_numbers = numbers_by_trigram[folded_part:sub(position, position + TRIGRAM_LENGTH - 1)]
+				if not item_numbers then return {} end
+				if not rarest_item_numbers or #item_numbers < #rarest_item_numbers then rarest_item_numbers = item_numbers end
 			end
 		end
-		local function look(number)
-			--: is(number, Number)
+		local function check_item(item_number)
+			--: is(item_number, Number)
 			--: returns()
-			local what, texts = all[number], texts_of[number] or {}
-			for _, part in ipairs(folded) do if not has(texts, part) then return end end
-			found[#found + 1] = what
+			local item, texts = items[item_number], texts_by_number[item_number] or {}
+			for _, part in ipairs(folded_parts) do if not contains_part(texts, part) then return end end
+			found_items[#found_items + 1] = item
 		end
-		if rarest then for _, number in ipairs(rarest) do look(number) end else for number = 1, #all do look(number) end end
-		return found
+		if rarest_item_numbers then for _, item_number in ipairs(rarest_item_numbers) do check_item(item_number) end else for item_number = 1, #items do check_item(item_number) end end
+		return found_items
 	end }
 end
 

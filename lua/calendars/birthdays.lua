@@ -16,30 +16,30 @@ local function birthday_in(person, year)
 	local birthday = person.birthday
 	if not birthday then return nil end
 	local born, day = birthday.year, { year = year, month = birthday.month, day = birthday.day } --: is(day, days.Day)
-	if born and year < born or not days.is_real(day) then return nil end
+	if born and year < born or not days.is_valid_day(day) then return nil end
 	return { key = year .. " " .. person.key, icalendar = nil, title = person.name, when = { discriminator = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
 		organizer = nil, reminders = {}, series = nil, change = nil, remove = nil, answer = nil }
 end
 
 return function(book, here)
 	--: is(book, people.AddressBook)
-	--: is(here, zones.Zone)
+	--: is(here, zones.TimeZone)
 	return { name = book.name, list_events = function(period, told)
 		--: is(period, calendars.Period)
 		--: is(told, results.ResultCallback(results.WithDataLosses(List(Event))))
 
-		return results.list_all_with_losses(book.list_people, function(listed)
+		return results.list_all_with_data_losses(book.list_people, function(listed)
 			--: is(listed, results.Result(results.WithDataLosses(List(people.Person))))
 			if listed.discriminator ~= "done" then return told(listed) end
-			local first, last = days.date_and_time_from_clock(zones.clock(here, period.from_unix_seconds)), days.date_and_time_from_clock(zones.clock(here, period.before_unix_seconds - 1))
+			local first, last = days.date_and_time_from_clock(zones.clock_from_unix_seconds(here, period.from_unix_seconds)), days.date_and_time_from_clock(zones.clock_from_unix_seconds(here, period.before_unix_seconds - 1))
 			local all, starts = {}, {}
 			--: is(all, List(Event)); is(starts, Map(Event, Number))
 			for _, person in ipairs(listed.value.value) do
 				for year = first.year, last.year do
 					local event, birthday = birthday_in(person, year), person.birthday
 					if not event or not birthday then continue end
-					local clock = days.number({ year = year, month = birthday.month, day = birthday.day }) * 86400
-					local from, to = zones.unix_seconds(here, clock), zones.unix_seconds(here, clock + 86400)
+					local clock = days.day_number_from_day({ year = year, month = birthday.month, day = birthday.day }) * 86400
+					local from, to = zones.unix_seconds_from_clock(here, clock), zones.unix_seconds_from_clock(here, clock + 86400)
 					if from < period.before_unix_seconds and to > period.from_unix_seconds then
 						all[#all + 1] = event
 						starts[event] = from
@@ -47,7 +47,7 @@ return function(book, here)
 				end
 			end
 			table.sort(all, function(a, b) return (starts[a] or 0) < (starts[b] or 0) end)
-			told(results.with_losses(all, listed.value.losses))
+			told(results.success_with_data_losses(all, listed.value.data_losses))
 		end)
 	end, find_one = function(key, told)
 		--: is(key, String); is(told, results.ResultCallback(Optional(Event)))

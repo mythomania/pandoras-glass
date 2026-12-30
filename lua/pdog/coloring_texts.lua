@@ -17,7 +17,7 @@ return function(colorer, outliner, tools)
 		--: is(by, colorers.Colorer); is(what, text_colors.TextAnalysisRequest); is(told, results.ResultCallback(text_colors.Colors))
 		--: returns(results.Operation)
 		if count >= MOST then
-			local later = { discriminator = "not now", error_message = "Too many files are being highlighted.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
+			local later = { discriminator = "not now", error_message = "Too many files are being highlighted.", retry_after_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
 			return results.deliver_later(tools, told, later)
 		end
 		local colored = by.open(what.language, function() return what.text end, what.host_language)

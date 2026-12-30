@@ -10,10 +10,10 @@
 local ffi = require("ffi")
 
 return function(root, driver)
-	local core = require("bind.core")({ ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require })
-	local kept = dofile(root .. "/data/c/kept/vulkan.lua")
+	local binding_core = require("bind.core")({ ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require })
+	local vulkan_description = dofile(root .. "/data/c/kept/vulkan.lua")
 	-- A driver is the machine's, and is found by its path along with what it
 	-- needs, so it isn't copied to protected memory. Nothing here writes files.
-	local library = core.load(kept.description, { digest = "", load = function() return ffi.load(driver) end }, "vulkan")
-	return core.all("vulkan", library.calls, library.new, function(name) return kept.constants[name] end), core.memory
+	local library = binding_core.load(vulkan_description.description, { digest = "", load = function() return ffi.load(driver) end }, "vulkan")
+	return binding_core.all("vulkan", library.calls, library.new, function(name) return vulkan_description.constants[name] end), binding_core.memory
 end

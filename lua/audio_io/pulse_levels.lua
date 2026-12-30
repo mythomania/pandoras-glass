@@ -32,7 +32,7 @@ local sound_graph = require("audio_io.sound_graph")
 --: }
 -- channels: the server's numbers of its streams, by the taps' keys, once it has made them.
 --: Listening = {
---:   follower = results.Follower(List(sound_graph.Level)),
+--:   follower = results.EventListener(List(sound_graph.Level)),
 --:   taps = List(Tap),
 --:   channels = Map(String, Number),
 --:   is_stopped = Boolean,
@@ -62,7 +62,7 @@ end
 
 function M.levels(opts)
 	--: is(opts, Options)
-	--: returns(Function({ List(Tap), results.Follower(List(sound_graph.Level)) }, { results.Operation }))
+	--: returns(Function({ List(Tap), results.EventListener(List(sound_graph.Level)) }, { results.Operation }))
 	local conn = nil --: is(conn, Optional(pulse.Connection))
 	local is_in, generation = false, 0
 	local all = {} --: is(all, Set(Listening))
@@ -91,7 +91,7 @@ function M.levels(opts)
 						keys[channel] = known
 					end
 				end
-				if left == 0 and not next(listening.channels) and not listening.is_stopped and #listening.taps > 0 then listening.follower.interrupted("the sound server has no level for these") end
+				if left == 0 and not next(listening.channels) and not listening.is_stopped and #listening.taps > 0 then listening.follower.on_interrupted("the sound server has no level for these") end
 			end)
 		end
 	end
@@ -104,7 +104,7 @@ function M.levels(opts)
 		all = {}
 		for listening in pairs(were) do
 			listening.is_stopped = true
-			listening.follower.interrupted(why)
+			listening.follower.on_interrupted(why)
 		end
 	end
 
@@ -118,7 +118,7 @@ function M.levels(opts)
 			if not now or mine ~= generation then return end
 			is_in = true
 			for listening in pairs(all) do
-				listening.follower.started({ can_have_missed_events = false })
+				listening.follower.on_started({ can_have_missed_events = false })
 				create(now, listening)
 			end
 		end, on_disconnected = function(reason) if mine == generation then lose(reason) end end, recorded = function(channel, samples)
@@ -132,12 +132,12 @@ function M.levels(opts)
 	end
 
 	return function(taps, follower)
-		--: is(taps, List(Tap)); is(follower, results.Follower(List(sound_graph.Level)))
+		--: is(taps, List(Tap)); is(follower, results.EventListener(List(sound_graph.Level)))
 		local listening = { follower = follower, taps = taps, channels = {}, is_stopped = false } --: is(listening, Listening)
 		all[listening] = true
 		local own = conn
 		if own and is_in then
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			create(own, listening)
 		elseif not own then begin() end
 		return { cancel = function()
@@ -153,7 +153,7 @@ function M.levels(opts)
 				now:close()
 				conn, is_in, keys, generation = nil, false, {}, generation + 1
 			end
-		end, follow_progress = nil }
+		end, subscribe_to_progress = nil }
 	end
 end
 

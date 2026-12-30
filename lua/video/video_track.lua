@@ -26,7 +26,7 @@ local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 
 --: Libraries = { ffmpeg = ffmpeg.Library }
---: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
 
 -- Earlier than any time in a film. 2^53 are the whole numbers that a Number has.
 local ALWAYS = -2 ^ 53 + 1
@@ -42,7 +42,7 @@ local M = { MOST_PIXELS = MOST_PIXELS }
 
 function M.new(sys)
 	--: is(sys, System)
-	local f, film_file = sys.libraries.ffmpeg, assert(sys.film, "there is no film")
+	local f, film_file = sys.libraries.ffmpeg, assert(sys.input_file, "there is no film")
 
 	local function words(what, reason)
 		--: is(what, String)
@@ -98,7 +98,7 @@ function M.new(sys)
 		--: returns(Number)
 		local worked, value = pcall(read)
 		if not worked then value = nil end
-		return value and math.abs(value) <= message.MOST and value or otherwise
+		return value and math.abs(value) <= message.MAX_INTEGER and value or otherwise
 	end
 
 	local Track = {}

@@ -94,7 +94,7 @@ return function(workshop, memory)
 				end, function()
 					if gave_up then return bench.tell({ discriminator = "stopped" }) end
 					bench.find(name, function(file)
-						bench.steps.set_current_operation(folders.add_copy(file, piece.place, function(copied)
+						bench.steps.set_current_operation(folders.copy_file(file, piece.place, function(copied)
 							if copied.discriminator ~= "done" then return bench.tell(copied) end
 							bench.tell(results.success(copied.value.value.file))
 						end))
@@ -129,9 +129,9 @@ return function(workshop, memory)
 			if recorded.discriminator ~= "done" then return told(recorded) end
 			if not is_clear then return told(recorded) end
 			local losses = {} --: is(losses, List(results.DataLoss))
-			for i, one in ipairs(recorded.value.losses) do losses[i] = one end
+			for i, one in ipairs(recorded.value.data_losses) do losses[i] = one end
 			losses[#losses + 1] = { lost_item_description = "what could be seen through its pictures", reason = "H.264 has no opacity here. There's black behind them now" }
-			told(results.with_losses(recorded.value.value, losses))
+			told(results.success_with_data_losses(recorded.value.value, losses))
 		end)
 	end }
 end

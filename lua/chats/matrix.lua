@@ -110,7 +110,7 @@ return function(options)
 		--: is(state, String)
 		--: is(most, Number)
 		--: returns(String)
-		return ('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[%s]},"timeline":{"limit":%d}}}'):format(json.text(room), state, most)
+		return ('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[%s]},"timeline":{"limit":%d}}}'):format(json.serialize_text(room), state, most)
 	end
 	local FILTER, ENCRYPTION = filter("", PART), filter('"m.room.encryption","m.room.power_levels","m.room.create"', 1)
 
@@ -147,7 +147,7 @@ return function(options)
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		check(steps, told, function()
-			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex(tools.random(16)), body = content }, outcomes.expect(true, told, function(answer)
+			steps.set_current_operation(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex_from_bytes(tools.random(16)), body = content }, outcomes.expect(true, told, function(answer)
 				--: is(answer, matrix.SendMessage_gives)
 				next_(answer.event_id)
 			end)))
@@ -157,7 +157,7 @@ return function(options)
 		--: is(id, String)
 		--: is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex(tools.random(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.success_without_value) end))
+		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex_from_bytes(tools.random(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.success_without_value) end))
 	end
 	local function problem_of(text)
 		--: is(text, String)
@@ -196,7 +196,7 @@ return function(options)
 			local given = schema.text(content.filename)
 			local name = given or body
 			file = { name = name, content_type = schema.text(about and about.mimetype) or "application/octet-stream", size_bytes = schema.number(about and about.size), read = function(told)
-				local steps = results.steps_with_progress()
+				local steps = results.create_operation_sequence_with_progress()
 				steps.set_current_operation(matrix.getContentAuthed(connection, { serverName = server, mediaId = media, timeout_ms = nil }, outcomes.expect(false, told, function(value)
 					local own = schema.text(value)
 					if own then told(results.success(own)) else told(outcomes.no_answer(false)) end
@@ -386,7 +386,7 @@ return function(options)
 			--: is(told, results.ResultCallback(Message))
 			local problem = problem_of(file.name) or problem_of(file.content_type) or file.text and problem_of(file.text)
 			if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-			local steps = results.steps_with_progress()
+			local steps = results.create_operation_sequence_with_progress()
 			check(steps, told, function()
 				-- Until there is a message, nobody sees it. The server then has it for nothing.
 				steps.set_current_operation(matrix.uploadContent(connection, { filename = nil, body = file.content }, outcomes.expect(false, told, function(answer)
@@ -414,8 +414,8 @@ return function(options)
 			end))
 		end,
 		follow_messages = function(given)
-			--: is(given, results.Follower(Happening))
-			local steps, is_over, follower = results.create_operation_sequence(), false, results.steady(given)
+			--: is(given, results.EventListener(Happening))
+			local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
 			-- What the server calls the place up to which all was heard.
 			local since = nil
 			--: is(since, Optional(String))
@@ -424,7 +424,7 @@ return function(options)
 				--: is(result, results.ErrorResult)
 				--: returns()
 				if is_over then return end
-				follower.interrupted(results.error_message_from_result(result))
+				follower.on_interrupted(results.error_message_from_result(result))
 				tools.schedule(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
 			local function tell(events, now)
@@ -443,7 +443,7 @@ return function(options)
 				end, function()
 					if is_over then return end
 					since = now
-					follower.started({ can_have_missed_events = false })
+					follower.on_started({ can_have_missed_events = false })
 					for _, one in ipairs(happenings) do if not is_over then follower.on_event(one) end end
 					look()
 				end)

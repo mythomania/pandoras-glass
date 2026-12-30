@@ -47,11 +47,11 @@ local function copy_entries(operation_sequence, source, destination, on_error, c
 			entry_index = entry_index + 1
 			local folder_entry = list_result.value[entry_index]
 			if not folder_entry then return continuation() end
-			if folder_entry.discriminator == "file" then operation_sequence.set_current_operation(folders.add_copy(folder_entry.file, { folder = destination, name = folder_entry.name }, function(result) if result.discriminator == "done" then copy_next_entry() else on_error(result) end end))
+			if folder_entry.discriminator == "file" then operation_sequence.set_current_operation(folders.copy_file(folder_entry.file, { folder = destination, name = folder_entry.name }, function(result) if result.discriminator == "done" then copy_next_entry() else on_error(result) end end))
 			elseif folder_entry.discriminator == "folder" then
 				operation_sequence.set_current_operation(folders.copy_folder(folder_entry, { folder = destination, name = folder_entry.name }, nil, function(result)
 					if result.discriminator ~= "done" then return on_error(result) end
-					if #result.value.losses > 0 then return on_error(results.failed("can't copy everything in “" .. folder_entry.name .. "”")) end
+					if #result.value.data_losses > 0 then return on_error(results.failed("can't copy everything in “" .. folder_entry.name .. "”")) end
 					copy_next_entry()
 				end))
 			else on_error(results.failed("“" .. folder_entry.name .. "” is neither a file nor a folder")) end

@@ -143,14 +143,14 @@ end
 local function condition_from_json(value)
 	--: is(value, Optional(json.Json))
 	--: returns(property.Condition)
-	local f = values.fields(value)
-	local is, said_name, said_text, from, to = values.text(f.is), f.name, f.text, f.from, f.to
+	local f = values.expect_fields(value)
+	local is, said_name, said_text, from, to = values.expect_text(f.is), f.name, f.text, f.from, f.to
 	local name, text = type(said_name) == "string" and said_name or nil, type(said_text) == "string" and said_text or ""
 	if is == "not" then return { discriminator = "not", condition = condition_from_json(f.condition) } end
 	if is == "any of" then
 		local all = {}
 		--: is(all, List(property.Condition))
-		for i, each in ipairs(values.items(f.conditions)) do all[i] = condition_from_json(each) end
+		for i, each in ipairs(values.expect_items(f.conditions)) do all[i] = condition_from_json(each) end
 		return { discriminator = "any of", conditions = all }
 	end
 	if is == "has" then return { discriminator = "has", name = name or "" }
@@ -165,16 +165,16 @@ local function take_back(self, saved)
 	--: is(self, Grid); is(saved, json.Json)
 	--: returns()
 	pcall(function()
-		local f = values.fields(saved)
+		local f = values.expect_fields(saved)
 		local order, conditions = {}, {}
 		--: is(order, List(tables.Order)); is(conditions, List(property.Condition))
-		for _, one in ipairs(values.items(f.order)) do
-			local own = values.fields(one)
+		for _, one in ipairs(values.expect_items(f.order)) do
+			local own = values.expect_fields(one)
 			for _, column in ipairs(self.table.columns) do if column.id == own.column then order[#order + 1] = { column = column.id, is_descending = own.is_descending == true } end end
 		end
-		for i, one in ipairs(values.items(f.conditions)) do conditions[i] = condition_from_json(one) end
+		for i, one in ipairs(values.expect_items(f.conditions)) do conditions[i] = condition_from_json(one) end
 		self.order, self.conditions = order, conditions
-		for index, wide in pairs(values.fields(f.widths)) do
+		for index, wide in pairs(values.expect_fields(f.widths)) do
 			local at = tonumber(index)
 			if at and type(wide) == "number" and wide >= NARROWEST then self.by_hand[at] = wide end
 		end
@@ -669,7 +669,7 @@ local function begin(self, place, next_)
 			done()
 		end)
 		local own = self.running
-		if own and own.follow_progress and turn == self.turn then own.follow_progress(function(progress)
+		if own and own.subscribe_to_progress and turn == self.turn then own.subscribe_to_progress(function(progress)
 			local total = progress.total
 			local part = total and total > 0 and floor(progress.completed_count / total * 100) or nil
 			if self.waits ~= waits or part == waits.part then return end

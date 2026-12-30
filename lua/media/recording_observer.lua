@@ -29,7 +29,7 @@ local saving_observer = require("media.saving_observer")
 --: Recorder_record = { does = "recording.Recorder.record", on = recording.Recorder, given = recording.Recording, result = Optional(results.Result(call_observer.ObservedWithDataLosses(recording.Recorded))) }
 --: Call = OneOf(Recorder_record, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, sounds_observer.Call, live_media_observer.On_picture, live_media_observer.On_sound, live_media_observer.On_missed, live_media_observer.Live_follow, images_observer.Call, videos_observer.GivenTexts_read, saving_observer.PictureSaver_save, saving_observer.NewFile_begin_writing, saving_observer.FilmSaver_save, saving_observer.FilmCutter_cut, saving_observer.FilmCutter_join)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live_media.On }, {})), Live = Optional(Function({ live_media.Live }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
+--: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live_media.On }, {})), Live = Optional(Function({ live_media.Live }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -184,7 +184,7 @@ end
 function texts.PictureBits(value)
 	--: is(value, recording.PictureBits)
 	--: returns(String)
-	return call_observer.fields("PictureBits", call_observer.field("pictures", call_observer.number_text(value.pictures)))
+	return call_observer.format_record("PictureBits", call_observer.format_field("pictures", call_observer.text_from_number(value.pictures)))
 end
 
 function kinds.RecordingQuality(_)
@@ -223,7 +223,7 @@ end
 function texts.Recording(value)
 	--: is(value, recording.Recording)
 	--: returns(String)
-	return call_observer.fields("Recording", call_observer.field("live", live_media_observer.texts.Live(value.live)) .. call_observer.field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.field("seconds_per_piece", call_observer.number_text(value.seconds_per_piece)) .. call_observer.field("quality", texts.RecordingQuality(value.quality)) .. call_observer.field("pictures_per_second", call_observer.optional_text(call_observer.number_text)(value.pictures_per_second)))
+	return call_observer.format_record("Recording", call_observer.format_field("live", live_media_observer.texts.Live(value.live)) .. call_observer.format_field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.format_field("seconds_per_piece", call_observer.text_from_number(value.seconds_per_piece)) .. call_observer.format_field("quality", texts.RecordingQuality(value.quality)) .. call_observer.format_field("pictures_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.pictures_per_second)))
 end
 function walks.Recording(value, visitor)
 	--: is(value, recording.Recording)
@@ -241,7 +241,7 @@ end
 function texts.Recorded(value)
 	--: is(value, recording.Recorded)
 	--: returns(String)
-	return call_observer.fields("Recorded", call_observer.field("seconds", call_observer.number_text(value.seconds)) .. call_observer.field("count_pieces", call_observer.number_text(value.count_pieces)))
+	return call_observer.format_record("Recorded", call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)) .. call_observer.format_field("count_pieces", call_observer.text_from_number(value.count_pieces)))
 end
 
 function kinds.Recorder(watcher)
@@ -263,7 +263,7 @@ function kinds.Recorder(watcher)
 			has_pictures = value.has_pictures,
 			record = function(given, told)
 			local given_noted = kinds.Recording(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_record(kinds.Recording(watcher).unwrap(given), own_told) end, call_observer.with_losses(kinds.Recorded(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_record(kinds.Recording(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Recorded(watcher)), watcher.began, function(result)
 				local call = { does = "recording.Recorder.record", on = on(), given = given_noted, result = result } --: is(call, Recorder_record)
 				return call
 			end)(told)
@@ -278,7 +278,7 @@ end
 function texts.Recorder(value)
 	--: is(value, recording.Recorder)
 	--: returns(String)
-	return call_observer.fields("Recorder", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("has_pictures", call_observer.boolean_text(value.has_pictures)))
+	return call_observer.format_record("Recorder", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("has_pictures", call_observer.text_from_boolean(value.has_pictures)))
 end
 function walks.Recorder(value, visitor)
 	--: is(value, recording.Recorder)
@@ -541,7 +541,7 @@ function M.to_text(call)
 	elseif call.does == "saving.FilmCutter.join" then
 		return saving_observer.to_text(call)
 	else
-		return texts.Recorder(call.on) .. ": record(" .. texts.Recording(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(texts.Recorded))(call.result)
+		return texts.Recorder(call.on) .. ": record(" .. texts.Recording(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Recorded))(call.result)
 	end
 end
 

@@ -1073,7 +1073,7 @@ function Input:paste(given)
 		if takes then
 			takes(given)
 			return true
-		elseif take and selections.text_type(given.types) then
+		elseif take and selections.find_text_type(given.types) then
 			selections.read_text(given, function(text) if text then take(text) end end)
 			return true
 		end
@@ -1102,7 +1102,7 @@ end
 function Input:hold(x, y, given)
 	--: is(x, Number); is(y, Number); is(given, selections.DataOffer)
 	--: returns(Optional(String))
-	local as = selections.text_type(given.types)
+	local as = selections.find_text_type(given.types)
 	local node, _, at = nil, nil, 0 --: is(node, Optional(tree.Node))
 	if as then node, _, at = drop_spot(self, x, y) end
 	local before = node_of(self, self.dropping)

@@ -118,7 +118,7 @@ return function(options)
 				end
 				local next_cursor = response.nextCursor
 				if next_cursor and next_cursor ~= "" then return fetch_page(next_cursor) end
-				callback(results.with_losses(entries, {}))
+				callback(results.success_with_data_losses(entries, {}))
 			end))
 		end
 		fetch_page(nil)

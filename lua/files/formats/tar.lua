@@ -207,7 +207,7 @@ return function(tools)
 		end
 		function go_on()
 			looked = looked + 1
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			if #items > archives.MOST_ITEMS then return fail(results.failed("it contains too many files to list")) end
 			-- Others have their turn.
 			if looked % 100 == 0 then return tools.schedule(function() with(BLOCK, look) end, tools.now_ms()) end

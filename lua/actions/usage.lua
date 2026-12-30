@@ -7,46 +7,46 @@
 local M = {}
 
 --: ActionUsage = { weight = Number, last_use_clock = Number }
---: Context = { clock = Number, usage_by_action_id = Map(String, ActionUsage) }
---: State = Map(String, Context)
---: Usage = { record_use = Function({ List(String), String, Optional(Number) }, {}), score = Function({ List(String), String }, { Number }) }
+--: ContextUsage = { clock = Number, usage_by_action_id = Map(String, ActionUsage) }
+--: UsageByContext = Map(String, ContextUsage)
+--: UsageTracker = { record_use = Function({ List(String), String, Optional(Number) }, {}), estimate_usage_share = Function({ List(String), String }, { Number }) }
 
 -- After so many uses in a context an old one weighs half; so many a context has to see before its own count outweighs the next one's.
-local HALF_LIFE, STRENGTH = 50, 2
+local HALF_LIFE_USES, PRIOR_STRENGTH = 50, 2
 
-function M.new(state, changed)
-	--: is(state, State)
-	--: is(changed, Function({}, {}))
-	--: returns(Usage)
-	local function weight_in(context, id)
-		--: is(context, Optional(Context))
+function M.create_usage_tracker(usage_by_context, on_changed)
+	--: is(usage_by_context, UsageByContext)
+	--: is(on_changed, Function({}, {}))
+	--: returns(UsageTracker)
+	local function get_decayed_weight(context, id)
+		--: is(context, Optional(ContextUsage))
 		--: is(id, String)
 		--: returns(Number)
-		local use = context and context.usage_by_action_id[id]
-		if not context or not use then return 0 end
-		return use.weight * 2 ^ ((use.last_use_clock - context.clock) / HALF_LIFE)
+		local action_usage = context and context.usage_by_action_id[id]
+		if not context or not action_usage then return 0 end
+		return action_usage.weight * 2 ^ ((action_usage.last_use_clock - context.clock) / HALF_LIFE_USES)
 	end
 	return {
 		record_use = function(contexts, id, weight)
-			for _, name in ipairs(contexts) do
-				local context = state[name] or { clock = 0, usage_by_action_id = {} }
-				--: is(context, Context)
-				local before = weight_in(context, id)
+			for _, context_name in ipairs(contexts) do
+				local context = usage_by_context[context_name] or { clock = 0, usage_by_action_id = {} }
+				--: is(context, ContextUsage)
+				local previous_weight = get_decayed_weight(context, id)
 				context.clock = context.clock + 1
-				local now = { last_use_clock = context.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + (weight or 1) } --: is(now, ActionUsage)
-				context.usage_by_action_id[id] = now
-				state[name] = context
+				local updated_usage = { last_use_clock = context.clock, weight = previous_weight * 2 ^ (-1 / HALF_LIFE_USES) + (weight or 1) } --: is(updated_usage, ActionUsage)
+				context.usage_by_action_id[id] = updated_usage
+				usage_by_context[context_name] = context
 			end
-			changed()
+			on_changed()
 		end,
-		score = function(contexts, id)
-			local estimate = 0
-			for i = #contexts, 1, -1 do
-				local context, total = state[contexts[i] or ""], 0
-				for each in pairs(context and context.usage_by_action_id or {}) do total = total + weight_in(context, each) end
-				estimate = (weight_in(context, id) + STRENGTH * estimate) / (total + STRENGTH)
+		estimate_usage_share = function(contexts, id)
+			local usage_share = 0
+			for index = #contexts, 1, -1 do
+				local context, total_weight = usage_by_context[contexts[index] or ""], 0
+				for other_id in pairs(context and context.usage_by_action_id or {}) do total_weight = total_weight + get_decayed_weight(context, other_id) end
+				usage_share = (get_decayed_weight(context, id) + PRIOR_STRENGTH * usage_share) / (total_weight + PRIOR_STRENGTH)
 			end
-			return estimate
+			return usage_share
 		end,
 	}
 end

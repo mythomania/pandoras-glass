@@ -45,318 +45,318 @@ local M = {}
 --: }
 --: local Property = property.Property
 -- from, to: both in it. above, below: not in it
---: Bounds = {
---:   from = Optional(Number),
---:   to = Optional(Number),
---:   above = Optional(Number),
---:   below = Optional(Number),
+--: ComparisonBounds = {
+--:   inclusive_min = Optional(Number),
+--:   inclusive_max = Optional(Number),
+--:   exclusive_min = Optional(Number),
+--:   exclusive_max = Optional(Number),
 --: }
 
-local DAY = 86400
-local NAMES = { String = "text", Number = "number", Boolean = "yes or no", ["times.days.Day"] = "date", ["pdog.resource.Thing"] = "thing" } --: is(NAMES, Map(String, String))
-local YES = { yes = true, y = true, ["true"] = true, on = true } --: is(YES, Set(String))
-local NO = { no = true, n = true, ["false"] = true, off = true } --: is(NO, Set(String))
+local SECONDS_PER_DAY = 86400
+local DISCRIMINATORS_BY_TYPE_NAME = { String = "text", Number = "number", Boolean = "yes or no", ["times.days.Day"] = "date", ["pdog.resource.Thing"] = "thing" } --: is(DISCRIMINATORS_BY_TYPE_NAME, Map(String, String))
+local TRUE_WORDS = { yes = true, y = true, ["true"] = true, on = true } --: is(TRUE_WORDS, Set(String))
+local FALSE_WORDS = { no = true, n = true, ["false"] = true, off = true } --: is(FALSE_WORDS, Set(String))
 
-local function trimmed(text)
+local function trim(text)
 	--: is(text, String)
 	--: returns(String)
 	return text:match("^%s*(.-)%s*$") or ""
 end
 
-local function kind_of(is, choices, is_list)
-	--: is(is, String); is(choices, List(String)); is(is_list, Boolean)
+local function create_property_type(discriminator, choices, is_list)
+	--: discriminator(discriminator, String); discriminator(choices, List(String)); discriminator(is_list, Boolean)
 	--: returns(Optional(PropertyType))
-	local own = nil --: is(own, Optional(PropertyType))
-	if is == "text" then own = { discriminator = "text", choices = choices, is_list = is_list }
-	elseif is == "number" then own = { discriminator = "number", choices = choices, is_list = is_list }
-	elseif is == "yes or no" then own = { discriminator = "yes or no", choices = choices, is_list = is_list }
-	elseif is == "date" then own = { discriminator = "date", choices = choices, is_list = is_list }
-	elseif is == "one of" then own = { discriminator = "one of", choices = choices, is_list = is_list }
-	elseif is == "thing" then own = { discriminator = "thing", choices = choices, is_list = is_list } end
-	return own
+	local property_type = nil --: discriminator(property_type, Optional(PropertyType))
+	if discriminator == "text" then property_type = { discriminator = "text", choices = choices, is_list = is_list }
+	elseif discriminator == "number" then property_type = { discriminator = "number", choices = choices, is_list = is_list }
+	elseif discriminator == "yes or no" then property_type = { discriminator = "yes or no", choices = choices, is_list = is_list }
+	elseif discriminator == "date" then property_type = { discriminator = "date", choices = choices, is_list = is_list }
+	elseif discriminator == "one of" then property_type = { discriminator = "one of", choices = choices, is_list = is_list }
+	elseif discriminator == "thing" then property_type = { discriminator = "thing", choices = choices, is_list = is_list } end
+	return property_type
 end
 
 -- The texts between the parentheses of OneOf("a", "b"), written as Lua writes them in double quotes.
-local function literals(text)
+local function parse_string_literals(text)
 	--: is(text, String)
 	--: returns(Optional(List(String)))
-	local out, at = {}, 1 --: is(out, List(String))
+	local string_literals, position = {}, 1 --: is(string_literals, List(String))
 	while true do
-		local from = text:find("%S", at)
-		if not from or text:sub(from, from) ~= '"' then return nil end
-		local parts, i = {}, from + 1 --: is(parts, List(String))
+		local quote_position = text:find("%S", position)
+		if not quote_position or text:sub(quote_position, quote_position) ~= '"' then return nil end
+		local parts, character_position = {}, quote_position + 1 --: is(parts, List(String))
 		while true do
-			local c = text:sub(i, i)
-			if c == "" then return nil end
-			if c == '"' then break end
-			if c == "\\" then
-				i = i + 1
-				c = text:sub(i, i)
-				if c ~= "\\" and c ~= '"' then return nil end
+			local character = text:sub(character_position, character_position)
+			if character == "" then return nil end
+			if character == '"' then break end
+			if character == "\\" then
+				character_position = character_position + 1
+				character = text:sub(character_position, character_position)
+				if character ~= "\\" and character ~= '"' then return nil end
 			end
-			parts[#parts + 1], i = c, i + 1
+			parts[#parts + 1], character_position = character, character_position + 1
 		end
-		out[#out + 1] = table.concat(parts)
-		local next_ = text:find("%S", i + 1)
-		if not next_ then return out end
-		if text:sub(next_, next_) ~= "," then return nil end
-		at = next_ + 1
+		string_literals[#string_literals + 1] = table.concat(parts)
+		local next_position = text:find("%S", character_position + 1)
+		if not next_position then return string_literals end
+		if text:sub(next_position, next_position) ~= "," then return nil end
+		position = next_position + 1
 	end
 end
 
-local function read(text, may_be_list)
+local function parse_type(text, may_be_list)
 	--: is(text, String); is(may_be_list, Boolean)
 	--: returns(Optional(PropertyType), Optional(String))
-	text = trimmed(text)
-	local inner = text:match("^List%s*%((.*)%)$")
-	if inner then
+	text = trim(text)
+	local element_type_text = text:match("^List%s*%((.*)%)$")
+	if element_type_text then
 		if not may_be_list then return nil, "a list of lists can't be typed as a value" end
-		local of, why = read(inner, false)
-		if not of then return nil, why end
-		return kind_of(of.discriminator, of.choices, true), nil
+		local element_type, error_message = parse_type(element_type_text, false)
+		if not element_type then return nil, error_message end
+		return create_property_type(element_type.discriminator, element_type.choices, true), nil
 	end
-	local among = text:match("^OneOf%s*%((.*)%)$")
-	if among then
-		local choices = literals(among)
+	local choices_text = text:match("^OneOf%s*%((.*)%)$")
+	if choices_text then
+		local choices = parse_string_literals(choices_text)
 		if not choices or #choices == 0 then return nil, "OneOf takes texts in double quotes with commas between them" end
-		return kind_of("one of", choices, false), nil
+		return create_property_type("one of", choices, false), nil
 	end
-	local is = NAMES[text]
-	if not is then return nil, "“" .. text .. "” is none of String, Number, Boolean, times.days.Day, pdog.resource.Thing, OneOf(…) and List(…)" end
-	return kind_of(is, {}, false), nil
+	local discriminator = DISCRIMINATORS_BY_TYPE_NAME[text]
+	if not discriminator then return nil, "“" .. text .. "” is none of String, Number, Boolean, times.days.Day, pdog.resource.Thing, OneOf(…) and List(…)" end
+	return create_property_type(discriminator, {}, false), nil
 end
 
-function M.read(text)
+function M.parse(text)
 	--: is(text, String)
 	--: returns(Optional(PropertyType), Optional(String))
-	return read(text, true)
+	return parse_type(text, true)
 end
 
-function M.write(kind)
-	--: is(kind, PropertyType)
+function M.serialize(property_type)
+	--: is(property_type, PropertyType)
 	--: returns(String)
-	local own = "String"
-	for name, is in pairs(NAMES) do if is == kind.discriminator then own = name end end
-	if kind.discriminator == "one of" then
+	local type_text = "String"
+	for name, discriminator in pairs(DISCRIMINATORS_BY_TYPE_NAME) do if discriminator == property_type.discriminator then type_text = name end end
+	if property_type.discriminator == "one of" then
 		local quoted = {} --: is(quoted, List(String))
-		for i, one in ipairs(kind.choices) do quoted[i] = '"' .. one:gsub('[\\"]', "\\%0") .. '"' end
-		own = "OneOf(" .. table.concat(quoted, ", ") .. ")"
+		for i, choice in ipairs(property_type.choices) do quoted[i] = '"' .. choice:gsub('[\\"]', "\\%0") .. '"' end
+		type_text = "OneOf(" .. table.concat(quoted, ", ") .. ")"
 	end
-	return kind.is_list and "List(" .. own .. ")" or own
+	return property_type.is_list and "List(" .. type_text .. ")" or type_text
 end
 
-local ONE = { text = "Text", number = "Number", ["yes or no"] = "Yes or no", date = "Date", thing = "Item" } --: is(ONE, Map(String, String))
-local MANY = { text = "texts", number = "numbers", ["yes or no"] = "yes or no", date = "dates", thing = "items" } --: is(MANY, Map(String, String))
-function M.label(kind)
-	--: is(kind, PropertyType)
+local LABELS = { text = "Text", number = "Number", ["yes or no"] = "Yes or no", date = "Date", thing = "Item" } --: is(LABELS, Map(String, String))
+local PLURAL_LABELS = { text = "texts", number = "numbers", ["yes or no"] = "yes or no", date = "dates", thing = "items" } --: is(PLURAL_LABELS, Map(String, String))
+function M.get_label(property_type)
+	--: is(property_type, PropertyType)
 	--: returns(String)
-	if kind.discriminator == "one of" then return (kind.is_list and "Several of: " or "One of: ") .. table.concat(kind.choices, ", ") end
-	return kind.is_list and "List of " .. (MANY[kind.discriminator] or "") or ONE[kind.discriminator] or ""
+	if property_type.discriminator == "one of" then return (property_type.is_list and "Several of: " or "One of: ") .. table.concat(property_type.choices, ", ") end
+	return property_type.is_list and "List of " .. (PLURAL_LABELS[property_type.discriminator] or "") or LABELS[property_type.discriminator] or ""
 end
 
 -- "2026-12-27" -> the first second of that day, in UTC: a date is the same day everywhere.
-local function date_of(text)
+local function unix_seconds_from_date(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
-	local year, month, date = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
-	local day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(date or "") or 0 } --: is(day, days.Day)
-	if not year or not days.is_real(day) then return nil end
-	return days.number(day) * DAY
+	local year, month, day_text = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+	local parsed_day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day_text or "") or 0 } --: is(parsed_day, days.Day)
+	if not year or not days.is_valid_day(parsed_day) then return nil end
+	return days.day_number_from_day(parsed_day) * SECONDS_PER_DAY
 end
 
-local function number_text(number)
+local function text_from_number(number)
 	--: is(number, Number)
 	--: returns(String)
 	return ("%.14g"):format(number)
 end
 
-local function time_text(unix_seconds)
+local function text_from_time(unix_seconds)
 	--: is(unix_seconds, Number)
 	--: returns(String)
-	local day = days.from_number(math.floor(unix_seconds / DAY))
-	local own = ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
-	local rest = unix_seconds % DAY
-	if rest == 0 then return own end
-	return own .. (" %02d:%02d"):format(math.floor(rest / 3600), math.floor(rest / 60) % 60)
+	local day = days.day_from_day_number(math.floor(unix_seconds / SECONDS_PER_DAY))
+	local date_text = ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
+	local remaining_seconds = unix_seconds % SECONDS_PER_DAY
+	if remaining_seconds == 0 then return date_text end
+	return date_text .. (" %02d:%02d"):format(math.floor(remaining_seconds / 3600), math.floor(remaining_seconds / 60) % 60)
 end
 
-local function one_value(kind, name, typed)
-	--: is(kind, PropertyType); is(name, String); is(typed, String)
+local function parse_value(property_type, name, input)
+	--: is(property_type, PropertyType); is(name, String); is(input, String)
 	--: returns(Optional(Property), Optional(String))
-	local own = nil --: is(own, Optional(Property))
-	if typed == "" then return nil, "it has no value" end
-	if kind.discriminator == "number" then
-		local number = tonumber(typed)
-		if not number or number ~= number then return nil, "“" .. typed .. "” isn't a number" end
-		own = { discriminator = "number", name = name, number = number }
-	elseif kind.discriminator == "yes or no" then
-		local word = fold(typed)
-		if not YES[word] and not NO[word] then return nil, "“" .. typed .. "” is neither yes nor no" end
-		own = { discriminator = "yes or no", name = name, is_true = YES[word] == true }
-	elseif kind.discriminator == "date" then
-		local at = date_of(typed)
-		if not at then return nil, "“" .. typed .. "” isn't a date such as 2026-12-27" end
-		own = { discriminator = "time", name = name, unix_seconds = at }
-	elseif kind.discriminator == "one of" then
-		for _, one in ipairs(kind.choices) do if fold(one) == fold(typed) then own = { discriminator = "text", name = name, text = one } end end
-		if not own then return nil, "“" .. typed .. "” is none of " .. table.concat(kind.choices, ", ") end
-	else own = { discriminator = "text", name = name, text = typed } end
-	return own, nil
+	local parsed_property = nil --: is(parsed_property, Optional(Property))
+	if input == "" then return nil, "it has no value" end
+	if property_type.discriminator == "number" then
+		local number = tonumber(input)
+		if not number or number ~= number then return nil, "“" .. input .. "” isn't a number" end
+		parsed_property = { discriminator = "number", name = name, number = number }
+	elseif property_type.discriminator == "yes or no" then
+		local folded_input = fold(input)
+		if not TRUE_WORDS[folded_input] and not FALSE_WORDS[folded_input] then return nil, "“" .. input .. "” is neither yes nor no" end
+		parsed_property = { discriminator = "yes or no", name = name, is_true = TRUE_WORDS[folded_input] == true }
+	elseif property_type.discriminator == "date" then
+		local unix_seconds = unix_seconds_from_date(input)
+		if not unix_seconds then return nil, "“" .. input .. "” isn't a date such as 2026-12-27" end
+		parsed_property = { discriminator = "time", name = name, unix_seconds = unix_seconds }
+	elseif property_type.discriminator == "one of" then
+		for _, choice in ipairs(property_type.choices) do if fold(choice) == fold(input) then parsed_property = { discriminator = "text", name = name, text = choice } end end
+		if not parsed_property then return nil, "“" .. input .. "” is none of " .. table.concat(property_type.choices, ", ") end
+	else parsed_property = { discriminator = "text", name = name, text = input } end
+	return parsed_property, nil
 end
 
-function M.value(kind, name, typed)
-	--: is(kind, PropertyType); is(name, String); is(typed, String)
+function M.properties_from_input(property_type, name, input)
+	--: is(property_type, PropertyType); is(name, String); is(input, String)
 	--: returns(Optional(List(Property)), Optional(String))
-	local out = {} --: is(out, List(Property))
-	if not kind.is_list then
-		local own, why = one_value(kind, name, trimmed(typed))
-		if not own then return nil, why end
-		return { own }, nil
+	local properties = {} --: is(properties, List(Property))
+	if not property_type.is_list then
+		local parsed_property, error_message = parse_value(property_type, name, trim(input))
+		if not parsed_property then return nil, error_message end
+		return { parsed_property }, nil
 	end
-	for part in typed:gmatch("[^,]+") do
-		local text = trimmed(part)
+	for part in input:gmatch("[^,]+") do
+		local text = trim(part)
 		if text == "" then continue end
-		local own, why = one_value(kind, name, text)
-		if not own then return nil, why end
-		local is_there = false
-		for _, other in ipairs(out) do is_there = is_there or M.to_text(other) == M.to_text(own) end
-		if not is_there then out[#out + 1] = own end
+		local parsed_property, error_message = parse_value(property_type, name, text)
+		if not parsed_property then return nil, error_message end
+		local is_present = false
+		for _, present_property in ipairs(properties) do is_present = is_present or M.text_from_property(present_property) == M.text_from_property(parsed_property) end
+		if not is_present then properties[#properties + 1] = parsed_property end
 	end
-	if #out == 0 then return nil, "it has no value" end
-	return out, nil
+	if #properties == 0 then return nil, "it has no value" end
+	return properties, nil
 end
 
-function M.to_text(one)
-	--: is(one, Property)
+function M.text_from_property(this_property)
+	--: is(this_property, Property)
 	--: returns(String)
-	if one.discriminator == "text" then return one.text
-	elseif one.discriminator == "number" then return number_text(one.number)
-	elseif one.discriminator == "time" then return time_text(one.unix_seconds)
-	else return one.is_true and "yes" or "no" end
+	if this_property.discriminator == "text" then return this_property.text
+	elseif this_property.discriminator == "number" then return text_from_number(this_property.number)
+	elseif this_property.discriminator == "time" then return text_from_time(this_property.unix_seconds)
+	else return this_property.is_true and "yes" or "no" end
 end
 
-function M.format_value(one)
-	--: is(one, Property)
+function M.format_value(this_property)
+	--: is(this_property, Property)
 	--: returns(String)
-	if one.discriminator == "yes or no" then return one.is_true and "Yes" or "No" end
-	return M.to_text(one)
+	if this_property.discriminator == "yes or no" then return this_property.is_true and "Yes" or "No" end
+	return M.text_from_property(this_property)
 end
 
-function M.from_text(kind, name, text)
-	--: is(kind, PropertyType); is(name, String); is(text, String)
+function M.properties_from_stored_text(property_type, name, text)
+	--: is(property_type, PropertyType); is(name, String); is(text, String)
 	--: returns(List(Property))
-	local as_it_is = { { discriminator = "text", name = name, text = text } } --: is(as_it_is, List(Property))
-	return M.value(kind, name, text) or as_it_is
+	local unparsed_properties = { { discriminator = "text", name = name, text = text } } --: is(unparsed_properties, List(Property))
+	return M.properties_from_input(property_type, name, text) or unparsed_properties
 end
 
 -- What a text can be written as besides a text, each as a list, as one value is a list of one.
-local WRITTEN = { { discriminator = "number", choices = {}, is_list = true }, { discriminator = "date", choices = {}, is_list = true }, { discriminator = "yes or no", choices = {}, is_list = true } } --: is(WRITTEN, List(PropertyType))
-function M.readings(properties)
+local PARSED_TYPES = { { discriminator = "number", choices = {}, is_list = true }, { discriminator = "date", choices = {}, is_list = true }, { discriminator = "yes or no", choices = {}, is_list = true } } --: is(PARSED_TYPES, List(PropertyType))
+function M.with_values_parsed_from_texts(properties)
 	--: is(properties, List(Property))
 	--: returns(List(Property))
-	local out = {} --: is(out, List(Property))
-	for i, one in ipairs(properties) do out[i] = one end
-	for _, one in ipairs(properties) do
-		if one.discriminator ~= "text" then continue end
-		for _, kind in ipairs(WRITTEN) do
-			local read = M.value(kind, one.name, one.text)
-			if read then
-				for _, each in ipairs(read) do out[#out + 1] = each end
+	local all_properties = {} --: is(all_properties, List(Property))
+	for i, given_property in ipairs(properties) do all_properties[i] = given_property end
+	for _, text_property in ipairs(properties) do
+		if text_property.discriminator ~= "text" then continue end
+		for _, property_type in ipairs(PARSED_TYPES) do
+			local parsed_properties = M.properties_from_input(property_type, text_property.name, text_property.text)
+			if parsed_properties then
+				for _, parsed_property in ipairs(parsed_properties) do all_properties[#all_properties + 1] = parsed_property end
 				break
 			end
 		end
 	end
-	return out
+	return all_properties
 end
 
-function M.sorts(all)
-	--: is(all, List(Property))
+function M.get_sort_key(properties)
+	--: is(properties, List(Property))
 	--: returns(Optional(OneOf(String, Number)))
-	local first, texts = all[1], {} --: is(texts, List(String))
-	if not first then return nil end
-	if first.discriminator == "number" then return first.number elseif first.discriminator == "time" then return first.unix_seconds elseif first.discriminator == "yes or no" then return first.is_true and 1 or 0 end
-	for i, one in ipairs(all) do texts[i] = fold(M.to_text(one)) end
+	local first_property, texts = properties[1], {} --: is(texts, List(String))
+	if not first_property then return nil end
+	if first_property.discriminator == "number" then return first_property.number elseif first_property.discriminator == "time" then return first_property.unix_seconds elseif first_property.discriminator == "yes or no" then return first_property.is_true and 1 or 0 end
+	for i, listed_property in ipairs(properties) do texts[i] = fold(M.text_from_property(listed_property)) end
 	return table.concat(texts, ", ")
 end
 
-function M.span(text)
+function M.parse_date_range(text)
 	--: is(text, String)
 	--: returns(Optional(Number), Optional(Number))
-	local year, month, date = text:match("^(%d%d%d%d)$"), nil, nil --: is(month, Optional(String)); is(date, Optional(String))
+	local year, month, day_text = text:match("^(%d%d%d%d)$"), nil, nil --: is(month, Optional(String)); is(day_text, Optional(String))
 	if not year then year, month = text:match("^(%d%d%d%d)%-(%d%d?)$") end
-	if not year then year, month, date = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$") end
-	local y, m = tonumber(year or "") or 0, tonumber(month or "") or 1
-	local first = { year = y, month = m, day = tonumber(date or "") or 1 } --: is(first, days.Day)
-	if not year or not days.is_real(first) then return nil, nil end
-	local from = days.number(first) * DAY
-	if date then return from, from + DAY end
-	local next_ = month and m < 12 and { year = y, month = m + 1, day = 1 } or { year = y + 1, month = 1, day = 1 } --: is(next_, days.Day)
-	return from, days.number(next_) * DAY
+	if not year then year, month, day_text = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$") end
+	local year_number, month_number = tonumber(year or "") or 0, tonumber(month or "") or 1
+	local first_day = { year = year_number, month = month_number, day = tonumber(day_text or "") or 1 } --: is(first_day, days.Day)
+	if not year or not days.is_valid_day(first_day) then return nil, nil end
+	local start_unix_seconds = days.day_number_from_day(first_day) * SECONDS_PER_DAY
+	if day_text then return start_unix_seconds, start_unix_seconds + SECONDS_PER_DAY end
+	local next_day = month and month_number < 12 and { year = year_number, month = month_number + 1, day = 1 } or { year = year_number + 1, month = 1, day = 1 } --: is(next_day, days.Day)
+	return start_unix_seconds, days.day_number_from_day(next_day) * SECONDS_PER_DAY
 end
 
-function M.compared(wanted, read)
-	--: is(wanted, String); is(read, Function({ String }, { Optional(Number), Optional(Number) }))
-	--: returns(Optional(Bounds))
-	local own = { from = nil, to = nil, above = nil, below = nil } --: is(own, Bounds)
-	local first, last = wanted:match("^(.-)%.%.(.*)$")
-	if first and last then
-		local from, _ = read(first)
-		local _, to = read(last)
-		if first ~= "" and not from or last ~= "" and not to or not from and not to then return nil end
-		own.from, own.to = from, to
-		return own
+function M.parse_comparison(comparison, parse_range)
+	--: is(comparison, String); is(parse_range, Function({ String }, { Optional(Number), Optional(Number) }))
+	--: returns(Optional(ComparisonBounds))
+	local bounds = { inclusive_min = nil, inclusive_max = nil, exclusive_min = nil, exclusive_max = nil } --: is(bounds, ComparisonBounds)
+	local start_text, end_text = comparison:match("^(.-)%.%.(.*)$")
+	if start_text and end_text then
+		local start_number, _ = parse_range(start_text)
+		local _, end_number = parse_range(end_text)
+		if start_text ~= "" and not start_number or end_text ~= "" and not end_number or not start_number and not end_number then return nil end
+		bounds.inclusive_min, bounds.inclusive_max = start_number, end_number
+		return bounds
 	end
-	local sign, rest = wanted:match("^([<>]=?)(.+)$")
-	local low, high = read(rest or wanted)
-	if not low or not high then return nil end
-	if sign == ">=" then own.from = low elseif sign == "<=" then own.to = high elseif sign == ">" then own.above = high elseif sign == "<" then own.below = low else own.from, own.to = low, high end
-	return own
+	local operator, operand_text = comparison:match("^([<>]=?)(.+)$")
+	local range_start, range_end = parse_range(operand_text or comparison)
+	if not range_start or not range_end then return nil end
+	if operator == ">=" then bounds.inclusive_min = range_start elseif operator == "<=" then bounds.inclusive_max = range_end elseif operator == ">" then bounds.exclusive_min = range_end elseif operator == "<" then bounds.exclusive_max = range_start else bounds.inclusive_min, bounds.inclusive_max = range_start, range_end end
+	return bounds
 end
 
 -- "number from to" has both of its ends in it, so an end that isn't to be in it is taken out by a second condition.
-function M.numbers(name, bounds)
-	--: is(name, String); is(bounds, Bounds)
+function M.number_conditions_from_bounds(name, bounds)
+	--: is(name, String); is(bounds, ComparisonBounds)
 	--: returns(List(property.Condition))
-	local above, below = bounds.above, bounds.below
-	local out = { { discriminator = "number from to", name = name, min_number = bounds.from or above, max_number = bounds.to or below } } --: is(out, List(property.Condition))
-	if above then out[#out + 1] = { discriminator = "not", condition = { discriminator = "number from to", name = name, min_number = above, max_number = above } } end
-	if below then out[#out + 1] = { discriminator = "not", condition = { discriminator = "number from to", name = name, min_number = below, max_number = below } } end
-	return out
+	local exclusive_min, exclusive_max = bounds.exclusive_min, bounds.exclusive_max
+	local conditions = { { discriminator = "number from to", name = name, min_number = bounds.inclusive_min or exclusive_min, max_number = bounds.inclusive_max or exclusive_max } } --: is(conditions, List(property.Condition))
+	if exclusive_min then conditions[#conditions + 1] = { discriminator = "not", condition = { discriminator = "number from to", name = name, min_number = exclusive_min, max_number = exclusive_min } } end
+	if exclusive_max then conditions[#conditions + 1] = { discriminator = "not", condition = { discriminator = "number from to", name = name, min_number = exclusive_max, max_number = exclusive_max } } end
+	return conditions
 end
 
 -- A span of time ends with the first second after it, which "time from before" doesn't have in it: so the end of a span is its `before`, and what is beyond a span
 -- begins there.
 function M.time_conditions_from_bounds(name, bounds)
-	--: is(name, String); is(bounds, Bounds)
+	--: is(name, String); is(bounds, ComparisonBounds)
 	--: returns(List(property.Condition))
-	local out = { { discriminator = "time from before", name = name, from_unix_seconds = bounds.from or bounds.above, before_unix_seconds = bounds.to or bounds.below } } --: is(out, List(property.Condition))
-	return out
+	local conditions = { { discriminator = "time from before", name = name, from_unix_seconds = bounds.inclusive_min or bounds.exclusive_min, before_unix_seconds = bounds.inclusive_max or bounds.exclusive_max } } --: is(conditions, List(property.Condition))
+	return conditions
 end
 
-local function number_of(text)
+local function parse_number_range(text)
 	--: is(text, String)
 	--: returns(Optional(Number), Optional(Number))
-	local n = tonumber(text)
-	return n, n
+	local number = tonumber(text)
+	return number, number
 end
 
-function M.conditions(kind, name, wanted)
-	--: is(kind, PropertyType); is(name, String); is(wanted, String)
+function M.conditions_from_search_value(property_type, name, input)
+	--: is(property_type, PropertyType); is(name, String); is(input, String)
 	--: returns(Optional(List(property.Condition)))
-	local out = {} --: is(out, List(property.Condition))
-	if kind.discriminator == "number" then
-		local bounds = M.compared(wanted, number_of)
-		return bounds and M.numbers(name, bounds) or nil
-	elseif kind.discriminator == "date" then
-		local bounds = M.compared(wanted, M.span)
+	local conditions = {} --: is(conditions, List(property.Condition))
+	if property_type.discriminator == "number" then
+		local bounds = M.parse_comparison(input, parse_number_range)
+		return bounds and M.number_conditions_from_bounds(name, bounds) or nil
+	elseif property_type.discriminator == "date" then
+		local bounds = M.parse_comparison(input, M.parse_date_range)
 		return bounds and M.time_conditions_from_bounds(name, bounds) or nil
-	elseif kind.discriminator == "yes or no" then
-		local word = fold(wanted)
-		if not YES[word] and not NO[word] then return nil end
-		out[1] = { discriminator = "is so", name = name, is_true = YES[word] == true }
-	elseif kind.discriminator == "one of" then out[1] = { discriminator = "text is", name = name, text = wanted }
-	else out[1] = { discriminator = "text has", name = name, text = wanted } end
-	return out
+	elseif property_type.discriminator == "yes or no" then
+		local folded_input = fold(input)
+		if not TRUE_WORDS[folded_input] and not FALSE_WORDS[folded_input] then return nil end
+		conditions[1] = { discriminator = "is so", name = name, is_true = TRUE_WORDS[folded_input] == true }
+	elseif property_type.discriminator == "one of" then conditions[1] = { discriminator = "text is", name = name, text = input }
+	else conditions[1] = { discriminator = "text has", name = name, text = input } end
+	return conditions
 end
 
 return M

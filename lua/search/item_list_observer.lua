@@ -49,7 +49,7 @@ function kinds.Row(watcher)
 	local function create_observed_value(value)
 		--: is(value, item_list.Row)
 		--: returns(Row)
-		local own = { key = value.key, name = value.name, properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Row)
+		local own = { key = value.key, name = value.name, properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Row)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -57,7 +57,7 @@ end
 function texts.Row(value)
 	--: is(value, Row)
 	--: returns(String)
-	return call_observer.fields("Row", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("Row", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 
 function kinds.ListChanges(watcher)
@@ -66,7 +66,7 @@ function kinds.ListChanges(watcher)
 	local function create_observed_value(value)
 		--: is(value, item_list.ListChanges)
 		--: returns(ListChanges)
-		local own = { rows = call_observer.list(kinds.Row(watcher)).create_observed_value(value.rows), deleted_keys = value.deleted_keys } --: is(own, ListChanges)
+		local own = { rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.rows), deleted_keys = value.deleted_keys } --: is(own, ListChanges)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -74,7 +74,7 @@ end
 function texts.ListChanges(value)
 	--: is(value, ListChanges)
 	--: returns(String)
-	return call_observer.fields("ListChanges", call_observer.field("rows", call_observer.list_text(texts.Row)(value.rows)) .. call_observer.field("deleted_keys", call_observer.list_text(call_observer.quoted)(value.deleted_keys)))
+	return call_observer.format_record("ListChanges", call_observer.format_field("rows", call_observer.create_list_formatter(texts.Row)(value.rows)) .. call_observer.format_field("deleted_keys", call_observer.create_list_formatter(call_observer.quote_text)(value.deleted_keys)))
 end
 
 function kinds.Listing(watcher)
@@ -99,8 +99,8 @@ function kinds.Listing(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Row(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Row(watcher)), watcher.began, function(result)
 				local call = { does = "item_list.Listing.find_one", on = on(), given = given_noted, result = result } --: is(call, Listing_find_one)
 				return call
 			end)(told)
@@ -157,11 +157,11 @@ function M.to_text(call)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
 	elseif call.does == "item_list.Listing.list" then
-		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Row))(call.result)
+		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Row))(call.result)
 	elseif call.does == "item_list.Listing.find_one" then
-		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Row))(call.result)
+		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
 	else
-		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.heard_text(texts.ListChanges)(call.heard)
+		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.ListChanges)(call.heard)
 	end
 end
 

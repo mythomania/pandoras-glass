@@ -57,7 +57,7 @@ end
 local function days_from(today)
 	--: is(today, days.Day)
 	--: returns(List(Offered))
-	local before = days.from_number(days.number(today) - 1)
+	local before = days.day_from_day_number(days.day_number_from_day(today) - 1)
 	local last_month = today.month > 1 and { year = today.year, month = today.month - 1, day = 1 } or { year = today.year - 1, month = 12, day = 1 } --: is(last_month, days.Day)
 	local last_year = { year = today.year - 1, month = 1, day = 1 } --: is(last_year, days.Day)
 	local out = { { value = day_text(today, 10), note = "Today" }, { value = day_text(before, 10), note = "Yesterday" }, { value = day_text(today, 7), note = "This month" },
@@ -83,7 +83,7 @@ local function values_of(o, name)
 	else
 		local has = {} --: is(has, Set(String))
 		for _, one in ipairs(o.recent()) do
-			local text = property_kind.to_text(one)
+			local text = property_kind.text_from_property(one)
 			if one.name == name and not has[text] then out[#out + 1], has[text] = { value = text, note = nil }, true end
 		end
 	end
@@ -96,7 +96,7 @@ local function names_of(o)
 	local out, has = {}, {} --: is(out, List(Offered)); is(has, Set(String))
 	for _, name in ipairs(o.names()) do
 		local kind = o.kind_of(name)
-		if typed_names.is_typed(name) and not has[name] then out[#out + 1], has[name] = { value = name, note = kind and property_kind.label(kind) or "Property" }, true end
+		if typed_names.is_typed(name) and not has[name] then out[#out + 1], has[name] = { value = name, note = kind and property_kind.get_label(kind) or "Property" }, true end
 	end
 	if o.scopes and not has["in"] then out[#out + 1], has["in"] = { value = "in", note = "Source" }, true end
 	if o.knows_metadata then for _, name in ipairs(typed_names.list_property_names()) do if not has[name] then out[#out + 1], has[name] = { value = name, note = "Metadata" }, true end end end

@@ -32,8 +32,8 @@ return function(tools, connection)
 	-- Which one each is, whether or not it is shown any more.
 	local ids = weak_map() --: is(ids, Map(notices.Notice, Number))
 	return { follow = function(follower)
-		--: is(follower, results.Follower(notices.Happening))
-		local steady, is_stopped, shown, has_missed = results.steady(follower), false, {}, false
+		--: is(follower, results.EventListener(notices.Happening))
+		local steady, is_stopped, shown, has_missed = results.create_deduplicating_listener(follower), false, {}, false
 		--: is(shown, Map(Number, Shown))
 		local release = function() end
 		local function signal_closed(id, reason)
@@ -139,10 +139,10 @@ return function(tools, connection)
 				if is_stopped then return end
 				if problem then
 					has_missed = true
-					steady.interrupted(problem.text)
+					steady.on_interrupted(problem.text)
 					return tools.schedule(try, tools.now_ms() + AGAIN_MS)
 				end
-				steady.started({ can_have_missed_events = has_missed })
+				steady.on_started({ can_have_missed_events = has_missed })
 			end)
 		end
 		tools.schedule(try, tools.now_ms())

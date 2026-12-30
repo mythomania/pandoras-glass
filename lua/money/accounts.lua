@@ -33,31 +33,31 @@ function M.properties_of(booking)
 	--: is(booking, Booking)
 	--: returns(List(property.Property))
 	local amount = booking.amount
-	local all = { { discriminator = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { discriminator = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { discriminator = "yes or no", name = "is_pending", is_true = booking.is_pending } }
+	local all = { { discriminator = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { discriminator = "time", name = "booked_at", unix_seconds = days.day_number_from_day(booking.on) * 86400 }, { discriminator = "yes or no", name = "is_pending", is_true = booking.is_pending } }
 	--: is(all, List(property.Property))
-	if booking.with ~= "" then all[#all + 1] = property.person(booking.with) end
+	if booking.with ~= "" then all[#all + 1] = property.create_person_property(booking.with) end
 	if booking.text ~= "" then all[#all + 1] = property.create_note_property(booking.text) end
-	for _, one in ipairs(booking.categories) do all[#all + 1] = property.tag(one) end
+	for _, one in ipairs(booking.categories) do all[#all + 1] = property.create_tag_property(one) end
 	return all
 end
 
 function M.findable(account)
 	--: is(account, Account)
 	--: returns(finding.SearchableSource(Booking))
-	return finding.by_looking(account.list_bookings, M.properties_of)
+	return finding.create_searchable_from_list(account.list_bookings, M.properties_of)
 end
 
 function M.source(tools, account)
 	--: is(tools, results.EventLoop); is(account, Account)
-	--: returns(sources.Source(Booking))
-	return sources.create_source_from_list({ event_loop = tools, list = account.list_bookings, get_key = function(booking) return booking.key end, find_one = account.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	--: returns(sources.IndexSource(Booking))
+	return sources.create_source_from_list({ event_loop = tools, list_all_items = account.list_bookings, get_key = function(booking) return booking.key end, find_one = account.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 -- For impls: what is the same for the same booking, wherever it's read from.
 function M.key_from_transaction(said)
 	--: is(said, Said)
 	--: returns(String)
-	return keys.of_content({ ("%d"):format(days.number(said.on)), amounts.write(said.amount), said.with, said.text })
+	return keys.key_from_content({ ("%d"):format(days.day_number_from_day(said.on)), amounts.write(said.amount), said.with, said.text })
 end
 
 -- For impls: said: in the order of the source.
@@ -73,7 +73,7 @@ function M.account(tools, name, said, read_balances)
 		--: returns(List(Booking))
 		local before = all
 		if before then return before end
-		local now, distinct = {}, keys.new()
+		local now, distinct = {}, keys.create_deduplicator()
 		--: is(now, List(Booking))
 		for i, one in ipairs(said) do
 			local own = { key = distinct(M.key_from_transaction(one)), on = one.on, amount = one.amount, with = one.with, text = one.text, is_pending = one.is_pending, categories = one.categories }
@@ -97,7 +97,7 @@ function M.newest_first(bookings)
 	--: is(places, Map(Booking, Number)); is(all, List(Booking))
 	for i, one in ipairs(bookings) do places[one], all[i] = i, one end
 	table.sort(all, function(a, b)
-		local x, y = days.number(a.on), days.number(b.on)
+		local x, y = days.day_number_from_day(a.on), days.day_number_from_day(b.on)
 		if x ~= y then return x > y end
 		return (places[a] or 0) > (places[b] or 0)
 	end)

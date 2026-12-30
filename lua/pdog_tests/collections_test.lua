@@ -77,13 +77,13 @@ local function has(name) return { discriminator = "has", name = name } end
 local function no(condition) return { discriminator = "not", condition = condition } end
 local function any(...) return { discriminator = "any of", conditions = { ... } } end
 local function from_to(name, from, to) return { discriminator = "number from to", name = name, min_number = from, max_number = to } end
-local RED, ANN = property.tag("red"), text("artist", "Ann")
+local RED, ANN = property.create_tag_property("red"), text("artist", "Ann")
 local ALL = {}
 
 function CHECKS.each_kind_of_query_finds_the_same(world, own, eq)
 	local collection = own.collection
 	eq(contents(world, collection, ALL), "")
-	add(world, own, "one", { RED, ANN, property.tag("Blue sky") })
+	add(world, own, "one", { RED, ANN, property.create_tag_property("Blue sky") })
 	add(world, own, "two", { RED, text("artist", "Bob Ann"), text("mood", "2014") })
 	add(world, own, "three", { text(ODD, ODD_VALUE), text("artist", "ANN") })
 	add(world, own, "four", {})
@@ -215,15 +215,15 @@ function CHECKS.values_are_kept_or_refused(world, own, eq)
 end
 
 function CHECKS.a_file_can_have_several_tags(world, own, eq)
-	local file = add(world, own, "one", { RED, property.tag("blue") })
-	world.value(function(told) return file.add_another_property(property.tag("green"), told) end)
+	local file = add(world, own, "one", { RED, property.create_tag_property("blue") })
+	world.value(function(told) return file.add_another_property(property.create_tag_property("green"), told) end)
 	world.value(function(told) return file.add_another_property(RED, told) end)
 	world.value(function(told) return file.set_property(ANN, told) end)
 	eq(properties(world, file), "artist=text:Ann, tag=text:blue, tag=text:green, tag=text:red")
-	world.value(function(told) return file.remove_property(property.tag("blue"), told) end)
+	world.value(function(told) return file.remove_property(property.create_tag_property("blue"), told) end)
 	eq(contents(world, own.collection, { tagged("green"), tagged("red") }), "one")
 	eq(contents(world, own.collection, { tagged("blue") }), "")
-	world.value(function(told) return file.set_property(property.tag("only"), told) end)
+	world.value(function(told) return file.set_property(property.create_tag_property("only"), told) end)
 	eq(properties(world, file), "artist=text:Ann, tag=text:only")
 end
 
@@ -256,7 +256,7 @@ end
 function CHECKS.several_changes_at_once_are_all_kept(world, own, eq)
 	local file = add(world, own, "one", {})
 	local count, problem = 0, nil
-	for _, one in ipairs({ RED, ANN, text("mood", "calm"), property.tag("blue") }) do
+	for _, one in ipairs({ RED, ANN, text("mood", "calm"), property.create_tag_property("blue") }) do
 		file.add_another_property(one, function(result)
 			count = count + 1
 			if result.discriminator ~= "done" then problem = result.error_message or result.discriminator end
@@ -305,7 +305,7 @@ function CHECKS.what_is_gone_is_not_an_empty_answer(world, own, eq)
 	eq(times, 1)
 	if not own.leave then return end
 	own.leave()
-	for _, start in ipairs({ function(done) return collection.find_items({ tagged("red") }, done) end, function(done) return collection.find_items({}, done) end, function(done) return file.set_property(property.tag("blue"), done) end,
+	for _, start in ipairs({ function(done) return collection.find_items({ tagged("red") }, done) end, function(done) return collection.find_items({}, done) end, function(done) return file.set_property(property.create_tag_property("blue"), done) end,
 		file.list_properties, function(done) return collection.add_file({ content = "two", properties = {} }, done) end }) do
 		local result = world.ask(start)
 		assert(result.discriminator == "failed" or result.discriminator == "not now", result.discriminator)
@@ -338,7 +338,7 @@ only("on_a_disk_properties_are_extended_attributes", "of_a_disk", function(world
 end)
 only("our_store_has_only_the_fields_that_it_was_told_of", "in_our_store", function(world, own, eq)
 	local file = add(world, own, "one", {})
-	for _, one in ipairs({ text("unknown", "x"), text("year", "2014"), { discriminator = "number", name = "artist", number = 1 }, property.tag("") }) do
+	for _, one in ipairs({ text("unknown", "x"), text("year", "2014"), { discriminator = "number", name = "artist", number = 1 }, property.create_tag_property("") }) do
 		eq(world.ask(function(told) return file.set_property(one, told) end).discriminator, "failed")
 		eq(world.ask(function(told) return own.collection.add_file({ content = "two", properties = { one } }, told) end).discriminator, "failed")
 	end

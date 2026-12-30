@@ -17,10 +17,10 @@ local win = require("c.win")
 local words = require("commands.argument_list")
 
 --: local Call = words.Call
---: local Place = places_of.Place
+--: local Place = places_of.PathCapability
 --: local Refusal = running.StartErrorCode
 --: local How = running.RunOptions
---: local Change = running.Change
+--: local Change = running.ProcessFileChange
 --: local Changes = running.FileChanges
 --: local Ending = running.ProcessResult
 --: local On = running.ProcessListener
@@ -88,17 +88,17 @@ return function(opts)
 			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
 		end
 		table.sort(list, function(a, b) return a.path < b.path end)
-		return { list = list, is_complete = before.is_whole and after.is_whole }
+		return { changed_files = list, is_complete = before.is_whole and after.is_whole }
 	end
 
 	local function shut(program, handed, has_network)
 		--: is(program, String); is(handed, List(Place)); is(has_network, Boolean)
 		--: returns(Optional(win.win_container), Optional(String), Optional(Refusal))
-		local container, code = c.win_shut("pdog." .. hash.hex(opts.random(16)), has_network and 1 or 0, opts.notes)
+		local container, code = c.win_shut("pdog." .. hash.hex_from_bytes(opts.random(16)), has_network and 1 or 0, opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code), refusal(code) end
 		-- What comes with it is usually beside it.
 		local wanted, rights = { path.dirname(program) }, { "read" } --: is(rights, List(String))
-		for _, place in ipairs(handed) do wanted[#wanted + 1], rights[#rights + 1] = place.root, place.access end
+		for _, place in ipairs(handed) do wanted[#wanted + 1], rights[#rights + 1] = place.root_path, place.access end
 		for index, at in ipairs(wanted) do
 			local ok, reason = c.win_let_at(container, at, rights[index] == "write" and 1 or 0)
 			-- Programs of Windows itself can be read by every container, and nobody but Windows may change that.
@@ -197,15 +197,15 @@ return function(opts)
 		--: is(call, Call); is(how, How); is(on, On)
 		--: returns(Optional(Run), Optional(String), Optional(Refusal))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
-		local writable, handed = {}, { how.directory } --: is(writable, List(Place)); is(handed, List(Place))
+		local writable, handed = {}, { how.process_working_directory } --: is(writable, List(Place)); is(handed, List(Place))
 		for _, place in ipairs(call.path_capabilities) do handed[#handed + 1] = place end
 		for _, place in ipairs(handed) do
-			if not places.is_given(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
+			if not places.is_issued_capability(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
 			if place.access == "write" then writable[#writable + 1] = place end
 		end
 		local container = nil --: is(container, Optional(win.win_container))
 		if opts.is_shut_in then
-			local made, why, reason = shut(self.path, handed, how.network == true)
+			local made, why, reason = shut(self.path, handed, how.allows_network == true)
 			if not made then return nil, why, reason end
 			container = made
 		end
@@ -217,9 +217,9 @@ return function(opts)
 			local own = text.take(function(room) return c.win_about(c.WIN_LOCAL_DATA, room) end)
 			environment[#environment + 1] = "LOCALAPPDATA=" .. files.native_path_from_path(own or "/C:/")
 		end
-		local limits, before, began = how.limits, how.notes_files and snapshot(writable) or nil, opts.now_ms()
-		local program, why, code = start({ path = self.path, words = call.arguments, directory = how.directory.path, environment = environment, container = container,
-			most_bytes = limits and limits.memory_bytes, pipes = how.on_pipes_of_its_own and c.WIN_PIPES_3_AND_4 or c.WIN_USUAL_PIPES })
+		local limits, before, began = how.resource_limits, how.records_file_changes and snapshot(writable) or nil, opts.now_ms()
+		local program, why, code = start({ path = self.path, words = call.arguments, directory = how.process_working_directory.path, environment = environment, container = container,
+			most_bytes = limits and limits.max_memory_bytes, pipes = how.uses_separate_pipes and c.WIN_PIPES_3_AND_4 or c.WIN_USUAL_PIPES })
 		if not program then
 			if container then c.win_unshut(container) end
 			return nil, why, refusal(code)
@@ -227,7 +227,7 @@ return function(opts)
 		local run = setmetatable({ program = program, is_open = { true, true }, told = {}, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, is_too_long = false, stop_at = nil,
 			look = function() end }, Run)
 		--: is(run.is_open, Map(Number, Boolean)); is(run.told, Map(Number, Function({ String }, {}))); is(run.queue, List(String)); is(run.stop_at, Optional(Number))
-		if on.output then run.told[1] = on.output end
+		if on.on_output then run.told[1] = on.on_output end
 		if on.on_stderr then run.told[2] = on.on_stderr end
 		local ending, ended_at, unwatch = nil, 0, function() end --: is(ending, Optional(Ending))
 		function run.look()
@@ -236,7 +236,7 @@ return function(opts)
 			if not ending then
 				local result = c.win_program_result(program.own)
 				if result < 0 then
-					local seconds = limits and limits.seconds
+					local seconds = limits and limits.max_duration_seconds
 					if seconds and not run.stop_at and now - began >= seconds * 1000 then
 						run.is_too_long = true
 						return run:stop()
@@ -246,7 +246,7 @@ return function(opts)
 					return turns.wake(run.look, next_look)
 				end
 				ended_at = now
-				ending = { code = result, signal = nil, stopped = run.stop_at ~= nil and not run.is_too_long, is_too_long = run.is_too_long, ms = now - began, files = nil }
+				ending = { process_exit_code = result, termination_signal = nil, was_stopped = run.stop_at ~= nil and not run.is_too_long, has_exceeded_time_limit = run.is_too_long, duration_ms = now - began, file_changes = nil }
 			end
 			-- The last it wrote may still be in the pipes.
 			if next(run.is_open) and (run.is_held or now - ended_at < LEFT_OPEN_MS) then return turns.wake(run.look, now + LOOK_MS) end
@@ -258,12 +258,12 @@ return function(opts)
 			program.close()
 			if container then c.win_unshut(container) end
 			local told = ending
-			if before and told then told.files = compare(before, snapshot(writable)) end
+			if before and told then told.file_changes = compare(before, snapshot(writable)) end
 			if told then on.on_exit(told) end
 		end
 		unwatch = turns.watch(function() return ending == nil and c.win_program_result(program.own) >= 0 end, run.look)
 		hear(run)
-		if not how.input then run:finish_input() end
+		if not how.accepts_input then run:finish_input() end
 		run.look()
 		return run, nil, nil
 	end
@@ -273,11 +273,11 @@ return function(opts)
 	local function open(where)
 		--: is(where, String)
 		--: returns(Optional(running.Program), Optional(String), Optional(Refusal))
-		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
+		if not path.is_absolute(where) then return nil, "a program needs an absolute path", "wrong" end
 		-- What has no ending could be a script for another system beside it.
 		local own = files.find_file_type(where .. ".exe") == "file" and where .. ".exe" or files.find_file_type(where) == "file" and where or nil
 		if not own then return nil, where .. " isn't there", "missing" end
 		return setmetatable({ path = own, name = where:match("[^/]*$") or where, is_shut_in = opts.is_shut_in }, Program), nil, nil
 	end
-	return { place = places.give, open = open }
+	return { place = places.issue_capability, open = open }
 end

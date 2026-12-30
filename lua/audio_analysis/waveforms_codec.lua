@@ -10,7 +10,7 @@ local file_codec = require("files.file_codec")
 local VERSION = "abaf87b5"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Waveforms_of = weak.create() --: is(Waveforms_of, weak.WeakTable(carried.Entry, waveforms.Waveforms))
+local Waveforms_of = weak.create() --: is(Waveforms_of, weak.WeakTable(carried.RegisteredObject, waveforms.Waveforms))
 local Waveforms_at = weak.create() --: is(Waveforms_at, weak.WeakTable(waveforms.Waveforms, String))
 
 function M.Waveform(side)
@@ -20,19 +20,19 @@ function M.Waveform(side)
 		--: is(value, waveforms.Waveform)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("levels", carried.list(carried.number, side).write(value.levels, way .. "/levels")), carried.field("seconds", carried.number.write(value.seconds, way .. "/seconds")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("levels", carried.list(carried.number, side).write(value.levels, way .. "/levels")), carried.serialize_field("seconds", carried.number.write(value.seconds, way .. "/seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(waveforms.Waveform)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { levels = carried.list(carried.number, side).read(f.levels), seconds = carried.number.read(f.seconds) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Waveforms(side)
@@ -43,28 +43,28 @@ function M.Waveforms(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = Waveforms_at.get(value)
-		if at then return carried.reference(at, {  }) end
+		if at then return carried.serialize_reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_read = value.read
 		calls["read"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_codec.File(side).read(given)
-			return carried.give(function(told) return own_read(own_given, told) end, M.Waveform(side), own_way, hear)
+			return carried.serve_call(function(told) return own_read(own_given, told) end, M.Waveform(side), own_way, hear)
 		end }
-		local entry = side.register_object(way, "audio_analysis.waveforms.Waveforms", carried.join({  }), calls)
+		local entry = side.register_object(way, "audio_analysis.waveforms.Waveforms", carried.join_fields({  }), calls)
 		Waveforms_of.set(entry, value)
-		return entry.text
+		return entry.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(waveforms.Waveforms)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
+		local f = values.expect_fields(value)
+		local at = values.expect_text(f.at)
+		if values.is_null_or_missing(f.can) then
 			local entry = side.find_object(at)
-			return entry and Waveforms_of.get(entry) or values.wrong("Waveforms")
+			return entry and Waveforms_of.get(entry) or values.reject("Waveforms")
 		end
 		local own = {
-			read = function(given, told) return carried.ask(side, at, "read", "reads", file_codec.File(side).write(given, ""), M.Waveform(side), told) end,
+			read = function(given, told) return carried.call_remote_method(side, at, "read", "reads", file_codec.File(side).write(given, ""), M.Waveform(side), told) end,
 		} --: is(own, waveforms.Waveforms)
 		Waveforms_at.set(own, at)
 		return own
@@ -73,7 +73,7 @@ function M.Waveforms(side)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 return M

@@ -46,7 +46,7 @@ return function(options)
 				--: is(parts, List(Json))
 				for k, part in ipairs(one.parts) do
 					if part.discriminator == "text" then parts[k] = object({ type = "text", text = part.text })
-					else parts[k] = object({ type = "image", source = object({ type = "base64", media_type = part.content_type, data = hash.base64(part.content) }) }) end
+					else parts[k] = object({ type = "image", source = object({ type = "base64", media_type = part.content_type, data = hash.base64_from_bytes(part.content) }) }) end
 				end
 				messages[i] = object({ role = one.by == "person" and "user" or "assistant", content = { discriminator = "list", items = parts } })
 			end

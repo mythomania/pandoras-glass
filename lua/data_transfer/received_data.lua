@@ -38,7 +38,7 @@ local ABOUT = { PROMISED, PROMISED_NAME, HTML, MOZ_URL }
 local function candidates(types)
 	--: is(types, Map(String, Boolean))
 	--: returns(List(String))
-	local out, text = {}, selections.text_type(types)
+	local out, text = {}, selections.find_text_type(types)
 	--: is(out, List(String))
 	for _, one in ipairs(FILES) do if types[one] then out[#out + 1] = one end end
 	local bytes = {}
@@ -218,7 +218,7 @@ function M.read_items(given, tools, done)
 			local link = about.picture or address or about.link
 			return finish(link and { { link = link, title = about.title } } or {})
 		end
-		local is_text = mime == selections.text_type(given.types)
+		local is_text = mime == selections.find_text_type(given.types)
 		local function came_in(data)
 			--: is(data, Optional(String))
 			--: returns()

@@ -43,7 +43,7 @@ function M.new(o)
 	local function path_of(address)
 		--: is(address, String)
 		--: returns(Optional(String))
-		return o.folder and o.folder .. "/" .. hash.hex(hash.sha256(address)) or nil
+		return o.folder and o.folder .. "/" .. hash.hex_from_bytes(hash.sha256(address)) or nil
 	end
 	local function make_room(folder)
 		--: is(folder, String)

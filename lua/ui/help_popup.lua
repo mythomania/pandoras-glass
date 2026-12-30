@@ -179,7 +179,7 @@ function Popup:update_popup(field, x, y, w, h)
 end
 
 function Popup:event(e)
-	--: is(e, windows.Event)
+	--: is(e, windows.WindowEvent)
 	--: returns(Boolean)
 	local near = self.near
 	return near ~= nil and near:event(e)

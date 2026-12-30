@@ -76,7 +76,7 @@ local function is_day(text)
 	--: is(text, String)
 	--: returns(Boolean)
 	local year, month, day = text:match("^(%d%d%d%d)-(%d%d)-(%d%d)$")
-	return year ~= nil and days.is_real({ year = tonumber(year) or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 })
+	return year ~= nil and days.is_valid_day({ year = tonumber(year) or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 })
 end
 local function called(column)
 	--: is(column, String)
@@ -141,7 +141,7 @@ end
 local function content_of(page, text, is_partial)
 	--: is(page, service.Page); is(text, String); is(is_partial, Boolean)
 	--: returns(String)
-	local all = { property.title(title_of(page)) }
+	local all = { property.create_title_property(title_of(page)) }
 	--: is(all, List(property.Property))
 	for column, value in pairs(page.properties) do for _, one in ipairs(said_by(column, value)) do all[#all + 1] = one end end
 	if is_partial then all[#all + 1] = { discriminator = "yes or no", name = PARTIAL, is_true = true } end
@@ -244,7 +244,7 @@ function M.open(options, told)
 		local count = 0
 		local function try()
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			count = count + 1
 			steps.set_current_operation(start(function(answer, outcome)
 				if answer ~= nil then return next_(answer) end

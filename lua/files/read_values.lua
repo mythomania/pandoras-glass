@@ -130,14 +130,14 @@ function M.new(o)
 		--: returns()
 		is_loaded = true
 		local bytes = saved and saved.read()
-		local list = bytes and telling.unpacked(bytes) or {}
+		local list = bytes and telling.decode_texts(bytes) or {}
 		if list[1] ~= FORMAT or list[2] ~= version then return end
-		local taker = telling.taker(list, 3)
-		for _ = 1, taker.number() do
-			local folder = folder_of(taker.text())
-			for _ = 1, taker.number() do
-				local name, mark = taker.text(), taker.text()
-				folder.files[name] = { mark = mark, properties = taker.properties(), from = "saved" }
+		local taker = telling.create_reader(list, 3)
+		for _ = 1, taker.read_next_number() do
+			local folder = folder_of(taker.read_next_text())
+			for _ = 1, taker.read_next_number() do
+				local name, mark = taker.read_next_text(), taker.read_next_text()
+				folder.files[name] = { mark = mark, properties = taker.read_next_properties(), from = "saved" }
 				folder.count, count = folder.count + 1, count + 1
 			end
 		end
@@ -163,11 +163,11 @@ function M.new(o)
 				local entry = folder.files[name]
 				if not entry then continue end
 				out[#out + 1], out[#out + 2] = name, entry.mark
-				telling.put_properties(out, entry.properties)
+				telling.append_properties(out, entry.properties)
 			end
 		end
 		out[3] = tostring(said)
-		saved.write(telling.packed(out))
+		saved.write(telling.encode_texts(out))
 	end
 	local function save_soon()
 		--: returns()

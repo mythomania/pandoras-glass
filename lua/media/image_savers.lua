@@ -51,7 +51,7 @@ local function saver(tools, memory, finder, program)
 		local function finish(result)
 			--: is(result, results.Result(String))
 			if result.discriminator ~= "done" then return told(result) end
-			told(results.with_losses(result.value, losses))
+			told(results.success_with_data_losses(result.value, losses))
 		end
 		--: is(finish, results.ResultCallback(String))
 		if quality.discriminator == "exact" then return program.encode(shown, how, nil, finish) end
@@ -67,13 +67,13 @@ local function saver(tools, memory, finder, program)
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(program.decode(content, format, shown, function(decoded)
 				if decoded.discriminator ~= "done" then return judged(decoded) end
-				if steps.is_stopped() then return judged({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return judged({ discriminator = "stopped" }) end
 				steps.set_current_operation(finder.measure_similarity({ one = shown, other = decoded.value }, judged))
 			end))
 			return steps.operation
 		end, function(result)
 			-- WebP has fewer colors than pixels unless it's exact.
-			if result.discriminator ~= "failed" or quality.discriminator ~= "alike" or not format.can_be_exact or steps.is_stopped() then return finish(result) end
+			if result.discriminator ~= "failed" or quality.discriminator ~= "alike" or not format.can_be_exact or steps.is_canceled() then return finish(result) end
 			steps.set_current_operation(program.encode(shown, how, nil, finish))
 		end))
 		return steps.operation

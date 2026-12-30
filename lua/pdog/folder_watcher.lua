@@ -83,7 +83,7 @@ function M.new(o)
 					folder.is_begun = false
 					changed(ANY)
 				else
-					local one = json.read_any(heard.value)
+					local one = json.parse_surrogateescape(heard.value)
 					changed(type(one) == "string" and one or ANY)
 				end
 			end)

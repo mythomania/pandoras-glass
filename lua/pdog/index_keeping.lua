@@ -2,7 +2,7 @@
 -- own process does none of it. pdog/index_start.lua is that process.
 --
 --   index_keeping(sys) -> filing.serve's `keeping`. sys: worker_process.lua's Inside
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local finding_indexed = require("search.indexed_source")
 local folder_indexed = require("folders.folder_index")
 local keeping = require("search.index_maintenance")
@@ -13,8 +13,8 @@ local executables = require("executable_files.executable_metadata").new({})
 local file_properties = require("pdog.file_properties")
 
 return function(sys)
-	--: is(sys, companions.WorkerContext)
-	local disk = nil --: is(disk, Optional(companions.DiskFolders))
+	--: is(sys, worker_processes.WorkerContext)
+	local disk = nil --: is(disk, Optional(worker_processes.DiskFolders))
 	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, schedule = sys.schedule } --: is(tools, finding_indexed.EventLoopWithUnixTime)
 	return keeping.create_server({ now_ms = sys.now_ms, schedule = sys.schedule, create_index_maintainer = folder_indexed.create_index_maintainer({ dependencies = tools, get_folder = function(path)
 		local own = disk or sys.disk_folders(true)

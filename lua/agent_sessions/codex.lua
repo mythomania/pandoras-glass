@@ -73,7 +73,7 @@ return function(options)
 	local function attach(program, told)
 		--: is(program, kept_programs.KeptProgram)
 		--: is(told, results.ResultCallback(kept.RunningSession))
-		local note = fields_of((json.read(program.program_note))) or NONE
+		local note = fields_of((json.parse(program.program_note))) or NONE
 		local before, up_to, model = kept.earlier_in(note), text_of(note.up_to), text_of(note.model_name)
 		local beginning = kept.beginning(tools, program, told)
 		local threads, sent, used, main, lost_count = {}, {}, {}, nil, 0
@@ -317,7 +317,7 @@ return function(options)
 					end
 				end
 			elseif name == "serverRequest/resolved" then
-				local key = json.write(given.requestId or "")
+				local key = json.serialize(given.requestId or "")
 				local asked = questions[key]
 				questions[key] = nil
 				if main then main.live.settle(key) end
@@ -376,12 +376,12 @@ return function(options)
 			end
 			if name == "item/commandExecution/requestApproval" or name == "item/fileChange/requestApproval" then
 				local entry, command = asks.entries[text_of(given.itemId) or ""], text_of(given.command)
-				local does = { discriminator = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
+				local does = { discriminator = "other", name = "something that Codex doesn't describe", given = json.serialize(object(given)) } --: is(does, sessions.Doing)
 				if name == "item/fileChange/requestApproval" then
 					local action = entry and entry.discriminator == "action" and entry
 					if action then does = action.does end
 				elseif command and given.networkApprovalContext == nil and (given.kind == nil or given.kind == "command") then does = { discriminator = "runs", command = command, directory = items.directory(text_of(given.cwd)) }
-				else does = { discriminator = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.write(object(given)) } end
+				else does = { discriminator = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.serialize(object(given)) } end
 				local decisions, covers = items_of(given.availableDecisions), nil
 				--: is(covers, Optional(String))
 				for _, one in ipairs(decisions or {}) do if one == "acceptForSession" then covers = "the same command" end end
@@ -390,7 +390,7 @@ return function(options)
 			end
 			if name == "item/permissions/requestApproval" then
 				local wanted = given.permissions or object({})
-				return ask_permission({ discriminator = "other", name = "more permissions", given = json.write(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
+				return ask_permission({ discriminator = "other", name = "more permissions", given = json.serialize(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
 			end
 			if name == "item/tool/requestUserInput" then
 				local asked, ids = {}, {}
@@ -419,7 +419,7 @@ return function(options)
 				end, nil)
 			end
 			refusals[#refusals + 1] = key
-			thread.live.add(known.notice({ session = thread.id, id = "question " .. key }, "The program asked something that isn't known here, and it was refused: " .. name .. " " .. json.write(object(given)), true))
+			thread.live.add(known.notice({ session = thread.id, id = "question " .. key }, "The program asked something that isn't known here, and it was refused: " .. name .. " " .. json.serialize(object(given)), true))
 		end
 
 		local function begin_if_it_can()
@@ -534,7 +534,7 @@ return function(options)
 		-- By the id of the session where it's known, so that two that go on with the same one at once start it once.
 		local id = KIND .. " " .. (before and not up_to and before.began_with_session or "new " .. talking.random_name(options.random_bytes))
 		earlier_of[id] = from.before_it
-		return running_ones.start_session_program({ kept_id = id, program_kind = KIND, program_note = json.write_any(object(note)), runs_in_directory = directory, program_path = options.codex_path, program_words = { "app-server" }, program_variables = options.program_environment,
+		return running_ones.start_session_program({ kept_id = id, program_kind = KIND, program_note = json.serialize_surrogateescape(object(note)), runs_in_directory = directory, program_path = options.codex_path, program_words = { "app-server" }, program_variables = options.program_environment,
 			message_framing = "lines", lives_on = true }, told)
 	end
 

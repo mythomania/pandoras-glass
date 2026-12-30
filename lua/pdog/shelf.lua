@@ -82,7 +82,7 @@ function M.new(o)
 		--: returns(Optional(shelf_folders.Item), String)
 		local name, rest = thing.strip_version(at):match("^shelf/list/([^/]+)(.*)$")
 		if not name or not rest then return nil, "" end
-		return folder.item(percent.decoded(name)), rest
+		return folder.item(percent.decode(name)), rest
 	end
 	local function real_at(at)
 		--: is(at, String)
@@ -149,7 +149,7 @@ function M.new(o)
 	local function reference(at)
 		--: is(at, String)
 		--: returns(String)
-		return json.write_any({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = { at } } } })
+		return json.serialize_surrogateescape({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = { at } } } })
 	end
 	--: Kept = Function({ Optional(Copy), Optional(String) }, {})
 	local function put_path(path, origin, only_copies, at, told)
@@ -305,7 +305,7 @@ function M.new(o)
 				end)
 			end)
 		end
-		local can_move = given.can_move
+		local can_move = given.is_move_allowed
 		local only_copies = not (can_move and can_move())
 		-- What comes with a text is read after it, so the other program has to wait until then.
 		local still = { types = given.types, read = given.read, accept_type = given.accept_type, finish_reading = function() end } --: is(still, selections.DataOffer)
@@ -344,7 +344,7 @@ function M.new(o)
 			local path, kept_at, first = item.path, item.at, item.copy.formats[1]
 			local bytes = not path and not kept_at and (first and first.media_type ~= formats.TEXT and first.read(0, first.size) or item.copy.text) or nil
 			-- Of what is kept by an address, another program gets the address if it's one of the web, and nothing otherwise.
-			local address = path and percent.file(path) or kept_at and (links.is_web(kept_at) and kept_at or nil) or bytes and o.file_with(item.name, bytes) or nil
+			local address = path and percent.file_url_from_path(path) or kept_at and (links.is_web(kept_at) and kept_at or nil) or bytes and o.file_with(item.name, bytes) or nil
 			out[#out + 1] = address
 		end
 		return table.concat(out, "\r\n") .. "\r\n"
@@ -382,7 +382,7 @@ function M.new(o)
 		local now, types = base, {} --: is(types, List(String))
 		for i, one in ipairs(now.types) do types[i] = one end
 		types[#types + 1] = M.MARK
-		return { can_move = now.can_move and usual == "move", types = types, types_to_store = now.types_to_store, write = function(mime, give) if mime == M.MARK then give("") else now.write(mime, give) end end }, usual
+		return { allows_move = now.allows_move and usual == "move", types = types, types_to_store = now.types_to_store, write = function(mime, give) if mime == M.MARK then give("") else now.write(mime, give) end end }, usual
 	end
 
 	return { holds = function(at)

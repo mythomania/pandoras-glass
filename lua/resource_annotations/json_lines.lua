@@ -29,7 +29,7 @@ function M.read(text)
 	for from, line, stop in text:gmatch("()([^\r\n]*)\r?\n?()") do
 		--: is(from, Number); is(line, String); is(stop, Number)
 		number = number + 1
-		local read = json.read(line)
+		local read = json.parse(line)
 		local own = read and schema.fields(read)
 		local note = own and own.note
 		if own and type(note) == "string" then
@@ -56,7 +56,7 @@ function M.write(note, properties)
 		if one.discriminator == "text" then fields.text = one.text elseif one.discriminator == "number" then fields.number = one.number elseif one.discriminator == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_true end
 		items[i] = { discriminator = "object", fields = fields }
 	end
-	return json.write({ discriminator = "object", fields = { note = note, properties = { discriminator = "list", items = items } } }) .. "\n", nil
+	return json.serialize({ discriminator = "object", fields = { note = note, properties = { discriminator = "list", items = items } } }) .. "\n", nil
 end
 
 function M.add(text, new)

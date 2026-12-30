@@ -170,7 +170,7 @@ function M.new(here, document, list_at)
 			--: returns()
 			local path, inside_at = address:match("^%?path=(.*)$"), shown and shown.contents_at
 			if path then
-				local decoded = percent.decoded(path)
+				local decoded = percent.decode(path)
 				return here.show_address(here.address_of_path(decoded), decoded:match("[^/]+$") or decoded)
 			end
 			if address == FILES then
@@ -260,7 +260,7 @@ function M.new(here, document, list_at)
 		local function action(id, label, can, run)
 			--: is(id, String); is(label, String); is(can, Function({ Extensible }, { Boolean })); is(run, Function({ Extensible }, {}))
 			--: returns(Optional(invoking.Action))
-			local fitting, choices, own = {}, {}, shown --: is(fitting, List(Extensible)); is(choices, List(invoking.Choice))
+			local fitting, choices, own = {}, {}, shown --: is(fitting, List(Extensible)); is(choices, List(invoking.ParameterChoice))
 			if not own or not own.from_file or is_changing or not around.confirm then return nil end
 			for _, program in ipairs(programs) do
 				if can(program) then
@@ -271,7 +271,7 @@ function M.new(here, document, list_at)
 			end
 			local only = fitting[1]
 			if not only then return nil end
-			local needs = #fitting > 1 and { { name = "app", value_type = "choice", label = label, choices = choices } } or {} --: is(needs, List(invoking.Param))
+			local needs = #fitting > 1 and { { name = "app", value_type = "choice", label = label, choices = choices } } or {} --: is(needs, List(invoking.ActionParameter))
 			local made = { id = id, required_parameters = needs, run = function(given, context)
 				context.finish()
 				for _, program in ipairs(fitting) do if #fitting == 1 or given.app == program.program_id then return run(program) end end
@@ -330,7 +330,7 @@ function M.new(here, document, list_at)
 					end
 				end
 				local follow = known.rows_of_all.follow_changes
-				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, interrupted = function() end, started = function() end }) end
+				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, on_interrupted = function() end, on_started = function() end }) end
 				local page, close, actions = view.page, view.close, view.actions
 				view.page = function()
 					noted:read("installed")

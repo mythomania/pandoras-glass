@@ -159,7 +159,7 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.w - 1, x)), max(0, min(win.h - 1, y)), true, true
 	end
 	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, on_unhandled_key = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
-		--: is(e, windows.Event)
+		--: is(e, windows.WindowEvent)
 		if e.discriminator == "pointer_move" then move(e.x, e.y)
 		elseif e.discriminator == "pointer_leave" then point.is_here, point.is_stale = false, true
 		elseif e.discriminator == "pointer_button" then
@@ -199,7 +199,7 @@ local function new_point()
 	return { x = 0, y = 0, is_here = false, drawn = nil, is_stale = false }
 end
 
-local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = true, bottom = true, left = true }, room = { discriminator = "ignores" }, keyboard = "all" } --: is(PINNED, places.Pinned)
+local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = true, bottom = true, left = true }, reserved_space_mode = { discriminator = "ignores" }, keyboard_focus_mode = "all" } --: is(PINNED, places.PinnedWindow)
 
 -- Over all screens. pictures: nil: only the program's own windows can be read. -> close, or nil and why
 local function over_screens(o, standing, pictures, done)
@@ -240,7 +240,7 @@ local function over_screens(o, standing, pictures, done)
 
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
-		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, room = PINNED.room, screen = screen.name, keyboard = "all" } --: is(where, places.Pinned)
+		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, reserved_space_mode = PINNED.reserved_space_mode, screen = screen.name, keyboard_focus_mode = "all" } --: is(where, places.PinnedWindow)
 		local window, why = o.windows:open({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return screen.w, screen.h end, min_w = 1, min_h = 1, frame = function(root) return root end,
 			paused = function() end, log = o.log, root = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
 				--: is(inside, shows.WindowContext)

@@ -21,7 +21,7 @@ end
 function texts.Charging(value)
 	--: is(value, power_supply.Charging)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Battery(_)
@@ -32,7 +32,7 @@ end
 function texts.Battery(value)
 	--: is(value, power_supply.Battery)
 	--: returns(String)
-	return call_observer.fields("Battery", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("charge", call_observer.number_text(value.charge)) .. call_observer.field("charging_state", texts.Charging(value.charging_state)) .. call_observer.field("health", call_observer.optional_text(call_observer.number_text)(value.health)) .. call_observer.field("seconds_left", call_observer.optional_text(call_observer.number_text)(value.seconds_left)))
+	return call_observer.format_record("Battery", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("charge", call_observer.text_from_number(value.charge)) .. call_observer.format_field("charging_state", texts.Charging(value.charging_state)) .. call_observer.format_field("health", call_observer.create_optional_formatter(call_observer.text_from_number)(value.health)) .. call_observer.format_field("seconds_left", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds_left)))
 end
 
 function kinds.PowerState(_)
@@ -43,7 +43,7 @@ end
 function texts.PowerState(value)
 	--: is(value, power_supply.PowerState)
 	--: returns(String)
-	return call_observer.fields("PowerState", call_observer.field("is_plugged_in", call_observer.optional_text(call_observer.boolean_text)(value.is_plugged_in)) .. call_observer.field("batteries", call_observer.list_text(texts.Battery)(value.batteries)))
+	return call_observer.format_record("PowerState", call_observer.format_field("is_plugged_in", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_plugged_in)) .. call_observer.format_field("batteries", call_observer.create_list_formatter(texts.Battery)(value.batteries)))
 end
 
 function kinds.PowerSupply(watcher)
@@ -112,9 +112,9 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "power_supply.PowerSupply.find_state" then
-		return texts.PowerSupply(call.on) .. ": find_state()" .. call_observer.result_text(texts.PowerState)(call.result)
+		return texts.PowerSupply(call.on) .. ": find_state()" .. call_observer.create_result_formatter(texts.PowerState)(call.result)
 	else
-		return texts.PowerSupply(call.on) .. ": follow()" .. call_observer.heard_text(texts.PowerState)(call.heard)
+		return texts.PowerSupply(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.PowerState)(call.heard)
 	end
 end
 

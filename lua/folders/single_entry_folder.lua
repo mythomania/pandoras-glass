@@ -4,20 +4,20 @@
 local folders = require("folders.folder")
 local results = require("results")
 
-local function single(folder, name)
-	--: is(folder, folders.Folder); is(name, String)
+local function create_single_entry_folder(folder, visible_name)
+	--: is(folder, folders.Folder); is(visible_name, String)
 	--: returns(folders.Folder)
-	return { list = function(told)
-		return folder.find_one(name, function(result)
-			if result.discriminator ~= "done" then return told(result) end
-			local all = {} --: is(all, List(folders.Entry))
-			all[1] = result.value
-			told(results.list_page_result(all))
+	return { list = function(callback)
+		return folder.find_one(visible_name, function(entry_result)
+			if entry_result.discriminator ~= "done" then return callback(entry_result) end
+			local entries = {} --: is(entries, List(folders.Entry))
+			entries[1] = entry_result.value
+			callback(results.list_page_result(entries))
 		end)
-	end, find_one = function(asked, told)
-		if asked ~= name then return folder.find_one(name, function(result) told(result.discriminator == "done" and results.success(nil) or result) end) end
-		return folder.find_one(name, told)
+	end, find_one = function(requested_name, callback)
+		if requested_name ~= visible_name then return folder.find_one(visible_name, function(entry_result) callback(entry_result.discriminator == "done" and results.success(nil) or entry_result) end) end
+		return folder.find_one(visible_name, callback)
 	end, follow_changes = folder.follow_changes }
 end
 
-return single
+return create_single_entry_folder

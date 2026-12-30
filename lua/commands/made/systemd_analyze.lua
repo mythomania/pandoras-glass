@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("systemd-analyze", {  }, list)
+		return words.create_call("systemd-analyze", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.m()
 		--: returns(OfSystemdAnalyze)
@@ -69,22 +69,22 @@ do
 	function command.from_pattern(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--from-pattern=" .. words.text(value) }, {  })
+		return made({ "--from-pattern=" .. words.checked_text(value) }, {  })
 	end
 	function command.to_pattern(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--to-pattern=" .. words.text(value) }, {  })
+		return made({ "--to-pattern=" .. words.checked_text(value) }, {  })
 	end
 	function command.fuzz(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--fuzz=" .. words.text(value) }, {  })
+		return made({ "--fuzz=" .. words.checked_text(value) }, {  })
 	end
 	function command.man(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--man=" .. words.text(value) }, {  })
+		return made({ "--man=" .. words.checked_text(value) }, {  })
 	end
 	function command.generators()
 		--: returns(OfSystemdAnalyze)
@@ -93,12 +93,12 @@ do
 	function command.instance(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--instance=" .. words.text(value) }, {  })
+		return made({ "--instance=" .. words.checked_text(value) }, {  })
 	end
 	function command.recursive_errors(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--recursive-errors=" .. words.text(value) }, {  })
+		return made({ "--recursive-errors=" .. words.checked_text(value) }, {  })
 	end
 	function command.root(value)
 		--: is(value, Place)
@@ -113,12 +113,12 @@ do
 	function command.image_policy(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--image-policy=" .. words.text(value) }, {  })
+		return made({ "--image-policy=" .. words.checked_text(value) }, {  })
 	end
 	function command.offline(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--offline=" .. words.text(value) }, {  })
+		return made({ "--offline=" .. words.checked_text(value) }, {  })
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -128,7 +128,7 @@ do
 	function command.threshold(value)
 		--: is(value, Number)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--threshold=" .. words.number(value) }, {  })
+		return made({ "--threshold=" .. words.text_from_number(value) }, {  })
 	end
 	function command.security_policy(value)
 		--: is(value, Place)
@@ -138,22 +138,22 @@ do
 	function command.json(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--json=" .. words.text(value) }, {  })
+		return made({ "--json=" .. words.checked_text(value) }, {  })
 	end
 	function command.iterations(value)
 		--: is(value, Number)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--iterations=" .. words.number(value) }, {  })
+		return made({ "--iterations=" .. words.text_from_number(value) }, {  })
 	end
 	function command.base_time(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--base-time=" .. words.text(value) }, {  })
+		return made({ "--base-time=" .. words.checked_text(value) }, {  })
 	end
 	function command.unit(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--unit=" .. words.text(value) }, {  })
+		return made({ "--unit=" .. words.checked_text(value) }, {  })
 	end
 	function command.table()
 		--: returns(OfSystemdAnalyze)
@@ -166,12 +166,12 @@ do
 	function command.host(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--host=" .. words.text(value) }, {  })
+		return made({ "--host=" .. words.checked_text(value) }, {  })
 	end
 	function command.machine(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--machine=" .. words.text(value) }, {  })
+		return made({ "--machine=" .. words.checked_text(value) }, {  })
 	end
 	function command.quiet()
 		--: returns(OfSystemdAnalyze)
@@ -184,7 +184,7 @@ do
 	function command.scale_svg(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--scale-svg=" .. words.text(value) }, {  })
+		return made({ "--scale-svg=" .. words.checked_text(value) }, {  })
 	end
 	function command.detailed()
 		--: returns(OfSystemdAnalyze)
@@ -198,12 +198,12 @@ do
 	function command.debugger(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--debugger=" .. words.text(value) }, {  })
+		return made({ "--debugger=" .. words.checked_text(value) }, {  })
 	end
 	function command.debugger_arguments(value)
 		--: is(value, String)
 		--: returns(OfSystemdAnalyze)
-		return made({ "--debugger-arguments=" .. words.text(value) }, {  })
+		return made({ "--debugger-arguments=" .. words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfSystemdAnalyze)

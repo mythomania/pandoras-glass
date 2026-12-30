@@ -16,9 +16,9 @@
 --
 -- All in logical pixels, in the coordinate space shared by all screens.
 
---: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
+--: DesktopScreen = { name = String, x = Number, y = Number, w = Number, h = Number }
 --: DesktopWindow = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
---: DesktopSnapshot = { screens = List(Screen), windows = List(DesktopWindow) }
---: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, popups_above = Boolean, animates_gaps = Boolean }
+--: DesktopSnapshot = { screens = List(DesktopScreen), windows = List(DesktopWindow) }
+--: DesktopWindowService = { subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), read_pointer_position = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), read_desktop_snapshot = Function({ Function({ Optional(DesktopSnapshot) }, {}) }, {}), focus_window = Function({ String, Number, Number }, {}), has_press_relative_pointer_positions = Boolean, has_popups_above_pinned_windows = Boolean, animates_gap_changes = Boolean }
 
 return {}

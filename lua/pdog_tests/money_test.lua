@@ -57,7 +57,7 @@ function CHECKS.what_went_in_and_out(world, own)
 	local tea, pay = all[1], all[2]
 	eq(amounts.write(tea.amount), "-12.50 EUR")
 	eq(tea.with .. "|" .. tea.text, "Tea shop|green tea")
-	eq(days.number(tea.on), days.number({ year = 2026, month = 3, day = 2 }))
+	eq(days.day_number_from_day(tea.on), days.day_number_from_day({ year = 2026, month = 3, day = 2 }))
 	eq(amounts.write(pay.amount), "1000.00 EUR")
 	eq(pay.with .. "|" .. pay.text, "Work & Co|March")
 	eq(tea.is_pending, false)

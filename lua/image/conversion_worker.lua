@@ -4,7 +4,7 @@
 --   converting_companion.run(sys, open, words): returns when the program is gone or has closed the connection. sys: worker_process.lua's Inside. open(how) -> CompanionPictures: what opens and writes pictures there (linux.worker_images)
 --   CompanionPlaces: libraries_folder: where libraries that were fetched are, or nil. known_fonts_file: the file for what is known of the system's fonts, or nil. font_variables: of the program's environment, those that fontconfig reads
 local apart = require("image.conversion_process")
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local converting_here = require("image.in_process_converter")
 local pictures = require("image.image")
 local sources = require("video.video_source")
@@ -26,7 +26,7 @@ function M.create_worker_arguments(quality, how)
 end
 
 function M.run(sys, open, words)
-	--: is(sys, companions.WorkerContext); is(open, Function({ CompanionPlaces }, { CompanionPictures })); is(words, List(String))
+	--: is(sys, worker_processes.WorkerContext); is(open, Function({ CompanionPlaces }, { CompanionPictures })); is(words, List(String))
 	--: returns()
 	sys.lower_priority()
 	local variables = {} --: is(variables, Map(String, String))

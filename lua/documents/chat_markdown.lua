@@ -187,7 +187,7 @@ function M.reader(tools)
 			-- The marks added here aren't in the source, so nothing can be changed in place.
 			local document = { format = read.format, content = read.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = read.find_in_source, link_targets = read.link_targets }
 			--: is(document, documents.Document)
-			told(results.with_losses(document, result.value.losses))
+			told(results.success_with_data_losses(document, result.value.data_losses))
 		end)
 	end }
 end

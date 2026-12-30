@@ -83,7 +83,7 @@ local function step(key)
 	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
 
-local key_of = percent.decoded
+local key_of = percent.decode
 
 local function is_in(path, outer)
 	--: is(path, String)

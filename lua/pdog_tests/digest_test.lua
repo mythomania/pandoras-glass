@@ -17,7 +17,7 @@ function T.pieces_give_what_the_whole_gives()
 				bytes:write_string(0, part)
 				one.add(bytes, #part)
 			end
-			eq(hash.hex(one.finish()), hash.hex(hash.sha256(text)), tostring(size))
+			eq(hash.hex_from_bytes(one.finish()), hash.hex_from_bytes(hash.sha256(text)), tostring(size))
 		end
 	end
 end

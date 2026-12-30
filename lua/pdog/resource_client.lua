@@ -22,21 +22,21 @@ local M = {}
 --: local Json = json.Json
 --: Found = { address = String, type_name = String, value = Json, sensitivity = carried.Sensitivity }
 --: Got = { value = Json, sensitivity = carried.Sensitivity }
---: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_call_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.Types }
+--: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_call_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.TypeDescriptions }
 
 local WRONG = "Invalid response."
 
 function M.create_local_client(reached, types)
-	--: is(reached, reaching.Reached)
-	--: is(types, described.Types)
+	--: is(reached, reaching.ResourceServer)
+	--: is(types, described.TypeDescriptions)
 	--: returns(ResourceClient)
 	return { types = types, create_call_address = function(at, name, given) return reached:create_call_address(at, name, given) end,
 		create_sibling_address = function(at, key) return reached:create_sibling_address(at, key) end,
 		find_resource = function(at, told)
-			return reached:reload_entry(at, function(found)
+			return reached:reload_object(at, function(found)
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
-				local value = json.read_any(entry.text)
+				local value = json.parse_surrogateescape(entry.object_json)
 				if value == nil then return told(results.failed(WRONG)) end
 				local there = { address = entry.address, type_name = entry.type_name, value = value, sensitivity = entry.sensitivity } --: is(there, Found)
 				told(results.success(there))
@@ -49,13 +49,13 @@ function M.create_local_client(reached, types)
 					return told(results.success(got))
 				end
 				if result.discriminator ~= "done" then return told(result) end
-				local value = json.read_any(result.value)
+				local value = json.parse_surrogateescape(result.value)
 				if value == nil then return told(results.failed(WRONG)) end
 				local got = { value = value, sensitivity = result.sensitivity } --: is(got, Got)
 				told(results.success(got))
 			end)
 		end,
-		follow = function(at, name, hear) return reached:follow(at, name, hear) end }
+		follow = function(at, name, hear) return reached:subscribe(at, name, hear) end }
 end
 
 return M

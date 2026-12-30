@@ -13,7 +13,7 @@ local function one_name(name, user)
 	local all = ("%s %d"):format(name, user)
 	if #all <= MOST then return all end
 	local hash = require("web.hash")
-	local mark = " " .. hash.hex(hash.sha256(all))
+	local mark = " " .. hash.hex_from_bytes(hash.sha256(all))
 	return all:sub(1, MOST - #mark) .. mark
 end
 

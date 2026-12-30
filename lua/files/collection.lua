@@ -23,7 +23,7 @@ local M = {}
 
 --: local Running = results.Operation
 --: NewFile = { content = results.Content(String), properties = List(property.Property) }
---: Collection = { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { Running }))) }
+--: Collection = { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(files.File) }, { Running })), add_file_in_chunks = Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { Running }))) }
 --: extends(Collection, finding.SearchableSource(files.File))
 
 function M.filter(list, conditions, told)
@@ -45,7 +45,7 @@ function M.list_names(list, told)
 		local at = 0
 		local function next_one()
 			--: returns()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			at = at + 1
 			local file = listed.value[at]
 			if not file then

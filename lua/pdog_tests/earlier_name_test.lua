@@ -105,7 +105,7 @@ function T.what_is_only_in_memory_goes_into_its_folder_before_that_moves()
 	local own = begun("state", "")
 	local state = own.path .. "/.local/state/everything"
 	local hash = require("web.hash")
-	local stand_in = own.path .. "/run/everything-" .. hash.hex(hash.sha256(state)):sub(1, 16)
+	local stand_in = own.path .. "/run/everything-" .. hash.hex_from_bytes(hash.sha256(state)):sub(1, 16)
 	made(stand_in) rights("700", stand_in)
 	require("files.fallback_folders").new(disk, support.memory.view).fill_stand_in(state, stand_in, function() return "copy" end)
 	assert(support.files.replace_file(stand_in .. "/file", "only in memory"))

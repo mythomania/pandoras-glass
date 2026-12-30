@@ -17,7 +17,7 @@ local CHUNK, LISTED = 65536, 65536
 local PROGRAMS = { exe = true, com = true, bat = true, cmd = true }
 
 --: local View = memories.View
---: local Entry = path.Entry
+--: local Entry = path.DirectoryEntry
 --: local Attribute = on_disk.Attribute
 --: local Status = on_disk.Status
 
@@ -410,7 +410,7 @@ return function(c, memory)
 		--: is(leads_to, String); is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
-		return done("cannot create", p, c.win_do(c.WIN_LINK_TO, path.is_abs(leads_to) and M.shown(leads_to) or (leads_to:gsub("/", "\\")), named(p)))
+		return done("cannot create", p, c.win_do(c.WIN_LINK_TO, path.is_absolute(leads_to) and M.shown(leads_to) or (leads_to:gsub("/", "\\")), named(p)))
 	end
 	function M.read_link(p)
 		--: is(p, String)

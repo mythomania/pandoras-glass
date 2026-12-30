@@ -61,7 +61,7 @@ function M.in_slices(tools, steps, step, next_)
 	local at = 1
 	local function go()
 		--: returns()
-		if steps.is_stopped() then return next_() end
+		if steps.is_canceled() then return next_() end
 		local ends_ms = tools.now_ms() + SLICE_MS
 		repeat
 			local following = step(at)
@@ -82,7 +82,7 @@ function M.sort(tools, steps, list, is_before, tell, next_)
 	local function pass(width, from_list, into)
 		--: is(width, Number); is(from_list, List(Number)); is(into, List(Number))
 		--: returns()
-		if steps.is_stopped() then return next_() end
+		if steps.is_canceled() then return next_() end
 		if width >= count then
 			if from_list == list then return next_() end
 			return M.in_slices(tools, steps, function(from)
@@ -250,7 +250,7 @@ function M.new(o)
 		end
 		local function finish()
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local place_of = {}
 			--: is(place_of, Map(Number, Number))
 			M.in_slices(tools, steps, function(from)
@@ -261,7 +261,7 @@ function M.new(o)
 				end
 				return from + RUN
 			end, function()
-				if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 				local found = { sign = sign, at = at, place_of = place_of }
 				--: is(found, Found)
 				questions[#questions + 1] = found
@@ -273,7 +273,7 @@ function M.new(o)
 		local function go(i)
 			--: is(i, Number)
 			--: returns()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			-- Not by way of what is kept, as this would drive out all that is in sight.
 			local function look(rows)
 				--: is(rows, Optional(List(Row)))
@@ -343,7 +343,7 @@ function M.new(o)
 	local function read_rows(asked, told)
 		--: is(asked, tables.RowsRequest); is(told, results.ResultCallback(tables.RowPage))
 		--: returns(Running)
-		local steps, place, count = results.steps_with_progress(), asked.row_position, math.max(1, asked.count)
+		local steps, place, count = results.create_operation_sequence_with_progress(), asked.row_position, math.max(1, asked.count)
 		-- all: how many there are, or a guess. is_whole: whether it isn't one. row_at(i): the place in the table of the i-th row that was asked for
 		local function tell(first, last, all, is_whole, row_at)
 			--: is(first, Number); is(last, Number); is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) }))

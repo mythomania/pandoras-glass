@@ -3,28 +3,28 @@
 --   addresses.way_of(at, name, given) -> of what this function of the thing there gives; it has to be one that reads. given: what it takes, or nil
 --   addresses.beside(at, key) -> of another one in the same list
 local json = require("web.json")
-local percent = require("web.percent")
+local percent_encoding = require("web.percent")
 
 local M = {}
 
 --: local Json = json.Json
 
-local function without_hash(at)
-	--: is(at, String)
+local function without_hash(address)
+	--: is(address, String)
 	--: returns(String)
-	return at:match("^([^#]+)") or ""
+	return address:match("^([^#]+)") or ""
 end
 
-function M.create_call_address(at, name, given)
-	--: is(at, String); is(name, String); is(given, Optional(Json))
+function M.create_call_address(address, method_name, argument)
+	--: is(address, String); is(method_name, String); is(argument, Optional(Json))
 	--: returns(String)
-	return without_hash(at) .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. percent.key(json.write_any(given)) or ""))
+	return without_hash(address) .. (method_name == "list_more" and "" or "/" .. method_name .. (argument ~= nil and "=" .. percent_encoding.encode_key(json.serialize_surrogateescape(argument)) or ""))
 end
 
-function M.create_sibling_address(at, key)
-	--: is(at, String); is(key, String)
+function M.create_sibling_address(address, key)
+	--: is(address, String); is(key, String)
 	--: returns(String)
-	return (without_hash(at):match("^(.*/)") or "") .. percent.key(key)
+	return (without_hash(address):match("^(.*/)") or "") .. percent_encoding.encode_key(key)
 end
 
 return M

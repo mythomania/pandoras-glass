@@ -96,8 +96,8 @@ function M.new(o)
 	local plane, noted = o.plane, changes.new()
 	local stroke, fill, size = o.color, 0, o.size
 	pcall(function()
-		local f = values.fields(o.saved_state)
-		stroke, fill, size = values.number(f.stroke), values.number(f.fill), values.number(f.size)
+		local f = values.expect_fields(o.saved_state)
+		stroke, fill, size = values.expect_number(f.stroke), values.expect_number(f.fill), values.expect_number(f.size)
 	end)
 	-- using: the action of the tool in use. erased: what the eraser met since it was pressed, and erased_to: where it was last. known: the ids of what the settings were taken from.
 	local using, draft, erased, erased_to, known = nil, nil, nil, nil, ""

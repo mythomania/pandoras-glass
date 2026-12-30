@@ -87,7 +87,7 @@ function M.extract_items(root)
 		local name, content = own.property, own.content
 		if element.name == "script" and (own.type or ""):lower():find("^application/ld%+json") then
 			local node = element.nodes[1]
-			local value = node and node.discriminator == "text" and json.read(node.text)
+			local value = node and node.discriminator == "text" and json.parse(node.text)
 			if value then add(value) end
 		elseif element.name == "meta" and name and content and name:find("^%a+:") then
 			if name == "og:type" then graph.kinds = { "og:" .. content } end

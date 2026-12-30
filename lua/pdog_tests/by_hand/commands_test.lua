@@ -12,7 +12,7 @@ local T = {}
 
 function T.pipes_at_3_and_4_in_a_wall()
 	local commands, place, done = programs(true)
-	local got, _, ending = done(open(commands, "sh", "SH"), words.call("sh", {}, { words.raw("-c"), words.raw("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
+	local got, _, ending = done(open(commands, "sh", "SH"), words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
 	eq(got, "got a line\n")
 	eq(ending.code, 7)
 end
@@ -31,7 +31,7 @@ function T.a_repository_of_git()
 	_, said, ending = done(program, git.commit.call({ git.commit.message("First; $(rm) 'it'\n\nmore") }), { directory = place, environment = who })
 	eq(ending.code, 0, said)
 	-- %x00 is what git writes a zero byte for.
-	local format = output.format({ { name = "%s", text = "" }, { name = "%an", text = "" }, { name = "%b", text = "" } }, "%x00")
+	local format = output.create_record_format({ { name = "%s", text = "" }, { name = "%an", text = "" }, { name = "%b", text = "" } }, "%x00")
 	local text = done(program, git.log.call({ git.log.z(), git.log.format(format.text) }), how)
 	local records = {}
 	local reader = output.create_delimited_reader("\0", function(piece) records[#records + 1] = piece end)
@@ -49,8 +49,8 @@ function T.shut_in_it_sees_only_what_it_was_given()
 	directory.write("given", "inside\n")
 	local program = open(commands, "cat", "CAT")
 	local given = assert(place:child("given"))
-	eq(done(program, words.call("cat", {}, { { words = { given.path }, places = { given } } }), { directory = place }), "inside\n")
-	local _, said, ending = done(program, words.call("cat", {}, { words.raw(support.root .. "/lua/pdog_tests/run.lua") }), { directory = place })
+	eq(done(program, words.create_call("cat", {}, { { words = { given.path }, places = { given } } }), { directory = place }), "inside\n")
+	local _, said, ending = done(program, words.create_call("cat", {}, { words.create_raw_argument(support.root .. "/lua/pdog_tests/run.lua") }), { directory = place })
 	eq(ending.code, 1)
 	eq(said:find("No such file", 1, true) ~= nil, true, said)
 end
@@ -62,7 +62,7 @@ function T.given_one_thing_it_does_not_see_what_is_beside_it()
 	support.run(5, "mkdir", directory.path .. "/work")
 	local program = open(commands, "sh", "SH")
 	local given, work = assert(place:create_restricted_child("given", "read")), assert(place:create_restricted_child("work", "write"))
-	local function run(script) return done(program, words.call("sh", {}, { words.raw("-c"), words.raw(script), words.raw("sh"), { words = { given.path }, places = { given } } }), { directory = work }) end
+	local function run(script) return done(program, words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument(script), words.create_raw_argument("sh"), { words = { given.path }, places = { given } } }), { directory = work }) end
 	local got, said = run('read x < "$1"; echo "$x"')
 	eq(got, "inside\n", said)
 	eq(select(3, run('read x < "${1%given}beside"')).code ~= 0, true)
@@ -78,7 +78,7 @@ function T.limits_of_memory_and_time()
 	for _, walled in ipairs({ false, true }) do
 		local commands, place, done = programs(walled)
 		local program = open(commands, "sh", "SH")
-		local function run(script, limits) return select(3, done(program, words.call("sh", {}, { words.raw("-c"), words.raw(script) }), { directory = place, limits = limits })) end
+		local function run(script, limits) return select(3, done(program, words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument(script) }), { directory = place, limits = limits })) end
 		-- A variable of 2^24 letters
 		local grow = "a=x; i=0; while [ $i -lt 24 ]; do a=$a$a; i=$((i+1)); done; exit 0"
 		eq(run(grow, { memory_bytes = 2 ^ 30 }).code, 0)

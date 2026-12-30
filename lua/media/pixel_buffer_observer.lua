@@ -9,7 +9,7 @@ local function bytes_of_UInt16s(values)
 	return values:bytes()
 end
 
---: Image = { frame = pixel_buffer.Frame, values = call_observer.Content }
+--: Image = { frame = pixel_buffer.Frame, values = call_observer.ObservedContent }
 --: Watcher = { keeps_content = Optional(Function({ "Image.values" }, { Boolean })) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -31,7 +31,7 @@ end
 function texts.Frame(value)
 	--: is(value, pixel_buffer.Frame)
 	--: returns(String)
-	return call_observer.fields("Frame", call_observer.field("left_px", call_observer.number_text(value.left_px)) .. call_observer.field("top_px", call_observer.number_text(value.top_px)) .. call_observer.field("width_px", call_observer.number_text(value.width_px)) .. call_observer.field("height_px", call_observer.number_text(value.height_px)))
+	return call_observer.format_record("Frame", call_observer.format_field("left_px", call_observer.text_from_number(value.left_px)) .. call_observer.format_field("top_px", call_observer.text_from_number(value.top_px)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)))
 end
 
 function kinds.Image(watcher)
@@ -40,7 +40,7 @@ function kinds.Image(watcher)
 	local function create_observed_value(value)
 		--: is(value, pixel_buffer.Image)
 		--: returns(Image)
-		local own = { frame = value.frame, values = call_observer.content_in_memory(keeps(watcher, "Image.values"), bytes_of_UInt16s).create_observed_value(value.values) } --: is(own, Image)
+		local own = { frame = value.frame, values = call_observer.create_binary_content_wrapper(keeps(watcher, "Image.values"), bytes_of_UInt16s).create_observed_value(value.values) } --: is(own, Image)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -48,7 +48,7 @@ end
 function texts.Image(value)
 	--: is(value, Image)
 	--: returns(String)
-	return call_observer.fields("Image", call_observer.field("frame", texts.Frame(value.frame)) .. call_observer.field("values", call_observer.content_text(value.values)))
+	return call_observer.format_record("Image", call_observer.format_field("frame", texts.Frame(value.frame)) .. call_observer.format_field("values", call_observer.text_from_content(value.values)))
 end
 
 function kinds.Color(_)
@@ -59,7 +59,7 @@ end
 function texts.Color(value)
 	--: is(value, pixel_buffer.Color)
 	--: returns(String)
-	return call_observer.fields("Color", call_observer.field("red", call_observer.number_text(value.red)) .. call_observer.field("green", call_observer.number_text(value.green)) .. call_observer.field("blue", call_observer.number_text(value.blue)) .. call_observer.field("opacity", call_observer.number_text(value.opacity)))
+	return call_observer.format_record("Color", call_observer.format_field("red", call_observer.text_from_number(value.red)) .. call_observer.format_field("green", call_observer.text_from_number(value.green)) .. call_observer.format_field("blue", call_observer.text_from_number(value.blue)) .. call_observer.format_field("opacity", call_observer.text_from_number(value.opacity)))
 end
 
 function kinds.Difference(_)
@@ -70,7 +70,7 @@ end
 function texts.Difference(value)
 	--: is(value, pixel_buffer.Difference)
 	--: returns(String)
-	return call_observer.fields("Difference", call_observer.field("largest", call_observer.number_text(value.largest)) .. call_observer.field("mean", call_observer.number_text(value.mean)) .. call_observer.field("at_x", call_observer.number_text(value.at_x)) .. call_observer.field("at_y", call_observer.number_text(value.at_y)))
+	return call_observer.format_record("Difference", call_observer.format_field("largest", call_observer.text_from_number(value.largest)) .. call_observer.format_field("mean", call_observer.text_from_number(value.mean)) .. call_observer.format_field("at_x", call_observer.text_from_number(value.at_x)) .. call_observer.format_field("at_y", call_observer.text_from_number(value.at_y)))
 end
 
 -- For the wrappers of interfaces that have these types in them.

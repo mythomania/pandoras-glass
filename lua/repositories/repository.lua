@@ -68,7 +68,7 @@ local M = {}
 --: Branch = { name = results.Key(String), is_current = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), merge = Function({ results.Content(String), results.ResultCallback(Merged) }, { Running }), switch_to = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: Branches = { list = results.ReadOnly(Function({ results.ResultCallback(List(Branch)) }, { Running })), add = Function({ String, results.ResultCallback(Branch) }, { Running }) }
 --: GotAll = { discriminator = "done" }
---: NeedsLogin = { discriminator = "needs login", for_what = String, go_on = Function({ results.Login, results.ResultCallback(Got) }, { Running }) }
+--: NeedsLogin = { discriminator = "needs login", for_what = String, go_on = Function({ results.Credentials, results.ResultCallback(Got) }, { Running }) }
 --: Got = OneOf(GotAll, NeedsLogin)
 --: Source = { name = results.Key(String), address = String, get_versions = Function({ results.ResultCallback(Got) }, { Running }), send_versions = Function({ results.ResultCallback(Got) }, { Running }), remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: NewSource = { name = String, address = String }

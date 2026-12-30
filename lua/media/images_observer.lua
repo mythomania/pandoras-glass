@@ -10,9 +10,9 @@ local pixel_buffer = require("media.pixel_buffer")
 local pixel_buffer_observer = require("media.pixel_buffer_observer")
 
 --: Place = OneOf("Font.content", "Image.values", "Svg.content", "Text.text")
---: Font = { content = call_observer.Content }
---: Text = { discriminator = "text", text = call_observer.Content, font = Font, size_px = Number, color = pixel_buffer.Color, left_px = Number, baseline_px = Number }
---: Svg = { discriminator = "SVG", content = call_observer.Content, width_px = Number, height_px = Number }
+--: Font = { content = call_observer.ObservedContent }
+--: Text = { discriminator = "text", text = call_observer.ObservedContent, font = Font, size_px = Number, color = pixel_buffer.Color, left_px = Number, baseline_px = Number }
+--: Svg = { discriminator = "SVG", content = call_observer.ObservedContent, width_px = Number, height_px = Number }
 --: Framed = { discriminator = "framed", picture = Picture, left_px = animated_values.Value, top_px = animated_values.Value, width_px = animated_values.Value, height_px = animated_values.Value }
 --: Moved = { discriminator = "moved", picture = Picture, right_px = animated_values.Value, down_px = animated_values.Value, mixing = Optional(images.Mixing) }
 --: Flipped = { discriminator = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
@@ -91,7 +91,7 @@ end
 function texts.Mixing(value)
 	--: is(value, images.Mixing)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Kernel(_)
@@ -102,7 +102,7 @@ end
 function texts.Kernel(value)
 	--: is(value, images.Kernel)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Blend(_)
@@ -113,7 +113,7 @@ end
 function texts.Blend(value)
 	--: is(value, images.Blend)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.PictureSource(watcher)
@@ -135,8 +135,8 @@ function kinds.PictureSource(watcher)
 			height_px = value.height_px,
 			seconds = value.seconds,
 			read = function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(call_observer.number.unwrap(given), own_told) end, kind_pixel_buffer_Image(watcher), watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read(call_observer.number_wrapper.unwrap(given), own_told) end, kind_pixel_buffer_Image(watcher), watcher.began, function(result)
 				local call = { does = "images.PictureSource.read", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
@@ -151,7 +151,7 @@ end
 function texts.PictureSource(value)
 	--: is(value, images.PictureSource)
 	--: returns(String)
-	return call_observer.fields("PictureSource", call_observer.field("width_px", call_observer.number_text(value.width_px)) .. call_observer.field("height_px", call_observer.number_text(value.height_px)) .. call_observer.field("seconds", call_observer.optional_text(call_observer.number_text)(value.seconds)))
+	return call_observer.format_record("PictureSource", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
 end
 function walks.PictureSource(value, visitor)
 	--: is(value, images.PictureSource)
@@ -167,7 +167,7 @@ function kinds.Font(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Font)
 		--: returns(Font)
-		local own = { content = call_observer.content(keeps(watcher, "Font.content")).create_observed_value(value.content) } --: is(own, Font)
+		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "Font.content")).create_observed_value(value.content) } --: is(own, Font)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -175,7 +175,7 @@ end
 function texts.Font(value)
 	--: is(value, Font)
 	--: returns(String)
-	return call_observer.fields("Font", call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Font", call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Stop(_)
@@ -186,7 +186,7 @@ end
 function texts.Stop(value)
 	--: is(value, images.Stop)
 	--: returns(String)
-	return call_observer.fields("Stop", call_observer.field("at", call_observer.number_text(value.at)) .. call_observer.field("color", pixel_buffer_observer.texts.Color(value.color)))
+	return call_observer.format_record("Stop", call_observer.format_field("at", call_observer.text_from_number(value.at)) .. call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)))
 end
 
 function kinds.Given(watcher)
@@ -210,7 +210,7 @@ end
 function texts.Given(value)
 	--: is(value, images.Given)
 	--: returns(String)
-	return call_observer.fields("Given", call_observer.field("source", texts.PictureSource(value.source)))
+	return call_observer.format_record("Given", call_observer.format_field("source", texts.PictureSource(value.source)))
 end
 function walks.Given(value, visitor)
 	--: is(value, images.Given)
@@ -227,7 +227,7 @@ end
 function texts.Plain(value)
 	--: is(value, images.Plain)
 	--: returns(String)
-	return call_observer.fields("Plain", call_observer.field("color", pixel_buffer_observer.texts.Color(value.color)))
+	return call_observer.format_record("Plain", call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)))
 end
 
 function kinds.Gradient(_)
@@ -238,7 +238,7 @@ end
 function texts.Gradient(value)
 	--: is(value, images.Gradient)
 	--: returns(String)
-	return call_observer.fields("Gradient", call_observer.field("shape", call_observer.quoted(value.shape)) .. call_observer.field("from_x_px", animated_values_observer.texts.Value(value.from_x_px)) .. call_observer.field("from_y_px", animated_values_observer.texts.Value(value.from_y_px)) .. call_observer.field("to_x_px", animated_values_observer.texts.Value(value.to_x_px)) .. call_observer.field("to_y_px", animated_values_observer.texts.Value(value.to_y_px)) .. call_observer.field("stops", call_observer.list_text(texts.Stop)(value.stops)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Gradient", call_observer.format_field("shape", call_observer.quote_text(value.shape)) .. call_observer.format_field("from_x_px", animated_values_observer.texts.Value(value.from_x_px)) .. call_observer.format_field("from_y_px", animated_values_observer.texts.Value(value.from_y_px)) .. call_observer.format_field("to_x_px", animated_values_observer.texts.Value(value.to_x_px)) .. call_observer.format_field("to_y_px", animated_values_observer.texts.Value(value.to_y_px)) .. call_observer.format_field("stops", call_observer.create_list_formatter(texts.Stop)(value.stops)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 
 function kinds.Noise(_)
@@ -249,7 +249,7 @@ end
 function texts.Noise(value)
 	--: is(value, images.Noise)
 	--: returns(String)
-	return call_observer.fields("Noise", call_observer.field("seed", call_observer.number_text(value.seed)) .. call_observer.field("mean", call_observer.number_text(value.mean)) .. call_observer.field("standard_deviation", call_observer.number_text(value.standard_deviation)))
+	return call_observer.format_record("Noise", call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("mean", call_observer.text_from_number(value.mean)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
 end
 
 function kinds.Text(watcher)
@@ -258,7 +258,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Text)
 		--: returns(Text)
-		local own = { discriminator = "text", text = call_observer.content(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
+		local own = { discriminator = "text", text = call_observer.create_content_wrapper(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -266,7 +266,7 @@ end
 function texts.Text(value)
 	--: is(value, Text)
 	--: returns(String)
-	return call_observer.fields("Text", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("font", texts.Font(value.font)) .. call_observer.field("size_px", call_observer.number_text(value.size_px)) .. call_observer.field("color", pixel_buffer_observer.texts.Color(value.color)) .. call_observer.field("left_px", call_observer.number_text(value.left_px)) .. call_observer.field("baseline_px", call_observer.number_text(value.baseline_px)))
+	return call_observer.format_record("Text", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("font", texts.Font(value.font)) .. call_observer.format_field("size_px", call_observer.text_from_number(value.size_px)) .. call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)) .. call_observer.format_field("left_px", call_observer.text_from_number(value.left_px)) .. call_observer.format_field("baseline_px", call_observer.text_from_number(value.baseline_px)))
 end
 
 function kinds.Svg(watcher)
@@ -275,7 +275,7 @@ function kinds.Svg(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Svg)
 		--: returns(Svg)
-		local own = { discriminator = "SVG", content = call_observer.content(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
+		local own = { discriminator = "SVG", content = call_observer.create_content_wrapper(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -283,7 +283,7 @@ end
 function texts.Svg(value)
 	--: is(value, Svg)
 	--: returns(String)
-	return call_observer.fields("Svg", call_observer.field("content", call_observer.content_text(value.content)) .. call_observer.field("width_px", call_observer.number_text(value.width_px)) .. call_observer.field("height_px", call_observer.number_text(value.height_px)))
+	return call_observer.format_record("Svg", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)))
 end
 
 function kinds.Framed(watcher)
@@ -317,7 +317,7 @@ end
 function texts.Framed(value)
 	--: is(value, Framed)
 	--: returns(String)
-	return call_observer.fields("Framed", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("left_px", animated_values_observer.texts.Value(value.left_px)) .. call_observer.field("top_px", animated_values_observer.texts.Value(value.top_px)) .. call_observer.field("width_px", animated_values_observer.texts.Value(value.width_px)) .. call_observer.field("height_px", animated_values_observer.texts.Value(value.height_px)))
+	return call_observer.format_record("Framed", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("left_px", animated_values_observer.texts.Value(value.left_px)) .. call_observer.format_field("top_px", animated_values_observer.texts.Value(value.top_px)) .. call_observer.format_field("width_px", animated_values_observer.texts.Value(value.width_px)) .. call_observer.format_field("height_px", animated_values_observer.texts.Value(value.height_px)))
 end
 function walks.Framed(value, visitor)
 	--: is(value, Framed)
@@ -356,7 +356,7 @@ end
 function texts.Moved(value)
 	--: is(value, Moved)
 	--: returns(String)
-	return call_observer.fields("Moved", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("right_px", animated_values_observer.texts.Value(value.right_px)) .. call_observer.field("down_px", animated_values_observer.texts.Value(value.down_px)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Moved", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("right_px", animated_values_observer.texts.Value(value.right_px)) .. call_observer.format_field("down_px", animated_values_observer.texts.Value(value.down_px)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Moved(value, visitor)
 	--: is(value, Moved)
@@ -393,7 +393,7 @@ end
 function texts.Flipped(value)
 	--: is(value, Flipped)
 	--: returns(String)
-	return call_observer.fields("Flipped", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("exchanged", call_observer.quoted(value.exchanged)))
+	return call_observer.format_record("Flipped", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("exchanged", call_observer.quote_text(value.exchanged)))
 end
 function walks.Flipped(value, visitor)
 	--: is(value, Flipped)
@@ -431,7 +431,7 @@ end
 function texts.Turned(value)
 	--: is(value, Turned)
 	--: returns(String)
-	return call_observer.fields("Turned", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("degrees_clockwise", animated_values_observer.texts.Value(value.degrees_clockwise)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Turned", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("degrees_clockwise", animated_values_observer.texts.Value(value.degrees_clockwise)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Turned(value, visitor)
 	--: is(value, Turned)
@@ -471,7 +471,7 @@ end
 function texts.Resized(value)
 	--: is(value, Resized)
 	--: returns(String)
-	return call_observer.fields("Resized", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("width_px", call_observer.number_text(value.width_px)) .. call_observer.field("height_px", call_observer.number_text(value.height_px)) .. call_observer.field("kernel", call_observer.optional_text(texts.Kernel)(value.kernel)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Resized", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("kernel", call_observer.create_optional_formatter(texts.Kernel)(value.kernel)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Resized(value, visitor)
 	--: is(value, Resized)
@@ -510,7 +510,7 @@ end
 function texts.Blurred(value)
 	--: is(value, Blurred)
 	--: returns(String)
-	return call_observer.fields("Blurred", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.field("edges", call_observer.optional_text(call_observer.quoted)(value.edges)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Blurred", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.format_field("edges", call_observer.create_optional_formatter(call_observer.quote_text)(value.edges)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Blurred(value, visitor)
 	--: is(value, Blurred)
@@ -549,7 +549,7 @@ end
 function texts.Sharpened(value)
 	--: is(value, Sharpened)
 	--: returns(String)
-	return call_observer.fields("Sharpened", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.field("amount", animated_values_observer.texts.Value(value.amount)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Sharpened", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.format_field("amount", animated_values_observer.texts.Value(value.amount)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Sharpened(value, visitor)
 	--: is(value, Sharpened)
@@ -589,7 +589,7 @@ end
 function texts.Recolored(value)
 	--: is(value, Recolored)
 	--: returns(String)
-	return call_observer.fields("Recolored", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("brightness", animated_values_observer.texts.Value(value.brightness)) .. call_observer.field("contrast", animated_values_observer.texts.Value(value.contrast)) .. call_observer.field("saturation", animated_values_observer.texts.Value(value.saturation)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Recolored", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("brightness", animated_values_observer.texts.Value(value.brightness)) .. call_observer.format_field("contrast", animated_values_observer.texts.Value(value.contrast)) .. call_observer.format_field("saturation", animated_values_observer.texts.Value(value.saturation)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Recolored(value, visitor)
 	--: is(value, Recolored)
@@ -626,7 +626,7 @@ end
 function texts.Faded(value)
 	--: is(value, Faded)
 	--: returns(String)
-	return call_observer.fields("Faded", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("opacity", animated_values_observer.texts.Value(value.opacity)))
+	return call_observer.format_record("Faded", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("opacity", animated_values_observer.texts.Value(value.opacity)))
 end
 function walks.Faded(value, visitor)
 	--: is(value, Faded)
@@ -664,7 +664,7 @@ end
 function texts.InTime(value)
 	--: is(value, InTime)
 	--: returns(String)
-	return call_observer.fields("InTime", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("from_seconds", call_observer.number_text(value.from_seconds)) .. call_observer.field("speed", call_observer.number_text(value.speed)))
+	return call_observer.format_record("InTime", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
 end
 function walks.InTime(value, visitor)
 	--: is(value, InTime)
@@ -703,7 +703,7 @@ end
 function texts.Laid(value)
 	--: is(value, Laid)
 	--: returns(String)
-	return call_observer.fields("Laid", call_observer.field("below", texts.Picture(value.below)) .. call_observer.field("above", texts.Picture(value.above)) .. call_observer.field("blend", call_observer.optional_text(texts.Blend)(value.blend)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Laid", call_observer.format_field("below", texts.Picture(value.below)) .. call_observer.format_field("above", texts.Picture(value.above)) .. call_observer.format_field("blend", call_observer.create_optional_formatter(texts.Blend)(value.blend)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Laid(value, visitor)
 	--: is(value, Laid)
@@ -719,13 +719,13 @@ function kinds.Mixed(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Mixed)
 		--: returns(Mixed)
-		local own = { discriminator = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = call_observer.optional(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
+		local own = { discriminator = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, images.Mixed)
 		--: returns(images.Mixed)
-		return { discriminator = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = call_observer.optional(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
+		return { discriminator = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, images.Mixed)
@@ -735,7 +735,7 @@ function kinds.Mixed(watcher)
 			from = kinds.Picture(watcher).wrap(value.from),
 			to = kinds.Picture(watcher).wrap(value.to),
 			share = value.share,
-			mask = call_observer.optional(kinds.Picture(watcher)).wrap(value.mask),
+			mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).wrap(value.mask),
 			mixing = value.mixing,
 		}
 	end
@@ -744,7 +744,7 @@ end
 function texts.Mixed(value)
 	--: is(value, Mixed)
 	--: returns(String)
-	return call_observer.fields("Mixed", call_observer.field("from", texts.Picture(value.from)) .. call_observer.field("to", texts.Picture(value.to)) .. call_observer.field("share", animated_values_observer.texts.Value(value.share)) .. call_observer.field("mask", call_observer.optional_text(texts.Picture)(value.mask)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Mixed", call_observer.format_field("from", texts.Picture(value.from)) .. call_observer.format_field("to", texts.Picture(value.to)) .. call_observer.format_field("share", animated_values_observer.texts.Value(value.share)) .. call_observer.format_field("mask", call_observer.create_optional_formatter(texts.Picture)(value.mask)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Mixed(value, visitor)
 	--: is(value, Mixed)
@@ -782,7 +782,7 @@ end
 function texts.Part(value)
 	--: is(value, Part)
 	--: returns(String)
-	return call_observer.fields("Part", call_observer.field("picture", texts.Picture(value.picture)) .. call_observer.field("seconds", call_observer.optional_text(call_observer.number_text)(value.seconds)))
+	return call_observer.format_record("Part", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
 end
 function walks.Part(value, visitor)
 	--: is(value, Part)
@@ -797,20 +797,20 @@ function kinds.Sequence(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Sequence)
 		--: returns(Sequence)
-		local own = { discriminator = "sequence", parts = call_observer.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
+		local own = { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, images.Sequence)
 		--: returns(images.Sequence)
-		return { discriminator = "sequence", parts = call_observer.list(kinds.Part(watcher)).unwrap(value.parts) }
+		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.Part(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
 		--: is(value, images.Sequence)
 		--: returns(images.Sequence)
 		return {
 			discriminator = "sequence",
-			parts = call_observer.list(kinds.Part(watcher)).wrap(value.parts),
+			parts = call_observer.create_list_wrapper(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -818,7 +818,7 @@ end
 function texts.Sequence(value)
 	--: is(value, Sequence)
 	--: returns(String)
-	return call_observer.fields("Sequence", call_observer.field("parts", call_observer.list_text(texts.Part)(value.parts)))
+	return call_observer.format_record("Sequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.Part)(value.parts)))
 end
 function walks.Sequence(value, visitor)
 	--: is(value, Sequence)
@@ -833,20 +833,20 @@ function kinds.Calculated(watcher)
 	local function create_observed_value(value)
 		--: is(value, images.Calculated)
 		--: returns(Calculated)
-		local own = { discriminator = "calculated", pictures = call_observer.list(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
+		local own = { discriminator = "calculated", pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, images.Calculated)
 		--: returns(images.Calculated)
-		return { discriminator = "calculated", pictures = call_observer.list(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
+		return { discriminator = "calculated", pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, images.Calculated)
 		--: returns(images.Calculated)
 		return {
 			discriminator = "calculated",
-			pictures = call_observer.list(kinds.Picture(watcher)).wrap(value.pictures),
+			pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).wrap(value.pictures),
 			red = value.red,
 			green = value.green,
 			blue = value.blue,
@@ -859,7 +859,7 @@ end
 function texts.Calculated(value)
 	--: is(value, Calculated)
 	--: returns(String)
-	return call_observer.fields("Calculated", call_observer.field("pictures", call_observer.list_text(texts.Picture)(value.pictures)) .. call_observer.field("red", formulas_observer.texts.Formula(value.red)) .. call_observer.field("green", formulas_observer.texts.Formula(value.green)) .. call_observer.field("blue", formulas_observer.texts.Formula(value.blue)) .. call_observer.field("opacity", call_observer.optional_text(formulas_observer.texts.Formula)(value.opacity)) .. call_observer.field("mixing", call_observer.optional_text(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("Calculated", call_observer.format_field("pictures", call_observer.create_list_formatter(texts.Picture)(value.pictures)) .. call_observer.format_field("red", formulas_observer.texts.Formula(value.red)) .. call_observer.format_field("green", formulas_observer.texts.Formula(value.green)) .. call_observer.format_field("blue", formulas_observer.texts.Formula(value.blue)) .. call_observer.format_field("opacity", call_observer.create_optional_formatter(formulas_observer.texts.Formula)(value.opacity)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
 end
 function walks.Calculated(value, visitor)
 	--: is(value, Calculated)
@@ -1012,7 +1012,7 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	return texts.PictureSource(call.on) .. ": read(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(pixel_buffer_observer.texts.Image)(call.result)
+	return texts.PictureSource(call.on) .. ": read(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(pixel_buffer_observer.texts.Image)(call.result)
 end
 
 -- For the wrappers of interfaces that have these types in them.

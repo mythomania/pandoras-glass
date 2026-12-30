@@ -9,7 +9,7 @@
 --   has_data(text) -> whether it contains encoded data, such as a picture in Base64: more than 1000 characters of these alphabets in a row, ignoring line breaks
 --   without_data(text) -> the text without such parts
 --   inflater(memory) -> inflate(data, most) -> decompressed zlib or gzip data. Raises an error if that is damaged or longer than `most` bytes
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local json = require("web.json")
 local memories = require("bind.memory")
 local utf8 = require("unicode.utf8")
@@ -122,7 +122,7 @@ end
 function M.inflater(memory)
 	--: is(memory, memories.Memory)
 	--: returns(Inflate)
-	local new = inflates(memory).decoder
+	local new = create_inflate(memory).decoder
 	local function inflate(data, most)
 		--: is(data, String); is(most, Number)
 		local decoder, out, size = new(), {}, 0 --: is(out, List(String))

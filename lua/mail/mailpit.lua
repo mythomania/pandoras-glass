@@ -266,8 +266,8 @@ function M.mailbox(options)
 		add_time("before:", before and before + 1)
 		return list(#query > 0 and table.concat(query, " ") or nil, 0, {}, nil, hear)
 	end, conditions, told) end, follow_new_mails = function(given)
-		--: is(given, results.Follower(Mail))
-		local steps, is_over, follower = results.create_operation_sequence(), false, results.steady(given)
+		--: is(given, results.EventListener(Mail))
+		local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
 		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.
 		local known, newest = {}, nil
 		--: is(known, Set(String)); is(newest, Optional(Number))
@@ -279,7 +279,7 @@ function M.mailbox(options)
 			--: is(result, results.ErrorResult)
 			--: returns()
 			if is_over then return end
-			follower.interrupted(results.error_message_from_result(result))
+			follower.on_interrupted(results.error_message_from_result(result))
 			again()
 		end
 		look = function()
@@ -302,7 +302,7 @@ function M.mailbox(options)
 					if not is_end then return go(from + PART) end
 					local first = fresh[1]
 					newest = first and came_at(first) or newest or 0
-					follower.started({ can_have_missed_events = false })
+					follower.on_started({ can_have_missed_events = false })
 					if since then
 						for i = #fresh, 1, -1 do
 							local one = fresh[i]
@@ -342,7 +342,7 @@ function M.sender(options)
 		for i, one in ipairs(mail.recipients) do to[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.copy_recipients) do cc[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end
-		for i, one in ipairs(mail.attachments) do attachments[i] = { Filename = one.name, ContentType = one.content_type, Content = hash.base64(one.content), ContentID = nil } end
+		for i, one in ipairs(mail.attachments) do attachments[i] = { Filename = one.name, ContentType = one.content_type, Content = hash.base64_from_bytes(one.content), ContentID = nil } end
 		local answered = mail.replies_to
 		if answered then headers["In-Reply-To"], headers.References = answered.message_id, table.concat(message.reference(mail, "").earlier_message_ids, " ") end
 		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,

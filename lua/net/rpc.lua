@@ -40,7 +40,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		--: is(fields, Fields)
 		--: returns()
 		fields.jsonrpc = "2.0"
-		send(json.write({ discriminator = "object", fields = fields }))
+		send(json.serialize({ discriminator = "object", fields = fields }))
 	end
 	local function one(message)
 		--: is(message, Json)
@@ -94,7 +94,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		end,
 		handle_message = function(text)
 			--: is(text, String)
-			local message, why = json.read(text, DEEPEST)
+			local message, why = json.parse(text, DEEPEST)
 			if message == nil then error(why or "not JSON", 0) end
 			local list = schema.items(message)
 			for _, each in ipairs(list or { message }) do one(each) end

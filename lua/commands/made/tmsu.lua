@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", {  }, list)
+		return words.create_call("tmsu", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsu)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsu)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.database(value)
 		--: is(value, Place)
@@ -46,7 +46,7 @@ do
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfTmsu)
-		return made({ "--color", words.text(value) }, {  })
+		return made({ "--color", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfTmsu)
@@ -78,12 +78,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "copy" }, list)
+		return words.create_call("tmsu", { "copy" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuCopy)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -93,7 +93,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuCopy)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.copy = command
 end
@@ -113,12 +113,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "delete" }, list)
+		return words.create_call("tmsu", { "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -128,7 +128,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.value()
 		--: returns(OfTmsuDelete)
@@ -152,12 +152,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "dupes" }, list)
+		return words.create_call("tmsu", { "dupes" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuDupes)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -167,7 +167,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuDupes)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.recursive()
 		--: returns(OfTmsuDupes)
@@ -191,12 +191,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "files" }, list)
+		return words.create_call("tmsu", { "files" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuFiles)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -206,7 +206,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuFiles)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.path_(value)
 		--: is(value, Place)
@@ -216,7 +216,7 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfTmsuFiles)
-		return made({ "--sort", words.text(value) }, {  })
+		return made({ "--sort", words.checked_text(value) }, {  })
 	end
 	function command.directory()
 		--: returns(OfTmsuFiles)
@@ -260,12 +260,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "imply" }, list)
+		return words.create_call("tmsu", { "imply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuImply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -275,7 +275,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuImply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.delete()
 		--: returns(OfTmsuImply)
@@ -299,12 +299,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "info" }, list)
+		return words.create_call("tmsu", { "info" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuInfo)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -314,7 +314,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuInfo)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.stats()
 		--: returns(OfTmsuInfo)
@@ -342,12 +342,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "init" }, list)
+		return words.create_call("tmsu", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -357,7 +357,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	M.init = command
 end
@@ -377,12 +377,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "merge" }, list)
+		return words.create_call("tmsu", { "merge" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuMerge)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -392,7 +392,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuMerge)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.value()
 		--: returns(OfTmsuMerge)
@@ -416,12 +416,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "mount" }, list)
+		return words.create_call("tmsu", { "mount" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuMount)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -431,7 +431,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuMount)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.options()
 		--: returns(OfTmsuMount)
@@ -455,12 +455,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "rename" }, list)
+		return words.create_call("tmsu", { "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -470,7 +470,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.value()
 		--: returns(OfTmsuRename)
@@ -494,12 +494,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "repair" }, list)
+		return words.create_call("tmsu", { "repair" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuRepair)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -509,7 +509,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuRepair)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.path_(value)
 		--: is(value, Place)
@@ -554,12 +554,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "status" }, list)
+		return words.create_call("tmsu", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -569,7 +569,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory()
 		--: returns(OfTmsuStatus)
@@ -597,12 +597,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "tag" }, list)
+		return words.create_call("tmsu", { "tag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -612,27 +612,27 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ "--tags", words.text(value) }, {  })
+		return made({ "--tags", words.checked_text(value) }, {  })
 	end
 	function command.from(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ "--from", words.text(value) }, {  })
+		return made({ "--from", words.checked_text(value) }, {  })
 	end
 	function command.where(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ "--where", words.text(value) }, {  })
+		return made({ "--where", words.checked_text(value) }, {  })
 	end
 	function command.create(value)
 		--: is(value, String)
 		--: returns(OfTmsuTag)
-		return made({ "--create", words.text(value) }, {  })
+		return made({ "--create", words.checked_text(value) }, {  })
 	end
 	function command.recursive()
 		--: returns(OfTmsuTag)
@@ -672,12 +672,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "tags" }, list)
+		return words.create_call("tmsu", { "tags" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuTags)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -687,12 +687,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuTags)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfTmsuTags)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.count()
 		--: returns(OfTmsuTags)
@@ -732,12 +732,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "unmount" }, list)
+		return words.create_call("tmsu", { "unmount" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuUnmount)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -747,7 +747,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuUnmount)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfTmsuUnmount)
@@ -775,12 +775,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "untag" }, list)
+		return words.create_call("tmsu", { "untag" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuUntag)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -790,12 +790,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuUntag)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.tags(value)
 		--: is(value, String)
 		--: returns(OfTmsuUntag)
-		return made({ "--tags", words.text(value) }, {  })
+		return made({ "--tags", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfTmsuUntag)
@@ -827,12 +827,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "untagged" }, list)
+		return words.create_call("tmsu", { "untagged" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuUntagged)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -842,7 +842,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuUntagged)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.directory()
 		--: returns(OfTmsuUntagged)
@@ -874,12 +874,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("tmsu", { "values" }, list)
+		return words.create_call("tmsu", { "values" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfTmsuValues)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -889,7 +889,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfTmsuValues)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.count()
 		--: returns(OfTmsuValues)

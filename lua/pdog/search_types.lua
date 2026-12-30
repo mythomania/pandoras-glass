@@ -12,21 +12,21 @@ local own = {
 			{ name = "rank", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.search.Wanted"] = { discriminator = "record",
 		fields = {
 			{ name = "query", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "content_search_mode", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.search.Asked"] = { discriminator = "record",
 		fields = {
 			{ name = "source", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "query", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.search.Row"] = { discriminator = "record",
 		fields = {
 			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -38,16 +38,16 @@ local own = {
 			{ name = "copies", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["pdog.search.Search"] = { discriminator = "record",
 		fields = {
 			{ name = "sources", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {
-			{ name = "ask", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = { discriminator = "type", name = "pdog.search.Asked" }, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "pdog.search.Row" } }, is_optional = false },
-			{ name = "search_files", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = { discriminator = "type", name = "pdog.search.Wanted" }, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "pdog.search.Match" } }, is_optional = false },
+			{ name = "ask", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = { discriminator = "type", name = "pdog.search.Asked" }, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "pdog.search.Row" } }, is_optional = false },
+			{ name = "search_files", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = { discriminator = "type", name = "pdog.search.Wanted" }, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "pdog.search.Match" } }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+} --: is(own, described.TypeDescriptions)
 
 return described.merge(own, {  })

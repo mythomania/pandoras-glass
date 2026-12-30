@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hledger", {  }, list)
+		return words.create_call("hledger", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.conf(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--conf=" .. words.text(value) }, {  })
+		return made({ "--conf=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_conf()
 		--: returns(OfHledger)
@@ -50,17 +50,17 @@ do
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.rules(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--rules=" .. words.text(value) }, {  })
+		return made({ "--rules=" .. words.checked_text(value) }, {  })
 	end
 	function command.alias(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--alias=" .. words.text(value) }, {  })
+		return made({ "--alias=" .. words.checked_text(value) }, {  })
 	end
 	function command.auto()
 		--: returns(OfHledger)
@@ -69,7 +69,7 @@ do
 	function command.forecast(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledger)
-		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+		if value then return made({ "--forecast=" .. words.checked_text(value) }, {  }) end return made({ "--forecast" }, {})
 	end
 	function command.ignore_assertions()
 		--: returns(OfHledger)
@@ -78,7 +78,7 @@ do
 	function command.txn_balancing(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+		return made({ "--txn-balancing=" .. words.checked_text(value) }, {  })
 	end
 	function command.infer_costs()
 		--: returns(OfHledger)
@@ -95,7 +95,7 @@ do
 	function command.pivot(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--pivot=" .. words.text(value) }, {  })
+		return made({ "--pivot=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfHledger)
@@ -108,12 +108,12 @@ do
 	function command.begin(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--begin=" .. words.text(value) }, {  })
+		return made({ "--begin=" .. words.checked_text(value) }, {  })
 	end
 	function command.end_(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--end=" .. words.text(value) }, {  })
+		return made({ "--end=" .. words.checked_text(value) }, {  })
 	end
 	function command.daily()
 		--: returns(OfHledger)
@@ -138,12 +138,12 @@ do
 	function command.period(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--period=" .. words.text(value) }, {  })
+		return made({ "--period=" .. words.checked_text(value) }, {  })
 	end
 	function command.today(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--today=" .. words.text(value) }, {  })
+		return made({ "--today=" .. words.checked_text(value) }, {  })
 	end
 	function command.date2()
 		--: returns(OfHledger)
@@ -172,7 +172,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.cost()
 		--: returns(OfHledger)
@@ -185,22 +185,22 @@ do
 	function command.exchange(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--exchange=" .. words.text(value) }, {  })
+		return made({ "--exchange=" .. words.checked_text(value) }, {  })
 	end
 	function command.value(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--value=" .. words.text(value) }, {  })
+		return made({ "--value=" .. words.checked_text(value) }, {  })
 	end
 	function command.commodity_style(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--commodity-style=" .. words.text(value) }, {  })
+		return made({ "--commodity-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledger)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.help()
 		--: returns(OfHledger)
@@ -225,17 +225,17 @@ do
 	function command.debug(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledger)
-		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+		if value then return made({ "--debug=" .. words.checked_text(value) }, {  }) end return made({ "--debug" }, {})
 	end
 	function command.pager(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--pager=" .. words.text(value) }, {  })
+		return made({ "--pager=" .. words.checked_text(value) }, {  })
 	end
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfHledger)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.colour()
 		--: returns(OfHledger)
@@ -259,12 +259,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hledger", { "accounts" }, list)
+		return words.create_call("hledger", { "accounts" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -274,7 +274,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.used()
 		--: returns(OfHledgerAccounts)
@@ -319,22 +319,22 @@ do
 	function command.drop(value)
 		--: is(value, Number)
 		--: returns(OfHledgerAccounts)
-		return made({ "--drop=" .. words.number(value) }, {  })
+		return made({ "--drop=" .. words.text_from_number(value) }, {  })
 	end
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.rules(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--rules=" .. words.text(value) }, {  })
+		return made({ "--rules=" .. words.checked_text(value) }, {  })
 	end
 	function command.alias(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--alias=" .. words.text(value) }, {  })
+		return made({ "--alias=" .. words.checked_text(value) }, {  })
 	end
 	function command.auto()
 		--: returns(OfHledgerAccounts)
@@ -343,7 +343,7 @@ do
 	function command.forecast(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerAccounts)
-		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+		if value then return made({ "--forecast=" .. words.checked_text(value) }, {  }) end return made({ "--forecast" }, {})
 	end
 	function command.ignore_assertions()
 		--: returns(OfHledgerAccounts)
@@ -352,7 +352,7 @@ do
 	function command.txn_balancing(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+		return made({ "--txn-balancing=" .. words.checked_text(value) }, {  })
 	end
 	function command.infer_costs()
 		--: returns(OfHledgerAccounts)
@@ -369,7 +369,7 @@ do
 	function command.pivot(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--pivot=" .. words.text(value) }, {  })
+		return made({ "--pivot=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfHledgerAccounts)
@@ -382,12 +382,12 @@ do
 	function command.begin(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--begin=" .. words.text(value) }, {  })
+		return made({ "--begin=" .. words.checked_text(value) }, {  })
 	end
 	function command.end_(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--end=" .. words.text(value) }, {  })
+		return made({ "--end=" .. words.checked_text(value) }, {  })
 	end
 	function command.daily()
 		--: returns(OfHledgerAccounts)
@@ -412,12 +412,12 @@ do
 	function command.period(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--period=" .. words.text(value) }, {  })
+		return made({ "--period=" .. words.checked_text(value) }, {  })
 	end
 	function command.today(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--today=" .. words.text(value) }, {  })
+		return made({ "--today=" .. words.checked_text(value) }, {  })
 	end
 	function command.date2()
 		--: returns(OfHledgerAccounts)
@@ -446,7 +446,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.cost()
 		--: returns(OfHledgerAccounts)
@@ -459,22 +459,22 @@ do
 	function command.exchange(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--exchange=" .. words.text(value) }, {  })
+		return made({ "--exchange=" .. words.checked_text(value) }, {  })
 	end
 	function command.value(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--value=" .. words.text(value) }, {  })
+		return made({ "--value=" .. words.checked_text(value) }, {  })
 	end
 	function command.commodity_style(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--commodity-style=" .. words.text(value) }, {  })
+		return made({ "--commodity-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerAccounts)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.help()
 		--: returns(OfHledgerAccounts)
@@ -499,17 +499,17 @@ do
 	function command.debug(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerAccounts)
-		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+		if value then return made({ "--debug=" .. words.checked_text(value) }, {  }) end return made({ "--debug" }, {})
 	end
 	function command.pager(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--pager=" .. words.text(value) }, {  })
+		return made({ "--pager=" .. words.checked_text(value) }, {  })
 	end
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfHledgerAccounts)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.colour()
 		--: returns(OfHledgerAccounts)
@@ -533,12 +533,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hledger", { "balance" }, list)
+		return words.create_call("hledger", { "balance" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -548,7 +548,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.sum()
 		--: returns(OfHledgerBalance)
@@ -565,7 +565,7 @@ do
 	function command.budget(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerBalance)
-		if value then return made({ "--budget=" .. words.text(value) }, {  }) end return made({ "--budget" }, {})
+		if value then return made({ "--budget=" .. words.checked_text(value) }, {  }) end return made({ "--budget" }, {})
 	end
 	function command.count()
 		--: returns(OfHledgerBalance)
@@ -594,7 +594,7 @@ do
 	function command.drop(value)
 		--: is(value, Number)
 		--: returns(OfHledgerBalance)
-		return made({ "--drop=" .. words.number(value) }, {  })
+		return made({ "--drop=" .. words.text_from_number(value) }, {  })
 	end
 	function command.declared()
 		--: returns(OfHledgerBalance)
@@ -623,7 +623,7 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.sort_amount()
 		--: returns(OfHledgerBalance)
@@ -648,17 +648,17 @@ do
 	function command.layout(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--layout=" .. words.text(value) }, {  })
+		return made({ "--layout=" .. words.checked_text(value) }, {  })
 	end
 	function command.base_url(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--base-url=" .. words.text(value) }, {  })
+		return made({ "--base-url=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--output-format=" .. words.text(value) }, {  })
+		return made({ "--output-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_file(value)
 		--: is(value, Place)
@@ -668,17 +668,17 @@ do
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.rules(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--rules=" .. words.text(value) }, {  })
+		return made({ "--rules=" .. words.checked_text(value) }, {  })
 	end
 	function command.alias(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--alias=" .. words.text(value) }, {  })
+		return made({ "--alias=" .. words.checked_text(value) }, {  })
 	end
 	function command.auto()
 		--: returns(OfHledgerBalance)
@@ -687,7 +687,7 @@ do
 	function command.forecast(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerBalance)
-		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+		if value then return made({ "--forecast=" .. words.checked_text(value) }, {  }) end return made({ "--forecast" }, {})
 	end
 	function command.ignore_assertions()
 		--: returns(OfHledgerBalance)
@@ -696,7 +696,7 @@ do
 	function command.txn_balancing(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+		return made({ "--txn-balancing=" .. words.checked_text(value) }, {  })
 	end
 	function command.infer_costs()
 		--: returns(OfHledgerBalance)
@@ -713,7 +713,7 @@ do
 	function command.pivot(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--pivot=" .. words.text(value) }, {  })
+		return made({ "--pivot=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfHledgerBalance)
@@ -726,12 +726,12 @@ do
 	function command.begin(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--begin=" .. words.text(value) }, {  })
+		return made({ "--begin=" .. words.checked_text(value) }, {  })
 	end
 	function command.end_(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--end=" .. words.text(value) }, {  })
+		return made({ "--end=" .. words.checked_text(value) }, {  })
 	end
 	function command.daily()
 		--: returns(OfHledgerBalance)
@@ -756,12 +756,12 @@ do
 	function command.period(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--period=" .. words.text(value) }, {  })
+		return made({ "--period=" .. words.checked_text(value) }, {  })
 	end
 	function command.today(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--today=" .. words.text(value) }, {  })
+		return made({ "--today=" .. words.checked_text(value) }, {  })
 	end
 	function command.date2()
 		--: returns(OfHledgerBalance)
@@ -790,7 +790,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.cost()
 		--: returns(OfHledgerBalance)
@@ -803,22 +803,22 @@ do
 	function command.exchange(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--exchange=" .. words.text(value) }, {  })
+		return made({ "--exchange=" .. words.checked_text(value) }, {  })
 	end
 	function command.value(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--value=" .. words.text(value) }, {  })
+		return made({ "--value=" .. words.checked_text(value) }, {  })
 	end
 	function command.commodity_style(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--commodity-style=" .. words.text(value) }, {  })
+		return made({ "--commodity-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerBalance)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.help()
 		--: returns(OfHledgerBalance)
@@ -843,17 +843,17 @@ do
 	function command.debug(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerBalance)
-		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+		if value then return made({ "--debug=" .. words.checked_text(value) }, {  }) end return made({ "--debug" }, {})
 	end
 	function command.pager(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--pager=" .. words.text(value) }, {  })
+		return made({ "--pager=" .. words.checked_text(value) }, {  })
 	end
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.colour()
 		--: returns(OfHledgerBalance)
@@ -862,7 +862,7 @@ do
 	function command._11_00(value)
 		--: is(value, String)
 		--: returns(OfHledgerBalance)
-		return made({ "-11.00", words.text(value) }, {  })
+		return made({ "-11.00", words.checked_text(value) }, {  })
 	end
 	M.balance = command
 end
@@ -882,12 +882,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("hledger", { "print" }, list)
+		return words.create_call("hledger", { "print" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -897,7 +897,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.explicit()
 		--: returns(OfHledgerPrint)
@@ -914,7 +914,7 @@ do
 	function command.match(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--match=" .. words.text(value) }, {  })
+		return made({ "--match=" .. words.checked_text(value) }, {  })
 	end
 	function command.new()
 		--: returns(OfHledgerPrint)
@@ -923,17 +923,17 @@ do
 	function command.round(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--round=" .. words.text(value) }, {  })
+		return made({ "--round=" .. words.checked_text(value) }, {  })
 	end
 	function command.base_url(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--base-url=" .. words.text(value) }, {  })
+		return made({ "--base-url=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--output-format=" .. words.text(value) }, {  })
+		return made({ "--output-format=" .. words.checked_text(value) }, {  })
 	end
 	function command.output_file(value)
 		--: is(value, Place)
@@ -943,17 +943,17 @@ do
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.rules(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--rules=" .. words.text(value) }, {  })
+		return made({ "--rules=" .. words.checked_text(value) }, {  })
 	end
 	function command.alias(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--alias=" .. words.text(value) }, {  })
+		return made({ "--alias=" .. words.checked_text(value) }, {  })
 	end
 	function command.auto()
 		--: returns(OfHledgerPrint)
@@ -962,7 +962,7 @@ do
 	function command.forecast(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerPrint)
-		if value then return made({ "--forecast=" .. words.text(value) }, {  }) end return made({ "--forecast" }, {})
+		if value then return made({ "--forecast=" .. words.checked_text(value) }, {  }) end return made({ "--forecast" }, {})
 	end
 	function command.ignore_assertions()
 		--: returns(OfHledgerPrint)
@@ -971,7 +971,7 @@ do
 	function command.txn_balancing(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--txn-balancing=" .. words.text(value) }, {  })
+		return made({ "--txn-balancing=" .. words.checked_text(value) }, {  })
 	end
 	function command.infer_costs()
 		--: returns(OfHledgerPrint)
@@ -988,7 +988,7 @@ do
 	function command.pivot(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--pivot=" .. words.text(value) }, {  })
+		return made({ "--pivot=" .. words.checked_text(value) }, {  })
 	end
 	function command.strict()
 		--: returns(OfHledgerPrint)
@@ -1001,12 +1001,12 @@ do
 	function command.begin(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--begin=" .. words.text(value) }, {  })
+		return made({ "--begin=" .. words.checked_text(value) }, {  })
 	end
 	function command.end_(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--end=" .. words.text(value) }, {  })
+		return made({ "--end=" .. words.checked_text(value) }, {  })
 	end
 	function command.daily()
 		--: returns(OfHledgerPrint)
@@ -1031,12 +1031,12 @@ do
 	function command.period(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--period=" .. words.text(value) }, {  })
+		return made({ "--period=" .. words.checked_text(value) }, {  })
 	end
 	function command.today(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--today=" .. words.text(value) }, {  })
+		return made({ "--today=" .. words.checked_text(value) }, {  })
 	end
 	function command.date2()
 		--: returns(OfHledgerPrint)
@@ -1065,7 +1065,7 @@ do
 	function command.depth(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--depth=" .. words.text(value) }, {  })
+		return made({ "--depth=" .. words.checked_text(value) }, {  })
 	end
 	function command.cost()
 		--: returns(OfHledgerPrint)
@@ -1078,22 +1078,22 @@ do
 	function command.exchange(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--exchange=" .. words.text(value) }, {  })
+		return made({ "--exchange=" .. words.checked_text(value) }, {  })
 	end
 	function command.value(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--value=" .. words.text(value) }, {  })
+		return made({ "--value=" .. words.checked_text(value) }, {  })
 	end
 	function command.commodity_style(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--commodity-style=" .. words.text(value) }, {  })
+		return made({ "--commodity-style=" .. words.checked_text(value) }, {  })
 	end
 	function command.pretty(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerPrint)
-		if value then return made({ "--pretty=" .. words.text(value) }, {  }) end return made({ "--pretty" }, {})
+		if value then return made({ "--pretty=" .. words.checked_text(value) }, {  }) end return made({ "--pretty" }, {})
 	end
 	function command.help()
 		--: returns(OfHledgerPrint)
@@ -1118,17 +1118,17 @@ do
 	function command.debug(value)
 		--: is(value, Optional(String))
 		--: returns(OfHledgerPrint)
-		if value then return made({ "--debug=" .. words.text(value) }, {  }) end return made({ "--debug" }, {})
+		if value then return made({ "--debug=" .. words.checked_text(value) }, {  }) end return made({ "--debug" }, {})
 	end
 	function command.pager(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--pager=" .. words.text(value) }, {  })
+		return made({ "--pager=" .. words.checked_text(value) }, {  })
 	end
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfHledgerPrint)
-		return made({ "--color=" .. words.text(value) }, {  })
+		return made({ "--color=" .. words.checked_text(value) }, {  })
 	end
 	function command.colour()
 		--: returns(OfHledgerPrint)

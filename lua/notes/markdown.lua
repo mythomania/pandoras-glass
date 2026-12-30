@@ -196,8 +196,8 @@ function M.with_tags(properties, document)
 	--: returns(List(property.Property))
 	local known = {}
 	--: is(known, Set(String))
-	for _, one in ipairs(property.texts(properties, property.names.tag)) do known[one] = true end
-	for _, one in ipairs(M.tags(document)) do if not known[one] then properties[#properties + 1] = property.tag(one) end end
+	for _, one in ipairs(property.list_texts(properties, property.names.tag)) do known[one] = true end
+	for _, one in ipairs(M.tags(document)) do if not known[one] then properties[#properties + 1] = property.create_tag_property(one) end end
 	return properties
 end
 
@@ -386,8 +386,8 @@ function M.name_block(content, read_, block)
 	local place = own and read_.reading.texts[own]
 	local last = place and place.source_segments[#place.source_segments]
 	if not at then return nil, nil, "links can't point to this" end
-	local name = hash.hex(hash.sha1(content .. at.source_start_byte)):sub(1, 6)
-	while names_there[name] do name = hash.hex(hash.sha1(name)):sub(1, 6) end
+	local name = hash.hex_from_bytes(hash.sha1(content .. at.source_start_byte)):sub(1, 6)
+	while names_there[name] do name = hash.hex_from_bytes(hash.sha1(name)):sub(1, 6) end
 	if (block.discriminator == "paragraph" or block.discriminator == "heading") and last then
 		local _, ends = M.line(content, last.source_end_byte)
 		local stop = ends

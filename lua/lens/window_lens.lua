@@ -68,8 +68,8 @@ local function open(inside, kind, own)
 	end
 
 	local function move(e)
-		--: is(e, windows.PointerMove)
-		--: returns(Optional(windows.Event))
+		--: is(e, windows.PointerMoveEvent)
+		--: returns(Optional(windows.WindowEvent))
 		local x, y, at_x = e.x / win.scale, e.y / win.scale, from_x
 		if at_x then
 			local w, h = size()
@@ -88,8 +88,8 @@ local function open(inside, kind, own)
 		return e
 	end
 	local function button(e)
-		--: is(e, windows.PointerButton)
-		--: returns(Optional(windows.Event))
+		--: is(e, windows.PointerButtonEvent)
+		--: returns(Optional(windows.WindowEvent))
 		local x, y = e.x / win.scale, e.y / win.scale
 		if from_x then
 			if e.button == 1 and not e.is_pressed then
@@ -118,8 +118,8 @@ local function open(inside, kind, own)
 		return e
 	end
 	local function scroll(e)
-		--: is(e, windows.Scroll)
-		--: returns(Optional(windows.Event))
+		--: is(e, windows.PointerScrollEvent)
+		--: returns(Optional(windows.WindowEvent))
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
 			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
@@ -130,7 +130,7 @@ local function open(inside, kind, own)
 	end
 
 	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
-		--: is(e, windows.Event)
+		--: is(e, windows.WindowEvent)
 		if e.discriminator == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
 			close()

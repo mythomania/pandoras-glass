@@ -215,7 +215,7 @@ local function value_at(text, at)
 	--: is(text, String); is(at, Optional(Number))
 	--: returns(Optional(Json), Optional(String))
 	if not at then return nil, nil end
-	local value, after = json.read_at(text, at, DEEPEST)
+	local value, after = json.parse_at(text, at, DEEPEST)
 	if value == nil then return nil, nil end
 	return value, text:sub(at, after - 1)
 end
@@ -368,7 +368,7 @@ local function read_json(text, bin, is_brief)
 	for _, entry in ipairs(avatar) do out[#out + 1] = entry end
 	if #names > 0 then
 		local listed = {} --: is(listed, List(String))
-		for i, name in ipairs(names) do listed[i] = json.text(name) end
+		for i, name in ipairs(names) do listed[i] = json.serialize_text(name) end
 		out[#out + 1] = entries.source("Expression names", "[" .. table.concat(listed, ", ") .. "]")
 	end
 	if meta_text then out[#out + 1] = entries.source("meta", meta_text) end

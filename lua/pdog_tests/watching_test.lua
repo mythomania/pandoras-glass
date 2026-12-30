@@ -1,7 +1,7 @@
 -- Watching all that is done with an interface. That the wrappers are what they wrap, the tests of the interfaces check.
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local watching = require("call_observer")
+local call_observer = require("call_observer")
 local support = ...
 local eq = support.eq
 local M = {}
@@ -133,7 +133,7 @@ function M.content_is_only_there_if_somebody_wants_that()
 	eq(log[1].call.given.content.discriminator, "left out")
 	eq(log[4].call.result.value.text, "private")
 	eq(log[8].call.result.value.text.discriminator, "left out")
-	eq(watching.login.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
+	eq(call_observer.credentials_wrapper.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
 	world.close()
 end
 

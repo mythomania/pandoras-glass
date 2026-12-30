@@ -83,7 +83,7 @@ local function read_by_browser(pages, kind, variable, ...)
 	local browser = support.program(variable, ...)
 	local quoted = {}
 	--: is(quoted, List(String))
-	for i, page in ipairs(pages) do quoted[i] = json.text(page) end
+	for i, page in ipairs(pages) do quoted[i] = json.serialize_text(page) end
 	local directory = support.directory()
 	directory.write("pages.json", "[" .. table.concat(quoted, ",") .. "]")
 	local went_well, printed = support.run(300, bun, support.root .. "/data/tests/pages/parsed.mjs", kind, browser, directory.path)
@@ -92,7 +92,7 @@ local function read_by_browser(pages, kind, variable, ...)
 	assert(went_well, printed)
 	local all = {}
 	--: is(all, List(String))
-	for i, one in ipairs(list_in(json.read(trees))) do all[i] = text_in(one) end
+	for i, one in ipairs(list_in(json.parse(trees))) do all[i] = text_in(one) end
 	eq(#all, #pages, "the pages that the browser read")
 	return all
 end

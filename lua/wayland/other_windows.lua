@@ -31,18 +31,18 @@ function M.of_sway(text)
 			out[#out + 1] = { title = name, process_number = pid, application_id = type(id) == "string" and id or type(class) == "string" and class or nil }
 		end
 		for _, part in ipairs({ f.nodes, f.floating_nodes }) do
-			if values.is_list(part) then for _, one in ipairs(values.items(part)) do gather(one) end end
+			if values.is_list(part) then for _, one in ipairs(values.expect_items(part)) do gather(one) end end
 		end
 	end
-	gather(json.read_any(text))
+	gather(json.parse_surrogateescape(text))
 	return out
 end
 
 function M.of_hyprland(text)
 	--: is(text, String)
 	--: returns(List(Window))
-	local out, all = {}, json.read_any(text) --: is(out, List(Window))
-	for _, one in ipairs(values.is_list(all) and values.items(all) or {}) do
+	local out, all = {}, json.parse_surrogateescape(text) --: is(out, List(Window))
+	for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local title, pid, class = f and f.title, f and f.pid, f and f.class
 		if type(title) == "string" then out[#out + 1] = { title = title, process_number = type(pid) == "number" and pid > 0 and pid or nil, application_id = type(class) == "string" and class ~= "" and class or nil } end

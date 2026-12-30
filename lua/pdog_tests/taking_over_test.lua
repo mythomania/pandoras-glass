@@ -40,7 +40,7 @@ local function written_in(folder)
 		return out
 	end }
 end
-local function json_of(value) return assert(json.read_any(value)) end
+local function json_of(value) return assert(json.parse_surrogateescape(value)) end
 local function record(id, path) return '{"id":"abcdef.' .. id:rep(16) .. '","path":"' .. path .. '","state":"there","token":"","used":1,"was":[]}' end
 local KEY = { a = "kept/abcdef." .. ("a"):rep(16), b = "kept/abcdef." .. ("b"):rep(16), d = "kept/abcdef." .. ("d"):rep(16) }
 
@@ -49,7 +49,7 @@ local function run_in(folder, typed, stored, windows, records)
 	local on_disk = written_in(folder)
 	local journal = journals.new(on_disk, error)
 	local state = journal:load()
-	local written = writtens.new({ journal = journal, saved = state and values.fields(state).written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
+	local written = writtens.new({ journal = journal, saved = state and values.expect_fields(state).written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	for key, text in pairs(typed) do
 		written.adopt(key, "text", { content = pieces.from_text(text), anchor = 0, caret = 0, affinity = "before", undo_stack = {}, redo_stack = {} })
 		written.closed(key, json_of('{"done":[],"undone":[],"view":{"caret":0}}'), true, true)
@@ -70,15 +70,15 @@ end
 -- What a person can get at there: every unsaved text by the path of its thing, every draft's content, the windows, and the rows of each store.
 local function seen_in(folder)
 	local journal = journals.new(written_in(folder), error)
-	local state = values.fields(assert(journal:load()))
+	local state = values.expect_fields(assert(journal:load()))
 	local written = writtens.new({ journal = journal, saved = state.written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	local out = { typed = {}, count = #written.unsaved(), windows = {}, stores = {}, paths = {} }
-	for _, item in ipairs(values.items(values.fields(json_of(disk.read_file(folder .. "/kept.json"))).records)) do out.paths["kept/" .. values.fields(item).id] = values.fields(item).path end
+	for _, item in ipairs(values.expect_items(values.expect_fields(json_of(disk.read_file(folder .. "/kept.json"))).records)) do out.paths["kept/" .. values.expect_fields(item).id] = values.expect_fields(item).path end
 	for _, key in ipairs(written.unsaved()) do
 		assert(next(written.texts(key)), "unsaved changes of " .. key .. " without a text")
 		for _, one in pairs(written.texts(key)) do out.typed[pieces.get_text(one.content)] = out.paths[key] or key end
 	end
-	for i, one in ipairs(values.items(state.windows)) do out.windows[i] = values.fields(one).at end
+	for i, one in ipairs(values.expect_items(state.windows)) do out.windows[i] = values.expect_fields(one).at end
 	table.sort(out.windows)
 	for _, one in ipairs(disk.list(folder .. "/stores") or {}) do
 		if one.name:find("%-") then continue end

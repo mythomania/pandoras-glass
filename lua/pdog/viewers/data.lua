@@ -136,7 +136,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local kept_open = saved.open
 			if kept_open then
 				local all = {} --: is(all, List(String))
-				for _, one in ipairs(values.items(kept_open)) do if type(one) == "string" then all[#all + 1] = one end end
+				for _, one in ipairs(values.expect_items(kept_open)) do if type(one) == "string" then all[#all + 1] = one end end
 				opened = all
 			end
 			local function hint() around.show_message(around.is_derived and "View only" or "View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
@@ -216,7 +216,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			-- The texts that are unfolded, by the key of their entry, with what draws them once they were seen.
 			local unfolded, documents = {}, {} --: is(unfolded, Set(String)); is(documents, Map(String, Unfolded))
 			local kept_unfolded = saved.unfolded
-			for _, one in ipairs(kept_unfolded and values.items(kept_unfolded) or {}) do if type(one) == "string" then unfolded[one] = true end end
+			for _, one in ipairs(kept_unfolded and values.expect_items(kept_unfolded) or {}) do if type(one) == "string" then unfolded[one] = true end end
 			local function rendered_of(line)
 				--: is(line, structures.Line)
 				--: returns(Optional(way.Rendered))
@@ -841,11 +841,11 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				end
 				add_schema_actions()
 				if one and one.node_type ~= "comment" then add("copy_value", function()
-					around.copy(selections.text(structure.value_of(one)))
+					around.copy(selections.create_text_source(structure.value_of(one)))
 					around.show_message("Copied: " .. structure.title(one))
 				end) end
 				if one then add("copy_entry_path", function()
-					around.copy(selections.text(structure.path()))
+					around.copy(selections.create_text_source(structure.path()))
 					around.show_message("Copied: " .. structure.path())
 				end) end
 				local begin = around.begin_edit

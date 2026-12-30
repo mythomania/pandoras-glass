@@ -5,21 +5,21 @@
 -- Each message is a list, and is answered with one text: "", or what went wrong.
 --   "unpack", packed file, target, SHA-256 of what is in it: nothing is written that has another one
 --   "only", folder, name...: removes every other file there
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local hash = require("web.hash")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local path = require("path")
 local streams = require("net.streams")
 local telling = require("search.index_protocol")
 
 return function(sys)
-	--: is(sys, companions.WorkerContext)
-	local files, unpacker, is_gone = sys.files, inflates(sys.memory), false
+	--: is(sys, worker_processes.WorkerContext)
+	local files, unpacker, is_gone = sys.files, create_inflate(sys.memory), false
 
 	local function is_right(bytes, sum)
 		--: is(bytes, String); is(sum, String)
 		--: returns(Boolean)
-		return hash.hex(hash.sha256(bytes)) == sum
+		return hash.hex_from_bytes(hash.sha256(bytes)) == sum
 	end
 	local function unpack_to(packed, to, sum)
 		--: is(packed, String); is(to, String); is(sum, String)
@@ -48,14 +48,14 @@ return function(sys)
 		return why
 	end
 
-	local read, link = telling.reader(), nil --: is(link, Optional(streams.Link))
+	local read, link = telling.create_decoder(), nil --: is(link, Optional(streams.Link))
 	local own = streams.link(sys.parent, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
-			local words = telling.unpacked(message)
+			local words = telling.decode_texts(message)
 			local answer = "nobody asks that"
 			if words[1] == "unpack" then answer = unpack_to(words[2] or "", words[3] or "", words[4] or "")
 			elseif words[1] == "only" then answer = keep_only(words[2] or "", words) end
-			if link then link:send(telling.packed({ telling.packed({ answer }) })) end
+			if link then link:send(telling.encode_texts({ telling.encode_texts({ answer }) })) end
 		end
 	end, on_ended = function() is_gone = true end })
 	link = own

@@ -34,19 +34,19 @@ local M = { NAME = "hyprland", HIDING = "special:pdog" }
 local abs, floor, max = math.abs, math.floor, math.max
 
 --: local Place = placed.WindowPlacement
---: local Screen = placed.Screen
+--: local Screen = placed.MonitorGeometry
 
 --: local Json = json.Json
 --: HyprlandRequestFunction = Function({ String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = HyprlandRequestFunction, pid = Number, log = Function({ String }, {}), subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})) }
 --: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
---: extends(Found, placed.Box)
+--: extends(Found, placed.WindowBox)
 --: Carry = { step = Function({}, {}), stop = Function({}, {}) }
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
+--: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.WindowBox) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -81,7 +81,7 @@ function M.new(o)
 		--: returns()
 		o.ask("j/" .. what, function(answer)
 			--: is(answer, Optional(String))
-			local value = answer and json.is_utf8(answer) and json.read(answer) or nil
+			local value = answer and json.is_utf8(answer) and json.parse(answer) or nil
 			if value == nil then complain(what .. " can't be read") end
 			told(value)
 		end)
@@ -117,20 +117,20 @@ function M.new(o)
 	local function box_in(f)
 		--: is(f, Map(String, Json))
 		--: returns(Number, Number, Number, Number)
-		local at, size = values.items(f.at), values.items(f.size)
-		return values.number(at[1]), values.number(at[2]), values.number(size[1]), values.number(size[2])
+		local at, size = values.expect_items(f.at), values.expect_items(f.size)
+		return values.expect_number(at[1]), values.expect_number(at[2]), values.expect_number(size[1]), values.expect_number(size[2])
 	end
 
 	local function found_in(value, tag)
 		--: is(value, Json); is(tag, String)
 		--: returns(Optional(Found))
 		local worked, found_there = pcall(function()
-			local f = values.fields(value)
+			local f = values.expect_fields(value)
 			if f.pid ~= o.pid then return nil end
 			-- Without tags (older versions), the program's windows can't be distinguished.
 			if f.xdgTag ~= tag then return nil end
 			local x, y, w, h = box_in(f)
-			local new = { address = values.text(f.address), x = x, y = y, w = w, h = h, floats = values.boolean(f.floating) }
+			local new = { address = values.expect_text(f.address), x = x, y = y, w = w, h = h, floats = values.expect_boolean(f.floating) }
 			--: is(new, Found)
 			return new
 		end)
@@ -164,8 +164,8 @@ function M.new(o)
 		read("cursorpos", function(value)
 			--: is(value, Optional(Json))
 			local worked, at = pcall(function()
-				local f = values.fields(value)
-				return { x = values.number(f.x), y = values.number(f.y) }
+				local f = values.expect_fields(value)
+				return { x = values.expect_number(f.x), y = values.expect_number(f.y) }
 			end)
 			if not worked then at = nil end
 			if at then told(at.x, at.y) else told(nil, 0) end
@@ -180,13 +180,13 @@ function M.new(o)
 			--: is(answer, Optional(String))
 			-- Strings are escaped, so the answers contain no empty lines.
 			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
-			local pointer, clients = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
+			local pointer, clients = first and json.is_utf8(first) and json.parse(first) or nil, second and json.is_utf8(second) and json.parse((second:gsub("%s+$", ""))) or nil
 			local x, y = nil, 0 --: is(x, Optional(Number))
 			pcall(function()
-				local at = values.fields(pointer)
-				for _, each in ipairs(values.items(clients)) do
+				local at = values.expect_fields(pointer)
+				for _, each in ipairs(values.expect_items(clients)) do
 					local own = found_in(each, tag)
-					if own then x, y = values.number(at.x) - own.x, values.number(at.y) - own.y end
+					if own then x, y = values.expect_number(at.x) - own.x, values.expect_number(at.y) - own.y end
 				end
 			end)
 			if not x then complain("where the pointer is in a window can't be read") end
@@ -443,7 +443,7 @@ function M.new(o)
 		--: is(fields, Map(String, Json))
 		--: returns(Optional(String))
 		-- Since 0.57 only numbered workspaces have an id. Before, the others had negative ones.
-		local id, name = fields.id, values.text(fields.name)
+		local id, name = fields.id, values.expect_text(fields.name)
 		if type(id) == "number" and id > 0 then return ("%d"):format(id) end
 		if name:find("[;,%c]") then return nil end
 		return name:find("^special") and name or "name:" .. name
@@ -452,15 +452,15 @@ function M.new(o)
 	local function screen_from(value)
 		--: is(value, Json)
 		--: returns(Screen, Number)
-		local f = values.fields(value)
-		local scale, turned, reserved = values.number(f.scale), values.number(f.transform) % 2 == 1, values.items(f.reserved)
-		local wide, high = values.number(f.width) / scale, values.number(f.height) / scale
+		local f = values.expect_fields(value)
+		local scale, turned, reserved = values.expect_number(f.scale), values.expect_number(f.transform) % 2 == 1, values.expect_items(f.reserved)
+		local wide, high = values.expect_number(f.width) / scale, values.expect_number(f.height) / scale
 		if turned then wide, high = high, wide end
-		local x, y, w, h = values.number(f.x), values.number(f.y), rounded(wide), rounded(high)
-		local left, top, right, bottom = values.number(reserved[1]), values.number(reserved[2]), values.number(reserved[3]), values.number(reserved[4])
-		local new = { name = values.text(f.name), monitor_description = values.text(f.description), x = x, y = y, w = w, h = h, work = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.boolean(f.focused) }
+		local x, y, w, h = values.expect_number(f.x), values.expect_number(f.y), rounded(wide), rounded(high)
+		local left, top, right, bottom = values.expect_number(reserved[1]), values.expect_number(reserved[2]), values.expect_number(reserved[3]), values.expect_number(reserved[4])
+		local new = { name = values.expect_text(f.name), monitor_description = values.expect_text(f.description), x = x, y = y, w = w, h = h, work_area = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.expect_boolean(f.focused) }
 		--: is(new, Screen)
-		return new, values.number(f.id)
+		return new, values.expect_number(f.id)
 	end
 
 	local function layout(told)
@@ -473,19 +473,19 @@ function M.new(o)
 				local worked, new = pcall(function()
 					if monitors == nil or workspaces == nil then return nil end
 					local now = { screens = {}, by_id = {}, on = {}, seen = {} } --: is(now, Layout)
-					for _, each in ipairs(values.items(monitors)) do
+					for _, each in ipairs(values.expect_items(monitors)) do
 						local screen, id = screen_from(each)
 						now.screens[#now.screens + 1], now.by_id[id] = screen, screen
-						local f = values.fields(each)
+						local f = values.expect_fields(each)
 						for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do
-							local name = values.fields(shown).name ~= "" and named(values.fields(shown))
+							local name = values.expect_fields(shown).name ~= "" and named(values.expect_fields(shown))
 							if name then now.seen[name] = true end
 						end
 					end
-					for _, each in ipairs(values.items(workspaces)) do
-						local f = values.fields(each)
+					for _, each in ipairs(values.expect_items(workspaces)) do
+						local f = values.expect_fields(each)
 						local name = named(f)
-						if name then now.on[name] = values.text(f.monitor) end
+						if name then now.on[name] = values.expect_text(f.monitor) end
 					end
 					return now
 				end)
@@ -500,13 +500,13 @@ function M.new(o)
 		--: is(value, Json); is(tag, String); is(now, Layout)
 		--: returns(Optional(Place))
 		local worked, found_there = pcall(function()
-			local found, f = found_in(value, tag), values.fields(value)
-			local on = found and now.by_id[values.number(f.monitor)]
+			local found, f = found_in(value, tag), values.expect_fields(value)
+			local on = found and now.by_id[values.expect_number(f.monitor)]
 			-- While it's fullscreen, this isn't its normal position. The field was a boolean before 0.42.
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
 			-- Put away by set_hidden: where it is now isn't its place.
-			if values.text(values.fields(f.workspace).name) == M.HIDING then return nil end
-			return placed.placement_from_box(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
+			if values.expect_text(values.expect_fields(f.workspace).name) == M.HIDING then return nil end
+			return placed.placement_from_box(found, now.screens, on, { desktop_name = M.NAME, workspace = named(values.expect_fields(f.workspace)), is_floating = found.floats, is_sticky = values.expect_boolean(f.pinned) })
 		end)
 		return worked and found_there or nil
 	end
@@ -530,16 +530,16 @@ function M.new(o)
 		--: returns()
 		find(tag, function(found)
 			if not found then return done() end
-			wanted = placed.sized(wanted, found.w, found.h)
+			wanted = placed.with_size(wanted, found.w, found.h)
 			local by, workspace, on, active = found.address, wanted.workspace, nil, nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(now.screens) do
 				if workspace and now.on[workspace] == s.name then on = s end
 				if s.is_active then active = s end
 			end
-			local screen = on or placed.screen_of(wanted, now.screens) or active or now.screens[1]
+			local screen = on or placed.find_screen(wanted, now.screens) or active or now.screens[1]
 			if not screen then return done() end
-			local to = placed.target(wanted, now.screens, screen)
+			local to = placed.compute_target_box(wanted, now.screens, screen)
 			local x, y, w, h = rounded(to.x), rounded(to.y), rounded(to.w), rounded(to.h)
 			-- The commands for 0.55 and later, and for earlier versions. Without animation, so that the move isn't visible.
 			local new, old = { ("/dispatch hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:%s\" })"):format(by) }, {} --: is(new, List(String)); is(old, List(String))
@@ -557,10 +557,10 @@ function M.new(o)
 					old[#old + 1] = ("/dispatch moveworkspacetomonitor %s %s"):format(workspace, screen.name)
 				end
 			end
-			if wanted.floats and (w ~= found.w or h ~= found.h) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
+			if wanted.is_floating and (w ~= found.w or h ~= found.h) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
 			add(("move({ x = %d, y = %d"):format(x, y), ("movewindowpixel exact %d %d,"):format(x, y))
 			-- It's shown as a floating window first, so that the tiled windows of the current workspace don't make room for it.
-			if not wanted.floats then add("float({ action = \"off\"", "settiled ") end
+			if not wanted.is_floating then add("float({ action = \"off\"", "settiled ") end
 			local rest = table.concat(old, ";")
 			local function past(name)
 				--: is(name, String)
@@ -593,7 +593,7 @@ function M.new(o)
 			local x, y, on = found.x + found.w / 2, found.y + found.h / 2, now.screens[1]
 			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h then on = s end end
 			if not on then return cannot() end
-			local work = on.work
+			local work = on.work_area
 			local box = within({ x = work.x - found.x, y = work.y - found.y, w = work.w, h = work.h })
 			if not box then return end
 			local function go()
@@ -632,21 +632,21 @@ function M.new(o)
 		-- These were booleans before 0.42.
 		local fills = f.fullscreen ~= 0 and f.fullscreen ~= false
 		local rank = fills and 2 or f.pinned == true and 4 or is_filled and f.allowedOverFullscreen == true and 3 or f.floating == true and 1 or 0
-		return rank + (values.text(values.fields(f.workspace).name):find("^special") and 5 or 0)
+		return rank + (values.expect_text(values.expect_fields(f.workspace).name):find("^special") and 5 or 0)
 	end
 	local function standing_in(clients, monitors)
 		--: is(clients, Json); is(monitors, Json)
 		--: returns(stands.DesktopSnapshot)
 		local standing, seen, filled = { screens = {}, windows = {} }, {}, {} --: is(standing, stands.DesktopSnapshot); is(seen, Set(String)); is(filled, Set(String))
-		for _, each in ipairs(values.items(monitors)) do
-			local screen, f = screen_from(each), values.fields(each)
+		for _, each in ipairs(values.expect_items(monitors)) do
+			local screen, f = screen_from(each), values.expect_fields(each)
 			standing.screens[#standing.screens + 1] = { name = screen.name, x = screen.x, y = screen.y, w = screen.w, h = screen.h }
-			for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do seen[values.text(values.fields(shown).name)] = true end
+			for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do seen[values.expect_text(values.expect_fields(shown).name)] = true end
 		end
 		local shown = {} --: is(shown, List(Map(String, Json)))
-		for _, each in ipairs(values.items(clients)) do
-			local f = values.fields(each)
-			local workspace = values.text(values.fields(f.workspace).name)
+		for _, each in ipairs(values.expect_items(clients)) do
+			local f = values.expect_fields(each)
+			local workspace = values.expect_text(values.expect_fields(f.workspace).name)
 			-- hidden: it's in a group, and another window of that is shown.
 			if f.mapped == true and f.hidden == false and (f.pinned == true or workspace ~= "" and seen[workspace]) then
 				shown[#shown + 1] = f
@@ -656,7 +656,7 @@ function M.new(o)
 		-- Within a layer, Hyprland's list is ordered from back to front.
 		for rank = 0, 9 do
 			for _, f in ipairs(shown) do
-				if rank_of(f, filled[values.text(values.fields(f.workspace).name)] or false) == rank then
+				if rank_of(f, filled[values.expect_text(values.expect_fields(f.workspace).name)] or false) == rank then
 					local tag, x, y, w, h = nil, box_in(f) --: is(tag, Optional(String))
 					if f.pid == o.pid and type(f.xdgTag) == "string" and f.xdgTag ~= "" then tag = f.xdgTag end
 					standing.windows[#standing.windows + 1] = { tag = tag, x = x, y = y, w = w, h = h }
@@ -703,12 +703,12 @@ function M.new(o)
 				if clients == nil then return done(false) end
 				local worked, list = pcall(function()
 					local out = {} --: is(out, List(Away))
-					for _, each in ipairs(values.items(clients)) do
-						local f = values.fields(each)
-						local on = values.fields(f.workspace)
+					for _, each in ipairs(values.expect_items(clients)) do
+						local f = values.expect_fields(each)
+						local on = values.expect_fields(f.workspace)
 						local workspace = named(on)
-						if f.pid == o.pid and f.mapped == true and workspace and values.text(on.name) ~= M.HIDING then
-							out[#out + 1] = { address = values.text(f.address), workspace = workspace, screen = there.on[workspace], is_seen = there.seen[workspace] == true, recency = values.number(f.focusHistoryID) }
+						if f.pid == o.pid and f.mapped == true and workspace and values.expect_text(on.name) ~= M.HIDING then
+							out[#out + 1] = { address = values.expect_text(f.address), workspace = workspace, screen = there.on[workspace], is_seen = there.seen[workspace] == true, recency = values.expect_number(f.focusHistoryID) }
 						end
 					end
 					table.sort(out, function(a, b) return a.recency > b.recency end)
@@ -729,18 +729,18 @@ function M.new(o)
 		end)
 	end
 
-	local all_stands = { subscribe_to_window_changes = o.subscribe_to_window_changes, set_hidden = set_hidden, pointer = point, has_press_relative_pointer_positions = false, popups_above = false, animates_gaps = true, read_desktop_snapshot = function(told)
+	local all_stands = { subscribe_to_window_changes = o.subscribe_to_window_changes, set_hidden = set_hidden, read_pointer_position = point, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = true, read_desktop_snapshot = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
 			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
-			local clients, monitors = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
+			local clients, monitors = first and json.is_utf8(first) and json.parse(first) or nil, second and json.is_utf8(second) and json.parse((second:gsub("%s+$", ""))) or nil
 			local worked, standing = pcall(function() return clients ~= nil and monitors ~= nil and standing_in(clients, monitors) or nil end)
 			standing = worked and standing or nil
 			if not standing then complain("where the windows are can't be read") end
 			told(standing)
 		end)
-	end, focus = function(tag, x, y)
+	end, focus_window = function(tag, x, y)
 		find(tag, function(found)
 			-- Focusing also moves the pointer to the center of the window, so move it back.
 			if found then say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(found.address, rounded(x), rounded(y)),

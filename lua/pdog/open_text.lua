@@ -581,8 +581,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 		local save_as = around.save_as
 		if save_as and not applied and not around.is_derived then
-			out[#out + 1] = { id = "save_as", required_parameters = { places.param(function() return around.resource.name end) }, run = function(given, context)
-				local folder, name = places.read(given.to)
+			out[#out + 1] = { id = "save_as", required_parameters = { places.create_parameter(function() return around.resource.name end) }, run = function(given, context)
+				local folder, name = places.location_from_json(given.to)
 				if not folder or not name then return context.finish() end
 				save_as(name, s.encoding.bytes(text_files.write(on:text(), s.form)), folder, function(now) is_taken = now end, context.finish)
 			end }

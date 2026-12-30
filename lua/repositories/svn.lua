@@ -23,7 +23,7 @@ local words = require("commands.argument_list")
 local xml = require("net.xml")
 
 --: Layout = { main = String, folder = String }
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, login = Optional(results.Login), branches = Optional(Layout) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, login = Optional(results.Credentials), branches = Optional(Layout) }
 --: local Steps = results.OperationSequence
 -- root: the address of the repository. at: the folder in it that this one is of, "" or as "/trunk", as in an address
 --: Info = { root = String, at = String, revision = Number }
@@ -65,7 +65,7 @@ end
 local function here(path)
 	--: is(path, String)
 	--: returns(words.Argument)
-	return words.raw("./" .. path .. "@")
+	return words.create_raw_argument("./" .. path .. "@")
 end
 local function text_in(element, name)
 	--: is(element, Optional(xml.Element))
@@ -89,12 +89,12 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
-		local all = { words.raw("--non-interactive"), words.raw("--no-auth-cache") }
+		local all = { words.create_raw_argument("--non-interactive"), words.create_raw_argument("--no-auth-cache") }
 		--: is(all, List(words.Argument))
 		-- Others can see the words of a command.
-		if login then all[#all + 1], all[#all + 2] = words.raw("--username=" .. login.user_name), words.raw("--password-from-stdin") end
+		if login then all[#all + 1], all[#all + 2] = words.create_raw_argument("--username=" .. login.user_name), words.create_raw_argument("--password-from-stdin") end
 		local first = { table.remove(call.arguments, 1) or "" }
-		local with = words.call(call.program, first, all)
+		local with = words.create_call(call.program, first, all)
 		for _, one in ipairs(call.arguments) do with.arguments[#with.arguments + 1] = one end
 		running.ask(runner, steps, with, { has_side_effects = is_change, input = login and login.password .. "\n" or nil, network = true }, fail, function(output) next_(output) end)
 	end
@@ -103,7 +103,7 @@ return function(options)
 		--: is(name, String)
 		--: is(arguments, List(words.Argument))
 		--: returns(words.Call)
-		return words.call("svn", { name }, arguments)
+		return words.create_call("svn", { name }, arguments)
 	end
 	local function read(steps, what, fail, next_)
 		--: is(steps, Steps)
@@ -171,8 +171,8 @@ return function(options)
 		local at, revision = parts_of(id)
 		if revision == 0 then return next_({}) end
 		address(steps, id, nil, fail, function(url)
-			local arguments = { words.raw("--xml"), words.raw("--verbose"), words.raw(("--revision=%d:0"):format(revision)), words.raw(url) }
-			if count then arguments[#arguments + 1] = words.raw(("--limit=%d"):format(count)) end
+			local arguments = { words.create_raw_argument("--xml"), words.create_raw_argument("--verbose"), words.create_raw_argument(("--revision=%d:0"):format(revision)), words.create_raw_argument(url) }
+			if count then arguments[#arguments + 1] = words.create_raw_argument(("--limit=%d"):format(count)) end
 			read(steps, call("log", arguments), fail, function(told)
 				local all, place = {}, decoded(at)
 				--: is(all, List(Logged))
@@ -210,7 +210,7 @@ return function(options)
 		--: returns()
 		if id == "" then return next_({}) end
 		address(steps, id, nil, fail, function(url)
-			read(steps, call("list", { words.raw("--xml"), words.raw("--recursive"), words.raw(url) }), fail, function(told)
+			read(steps, call("list", { words.create_raw_argument("--xml"), words.create_raw_argument("--recursive"), words.create_raw_argument(url) }), fail, function(told)
 				local all, list = {}, xml.child(told, "list")
 				--: is(all, List(String))
 				for _, entry in ipairs(list and xml.children(list, "entry") or {}) do if entry.attributes.kind == "file" then all[#all + 1] = text_in(entry, "name") end end
@@ -260,7 +260,7 @@ return function(options)
 			end
 			local function add()
 				if #gone == 0 and not is_new then return next_(all) end
-				local arguments = { words.raw("--force"), words.raw("--quiet"), words.raw(".") }
+				local arguments = { words.create_raw_argument("--force"), words.create_raw_argument("--quiet"), words.create_raw_argument(".") }
 				for _, path in ipairs(back) do arguments[#arguments + 1] = here(path) end
 				run(steps, call("add", arguments), fail, function() read_status(steps, fail, next_) end)
 			end
@@ -275,7 +275,7 @@ return function(options)
 					end)
 				end
 				if #gone == 0 then return add() end
-				local arguments = { words.raw("--keep-local"), words.raw("--quiet"), words.raw("--force") }
+				local arguments = { words.create_raw_argument("--keep-local"), words.create_raw_argument("--quiet"), words.create_raw_argument("--force") }
 				for _, one in ipairs(gone) do arguments[#arguments + 1] = here(one) end
 				run(steps, call("delete", arguments), fail, add)
 			end
@@ -335,7 +335,7 @@ return function(options)
 		--: is(next_, Function({ Info }, {}))
 		--: returns()
 		info(steps, fail, function(now)
-			read(steps, call("info", { words.raw("--xml"), words.raw(now.root .. now.at .. "@HEAD") }), fail, function(told)
+			read(steps, call("info", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. now.at .. "@HEAD") }), fail, function(told)
 				local entry = xml.child(told, "entry")
 				local commit = entry and xml.child(entry, "commit")
 				if (tonumber(commit and commit.attributes.revision or "") or 0) > now.revision then return fail(results.failed("others have saved since, which has to be taken in first")) end
@@ -348,7 +348,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		run(steps, call("update", { words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(".") }), fail, next_)
+		run(steps, call("update", { words.create_raw_argument("--accept=postpone"), words.create_raw_argument("--quiet"), words.create_raw_argument(".") }), fail, next_)
 	end
 	-- Whether a merge is to be finished, of which all is settled. svn can't tell that from other changes.
 	local is_merging = false
@@ -364,10 +364,10 @@ return function(options)
 		--: is(next_, Function({}, {}))
 		--: returns()
 		-- An own message can look like the name of a file.
-		local arguments = { words.raw("--quiet"), words.raw("--force-log"), words.raw("--encoding=UTF-8"), words.raw("--message=" .. description) }
-		if paths then arguments[#arguments + 1] = words.raw("--depth=empty") end
+		local arguments = { words.create_raw_argument("--quiet"), words.create_raw_argument("--force-log"), words.create_raw_argument("--encoding=UTF-8"), words.create_raw_argument("--message=" .. description) }
+		if paths then arguments[#arguments + 1] = words.create_raw_argument("--depth=empty") end
 		for _, path in ipairs(paths or {}) do arguments[#arguments + 1] = here(path) end
-		if not paths then arguments[#arguments + 1] = words.raw(".") end
+		if not paths then arguments[#arguments + 1] = words.create_raw_argument(".") end
 		run(steps, call("commit", arguments), fail, function()
 			is_merging = false
 			update(steps, function(trouble) fail({ discriminator = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) }) end, next_)
@@ -380,7 +380,7 @@ return function(options)
 		--: is(next_, Function({}, {}))
 		--: returns()
 		is_merging, clashes = false, {}
-		run(steps, call("revert", { words.raw("--recursive"), words.raw("--remove-added"), words.raw("--quiet"), words.raw(".") }), fail, next_)
+		run(steps, call("revert", { words.create_raw_argument("--recursive"), words.create_raw_argument("--remove-added"), words.create_raw_argument("--quiet"), words.create_raw_argument(".") }), fail, next_)
 	end
 
 	local function differing(steps, before, after, fail, next_)
@@ -391,7 +391,7 @@ return function(options)
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
 		--: returns()
 		address(steps, before, nil, fail, function(old) address(steps, after, nil, fail, function(new)
-			read(steps, call("diff", { words.raw("--summarize"), words.raw("--xml"), words.raw("--old=" .. old), words.raw("--new=" .. new) }), fail, function(told)
+			read(steps, call("diff", { words.create_raw_argument("--summarize"), words.create_raw_argument("--xml"), words.create_raw_argument("--old=" .. old), words.create_raw_argument("--new=" .. new) }), fail, function(told)
 				local all, by_path, paths = {}, {}, xml.child(told, "paths")
 				--: is(all, List(keeping.Differing)); is(by_path, Map(String, keeping.Differing))
 				local up = old:gsub("@%d+$", "") .. "/"
@@ -421,7 +421,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Boolean, List(keeping.OpenConflict) }, {}))
 		--: returns()
-		read(steps, call("info", { words.raw("--xml"), here(path) }), fail, function(told)
+		read(steps, call("info", { words.create_raw_argument("--xml"), here(path) }), fail, function(told)
 			local entry = xml.child(told, "entry")
 			local own = { path = path, before = nil, ours = nil, theirs = nil }
 			--: is(own, keeping.OpenConflict)
@@ -582,7 +582,7 @@ return function(options)
 					local function resolve(going)
 						--: is(going, List(String))
 						--: returns()
-						run(steps, call("resolve", { words.raw("--accept=working"), words.raw("--quiet"), here(at) }), fail, function() put(going) end)
+						run(steps, call("resolve", { words.create_raw_argument("--accept=working"), words.create_raw_argument("--quiet"), here(at) }), fail, function() put(going) end)
 					end
 					if not clash then return resolve({}) end
 					clash.left[path] = nil
@@ -628,10 +628,10 @@ return function(options)
 					local revision = tonumber(commit and commit.attributes.revision or "")
 					all[#all + 1] = { name = name, newest = revision and id_of(at, revision) or nil, is_current = now.at == at, is_own = true }
 				end
-				read(steps, call("info", { words.raw("--xml"), words.raw(now.root .. "/" .. encoded(own.main) .. "@HEAD") }), fail, function(main)
+				read(steps, call("info", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. "/" .. encoded(own.main) .. "@HEAD") }), fail, function(main)
 					local entry = xml.child(main, "entry")
 					if entry then add(own.main:match("[^/]*$") or own.main, entry) end
-					read(steps, call("list", { words.raw("--xml"), words.raw(now.root .. "/" .. encoded(own.folder) .. "@HEAD") }), function(trouble)
+					read(steps, call("list", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. "/" .. encoded(own.folder) .. "@HEAD") }), function(trouble)
 						-- svn_error_codes.h: SVN_ERR_FS_NOT_FOUND, as before the first branch.
 						if results.error_message_from_result(trouble):find("W160013", 1, true) then next_(all) else fail(trouble) end
 					end, function(told)
@@ -645,16 +645,16 @@ return function(options)
 		return { list = list, add = function(steps, name, fail, next_)
 			if name:find("/", 1, true) or name == own.main:match("[^/]*$") then return fail(results.failed("no branch can be called " .. name .. " here")) end
 			url_of(steps, name, fail, function(url, now)
-				run(steps, call("copy", { words.raw("--parents"), words.raw("--quiet"), words.raw("--message=The branch " .. name), words.raw(("%s%s@%d"):format(now.root, now.at, now.revision)), words.raw(url .. "@") }), fail, next_)
+				run(steps, call("copy", { words.create_raw_argument("--parents"), words.create_raw_argument("--quiet"), words.create_raw_argument("--message=The branch " .. name), words.create_raw_argument(("%s%s@%d"):format(now.root, now.at, now.revision)), words.create_raw_argument(url .. "@") }), fail, next_)
 			end)
 		end, switch = function(steps, name, fail, next_)
-			url_of(steps, name, fail, function(url) run(steps, call("switch", { words.raw("--quiet"), words.raw("--accept=postpone"), words.raw(url .. "@HEAD"), words.raw(".") }), fail, next_) end)
+			url_of(steps, name, fail, function(url) run(steps, call("switch", { words.create_raw_argument("--quiet"), words.create_raw_argument("--accept=postpone"), words.create_raw_argument(url .. "@HEAD"), words.create_raw_argument(".") }), fail, next_) end)
 		end, remove = function(steps, name, fail, next_)
 			-- Its versions stay on the server, for whoever knows the revision.
 			url_of(steps, name, fail, function(url, now)
 				if now.at == place_of(name) then return fail(results.failed(name .. " is the current branch")) end
 				if name == own.main:match("[^/]*$") then return fail(results.failed(name .. " is what the others came from")) end
-				run(steps, call("delete", { words.raw("--quiet"), words.raw("--message=Without the branch " .. name), words.raw(url .. "@") }), fail, next_)
+				run(steps, call("delete", { words.create_raw_argument("--quiet"), words.create_raw_argument("--message=Without the branch " .. name), words.create_raw_argument(url .. "@") }), fail, next_)
 			end)
 		end, merge = function(steps, branch, description, fail, next_)
 			unless_behind(steps, fail, function(now)
@@ -663,7 +663,7 @@ return function(options)
 					--: returns()
 					revert(steps, function(other) fail({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 				end
-				run(steps, call("merge", { words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(now.root .. (branch.newest or "")), words.raw(".") }), back, function() has_conflicts(steps, back, function(is_any, status)
+				run(steps, call("merge", { words.create_raw_argument("--accept=postpone"), words.create_raw_argument("--quiet"), words.create_raw_argument(now.root .. (branch.newest or "")), words.create_raw_argument(".") }), back, function() has_conflicts(steps, back, function(is_any, status)
 					if is_any then
 						is_merging = true
 						return next_("conflicted")
@@ -695,14 +695,14 @@ return function(options)
 		unsaved = unsaved,
 		files = files,
 		content = function(steps, id, path, fail, next_)
-			address(steps, id, path, fail, function(url) ask(steps, call("cat", { words.raw(url) }), false, fail, next_) end)
+			address(steps, id, path, fail, function(url) ask(steps, call("cat", { words.create_raw_argument(url) }), false, fail, next_) end)
 		end,
 		differing = differing,
 		restore = function(steps, id, fail, next_)
 			revert(steps, fail, function() current(steps, fail, function(now)
 				if now == id then return next_() end
 				address(steps, now, nil, fail, function(from) address(steps, id, nil, fail, function(to)
-					run(steps, call("merge", { words.raw("--ignore-ancestry"), words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(from), words.raw(to), words.raw(".") }), fail, next_)
+					run(steps, call("merge", { words.create_raw_argument("--ignore-ancestry"), words.create_raw_argument("--accept=postpone"), words.create_raw_argument("--quiet"), words.create_raw_argument(from), words.create_raw_argument(to), words.create_raw_argument(".") }), fail, next_)
 				end) end)
 			end) end)
 		end,
@@ -734,8 +734,8 @@ return function(options)
 		has_lines = function() return true end,
 		lines = function(steps, id, path, fail, next_)
 			address(steps, id, path, fail, function(url)
-				read(steps, call("blame", { words.raw("--xml"), words.raw("--force"), words.raw(url) }), fail, function(told) ask(steps, call("cat", { words.raw(url) }), false, fail, function(content)
-					read(steps, call("log", { words.raw("--xml"), words.raw(url) }), fail, function(versions)
+				read(steps, call("blame", { words.create_raw_argument("--xml"), words.create_raw_argument("--force"), words.create_raw_argument(url) }), fail, function(told) ask(steps, call("cat", { words.create_raw_argument(url) }), false, fail, function(content)
+					read(steps, call("log", { words.create_raw_argument("--xml"), words.create_raw_argument(url) }), fail, function(versions)
 						local descriptions, texts, all = {}, {}, {}
 						--: is(descriptions, Map(String, String)); is(texts, List(String)); is(all, List(repositories.Line))
 						for _, one in ipairs(xml.children(versions, "logentry")) do descriptions[one.attributes.revision or ""] = text_in(one, "msg"):match("^[^\n]*") end

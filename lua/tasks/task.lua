@@ -44,7 +44,7 @@ local M = {}
 --: TaskChanged = { discriminator = "changed", task = Task }
 --: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
 
 -- What only has a title.
@@ -58,14 +58,14 @@ function M.properties_of(task, unix_of)
 	--: is(task, Task)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(List(property.Property))
-	local all = { property.title(task.title), { discriminator = "yes or no", name = "is_done", is_true = task.is_done } }
+	local all = { property.create_title_property(task.title), { discriminator = "yes or no", name = "is_done", is_true = task.is_done } }
 	--: is(all, List(property.Property))
 	local due, priority, done_at = task.due, task.priority, task.done_at_unix_seconds
 	if task.notes ~= "" then all[#all + 1] = property.create_note_property(task.notes) end
-	for _, one in ipairs(task.labels) do all[#all + 1] = property.tag(one) end
+	for _, one in ipairs(task.labels) do all[#all + 1] = property.create_tag_property(one) end
 	if priority then all[#all + 1] = { discriminator = "text", name = "priority", text = priority } end
 	if done_at then all[#all + 1] = { discriminator = "time", name = "done_at", unix_seconds = done_at } end
-	if due then all[#all + 1] = { discriminator = "time", name = "due_at", unix_seconds = due.discriminator == "day" and unix_of(days.clock(due.day, 24, 0, 0)) or due.discriminator == "time" and due.unix_seconds or 0 } end
+	if due then all[#all + 1] = { discriminator = "time", name = "due_at", unix_seconds = due.discriminator == "day" and unix_of(days.clock_from_date_and_time(due.day, 24, 0, 0)) or due.discriminator == "time" and due.unix_seconds or 0 } end
 	return all
 end
 
@@ -89,7 +89,7 @@ local function listing(list)
 			local all = {}
 			--: is(all, List(Task))
 			add_with_parts(all, listed.value.value)
-			told(results.list_page_result(all, nil, listed.value.losses))
+			told(results.list_page_result(all, nil, listed.value.data_losses))
 		end)
 	end
 end
@@ -98,24 +98,24 @@ function M.findable(list, unix_of)
 	--: is(list, TaskList)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(finding.SearchableSource(Task))
-	return finding.by_looking(listing(list), function(task)
+	return finding.create_searchable_from_list(listing(list), function(task)
 		--: is(task, Task)
 		return M.properties_of(task, unix_of)
 	end)
 end
 
 -- For impls that can tell what has changed without listing all: their Source goes in here. It takes days as those of the place where the list is.
-M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.Source(Task)))
+M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.IndexSource(Task)))
 
 function M.source(tools, list, unix_of)
 	--: is(tools, results.EventLoop); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
-	--: returns(sources.Source(Task))
+	--: returns(sources.IndexSource(Task))
 	local known, follow_changes, follow, is_heard = M.sources[list], list.follow_changes, nil, nil
 	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
-	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.task.key end) end
-	return sources.create_source_from_list({ event_loop = tools, list = listing(list), get_key = function(task) return task.key end, find_one = list.find_one, properties_of = function(task) return M.properties_of(task, unix_of) end,
-		follow = follow, is_notified_immediately = is_heard, again_ms = sources.AGAIN_MS })
+	if follow_changes then follow, is_heard = sources.create_change_subscription(follow_changes, function(happening) return happening.task.key end) end
+	return sources.create_source_from_list({ event_loop = tools, list_all_items = listing(list), get_key = function(task) return task.key end, find_one = list.find_one, properties_from_item = function(task) return M.properties_of(task, unix_of) end,
+		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

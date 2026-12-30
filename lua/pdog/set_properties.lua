@@ -108,7 +108,7 @@ end
 function M.meant(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Property, Boolean)
-	if value == "" then return property.tag(name), true end
+	if value == "" then return property.create_tag_property(name), true end
 	return { discriminator = "text", name = name, text = value }, name == TAG
 end
 
@@ -131,9 +131,9 @@ function M.new(o)
 		return path and o.at_of(path) or at
 	end
 
-	kept.follow(changed)
+	kept.subscribe(changed)
 	kept.list_all(function(all)
-		local others = {} --: is(others, List(settable_in_store.Move))
+		local others = {} --: is(others, List(settable_in_store.PropertyMove))
 		for _, held in ipairs(all) do
 			local key = key_of(held.key)
 			-- Kept under another address of the thing, before there was one key for each.
@@ -153,7 +153,7 @@ function M.new(o)
 		--: returns(settable.EditableProperties)
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		local function with_file(told, run)
-			--: is(told, Function({ results.ErrorResult }, {})); is(run, Function({ folders.PlacedFile }, { Running }))
+			--: is(told, Function({ results.ErrorResult }, {})); is(run, Function({ folders.FileEntry }, { Running }))
 			--: returns(Running)
 			local running = { cancel = function() end } --: is(running, Running)
 			if not place or not name then
@@ -170,7 +170,7 @@ function M.new(o)
 		end
 		local function changing(how)
 			--: is(how, String)
-			--: returns(settable.Change)
+			--: returns(settable.ChangeProperty)
 			local function change(this_property, told)
 				--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
 				return with_file(function(trouble) told(trouble) end, function(entry)
@@ -183,7 +183,7 @@ function M.new(o)
 					return { cancel = function() end }
 				end)
 			end
-			--: is(change, settable.Change)
+			--: is(change, settable.ChangeProperty)
 			return change
 		end
 		local own = { list = function(told)
@@ -204,7 +204,7 @@ function M.new(o)
 		--: returns(settable.EditableProperties)
 		local path, beside = o.path_of(one.address), kept.get_editable_properties(key_of(one.address))
 		if not path then return beside end
-		return settable.either(settable_as_text(own_of(path), kind_of), beside)
+		return settable.combine_with_fallback(settable_as_text(own_of(path), kind_of), beside)
 	end
 
 	local function called(things)
@@ -284,9 +284,9 @@ function M.new(o)
 
 	local function as_typed(words)
 		--: is(words, String)
-		--: returns(List(invoking.Choice))
+		--: returns(List(invoking.ParameterChoice))
 		local text = words:match("^%s*(.-)%s*$") or ""
-		local out = {} --: is(out, List(invoking.Choice))
+		local out = {} --: is(out, List(invoking.ParameterChoice))
 		if text ~= "" then out[1] = { value = text, label = text } end
 		return out
 	end
@@ -297,7 +297,7 @@ function M.new(o)
 		local out = {} --: is(out, List(invoking.Action))
 		if #things == 0 then return out end
 		local names, values, is_name, is_value = {}, { { value = "", label = "No value" } }, {}, {}
-		--: is(names, List(invoking.Choice)); is(values, List(invoking.Choice)); is(is_name, Set(String)); is(is_value, Set(String))
+		--: is(names, List(invoking.ParameterChoice)); is(values, List(invoking.ParameterChoice)); is(is_name, Set(String)); is(is_value, Set(String))
 		for _, one in ipairs(kept.list_recent_properties()) do
 			if one.discriminator ~= "text" then continue
 			else
@@ -306,7 +306,7 @@ function M.new(o)
 				if one.name ~= TAG and not is_value[one.text] then values[#values + 1], is_value[one.text] = { value = one.text, label = one.text, secondary_text = one.name }, true end
 			end
 		end
-		out[1] = { id = "set_property", required_parameters = { { name = "name", value_type = "property name", label = "Property name", choices = names, list_choices_for_input = as_typed }, { name = "value", value_type = "property value", label = "Value", choices = values, list_choices_for_input = as_typed, for_given = function(given)
+		out[1] = { id = "set_property", required_parameters = { { name = "name", value_type = "property name", label = "Property name", choices = names, list_choices_for_input = as_typed }, { name = "value", value_type = "property value", label = "Value", choices = values, list_choices_for_input = as_typed, resolve_with_arguments = function(given)
 			local name = given.name
 			local kind = type(name) == "string" and kind_of(name) or nil
 			return kind and type(name) == "string" and property_kinds.value_param(kind, name, kept.list_recent_properties()) or nil
@@ -317,7 +317,7 @@ function M.new(o)
 			local new, is_one_of_many = M.meant(name, value)
 			local all, why = { new }, nil --: is(all, List(property.Property)); is(why, Optional(String))
 			if kind then
-				local of_kind, no = property_kind.value(kind, name, value)
+				local of_kind, no = property_kind.properties_from_input(kind, name, value)
 				all, why, is_one_of_many = of_kind or {}, no, false
 			end
 			if why then
@@ -326,7 +326,7 @@ function M.new(o)
 			end
 			local said = {} --: is(said, List(String))
 			for i, one in ipairs(all) do
-				kept.note_used(one)
+				kept.record_recent_property(one)
 				said[i] = i == 1 and M.format_property(one) or property_kind.format_value(one)
 			end
 			run(things, "set “" .. table.concat(said, ", ") .. "” on " .. called(things), function(now)
@@ -376,18 +376,18 @@ function M.new(o)
 					for _, held in ipairs(all) do
 						local at = held.key
 						local _, last = thing.split_entry_address(at)
-						local name = percent.decoded(last or at:match("([^/]*)$") or at)
+						local name = percent.decode(last or at:match("([^/]*)$") or at)
 						-- What has a title is called that: the end of a web address says little.
-						local title = property.texts(held.properties, property.names.title)[1]
+						local title = property.list_texts(held.properties, property.names.title)[1]
 						if title then name = title end
-						local known, said = { property.title(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
+						local known, said = { property.create_title_property(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
 						-- First where it is, as every found row says it, whatever place that is.
 						local where = o.where and o.where(at) or ""
 						if where ~= "" then said[1] = where end
 						for _, one in ipairs(held.properties) do if not (title and one.name == property.names.title) then said[#said + 1] = M.format_property(one) end end
-						for _, one in ipairs(property_kind.readings(held.properties)) do known[#known + 1] = one end
+						for _, one in ipairs(property_kind.with_values_parsed_from_texts(held.properties)) do known[#known + 1] = one end
 						if title and where ~= at then said[#said + 1] = at end
-						if #out < MOST_FOUND and property.fits(known, conditions) == true then
+						if #out < MOST_FOUND and property.matches_conditions(known, conditions) == true then
 							local item = { key = "set " .. at, label = name, secondary_text = table.concat(said, " · "), run = function() end } --: is(item, palettes.Item)
 							item.run = function() open(at, item.label) end
 							out[#out + 1] = { item = item, fit = 5, opens = at }
@@ -429,12 +429,12 @@ function M.new(o)
 			for _, held in ipairs(all) do
 				local at = held.key
 				local _, last = thing.split_entry_address(at)
-				local name = percent.decoded(last or at:match("([^/]*)$") or at)
-				local known = { property.title(name) } --: is(known, List(property.Property))
+				local name = percent.decode(last or at:match("([^/]*)$") or at)
+				local known = { property.create_title_property(name) } --: is(known, List(property.Property))
 				-- A text that was set before its name got a kind is still a text here, and is compared as what it's written as, like a file's.
-				for _, one in ipairs(property_kind.readings(held.properties)) do known[#known + 1] = one end
+				for _, one in ipairs(property_kind.with_values_parsed_from_texts(held.properties)) do known[#known + 1] = one end
 				-- Called by its title, as the source calls it.
-				if property.fits(known, conditions) == true then out[#out + 1] = { at = at, name = property.texts(held.properties, property.names.title)[1] or name } end
+				if property.matches_conditions(known, conditions) == true then out[#out + 1] = { at = at, name = property.list_texts(held.properties, property.names.title)[1] or name } end
 			end
 			told(out)
 		end
@@ -449,7 +449,7 @@ function M.new(o)
 
 	local function names()
 		--: returns(List(String))
-		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
+		local out, has = kinds and kinds.list_names_with_type() or {}, {} --: is(has, Set(String))
 		for _, name in ipairs(out) do has[name] = true end
 		for _, one in ipairs(kept.list_recent_properties()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end
 		if not has[TAG] then out[#out + 1] = TAG end

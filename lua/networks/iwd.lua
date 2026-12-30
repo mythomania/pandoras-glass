@@ -34,7 +34,7 @@ return function(tools, bus)
 	local root = service.object("/")
 	-- What the agent answers with, by the path of the network. is_wanted: it was asked for, and there was none.
 	local logins, wanted = {}, {}
-	--: is(logins, Map(String, results.Login)); is(wanted, Set(String))
+	--: is(logins, Map(String, results.Credentials)); is(wanted, Set(String))
 	bus.set_call_handler(function(call)
 		--: is(call, connections.Call)
 		local member = call.message.member
@@ -66,7 +66,7 @@ return function(tools, bus)
 		local object = service.object(path)
 		-- login: nil for the first time.
 		local function try(login, tell)
-			--: is(login, Optional(results.Login))
+			--: is(login, Optional(results.Credentials))
 			--: is(tell, results.ResultCallback(networks.Joined))
 			--: returns(results.Operation)
 			local steps = results.create_operation_sequence()
@@ -143,7 +143,7 @@ return function(tools, bus)
 					local name = bus_objects.text(one.interface_properties, "Name")
 					if name and not met[one.path] then
 						all[#all + 1] = { name = name, of_kind = "Wi-Fi", is_joined = false, is_known = true, is_in_reach = false, strength = nil, protection = PROTECTIONS[bus_objects.text(one.interface_properties, "Type") or ""] or "unknown",
-							join = function(tell) return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end, leave = nil, forget = forget(one.path) }
+							join = function(tell) return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", retry_after_ms = nil }) end, leave = nil, forget = forget(one.path) }
 					end
 				end
 				networks.order(all)

@@ -10,36 +10,36 @@ local memories = require("bind.memory")
 --: local Bytes = memories.Bytes
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
-local CHUNK = 65536
+local CHUNK_SIZE = 65536
 -- A prefix code takes STRIDE numbers of `codes`: for the next ROOT bits of the input, symbol * 16 + length of its code, or LONG for a longer one; from COUNTS on how many codes there are of each length; from
 -- SYMBOLS on the symbols, in the order of their codes. No alphabet has more than MOST_SYMBOLS.
-local ROOT, LONG, COUNTS, SYMBOLS, MOST_SYMBOLS, STRIDE = 9, 15, 512, 528, 704, 1232
+local ROOT_BITS, LONG_CODE_MARK, COUNTS_OFFSET, SYMBOLS_OFFSET, MAX_SYMBOLS, CODE_STRIDE = 9, 15, 512, 528, 704, 1232
 -- The first prefix codes: one for what is needed at once, then the one for types and the one for counts of literals, commands and distances. After them those for the data.
-local FIRST_CODE = 7
+local FIRST_DATA_CODE_SLOT = 7
 -- The categories of blocks.
 local LITERAL, COMMAND, DISTANCE = 0, 1, 2
 -- Section 3.5: the order in which the lengths of the codes for code lengths come.
-local ORDER = { 1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
+local CODE_LENGTH_ORDER = { 1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
 -- Section 5, for each 64 of the symbols of commands: the first code of the length to insert, and of the length to copy.
-local INSERT_FROM, COPY_FROM = { 0, 0, 0, 0, 8, 8, 0, 16, 8, 16, 16 }, { 0, 8, 0, 8, 0, 8, 16, 0, 16, 8, 16 }
+local INSERT_CODE_BASES, COPY_CODE_BASES = { 0, 0, 0, 0, 8, 8, 0, 16, 8, 16, 16 }, { 0, 8, 0, 8, 0, 8, 16, 0, 16, 8, 16 }
 -- The numbers of extra bits of the codes for lengths to insert, lengths to copy, and counts of blocks.
-local INSERT_BITS = { 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14, 24 }
-local COPY_BITS = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 24 }
-local COUNT_BITS = { 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 24 }
+local INSERT_EXTRA_BITS = { 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14, 24 }
+local COPY_EXTRA_BITS = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 24 }
+local BLOCK_COUNT_EXTRA_BITS = { 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 24 }
 -- Section 4: for each of the first 16 codes of a distance, which of the last distances it means, and what is added.
-local LAST, ADDED = { 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3 }
+local RING_INDICES, RING_DELTAS = { 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3 }
 -- Section 7.1: Lut0 for ASCII.
-local AFTER = {
+local UTF8_CONTEXT_LOOKUP = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	8, 12, 16, 12, 12, 20, 12, 16, 24, 28, 12, 12, 32, 12, 36, 12, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 32, 32, 24, 40, 28, 12,
 	12, 48, 52, 52, 52, 48, 52, 52, 52, 48, 52, 52, 52, 52, 52, 48, 52, 52, 52, 52, 52, 48, 52, 52, 52, 52, 52, 24, 12, 28, 12, 12,
 	12, 56, 60, 60, 60, 56, 60, 60, 60, 56, 60, 60, 60, 60, 60, 56, 60, 60, 60, 60, 60, 56, 60, 60, 60, 60, 60, 24, 12, 28, 12, 0,
 }
 -- Appendix A: how many bits the number of a word has, for each length from 0 on.
-local WORD_BITS = { 0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5 }
+local WORD_INDEX_BITS = { 0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5 }
 -- Appendix B: what can be before and after a word; and for each transform what is before it, what is done with it, and what is after it.
 -- Done: 0: nothing. 1 to 9: so many bytes are missing at its end. FIRST, ALL: FermentFirst, FermentAll. 12 and more: 1 and more bytes are missing at its start.
-local PARTS = { " ", ", ", " of the ", " of ", "s ", ".", " and ", " in ", "\"", " to ", "\">", "\n", ". ", "]", " for ", " a ", " that ", "'", " with ", " from ", " by ", "(", ". The ", " on ", " as ", " is ", "ing ", "\n\t", ":", "ed ", "=\"", " at ", "ly ", ",", "='", ".com/", ". This ", " not ", "er ", "al ", "ful ", "ive ", "less ", "est ", "ize ", "\194\160", "ous ", " the ", "e ", "" }
+local AFFIXES = { " ", ", ", " of the ", " of ", "s ", ".", " and ", " in ", "\"", " to ", "\">", "\n", ". ", "]", " for ", " a ", " that ", "'", " with ", " from ", " by ", "(", ". The ", " on ", " as ", " is ", "ing ", "\n\t", ":", "ed ", "=\"", " at ", "ly ", ",", "='", ".com/", ". This ", " not ", "er ", "al ", "ful ", "ive ", "less ", "est ", "ize ", "\194\160", "ous ", " the ", "e ", "" }
 local TRANSFORMS = {
 	50, 0, 50, 50, 0, 1, 1, 0, 1, 50, 12, 50, 50, 10, 1, 50, 0, 48, 1, 0, 50, 5, 0, 1, 50, 0, 4, 50, 10, 50, 50, 0, 7, 50, 13, 50, 50, 1, 50, 2, 0, 1,
 	50, 0, 2, 1, 10, 1, 50, 0, 8, 50, 0, 10, 49, 0, 1, 50, 0, 9, 50, 0, 6, 50, 0, 11, 50, 0, 12, 50, 3, 50, 50, 0, 14, 50, 0, 15, 50, 14, 50, 50, 2, 50,
@@ -52,94 +52,94 @@ local TRANSFORMS = {
 	50, 0, 47, 50, 11, 2, 50, 10, 35, 1, 10, 34, 1, 11, 31, 1, 11, 2, 50, 11, 34, 50, 11, 22, 50, 11, 13, 1, 11, 6, 50, 11, 35, 1, 11, 13, 1, 10, 31,
 	1, 11, 35, 1, 10, 35
 }
-local FIRST, ALL = 10, 11
-local DAMAGED = "brotli: the data is damaged"
+local FERMENT_FIRST, FERMENT_ALL = 10, 11
+local DAMAGED_MESSAGE = "brotli: the data is damaged"
 
-local function starts_of(bits, first)
-	--: is(bits, List(Number)); is(first, Number)
+local function range_starts_from_bits(extra_bits, range_start)
+	--: is(extra_bits, List(Number)); is(range_start, Number)
 	--: returns(List(Number))
-	local out = {} --: is(out, List(Number))
-	for i, count in ipairs(bits) do
-		out[i] = first
-		first = first + lshift(1, count)
+	local range_starts = {} --: is(range_starts, List(Number))
+	for index, bit_count in ipairs(extra_bits) do
+		range_starts[index] = range_start
+		range_start = range_start + lshift(1, bit_count)
 	end
-	return out
+	return range_starts
 end
-local INSERT_START, COPY_START, COUNT_START = starts_of(INSERT_BITS, 0), starts_of(COPY_BITS, 2), starts_of(COUNT_BITS, 1)
+local INSERT_LENGTH_STARTS, COPY_LENGTH_STARTS, BLOCK_COUNT_STARTS = range_starts_from_bits(INSERT_EXTRA_BITS, 0), range_starts_from_bits(COPY_EXTRA_BITS, 2), range_starts_from_bits(BLOCK_COUNT_EXTRA_BITS, 1)
 
-local WORDS_AT = {} --: is(WORDS_AT, List(Number))
+local WORD_OFFSETS = {} --: is(WORD_OFFSETS, List(Number))
 local DICTIONARY_SIZE = 0
-for i, bits in ipairs(WORD_BITS) do
-	WORDS_AT[i] = DICTIONARY_SIZE
-	if bits > 0 then DICTIONARY_SIZE = DICTIONARY_SIZE + (i - 1) * lshift(1, bits) end
+for index, bits in ipairs(WORD_INDEX_BITS) do
+	WORD_OFFSETS[index] = DICTIONARY_SIZE
+	if bits > 0 then DICTIONARY_SIZE = DICTIONARY_SIZE + (index - 1) * lshift(1, bits) end
 end
 
 -- Lut1 and Lut2 of section 7.1.
-local function kind_of(byte)
+local function second_byte_utf8_context(byte)
 	--: is(byte, Number)
 	--: returns(Number)
 	if byte >= 97 and byte <= 122 then return 3 end
 	if byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 224 then return 2 end
 	return byte > 32 and byte < 127 and 1 or 0
 end
-local function size_of(byte)
+local function signed_context(byte)
 	--: is(byte, Number)
 	--: returns(Number)
 	return byte == 0 and 0 or byte < 16 and 1 or byte < 64 and 2 or byte < 128 and 3 or byte < 192 and 4 or byte < 240 and 5 or byte < 255 and 6 or 7
 end
 
 -- Section 8: FermentFirst and FermentAll.
-local function fermented(word, is_whole)
-	--: is(word, String); is(is_whole, Boolean)
+local function ferment(word, is_all)
+	--: is(word, String); is(is_all, Boolean)
 	--: returns(String)
-	local out, at = {}, 1 --: is(out, List(String))
-	while at <= #word do
-		local first = word:byte(at) or 0
-		local size = first < 192 and 1 or first < 224 and 2 or 3
-		local own = word:sub(at, at + size - 1)
-		if size == 1 then own = own:gsub("%l", string.upper)
-		elseif #own == size then own = own:sub(1, size - 1) .. string.char(bxor(own:byte(size) or 0, size == 2 and 32 or 5)) end
-		out[#out + 1], at = own, at + size
-		if not is_whole then break end
+	local parts, position = {}, 1 --: is(parts, List(String))
+	while position <= #word do
+		local first_byte = word:byte(position) or 0
+		local character_size = first_byte < 192 and 1 or first_byte < 224 and 2 or 3
+		local character = word:sub(position, position + character_size - 1)
+		if character_size == 1 then character = character:gsub("%l", string.upper)
+		elseif #character == character_size then character = character:sub(1, character_size - 1) .. string.char(bxor(character:byte(character_size) or 0, character_size == 2 and 32 or 5)) end
+		parts[#parts + 1], position = character, position + character_size
+		if not is_all then break end
 	end
-	return table.concat(out) .. word:sub(at)
+	return table.concat(parts) .. word:sub(position)
 end
 
-local function transformed(word, number)
-	--: is(word, String); is(number, Number)
+local function transform_word(word, transform_index)
+	--: is(word, String); is(transform_index, Number)
 	--: returns(Optional(String))
-	local before, done, after = TRANSFORMS[number * 3 + 1], TRANSFORMS[number * 3 + 2], TRANSFORMS[number * 3 + 3]
-	if not before or not done or not after then return nil end
-	if done == FIRST or done == ALL then word = fermented(word, done == ALL)
-	elseif done > ALL then word = word:sub(done - ALL + 1)
-	elseif done > 0 then word = word:sub(1, math.max(0, #word - done)) end
-	return (PARTS[before] or "") .. word .. (PARTS[after] or "")
+	local prefix_index, operation, suffix_index = TRANSFORMS[transform_index * 3 + 1], TRANSFORMS[transform_index * 3 + 2], TRANSFORMS[transform_index * 3 + 3]
+	if not prefix_index or not operation or not suffix_index then return nil end
+	if operation == FERMENT_FIRST or operation == FERMENT_ALL then word = ferment(word, operation == FERMENT_ALL)
+	elseif operation > FERMENT_ALL then word = word:sub(operation - FERMENT_ALL + 1)
+	elseif operation > 0 then word = word:sub(1, math.max(0, #word - operation)) end
+	return (AFFIXES[prefix_index] or "") .. word .. (AFFIXES[suffix_index] or "")
 end
 
-return function(memory, dictionary)
-	--: is(memory, memories.Memory); is(dictionary, Function({}, { Optional(String) }))
-	local brotli, known = {}, nil --: is(known, Optional(String))
+return function(memory, load_dictionary)
+	--: is(memory, memories.Memory); is(load_dictionary, Function({}, { Optional(String) }))
+	local brotli, dictionary_cache = {}, nil --: is(dictionary_cache, Optional(String))
 	-- What the last byte, and the one before it, add to the context of a literal: 256 numbers for each mode of section 7.1.
-	local of_last, of_second = memory.Bytes(1024), memory.Bytes(1024)
+	local last_byte_contexts, second_byte_contexts = memory.Bytes(1024), memory.Bytes(1024)
 	for byte = 0, 255 do
-		of_last:set(byte, band(byte, 63))
-		of_last:set(256 + byte, rshift(byte, 2))
-		of_last:set(512 + byte, AFTER[byte + 1] or (byte < 192 and 0 or 2) + band(byte, 1))
-		of_second:set(512 + byte, kind_of(byte))
-		of_last:set(768 + byte, size_of(byte) * 8)
-		of_second:set(768 + byte, size_of(byte))
+		last_byte_contexts:set(byte, band(byte, 63))
+		last_byte_contexts:set(256 + byte, rshift(byte, 2))
+		last_byte_contexts:set(512 + byte, UTF8_CONTEXT_LOOKUP[byte + 1] or (byte < 192 and 0 or 2) + band(byte, 1))
+		second_byte_contexts:set(512 + byte, second_byte_utf8_context(byte))
+		last_byte_contexts:set(768 + byte, signed_context(byte) * 8)
+		second_byte_contexts:set(768 + byte, signed_context(byte))
 	end
 
 	-- The symbol that comes next in `hold`, whose code is longer than ROOT, and how many bits it has. The code starts at `from`.
-	local function long_symbol(codes, from, hold)
-		--: is(codes, memories.UInt16s); is(from, Number); is(hold, Number)
+	local function find_long_symbol(codes, code_offset, bit_buffer)
+		--: is(codes, memories.UInt16s); is(code_offset, Number); is(bit_buffer, Number)
 		--: returns(Number, Number)
-		local code, first, index = 0, 0, 0
+		local code, first_code, symbol_index = 0, 0, 0
 		for length = 1, 15 do
-			code = code * 2 + band(rshift(hold, length - 1), 1)
-			local count = codes:get(from + COUNTS + length)
-			if code - first < count then return codes:get(from + SYMBOLS + index + code - first), length end
-			index, first = index + count, (first + count) * 2
+			code = code * 2 + band(rshift(bit_buffer, length - 1), 1)
+			local count = codes:get(code_offset + COUNTS_OFFSET + length)
+			if code - first_code < count then return codes:get(code_offset + SYMBOLS_OFFSET + symbol_index + code - first_code), length end
+			symbol_index, first_code = symbol_index + count, (first_code + count) * 2
 		end
 		return 0, 15
 	end
@@ -153,471 +153,471 @@ return function(memory, dictionary)
 	local Decoder = {}
 	Decoder.__index = Decoder
 
-	function brotli.decoder(most)
-		--: is(most, Number)
+	function brotli.decoder(max_size)
+		--: is(max_size, Number)
 		--: returns(Decoder)
-		local ring = memory.Int32s(4)
-		for i, distance in ipairs({ 4, 11, 15, 16 }) do ring:set(i - 1, distance) end
-		return setmetatable({ input = "", at = 1, hold = 0, bits = 0, out = memory.Bytes(1), room = 1, filled = 0, sent = 0, gone = 0, window = 0, most = most, step = "start", is_last = false, left = 0,
-			codes = memory.UInt16s(FIRST_CODE * STRIDE), commands_at = 0, distances_at = 0, lengths = memory.Bytes(MOST_SYMBOLS), map = memory.Bytes(1), distance_map = memory.Bytes(1), modes = memory.Bytes(256),
-			block_left = memory.Int32s(3), block_type = memory.Int32s(3), block_before = memory.Int32s(3), block_types = memory.Int32s(3), postfix = 0, direct = 0, ring = ring, insert = 0, copy = 0, distance = 0,
-			is_implicit = false, trouble = "" }, Decoder)
+		local last_distances = memory.Int32s(4)
+		for index, distance in ipairs({ 4, 11, 15, 16 }) do last_distances:set(index - 1, distance) end
+		return setmetatable({ input = "", input_position = 1, bit_buffer = 0, bit_count = 0, output = memory.Bytes(1), output_capacity = 1, output_size = 0, emitted_size = 0, discarded_size = 0, window_size = 0, max_size = max_size, step = "start", is_last = false, remaining_block_bytes = 0,
+			codes = memory.UInt16s(FIRST_DATA_CODE_SLOT * CODE_STRIDE), command_code_slot = 0, distance_code_slot = 0, code_lengths = memory.Bytes(MAX_SYMBOLS), literal_context_map = memory.Bytes(1), distance_context_map = memory.Bytes(1), literal_context_modes = memory.Bytes(256),
+			block_remaining_counts = memory.Int32s(3), block_types = memory.Int32s(3), previous_block_types = memory.Int32s(3), block_type_counts = memory.Int32s(3), distance_postfix_bits = 0, direct_distance_code_count = 0, last_distances = last_distances, remaining_insert_count = 0, remaining_copy_count = 0, copy_distance = 0,
+			uses_last_distance = false, error_message = "" }, Decoder)
 	end
 
-	function Decoder:fill()
-		local hold, bits, at, input = self.hold, self.bits, self.at, self.input
-		while bits <= 24 do
-			hold = bor(hold, lshift(input:byte(at) or 0, bits))
-			bits, at = bits + 8, at + 1
+	function Decoder:fill_bit_buffer()
+		local bit_buffer, bit_count, input_position, input = self.bit_buffer, self.bit_count, self.input_position, self.input
+		while bit_count <= 24 do
+			bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
+			bit_count, input_position = bit_count + 8, input_position + 1
 		end
-		self.hold, self.bits, self.at = hold, bits, at
+		self.bit_buffer, self.bit_count, self.input_position = bit_buffer, bit_count, input_position
 	end
 
 	-- The next count bits, at most 24.
-	function Decoder:take(count)
+	function Decoder:read_bits(count)
 		--: is(count, Number)
 		--: returns(Number)
-		self:fill()
-		local hold = self.hold
-		self.hold, self.bits = rshift(hold, count), self.bits - count
-		return band(hold, lshift(1, count) - 1)
+		self:fill_bit_buffer()
+		local bit_buffer = self.bit_buffer
+		self.bit_buffer, self.bit_count = rshift(bit_buffer, count), self.bit_count - count
+		return band(bit_buffer, lshift(1, count) - 1)
 	end
 
-	function Decoder:symbol(slot)
-		--: is(slot, Number)
+	function Decoder:read_symbol(code_slot)
+		--: is(code_slot, Number)
 		--: returns(Number)
-		self:fill()
-		local codes, hold = self.codes, self.hold
-		local entry = codes:get(slot * STRIDE + band(hold, 511))
+		self:fill_bit_buffer()
+		local codes, bit_buffer = self.codes, self.bit_buffer
+		local entry = codes:get(code_slot * CODE_STRIDE + band(bit_buffer, 511))
 		local symbol, length = rshift(entry, 4), band(entry, 15)
-		if length == LONG then symbol, length = long_symbol(codes, slot * STRIDE, hold) end
-		self.hold, self.bits = rshift(hold, length), self.bits - length
+		if length == LONG_CODE_MARK then symbol, length = find_long_symbol(codes, code_slot * CODE_STRIDE, bit_buffer) end
+		self.bit_buffer, self.bit_count = rshift(bit_buffer, length), self.bit_count - length
 		return symbol
 	end
 
 	-- Whether it used more than there is.
-	function Decoder:is_short() return (self.at - 1) * 8 - self.bits > #self.input * 8 end
+	function Decoder:is_input_exhausted() return (self.input_position - 1) * 8 - self.bit_count > #self.input * 8 end
 
 	-- Leaves less than 8 bits, so that whole bytes start at `at`.
-	function Decoder:give_back()
-		local spare = rshift(self.bits, 3)
-		local bits = self.bits - spare * 8
-		self.at, self.bits, self.hold = self.at - spare, bits, band(self.hold, lshift(1, bits) - 1)
+	function Decoder:return_unused_bytes()
+		local unused_byte_count = rshift(self.bit_count, 3)
+		local bit_count = self.bit_count - unused_byte_count * 8
+		self.input_position, self.bit_count, self.bit_buffer = self.input_position - unused_byte_count, bit_count, band(self.bit_buffer, lshift(1, bit_count) - 1)
 	end
 
 	-- Makes a prefix code of the lengths of its symbols' codes, which have to fill it. The only symbol of a code takes no bits.
-	function Decoder:build(slot, count)
-		--: is(slot, Number); is(count, Number)
-		local codes, lengths, from = self.codes, self.lengths, slot * STRIDE
-		codes:fill(from, SYMBOLS, 0)
-		local used, only = 0, 0
-		for symbol = 0, count - 1 do
-			local length = lengths:get(symbol)
+	function Decoder:build_code(code_slot, symbol_count)
+		--: is(code_slot, Number); is(symbol_count, Number)
+		local codes, code_lengths, code_offset = self.codes, self.code_lengths, code_slot * CODE_STRIDE
+		codes:fill(code_offset, SYMBOLS_OFFSET, 0)
+		local used_symbol_count, only_symbol = 0, 0
+		for symbol = 0, symbol_count - 1 do
+			local length = code_lengths:get(symbol)
 			if length > 0 then
-				used, only = used + 1, symbol
-				codes:set(from + COUNTS + length, codes:get(from + COUNTS + length) + 1)
+				used_symbol_count, only_symbol = used_symbol_count + 1, symbol
+				codes:set(code_offset + COUNTS_OFFSET + length, codes:get(code_offset + COUNTS_OFFSET + length) + 1)
 			end
 		end
-		if used == 1 then return codes:fill(from, lshift(1, ROOT), only * 16) end
+		if used_symbol_count == 1 then return codes:fill(code_offset, lshift(1, ROOT_BITS), only_symbol * 16) end
 		local next_code, next_index, code, index = {}, {}, 0, 0 --: is(next_code, List(Number)); is(next_index, List(Number))
 		for length = 1, 15 do
 			next_code[length], next_index[length] = code, index
-			local own = codes:get(from + COUNTS + length)
-			code, index = (code + own) * 2, index + own
+			local length_count = codes:get(code_offset + COUNTS_OFFSET + length)
+			code, index = (code + length_count) * 2, index + length_count
 		end
-		for symbol = 0, count - 1 do
-			local length = lengths:get(symbol)
+		for symbol = 0, symbol_count - 1 do
+			local length = code_lengths:get(symbol)
 			if length > 0 then
-				local own, place = next_code[length] or 0, next_index[length] or 0
-				next_code[length], next_index[length] = own + 1, place + 1
-				codes:set(from + SYMBOLS + place, symbol)
-				local width = math.min(length, ROOT)
-				local rest, reversed = rshift(own, length - width), 0
+				local symbol_code, symbol_index = next_code[length] or 0, next_index[length] or 0
+				next_code[length], next_index[length] = symbol_code + 1, symbol_index + 1
+				codes:set(code_offset + SYMBOLS_OFFSET + symbol_index, symbol)
+				local width = math.min(length, ROOT_BITS)
+				local remaining_code, reversed_code = rshift(symbol_code, length - width), 0
 				for _ = 1, width do
-					reversed = bor(lshift(reversed, 1), band(rest, 1))
-					rest = rshift(rest, 1)
+					reversed_code = bor(lshift(reversed_code, 1), band(remaining_code, 1))
+					remaining_code = rshift(remaining_code, 1)
 				end
-				local entry = length > ROOT and LONG or symbol * 16 + length
-				for i = from + reversed, from + 511, lshift(1, width) do codes:set(i, entry) end
+				local entry = length > ROOT_BITS and LONG_CODE_MARK or symbol * 16 + length
+				for table_index = code_offset + reversed_code, code_offset + 511, lshift(1, width) do codes:set(table_index, entry) end
 			end
 		end
 	end
 
 	-- Reads a prefix code (section 3) with so many symbols. False: it's damaged.
-	function Decoder:read_code(slot, count)
-		--: is(slot, Number); is(count, Number)
+	function Decoder:read_code(code_slot, symbol_count)
+		--: is(code_slot, Number); is(symbol_count, Number)
 		--: returns(Boolean)
-		local lengths, skipped = self.lengths, self:take(2)
-		lengths:fill(0, MOST_SYMBOLS, 0)
-		if skipped == 1 then
-			local how_many, width = self:take(2) + 1, 0
-			while lshift(1, width) < count do width = width + 1 end
+		local code_lengths, skipped_length_count = self.code_lengths, self:read_bits(2)
+		code_lengths:fill(0, MAX_SYMBOLS, 0)
+		if skipped_length_count == 1 then
+			local simple_symbol_count, width = self:read_bits(2) + 1, 0
+			while lshift(1, width) < symbol_count do width = width + 1 end
 			local symbols = {} --: is(symbols, List(Number))
-			for i = 1, how_many do
-				local symbol = self:take(width)
-				if symbol >= count or lengths:get(symbol) > 0 then return false end
-				symbols[i] = symbol
-				lengths:set(symbol, 1)
+			for index = 1, simple_symbol_count do
+				local symbol = self:read_bits(width)
+				if symbol >= symbol_count or code_lengths:get(symbol) > 0 then return false end
+				symbols[index] = symbol
+				code_lengths:set(symbol, 1)
 			end
-			local is_deep = how_many == 4 and self:take(1) == 1
-			for i, symbol in ipairs(symbols) do
-				if how_many == 3 then lengths:set(symbol, i == 1 and 1 or 2)
-				elseif how_many == 4 then lengths:set(symbol, is_deep and math.min(i, 3) or 2) end
+			local is_deep = simple_symbol_count == 4 and self:read_bits(1) == 1
+			for index, symbol in ipairs(symbols) do
+				if simple_symbol_count == 3 then code_lengths:set(symbol, index == 1 and 1 or 2)
+				elseif simple_symbol_count == 4 then code_lengths:set(symbol, is_deep and math.min(index, 3) or 2) end
 			end
-			self:build(slot, count)
+			self:build_code(code_slot, symbol_count)
 			return true
 		end
-		local space, used = 32, 0
-		for i = skipped + 1, #ORDER do
-			local next_bits, length, size = 0, 0, 2
-			self:fill()
-			next_bits = band(self.hold, 15)
-			local low = band(next_bits, 3)
-			if low == 1 then length = 4 elseif low == 2 then length = 3
-			elseif next_bits == 7 then length, size = 1, 4 elseif next_bits == 15 then length, size = 5, 4
-			elseif low == 3 then length, size = 2, 3 end
-			self:take(size)
+		local remaining_code_space, used_symbol_count = 32, 0
+		for order_index = skipped_length_count + 1, #CODE_LENGTH_ORDER do
+			local next_bits, length, bit_count = 0, 0, 2
+			self:fill_bit_buffer()
+			next_bits = band(self.bit_buffer, 15)
+			local low_bits = band(next_bits, 3)
+			if low_bits == 1 then length = 4 elseif low_bits == 2 then length = 3
+			elseif next_bits == 7 then length, bit_count = 1, 4 elseif next_bits == 15 then length, bit_count = 5, 4
+			elseif low_bits == 3 then length, bit_count = 2, 3 end
+			self:read_bits(bit_count)
 			if length > 0 then
-				lengths:set(ORDER[i] or 0, length)
-				space, used = space - rshift(32, length), used + 1
-				if space <= 0 then break end
+				code_lengths:set(CODE_LENGTH_ORDER[order_index] or 0, length)
+				remaining_code_space, used_symbol_count = remaining_code_space - rshift(32, length), used_symbol_count + 1
+				if remaining_code_space <= 0 then break end
 			end
 		end
-		if space ~= 0 and used ~= 1 then return false end
-		self:build(0, 18)
-		lengths:fill(0, 18, 0)
-		local index, previous, repeated, of = 0, 8, 0, 0
-		space = 32768
-		while index < count and space > 0 do
-			local symbol = self:symbol(0)
+		if remaining_code_space ~= 0 and used_symbol_count ~= 1 then return false end
+		self:build_code(0, 18)
+		code_lengths:fill(0, 18, 0)
+		local index, previous_length, repeat_count, repeated_length = 0, 8, 0, 0
+		remaining_code_space = 32768
+		while index < symbol_count and remaining_code_space > 0 do
+			local symbol = self:read_symbol(0)
 			if symbol < 16 then
-				lengths:set(index, symbol)
-				index, repeated = index + 1, 0
-				if symbol > 0 then previous, space = symbol, space - rshift(32768, symbol) end
+				code_lengths:set(index, symbol)
+				index, repeat_count = index + 1, 0
+				if symbol > 0 then previous_length, remaining_code_space = symbol, remaining_code_space - rshift(32768, symbol) end
 			else
-				local own, extra = symbol == 16 and previous or 0, symbol - 14
-				if own ~= of then repeated, of = 0, own end
-				local before = repeated
-				if repeated > 0 then repeated = lshift(repeated - 2, extra) end
-				repeated = repeated + self:take(extra) + 3
-				local more = repeated - before
-				if index + more > count then return false end
-				lengths:fill(index, more, own)
-				index = index + more
-				if own > 0 then space = space - lshift(more, 15 - own) end
+				local length, extra_bits = symbol == 16 and previous_length or 0, symbol - 14
+				if length ~= repeated_length then repeat_count, repeated_length = 0, length end
+				local previous_repeat_count = repeat_count
+				if repeat_count > 0 then repeat_count = lshift(repeat_count - 2, extra_bits) end
+				repeat_count = repeat_count + self:read_bits(extra_bits) + 3
+				local added_count = repeat_count - previous_repeat_count
+				if index + added_count > symbol_count then return false end
+				code_lengths:fill(index, added_count, length)
+				index = index + added_count
+				if length > 0 then remaining_code_space = remaining_code_space - lshift(added_count, 15 - length) end
 			end
 		end
-		if space ~= 0 then return false end
-		self:build(slot, count)
+		if remaining_code_space ~= 0 then return false end
+		self:build_code(code_slot, symbol_count)
 		return true
 	end
 
 	-- 1 to 256, as section 9.2 has it for NBLTYPESL.
-	function Decoder:small_number()
-		if self:take(1) == 0 then return 1 end
-		local extra = self:take(3)
-		return 1 + lshift(1, extra) + self:take(extra)
+	function Decoder:read_type_count()
+		if self:read_bits(1) == 0 then return 1 end
+		local extra_bits = self:read_bits(3)
+		return 1 + lshift(1, extra_bits) + self:read_bits(extra_bits)
 	end
 
 	-- A number whose code has so many extra bits, and a start.
-	function Decoder:extended(starts, extra, code)
-		--: is(starts, List(Number)); is(extra, List(Number)); is(code, Number)
+	function Decoder:read_ranged_value(range_starts, extra_bits, code)
+		--: is(range_starts, List(Number)); is(extra_bits, List(Number)); is(code, Number)
 		--: returns(Number)
-		return (starts[code + 1] or 0) + self:take(extra[code + 1] or 0)
+		return (range_starts[code + 1] or 0) + self:read_bits(extra_bits[code + 1] or 0)
 	end
 
 	-- Section 7.3. Nil: it's damaged.
-	function Decoder:read_map(size, trees)
-		--: is(size, Number); is(trees, Number)
-		local map = memory.Bytes(size)
-		if trees == 1 then return map end
-		local longest = self:take(1) == 1 and self:take(4) + 1 or 0
-		if not self:read_code(0, trees + longest) then return nil end
+	function Decoder:read_context_map(size, tree_count)
+		--: is(size, Number); is(tree_count, Number)
+		local context_map = memory.Bytes(size)
+		if tree_count == 1 then return context_map end
+		local max_run_length_code = self:read_bits(1) == 1 and self:read_bits(4) + 1 or 0
+		if not self:read_code(0, tree_count + max_run_length_code) then return nil end
 		local index = 0
 		while index < size do
-			local symbol = self:symbol(0)
-			if symbol > longest then
-				map:set(index, symbol - longest)
+			local symbol = self:read_symbol(0)
+			if symbol > max_run_length_code then
+				context_map:set(index, symbol - max_run_length_code)
 				index = index + 1
 			else
-				index = index + (symbol == 0 and 1 or lshift(1, symbol) + self:take(symbol))
+				index = index + (symbol == 0 and 1 or lshift(1, symbol) + self:read_bits(symbol))
 				if index > size then return nil end
 			end
 		end
-		if self:take(1) == 1 then
-			local order = {} --: is(order, List(Number))
-			for i = 1, 256 do order[i] = i - 1 end
-			for i = 0, size - 1 do
-				local place = map:get(i)
-				if place > 0 then table.insert(order, 1, table.remove(order, place + 1) or 0) end
-				map:set(i, order[1] or 0)
+		if self:read_bits(1) == 1 then
+			local move_to_front_list = {} --: is(move_to_front_list, List(Number))
+			for tree_index = 1, 256 do move_to_front_list[tree_index] = tree_index - 1 end
+			for map_index = 0, size - 1 do
+				local list_index = context_map:get(map_index)
+				if list_index > 0 then table.insert(move_to_front_list, 1, table.remove(move_to_front_list, list_index + 1) or 0) end
+				context_map:set(map_index, move_to_front_list[1] or 0)
 			end
 		end
-		return map
+		return context_map
 	end
 
 	-- What the steps do. True: go on; false: it's damaged. If the input ended in it, the step starts again, so it only changes what it sets anew.
 
-	function Decoder:start()
-		local bits = 16
-		if self:take(1) == 1 then
-			local more = self:take(3)
-			if more > 0 then bits = 17 + more else
-				more = self:take(3)
-				if more == 1 then return false end
-				bits = more == 0 and 17 or 8 + more
+	function Decoder:read_stream_header()
+		local window_bits = 16
+		if self:read_bits(1) == 1 then
+			local window_code = self:read_bits(3)
+			if window_code > 0 then window_bits = 17 + window_code else
+				window_code = self:read_bits(3)
+				if window_code == 1 then return false end
+				window_bits = window_code == 0 and 17 or 8 + window_code
 			end
 		end
-		self.window, self.step = lshift(1, bits) - 16, "header"
+		self.window_size, self.step = lshift(1, window_bits) - 16, "header"
 		return true
 	end
 
 	-- To the next whole byte, over zeros.
-	function Decoder:align() return self:take(self.bits % 8) == 0 end
+	function Decoder:skip_to_byte_boundary() return self:read_bits(self.bit_count % 8) == 0 end
 
-	function Decoder:header()
-		self.is_last = self:take(1) == 1
-		if self.is_last and self:take(1) == 1 then
+	function Decoder:read_meta_block_header()
+		self.is_last = self:read_bits(1) == 1
+		if self.is_last and self:read_bits(1) == 1 then
 			self.step = "over"
-			return self:align()
+			return self:skip_to_byte_boundary()
 		end
-		local nibbles = self:take(2) + 4
-		if nibbles == 7 then
-			if self:take(1) == 1 then return false end
-			local count, left = self:take(2), 0
-			for i = 1, count do
-				local byte = self:take(8)
-				if i > 1 and i == count and byte == 0 then return false end
-				left = left + lshift(byte, 8 * i - 8)
+		local nibble_count = self:read_bits(2) + 4
+		if nibble_count == 7 then
+			if self:read_bits(1) == 1 then return false end
+			local byte_count, skipped_size = self:read_bits(2), 0
+			for index = 1, byte_count do
+				local byte = self:read_bits(8)
+				if index > 1 and index == byte_count and byte == 0 then return false end
+				skipped_size = skipped_size + lshift(byte, 8 * index - 8)
 			end
-			self.left, self.step = count > 0 and left + 1 or 0, "skipped"
-			return self:align()
+			self.remaining_block_bytes, self.step = byte_count > 0 and skipped_size + 1 or 0, "skipped"
+			return self:skip_to_byte_boundary()
 		end
-		local size = 1
-		for i = 1, nibbles do
-			local nibble = self:take(4)
-			if i > 4 and i == nibbles and nibble == 0 then return false end
-			size = size + lshift(nibble, 4 * i - 4)
+		local meta_block_size = 1
+		for index = 1, nibble_count do
+			local nibble = self:read_bits(4)
+			if index > 4 and index == nibble_count and nibble == 0 then return false end
+			meta_block_size = meta_block_size + lshift(nibble, 4 * index - 4)
 		end
-		self.left = size
-		if not self.is_last and self:take(1) == 1 then
+		self.remaining_block_bytes = meta_block_size
+		if not self.is_last and self:read_bits(1) == 1 then
 			self.step = "stored"
-			return self:align()
+			return self:skip_to_byte_boundary()
 		end
 		for category = LITERAL, DISTANCE do
-			local types = self:small_number()
-			self.block_types:set(category, types)
-			self.block_type:set(category, 0)
-			self.block_before:set(category, 1)
-			self.block_left:set(category, 2 ^ 24)
-			if types > 1 then
-				local slot = 1 + 2 * category
-				if not self:read_code(slot, types + 2) or not self:read_code(slot + 1, #COUNT_BITS) then return false end
-				self.block_left:set(category, self:extended(COUNT_START, COUNT_BITS, self:symbol(slot + 1)))
+			local type_count = self:read_type_count()
+			self.block_type_counts:set(category, type_count)
+			self.block_types:set(category, 0)
+			self.previous_block_types:set(category, 1)
+			self.block_remaining_counts:set(category, 2 ^ 24)
+			if type_count > 1 then
+				local code_slot = 1 + 2 * category
+				if not self:read_code(code_slot, type_count + 2) or not self:read_code(code_slot + 1, #BLOCK_COUNT_EXTRA_BITS) then return false end
+				self.block_remaining_counts:set(category, self:read_ranged_value(BLOCK_COUNT_STARTS, BLOCK_COUNT_EXTRA_BITS, self:read_symbol(code_slot + 1)))
 			end
 		end
-		self.postfix = self:take(2)
-		self.direct = lshift(self:take(4), self.postfix)
-		local literal_types, command_types, distance_types = self.block_types:get(LITERAL), self.block_types:get(COMMAND), self.block_types:get(DISTANCE)
-		for i = 0, literal_types - 1 do self.modes:set(i, self:take(2)) end
-		local literal_trees = self:small_number()
-		local map = self:read_map(64 * literal_types, literal_trees)
-		if not map then return false end
-		local distance_trees = self:small_number()
-		local distance_map = self:read_map(4 * distance_types, distance_trees)
-		if not distance_map then return false end
-		self.map, self.distance_map = map, distance_map
-		local commands_at = FIRST_CODE + literal_trees
-		local distances_at = commands_at + command_types
-		local size_needed = (distances_at + distance_trees) * STRIDE
+		self.distance_postfix_bits = self:read_bits(2)
+		self.direct_distance_code_count = lshift(self:read_bits(4), self.distance_postfix_bits)
+		local literal_type_count, command_type_count, distance_type_count = self.block_type_counts:get(LITERAL), self.block_type_counts:get(COMMAND), self.block_type_counts:get(DISTANCE)
+		for type_index = 0, literal_type_count - 1 do self.literal_context_modes:set(type_index, self:read_bits(2)) end
+		local literal_tree_count = self:read_type_count()
+		local literal_context_map = self:read_context_map(64 * literal_type_count, literal_tree_count)
+		if not literal_context_map then return false end
+		local distance_tree_count = self:read_type_count()
+		local distance_context_map = self:read_context_map(4 * distance_type_count, distance_tree_count)
+		if not distance_context_map then return false end
+		self.literal_context_map, self.distance_context_map = literal_context_map, distance_context_map
+		local command_code_slot = FIRST_DATA_CODE_SLOT + literal_tree_count
+		local distance_code_slot = command_code_slot + command_type_count
+		local size_needed = (distance_code_slot + distance_tree_count) * CODE_STRIDE
 		if self.codes:size() < size_needed then
-			local more = memory.UInt16s(size_needed)
-			more:copy(0, self.codes, 0, self.codes:size())
-			self.codes = more
+			local larger_codes = memory.UInt16s(size_needed)
+			larger_codes:copy(0, self.codes, 0, self.codes:size())
+			self.codes = larger_codes
 		end
-		self.commands_at, self.distances_at = commands_at, distances_at
-		for i = FIRST_CODE, commands_at - 1 do if not self:read_code(i, 256) then return false end end
-		for i = commands_at, distances_at - 1 do if not self:read_code(i, 704) then return false end end
-		for i = distances_at, distances_at + distance_trees - 1 do if not self:read_code(i, 16 + self.direct + lshift(48, self.postfix)) then return false end end
+		self.command_code_slot, self.distance_code_slot = command_code_slot, distance_code_slot
+		for code_slot = FIRST_DATA_CODE_SLOT, command_code_slot - 1 do if not self:read_code(code_slot, 256) then return false end end
+		for code_slot = command_code_slot, distance_code_slot - 1 do if not self:read_code(code_slot, 704) then return false end end
+		for code_slot = distance_code_slot, distance_code_slot + distance_tree_count - 1 do if not self:read_code(code_slot, 16 + self.direct_distance_code_count + lshift(48, self.distance_postfix_bits)) then return false end end
 		self.step = "command"
 		return true
 	end
 
 	-- Section 6: the next block of this category.
-	function Decoder:switch(category)
+	function Decoder:switch_block(category)
 		--: is(category, Number)
 		--: returns()
-		local symbol, own, types = self:symbol(1 + 2 * category), self.block_type:get(category), self.block_types:get(category)
-		local count = self:extended(COUNT_START, COUNT_BITS, self:symbol(2 + 2 * category))
-		if self:is_short() then return end
-		local new = symbol == 0 and self.block_before:get(category) or symbol == 1 and (own + 1) % types or symbol - 2
-		self.block_before:set(category, own)
-		self.block_type:set(category, new)
-		self.block_left:set(category, count)
+		local symbol, current_type, type_count = self:read_symbol(1 + 2 * category), self.block_types:get(category), self.block_type_counts:get(category)
+		local count = self:read_ranged_value(BLOCK_COUNT_STARTS, BLOCK_COUNT_EXTRA_BITS, self:read_symbol(2 + 2 * category))
+		if self:is_input_exhausted() then return end
+		local new_type = symbol == 0 and self.previous_block_types:get(category) or symbol == 1 and (current_type + 1) % type_count or symbol - 2
+		self.previous_block_types:set(category, current_type)
+		self.block_types:set(category, new_type)
+		self.block_remaining_counts:set(category, count)
 	end
 
 	function Decoder:flush(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns()
-		if self.filled > self.sent then emit(self.out:text(self.sent, self.filled - self.sent)) end
-		self.sent = self.filled
+		if self.output_size > self.emitted_size then emit(self.output:text(self.emitted_size, self.output_size - self.emitted_size)) end
+		self.emitted_size = self.output_size
 	end
 
 	-- Makes sure that so many more bytes fit, at most CHUNK. It grows as it's needed, as few streams fill the window that they ask for.
-	function Decoder:make_room(count, emit)
-		--: is(count, Number); is(emit, Function({ String }, {}))
+	function Decoder:reserve_output(byte_count, emit)
+		--: is(byte_count, Number); is(emit, Function({ String }, {}))
 		--: returns()
-		local full = 2 * self.window + CHUNK
-		while self.filled + count > self.room do
-			if self.room < full then
-				local room = math.min(full, math.max(2 * self.room, 2 * CHUNK))
-				local out = memory.Bytes(room)
-				out:copy(0, self.out, 0, self.filled)
-				self.out, self.room = out, room
+		local max_capacity = 2 * self.window_size + CHUNK_SIZE
+		while self.output_size + byte_count > self.output_capacity do
+			if self.output_capacity < max_capacity then
+				local new_capacity = math.min(max_capacity, math.max(2 * self.output_capacity, 2 * CHUNK_SIZE))
+				local new_output = memory.Bytes(new_capacity)
+				new_output:copy(0, self.output, 0, self.output_size)
+				self.output, self.output_capacity = new_output, new_capacity
 			else
 				self:flush(emit)
-				local away = self.filled - self.window
-				self.out:copy(0, self.out, away, self.window)
-				self.gone, self.filled, self.sent = self.gone + away, self.window, self.window
+				local discarded_count = self.output_size - self.window_size
+				self.output:copy(0, self.output, discarded_count, self.window_size)
+				self.discarded_size, self.output_size, self.emitted_size = self.discarded_size + discarded_count, self.window_size, self.window_size
 			end
 		end
 	end
 
-	function Decoder:put(text, emit)
+	function Decoder:write_text(text, emit)
 		--: is(text, String); is(emit, Function({ String }, {}))
 		--: returns()
-		self:make_room(#text, emit)
-		self.out:write_string(self.filled, text)
-		self.filled = self.filled + #text
+		self:reserve_output(#text, emit)
+		self.output:write_string(self.output_size, text)
+		self.output_size = self.output_size + #text
 	end
 
-	function Decoder:stored(emit)
+	function Decoder:copy_uncompressed(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns()
-		while self.left > 0 and self.at <= #self.input do
-			local text = self.input:sub(self.at, self.at + math.min(self.left, CHUNK) - 1)
-			self:put(text, emit)
-			self.at, self.left = self.at + #text, self.left - #text
+		while self.remaining_block_bytes > 0 and self.input_position <= #self.input do
+			local text = self.input:sub(self.input_position, self.input_position + math.min(self.remaining_block_bytes, CHUNK_SIZE) - 1)
+			self:write_text(text, emit)
+			self.input_position, self.remaining_block_bytes = self.input_position + #text, self.remaining_block_bytes - #text
 		end
 	end
 
 	-- Section 5.
-	function Decoder:command()
-		local symbol = self:symbol(self.commands_at + self.block_type:get(COMMAND))
-		local cell = rshift(symbol, 6) + 1
-		local insert = self:extended(INSERT_START, INSERT_BITS, (INSERT_FROM[cell] or 0) + band(rshift(symbol, 3), 7))
-		self.copy = self:extended(COPY_START, COPY_BITS, (COPY_FROM[cell] or 0) + band(symbol, 7))
-		self.insert, self.is_implicit = insert, symbol < 128
-		if self:is_short() then return true end
-		self.block_left:set(COMMAND, self.block_left:get(COMMAND) - 1)
+	function Decoder:read_command()
+		local symbol = self:read_symbol(self.command_code_slot + self.block_types:get(COMMAND))
+		local cell_index = rshift(symbol, 6) + 1
+		local insert_count = self:read_ranged_value(INSERT_LENGTH_STARTS, INSERT_EXTRA_BITS, (INSERT_CODE_BASES[cell_index] or 0) + band(rshift(symbol, 3), 7))
+		self.remaining_copy_count = self:read_ranged_value(COPY_LENGTH_STARTS, COPY_EXTRA_BITS, (COPY_CODE_BASES[cell_index] or 0) + band(symbol, 7))
+		self.remaining_insert_count, self.uses_last_distance = insert_count, symbol < 128
+		if self:is_input_exhausted() then return true end
+		self.block_remaining_counts:set(COMMAND, self.block_remaining_counts:get(COMMAND) - 1)
 		self.step = "literals"
-		return insert <= self.left
+		return insert_count <= self.remaining_block_bytes
 	end
 
 	-- As many literals as there are in this block and in the input.
-	function Decoder:literals(emit)
+	function Decoder:read_literals(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns(Boolean)
-		local block_left, own = self.block_left, self.block_type:get(LITERAL)
-		local count = math.min(self.insert, block_left:get(LITERAL), CHUNK)
-		self:make_room(count, emit)
-		local input, codes, map, out, from = self.input, self.codes, self.map, self.out, self.filled
-		local at, hold, bits, filled = self.at, self.hold, self.bits, from
-		local mode, map_at, size = self.modes:get(own) * 256, own * 64, #input * 8
-		local last, second = filled > 0 and out:get(filled - 1) or 0, filled > 1 and out:get(filled - 2) or 0
-		for _ = 1, count do
-			local start_at, start_hold, start_bits = at, hold, bits
-			while bits <= 24 do
-				hold = bor(hold, lshift(input:byte(at) or 0, bits))
-				bits, at = bits + 8, at + 1
+		local block_remaining_counts, literal_block_type = self.block_remaining_counts, self.block_types:get(LITERAL)
+		local literal_count = math.min(self.remaining_insert_count, block_remaining_counts:get(LITERAL), CHUNK_SIZE)
+		self:reserve_output(literal_count, emit)
+		local input, codes, literal_context_map, output, start_output_size = self.input, self.codes, self.literal_context_map, self.output, self.output_size
+		local input_position, bit_buffer, bit_count, output_size = self.input_position, self.bit_buffer, self.bit_count, start_output_size
+		local context_mode_offset, context_map_offset, input_bit_count = self.literal_context_modes:get(literal_block_type) * 256, literal_block_type * 64, #input * 8
+		local last_byte, second_last_byte = output_size > 0 and output:get(output_size - 1) or 0, output_size > 1 and output:get(output_size - 2) or 0
+		for _ = 1, literal_count do
+			local saved_position, saved_bit_buffer, saved_bit_count = input_position, bit_buffer, bit_count
+			while bit_count <= 24 do
+				bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
+				bit_count, input_position = bit_count + 8, input_position + 1
 			end
-			local code = (FIRST_CODE + map:get(map_at + bor(of_last:get(mode + last), of_second:get(mode + second)))) * STRIDE
-			local entry = codes:get(code + band(hold, 511))
+			local code_offset = (FIRST_DATA_CODE_SLOT + literal_context_map:get(context_map_offset + bor(last_byte_contexts:get(context_mode_offset + last_byte), second_byte_contexts:get(context_mode_offset + second_last_byte)))) * CODE_STRIDE
+			local entry = codes:get(code_offset + band(bit_buffer, 511))
 			local symbol, length = rshift(entry, 4), band(entry, 15)
-			if length == LONG then symbol, length = long_symbol(codes, code, hold) end
-			hold, bits = rshift(hold, length), bits - length
-			if (at - 1) * 8 - bits > size then
-				at, hold, bits = start_at, start_hold, start_bits
+			if length == LONG_CODE_MARK then symbol, length = find_long_symbol(codes, code_offset, bit_buffer) end
+			bit_buffer, bit_count = rshift(bit_buffer, length), bit_count - length
+			if (input_position - 1) * 8 - bit_count > input_bit_count then
+				input_position, bit_buffer, bit_count = saved_position, saved_bit_buffer, saved_bit_count
 				break
 			end
-			out:set(filled, symbol)
-			filled, second, last = filled + 1, last, symbol
+			output:set(output_size, symbol)
+			output_size, second_last_byte, last_byte = output_size + 1, last_byte, symbol
 		end
-		local done = filled - from
-		self.at, self.hold, self.bits, self.filled = at, hold, bits, filled
-		self.insert, self.left = self.insert - done, self.left - done
-		block_left:set(LITERAL, block_left:get(LITERAL) - done)
-		return done == count
+		local decoded_count = output_size - start_output_size
+		self.input_position, self.bit_buffer, self.bit_count, self.output_size = input_position, bit_buffer, bit_count, output_size
+		self.remaining_insert_count, self.remaining_block_bytes = self.remaining_insert_count - decoded_count, self.remaining_block_bytes - decoded_count
+		block_remaining_counts:set(LITERAL, block_remaining_counts:get(LITERAL) - decoded_count)
+		return decoded_count == literal_count
 	end
 
-	function Decoder:from_dictionary(distance, emit)
-		--: is(distance, Number); is(emit, Function({ String }, {}))
-		local bits, start, words = WORD_BITS[self.copy + 1] or 0, WORDS_AT[self.copy + 1] or 0, known
-		if bits == 0 then return DAMAGED end
-		if not words then
-			words = dictionary()
-			known = words
+	function Decoder:copy_from_dictionary(word_reference, emit)
+		--: is(word_reference, Number); is(emit, Function({ String }, {}))
+		local word_index_bits, length_offset, dictionary_text = WORD_INDEX_BITS[self.remaining_copy_count + 1] or 0, WORD_OFFSETS[self.remaining_copy_count + 1] or 0, dictionary_cache
+		if word_index_bits == 0 then return DAMAGED_MESSAGE end
+		if not dictionary_text then
+			dictionary_text = load_dictionary()
+			dictionary_cache = dictionary_text
 		end
-		if not words or #words ~= DICTIONARY_SIZE then return "brotli: its dictionary is missing" end
-		local at = start + band(distance, lshift(1, bits) - 1) * self.copy
-		local word = transformed(words:sub(at + 1, at + self.copy), rshift(distance, bits))
-		if not word or #word > self.left then return DAMAGED end
-		self:put(word, emit)
-		self.left, self.step = self.left - #word, "command"
+		if not dictionary_text or #dictionary_text ~= DICTIONARY_SIZE then return "brotli: its dictionary is missing" end
+		local word_offset = length_offset + band(word_reference, lshift(1, word_index_bits) - 1) * self.remaining_copy_count
+		local word = transform_word(dictionary_text:sub(word_offset + 1, word_offset + self.remaining_copy_count), rshift(word_reference, word_index_bits))
+		if not word or #word > self.remaining_block_bytes then return DAMAGED_MESSAGE end
+		self:write_text(word, emit)
+		self.remaining_block_bytes, self.step = self.remaining_block_bytes - #word, "command"
 		return ""
 	end
 
 	-- Section 4. "" or what is wrong.
 	function Decoder:read_distance(emit)
 		--: is(emit, Function({ String }, {}))
-		local ring, code, distance = self.ring, 0, self.ring:get(0)
-		if not self.is_implicit then
-			local context = math.min(self.copy, 5) - 2
-			code = self:symbol(self.distances_at + self.distance_map:get(4 * self.block_type:get(DISTANCE) + context))
-			local direct, postfix = self.direct, self.postfix
-			if code < 16 then distance = ring:get(LAST[code + 1] or 0) + (ADDED[code + 1] or 0)
-			elseif code < 16 + direct then distance = code - 15
+		local last_distances, distance_code, distance = self.last_distances, 0, self.last_distances:get(0)
+		if not self.uses_last_distance then
+			local context = math.min(self.remaining_copy_count, 5) - 2
+			distance_code = self:read_symbol(self.distance_code_slot + self.distance_context_map:get(4 * self.block_types:get(DISTANCE) + context))
+			local direct_code_count, postfix_bits = self.direct_distance_code_count, self.distance_postfix_bits
+			if distance_code < 16 then distance = last_distances:get(RING_INDICES[distance_code + 1] or 0) + (RING_DELTAS[distance_code + 1] or 0)
+			elseif distance_code < 16 + direct_code_count then distance = distance_code - 15
 			else
-				local above = code - direct - 16
-				local high, extra = rshift(above, postfix), 1 + rshift(above, postfix + 1)
-				distance = lshift(lshift(2 + band(high, 1), extra) - 4 + self:take(extra), postfix) + band(above, lshift(1, postfix) - 1) + direct + 1
+				local extra_code = distance_code - direct_code_count - 16
+				local high_bits, extra_bits = rshift(extra_code, postfix_bits), 1 + rshift(extra_code, postfix_bits + 1)
+				distance = lshift(lshift(2 + band(high_bits, 1), extra_bits) - 4 + self:read_bits(extra_bits), postfix_bits) + band(extra_code, lshift(1, postfix_bits) - 1) + direct_code_count + 1
 			end
-			if self:is_short() then return "" end
-			self.block_left:set(DISTANCE, self.block_left:get(DISTANCE) - 1)
+			if self:is_input_exhausted() then return "" end
+			self.block_remaining_counts:set(DISTANCE, self.block_remaining_counts:get(DISTANCE) - 1)
 		end
-		if distance <= 0 then return DAMAGED end
-		local farthest = math.min(self.window, self.gone + self.filled)
-		if distance > farthest then return self:from_dictionary(distance - farthest - 1, emit) end
-		if self.copy > self.left then return DAMAGED end
-		if code ~= 0 then
-			for i = 3, 1, -1 do ring:set(i, ring:get(i - 1)) end
-			ring:set(0, distance)
+		if distance <= 0 then return DAMAGED_MESSAGE end
+		local max_distance = math.min(self.window_size, self.discarded_size + self.output_size)
+		if distance > max_distance then return self:copy_from_dictionary(distance - max_distance - 1, emit) end
+		if self.remaining_copy_count > self.remaining_block_bytes then return DAMAGED_MESSAGE end
+		if distance_code ~= 0 then
+			for index = 3, 1, -1 do last_distances:set(index, last_distances:get(index - 1)) end
+			last_distances:set(0, distance)
 		end
-		self.distance, self.step = distance, "copy"
+		self.copy_distance, self.step = distance, "copy"
 		return ""
 	end
 
 	function Decoder:copy_back(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns()
-		while self.copy > 0 do
-			local count = math.min(self.copy, CHUNK)
-			self:make_room(count, emit)
-			local out, filled, distance = self.out, self.filled, self.distance
-			for i = filled, filled + count - 1 do out:set(i, out:get(i - distance)) end
-			self.filled, self.copy, self.left = filled + count, self.copy - count, self.left - count
+		while self.remaining_copy_count > 0 do
+			local byte_count = math.min(self.remaining_copy_count, CHUNK_SIZE)
+			self:reserve_output(byte_count, emit)
+			local output, output_size, distance = self.output, self.output_size, self.copy_distance
+			for output_index = output_size, output_size + byte_count - 1 do output:set(output_index, output:get(output_index - distance)) end
+			self.output_size, self.remaining_copy_count, self.remaining_block_bytes = output_size + byte_count, self.remaining_copy_count - byte_count, self.remaining_block_bytes - byte_count
 		end
 		self.step = "command"
 	end
 
 	-- One step. "" or what is wrong; nil: more input is needed.
-	function Decoder:go(emit)
+	function Decoder:run_next_step(emit)
 		--: is(emit, Function({ String }, {}))
-		local step, at, hold, bits = self.step, self.at, self.hold, self.bits
-		local why = ""
-		if step == "command" or step == "literals" and self.insert == 0 then
-			if self.filled - self.sent >= CHUNK then self:flush(emit) end
-			if self.left == 0 then
+		local step, saved_position, saved_bit_buffer, saved_bit_count = self.step, self.input_position, self.bit_buffer, self.bit_count
+		local error_message = ""
+		if step == "command" or step == "literals" and self.remaining_insert_count == 0 then
+			if self.output_size - self.emitted_size >= CHUNK_SIZE then self:flush(emit) end
+			if self.remaining_block_bytes == 0 then
 				self.step = self.is_last and "ending" or "header"
 				return ""
 			end
@@ -630,66 +630,66 @@ return function(memory, dictionary)
 			self:copy_back(emit)
 			return ""
 		elseif step == "stored" or step == "skipped" then
-			self:give_back()
-			if step == "stored" then self:stored(emit) else
-				local count = math.min(self.left, #self.input - self.at + 1)
-				self.at, self.left = self.at + count, self.left - count
+			self:return_unused_bytes()
+			if step == "stored" then self:copy_uncompressed(emit) else
+				local skipped_count = math.min(self.remaining_block_bytes, #self.input - self.input_position + 1)
+				self.input_position, self.remaining_block_bytes = self.input_position + skipped_count, self.remaining_block_bytes - skipped_count
 			end
-			if self.left > 0 then return nil end
+			if self.remaining_block_bytes > 0 then return nil end
 			self.step = self.is_last and "over" or "header"
 			return ""
 		end
-		local category = step == "command" and COMMAND or step == "literals" and LITERAL or step == "distance" and not self.is_implicit and DISTANCE or -1
-		if category >= 0 and self.block_left:get(category) == 0 then self:switch(category)
-		elseif step == "literals" then return self:literals(emit) and "" or nil
-		elseif step == "command" then why = self:command() and "" or DAMAGED
-		elseif step == "distance" then why = self:read_distance(emit)
-		elseif step == "start" then why = self:start() and "" or DAMAGED
+		local category = step == "command" and COMMAND or step == "literals" and LITERAL or step == "distance" and not self.uses_last_distance and DISTANCE or -1
+		if category >= 0 and self.block_remaining_counts:get(category) == 0 then self:switch_block(category)
+		elseif step == "literals" then return self:read_literals(emit) and "" or nil
+		elseif step == "command" then error_message = self:read_command() and "" or DAMAGED_MESSAGE
+		elseif step == "distance" then error_message = self:read_distance(emit)
+		elseif step == "start" then error_message = self:read_stream_header() and "" or DAMAGED_MESSAGE
 		elseif step == "header" then
-			why = self:header() and "" or DAMAGED
-			if why == "" and self.step ~= "skipped" and self.gone + self.filled + self.left > self.most and not self:is_short() then return "brotli: the data is too large" end
+			error_message = self:read_meta_block_header() and "" or DAMAGED_MESSAGE
+			if error_message == "" and self.step ~= "skipped" and self.discarded_size + self.output_size + self.remaining_block_bytes > self.max_size and not self:is_input_exhausted() then return "brotli: the data is too large" end
 		else
 			self.step = "over"
-			why = self:align() and "" or DAMAGED
+			error_message = self:skip_to_byte_boundary() and "" or DAMAGED_MESSAGE
 		end
-		if self:is_short() then
-			self.step, self.at, self.hold, self.bits = step, at, hold, bits
+		if self:is_input_exhausted() then
+			self.step, self.input_position, self.bit_buffer, self.bit_count = step, saved_position, saved_bit_buffer, saved_bit_count
 			return nil
 		end
-		return why
+		return error_message
 	end
 
 	function Decoder:push(data, emit)
 		--: is(data, String); is(emit, Function({ String }, {}))
-		if self.trouble ~= "" then return nil, self.trouble end
-		self:give_back()
-		self.input, self.at = self.input:sub(self.at) .. data, 1
+		if self.error_message ~= "" then return nil, self.error_message end
+		self:return_unused_bytes()
+		self.input, self.input_position = self.input:sub(self.input_position) .. data, 1
 		while self.step ~= "over" do
-			local went = self:go(emit)
-			if not went then break end
-			if went ~= "" then
-				self.trouble = went
-				return nil, went
+			local error_message = self:run_next_step(emit)
+			if not error_message then break end
+			if error_message ~= "" then
+				self.error_message = error_message
+				return nil, error_message
 			end
 		end
-		self:give_back()
+		self:return_unused_bytes()
 		self:flush(emit)
 		return true
 	end
 
 	function Decoder:finish()
-		if self.trouble ~= "" then return nil, self.trouble end
+		if self.error_message ~= "" then return nil, self.error_message end
 		if self.step ~= "over" then return nil, "compressed data is truncated" end
-		if self.at <= #self.input then return nil, "brotli: something follows the data" end
+		if self.input_position <= #self.input then return nil, "brotli: something follows the data" end
 		return true
 	end
 
-	function brotli.decompress(data, most)
-		--: is(data, String); is(most, Number)
-		local decoder, parts = brotli.decoder(most), {} --: is(parts, List(String))
-		local ok, why = decoder:push(data, function(part) parts[#parts + 1] = part end)
-		if ok then ok, why = decoder:finish() end
-		if not ok then return nil, why end
+	function brotli.decompress(data, max_size)
+		--: is(data, String); is(max_size, Number)
+		local decoder, parts = brotli.decoder(max_size), {} --: is(parts, List(String))
+		local is_ok, error_message = decoder:push(data, function(chunk) parts[#parts + 1] = chunk end)
+		if is_ok then is_ok, error_message = decoder:finish() end
+		if not is_ok then return nil, error_message end
 		return table.concat(parts)
 	end
 

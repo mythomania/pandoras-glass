@@ -36,7 +36,7 @@ local page_observer = require("pages.page_observer")
 --: Shelf_find_items = { does = "combined_shelf.Shelf.find_items", on = combined_shelf.Shelf, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Mark))) }
 --: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find_items, chat_observer.SentFile_read, chat_observer.Reaction_take_back, chat_observer.Message_reply, chat_observer.Message_edit, chat_observer.Message_remove, chat_observer.Message_react, chat_observer.Chat_send_text, chat_observer.Chat_send_file, chat_observer.Chat_list_people, chat_observer.Chat_follow_messages, chat_observer.Chat_list_messages, chat_observer.Chat_find_one, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_follow_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book, game_observer.GameSession_wait_for_end, game_observer.GameSession_quit, game_observer.Game_launch, game_observer.Game_list_running_sessions, game_observer.GameMetadata_read_cover, game_observer.Mod_turn_on, game_observer.Mod_turn_off, game_observer.Language_choose, game_observer.LaunchOption_choose, game_observer.LibraryEntry_install, game_observer.LibraryEntry_uninstall, game_observer.LibraryEntry_list_mods, game_observer.Library_list_games, game_observer.Library_find_game, mail_observer.Attachment_read, mail_observer.Mail_read, mail_observer.Mail_mark_as_read, mail_observer.Mail_mark_as_unread, mail_observer.Mail_mark_as_flagged, mail_observer.Mail_mark_as_unflagged, mail_observer.Mail_set_labels, mail_observer.Mail_move_to, mail_observer.Mail_move_to_trash, mail_observer.Mail_remove_for_good, mail_observer.Draft_read, mail_observer.Draft_replace, mail_observer.Mailbox_list_mails, mail_observer.Mailbox_find_one, mail_observer.Mailbox_find_one_by_message_id, mail_observer.Mailbox_follow_new_mails, mail_observer.Mailbox_find_items, mail_observer.Mailbox_add_draft, mail_observer.Mailbox_add_sent_mail, mail_observer.Mailbox_rename, mail_observer.Mailbox_remove_with_all_mails, mail_observer.MailAccount_list_mailboxes, mail_observer.MailAccount_add_mailbox, mail_observer.MailSender_send_mail, page_observer.Link_open, page_observer.Form_submit, page_observer.Web_open)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ combined_shelf.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_observer.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
+--: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ combined_shelf.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_observer.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -117,14 +117,14 @@ local function folder_visitor(visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_PlacedFile(value, visitor)
-	--: is(value, folder.PlacedFile)
+	--: is(value, folder.FileEntry)
 	--: is(visitor, Visitor)
 	--: returns()
 	folder_observer.walks.PlacedFile(value, folder_visitor(visitor))
 end
 local function kind_folder_PlacedFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.PlacedFile, folder.PlacedFile))
+	--: returns(call_observer.ValueWrapper(folder.FileEntry, folder.FileEntry))
 	return folder_observer.kinds.PlacedFile(folder_watcher(watcher))
 end
 
@@ -238,7 +238,7 @@ end
 function texts.Page(value)
 	--: is(value, Page)
 	--: returns(String)
-	return call_observer.fields("Page", call_observer.field("page", page_observer.texts.Page(value.page)))
+	return call_observer.format_record("Page", call_observer.format_field("page", page_observer.texts.Page(value.page)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
@@ -269,7 +269,7 @@ end
 function texts.Game(value)
 	--: is(value, combined_shelf.Game)
 	--: returns(String)
-	return call_observer.fields("Game", call_observer.field("library_name", call_observer.quoted(value.library_name)) .. call_observer.field("game", game_observer.texts.LibraryEntry(value.game)))
+	return call_observer.format_record("Game", call_observer.format_field("library_name", call_observer.quote_text(value.library_name)) .. call_observer.format_field("game", game_observer.texts.LibraryEntry(value.game)))
 end
 function walks.Game(value, visitor)
 	--: is(value, combined_shelf.Game)
@@ -305,7 +305,7 @@ end
 function texts.Mail(value)
 	--: is(value, Mail)
 	--: returns(String)
-	return call_observer.fields("Mail", call_observer.field("mail", mail_observer.texts.Mail(value.mail)))
+	return call_observer.format_record("Mail", call_observer.format_field("mail", mail_observer.texts.Mail(value.mail)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
@@ -342,7 +342,7 @@ end
 function texts.Message(value)
 	--: is(value, Message)
 	--: returns(String)
-	return call_observer.fields("Message", call_observer.field("chat_name", call_observer.quoted(value.chat_name)) .. call_observer.field("message", chat_observer.texts.Message(value.message)))
+	return call_observer.format_record("Message", call_observer.format_field("chat_name", call_observer.quote_text(value.chat_name)) .. call_observer.format_field("message", chat_observer.texts.Message(value.message)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)
@@ -373,7 +373,7 @@ end
 function texts.File(value)
 	--: is(value, combined_shelf.File)
 	--: returns(String)
-	return call_observer.fields("File", call_observer.field("folder_names", call_observer.list_text(call_observer.quoted)(value.folder_names)) .. call_observer.field("file", folder_observer.texts.PlacedFile(value.file)))
+	return call_observer.format_record("File", call_observer.format_field("folder_names", call_observer.create_list_formatter(call_observer.quote_text)(value.folder_names)) .. call_observer.format_field("file", folder_observer.texts.PlacedFile(value.file)))
 end
 function walks.File(value, visitor)
 	--: is(value, combined_shelf.File)
@@ -440,7 +440,7 @@ function kinds.NewMark(watcher)
 	local function create_observed_value(value)
 		--: is(value, combined_shelf.NewMark)
 		--: returns(NewMark)
-		local own = { thing = kinds.Thing(watcher).create_observed_value(value.thing), properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewMark)
+		local own = { thing = kinds.Thing(watcher).create_observed_value(value.thing), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewMark)
 		return own
 	end
 	local function unwrap(value)
@@ -461,7 +461,7 @@ end
 function texts.NewMark(value)
 	--: is(value, NewMark)
 	--: returns(String)
-	return call_observer.fields("NewMark", call_observer.field("thing", texts.Thing(value.thing)) .. call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("NewMark", call_observer.format_field("thing", texts.Thing(value.thing)) .. call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 function walks.NewMark(value, visitor)
 	--: is(value, NewMark)
@@ -476,7 +476,7 @@ function kinds.Mark(watcher)
 	local function create_observed_value(value)
 		--: is(value, combined_shelf.Mark)
 		--: returns(Mark)
-		local own = { properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties), open = value.open, change = value.change, take_out = value.take_out } --: is(own, Mark)
+		local own = { properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), open = value.open, change = value.change, take_out = value.take_out } --: is(own, Mark)
 		if keeps(watcher, "Text.text") then Mark_whole[own] = value end
 		return own
 	end
@@ -500,13 +500,13 @@ function kinds.Mark(watcher)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = call_observer.list(kind_property_Property(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.list(kind_property_Property(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.create_list_wrapper(kind_property_Property(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(result)
 				local call = { does = "combined_shelf.Mark.change", on = on(), given = given_noted, result = result } --: is(call, Mark_change)
 				return call
 			end)(told)
 		end,
-			take_out = call_observer.wrap_async_function(own_take_out, call_observer.no_value, watcher.began, function(result)
+			take_out = call_observer.wrap_async_function(own_take_out, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "combined_shelf.Mark.take_out", on = on(), result = result } --: is(call, Mark_take_out)
 				return call
 			end),
@@ -520,7 +520,7 @@ end
 function texts.Mark(value)
 	--: is(value, Mark)
 	--: returns(String)
-	return call_observer.fields("Mark", call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+	return call_observer.format_record("Mark", call_observer.format_field("properties", call_observer.create_list_formatter(property_observer.texts.Property)(value.properties)))
 end
 function walks.Mark(value, visitor)
 	--: is(value, Mark)
@@ -557,14 +557,14 @@ function kinds.Shelf(watcher)
 		end,
 			list_marks_of = function(given, told)
 			local given_noted = kinds.Thing(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_list_marks_of(kinds.Thing(watcher).unwrap(given), own_told) end, call_observer.with_losses(call_observer.list(kinds.Mark(watcher))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_list_marks_of(kinds.Thing(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Mark(watcher))), watcher.began, function(result)
 				local call = { does = "combined_shelf.Shelf.list_marks_of", on = on(), given = given_noted, result = result } --: is(call, Shelf_list_marks_of)
 				return call
 			end)(told)
 		end,
 			find_items = function(given, told)
-			local given_noted = call_observer.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
+			local given_noted = call_observer.create_list_wrapper(kind_property_Condition(watcher)).create_observed_value(given)
+			return call_observer.wrap_list_function(function(own_told) return own_find_items(call_observer.create_list_wrapper(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
 				local call = { does = "combined_shelf.Shelf.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Shelf_find_items)
 				return call
 			end, 1)(told)
@@ -579,7 +579,7 @@ end
 function texts.Shelf(value)
 	--: is(value, combined_shelf.Shelf)
 	--: returns(String)
-	return call_observer.fields("Shelf", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Shelf", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Shelf(value, visitor)
 	--: is(value, combined_shelf.Shelf)
@@ -846,10 +846,10 @@ function M.visit(call, visitor)
 	elseif call.does == "combined_shelf.Shelf.list_marks_of" then
 		walks.Shelf(call.on, visitor)
 		walks.Thing(call.given, visitor)
-		call_observer.walk_result(call_observer.walk_losses(call_observer.walk_list(walks.Mark)))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_with_data_losses(call_observer.walk_list(walks.Mark)))(call.result, visitor)
 	else
 		walks.Shelf(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Mark))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Mark))(call.result, visitor)
 	end
 end
 
@@ -1075,17 +1075,17 @@ function M.to_text(call)
 	elseif call.does == "page.Web.open" then
 		return page_observer.to_text(call)
 	elseif call.does == "combined_shelf.Mark.open" then
-		return texts.Mark(call.on) .. ": open()" .. call_observer.result_text(texts.Thing)(call.result)
+		return texts.Mark(call.on) .. ": open()" .. call_observer.create_result_formatter(texts.Thing)(call.result)
 	elseif call.does == "combined_shelf.Mark.change" then
-		return texts.Mark(call.on) .. ": change(" .. call_observer.list_text(property_observer.texts.Property)(call.given) .. ")" .. call_observer.result_text(texts.Mark)(call.result)
+		return texts.Mark(call.on) .. ": change(" .. call_observer.create_list_formatter(property_observer.texts.Property)(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mark)(call.result)
 	elseif call.does == "combined_shelf.Mark.take_out" then
-		return texts.Mark(call.on) .. ": take_out()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Mark(call.on) .. ": take_out()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "combined_shelf.Shelf.put_on" then
-		return texts.Shelf(call.on) .. ": put_on(" .. texts.NewMark(call.given) .. ")" .. call_observer.result_text(texts.Mark)(call.result)
+		return texts.Shelf(call.on) .. ": put_on(" .. texts.NewMark(call.given) .. ")" .. call_observer.create_result_formatter(texts.Mark)(call.result)
 	elseif call.does == "combined_shelf.Shelf.list_marks_of" then
-		return texts.Shelf(call.on) .. ": list_marks_of(" .. texts.Thing(call.given) .. ")" .. call_observer.result_text(call_observer.losses_text(call_observer.list_text(texts.Mark)))(call.result)
+		return texts.Shelf(call.on) .. ": list_marks_of(" .. texts.Thing(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Mark)))(call.result)
 	else
-		return texts.Shelf(call.on) .. ": find_items(" .. call_observer.list_text(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Mark))(call.result)
+		return texts.Shelf(call.on) .. ": find_items(" .. call_observer.create_list_formatter(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Mark))(call.result)
 	end
 end
 

@@ -56,7 +56,7 @@ return function(runner, end_recording)
 		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
 		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
 		following.run_read_only(runner, steps, pactl.itself.call(arguments), fail, function(output)
-			local read, why = json.read(output)
+			local read, why = json.parse(output)
 			if read == nil then return fail(results.failed("pactl told something else than what there is: " .. (why or ""))) end
 			next_(read)
 		end)
@@ -203,7 +203,7 @@ return function(runner, end_recording)
 							end or nil }
 					end
 				end
-				told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
+				told(results.success_with_data_losses(recording, { sound_devices.PAST_THE_SERVER }))
 			end)
 		end)
 		return steps.operation

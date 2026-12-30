@@ -3,90 +3,90 @@
 --   types.write(watched, parse, name, read) -> the text of the module; as with lua/web/carried_from_annotations/generate_codec.lua, which refuses what can't be carried
 local M = {}
 
-local GIVEN = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
-local OF_RESULTS = { NoValue = '{ discriminator = "nothing" }', Login = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Password = '{ discriminator = "text", sensitivity = "a password" }' }
-local AROUND = { List = '{ discriminator = "list", element_type = %s }', Optional = '{ discriminator = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ discriminator = "with losses", value_type = %s }' }
+local PRIMITIVE_DESCRIPTIONS = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
+local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Login = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Password = '{ discriminator = "text", sensitivity = "a password" }' }
+local GENERIC_DESCRIPTION_FORMATS = { List = '{ discriminator = "list", element_type = %s }', Optional = '{ discriminator = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ discriminator = "with losses", value_type = %s }' }
 
-function M.write(watched, parse, name, read)
-	local own = watched.analyze(parse, name, read)
-	local types, out, needed = own.types, {}, {}
-	local function put(text, ...) out[#out + 1] = select("#", ...) > 0 and text:format(...) or text end
-	local function kind(node)
+function M.write(wrapper_generator, parse, module_name, read_module)
+	local interface = wrapper_generator.analyze(parse, module_name, read_module)
+	local types, lines, module_names_by_alias = interface.types, {}, {}
+	local function add_line(line_format, ...) lines[#lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
+	local function type_expression(node)
 		if node.type == "String" then return ('{ discriminator = "just", text = %q }'):format(node.value) end
-		local special = own.of_results(node)
-		if special and OF_RESULTS[special] then return OF_RESULTS[special] end
-		node = own.named(node)
-		local other, other_name = own.other_of(node)
-		if other then
-			needed[other.declared.short] = other.declared.name
-			return ('{ discriminator = "type", name = "%s.%s" }'):format(other.declared.name, other_name)
+		local results_type_name = interface.of_results(node)
+		if results_type_name and RESULTS_DESCRIPTIONS[results_type_name] then return RESULTS_DESCRIPTIONS[results_type_name] end
+		node = interface.named(node)
+		local other_interface, other_type_name = interface.other_of(node)
+		if other_interface then
+			module_names_by_alias[other_interface.declared.short] = other_interface.declared.name
+			return ('{ discriminator = "type", name = "%s.%s" }'):format(other_interface.declared.name, other_type_name)
 		end
 		if node.type == "Name" then
-			if types[node.name] then return ('{ discriminator = "type", name = "%s.%s" }'):format(name, node.name) end
-			if GIVEN[node.name] then return GIVEN[node.name] end
+			if types[node.name] then return ('{ discriminator = "type", name = "%s.%s" }'):format(module_name, node.name) end
+			if PRIMITIVE_DESCRIPTIONS[node.name] then return PRIMITIVE_DESCRIPTIONS[node.name] end
 		elseif node.type == "Call" then
-			local called, args = own.call_of(node)
-			if AROUND[called] then return AROUND[called]:format(kind(args[1])) end
+			local callee_name, arguments = interface.call_of(node)
+			if GENERIC_DESCRIPTION_FORMATS[callee_name] then return GENERIC_DESCRIPTION_FORMATS[callee_name]:format(type_expression(arguments[1])) end
 		end
-		own.fail(node, "this type")
+		interface.fail(node, "this type")
 	end
-	local function record(own_name, node)
-		put('\t["%s.%s"] = { discriminator = "record",', name, own_name)
-		local fields, functions, key = {}, {}, nil
+	local function add_record(type_name, node)
+		add_line('\t["%s.%s"] = { discriminator = "record",', module_name, type_name)
+		local field_lines, function_lines, key_field_name = {}, {}, nil
 		for _, item in ipairs(node.items) do
-			local field, value = item.key.value, item.value
-			local called, is_optional = own.function_of(value)
-			if called then
-				local call, marks = own.by_field[own_name][field], called.marks or {}
-				if call.way ~= "compared" then
-					local gives = kind(call.gives)
-					if call.way == "listed" then gives = ('{ discriminator = "part", element_type = %s }'):format(gives) end
-					functions[#functions + 1] = ('\t\t\t{ name = "%s", side_effects = "%s", destroys = %s, response_type = "%s", parameter_type = %s, result_type = %s, is_optional = %s },'):format(field,
-						marks.ReadOnly and "reads" or marks.Idempotent and "can repeat" or "changes", tostring(marks.Destructive == true), call.way, call.given and kind(call.given) or "nil", gives, tostring(is_optional))
+			local field_name, field_type = item.key.value, item.value
+			local function_type, is_optional = interface.function_of(field_type)
+			if function_type then
+				local method, marks = interface.by_field[type_name][field_name], function_type.marks or {}
+				if method.way ~= "compared" then
+					local result_expression = type_expression(method.gives)
+					if method.way == "listed" then result_expression = ('{ discriminator = "part", element_type = %s }'):format(result_expression) end
+					function_lines[#function_lines + 1] = ('\t\t\t{ name = "%s", side_effects = "%s", destroys = %s, response_type = "%s", parameter_type = %s, result_type = %s, is_optional = %s },'):format(field_name,
+						marks.ReadOnly and "reads" or marks.Idempotent and "can repeat" or "changes", tostring(marks.Destructive == true), method.way, method.given and type_expression(method.given) or "nil", result_expression, tostring(is_optional))
 				end
 			else
-				local around, inner = own.call_of(value)
-				local marks = value.marks or around == "Optional" and inner[1].marks
-				if marks and marks.Key then key = field end
-				fields[#fields + 1] = ('\t\t\t{ name = "%s", data_type = %s },'):format(field, kind(value))
+				local callee_name, arguments = interface.call_of(field_type)
+				local marks = field_type.marks or callee_name == "Optional" and arguments[1].marks
+				if marks and marks.Key then key_field_name = field_name end
+				field_lines[#field_lines + 1] = ('\t\t\t{ name = "%s", data_type = %s },'):format(field_name, type_expression(field_type))
 			end
 		end
-		for _, one in ipairs({ { "fields", fields }, { "functions", functions } }) do
-			if #one[2] == 0 then put("\t\t%s = {},", one[1]) else
-				put("\t\t%s = {", one[1])
-				for _, line in ipairs(one[2]) do put("%s", line) end
-				put("\t\t},")
+		for _, group in ipairs({ { "fields", field_lines }, { "functions", function_lines } }) do
+			if #group[2] == 0 then add_line("\t\t%s = {},", group[1]) else
+				add_line("\t\t%s = {", group[1])
+				for _, line in ipairs(group[2]) do add_line("%s", line) end
+				add_line("\t\t},")
 			end
 		end
-		local counts_as = {}
-		for i, one in ipairs(own.declared.extended[own_name] or {}) do counts_as[i] = ('"%s.%s"'):format(name, one) end
-		put('\t\tkey = %s, counts_as = { %s } },', key and ("%q"):format(key) or "nil", table.concat(counts_as, ", "))
+		local extended_type_names = {}
+		for index, extended_type_name in ipairs(interface.declared.extended[type_name] or {}) do extended_type_names[index] = ('"%s.%s"'):format(module_name, extended_type_name) end
+		add_line('\t\tkey = %s, counts_as = { %s } },', key_field_name and ("%q"):format(key_field_name) or "nil", table.concat(extended_type_names, ", "))
 	end
-	for _, own_name in ipairs(own.declared.order) do
-		local node = types[own_name]
-		if node.type == "Table" then record(own_name, node) else
-			local called, args = own.call_of(node)
-			if called ~= "OneOf" then own.fail(node, "this type") end
-			local all, field = {}, nil
-			for i, one in ipairs(args) do
-				if one.type == "String" then all[i] = ("%q"):format(one.value) else
-					all[i] = ('"%s.%s"'):format(name, one.name)
-					for _, item in ipairs(types[one.name].items) do if item.value.type == "String" then field = field or item.key.value end end
+	for _, type_name in ipairs(interface.declared.order) do
+		local node = types[type_name]
+		if node.type == "Table" then add_record(type_name, node) else
+			local callee_name, arguments = interface.call_of(node)
+			if callee_name ~= "OneOf" then interface.fail(node, "this type") end
+			local case_names, discriminator_field = {}, nil
+			for index, union_member in ipairs(arguments) do
+				if union_member.type == "String" then case_names[index] = ("%q"):format(union_member.value) else
+					case_names[index] = ('"%s.%s"'):format(module_name, union_member.name)
+					for _, item in ipairs(types[union_member.name].items) do if item.value.type == "String" then discriminator_field = discriminator_field or item.key.value end end
 				end
 			end
-			if field then put('\t["%s.%s"] = { discriminator = "cases", field = "%s", case_names = { %s } },', name, own_name, field, table.concat(all, ", "))
-			else put('\t["%s.%s"] = { discriminator = "choice", allowed_values = { %s } },', name, own_name, table.concat(all, ", ")) end
+			if discriminator_field then add_line('\t["%s.%s"] = { discriminator = "cases", field = "%s", case_names = { %s } },', module_name, type_name, discriminator_field, table.concat(case_names, ", "))
+			else add_line('\t["%s.%s"] = { discriminator = "choice", allowed_values = { %s } },', module_name, type_name, table.concat(case_names, ", ")) end
 		end
 	end
-	local others, requires = {}, {}
-	for _, other in pairs(needed) do others[#others + 1] = other end
-	table.sort(others)
-	for i, other in ipairs(others) do
-		local short = other:match("[^.]*$") .. "_types"
-		others[i], requires[i] = short, ('local %s = require("%s_types")\n'):format(short, other)
+	local type_module_aliases, require_lines = {}, {}
+	for _, other_module_name in pairs(module_names_by_alias) do type_module_aliases[#type_module_aliases + 1] = other_module_name end
+	table.sort(type_module_aliases)
+	for index, other_module_name in ipairs(type_module_aliases) do
+		local module_alias = other_module_name:match("[^.]*$") .. "_types"
+		type_module_aliases[index], require_lines[index] = module_alias, ('local %s = require("%s_types")\n'):format(module_alias, other_module_name)
 	end
-	return ("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.\n"):format((name:gsub("%.", "/"))) .. 'local described = require("web.type_descriptions")\n' .. table.concat(requires) .. '\nlocal own = {\n' .. table.concat(out, "\n")
-		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.merge(own, { %s })\n"):format(table.concat(others, ", "))
+	return ("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.\n"):format((module_name:gsub("%.", "/"))) .. 'local described = require("web.type_descriptions")\n' .. table.concat(require_lines) .. '\nlocal own = {\n' .. table.concat(lines, "\n")
+		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.merge(own, { %s })\n"):format(table.concat(type_module_aliases, ", "))
 end
 
 return M

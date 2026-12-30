@@ -240,7 +240,7 @@ function M.new(o)
 					-- What a schema says can go on without end.
 					if count > 0 then is_open = everything and described ~= nil and described.has_all or unset_open[key] == true end
 					local usual = one.default_value
-					local holds = described and described.find_default_text(own) or usual ~= nil and (type(usual) == "string" and usual or json.write(usual)) or nil
+					local holds = described and described.find_default_text(own) or usual ~= nil and (type(usual) == "string" and usual or json.serialize(usual)) or nil
 					local entry = blank(key, one.name)
 					entry.index, entry.count = i, count
 					size = size + 1

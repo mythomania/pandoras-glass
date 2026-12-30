@@ -10,7 +10,7 @@ local folder_codec = require("folders.folder_codec")
 local VERSION = "458da75b"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local RemoteFiles_of = weak.create() --: is(RemoteFiles_of, weak.WeakTable(carried.Entry, remote_files.RemoteFiles))
+local RemoteFiles_of = weak.create() --: is(RemoteFiles_of, weak.WeakTable(carried.RegisteredObject, remote_files.RemoteFiles))
 local RemoteFiles_at = weak.create() --: is(RemoteFiles_at, weak.WeakTable(remote_files.RemoteFiles, String))
 
 function M.What(side)
@@ -20,19 +20,19 @@ function M.What(side)
 		--: is(value, remote_files.What)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.What)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { folder = folder_codec.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Put(_)
@@ -42,19 +42,19 @@ function M.Put(_)
 		--: is(value, remote_files.Put)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.Put)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { name = carried.text.read(f.name) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.ToCopy(side)
@@ -64,19 +64,19 @@ function M.ToCopy(side)
 		--: is(value, remote_files.ToCopy)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("to", folder_codec.Folder(side).write(value.to, way .. "/to")), carried.field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.serialize_field("to", folder_codec.Folder(side).write(value.to, way .. "/to")), carried.serialize_field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.ToCopy)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { folder = folder_codec.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag), to = folder_codec.Folder(side).read(f.to), to_name = carried.text.read(f.to_name) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Copied(side)
@@ -86,19 +86,19 @@ function M.Copied(side)
 		--: is(value, remote_files.Copied)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("losses", carried.list(carried.loss, side).write(value.losses, way .. "/losses")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("losses", carried.list(carried.data_loss, side).write(value.losses, way .. "/losses")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.Copied)
-		local f = values.fields(value)
-		return { losses = carried.list(carried.loss, side).read(f.losses) }
+		local f = values.expect_fields(value)
+		return { losses = carried.list(carried.data_loss, side).read(f.losses) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.RemoteFiles(side)
@@ -109,34 +109,34 @@ function M.RemoteFiles(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = RemoteFiles_at.get(value)
-		if at then return carried.reference(at, {  }) end
+		if at then return carried.serialize_reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_put_in_trash = value.put_in_trash
 		calls["put_in_trash"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = M.What(side).read(given)
-			return carried.give(function(told) return own_put_in_trash(own_given, told) end, M.Put(side), own_way, hear)
+			return carried.serve_call(function(told) return own_put_in_trash(own_given, told) end, M.Put(side), own_way, hear)
 		end }
 		local own_copy = value.copy
 		calls["copy"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = M.ToCopy(side).read(given)
-			return carried.give(function(told) return own_copy(own_given, told) end, M.Copied(side), own_way, hear)
+			return carried.serve_call(function(told) return own_copy(own_given, told) end, M.Copied(side), own_way, hear)
 		end }
-		local entry = side.register_object(way, "pdog.remote_files.RemoteFiles", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.remote_files.RemoteFiles", carried.join_fields({  }), calls)
 		RemoteFiles_of.set(entry, value)
-		return entry.text
+		return entry.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.RemoteFiles)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
+		local f = values.expect_fields(value)
+		local at = values.expect_text(f.at)
+		if values.is_null_or_missing(f.can) then
 			local entry = side.find_object(at)
-			return entry and RemoteFiles_of.get(entry) or values.wrong("RemoteFiles")
+			return entry and RemoteFiles_of.get(entry) or values.reject("RemoteFiles")
 		end
 		local own = {
-			put_in_trash = function(given, told) return carried.ask(side, at, "put_in_trash", "changes", M.What(side).write(given, ""), M.Put(side), told) end,
-			copy = function(given, told) return carried.ask(side, at, "copy", "changes", M.ToCopy(side).write(given, ""), M.Copied(side), told) end,
+			put_in_trash = function(given, told) return carried.call_remote_method(side, at, "put_in_trash", "changes", M.What(side).write(given, ""), M.Put(side), told) end,
+			copy = function(given, told) return carried.call_remote_method(side, at, "copy", "changes", M.ToCopy(side).write(given, ""), M.Copied(side), told) end,
 		} --: is(own, remote_files.RemoteFiles)
 		RemoteFiles_at.set(own, at)
 		return own
@@ -145,7 +145,7 @@ function M.RemoteFiles(side)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 return M

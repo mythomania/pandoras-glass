@@ -4,64 +4,64 @@
 local popups = require("window.popup")
 
 --: local Rect = popups.Rect
---: local Place = popups.PopupPlacement
+--: local PopupPlacement = popups.PopupPlacement
 -- One axis. at: the anchor point on the rectangle; to: on which side of that point the popup lies: each -1, 0 or 1
---: Line = { from = Number, size = Number, at = Number, to = Number, off = Number, own = Number, low = Number, high = Number }
+--: PopupAxis = { anchor_rect_start = Number, anchor_rect_size = Number, anchor_side = Number, gravity_side = Number, offset_px = Number, popup_size = Number, min_position = Number, max_position = Number }
 
 local M = {}
 
-local function side(name, low, high)
-	--: is(name, String); is(low, String); is(high, String)
+local function side_from_name(name, negative_name, positive_name)
+	--: is(name, String); is(negative_name, String); is(positive_name, String)
 	--: returns(Number)
-	return name:find(low, 1, true) and -1 or name:find(high, 1, true) and 1 or 0
+	return name:find(negative_name, 1, true) and -1 or name:find(positive_name, 1, true) and 1 or 0
 end
 
-local function begins(line, at, to, off)
-	--: is(line, Line)
-	--: is(at, Number); is(to, Number); is(off, Number)
+local function compute_start(axis, anchor_side, gravity_side, offset_px)
+	--: is(axis, PopupAxis)
+	--: is(anchor_side, Number); is(gravity_side, Number); is(offset_px, Number)
 	--: returns(Number)
-	return line.from + line.size * (at + 1) / 2 + line.own * (to - 1) / 2 + off
+	return axis.anchor_rect_start + axis.anchor_rect_size * (anchor_side + 1) / 2 + axis.popup_size * (gravity_side - 1) / 2 + offset_px
 end
 
-local function along(line, may)
-	--: is(line, Line)
-	--: is(may, Map(String, Boolean))
+local function fit_axis(axis, allowed_adjustments)
+	--: is(axis, PopupAxis)
+	--: is(allowed_adjustments, Map(String, Boolean))
 	--: returns(Number, Number)
-	local low, high, size = line.low, line.high, line.own
+	local min_position, max_position, size = axis.min_position, axis.max_position, axis.popup_size
 	local function fits(start)
 		--: is(start, Number)
 		--: returns(Boolean)
-		return start >= low and start + size <= high
+		return start >= min_position and start + size <= max_position
 	end
-	local start = begins(line, line.at, line.to, line.off)
-	if may.flip and not fits(start) then
-		local other = begins(line, -line.at, -line.to, -line.off)
-		if fits(other) then start = other end
+	local start = compute_start(axis, axis.anchor_side, axis.gravity_side, axis.offset_px)
+	if allowed_adjustments.flip and not fits(start) then
+		local flipped_start = compute_start(axis, -axis.anchor_side, -axis.gravity_side, -axis.offset_px)
+		if fits(flipped_start) then start = flipped_start end
 	end
 	-- If it doesn't fit, its start stays visible.
-	if may.slide then start = math.max(low, math.min(start, high - size)) end
-	if may.resize and not fits(start) then
-		local finish = math.min(start + size, high)
-		start = math.max(start, low)
+	if allowed_adjustments.slide then start = math.max(min_position, math.min(start, max_position - size)) end
+	if allowed_adjustments.resize and not fits(start) then
+		local finish = math.min(start + size, max_position)
+		start = math.max(start, min_position)
 		size = math.max(1, finish - start)
 	end
 	return math.floor(start + 0.5), math.floor(size + 0.5)
 end
 
-function M.compute_popup_rect(place, rect, room)
-	--: is(place, Place)
-	--: is(rect, Rect); is(room, Rect)
+function M.compute_popup_rect(placement, rect, available_rect)
+	--: is(placement, PopupPlacement)
+	--: is(rect, Rect); is(available_rect, Rect)
 	--: returns(Number, Number, Number, Number)
-	local across, down = {}, {}
-	--: is(across, Map(String, Boolean)); is(down, Map(String, Boolean))
-	for _, name in ipairs(place.constraint_adjustments or {}) do
-		local what, axis = name:match("^(%a+)_([xy])$")
-		if what then (axis == "x" and across or down)[what] = true end
+	local horizontal_adjustments, vertical_adjustments = {}, {}
+	--: is(horizontal_adjustments, Map(String, Boolean)); is(vertical_adjustments, Map(String, Boolean))
+	for _, name in ipairs(placement.constraint_adjustments or {}) do
+		local adjustment, axis = name:match("^(%a+)_([xy])$")
+		if adjustment then (axis == "x" and horizontal_adjustments or vertical_adjustments)[adjustment] = true end
 	end
-	local x, w = along({ from = rect.x, size = rect.w, at = side(place.anchor, "left", "right"), to = side(place.gravity, "left", "right"), off = place.dx or 0, own = place.w,
-		low = room.x, high = room.x + room.w }, across)
-	local y, h = along({ from = rect.y, size = rect.h, at = side(place.anchor, "top", "bottom"), to = side(place.gravity, "top", "bottom"), off = place.dy or 0, own = place.h,
-		low = room.y, high = room.y + room.h }, down)
+	local x, w = fit_axis({ anchor_rect_start = rect.x, anchor_rect_size = rect.w, anchor_side = side_from_name(placement.anchor, "left", "right"), gravity_side = side_from_name(placement.gravity, "left", "right"), offset_px = placement.dx or 0, popup_size = placement.w,
+		min_position = available_rect.x, max_position = available_rect.x + available_rect.w }, horizontal_adjustments)
+	local y, h = fit_axis({ anchor_rect_start = rect.y, anchor_rect_size = rect.h, anchor_side = side_from_name(placement.anchor, "top", "bottom"), gravity_side = side_from_name(placement.gravity, "top", "bottom"), offset_px = placement.dy or 0, popup_size = placement.h,
+		min_position = available_rect.y, max_position = available_rect.y + available_rect.h }, vertical_adjustments)
 	return x, y, w, h
 end
 

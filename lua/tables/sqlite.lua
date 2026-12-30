@@ -392,7 +392,7 @@ function M.tables(options)
 				sql = sql .. "," .. sure
 				for i, id in ipairs(ids) do
 					local is_meant = false
-					for _, one in ipairs(conditions) do is_meant = is_meant or property.depends_on(one, id) end
+					for _, one in ipairs(conditions) do is_meant = is_meant or property.condition_depends_on_text(one, id) end
 					if is_meant then
 						looked_at[#looked_at + 1] = i
 						sql = sql .. ",iif(" .. sure .. " OR typeof(" .. named(names[i] or "") .. ")='blob',NULL," .. named(names[i] or "") .. ")"
@@ -423,7 +423,7 @@ function M.tables(options)
 					end
 					return at + 1000
 				end, function()
-					if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+					if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 					questions[#questions + 1] = found
 					if #questions > QUESTIONS then table.remove(questions, 1) end
 					next_(found)

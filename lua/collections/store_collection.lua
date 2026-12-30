@@ -59,7 +59,7 @@ return function(options)
 		local properties = {} --: is(properties, List(property.Property))
 		for _, tag in ipairs(thing.links(tag_field)) do
 			local title = tag.text("title")
-			if title and not tag.is_deleted() then properties[#properties + 1] = property.tag(title) end
+			if title and not tag.is_deleted() then properties[#properties + 1] = property.create_tag_property(title) end
 		end
 		for _, name in ipairs(names) do
 			local one = value_of(thing, name)
@@ -259,7 +259,7 @@ return function(options)
 			local thing = id and store.find_object(id)
 			if id and thing and not thing.is_deleted() then
 				local content = thing.content(content_field)
-				if content and property.fits(properties_of(thing), conditions) then found[#found + 1] = M.file(id, content) end
+				if content and property.matches_conditions(properties_of(thing), conditions) then found[#found + 1] = M.file(id, content) end
 			end
 		end
 		return results.deliver_later(tools, told, results.list_page_result(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
@@ -297,7 +297,7 @@ return function(options)
 		for i, query in ipairs(queries) do lists[i] = store.find_objects(query) end
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return stopped({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return stopped({ discriminator = "stopped" }) end
 			for _, list in ipairs(lists) do if not list.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end end
 			local all, seen, first = {}, {}, lists[1]
 			--: is(all, List(String)); is(seen, Set(String))
@@ -359,7 +359,7 @@ return function(options)
 		local begin, why = adding(file.properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return files.write_whole(begin, file.content, files.PIECE, told)
-	end, add_file_in_pieces = function(properties, told)
+	end, add_file_in_chunks = function(properties, told)
 		local begin, why = adding(properties)
 		if not begin then return results.deliver_later(tools, told, results.failed(why or "")) end
 		return begin(told)

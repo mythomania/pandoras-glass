@@ -16,7 +16,7 @@ local bit = require("bit")
 local libc = require("c.libc")
 local processes = require("sandboxed_process.process")
 
---: local Limits = processes.Limits
+--: local Limits = processes.SandboxLimits
 -- on_true, on_false: names of places in the program, or "" for what follows
 --: Step = { code = Number, k = Number, on_true = String, on_false = String }
 
@@ -113,7 +113,7 @@ local function lock(c, architecture, limits)
 		-- Memory that can be executed is only made for LuaJIT's compiler: `prot` is the third argument of both.
 		place("memory")
 		add(LOAD, argument_at(2))
-		add(IF_ANY_BIT, c.PROT_EXEC, limits.compiles and "allow" or "refuse", "allow")
+		add(IF_ANY_BIT, c.PROT_EXEC, limits.allows_jit and "allow" or "refuse", "allow")
 		place("allow")
 		add(ANSWER, c.SECCOMP_RET_ALLOW)
 		place("refuse")
@@ -172,8 +172,8 @@ local function lock(c, architecture, limits)
 
 	local own = ARCHITECTURES[architecture]
 	if not own then return nil, "nothing is known about locking on " .. architecture end
-	local ok, reason = limit(c.RLIMIT_AS, limits.memory)
-	if ok then ok, reason = limit(c.RLIMIT_FSIZE, limits.file) end
+	local ok, reason = limit(c.RLIMIT_AS, limits.max_memory_bytes)
+	if ok then ok, reason = limit(c.RLIMIT_FSIZE, limits.max_shared_memory_bytes) end
 	-- A core dump would be a file with all of the film in it.
 	if ok then ok, reason = limit(c.RLIMIT_CORE, 0) end
 	if not ok then return nil, why("cannot limit what it uses", reason) end

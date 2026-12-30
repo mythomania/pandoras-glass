@@ -104,7 +104,7 @@ local function bytes_in(address)
 	--: is(address, String)
 	--: returns(Optional(String))
 	local from = address:match("^data:image/[^,;]*[^,]*;base64,()")
-	return from and hash.from_base64(address:sub(from)) or nil
+	return from and hash.bytes_from_base64(address:sub(from)) or nil
 end
 
 function M.new(o)
@@ -196,7 +196,7 @@ function M.new(o)
 							why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
 							return add(nil, nil, nil, 0, 0)
 						end
-						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64_from_bytes(content), image.w, image.h)
 					end)
 				end
 				go(1)

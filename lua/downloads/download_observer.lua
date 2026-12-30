@@ -9,7 +9,7 @@ local call_observer = require("call_observer")
 --: Download_go_on = { does = "download.Download.go_on", on = download.Download, result = Optional(results.Result(results.NoValue)) }
 --: Download_remove = { does = "download.Download.remove", on = download.Download, result = Optional(results.Result(results.NoValue)) }
 --: Downloads_start = { does = "download.Downloads.start", on = download.Downloads, given = String, result = Optional(results.Result(download.Download)) }
---: Downloads_start_torrent = { does = "download.Downloads.start_torrent", on = download.Downloads, given = call_observer.Content, result = Optional(results.Result(download.Download)) }
+--: Downloads_start_torrent = { does = "download.Downloads.start_torrent", on = download.Downloads, given = call_observer.ObservedContent, result = Optional(results.Result(download.Download)) }
 --: Downloads_list = { does = "download.Downloads.list", on = download.Downloads, result = Optional(results.Result(List(download.Download))) }
 --: Downloads_limit_speed = { does = "download.Downloads.limit_speed", on = download.Downloads, given = Optional(Number), result = Optional(results.Result(results.NoValue)) }
 --: Call = OneOf(Download_read_state, Download_follow, Download_pause, Download_go_on, Download_remove, Downloads_start, Downloads_start_torrent, Downloads_list, Downloads_limit_speed)
@@ -37,7 +37,7 @@ end
 function texts.LoadedFile(value)
 	--: is(value, download.LoadedFile)
 	--: returns(String)
-	return call_observer.fields("LoadedFile", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("size_bytes", call_observer.number_text(value.size_bytes)) .. call_observer.field("done_bytes", call_observer.number_text(value.done_bytes)))
+	return call_observer.format_record("LoadedFile", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("size_bytes", call_observer.text_from_number(value.size_bytes)) .. call_observer.format_field("done_bytes", call_observer.text_from_number(value.done_bytes)))
 end
 
 function kinds.Stage(_)
@@ -48,7 +48,7 @@ end
 function texts.Stage(value)
 	--: is(value, download.Stage)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.State(_)
@@ -59,7 +59,7 @@ end
 function texts.State(value)
 	--: is(value, download.State)
 	--: returns(String)
-	return call_observer.fields("State", call_observer.field("stage", texts.Stage(value.stage)) .. call_observer.field("why", call_observer.quoted(value.why)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("done_bytes", call_observer.number_text(value.done_bytes)) .. call_observer.field("total_bytes", call_observer.optional_text(call_observer.number_text)(value.total_bytes)) .. call_observer.field("is_shared", call_observer.boolean_text(value.is_shared)) .. call_observer.field("files", call_observer.list_text(texts.LoadedFile)(value.files)))
+	return call_observer.format_record("State", call_observer.format_field("stage", texts.Stage(value.stage)) .. call_observer.format_field("why", call_observer.quote_text(value.why)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("done_bytes", call_observer.text_from_number(value.done_bytes)) .. call_observer.format_field("total_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.total_bytes)) .. call_observer.format_field("is_shared", call_observer.text_from_boolean(value.is_shared)) .. call_observer.format_field("files", call_observer.create_list_formatter(texts.LoadedFile)(value.files)))
 end
 
 function kinds.Download(watcher)
@@ -89,15 +89,15 @@ function kinds.Download(watcher)
 				local call = { does = "download.Download.follow", on = on(), heard = heard } --: is(call, Download_follow)
 				return call
 			end),
-			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value, watcher.began, function(result)
+			pause = call_observer.wrap_async_function(own_pause, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "download.Download.pause", on = on(), result = result } --: is(call, Download_pause)
 				return call
 			end),
-			go_on = call_observer.wrap_async_function(own_go_on, call_observer.no_value, watcher.began, function(result)
+			go_on = call_observer.wrap_async_function(own_go_on, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "download.Download.go_on", on = on(), result = result } --: is(call, Download_go_on)
 				return call
 			end),
-			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "download.Download.remove", on = on(), result = result } --: is(call, Download_remove)
 				return call
 			end),
@@ -140,26 +140,26 @@ function kinds.Downloads(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			start = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_start(call_observer.text.unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_start(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
 				local call = { does = "download.Downloads.start", on = on(), given = given_noted, result = result } --: is(call, Downloads_start)
 				return call
 			end)(told)
 		end,
 			start_torrent = own_start_torrent and function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Downloads.start_torrent")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_start_torrent(call_observer.content(keeps(watcher, "Downloads.start_torrent")).unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Downloads.start_torrent")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_start_torrent(call_observer.create_content_wrapper(keeps(watcher, "Downloads.start_torrent")).unwrap(given), own_told) end, kinds.Download(watcher), watcher.began, function(result)
 				local call = { does = "download.Downloads.start_torrent", on = on(), given = given_noted, result = result } --: is(call, Downloads_start_torrent)
 				return call
 			end)(told)
 		end or nil,
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Download(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Download(watcher)), watcher.began, function(result)
 				local call = { does = "download.Downloads.list", on = on(), result = result } --: is(call, Downloads_list)
 				return call
 			end),
 			limit_speed = own_limit_speed and function(given, told)
-			local given_noted = call_observer.optional(call_observer.number).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_limit_speed(call_observer.optional(call_observer.number).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_optional_wrapper(call_observer.number_wrapper).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_limit_speed(call_observer.create_optional_wrapper(call_observer.number_wrapper).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "download.Downloads.limit_speed", on = on(), given = given_noted, result = result } --: is(call, Downloads_limit_speed)
 				return call
 			end)(told)
@@ -230,23 +230,23 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "download.Download.read_state" then
-		return texts.Download(call.on) .. ": read_state()" .. call_observer.result_text(texts.State)(call.result)
+		return texts.Download(call.on) .. ": read_state()" .. call_observer.create_result_formatter(texts.State)(call.result)
 	elseif call.does == "download.Download.follow" then
-		return texts.Download(call.on) .. ": follow()" .. call_observer.heard_text(texts.State)(call.heard)
+		return texts.Download(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.State)(call.heard)
 	elseif call.does == "download.Download.pause" then
-		return texts.Download(call.on) .. ": pause()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Download(call.on) .. ": pause()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "download.Download.go_on" then
-		return texts.Download(call.on) .. ": go_on()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Download(call.on) .. ": go_on()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "download.Download.remove" then
-		return texts.Download(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Download(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "download.Downloads.start" then
-		return texts.Downloads(call.on) .. ": start(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Download)(call.result)
+		return texts.Downloads(call.on) .. ": start(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Download)(call.result)
 	elseif call.does == "download.Downloads.start_torrent" then
-		return texts.Downloads(call.on) .. ": start_torrent(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Download)(call.result)
+		return texts.Downloads(call.on) .. ": start_torrent(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Download)(call.result)
 	elseif call.does == "download.Downloads.list" then
-		return texts.Downloads(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Download))(call.result)
+		return texts.Downloads(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Download))(call.result)
 	else
-		return texts.Downloads(call.on) .. ": limit_speed(" .. call_observer.optional_text(call_observer.number_text)(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Downloads(call.on) .. ": limit_speed(" .. call_observer.create_optional_formatter(call_observer.text_from_number)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	end
 end
 

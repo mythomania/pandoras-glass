@@ -62,7 +62,7 @@ end
 return function(tools, programs)
 	--: is(tools, results.EventLoop); is(programs, List(Extensible))
 	local states = {} --: is(states, Map(String, There))
-	local followers = {} --: is(followers, List(results.Follower(rows.ListChanges)))
+	local followers = {} --: is(followers, List(results.EventListener(rows.ListChanges)))
 
 	local function look(program, told)
 		--: is(program, Extensible); is(told, results.ResultCallback(results.WithDataLosses(There)))
@@ -113,7 +113,7 @@ return function(tools, programs)
 				continue
 			end
 			running[#running + 1] = look(program, function(listed)
-				if listed.discriminator == "done" then for _, one in ipairs(listed.value.losses) do losses[#losses + 1] = one end
+				if listed.discriminator == "done" then for _, one in ipairs(listed.value.data_losses) do losses[#losses + 1] = one end
 				else
 					states[program.program_id] = nil
 					losses[#losses + 1] = { lost_item_description = "the extensions of " .. program.app_name, reason = results.error_message_from_result(listed) }
@@ -149,7 +149,7 @@ return function(tools, programs)
 		return steps.operation
 	end, follow_changes = function(follower)
 		followers[#followers + 1] = follower
-		tools.schedule(function() follower.started({ can_have_missed_events = false }) end, tools.now_ms())
+		tools.schedule(function() follower.on_started({ can_have_missed_events = false }) end, tools.now_ms())
 		return { cancel = function() for i, one in ipairs(followers) do if one == follower then table.remove(followers, i) break end end end }
 	end } --: is(listing, rows.Listing)
 	local own = { rows_of_all = listing, list_known_rows = function(told) return list(told, false) end, look_at = look, known_in = function(program) return states[program.program_id] end, extension_at = find } --: is(own, ExtensionsOfAll)

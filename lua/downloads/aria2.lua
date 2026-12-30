@@ -142,7 +142,7 @@ return function(options)
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(look(first_id, function(result)
 				if result.discriminator ~= "done" then return told(result) end
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				change(steps, result.value)
 			end))
 			return steps.operation
@@ -229,7 +229,7 @@ return function(options)
 	-- That a file with this name is there already isn't a reason to write into it.
 	local SETTINGS = { discriminator = "object", fields = { dir = options.directory, ["auto-file-renaming"] = "true", ["allow-overwrite"] = "false" } } --: is(SETTINGS, Json)
 	return { start = function(address, told) return add("addUri", { { discriminator = "list", items = { address } }, SETTINGS }, address, nil, told) end,
-		start_torrent = function(content, told) return add("addTorrent", { hash.base64(content), { discriminator = "list", items = {} }, SETTINGS }, nil, hash.hex(hash.sha1(content)) .. ".torrent", told) end,
+		start_torrent = function(content, told) return add("addTorrent", { hash.base64_from_bytes(content), { discriminator = "list", items = {} }, SETTINGS }, nil, hash.hex_from_bytes(hash.sha1(content)) .. ".torrent", told) end,
 		list = function(told)
 			local steps, all, skipped = results.create_operation_sequence(), {}, {}
 			--: is(all, List(downloads.Download)); is(skipped, Set(String))

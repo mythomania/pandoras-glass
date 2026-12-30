@@ -6,7 +6,7 @@
 --     (optional): metadata (11.3.3.2, tEXt), each as "Name\0text", in ASCII
 --     more (optional): chunks: others to write before the pixels, each { kind, data }. is_straight: the image isn't premultiplied, so that its values are written exactly. has_color: these chunks say what the colors mean, so sRGB isn't written
 local bit = require("bit")
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local memories = require("bind.memory")
 local png_chunk = require("draw.png_chunk")
 local raster = require("draw.raster")
@@ -24,7 +24,7 @@ local PART = 16384
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, chunk = deflates(memory).pack, png_chunk(memory)
+	local pack, chunk = create_deflate(memory).pack, png_chunk(memory)
 
 	local function four(value)
 		--: is(value, Number)

@@ -13,120 +13,120 @@ local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
 
 -- By version, of that level: all codewords, those for correction in each block, the blocks, and where the middles of the
 -- small squares are (tables 1, 9 and E.1).
---: Version = { all = Number, check = Number, blocks = Number, middles = List(Number) }
+--: QrVersion = { codeword_count = Number, correction_codeword_count = Number, block_count = Number, alignment_positions = List(Number) }
 local VERSIONS = {
-	{ all = 26, check = 7, blocks = 1, middles = {} }, { all = 44, check = 10, blocks = 1, middles = { 6, 18 } },
-	{ all = 70, check = 15, blocks = 1, middles = { 6, 22 } }, { all = 100, check = 20, blocks = 1, middles = { 6, 26 } },
-	{ all = 134, check = 26, blocks = 1, middles = { 6, 30 } }, { all = 172, check = 18, blocks = 2, middles = { 6, 34 } },
-	{ all = 196, check = 20, blocks = 2, middles = { 6, 22, 38 } }, { all = 242, check = 24, blocks = 2, middles = { 6, 24, 42 } },
-	{ all = 292, check = 30, blocks = 2, middles = { 6, 26, 46 } }, { all = 346, check = 18, blocks = 4, middles = { 6, 28, 50 } },
-	{ all = 404, check = 20, blocks = 4, middles = { 6, 30, 54 } },
+	{ codeword_count = 26, correction_codeword_count = 7, block_count = 1, alignment_positions = {} }, { codeword_count = 44, correction_codeword_count = 10, block_count = 1, alignment_positions = { 6, 18 } },
+	{ codeword_count = 70, correction_codeword_count = 15, block_count = 1, alignment_positions = { 6, 22 } }, { codeword_count = 100, correction_codeword_count = 20, block_count = 1, alignment_positions = { 6, 26 } },
+	{ codeword_count = 134, correction_codeword_count = 26, block_count = 1, alignment_positions = { 6, 30 } }, { codeword_count = 172, correction_codeword_count = 18, block_count = 2, alignment_positions = { 6, 34 } },
+	{ codeword_count = 196, correction_codeword_count = 20, block_count = 2, alignment_positions = { 6, 22, 38 } }, { codeword_count = 242, correction_codeword_count = 24, block_count = 2, alignment_positions = { 6, 24, 42 } },
+	{ codeword_count = 292, correction_codeword_count = 30, block_count = 2, alignment_positions = { 6, 26, 46 } }, { codeword_count = 346, correction_codeword_count = 18, block_count = 4, alignment_positions = { 6, 28, 50 } },
+	{ codeword_count = 404, correction_codeword_count = 20, block_count = 4, alignment_positions = { 6, 30, 54 } },
 }
---: is(VERSIONS, List(Version))
+--: is(VERSIONS, List(QrVersion))
 
 -- Powers of 2 in the field of 256 that x^8 + x^4 + x^3 + x^2 + 1 makes, and which power each is.
-local POWER, LOG = {}, {}
---: is(POWER, Map(Number, Number))
---: is(LOG, Map(Number, Number))
+local POWERS_OF_TWO, LOGARITHMS = {}, {}
+--: is(POWERS_OF_TWO, Map(Number, Number))
+--: is(LOGARITHMS, Map(Number, Number))
 do
-	local x = 1
-	for i = 0, 254 do
-		POWER[i], LOG[x] = x, i
-		x = lshift(x, 1)
-		if x > 255 then x = bxor(x, 0x11d) end
+	local power = 1
+	for exponent = 0, 254 do
+		POWERS_OF_TWO[exponent], LOGARITHMS[power] = power, exponent
+		power = lshift(power, 1)
+		if power > 255 then power = bxor(power, 0x11d) end
 	end
 end
 
-local function times(a, b)
-	--: is(a, Number)
-	--: is(b, Number)
+local function multiply_in_field(factor, other_factor)
+	--: is(factor, Number)
+	--: is(other_factor, Number)
 	--: returns(Number)
-	if a == 0 or b == 0 then return 0 end
-	return POWER[((LOG[a] or 0) + (LOG[b] or 0)) % 255] or 0
+	if factor == 0 or other_factor == 0 then return 0 end
+	return POWERS_OF_TWO[((LOGARITHMS[factor] or 0) + (LOGARITHMS[other_factor] or 0)) % 255] or 0
 end
 
 -- The codewords that correct a block: what is left of it when divided by (x - 1)(x - 2)(x - 4)…
-local function check_of(block, count)
+local function correction_codewords_of_block(block, codeword_count)
 	--: is(block, List(Number))
-	--: is(count, Number)
+	--: is(codeword_count, Number)
 	--: returns(List(Number))
-	local divisor, rest = { 1 }, {}
+	local divisor, remainder = { 1 }, {}
 	--: is(divisor, List(Number))
-	--: is(rest, List(Number))
-	for i = 0, count - 1 do
-		divisor[i + 2] = 0
-		for j = i + 2, 2, -1 do divisor[j] = bxor(divisor[j] or 0, times(divisor[j - 1] or 0, POWER[i] or 0)) end
+	--: is(remainder, List(Number))
+	for exponent = 0, codeword_count - 1 do
+		divisor[exponent + 2] = 0
+		for index = exponent + 2, 2, -1 do divisor[index] = bxor(divisor[index] or 0, multiply_in_field(divisor[index - 1] or 0, POWERS_OF_TWO[exponent] or 0)) end
 	end
-	for i = 1, count do rest[i] = 0 end
+	for index = 1, codeword_count do remainder[index] = 0 end
 	for _, byte in ipairs(block) do
-		local by = bxor(byte, rest[1] or 0)
-		for i = 1, count do rest[i] = bxor(i < count and rest[i + 1] or 0, times(divisor[i + 1] or 0, by)) end
+		local factor = bxor(byte, remainder[1] or 0)
+		for index = 1, codeword_count do remainder[index] = bxor(index < codeword_count and remainder[index + 1] or 0, multiply_in_field(divisor[index + 1] or 0, factor)) end
 	end
-	return rest
+	return remainder
 end
 
 -- The text as codewords, with those that correct it, in the order they are drawn in.
-local function codewords(text, version, room, wide)
+local function create_codewords(text, version, data_codeword_count, has_16_bit_length)
 	--: is(text, String)
-	--: is(version, Version)
-	--: is(room, Number)
-	--: is(wide, Boolean)
+	--: is(version, QrVersion)
+	--: is(data_codeword_count, Number)
+	--: is(has_16_bit_length, Boolean)
 	--: returns(List(Number))
-	local data, left, bits = {}, 0, 0
-	--: is(data, List(Number))
-	local function put(value, count)
+	local data_codewords, partial_codeword, bit_count = {}, 0, 0
+	--: is(data_codewords, List(Number))
+	local function append_bits(value, value_bit_count)
 		--: is(value, Number)
-		--: is(count, Number)
+		--: is(value_bit_count, Number)
 		--: returns()
-		for i = count - 1, 0, -1 do
-			left, bits = left * 2 + band(rshift(value, i), 1), bits + 1
-			if bits == 8 then
-				data[#data + 1] = left
-				left, bits = 0, 0
+		for bit_index = value_bit_count - 1, 0, -1 do
+			partial_codeword, bit_count = partial_codeword * 2 + band(rshift(value, bit_index), 1), bit_count + 1
+			if bit_count == 8 then
+				data_codewords[#data_codewords + 1] = partial_codeword
+				partial_codeword, bit_count = 0, 0
 			end
 		end
 	end
-	put(4, 4)
-	put(#text, wide and 16 or 8)
-	for i = 1, #text do put(text:byte(i) or 0, 8) end
-	put(0, 4)
-	local is_first = true
-	while #data < room do
-		data[#data + 1] = is_first and 0xec or 0x11
-		is_first = not is_first
+	append_bits(4, 4)
+	append_bits(#text, has_16_bit_length and 16 or 8)
+	for position = 1, #text do append_bits(text:byte(position) or 0, 8) end
+	append_bits(0, 4)
+	local is_first_padding_codeword = true
+	while #data_codewords < data_codeword_count do
+		data_codewords[#data_codewords + 1] = is_first_padding_codeword and 0xec or 0x11
+		is_first_padding_codeword = not is_first_padding_codeword
 	end
 	-- The last blocks are one longer if it doesn't come out even.
-	local blocks, checks, at = {}, {}, 0
+	local blocks, correction_blocks, index = {}, {}, 0
 	--: is(blocks, List(List(Number)))
-	--: is(checks, List(List(Number)))
-	local least = math.floor(room / version.blocks)
-	local short = version.blocks - room % version.blocks
-	for i = 1, version.blocks do
+	--: is(correction_blocks, List(List(Number)))
+	local min_block_length = math.floor(data_codeword_count / version.block_count)
+	local short_block_count = version.block_count - data_codeword_count % version.block_count
+	for block_index = 1, version.block_count do
 		local block = {}
 		--: is(block, List(Number))
-		for j = 1, least + (i > short and 1 or 0) do block[j] = data[at + j] or 0 end
-		at = at + #block
-		blocks[i], checks[i] = block, check_of(block, version.check)
+		for codeword_index = 1, min_block_length + (block_index > short_block_count and 1 or 0) do block[codeword_index] = data_codewords[index + codeword_index] or 0 end
+		index = index + #block
+		blocks[block_index], correction_blocks[block_index] = block, correction_codewords_of_block(block, version.correction_codeword_count)
 	end
-	local out = {}
-	--: is(out, List(Number))
-	for _, all in ipairs({ blocks, checks }) do
-		for j = 1, least + version.check do
-			for _, block in ipairs(all) do out[#out + 1] = block[j] end
+	local interleaved_codewords = {}
+	--: is(interleaved_codewords, List(Number))
+	for _, block_group in ipairs({ blocks, correction_blocks }) do
+		for codeword_index = 1, min_block_length + version.correction_codeword_count do
+			for _, block in ipairs(block_group) do interleaved_codewords[#interleaved_codewords + 1] = block[codeword_index] end
 		end
 	end
-	return out
+	return interleaved_codewords
 end
 
 -- value, and behind it what is left when it's divided.
-local function with_rest(value, divisor, count)
+local function append_bch_remainder(value, divisor, remainder_bit_count)
 	--: is(value, Number)
 	--: is(divisor, Number)
-	--: is(count, Number)
+	--: is(remainder_bit_count, Number)
 	--: returns(Number)
-	local rest = value
-	for _ = 1, count do rest = bxor(lshift(rest, 1), rshift(rest, count - 1) * divisor) end
-	return lshift(value, count) + rest
+	local remainder = value
+	for _ = 1, remainder_bit_count do remainder = bxor(lshift(remainder, 1), rshift(remainder, remainder_bit_count - 1) * divisor) end
+	return lshift(value, remainder_bit_count) + remainder
 end
 
 -- Which cells change sides (section 7.8.2), so that no large area is of one color.
@@ -139,152 +139,152 @@ local MASKS = {
 --: is(MASKS, List(Function({ Number, Number }, { Number })))
 
 -- How hard it is to read (section 7.8.3); the least is taken.
-local function penalty(cells, size)
-	--: is(cells, List(Number))
+local function calculate_penalty(modules, size)
+	--: is(modules, List(Number))
 	--: is(size, Number)
 	--: returns(Number)
 	local points, dark = 0, 0
-	for turned = 0, 1 do
-		local along, across = turned == 0 and 1 or size, turned == 0 and size or 1
+	for direction = 0, 1 do
+		local step, line_step = direction == 0 and 1 or size, direction == 0 and size or 1
 		for line = 0, size - 1 do
-			local run, before, last = 0, -1, 0
+			local run_length, previous_module, recent_modules = 0, -1, 0
 			-- last: the 11 cells before, as bits
-			for i = 0, size - 1 do
-				local cell = cells[line * across + i * along + 1] or 0
-				if cell == before then
-					run = run + 1
-					points = points + (run == 5 and 3 or run > 5 and 1 or 0)
+			for module_index = 0, size - 1 do
+				local module_value = modules[line * line_step + module_index * step + 1] or 0
+				if module_value == previous_module then
+					run_length = run_length + 1
+					points = points + (run_length == 5 and 3 or run_length > 5 and 1 or 0)
 				else
-					run, before = 1, cell
+					run_length, previous_module = 1, module_value
 				end
-				last = band(last * 2 + cell, 0x7ff)
-				if i >= 10 and (last == 0x5d or last == 0x5d0) then points = points + 40 end
+				recent_modules = band(recent_modules * 2 + module_value, 0x7ff)
+				if module_index >= 10 and (recent_modules == 0x5d or recent_modules == 0x5d0) then points = points + 40 end
 			end
 		end
 	end
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
-			local at = y * size + x + 1
-			local cell = cells[at] or 0
-			dark = dark + cell
-			if x > 0 and y > 0 and cell == cells[at - 1] and cell == cells[at - size] and cell == cells[at - size - 1] then points = points + 3 end
+			local index = y * size + x + 1
+			local module_value = modules[index] or 0
+			dark = dark + module_value
+			if x > 0 and y > 0 and module_value == modules[index - 1] and module_value == modules[index - size] and module_value == modules[index - size - 1] then points = points + 3 end
 		end
 	end
 	return points + 10 * math.floor(math.abs(dark * 20 - size * size * 10) / (size * size))
 end
 
---: Code = { size = Number, cells = List(Number) }
+--: QrCode = { size = Number, modules = List(Number) }
 
-local function drawn(words, version, number)
-	--: is(words, List(Number))
-	--: is(version, Version)
-	--: is(number, Number)
-	--: returns(Code)
-	local size = 17 + 4 * number
-	local cells, fixed = {}, {}
-	--: is(cells, List(Number))
-	--: is(fixed, List(Boolean))
-	for i = 1, size * size do cells[i], fixed[i] = 0, false end
-	local function set(x, y, is_dark)
+local function create_symbol(symbol_codewords, version, version_number)
+	--: is(symbol_codewords, List(Number))
+	--: is(version, QrVersion)
+	--: is(version_number, Number)
+	--: returns(QrCode)
+	local size = 17 + 4 * version_number
+	local modules, is_function_module = {}, {}
+	--: is(modules, List(Number))
+	--: is(is_function_module, List(Boolean))
+	for index = 1, size * size do modules[index], is_function_module[index] = 0, false end
+	local function set_function_module(x, y, is_dark)
 		--: is(x, Number)
 		--: is(y, Number)
 		--: is(is_dark, Boolean)
 		--: returns()
 		if x < 0 or y < 0 or x >= size or y >= size then return end
-		cells[y * size + x + 1], fixed[y * size + x + 1] = is_dark and 1 or 0, true
+		modules[y * size + x + 1], is_function_module[y * size + x + 1] = is_dark and 1 or 0, true
 	end
-	for i = 0, size - 1 do
-		set(i, 6, i % 2 == 0)
-		set(6, i, i % 2 == 0)
+	for position = 0, size - 1 do
+		set_function_module(position, 6, position % 2 == 0)
+		set_function_module(6, position, position % 2 == 0)
 	end
 	-- The squares in three corners, and the small ones. far: how far from the middle
-	local function square(mx, my, far)
-		--: is(mx, Number)
-		--: is(my, Number)
-		--: is(far, Number)
+	local function draw_square_pattern(center_x, center_y, radius)
+		--: is(center_x, Number)
+		--: is(center_y, Number)
+		--: is(radius, Number)
 		--: returns()
-		for y = -far, far do
-			for x = -far, far do
-				local ring = math.max(math.abs(x), math.abs(y))
-				set(mx + x, my + y, ring ~= far - 2 + (far == 2 and 1 or 0) and ring ~= 4)
+		for y = -radius, radius do
+			for x = -radius, radius do
+				local distance = math.max(math.abs(x), math.abs(y))
+				set_function_module(center_x + x, center_y + y, distance ~= radius - 2 + (radius == 2 and 1 or 0) and distance ~= 4)
 			end
 		end
 	end
-	square(3, 3, 4) square(size - 4, 3, 4) square(3, size - 4, 4)
-	local middles = version.middles
-	for i, x in ipairs(middles) do
-		for j, y in ipairs(middles) do
-			if not (i == 1 and j == 1 or i == 1 and j == #middles or i == #middles and j == 1) then square(x, y, 2) end
+	draw_square_pattern(3, 3, 4) draw_square_pattern(size - 4, 3, 4) draw_square_pattern(3, size - 4, 4)
+	local alignment_positions = version.alignment_positions
+	for i, x in ipairs(alignment_positions) do
+		for j, y in ipairs(alignment_positions) do
+			if not (i == 1 and j == 1 or i == 1 and j == #alignment_positions or i == #alignment_positions and j == 1) then draw_square_pattern(x, y, 2) end
 		end
 	end
-	if number >= 7 then
-		local info = with_rest(number, 0x1f25, 12)
-		for i = 0, 17 do
-			local a, b, is_dark = size - 11 + i % 3, math.floor(i / 3), band(rshift(info, i), 1) == 1
-			set(a, b, is_dark)
-			set(b, a, is_dark)
+	if version_number >= 7 then
+		local version_information = append_bch_remainder(version_number, 0x1f25, 12)
+		for bit_index = 0, 17 do
+			local long_position, short_position, is_dark = size - 11 + bit_index % 3, math.floor(bit_index / 3), band(rshift(version_information, bit_index), 1) == 1
+			set_function_module(long_position, short_position, is_dark)
+			set_function_module(short_position, long_position, is_dark)
 		end
 	end
 	-- Twice which mask it is, and the level.
-	local function set_format(mask)
-		--: is(mask, Number)
+	local function draw_format_information(mask_index)
+		--: is(mask_index, Number)
 		--: returns()
-		local info = bxor(with_rest(8 + mask, 0x537, 10), 0x5412)
-		for i = 0, 14 do
-			local is_dark = band(rshift(info, i), 1) == 1
-			set(8, i < 6 and i or i < 8 and i + 1 or size - 15 + i, is_dark)
-			set(i < 8 and size - 1 - i or i < 9 and 7 or 14 - i, 8, is_dark)
+		local format_information = bxor(append_bch_remainder(8 + mask_index, 0x537, 10), 0x5412)
+		for bit_index = 0, 14 do
+			local is_dark = band(rshift(format_information, bit_index), 1) == 1
+			set_function_module(8, bit_index < 6 and bit_index or bit_index < 8 and bit_index + 1 or size - 15 + bit_index, is_dark)
+			set_function_module(bit_index < 8 and size - 1 - bit_index or bit_index < 9 and 7 or 14 - bit_index, 8, is_dark)
 		end
-		set(8, size - 8, true)
+		set_function_module(8, size - 8, true)
 	end
-	set_format(0)
+	draw_format_information(0)
 	-- In pairs of columns from the right, up and down by turns. What is left over stays light.
-	local at, is_up = 0, true
-	local right = size - 1
-	while right > 0 do
-		if right == 6 then right = 5 end
-		for i = 0, size - 1 do
-			local y = is_up and size - 1 - i or i
-			for x = right, right - 1, -1 do
-				if not fixed[y * size + x + 1] then
-					cells[y * size + x + 1] = band(rshift(words[rshift(at, 3) + 1] or 0, 7 - at % 8), 1)
-					at = at + 1
+	local bit_index, is_up = 0, true
+	local right_column = size - 1
+	while right_column > 0 do
+		if right_column == 6 then right_column = 5 end
+		for row_index = 0, size - 1 do
+			local y = is_up and size - 1 - row_index or row_index
+			for x = right_column, right_column - 1, -1 do
+				if not is_function_module[y * size + x + 1] then
+					modules[y * size + x + 1] = band(rshift(symbol_codewords[rshift(bit_index, 3) + 1] or 0, 7 - bit_index % 8), 1)
+					bit_index = bit_index + 1
 				end
 			end
 		end
-		right, is_up = right - 2, not is_up
+		right_column, is_up = right_column - 2, not is_up
 	end
-	local function flip(mask)
+	local function apply_mask(mask)
 		--: is(mask, Function({ Number, Number }, { Number }))
 		--: returns()
 		for y = 0, size - 1 do
 			for x = 0, size - 1 do
-				local i = y * size + x + 1
-				if not fixed[i] and mask(x, y) == 0 then cells[i] = 1 - (cells[i] or 0) end
+				local index = y * size + x + 1
+				if not is_function_module[index] and mask(x, y) == 0 then modules[index] = 1 - (modules[index] or 0) end
 			end
 		end
 	end
-	local best, least = 1, math.huge
-	for i, mask in ipairs(MASKS) do
-		flip(mask)
-		set_format(i - 1)
-		local points = penalty(cells, size)
-		if points < least then best, least = i, points end
-		flip(mask)
+	local best_mask_index, min_penalty = 1, math.huge
+	for mask_index, mask in ipairs(MASKS) do
+		apply_mask(mask)
+		draw_format_information(mask_index - 1)
+		local mask_penalty = calculate_penalty(modules, size)
+		if mask_penalty < min_penalty then best_mask_index, min_penalty = mask_index, mask_penalty end
+		apply_mask(mask)
 	end
-	for i, mask in ipairs(MASKS) do
-		if i == best then flip(mask) end
+	for mask_index, mask in ipairs(MASKS) do
+		if mask_index == best_mask_index then apply_mask(mask) end
 	end
-	set_format(best - 1)
-	return { size = size, cells = cells }
+	draw_format_information(best_mask_index - 1)
+	return { size = size, modules = modules }
 end
 
 function M.encode(text)
 	--: is(text, String)
-	--: returns(Code)
-	for number, version in ipairs(VERSIONS) do
-		local room, wide = version.all - version.check * version.blocks, number >= 10
-		if #text + (wide and 3 or 2) <= room then return drawn(codewords(text, version, room, wide), version, number) end
+	--: returns(QrCode)
+	for version_number, version in ipairs(VERSIONS) do
+		local data_codeword_count, has_16_bit_length = version.codeword_count - version.correction_codeword_count * version.block_count, version_number >= 10
+		if #text + (has_16_bit_length and 3 or 2) <= data_codeword_count then return create_symbol(create_codewords(text, version, data_codeword_count, has_16_bit_length), version, version_number) end
 	end
 	error("too long for a QR code: " .. #text .. " bytes", 0)
 end

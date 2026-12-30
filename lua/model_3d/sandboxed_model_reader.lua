@@ -14,7 +14,7 @@ local flat = require("model_3d.scene_serialization")
 local gltf = require("model_3d.gltf")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20
@@ -64,7 +64,7 @@ return function(sys)
 		--: is(most_made, Number)
 		--: is(most_described, Number)
 		--: returns(List(Number), String)
-		local film = sys.film
+		local film = sys.input_file
 		if not film then error("there is no file", 0) end
 		local source = { size = size, read = function(at, count)
 			--: is(at, Number)

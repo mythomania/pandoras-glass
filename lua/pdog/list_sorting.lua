@@ -394,7 +394,7 @@ function M.supply(all, read)
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.file_extension_from_name(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 		local i = all.index[key] or 0
-		local out, size, changed = { property.title(key), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i)
+		local out, size, changed = { property.create_title_property(key), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i)
 		--: is(out, List(property.Property))
 		if size then out[#out + 1] = { discriminator = "number", name = "size_bytes", number = size } end
 		if changed then out[#out + 1] = { discriminator = "time", name = "changed_at", unix_seconds = changed } end
@@ -408,7 +408,7 @@ function M.supply(all, read)
 			return a and b and tostring(a) .. " × " .. tostring(b) or ""
 		end
 		if part ~= "size" or not all.is_folder(all.index[key] or 0) then return nil end
-		return count and (count == 1 and "1 item" or json.number(count) .. " items") or ""
+		return count and (count == 1 and "1 item" or json.serialize_number(count) .. " items") or ""
 	end, want = read and function(key, part)
 		local one = read_parts[part]
 		if one and read and has(key, one) then read.want(key, true) end
@@ -519,7 +519,7 @@ local function said(part, value, written)
 	if part.is_count and type(value) == "number" then
 		for _, one in ipairs(SHORT) do
 			local n = value / one.from
-			if n >= 1 then return json.number(n < 100 and math.floor(n * 100 + 0.5) / 100 or math.floor(n + 0.5)) .. " " .. one.letter end
+			if n >= 1 then return json.serialize_number(n < 100 and math.floor(n * 100 + 0.5) / 100 or math.floor(n + 0.5)) .. " " .. one.letter end
 		end
 	end
 	return written and written(part.name, value) or tostring(value)
@@ -547,7 +547,7 @@ function M.summed(kind, supply, keys, written)
 		end
 		for _, one in ipairs(group.choices) do
 			local count, single, several = counts[one.id] or 0, one.one, one.many
-			if count > 0 and single and several then counted[#counted + 1] = json.number(count) .. " " .. (count == 1 and single or several) end
+			if count > 0 and single and several then counted[#counted + 1] = json.serialize_number(count) .. " " .. (count == 1 and single or several) end
 		end
 	end
 	local wholes = {} --: is(wholes, Set(String))
@@ -626,7 +626,7 @@ function M.conditions(kind, filter, clock, pieces)
 			else out[#out + 1] = { discriminator = "number from to", name = group.name, min_number = one.from, max_number = one.to } end
 		end
 	end
-	return property.folded_conditions(out)
+	return property.case_fold_conditions(out)
 end
 
 -- Whether a condition compares the property of this name.
@@ -690,7 +690,7 @@ function M.filing(kind, supply, sort, filter, clock)
 		local now = supply()
 		local all, want = conditions_of(now), now.want
 		if want then for _, id in ipairs(set_in) do want(key, id) end end
-		return #all == 0 or is_known(now, key) and property.fits_folded(property.folded(now.properties(key)), all) == true
+		return #all == 0 or is_known(now, key) and property.matches_case_folded_conditions(property.case_fold_properties(now.properties(key)), all) == true
 	end } --: is(own, arranged.Filing)
 	return own
 end

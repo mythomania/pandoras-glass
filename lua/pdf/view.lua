@@ -441,9 +441,9 @@ function View:offered()
 	local from, to = selection(self)
 	if not from or not to then return nil end
 	local ready = selected(self)
-	if ready then return selections.text(ready) end
+	if ready then return selections.create_text_source(ready) end
 	local first, last = from, to
-	return { types = selections.text("").types, types_to_store = nil, on_offer_ended = nil, write = function(_, give)
+	return { types = selections.create_text_source("").types, types_to_store = nil, on_offer_ended = nil, write = function(_, give)
 		local out = {} --: is(out, List(String))
 		local function next_page(page)
 			--: is(page, Number)

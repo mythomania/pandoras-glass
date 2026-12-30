@@ -8,71 +8,71 @@
 --   due(now) -> those whose time is now or earlier, in no order. They keep their times
 return function()
 	-- A binary heap: neither `2 * at` nor `2 * at + 1` has an earlier time than `at`.
-	local handlers, times, places = {}, {}, {}
-	--: is(handlers, List(Function({}, {}))); is(times, List(Number)); is(places, Map(Function({}, {}), Number))
+	local handlers, times, indices_by_handler = {}, {}, {}
+	--: is(handlers, List(Function({}, {}))); is(times, List(Number)); is(indices_by_handler, Map(Function({}, {}), Number))
 
-	local function put(at, handler, time)
-		--: is(at, Number); is(handler, Function({}, {})); is(time, Number)
+	local function set_heap_entry(index, handler, time)
+		--: is(index, Number); is(handler, Function({}, {})); is(time, Number)
 		--: returns()
-		handlers[at], times[at], places[handler] = handler, time, at
+		handlers[index], times[index], indices_by_handler[handler] = handler, time, index
 	end
 
 	-- at: a free place, from which others move until it's where it belongs.
-	local function settle(at, handler, time)
-		--: is(at, Number); is(handler, Function({}, {})); is(time, Number)
+	local function insert_from_index(index, handler, time)
+		--: is(index, Number); is(handler, Function({}, {})); is(time, Number)
 		--: returns()
-		while at > 1 do
-			local above = math.floor(at / 2)
-			local other, its_time = handlers[above], times[above]
-			if not other or not its_time or its_time <= time then break end
-			put(at, other, its_time)
-			at = above
+		while index > 1 do
+			local parent_index = math.floor(index / 2)
+			local parent_handler, parent_time = handlers[parent_index], times[parent_index]
+			if not parent_handler or not parent_time or parent_time <= time then break end
+			set_heap_entry(index, parent_handler, parent_time)
+			index = parent_index
 		end
 		while true do
-			local below = 2 * at
-			local its_time, second = times[below], times[below + 1]
-			if its_time and second and second < its_time then below, its_time = below + 1, second end
-			local other = handlers[below]
-			if not other or not its_time or its_time >= time then break end
-			put(at, other, its_time)
-			at = below
+			local child_index = 2 * index
+			local child_time, second_child_time = times[child_index], times[child_index + 1]
+			if child_time and second_child_time and second_child_time < child_time then child_index, child_time = child_index + 1, second_child_time end
+			local child_handler = handlers[child_index]
+			if not child_handler or not child_time or child_time >= time then break end
+			set_heap_entry(index, child_handler, child_time)
+			index = child_index
 		end
-		put(at, handler, time)
+		set_heap_entry(index, handler, time)
 	end
 
-	local function set(handler, time)
+	local function set_time(handler, time)
 		--: is(handler, Function({}, {})); is(time, Optional(Number))
 		--: returns()
-		local at = places[handler]
-		if time then return settle(at or #handlers + 1, handler, time) end
-		if not at then return end
-		places[handler] = nil
-		local last, its_time = table.remove(handlers), table.remove(times)
-		if last and its_time and last ~= handler then settle(at, last, its_time) end
+		local index = indices_by_handler[handler]
+		if time then return insert_from_index(index or #handlers + 1, handler, time) end
+		if not index then return end
+		indices_by_handler[handler] = nil
+		local last_handler, last_time = table.remove(handlers), table.remove(times)
+		if last_handler and last_time and last_handler ~= handler then insert_from_index(index, last_handler, last_time) end
 	end
 
-	local function time_of(handler)
+	local function find_time(handler)
 		--: is(handler, Function({}, {}))
-		return times[places[handler] or 0]
+		return times[indices_by_handler[handler] or 0]
 	end
 
-	local function first() return times[1] end
+	local function get_earliest_time() return times[1] end
 
-	local function due(now)
-		--: is(now, Number)
+	local function list_due_handlers(now_ms)
+		--: is(now_ms, Number)
 		--: returns(List(Function({}, {})))
-		local list, looked_at = {}, { 1 }
-		--: is(list, List(Function({}, {})))
-		for _, at in ipairs(looked_at) do
-			local handler, time = handlers[at], times[at]
-			if handler and time and time <= now then
-				list[#list + 1] = handler
-				looked_at[#looked_at + 1] = 2 * at
-				looked_at[#looked_at + 1] = 2 * at + 1
+		local due_handlers, indices_to_check = {}, { 1 }
+		--: is(due_handlers, List(Function({}, {})))
+		for _, index in ipairs(indices_to_check) do
+			local handler, time = handlers[index], times[index]
+			if handler and time and time <= now_ms then
+				due_handlers[#due_handlers + 1] = handler
+				indices_to_check[#indices_to_check + 1] = 2 * index
+				indices_to_check[#indices_to_check + 1] = 2 * index + 1
 			end
 		end
-		return list
+		return due_handlers
 	end
 
-	return { set = set, time_of = time_of, first = first, due = due }
+	return { set_time = set_time, find_time = find_time, get_earliest_time = get_earliest_time, list_due_handlers = list_due_handlers }
 end

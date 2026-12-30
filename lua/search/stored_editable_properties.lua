@@ -13,170 +13,170 @@
 --     put_all(all, says, with, told): one change, after which each of these things has exactly these properties. says: what the change is called.
 --       with(): run inside it, for what else belongs to the same change; nil for nothing
 --     note_used(property): it was set just now, here or elsewhere. recent() -> the last MOST_RECENT that were, the newest first, each once
-local lines = require("resource_annotations.json_lines")
+local json_lines = require("resource_annotations.json_lines")
 local property = require("search.property")
 local results = require("results")
-local settable = require("search.editable_properties")
-local stores = require("object_store.store")
+local editable_properties = require("search.editable_properties")
+local object_store = require("object_store.store")
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: Options = {
---:   store = stores.Store,
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
+--: EditablePropertyStoreOptions = {
+--:   store = object_store.Store,
 --:   event_loop = results.EventLoop,
 --: }
 --: ItemProperties = {
 --:   key = String,
 --:   properties = List(property.Property),
 --: }
---: Move = {
+--: PropertyMove = {
 --:   source_key = String,
 --:   destination_key = String,
 --: }
 --: EditablePropertyStore = {
---:   get_editable_properties = Function({ String }, { settable.EditableProperties }),
+--:   get_editable_properties = Function({ String }, { editable_properties.EditableProperties }),
 --:   list_all = Function({ Function({ List(ItemProperties) }, {}) }, {}),
 --:   get_properties = Function({ String }, { List(property.Property) }),
---:   put_all = Function({ List(ItemProperties), String, Optional(Function({}, {})), results.ResultCallback(Nothing) }, { Running }),
---:   move_properties = Function({ List(Move), String, results.ResultCallback(Nothing) }, { Running }),
---:   follow = Function({ Function({ List(String) }, {}) }, { Function({}, {}) }),
---:   note_used = Function({ property.Property }, {}),
+--:   replace_all_properties = Function({ List(ItemProperties), String, Optional(Function({}, {})), results.ResultCallback(NoValue) }, { Operation }),
+--:   move_properties = Function({ List(PropertyMove), String, results.ResultCallback(NoValue) }, { Operation }),
+--:   subscribe = Function({ Function({ List(String) }, {}) }, { Function({}, {}) }),
+--:   record_recent_property = Function({ property.Property }, {}),
 --:   list_recent_properties = Function({}, { List(property.Property) }),
 --: }
 
-local KIND, RECENT = "settable properties", "recently set properties"
-local MOST_RECENT = 40
+local OBJECT_TYPE, RECENT_OBJECT_NAME = "settable properties", "recently set properties"
+local MAX_RECENT_PROPERTIES = 40
 -- How often a result is looked at until it's complete (ms).
-local AGAIN_MS = 8
+local RETRY_MS = 8
 
-local function read(text)
+local function parse_properties(text)
 	--: is(text, Optional(String))
 	--: returns(List(property.Property))
-	local entries = lines.read(text or "")
+	local entries = json_lines.read(text or "")
 	local first = entries[1]
 	return first and first.properties or {}
 end
 
-return function(o)
-	--: is(o, Options)
-	local store, tools = o.store, o.event_loop
+return function(options)
+	--: is(options, EditablePropertyStoreOptions)
+	local store, event_loop = options.store, options.event_loop
 
-	local hearers = {} --: is(hearers, Map(Function({ List(String) }, {}), Boolean))
+	local listeners = {} --: is(listeners, Map(Function({ List(String) }, {}), Boolean))
 	-- The one way in which what things have here changes. run(): sets it, inside the change. keys: of the things that it's about
-	local function change(keys, says, run, told)
-		--: is(keys, List(String)); is(says, String); is(run, Function({}, {})); is(told, results.ResultCallback(Nothing))
-		--: returns(Running)
-		local function tell()
+	local function change_objects(keys, change_label, apply_change, callback)
+		--: is(keys, List(String)); is(change_label, String); is(apply_change, Function({}, {})); is(callback, results.ResultCallback(NoValue))
+		--: returns(Operation)
+		local function notify_listeners()
 			--: returns()
-			local all = {} --: is(all, List(Function({ List(String) }, {})))
-			for hear in pairs(hearers) do all[#all + 1] = hear end
-			for _, hear in ipairs(all) do hear(keys) end
+			local current_listeners = {} --: is(current_listeners, List(Function({ List(String) }, {})))
+			for listener in pairs(listeners) do current_listeners[#current_listeners + 1] = listener end
+			for _, listener in ipairs(current_listeners) do listener(keys) end
 		end
-		local function ended(why)
-			--: is(why, Optional(String))
-			if not why then tell() end
-			told(why and results.failed(why) or results.success_without_value)
+		local function handle_completion(error_message)
+			--: is(error_message, Optional(String))
+			if not error_message then notify_listeners() end
+			callback(error_message and results.failed(error_message) or results.success_without_value)
 		end
-		--: is(ended, stores.CompletionCallback)
-		if store.change({ says }, run, ended) then
-			tell()
-			return results.deliver_later(tools, told, results.success_without_value)
+		--: is(handle_completion, object_store.CompletionCallback)
+		if store.change({ change_label }, apply_change, handle_completion) then
+			notify_listeners()
+			return results.deliver_later(event_loop, callback, results.success_without_value)
 		end
 		return { cancel = function() end }
 	end
-	local function set(key, all)
-		--: is(key, String); is(all, List(property.Property))
+	local function store_properties(key, properties)
+		--: is(key, String); is(properties, List(property.Property))
 		--: returns()
-		local thing = store.named("properties\0" .. key)
-		thing.set("kind", KIND)
-		thing.set("about", key)
-		thing.set("properties", #all > 0 and lines.write(key, all) or nil)
+		local stored_object = store.named("properties\0" .. key)
+		stored_object.set("kind", OBJECT_TYPE)
+		stored_object.set("about", key)
+		stored_object.set("properties", #properties > 0 and json_lines.write(key, properties) or nil)
 	end
-	local function held(key)
+	local function get_properties(key)
 		--: is(key, String)
 		--: returns(List(property.Property))
-		return read(store.named("properties\0" .. key).text("properties"))
+		return parse_properties(store.named("properties\0" .. key).text("properties"))
 	end
-	local function write(key, all, says, told)
-		--: is(key, String); is(all, List(property.Property)); is(says, String); is(told, results.ResultCallback(Nothing))
-		--: returns(Running)
-		return change({ key }, says, function() set(key, all) end, told)
+	local function save_properties(key, properties, change_label, callback)
+		--: is(key, String); is(properties, List(property.Property)); is(change_label, String); is(callback, results.ResultCallback(NoValue))
+		--: returns(Operation)
+		return change_objects({ key }, change_label, function() store_properties(key, properties) end, callback)
 	end
 
-	local function of(key)
+	local function get_editable_properties(key)
 		--: is(key, String)
-		--: returns(settable.EditableProperties)
-		local function now()
+		--: returns(editable_properties.EditableProperties)
+		local function list_current_properties()
 			--: returns(List(property.Property))
-			return held(key)
+			return get_properties(key)
 		end
-		local own = { list = function(told) return results.deliver_later(tools, told, results.success(now())) end, set = function(this_property, told)
-			local all = {} --: is(all, List(property.Property))
-			for _, one in ipairs(now()) do if one.name ~= this_property.name then all[#all + 1] = one end end
-			all[#all + 1] = this_property
-			return write(key, all, "Set a property", told)
-		end, add_another = function(this_property, told)
-			local all = now()
-			for _, one in ipairs(all) do if settable.is_same(one, this_property) then return results.deliver_later(tools, told, results.success_without_value) end end
-			all[#all + 1] = this_property
-			return write(key, all, "Set a property", told)
-		end, remove = function(this_property, told)
-			local all, has = {}, false --: is(all, List(property.Property))
-			for _, one in ipairs(now()) do if settable.is_same(one, this_property) then has = true else all[#all + 1] = one end end
-			if not has then return results.deliver_later(tools, told, results.success_without_value) end
-			return write(key, all, "Remove a property", told)
-		end } --: is(own, settable.EditableProperties)
-		return own
+		local editable = { list = function(callback) return results.deliver_later(event_loop, callback, results.success(list_current_properties())) end, set = function(this_property, callback)
+			local properties = {} --: is(properties, List(property.Property))
+			for _, current_property in ipairs(list_current_properties()) do if current_property.name ~= this_property.name then properties[#properties + 1] = current_property end end
+			properties[#properties + 1] = this_property
+			return save_properties(key, properties, "Set a property", callback)
+		end, add_another = function(this_property, callback)
+			local properties = list_current_properties()
+			for _, current_property in ipairs(properties) do if editable_properties.is_same(current_property, this_property) then return results.deliver_later(event_loop, callback, results.success_without_value) end end
+			properties[#properties + 1] = this_property
+			return save_properties(key, properties, "Set a property", callback)
+		end, remove = function(this_property, callback)
+			local properties, is_present = {}, false --: is(properties, List(property.Property))
+			for _, current_property in ipairs(list_current_properties()) do if editable_properties.is_same(current_property, this_property) then is_present = true else properties[#properties + 1] = current_property end end
+			if not is_present then return results.deliver_later(event_loop, callback, results.success_without_value) end
+			return save_properties(key, properties, "Remove a property", callback)
+		end } --: is(editable, editable_properties.EditableProperties)
+		return editable
 	end
 
-	local used = store.named(RECENT)
-	local function recent()
+	local recent_object = store.named(RECENT_OBJECT_NAME)
+	local function list_recent_properties()
 		--: returns(List(property.Property))
-		return read(used.text("properties"))
+		return parse_properties(recent_object.text("properties"))
 	end
 
-	local own = { get_editable_properties = of, list_all = function(told)
-		local result = store.find_objects({ object_type = KIND })
-		local function look()
-			if not result.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end
-			local out = {} --: is(out, List(ItemProperties))
+	local property_store = { get_editable_properties = get_editable_properties, list_all = function(callback)
+		local result = store.find_objects({ object_type = OBJECT_TYPE })
+		local function collect_items()
+			if not result.is_complete() then return event_loop.schedule(collect_items, event_loop.now_ms() + RETRY_MS) end
+			local items = {} --: is(items, List(ItemProperties))
 			for _, id in ipairs(result.ids()) do
-				local thing = store.find_object(id)
-				local key, all = thing and thing.text("about"), thing and read(thing.text("properties")) or {}
-				if key and #all > 0 then out[#out + 1] = { key = key, properties = all } end
+				local stored_object = store.find_object(id)
+				local key, properties = stored_object and stored_object.text("about"), stored_object and parse_properties(stored_object.text("properties")) or {}
+				if key and #properties > 0 then items[#items + 1] = { key = key, properties = properties } end
 			end
-			told(out)
+			callback(items)
 		end
-		look()
-	end, get_properties = held, put_all = function(all, says, with, told)
+		collect_items()
+	end, get_properties = get_properties, replace_all_properties = function(items, change_label, apply_related_change, callback)
 		local keys = {} --: is(keys, List(String))
-		for i, one in ipairs(all) do keys[i] = one.key end
-		return change(keys, says, function()
-			for _, one in ipairs(all) do set(one.key, one.properties) end
-			if with then with() end
-		end, told)
-	end, move_properties = function(moves, says, told)
+		for i, item in ipairs(items) do keys[i] = item.key end
+		return change_objects(keys, change_label, function()
+			for _, item in ipairs(items) do store_properties(item.key, item.properties) end
+			if apply_related_change then apply_related_change() end
+		end, callback)
+	end, move_properties = function(moves, change_label, callback)
 		local keys = {} --: is(keys, List(String))
-		for _, one in ipairs(moves) do keys[#keys + 1], keys[#keys + 2] = one.source_key, one.destination_key end
-		return change(keys, says, function()
-			for _, one in ipairs(moves) do
-				local all = held(one.destination_key)
-				for _, each in ipairs(held(one.source_key)) do
-					local is_there = false
-					for _, other in ipairs(all) do is_there = is_there or settable.is_same(each, other) end
-					if not is_there then all[#all + 1] = each end
+		for _, move in ipairs(moves) do keys[#keys + 1], keys[#keys + 2] = move.source_key, move.destination_key end
+		return change_objects(keys, change_label, function()
+			for _, move in ipairs(moves) do
+				local properties = get_properties(move.destination_key)
+				for _, moved_property in ipairs(get_properties(move.source_key)) do
+					local is_present = false
+					for _, present_property in ipairs(properties) do is_present = is_present or editable_properties.is_same(moved_property, present_property) end
+					if not is_present then properties[#properties + 1] = moved_property end
 				end
-				set(one.destination_key, all)
-				set(one.source_key, {})
+				store_properties(move.destination_key, properties)
+				store_properties(move.source_key, {})
 			end
-		end, told)
-	end, follow = function(hear)
-		hearers[hear] = true
-		return function() hearers[hear] = nil end
-	end, note_used = function(this_property)
-		local all = { this_property } --: is(all, List(property.Property))
-		for _, one in ipairs(recent()) do if #all < MOST_RECENT and not settable.is_same(one, this_property) then all[#all + 1] = one end end
-		store.change({ "Note a property that was set" }, function() used.set("properties", lines.write(RECENT, all)) end, nil)
-	end, list_recent_properties = recent } --: is(own, EditablePropertyStore)
-	return own
+		end, callback)
+	end, subscribe = function(callback)
+		listeners[callback] = true
+		return function() listeners[callback] = nil end
+	end, record_recent_property = function(this_property)
+		local recent_properties = { this_property } --: is(recent_properties, List(property.Property))
+		for _, recent_property in ipairs(list_recent_properties()) do if #recent_properties < MAX_RECENT_PROPERTIES and not editable_properties.is_same(recent_property, this_property) then recent_properties[#recent_properties + 1] = recent_property end end
+		store.change({ "Note a property that was set" }, function() recent_object.set("properties", json_lines.write(RECENT_OBJECT_NAME, recent_properties)) end, nil)
+	end, list_recent_properties = list_recent_properties } --: is(property_store, EditablePropertyStore)
+	return property_store
 end

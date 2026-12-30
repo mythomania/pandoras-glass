@@ -3,7 +3,7 @@ local printer = require("printers.printer")
 local results = require("results")
 local call_observer = require("call_observer")
 
---: Pdf = { title = String, content = call_observer.Content, copies = Optional(Number), sides = Optional(printer.Side), paper = Optional(printer.Paper), tray = Optional(printer.Tray), pages = Optional(List(printer.PageRange)) }
+--: Pdf = { title = String, content = call_observer.ObservedContent, copies = Optional(Number), sides = Optional(printer.Side), paper = Optional(printer.Paper), tray = Optional(printer.Tray), pages = Optional(List(printer.PageRange)) }
 --: Job_cancel = { does = "printer.Job.cancel", on = printer.Job, result = Optional(results.Result(results.NoValue)) }
 --: Printer_find_choices = { does = "printer.Printer.find_choices", on = printer.Printer, result = Optional(results.Result(printer.Choices)) }
 --: Printer_print_pdf = { does = "printer.Printer.print_pdf", on = printer.Printer, given = Pdf, result = Optional(results.Result(results.NoValue)) }
@@ -34,7 +34,7 @@ end
 function texts.Side(value)
 	--: is(value, printer.Side)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.State(_)
@@ -45,7 +45,7 @@ end
 function texts.State(value)
 	--: is(value, printer.State)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Paper(_)
@@ -56,7 +56,7 @@ end
 function texts.Paper(value)
 	--: is(value, printer.Paper)
 	--: returns(String)
-	return call_observer.fields("Paper", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("width_mm", call_observer.number_text(value.width_mm)) .. call_observer.field("height_mm", call_observer.number_text(value.height_mm)) .. call_observer.field("is_there", call_observer.optional_text(call_observer.boolean_text)(value.is_there)))
+	return call_observer.format_record("Paper", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("width_mm", call_observer.text_from_number(value.width_mm)) .. call_observer.format_field("height_mm", call_observer.text_from_number(value.height_mm)) .. call_observer.format_field("is_there", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_there)))
 end
 
 function kinds.Tray(_)
@@ -67,7 +67,7 @@ end
 function texts.Tray(value)
 	--: is(value, printer.Tray)
 	--: returns(String)
-	return call_observer.fields("Tray", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Tray", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 
 function kinds.PageRange(_)
@@ -78,7 +78,7 @@ end
 function texts.PageRange(value)
 	--: is(value, printer.PageRange)
 	--: returns(String)
-	return call_observer.fields("PageRange", call_observer.field("first", call_observer.number_text(value.first)) .. call_observer.field("last", call_observer.number_text(value.last)))
+	return call_observer.format_record("PageRange", call_observer.format_field("first", call_observer.text_from_number(value.first)) .. call_observer.format_field("last", call_observer.text_from_number(value.last)))
 end
 
 function kinds.Choices(_)
@@ -89,7 +89,7 @@ end
 function texts.Choices(value)
 	--: is(value, printer.Choices)
 	--: returns(String)
-	return call_observer.fields("Choices", call_observer.field("most_copies", call_observer.number_text(value.most_copies)) .. call_observer.field("sides", call_observer.list_text(texts.Side)(value.sides)) .. call_observer.field("papers", call_observer.list_text(texts.Paper)(value.papers)) .. call_observer.field("trays", call_observer.list_text(texts.Tray)(value.trays)) .. call_observer.field("can_choose_pages", call_observer.boolean_text(value.can_choose_pages)))
+	return call_observer.format_record("Choices", call_observer.format_field("most_copies", call_observer.text_from_number(value.most_copies)) .. call_observer.format_field("sides", call_observer.create_list_formatter(texts.Side)(value.sides)) .. call_observer.format_field("papers", call_observer.create_list_formatter(texts.Paper)(value.papers)) .. call_observer.format_field("trays", call_observer.create_list_formatter(texts.Tray)(value.trays)) .. call_observer.format_field("can_choose_pages", call_observer.text_from_boolean(value.can_choose_pages)))
 end
 
 function kinds.Pdf(watcher)
@@ -98,7 +98,7 @@ function kinds.Pdf(watcher)
 	local function create_observed_value(value)
 		--: is(value, printer.Pdf)
 		--: returns(Pdf)
-		local own = { title = value.title, content = call_observer.content(keeps(watcher, "Pdf.content")).create_observed_value(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
+		local own = { title = value.title, content = call_observer.create_content_wrapper(keeps(watcher, "Pdf.content")).create_observed_value(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -106,7 +106,7 @@ end
 function texts.Pdf(value)
 	--: is(value, Pdf)
 	--: returns(String)
-	return call_observer.fields("Pdf", call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("content", call_observer.content_text(value.content)) .. call_observer.field("copies", call_observer.optional_text(call_observer.number_text)(value.copies)) .. call_observer.field("sides", call_observer.optional_text(texts.Side)(value.sides)) .. call_observer.field("paper", call_observer.optional_text(texts.Paper)(value.paper)) .. call_observer.field("tray", call_observer.optional_text(texts.Tray)(value.tray)) .. call_observer.field("pages", call_observer.optional_text(call_observer.list_text(texts.PageRange))(value.pages)))
+	return call_observer.format_record("Pdf", call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("copies", call_observer.create_optional_formatter(call_observer.text_from_number)(value.copies)) .. call_observer.format_field("sides", call_observer.create_optional_formatter(texts.Side)(value.sides)) .. call_observer.format_field("paper", call_observer.create_optional_formatter(texts.Paper)(value.paper)) .. call_observer.format_field("tray", call_observer.create_optional_formatter(texts.Tray)(value.tray)) .. call_observer.format_field("pages", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.PageRange))(value.pages)))
 end
 
 function kinds.Job(watcher)
@@ -127,7 +127,7 @@ function kinds.Job(watcher)
 			title = value.title,
 			owner_name = value.owner_name,
 			state = value.state,
-			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value, watcher.began, function(result)
+			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "printer.Job.cancel", on = on(), result = result } --: is(call, Job_cancel)
 				return call
 			end),
@@ -141,7 +141,7 @@ end
 function texts.Job(value)
 	--: is(value, printer.Job)
 	--: returns(String)
-	return call_observer.fields("Job", call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("owner_name", call_observer.optional_text(call_observer.quoted)(value.owner_name)) .. call_observer.field("state", texts.State(value.state)))
+	return call_observer.format_record("Job", call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("owner_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.owner_name)) .. call_observer.format_field("state", texts.State(value.state)))
 end
 function walks.Job(value, visitor)
 	--: is(value, printer.Job)
@@ -175,16 +175,16 @@ function kinds.Printer(watcher)
 			end),
 			print_pdf = function(given, told)
 			local given_noted = kinds.Pdf(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_print_pdf(kinds.Pdf(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_print_pdf(kinds.Pdf(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "printer.Printer.print_pdf", on = on(), given = given_noted, result = result } --: is(call, Printer_print_pdf)
 				return call
 			end)(told)
 		end,
-			list_problems = call_observer.wrap_async_function(own_list_problems, call_observer.list(call_observer.text), watcher.began, function(result)
+			list_problems = call_observer.wrap_async_function(own_list_problems, call_observer.create_list_wrapper(call_observer.text_wrapper), watcher.began, function(result)
 				local call = { does = "printer.Printer.list_problems", on = on(), result = result } --: is(call, Printer_list_problems)
 				return call
 			end),
-			list_jobs = own_list_jobs and call_observer.wrap_async_function(own_list_jobs, call_observer.list(kinds.Job(watcher)), watcher.began, function(result)
+			list_jobs = own_list_jobs and call_observer.wrap_async_function(own_list_jobs, call_observer.create_list_wrapper(kinds.Job(watcher)), watcher.began, function(result)
 				local call = { does = "printer.Printer.list_jobs", on = on(), result = result } --: is(call, Printer_list_jobs)
 				return call
 			end) or nil,
@@ -244,15 +244,15 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "printer.Job.cancel" then
-		return texts.Job(call.on) .. ": cancel()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Job(call.on) .. ": cancel()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "printer.Printer.find_choices" then
-		return texts.Printer(call.on) .. ": find_choices()" .. call_observer.result_text(texts.Choices)(call.result)
+		return texts.Printer(call.on) .. ": find_choices()" .. call_observer.create_result_formatter(texts.Choices)(call.result)
 	elseif call.does == "printer.Printer.print_pdf" then
-		return texts.Printer(call.on) .. ": print_pdf(" .. texts.Pdf(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Printer(call.on) .. ": print_pdf(" .. texts.Pdf(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "printer.Printer.list_problems" then
-		return texts.Printer(call.on) .. ": list_problems()" .. call_observer.result_text(call_observer.list_text(call_observer.quoted))(call.result)
+		return texts.Printer(call.on) .. ": list_problems()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(call_observer.quote_text))(call.result)
 	else
-		return texts.Printer(call.on) .. ": list_jobs()" .. call_observer.result_text(call_observer.list_text(texts.Job))(call.result)
+		return texts.Printer(call.on) .. ": list_jobs()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Job))(call.result)
 	end
 end
 

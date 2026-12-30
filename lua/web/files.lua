@@ -6,54 +6,54 @@
 --   files:content(path) -> what web.server's content gives for "/songs_page.0f3a….js", and for "/songs_page.js.map" and such; or nil.
 --     A script of another program, which was replaced after the page was sent, is one that loads the page again
 local hash = require("web.hash")
-local servers = require("web.server")
+local web_server = require("web.server")
 
 local M = {}
 
-local TYPES = { js = "text/javascript; charset=utf-8", css = "text/css; charset=utf-8", map = "application/json" }
---: is(TYPES, Map(String, String))
+local MEDIA_TYPES = { js = "text/javascript; charset=utf-8", css = "text/css; charset=utf-8", map = "application/json" }
+--: is(MEDIA_TYPES, Map(String, String))
 
-local Files = {}
-Files.__index = Files
+local PageFiles = {}
+PageFiles.__index = PageFiles
 
-function M.new(texts)
-	--: is(texts, Map(String, String))
-	--: returns(Files)
-	local addresses, contents, scripts = {}, {}, {}
-	--: is(addresses, Map(String, String))
-	--: is(contents, Map(String, servers.Content))
-	--: is(scripts, Map(String, Boolean))
-	for name, text in pairs(texts) do
-		local before, ending = name:match("^([%w_]+)%.([%w.]+)$")
-		local kind = TYPES[(ending or ""):match("%w*$") or ""]
-		if not before or not ending or not kind then error("not the name of a page's file: " .. name, 0) end
-		if ending == "js" or ending == "css" then
-			local address = ("%s.%s.%s"):format(before, hash.hex(hash.sha256(text)):sub(1, 32), ending)
-			addresses[name], contents["/" .. address] = address, { media_type = kind, body = text, keep = true }
-			if ending == "js" then scripts[before] = true end
+function M.new(contents_by_file_name)
+	--: is(contents_by_file_name, Map(String, String))
+	--: returns(PageFiles)
+	local urls_by_file_name, contents_by_path, script_names = {}, {}, {}
+	--: is(urls_by_file_name, Map(String, String))
+	--: is(contents_by_path, Map(String, web_server.HttpContent))
+	--: is(script_names, Map(String, Boolean))
+	for file_name, content in pairs(contents_by_file_name) do
+		local base_name, extension = file_name:match("^([%w_]+)%.([%w.]+)$")
+		local media_type = MEDIA_TYPES[(extension or ""):match("%w*$") or ""]
+		if not base_name or not extension or not media_type then error("not the name of a page's file: " .. file_name, 0) end
+		if extension == "js" or extension == "css" then
+			local url = ("%s.%s.%s"):format(base_name, hash.hex_from_bytes(hash.sha256(content)):sub(1, 32), extension)
+			urls_by_file_name[file_name], contents_by_path["/" .. url] = url, { media_type = media_type, body = content, is_cacheable = true }
+			if extension == "js" then script_names[base_name] = true end
 		else
-			contents["/" .. name] = { media_type = kind, body = text }
+			contents_by_path["/" .. file_name] = { media_type = media_type, body = content }
 		end
 	end
-	return setmetatable({ addresses = addresses, contents = contents, scripts = scripts }, Files)
+	return setmetatable({ urls_by_file_name = urls_by_file_name, contents_by_path = contents_by_path, script_names = script_names }, PageFiles)
 end
 
-function Files:address(name)
-	--: is(name, String)
+function PageFiles:get_file_url(file_name)
+	--: is(file_name, String)
 	--: returns(String)
-	return self.addresses[name] or error("no such file of a page: " .. name, 0)
+	return self.urls_by_file_name[file_name] or error("no such file of a page: " .. file_name, 0)
 end
 
-function Files:content(path)
+function PageFiles:find_content(path)
 	--: is(path, String)
-	--: returns(Optional(servers.Content))
-	local there = self.contents[path]
-	if there then return there end
-	local before, its = path:match("^/([%w_]+)%.(%x+)%.js$")
-	if not before or not its or #its ~= 32 or not self.scripts[before] then return nil end
-	return { media_type = TYPES.js or "", body = "location.reload();\n" }
+	--: returns(Optional(web_server.HttpContent))
+	local content = self.contents_by_path[path]
+	if content then return content end
+	local base_name, content_hash = path:match("^/([%w_]+)%.(%x+)%.js$")
+	if not base_name or not content_hash or #content_hash ~= 32 or not self.script_names[base_name] then return nil end
+	return { media_type = MEDIA_TYPES.js or "", body = "location.reload();\n" }
 end
 
-M.Files = Files
+M.PageFiles = PageFiles
 
 return M

@@ -42,39 +42,39 @@ local T = {}
 
 function T.hashes()
 	--: returns()
-	eq(hash.hex(hash.sha1("abc")), "a9993e364706816aba3e25717850c26c9cd0d89d")
-	eq(hash.hex(hash.sha256("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-	eq(hash.hex(hash.sha256("")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
-	eq(hash.hex(hash.sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
-	eq(hash.hex(hash.sha1(("a"):rep(1000))), "291e9a6c66994949b57ba5e650361e98fc36b1ba")
+	eq(hash.hex_from_bytes(hash.sha1("abc")), "a9993e364706816aba3e25717850c26c9cd0d89d")
+	eq(hash.hex_from_bytes(hash.sha256("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	eq(hash.hex_from_bytes(hash.sha256("")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	eq(hash.hex_from_bytes(hash.sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+	eq(hash.hex_from_bytes(hash.sha1(("a"):rep(1000))), "291e9a6c66994949b57ba5e650361e98fc36b1ba")
 	-- RFC 6455, section 1.3
-	eq(hash.base64(hash.sha1("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+	eq(hash.base64_from_bytes(hash.sha1("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
 	-- From RFC 4648, and then of every length, as many bytes are done at once.
-	eq(hash.base64("foobar"), "Zm9vYmFy") eq(hash.base64("fooba"), "Zm9vYmE=") eq(hash.base64("foob"), "Zm9vYg==") eq(hash.base64(""), "")
-	eq(hash.from_base64("Zm9v\r\nYm Fy"), "foobar") eq(hash.from_base64("Zm9vYg"), "foob") eq(hash.from_base64("Zm9vYg==Zm9v"), "foob")
+	eq(hash.base64_from_bytes("foobar"), "Zm9vYmFy") eq(hash.base64_from_bytes("fooba"), "Zm9vYmE=") eq(hash.base64_from_bytes("foob"), "Zm9vYg==") eq(hash.base64_from_bytes(""), "")
+	eq(hash.bytes_from_base64("Zm9v\r\nYm Fy"), "foobar") eq(hash.bytes_from_base64("Zm9vYg"), "foob") eq(hash.bytes_from_base64("Zm9vYg==Zm9v"), "foob")
 	local all = {}
 	for i = 0, 60 do
 		local text = table.concat(all)
-		eq(hash.from_base64(hash.base64(text)), text)
-		eq(#hash.base64(text), math.ceil(i / 3) * 4)
+		eq(hash.bytes_from_base64(hash.base64_from_bytes(text)), text)
+		eq(#hash.base64_from_bytes(text), math.ceil(i / 3) * 4)
 		all[#all + 1] = string.char(i * 97 % 256)
 	end
-	eq(hash.base64("a") .. hash.base64("ab") .. hash.base64("abc"), "YQ==YWI=YWJj")
+	eq(hash.base64_from_bytes("a") .. hash.base64_from_bytes("ab") .. hash.base64_from_bytes("abc"), "YQ==YWI=YWJj")
 end
 
 function T.json_from_strangers()
 	--: returns()
 	for _, text in ipairs({ "", " ", "nul", "[1,]", "[1", "[,1]", "{", '{"a"}', '{"a":1,}', '{"a":1,"a":2}', "{a:1}", "01", "1.", ".5", "+1", "1e999", "-", "0x10", "nan", "1 2",
 		'"', '"\n"', '"\\x"', '"\\u12"', '"\\ud800"', '"\\ud800\\u0041"', '"\\udc00"', "'a'", "[1]]", ("["):rep(33) .. ("]"):rep(33), ("["):rep(100000) }) do
-		eq(json.read(text), nil, text:sub(1, 40))
+		eq(json.parse(text), nil, text:sub(1, 40))
 	end
-	eq(json.read('"\\u0041\\ud83d\\ude00\\n"'), "A😀\n") eq(json.read(" -1.5e2 "), -150) eq(json.read("false"), false)
-	eq(1 / (json.read("-0") == 0 and 0 or 1) > 0, true)
-	assert((json.read(("["):rep(32) .. ("]"):rep(32))))
-	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.1") eq(json.number(2 ^ 52), "4503599627370496")
+	eq(json.parse('"\\u0041\\ud83d\\ude00\\n"'), "A😀\n") eq(json.parse(" -1.5e2 "), -150) eq(json.parse("false"), false)
+	eq(1 / (json.parse("-0") == 0 and 0 or 1) > 0, true)
+	assert((json.parse(("["):rep(32) .. ("]"):rep(32))))
+	eq(json.serialize_text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.serialize_number(0.1), "0.1") eq(json.serialize_number(2 ^ 52), "4503599627370496")
 	for _, s in ipairs({ "\255", "\192\128", "\224\128\128", "\237\160\128", "\244\144\128\128", "a\195", "\128" }) do eq(json.is_utf8(s), false) end
 	for _, s in ipairs({ "", "abc", "é日😀x", "\237\159\191", "\244\143\191\191" }) do eq(json.is_utf8(s), true) end
-	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq((pcall(function() return json.number(n) end)), false) end
+	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq((pcall(function() return json.serialize_number(n) end)), false) end
 end
 
 function T.values_from_strangers()
@@ -84,27 +84,27 @@ function T.values_from_strangers()
 		--: is(how, Function({ json.Json }, {}))
 		--: returns(Boolean)
 		return (pcall(function()
-			how(json.read(text) or error("not JSON"))
+			how(json.parse(text) or error("not JSON"))
 		end))
 	end
 	local every = { '"a"', "1", "true", "null", "[1,null]", '{"a":1}' }
-	for right, how in ipairs({ function(v) values.text(v) end, function(v) values.number(v) end, function(v) values.boolean(v) end,
-		function(v) assert(values.is_nil(v)) end, function(v) eq(#values.items(v), 2) end, function(v) values.reject_unknown_fields(values.fields(v), { a = true }) end }) do
+	for right, how in ipairs({ function(v) values.expect_text(v) end, function(v) values.expect_number(v) end, function(v) values.expect_boolean(v) end,
+		function(v) assert(values.is_null_or_missing(v)) end, function(v) eq(#values.expect_items(v), 2) end, function(v) values.reject_unknown_fields(values.expect_fields(v), { a = true }) end }) do
 		for i, text in ipairs(every) do eq(reads(text, how), i == right, text .. " for " .. (every[right] or "")) end
 	end
-	eq(reads('{"a":1,"b":2}', function(v) values.reject_unknown_fields(values.fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.count(values.items(v), 2) end), false)
-	eq(values.is_nil(nil), true) eq((pcall(function() return values.text(nil) end)), false)
+	eq(reads('{"a":1,"b":2}', function(v) values.reject_unknown_fields(values.expect_fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.expect_count(values.expect_items(v), 2) end), false)
+	eq(values.is_null_or_missing(nil), true) eq((pcall(function() return values.expect_text(nil) end)), false)
 end
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
 
---: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.Answer), ends = List(lines.End), done = List(String), during = Function({ String }, {}) }
+--: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.AnswerWriterCallback), ends = List(lines.ChangeResultCallback), done = List(String), during = Function({ String }, {}) }
 
 local function songs_of()
 	--: returns(Songs)
 	local waiting, ends, done, during = {}, {}, {}, function() end
-	--: is(waiting, List(lines.Answer))
-	--: is(ends, List(lines.End))
+	--: is(waiting, List(lines.AnswerWriterCallback))
+	--: is(ends, List(lines.ChangeResultCallback))
 	--: is(done, List(String))
 	--: is(during, Function({ String }, {}))
 	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.new(), waiting = waiting, ends = ends, done = done, during = during }
@@ -115,22 +115,22 @@ end
 -- As the build writes it for the type of the songs.
 local function things_of(songs)
 	--: is(songs, Songs)
-	--: returns(lines.Things)
+	--: returns(lines.SharedObjects)
 	local get = { discriminator = "read", prepare = function(given)
-		values.count(given, 1)
-		local id = values.text(given[1])
+		values.expect_count(given, 1)
+		local id = values.expect_text(given[1])
 		return function()
 			songs.changes:read(id)
 			if id == "bad" then error("/home/secret can't be read") end
 			if id == "slow" and not songs.titles.slow then return nil end
 			local title = songs.titles[id]
-			return title and json.text(title) or "null"
+			return title and json.serialize_text(title) or "null"
 		end
 	end }
-	--: is(get, lines.Reading)
+	--: is(get, lines.ReadMethod)
 	local rename = { discriminator = "change", prepare = function(given)
-		values.count(given, 2)
-		local id, to = values.text(given[1]), values.text(given[2])
+		values.expect_count(given, 2)
+		local id, to = values.expect_text(given[1]), values.expect_text(given[2])
 		return function(ended)
 			songs.during(id)
 			songs.done[#songs.done + 1] = id .. "=" .. to
@@ -152,21 +152,21 @@ local function things_of(songs)
 			ended(nil)
 		end
 	end }
-	--: is(rename, lines.Changing)
+	--: is(rename, lines.ChangeMethod)
 	local all = { discriminator = "ask", prepare = function(given)
-		values.count(given, 0)
+		values.expect_count(given, 0)
 		return function(answer) songs.waiting[#songs.waiting + 1] = answer end
 	end }
-	--: is(all, lines.Asking)
+	--: is(all, lines.QueryMethod)
 	local things = { songs = { get = get, rename = rename, all = all } }
-	--: is(things, lines.Things)
+	--: is(things, lines.SharedObjects)
 	return things
 end
 
 -- A page on a line without sockets. came: messages that the line gets; got: what it said; code: why it ended.
 --: Clock = { now = Number }
 --: Tab = { came = List(String), got = List(String), code = Optional(Number), unsent = Number, connection = Optional(lines.Connection) }
---: Desk = { songs = Songs, line = lines.Line, clock = Clock, log = List(String), noted = noted.Noted }
+--: Desk = { songs = Songs, line = lines.SharedObjectServer, clock = Clock, log = List(String), noted = noted.Noted }
 
 local function desk_of(saved, songs)
 	--: is(saved, Optional(noted.Saved))
@@ -176,8 +176,8 @@ local function desk_of(saved, songs)
 	--: is(clock, Clock)
 	--: is(log, List(String))
 	local its, kept = songs or songs_of(), noted.new(saved)
-	return { songs = its, clock = clock, log = log, noted = kept, line = lines.new({ things = function() return things_of(its) end, stamp = "s1", now_ms = function() return clock.now end,
-		log = function(message) log[#log + 1] = message end, soon = function() end, records = kept.records }) }
+	return { songs = its, clock = clock, log = log, noted = kept, line = lines.new({ create_shared_objects = function() return things_of(its) end, page_build_id = "s1", now_ms = function() return clock.now end,
+		log = function(message) log[#log + 1] = message end, schedule_processing = function() end, page_state_store = kept.records }) }
 end
 
 local function tab_of(desk, device)
@@ -189,10 +189,10 @@ local function tab_of(desk, device)
 	--: is(got, List(String))
 	local tab = { came = came, got = got, code = nil, unsent = 0, connection = nil }
 	--: is(tab, Tab)
-	tab.connection = desk.line:connect(device, { next = function() return (table.remove(tab.came, 1)) end, send = function(text)
+	tab.connection = desk.line:connect(device, { read_message = function() return (table.remove(tab.came, 1)) end, send = function(text)
 		eq(tab.code, nil, "said something after the end")
 		tab.got[#tab.got + 1] = text
-	end, unsent = function() return tab.unsent end, close = function(code) tab.code = code end })
+	end, get_unsent_byte_count = function() return tab.unsent end, close = function(code) tab.code = code end })
 	return tab
 end
 
@@ -204,7 +204,7 @@ local function say(desk, tab, message)
 	--: returns(String)
 	tab.got = {}
 	tab.came[#tab.came + 1] = message
-	desk.line:turn()
+	desk.line:process_pending_work()
 	return table.concat(tab.got, " ")
 end
 
@@ -248,15 +248,15 @@ function T.each_device_is_handed_its_own()
 	--: is(clock, Clock)
 	--: is(made, Map(String, Songs))
 	--: is(named, List(String))
-	local line = lines.new({ things = function(device)
+	local line = lines.new({ create_shared_objects = function(device)
 		named[#named + 1] = device
 		local its = songs_of()
 		made[device] = its
 		return things_of(its)
-	end, stamp = "s1", now_ms = function() return clock.now end, log = function(message) error(message, 0) end, soon = function() end, records = nil })
+	end, page_build_id = "s1", now_ms = function() return clock.now end, log = function(message) error(message, 0) end, schedule_processing = function() end, page_state_store = nil })
 	local desk = { songs = songs_of(), line = line, clock = clock, log = named, noted = noted.new(nil) }
 	--: is(desk, Desk)
-	local first = line:first("d1", { '["songs","get",["a"]]', '["songs","get",["slow"]]', '["songs","get",["x"]]' })
+	local first = line:read_initial_values("d1", { '["songs","get",["a"]]', '["songs","get",["slow"]]', '["songs","get",["x"]]' })
 	eq(first, '[["songs","get",["a"],"Blue"],["songs","get",["x"],null]]', "what a page brings along, without what isn't there yet")
 	local one, two, other = tab_of(desk, "d1"), tab_of(desk, "d1"), tab_of(desk, "d2")
 	eq(table.concat(named, " "), "d1 d2", "once for each device")
@@ -265,11 +265,11 @@ function T.each_device_is_handed_its_own()
 	eq(say(desk, two, '[["read",1,"songs","get",["a"]]]'), '[["value",1,"Red"]]')
 	eq(say(desk, other, '[["read",1,"songs","get",["a"]]]'), '[["value",1,"Blue"]]')
 	-- Whoever comes in anew under the same name gets others.
-	line:forget("d1") eq(one.code, 4001)
-	eq(line:first("d1", { '["songs","get",["a"]]' }), '[["songs","get",["a"],"Blue"]]') eq(table.concat(named, " "), "d1 d2 d1")
+	line:remove_device("d1") eq(one.code, 4001)
+	eq(line:read_initial_values("d1", { '["songs","get",["a"]]' }), '[["songs","get",["a"],"Blue"]]') eq(table.concat(named, " "), "d1 d2 d1")
 	for text, why in pairs({ ['["songs","rename",["a","b"]]'] = "not a reading", ['["songs","none",[]]'] = "nothing of this name is handed out",
 		['["songs","get",[1]]'] = "not what was expected" }) do
-		local ok, said = pcall(function() line:first("d1", { text }) end)
+		local ok, said = pcall(function() line:read_initial_values("d1", { text }) end)
 		assert(not ok) has(said, why)
 	end
 end
@@ -287,13 +287,13 @@ function T.asking()
 	end
 	second(value) second(value)
 	eq(say(desk, one, "[]"), '[["answer",2,["a","b"]]]')
-	first(function() return json.text("\255") end) eq(say(desk, one, "[]"), '[["failed","ask",1]]')
+	first(function() return json.serialize_text("\255") end) eq(say(desk, one, "[]"), '[["failed","ask",1]]')
 	-- An answer after the end reaches nobody.
 	eq(say(desk, one, '[["ask",3,"songs","all",[]]]'), "")
-	desk.line:forget("d1") eq(one.code, 4001)
+	desk.line:remove_device("d1") eq(one.code, 4001)
 	local third = desk.songs.waiting[3]
 	assert(third)
-	third(value) desk.line:turn()
+	third(value) desk.line:process_pending_work()
 end
 
 -- What a page did just before the line broke is done once, and its answer comes later.
@@ -304,7 +304,7 @@ function T.a_line_that_breaks()
 	say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","Red"]],["change",2,"songs","rename",["a",""]]]')
 	local connection = one.connection
 	assert(connection)
-	connection:gone()
+	connection:on_connection_closed()
 	local again = tab_of(desk, "d1")
 	eq(say(desk, again, "[" .. hello(P1, 0, 3) .. "]"), '[["hello",2],["done",1],["refused",2,"A title can\'t be empty."]]')
 	eq(say(desk, again, '[["change",2,"songs","rename",["a",""]],["change",3,"songs","rename",["b","x"]]]'), '[["refused",2,"A title can\'t be empty."],["done",3]]')
@@ -342,17 +342,17 @@ function T.a_change_that_ends_later()
 	eq(say(desk, one, '[["read",3,"songs","get",["b"]],["change",3,"songs","rename",["a","later too"]]]'), '[["value",3,"' .. (desk.songs.titles.b or "") .. '"]]')
 	eq(say(desk, two, '[["change",1,"songs","rename",["b","x"]]]'), '[["done",1]]', "another page doesn't wait")
 	-- It says that it's still there, and hears the same.
-	desk.clock.now = 40000 say(desk, one, "[]") desk.clock.now = 50000 desk.line:turn() eq(one.code, nil)
+	desk.clock.now = 40000 say(desk, one, "[]") desk.clock.now = 50000 desk.line:process_pending_work() eq(one.code, nil)
 	one.got = {}
 	local first = desk.songs.ends[1]
 	assert(first) first(nil)
 	eq(say(desk, one, "[]"), '[["value",1,"later"],["value",2,"later"],["done",1],["refused",2,"A title can\'t be empty."]]')
 	eq(table.concat(desk.songs.done, " "), "a=later b=x a= a=later too", "the next one comes after this one")
-	first("twice") desk.line:turn()
+	first("twice") desk.line:process_pending_work()
 	-- The line breaks while one is open: it isn't begun again, and its end comes over the new one.
-	desk.line:turn() eq(#desk.songs.done, 4)
+	desk.line:process_pending_work() eq(#desk.songs.done, 4)
 	local connection = one.connection
-	assert(connection) connection:gone()
+	assert(connection) connection:on_connection_closed()
 	local again = tab_of(desk, "d1")
 	eq(say(desk, again, "[" .. hello(P1, 2, 3) .. ',["read",1,"songs","get",["a"]]]'), '[["hello",3],["value",1,"later"]]', "it can read meanwhile")
 	local second = desk.songs.ends[2]
@@ -360,11 +360,11 @@ function T.a_change_that_ends_later()
 	eq(say(desk, again, "[]"), '[["refused",3,"No."]]') eq(#desk.songs.done, 4)
 	-- What was noted is how it ended, and not that it was open.
 	local page = (desk.noted.out().d1 or {})[P1]
-	eq(page and page.last, 3) eq(page and page.answers[3], '["refused",3,"No."]')
+	eq(page and page.last_started_change, 3) eq(page and page.change_responses[3], '["refused",3,"No."]')
 	-- Its device is ended meanwhile: nothing of it is noted any more.
-	say(desk, again, '[["change",4,"songs","rename",["a","later"]]]') desk.line:turn() desk.line:forget("d1")
+	say(desk, again, '[["change",4,"songs","rename",["a","later"]]]') desk.line:process_pending_work() desk.line:remove_device("d1")
 	local third = desk.songs.ends[3]
-	assert(third) third(nil) desk.line:turn() assert(not desk.noted.out().d1)
+	assert(third) third(nil) desk.line:process_pending_work() assert(not desk.noted.out().d1)
 end
 
 -- A page doesn't wait for ever for somebody who forgets to say how it ended.
@@ -374,9 +374,9 @@ function T.a_change_that_never_says_how_it_ended()
 	local one = tab_of(desk, "d1")
 	eq(say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","later"]],["change",2,"songs","rename",["a","x"]]]'), '[["hello",0]]')
 	desk.clock.now = 40000 say(desk, one, "[]")
-	desk.clock.now = 59000 desk.line:turn() eq(#desk.songs.done, 1) eq(one.code, nil)
+	desk.clock.now = 59000 desk.line:process_pending_work() eq(#desk.songs.done, 1) eq(one.code, nil)
 	one.got = {}
-	desk.clock.now = 60000 desk.line:turn()
+	desk.clock.now = 60000 desk.line:process_pending_work()
 	eq(table.concat(one.got), '[["refused",1,"The connection timed out. The change may or may not have been made."],["done",2]]')
 	local first = desk.songs.ends[1]
 	assert(first) first(nil)
@@ -388,7 +388,7 @@ function T.a_change_that_takes_very_long()
 	--: returns()
 	local desk = desk_of()
 	local one, is_going = tab_of(desk, "d1"), true
-	desk.line.is_going = function()
+	desk.line.has_running_changes = function()
 		--: returns(Boolean)
 		return is_going
 	end
@@ -421,9 +421,9 @@ function T.an_end_is_told_once_it_is_noted()
 	local desk = desk_of()
 	local records, waiting = desk.noted.records, {}
 	--: is(waiting, List(Function({}, {})))
-	local put = records.put
-	records.put = function(device, id, page, ended)
-		--: is(device, String); is(id, String); is(page, lines.Page); is(ended, Function({}, {}))
+	local put = records.save_page
+	records.save_page = function(device, id, page, ended)
+		--: is(device, String); is(id, String); is(page, lines.PageState); is(ended, Function({}, {}))
 		--: returns()
 		waiting[#waiting + 1] = function() put(device, id, page, ended) end
 	end
@@ -432,7 +432,7 @@ function T.an_end_is_told_once_it_is_noted()
 	eq(table.concat(desk.songs.done, " "), "a=x a=", "both are done")
 	-- Neither is it told to the page when it comes again.
 	local connection = one.connection
-	assert(connection) connection:gone()
+	assert(connection) connection:on_connection_closed()
 	local again = tab_of(desk, "d1")
 	eq(say(desk, again, "[" .. hello(P1, 0, 2) .. "]"), '[["hello",2]]')
 	for _, f in ipairs(waiting) do f() end
@@ -444,7 +444,7 @@ end
 function T.a_change_that_cannot_be_noted()
 	--: returns()
 	local desk = desk_of()
-	desk.noted.records.begins = function(_, _, _, ended) ended("This couldn't be stored: the disk is full") end
+	desk.noted.records.record_change_start = function(_, _, _, ended) ended("This couldn't be stored: the disk is full") end
 	eq(say(desk, tab_of(desk, "d1"), "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]]]'), '[["hello",0],["refused",1,"This couldn\'t be stored: the disk is full"]]')
 	eq(#desk.songs.done, 0)
 end
@@ -456,23 +456,23 @@ function T.ending_a_device_while_it_is_being_served()
 	local one, two, other = tab_of(desk, "d1"), tab_of(desk, "d1"), tab_of(desk, "d2")
 	say(desk, one, "[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]') say(desk, two, "[" .. hello(P2, 0, 0) .. ',["read",1,"songs","get",["a"]]]')
 	say(desk, other, "[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')
-	eq(desk.line:pages("d1"), 2)
+	eq(desk.line:count_connected_pages("d1"), 2)
 	desk.songs.during = function(id)
-		if id == "a" then desk.line:forget("d1") end
+		if id == "a" then desk.line:remove_device("d1") end
 	end
 	one.got, two.got, other.got = {}, {}, {}
 	two.came = { '[["change",1,"songs","rename",["b","Two"]]]' }
 	eq(say(desk, one, '[["change",1,"songs","rename",["b","One"]],["change",2,"songs","rename",["a","Last"]],["change",3,"songs","rename",["b","Late"]]]'), "")
-	desk.line:turn()
+	desk.line:process_pending_work()
 	-- What was done before the end stays done, also what ended it; nothing after it.
 	eq(table.concat(desk.songs.done, " "), "b=One a=Last")
-	eq(one.code, 4001) eq(two.code, 4001) eq(#two.got, 0) eq(other.code, nil) eq(desk.line:pages("d1"), 0)
+	eq(one.code, 4001) eq(two.code, 4001) eq(#two.got, 0) eq(other.code, nil) eq(desk.line:count_connected_pages("d1"), 0)
 	eq(table.concat(other.got), '[["value",1,"Last"]]')
 	assert(not desk.noted.out().d1)
 	-- Also when somebody else does it, between two pages of one turn.
 	desk.songs.during = function()
 		--: returns()
-		desk.line:forget("d2")
+		desk.line:remove_device("d2")
 	end
 	other.got = {}
 	local third = tab_of(desk, "d3")
@@ -502,10 +502,10 @@ function T.who_is_silent_is_gone()
 	local one = tab_of(desk, "d1")
 	say(desk, one, "[" .. hello(P1, 0, 0) .. "]")
 	one.got = {}
-	desk.clock.now = 14999 eq(desk.line:turn(), 1000) eq(#one.got, 0)
-	desk.clock.now = 15000 desk.line:turn() eq(table.concat(one.got), "[]")
-	desk.clock.now = 44999 desk.line:turn() eq(one.code, nil)
-	desk.clock.now = 45000 desk.line:turn() eq(one.code, 1001) eq(desk.line:turn(), nil)
+	desk.clock.now = 14999 eq(desk.line:process_pending_work(), 1000) eq(#one.got, 0)
+	desk.clock.now = 15000 desk.line:process_pending_work() eq(table.concat(one.got), "[]")
+	desk.clock.now = 44999 desk.line:process_pending_work() eq(one.code, nil)
+	desk.clock.now = 45000 desk.line:process_pending_work() eq(one.code, 1001) eq(desk.line:process_pending_work(), nil)
 end
 
 function T.what_ends_a_connection()
@@ -547,7 +547,7 @@ function T.what_ends_a_connection()
 	local desk = desk_of()
 	local first = tab_of(desk, "d1")
 	for i = 1, 17 do say(desk, i == 1 and first or tab_of(desk, "d1"), "[" .. hello(("%032x"):format(i), 0, 0) .. "]") end
-	eq(first.code, 4000) eq(desk.line:pages("d1"), 16)
+	eq(first.code, 4000) eq(desk.line:count_connected_pages("d1"), 16)
 end
 
 local seed = support.setting("SEED", 1)
@@ -574,12 +574,12 @@ function T.nonsense_on_the_line()
 				message = message:sub(1, at - 1) .. piece .. message:sub(at + random(4))
 			end
 			if json.is_utf8(message) then one.came[#one.came + 1] = message end
-			desk.line:turn()
+			desk.line:process_pending_work()
 		end
 		for _, message in ipairs(desk.log) do
 			if message:find("%.lua:") and not message:find("secret", 1, true) then error("a mistake of our own: " .. message) end
 		end
-		for _, message in ipairs(one.got) do assert(json.read(message) ~= nil, message) end
+		for _, message in ipairs(one.got) do assert(json.parse(message) ~= nil, message) end
 		eq(other.code, nil) eq(say(desk, other, '[["read",2,"songs","get",["none"]]]'):find('["value",2,null]', 1, true) ~= nil, true)
 	end
 end
@@ -602,7 +602,7 @@ local function pump()
 end
 
 local OWN = "https://machine.example"
---: House = { noted = noted.Noted, devices = Function({}, { devices_of.Saved }), songs = Songs, handing = servers.Handing, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
+--: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
 
 local listen = listeners(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
 local function connect(port)
@@ -617,11 +617,11 @@ end
 local function house_of(saved, songs, content)
 	--: is(saved, Optional(House))
 	--: is(songs, Optional(Songs))
-	--: is(content, Optional(Function({ String, String }, { Optional(servers.Content) })))
+	--: is(content, Optional(Function({ String, String }, { Optional(servers.HttpContent) })))
 	--: returns(House)
 	local clock, its, count, said, kept = { now = 0 }, songs or songs_of(), 0, {}, noted.new(saved and saved.noted.out())
 	local devices = saved and saved.devices() or {}
-	--: is(devices, devices_of.Saved)
+	--: is(devices, devices_of.SavedDevices)
 	--: is(clock, Clock)
 	--: is(said, List(String))
 	local server = servers.new({ listen = listen, schedule = function(handler, time) sockets.schedule(handler, time and (time <= clock.now and 0 or nil)) end, memory = support.memory,
@@ -629,8 +629,8 @@ local function house_of(saved, songs, content)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
-	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, get_shared_objects = function() return things_of(its) end, stamp = "s1", records = kept.records, devices = devices, save_devices = function(list) devices = list end,
-		content = content or function(path) return path == "/" and { media_type = "text/html", body = "<p>Songs" } or path == "/large" and { media_type = "text/plain", body = ("x"):rep(3000000) } or nil end })
+	local handing, why = server:host_site({ site_name = "songs", port = 0, get_base_urls = function(port) return { OWN, "http://localhost:" .. port } end, get_shared_objects = function() return things_of(its) end, page_build_id = "s1", page_state_store = kept.records, saved_devices = devices, save_devices = function(list) devices = list end,
+		get_content = content or function(path) return path == "/" and { media_type = "text/html", body = "<p>Songs" } or path == "/large" and { media_type = "text/plain", body = ("x"):rep(3000000) } or nil end })
 	if not handing then error(why or "not handed out") end
 	return { songs = its, handing = handing, clock = clock, log = said, noted = kept, devices = function() return devices end, come = function()
 		local socket = connect(handing.port)
@@ -700,7 +700,7 @@ end
 local function enter(house)
 	--: is(house, House)
 	--: returns(String)
-	local found = house.handing:invite():match("^https://machine%.example/#(%x+)$")
+	local found = house.handing:create_invitation_link():match("^https://machine%.example/#(%x+)$")
 	assert(found)
 	local answer = fetch(house, request("POST", "/enter", ORIGIN .. "User-Agent: Telephone\r\n", found))
 	has(answer, "HTTP/1.1 200 ") has(answer, "; HttpOnly; SameSite=Lax; Secure\r\n")
@@ -753,9 +753,9 @@ function T.getting_in_and_being_ended()
 	has(fetch(house, request("GET", "/enter.js")), "HTTP/1.1 200 ")
 	local _, code = open(house, "") eq(code, "\136\2" .. string.char(math.floor(4001 / 256), 4001 % 256))
 	-- A word works once, and for five minutes.
-	local word_of = house.handing:invite():match("#(.*)$") or ""
+	local word_of = house.handing:create_invitation_link():match("#(.*)$") or ""
 	has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 200 ") has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 403 ")
-	word_of = house.handing:invite():match("#(.*)$") or ""
+	word_of = house.handing:create_invitation_link():match("#(.*)$") or ""
 	house.clock.now = 5 * 60 * 1000 has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 403 ")
 	has(fetch(house, request("POST", "/enter", ORIGIN, "")), "HTTP/1.1 403 ")
 	local cookie = enter(house)
@@ -763,28 +763,28 @@ function T.getting_in_and_being_ended()
 	has(page, "HTTP/1.1 200 ") has(page, "<p>Songs") has(page, "Content-Security-Policy: default-src 'none'")
 	eq(fetch(house, request("HEAD", at(cookie, "/"), cookie)):find("<p>", 1, true), nil) has(fetch(house, request("GET", at(cookie, "/none"), cookie)), "HTTP/1.1 404 ") has(fetch(house, request("PUT", at(cookie, "/"), cookie)), "HTTP/1.1 405 ")
 	eq(#fetch(house, request("GET", at(cookie, "/large"), cookie)) > 3000000, true)
-	local list = house.handing.devices:list()
+	local list = house.handing.device_registry:list_devices()
 	local device = list[2]
-	assert(device and #list == 2) eq(device.says, "Telephone") eq(device.since, 1000)
+	assert(device and #list == 2) eq(device.reported_user_agent, "Telephone") eq(device.connected_since_unix_seconds, 1000)
 	-- What is saved lets nobody in who reads it.
-	eq((house.devices()[2] or error("nobody")).hash:find(cookie:match("=(%x+)") or "", 1, true), nil)
+	eq((house.devices()[2] or error("nobody")).credentials_hash:find(cookie:match("=(%x+)") or "", 1, true), nil)
 	-- Two pages of it, one with a message on its way, are ended at once.
 	local one, two = open(house, cookie), open(house, cookie)
-	one:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) eq((hear(one)), frames.text('[["hello",0],["value",1,"Blue"]]'))
-	two:send(masked("[" .. hello(P2, 0, 0) .. "]")) eq((hear(two)), frames.text('[["hello",0]]'))
-	eq(house.handing:pages(device.id), 2)
+	one:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) eq((hear(one)), frames.encode_text_frame('[["hello",0],["value",1,"Blue"]]'))
+	two:send(masked("[" .. hello(P2, 0, 0) .. "]")) eq((hear(two)), frames.encode_text_frame('[["hello",0]]'))
+	eq(house.handing:count_connected_pages(device.id), 2)
 	house.songs.during = function()
 		--: returns()
-		house.handing:finish(device.id)
+		house.handing:disconnect_device(device.id)
 	end
 	two:send(masked('[["change",1,"songs","rename",["a","First"]],["change",2,"songs","rename",["a","Second"]]]'))
-	eq((hear(two)), frames.close(4001)) eq((hear(one)), frames.close(4001))
+	eq((hear(two)), frames.encode_close_frame(4001)) eq((hear(one)), frames.encode_close_frame(4001))
 	eq(house.songs.titles.a, "First")
 	one:send(masked('[["change",1,"songs","rename",["a","Late"]]]')) hear(one) eq(house.songs.titles.a, "First")
 	one:close() two:close()
-	eq(#house.handing.devices:list(), 1) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 403 ")
+	eq(#house.handing.device_registry:list_devices(), 1) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 403 ")
 	local after
-	_, after = open(house, cookie) eq(after, frames.close(4001))
+	_, after = open(house, cookie) eq(after, frames.encode_close_frame(4001))
 	house.handing:stop() eq((pcall(function() return connect(house.handing.port) end)), false) eq(#house.log, 0)
 end
 
@@ -812,19 +812,19 @@ function T.nobody_is_told_the_path_of_a_device()
 		return fetch(house, request("GET", path .. "/line", ORIGIN .. UPGRADE .. more))
 	end
 	for _, one in ipairs({ { own, "" }, { own, other }, { "", cookie }, { unknown, cookie } }) do
-		eq(line_at(one[1] or "", one[2] or ""):match("\r\n\r\n(.*)$"), frames.close(4001))
+		eq(line_at(one[1] or "", one[2] or ""):match("\r\n\r\n(.*)$"), frames.encode_close_frame(4001))
 	end
 	-- What is kept, shown and written down.
-	local list = house.handing.devices:list()
+	local list = house.handing.device_registry:list_devices()
 	local device = list[1] or error("nobody")
-	local text = device.id .. " " .. device.says
-	for _, one in ipairs(house.devices()) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.user_agent end
+	local text = device.id .. " " .. device.reported_user_agent
+	for _, one in ipairs(house.devices()) do text = text .. " " .. one.id .. " " .. one.credentials_hash .. " " .. one.user_agent end
 	local path, key = own:sub(2), cookie:match("=(%x+)") or ""
-	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex(hash.sha256(path)), 1, true), nil)
+	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex_from_bytes(hash.sha256(path)), 1, true), nil)
 	-- Once it's ended, its path is like any other.
 	has(fetch(house, request("GET", own .. "/", cookie)), "HTTP/1.1 200 ")
-	house.handing:finish(device.id)
-	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.close(4001))
+	house.handing:disconnect_device(device.id)
+	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.encode_close_frame(4001))
 	house.handing:stop() eq(#house.log, 0)
 end
 
@@ -834,7 +834,7 @@ function T.a_frame_in_the_page()
 	local own = { ["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'" }
 	--: is(own, Map(String, String))
 	local house = house_of(nil, nil, function(path)
-		if path == "/frame/" then return { media_type = "text/html", body = "<p>In it", headers = own } end
+		if path == "/frame/" then return { media_type = "text/html", body = "<p>In it", header_overrides = own } end
 		return path == "/frame/1" and { media_type = "text/plain", body = "", status = 204 } or { media_type = "text/html", body = "<p>Songs" }
 	end)
 	local cookie = enter(house)
@@ -851,10 +851,10 @@ function T.what_a_browser_may_keep()
 	--: returns()
 	local program = ("const a = 1;\n"):rep(200)
 	local files = files_of.new({ ["page.js"] = program, ["page.js.map"] = "{}", ["look.css"] = "p {}" })
-	local address = files:address("page.js")
+	local address = files:get_file_url("page.js")
 	eq(address:find("^page%.%x+%.js$"), 1) eq(#address, 40)
-	eq(files_of.new({ ["page.js"] = program }):address("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):address("page.js") == address, false)
-	local house = house_of(nil, nil, function(path) return path == "/" and { media_type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:content(path) end)
+	eq(files_of.new({ ["page.js"] = program }):get_file_url("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):get_file_url("page.js") == address, false)
+	local house = house_of(nil, nil, function(path) return path == "/" and { media_type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:find_content(path) end)
 	local cookie = enter(house)
 	local KEPT, FRESH = "\r\nCache-Control: private, max-age=31536000, immutable\r\n", "\r\nCache-Control: no-store\r\n"
 	local function get(path, more)
@@ -866,7 +866,7 @@ function T.what_a_browser_may_keep()
 	has(get("/"), FRESH)
 	local plain = get("/" .. address)
 	has(plain, KEPT) has(plain, "\r\nVary: Accept-Encoding\r\n") has(plain, "\r\nContent-Type: text/javascript; charset=utf-8\r\n") has(plain, "\r\n\r\n" .. program)
-	has(get("/" .. files:address("look.css")), KEPT) has(get("/page.js.map"), FRESH)
+	has(get("/" .. files:get_file_url("look.css")), KEPT) has(get("/page.js.map"), FRESH)
 	for _, path in ipairs({ "/page.js", "/other." .. address:sub(6), "/look." .. address:sub(6) }) do has(get(path), "HTTP/1.1 404 ") end
 	-- The script of a program that was replaced since. It isn't kept, as it says something else.
 	local old = get("/page." .. ("0"):rep(32) .. ".js")
@@ -884,7 +884,7 @@ function T.what_a_browser_may_keep()
 			eq(tonumber(head:match("\r\nContent%-Length: (%d+)")), #body)
 			if is_packed then eq((inflate(support.memory).decompress(body)), path == "/" and ("<p>Songs"):rep(500) or program) end
 		end
-		eq(get("/" .. files:address("look.css"), more):find("gzip", 1, true), nil)
+		eq(get("/" .. files:get_file_url("look.css"), more):find("gzip", 1, true), nil)
 	end
 	eq(#house.log, 0)
 end
@@ -905,10 +905,10 @@ function T.a_device_stays_after_a_new_start()
 	local one = open(house, cookie)
 	one:send(masked("[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]]]')) hear(one)
 	house.handing:stop()
-	local rest, is_closed = hear(one) eq(rest, frames.close(1001)) eq(is_closed, true)
+	local rest, is_closed = hear(one) eq(rest, frames.encode_close_frame(1001)) eq(is_closed, true)
 	local again = house_of(house, house.songs)
 	local other = open(again, cookie)
-	other:send(masked("[" .. hello(P1, 0, 1) .. "]")) eq((hear(other)), frames.text('[["hello",1],["done",1]]'))
+	other:send(masked("[" .. hello(P1, 0, 1) .. "]")) eq((hear(other)), frames.encode_text_frame('[["hello",1],["done",1]]'))
 	again.handing:stop()
 end
 
@@ -936,7 +936,7 @@ function T.requests_of_others()
 	-- One that never ends its request, and more of them than there may be.
 	local slow = house.come()
 	slow:send("GET / HT") eq((hear(slow)), "")
-	house.clock.now = house.clock.now + 10000 house.handing:soon()
+	house.clock.now = house.clock.now + 10000 house.handing:schedule_processing()
 	local _, is_closed = hear(slow) eq(is_closed, true)
 	local all = {}
 	--: is(all, List(sockets_of.Socket))
@@ -956,22 +956,22 @@ function T.frames_in_every_size()
 	local one = open(house, enter(house))
 	-- Byte by byte, in parts with a ping between them, two at once, and a large one.
 	for c in masked("[" .. hello(P1, 0, 0) .. "]"):gmatch(".") do one:send(c) pump() end
-	eq((hear(one)), frames.text('[["hello",0]]'))
-	one:send(masked('[["read",1,', 1, true) .. masked("hi", 9) .. masked('"songs","get",["a"]]]', 0)) eq((hear(one)), "\138\2hi" .. frames.text('[["value",1,"Blue"]]'))
-	one:send(masked('[["read",2,"songs","get",["b"]]]') .. masked('[["read",3,"songs","get",["x"]]]')) eq((hear(one)), frames.text('[["value",2,"Green"]]') .. frames.text('[["value",3,null]]'))
+	eq((hear(one)), frames.encode_text_frame('[["hello",0]]'))
+	one:send(masked('[["read",1,', 1, true) .. masked("hi", 9) .. masked('"songs","get",["a"]]]', 0)) eq((hear(one)), "\138\2hi" .. frames.encode_text_frame('[["value",1,"Blue"]]'))
+	one:send(masked('[["read",2,"songs","get",["b"]]]') .. masked('[["read",3,"songs","get",["x"]]]')) eq((hear(one)), frames.encode_text_frame('[["value",2,"Green"]]') .. frames.encode_text_frame('[["value",3,null]]'))
 	local long, socket = masked('[["change",1,"songs","rename",["a","' .. ("y"):rep(3000000) .. '"]]]'), one
 	for at = 1, #long, 50000 do
 		socket:send(long:sub(at, at + 49999))
 		pump()
 	end
-	eq((hear(one)), frames.text('[["value",1,"' .. ("y"):rep(3000000) .. '"],["done",1]]'))
-	one:send(masked("", 8)) local said, is_closed = hear(one) eq(said, frames.close(1000)) eq(is_closed, false)
-	one:close() pump() eq(#house.handing.visitors, 0)
+	eq((hear(one)), frames.encode_text_frame('[["value",1,"' .. ("y"):rep(3000000) .. '"],["done",1]]'))
+	one:send(masked("", 8)) local said, is_closed = hear(one) eq(said, frames.encode_close_frame(1000)) eq(is_closed, false)
+	one:close() pump() eq(#house.handing.http_connections, 0)
 	-- What is no message.
 	for _, bytes in ipairs({ "\129\2[]", "\193\130\0\0\0\0[]", "\130\130\0\0\0\0[]", "\131\128\0\0\0\0", masked("[]", 0), masked("[", 1, true) .. masked("[]"), masked(("x"):rep(126), 9), masked("a", 9, true),
 		"\129\255\0\0\0\0\0\64\0\1\0\0\0\0", "\129\255\255\255\255\255\255\255\255\255\0\0\0\0", masked("\255"), "GET / HTTP/1.1\r\n\r\n" }) do
 		local other = open(house, enter(house))
-		other:send(bytes) eq((hear(other)), frames.close(4000), hash.hex(bytes:sub(1, 20)))
+		other:send(bytes) eq((hear(other)), frames.encode_close_frame(4000), hash.hex_from_bytes(bytes:sub(1, 20)))
 		other:close() pump()
 	end
 	-- More than 4 MB in parts, of which none is too long. The rest isn't read.
@@ -983,10 +983,10 @@ function T.frames_in_every_size()
 			pump()
 		end
 	end
-	eq((hear(other)), frames.close(4000)) other:close() pump() eq(#house.handing.visitors, 0)
+	eq((hear(other)), frames.encode_close_frame(4000)) other:close() pump() eq(#house.handing.http_connections, 0)
 	-- What is a frame, but no JSON.
 	other = open(house, enter(house))
-	other:send(masked("read everything")) eq((hear(other)), frames.close(4000))
+	other:send(masked("read everything")) eq((hear(other)), frames.encode_close_frame(4000))
 	other:close() pump()
 	house.handing:stop()
 end
@@ -1002,17 +1002,17 @@ function T.a_reader_that_takes_nothing()
 		house.songs.changes:record_change("a")
 		pump()
 	end
-	local visitor = house.handing.visitors[1]
-	assert(visitor) eq(visitor.unsent < 200000, true, "it doesn't pile up")
+	local visitor = house.handing.http_connections[1]
+	assert(visitor) eq(visitor.unsent_byte_count < 200000, true, "it doesn't pile up")
 	has((hear(one)), "z50") house.songs.titles.a = ("z"):rep(30000000) house.songs.changes:record_change("a") pump()
 	-- Part of it has left; so nothing more follows, not even the reason.
-	local list = house.handing.devices:list()
-	house.handing:finish((list[1] or error("nobody")).id)
+	local list = house.handing.device_registry:list_devices()
+	house.handing:disconnect_device((list[1] or error("nobody")).id)
 	local got, is_closed = hear(one) eq(is_closed, true) eq(#got < 30000000, true)
 	-- Who takes nothing at all is given up.
 	local other = open(house, enter(house))
-	other:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) pump() eq(#house.handing.visitors, 1)
-	house.clock.now = house.clock.now + 30000 house.handing:soon() pump() eq(#house.handing.visitors, 0)
+	other:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) pump() eq(#house.handing.http_connections, 1)
+	house.clock.now = house.clock.now + 30000 house.handing:schedule_processing() pump() eq(#house.handing.http_connections, 0)
 	house.handing:stop()
 end
 
@@ -1040,14 +1040,14 @@ function T.nonsense_over_sockets()
 	end
 	-- The end of a connection can arrive late on a busy machine. One that never ends still fails here.
 	for _ = 1, 100 do
-		if #house.handing.visitors == 0 then break end
+		if #house.handing.http_connections == 0 then break end
 		idle:recv(16, 50)
 	end
-	eq(#house.handing.visitors, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
+	eq(#house.handing.http_connections, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
 	for _, message in ipairs(house.log) do
 		if message:find("%.lua:") then error("a mistake of our own: " .. message) end
 	end
-	eq(#log, 0, log[1]) eq(#house.handing.devices:list(), 1)
+	eq(#log, 0, log[1]) eq(#house.handing.device_registry:list_devices(), 1)
 	house.handing:stop()
 end
 
@@ -1058,10 +1058,10 @@ function T.a_connection_that_is_reset_ends_quietly()
 	local cookie = enter(house)
 	local one = open(house, cookie)
 	one:send(masked("[" .. hello(P1, 0, 0) .. "]")) pump()
-	eq(house.handing:pages((house.handing.devices:list()[1] or error("nobody")).id), 1)
+	eq(house.handing:count_connected_pages((house.handing.device_registry:list_devices()[1] or error("nobody")).id), 1)
 	-- What was sent to it and not read makes the kernel reset it (tcp.7).
 	one:close() pump()
-	eq(house.handing:pages((house.handing.devices:list()[1] or error("nobody")).id), 0) eq(#house.log, 0, house.log[1])
+	eq(house.handing:count_connected_pages((house.handing.device_registry:list_devices()[1] or error("nobody")).id), 0) eq(#house.log, 0, house.log[1])
 	house.handing:stop()
 end
 
@@ -1071,10 +1071,10 @@ function T.addresses_are_compared_as_browsers_write_them()
 	for text, want in pairs({ ["https://Machine.Example.ts.net/"] = "https://machine.example.ts.net", ["https://machine.example:443"] = "https://machine.example",
 		["https://machine.example:8443"] = "https://machine.example:8443", ["http://localhost:80"] = "http://localhost", ["https://localhost:80"] = "https://localhost:80",
 		["http://[::1]:8000"] = "http://[::1]:8000" }) do
-		eq(servers.origin(text), want, text)
+		eq(servers.parse_origin(text), want, text)
 	end
 	for _, text in ipairs({ "machine.example", "https://machine.example/songs", "https://a@machine.example", "https://machine.example?a", "ftp://machine.example", "https://" }) do
-		eq(servers.origin(text), nil, text)
+		eq(servers.parse_origin(text), nil, text)
 	end
 end
 

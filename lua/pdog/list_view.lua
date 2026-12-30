@@ -641,7 +641,7 @@ function M.new(o, around, feed)
 			to_read, left_to_read = 0, 0
 			return
 		end
-		local files_text = left == 1 and "1 file" or json.number(left) .. " files"
+		local files_text = left == 1 and "1 file" or json.serialize_number(left) .. " files"
 		-- to_read > 0: somebody asked for all of them, and the folder was listed again meanwhile.
 		if is_asked or to_read > 0 or left <= (o.most_read and o.most_read() or 0) then
 			reading.all(wanted)
@@ -924,9 +924,9 @@ function M.new(o, around, feed)
 		-- The sort control counts if the files are read for it too.
 		local by_read = false
 		for _, one in ipairs(kind.parts) do by_read = by_read or one.id == said("by") and one.of ~= nil end
-		if to_read == 0 and not_read > 0 then return says .. " · " .. (not_read == 1 and "1 file not read" or json.number(not_read) .. " files not read") end
+		if to_read == 0 and not_read > 0 then return says .. " · " .. (not_read == 1 and "1 file not read" or json.serialize_number(not_read) .. " files not read") end
 		if to_read == 0 or by_read then return says end
-		return says .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
+		return says .. " · read " .. json.serialize_number(to_read - left_to_read) .. " of " .. json.serialize_number(to_read) .. " files"
 	end, is_kept = function()
 		noted:read("all")
 		return next(filter) ~= nil
@@ -1168,7 +1168,7 @@ function M.new(o, around, feed)
 		noted:read("all")
 		-- How far reading and measuring are is said here and not in the controls that started them: a control keeps its width while the window loads, so that what is
 		-- right of it stays where it's clicked.
-		if to_read > 0 then return "Read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files", true end
+		if to_read > 0 then return "Read " .. json.serialize_number(to_read - left_to_read) .. " of " .. json.serialize_number(to_read) .. " files", true end
 		if not measured or searching or not needs_measured() then return nil, false end
 		local going = measured.says()
 		if going then return going, true end
@@ -1228,12 +1228,12 @@ function M.new(o, around, feed)
 				local outer, last = path:match("^(.*)/([^/]+)$")
 				if not outer or not last then return false end
 				-- The box of each item including its name, and the scroll bar.
-				return last == "bar" or is_there(percent.decoded(last)) and not is_there(percent.decoded(outer:match("[^/]*$") or ""))
+				return last == "bar" or is_there(percent.decode(last)) and not is_there(percent.decode(outer:match("[^/]*$") or ""))
 			end }
 		end,
 		side_preview = around.has_side_preview and { get_width_px = function()
 			noted:read("page")
-			local wide = layout and layout.preview == "true" and json.read(layout.preview_wide or kind.layout.preview_wide or "") or nil
+			local wide = layout and layout.preview == "true" and json.parse(layout.preview_wide or kind.layout.preview_wide or "") or nil
 			return type(wide) == "number" and wide or nil
 		end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end, several = several } or nil,
 		things = { list_selected_resources = function() return searching and {} or chosen() end, has = function(one) return choice:is_key_selected(key_of(one)) end, choose = function(one) choice:select_only({ key_of(one) }) end, came = function(names, told)
@@ -1254,7 +1254,7 @@ function M.new(o, around, feed)
 				now = ""
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
-						local name = percent.decoded(part)
+						local name = percent.decode(part)
 						if is_there(name) and has.supply.is_folder(name) then now = name end
 					end
 				end
@@ -1268,7 +1268,7 @@ function M.new(o, around, feed)
 			if searching or held or over or not wides or now and (now.hover == "false" or now.preview == "true" and around.has_side_preview) then return nil end
 			for _, path in ipairs(paths) do
 				for part in path:gmatch("[^/]+") do
-					local key = percent.decoded(part)
+					local key = percent.decode(part)
 					if thing_at(key) then
 						local small = small_of(key)
 						if not small or not small.text and not small.picture then return nil end
@@ -1283,7 +1283,7 @@ function M.new(o, around, feed)
 			if now_squares then
 				-- A square is the last part of its path, and can be in a thing that isn't in the list.
 				for _, path in ipairs(paths) do
-					local key = now_squares.key_of(percent.decoded(path:match("[^/]*$") or ""))
+					local key = now_squares.key_of(percent.decode(path:match("[^/]*$") or ""))
 					local one = key ~= "" and thing_at(key) or nil
 					if one then return one end
 					find_deep(key, nil)
@@ -1292,7 +1292,7 @@ function M.new(o, around, feed)
 			end
 			for _, path in ipairs(paths) do
 				for part in path:gmatch("[^/]+") do
-					local one = thing_at(percent.decoded(part))
+					local one = thing_at(percent.decode(part))
 					if one then return one end
 				end
 			end

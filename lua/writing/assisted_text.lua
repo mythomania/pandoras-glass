@@ -159,7 +159,7 @@ local function list_problems(self, line, text)
 		if line.is_closed or self.stamp ~= stamp or line.asked ~= asked then return end
 		line.listing = nil
 		if listed.discriminator == "not now" then
-			local again_in_ms = listed.again_in_ms
+			local again_in_ms = listed.retry_after_ms
 			if not again_in_ms then return open_again(self, line, text) end
 			self.o.event_loop.schedule(function() if self.stamp == stamp and line.asked == asked and line.text == text then list_problems(self, line, text) end end, self.o.event_loop.now_ms() + again_in_ms)
 			return
@@ -379,7 +379,7 @@ function Helped:ask(call, told, is_passing)
 			local one = call(text, function(result)
 				if result.discriminator == "done" then answers[i] = { answer_value = result.value, by_line = line } else
 					failed[i] = results.error_message_from_result(result)
-					if result.discriminator == "not now" and not result.again_in_ms then open_again(self, line, text) else end
+					if result.discriminator == "not now" and not result.retry_after_ms then open_again(self, line, text) else end
 				end
 				one_less()
 			end)

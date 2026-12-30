@@ -166,7 +166,7 @@ local function properties_of(line)
 	local all = {}
 	--: is(all, List(property.Property))
 	if line.name == ALIASES then for _, one in ipairs(names_in(line.value)) do all[#all + 1] = { discriminator = "text", name = notebooks.names.alias, text = one } end
-	elseif line.name == "filetags" then for one in line.value:gmatch("[^:%s]+") do all[#all + 1] = property.tag(one) end
+	elseif line.name == "filetags" then for one in line.value:gmatch("[^:%s]+") do all[#all + 1] = property.create_tag_property(one) end
 	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { discriminator = "number", name = line.name, number = tonumber(line.value) or 0 }
 	elseif line.value ~= "" then all[1] = { discriminator = "text", name = line.name, text = line.value } end
 	return all
@@ -306,14 +306,14 @@ local function stamp(word, line)
 	if not before then return nil, nil, nil, "" end
 	local year, month, day, rest = line:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)([^>%]\n]*)[>%]]", before + 1)
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
-	if not rest or not days.is_real(own) then return nil, nil, nil, "" end
+	if not rest or not days.is_valid_day(own) then return nil, nil, nil, "" end
 	local hour, minute = rest:match("(%d%d?):(%d%d)")
 	return own, tonumber(hour or ""), tonumber(minute or ""), rest
 end
 local function stamped(day, hour, minute)
 	--: is(day, days.Day); is(hour, Optional(Number)); is(minute, Optional(Number))
 	--: returns(String)
-	return ("%04d-%02d-%02d %s%s"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday(days.number(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
+	return ("%04d-%02d-%02d %s%s"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday_from_day_number(days.day_number_from_day(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
 end
 -- The line below a heading with one of these dates another; nil takes it away.
 local function planned(content, own, word, said)
@@ -368,15 +368,15 @@ function M.notation(options)
 			look_for_links(drawer.lines)
 		end
 		for _, line in ipairs(top.keywords) do if KEYWORDS[line.name] or line.name == "filetags" then for _, one in ipairs(properties_of(line)) do own.properties[#own.properties + 1] = one end end end
-		for _, one in ipairs(property.texts(own.properties, property.names.tag)) do known[one] = true end
+		for _, one in ipairs(property.list_texts(own.properties, property.names.tag)) do known[one] = true end
 		local folder = paths.folder(key)
 		if folder ~= "" then own.properties[#own.properties + 1] = { discriminator = "text", name = notebooks.names.folder, text = folder } end
 		for _, headed in ipairs(outline_of(own)) do
 			local said, its = {}, headed.drawer
 			--: is(said, List(property.Property))
 			for _, one in ipairs(headed.look.tag_names) do
-				said[#said + 1] = property.tag(one)
-				if not known[one] then own.properties[#own.properties + 1], known[one] = property.tag(one), true end
+				said[#said + 1] = property.create_tag_property(one)
+				if not known[one] then own.properties[#own.properties + 1], known[one] = property.create_tag_property(one), true end
 			end
 			if its then
 				for _, one in ipairs(said_by(its.lines)) do said[#said + 1] = one end
@@ -421,7 +421,7 @@ function M.notation(options)
 	local function new_id(seed)
 		--: is(seed, String)
 		--: returns(String)
-		local digits = hash.hex(hash.sha1(seed .. clock.now_unix_seconds()))
+		local digits = hash.hex_from_bytes(hash.sha1(seed .. clock.now_unix_seconds()))
 		return digits:sub(1, 8) .. "-" .. digits:sub(9, 12) .. "-4" .. digits:sub(14, 16) .. "-8" .. digits:sub(18, 20) .. "-" .. digits:sub(21, 32)
 	end
 
@@ -538,7 +538,7 @@ function M.notation(options)
 		--: returns(Optional(String), Optional(String), Optional(String))
 		local at = read_.reading.blocks_at[block]
 		if not at then return nil, nil, "links can't point to this" end
-		local name = hash.hex(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
+		local name = hash.hex_from_bytes(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
 		if block.discriminator == "heading" then
 			local own = heading_at(read_, block)
 			if not own then return nil, nil, "links can't point to this" end
@@ -600,8 +600,8 @@ function M.notation(options)
 			if name == property.names.tag then
 				local there = {}
 				--: is(there, Set(String))
-				for _, one in ipairs(property.texts(before, name)) do there[one] = true end
-				for _, one in ipairs(property.texts(taken, name)) do if not there[one] and #property.texts(head.read.properties, name) > 0 then return nil, ("%s isn't a tag of the file; at a heading it only goes with that"):format(one) end end
+				for _, one in ipairs(property.list_texts(before, name)) do there[one] = true end
+				for _, one in ipairs(property.list_texts(taken, name)) do if not there[one] and #property.list_texts(head.read.properties, name) > 0 then return nil, ("%s isn't a tag of the file; at a heading it only goes with that"):format(one) end end
 			end
 			local value, why = changed(name, before, taken, put)
 			if not value then return nil, why end
@@ -672,7 +672,7 @@ function M.notation(options)
 	local own = { read = read, names_of = function(_, read_)
 		local all = { folded(read_.title) }
 		--: is(all, List(String))
-		for _, one in ipairs(property.texts(read_.properties, notebooks.names.alias)) do all[#all + 1] = folded(one) end
+		for _, one in ipairs(property.list_texts(read_.properties, notebooks.names.alias)) do all[#all + 1] = folded(one) end
 		local id = id_of(read_)
 		if id then all[#all + 1] = "id:" .. id:lower() end
 		for _, one in ipairs(outline_of(read_)) do
@@ -723,7 +723,7 @@ function M.notation(options)
 		if not own then return nil, "only a heading can have properties in Org" end
 		local before, there = {}, own.drawer
 		--: is(before, List(property.Property))
-		for _, one in ipairs(own.look.tag_names) do before[#before + 1] = property.tag(one) end
+		for _, one in ipairs(own.look.tag_names) do before[#before + 1] = property.create_tag_property(one) end
 		if there then for _, one in ipairs(said_by(there.lines)) do before[#before + 1] = one end end
 		local tags = nil
 		--: is(tags, Optional(String))

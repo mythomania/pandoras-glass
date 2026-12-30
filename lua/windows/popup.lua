@@ -48,7 +48,7 @@ function Popups:open(parent, place)
 	local sys, root = self.sys, self.root
 	if not root then return nil, "the window isn't shown" end
 	local base = parent and parent.pane or root
-	if parent and parent.closed then return nil, "the popup that it belongs to is closed" end
+	if parent and parent.is_popup_closed then return nil, "the popup that it belongs to is closed" end
 	if not base.is_drawn then return nil, "what it belongs to isn't shown yet" end
 	if place.grab then
 		local top = nil
@@ -60,17 +60,17 @@ function Popups:open(parent, place)
 		if top ~= parent then error("another popup has the grab; it has to be closed first", 0) end
 	end
 	local c, around = sys.c, whole(place.margin)
-	local pane, why = panes(sys, c.WIN_POPUP + ((place.translucent or place.margin) and c.WIN_CLEAR or 0) + self.looks, base, "")
+	local pane, why = panes(sys, c.WIN_POPUP + ((place.is_translucent or place.margin) and c.WIN_CLEAR or 0) + self.looks, base, "")
 	if not pane then return nil, why end
 	c.win_window_margin(pane.window, around.left, around.top, around.right, around.bottom)
 	pane:put(placed(self, base, around, place))
 	pane:look()
 	local popup = setmetatable({ popups = self, parent = parent, pane = pane, place = place, margin = around, grab = place.grab or false, w = pane.w, h = pane.h, scale = root.scale,
-		is_told = false, closed = false }, Popup)
+		is_told = false, is_popup_closed = false }, Popup)
 	self.list[#self.list + 1] = popup
 	self.tell("open", popup)
 	self.later(function()
-		if popup.closed then return end
+		if popup.is_popup_closed then return end
 		popup.is_told = true
 		self.tell("resize", popup)
 	end)
@@ -112,7 +112,7 @@ function Popup:get_position()
 	return self.pane.x - root.x, self.pane.y - root.y
 end
 
-function Popup:ready() return self.is_told and self.pane:ready() end
+function Popup:can_draw_frame() return self.is_told and self.pane:ready() end
 -- A move takes effect at once here.
 function Popup:is_placed()
 	--: returns(Boolean)
@@ -125,7 +125,7 @@ function Popup:present_frame(list, changed)
 end
 
 -- What lies behind it is blurred by nobody here.
-function Popup:blur()
+function Popup:set_background_blur()
 	--: returns(Boolean)
 	return false
 end
@@ -139,7 +139,7 @@ function Popup:move(place)
 	--: is(place, Place)
 	--: returns(Boolean)
 	local popups, pane, root = self.popups, self.pane, self.popups.root
-	if self.closed or not root then return false end
+	if self.is_popup_closed or not root then return false end
 	self.place = place
 	pane:put(placed(popups, self.parent and self.parent.pane or root, self.margin, place))
 	self:measure()
@@ -157,14 +157,14 @@ end
 function Popup:finish(told)
 	--: is(told, Boolean)
 	--: returns()
-	if self.closed then return end
+	if self.is_popup_closed then return end
 	local popups = self.popups
 	local list = popups.list
 	for i = #list, 1, -1 do
 		local p = list[i]
 		if p and p.parent == self then p:finish(told) end
 	end
-	self.closed = true
+	self.is_popup_closed = true
 	for i, p in ipairs(list) do
 		if p == self then
 			table.remove(list, i)

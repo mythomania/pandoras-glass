@@ -36,7 +36,7 @@ function M.of_answer(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(AcpAbilities), Optional(String))
 	local given = fields_of(value) or NONE
-	if given.protocolVersion ~= VERSION then return nil, "it speaks version " .. json.write(given.protocolVersion or "unknown") .. " of the Agent Client Protocol, and only version 1 is known here" end
+	if given.protocolVersion ~= VERSION then return nil, "it speaks version " .. json.serialize(given.protocolVersion or "unknown") .. " of the Agent Client Protocol, and only version 1 is known here" end
 	local can, sign_ins = fields_of(given.agentCapabilities) or NONE, {}
 	--: is(sign_ins, List(String))
 	local of_sessions = fields_of(can.sessionCapabilities) or NONE

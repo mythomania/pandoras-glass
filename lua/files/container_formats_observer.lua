@@ -16,7 +16,7 @@ local folder_observer = require("folders.folder_observer")
 --: Format_look_inside = { does = "container_formats.Format.look_inside", on = container_formats.Format, given = file.File, result = Optional(results.Result(container_formats.Inside)) }
 --: Call = OneOf(Format_recognize, Format_look_inside, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, collection_observer.Collection_find_items, collection_observer.Collection_add_file, collection_observer.Collection_add_file_in_pieces, collection_observer.Collection_list_property_names, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Format = Optional(Function({ container_formats.Format }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
+--: Visitor = { Format = Optional(Function({ container_formats.Format }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -128,7 +128,7 @@ end
 function texts.OneContent(value)
 	--: is(value, container_formats.OneContent)
 	--: returns(String)
-	return call_observer.fields("OneContent", call_observer.field("file", file_observer.texts.File(value.file)))
+	return call_observer.format_record("OneContent", call_observer.format_field("file", file_observer.texts.File(value.file)))
 end
 function walks.OneContent(value, visitor)
 	--: is(value, container_formats.OneContent)
@@ -160,7 +160,7 @@ end
 function texts.FolderInside(value)
 	--: is(value, container_formats.FolderInside)
 	--: returns(String)
-	return call_observer.fields("FolderInside", call_observer.field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.field("problems", call_observer.list_text(call_observer.quoted)(value.problems)) .. call_observer.field("loses_if_changed", call_observer.list_text(call_observer.loss_text)(value.loses_if_changed)))
+	return call_observer.format_record("FolderInside", call_observer.format_field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.format_field("problems", call_observer.create_list_formatter(call_observer.quote_text)(value.problems)) .. call_observer.format_field("loses_if_changed", call_observer.create_list_formatter(call_observer.text_from_data_loss)(value.loses_if_changed)))
 end
 function walks.FolderInside(value, visitor)
 	--: is(value, container_formats.FolderInside)
@@ -192,7 +192,7 @@ end
 function texts.FilesInside(value)
 	--: is(value, container_formats.FilesInside)
 	--: returns(String)
-	return call_observer.fields("FilesInside", call_observer.field("collection", collection_observer.texts.Collection(value.collection)) .. call_observer.field("problems", call_observer.list_text(call_observer.quoted)(value.problems)) .. call_observer.field("loses_if_changed", call_observer.list_text(call_observer.loss_text)(value.loses_if_changed)))
+	return call_observer.format_record("FilesInside", call_observer.format_field("collection", collection_observer.texts.Collection(value.collection)) .. call_observer.format_field("problems", call_observer.create_list_formatter(call_observer.quote_text)(value.problems)) .. call_observer.format_field("loses_if_changed", call_observer.create_list_formatter(call_observer.text_from_data_loss)(value.loses_if_changed)))
 end
 function walks.FilesInside(value, visitor)
 	--: is(value, container_formats.FilesInside)
@@ -255,7 +255,7 @@ function kinds.Format(watcher)
 			name = value.name,
 			recognize = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_recognize(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.boolean, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_recognize(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.boolean_wrapper, watcher.began, function(result)
 				local call = { does = "container_formats.Format.recognize", on = on(), given = given_noted, result = result } --: is(call, Format_recognize)
 				return call
 			end)(told)
@@ -277,7 +277,7 @@ end
 function texts.Format(value)
 	--: is(value, container_formats.Format)
 	--: returns(String)
-	return call_observer.fields("Format", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Format", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Format(value, visitor)
 	--: is(value, container_formats.Format)
@@ -512,9 +512,9 @@ function M.to_text(call)
 	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_observer.to_text(call)
 	elseif call.does == "container_formats.Format.recognize" then
-		return texts.Format(call.on) .. ": recognize(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.result_text(call_observer.boolean_text)(call.result)
+		return texts.Format(call.on) .. ": recognize(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_boolean)(call.result)
 	else
-		return texts.Format(call.on) .. ": look_inside(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.result_text(texts.Inside)(call.result)
+		return texts.Format(call.on) .. ": look_inside(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(texts.Inside)(call.result)
 	end
 end
 

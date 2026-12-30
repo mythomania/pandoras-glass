@@ -17,264 +17,264 @@
 --   calls:close(): what a page began to write and didn't finish is given up
 local hash = require("web.hash")
 local json = require("web.json")
-local reaching = require("web.resource_server")
+local resource_server = require("web.resource_server")
 local results = require("results")
 
 local M = {}
 
-local LATER_MS = 5000
+local ACCEPTED_RESPONSE_DELAY_MS = 5000
 -- For how long what became of a change is known, and what it gave is there, when nobody comes any more; and how long an answer that was late waits for who asked.
-local KNOWN_MS, FETCHED_MS = 60 * 60 * 1000, 60 * 1000
+local CALL_RETENTION_MS, UNCLAIMED_RESPONSE_RETENTION_MS = 60 * 60 * 1000, 60 * 1000
 -- Under way at once.
-local MOST = 256
+local MAX_RUNNING_CALLS = 256
 
 --: local Json = json.Json
---: local Answer = reaching.Answer
---: local Running = results.Operation
+--: local HttpResponse = resource_server.HttpResponse
+--: local Operation = results.Operation
 --: local Progress = results.Progress
---: Hear = Function({ Answer }, {})
---: Waiting = { ready = Function({}, {}), progress = Function({ Progress }, {}) }
---: Hearer = { hear = Hear, later_at = Optional(Number) }
+--: HttpResponseCallback = Function({ HttpResponse }, {})
+--: CompletionListener = { on_call_finished = Function({}, {}), on_call_progress = Function({ Progress }, {}) }
+--: PendingResponse = { send_http_response = HttpResponseCallback, accepted_response_at_ms = Optional(Number) }
 -- question: of one that only reads; nil: of a change. forgets_at: when nobody can want it any more; nil: as long as it's under way or somebody waits
---: Call = { key = String, question = Optional(String), is_late = Boolean, running = Optional(Running), answer = Optional(Answer), hearers = List(Hearer), waiting = List(Waiting), forgets_at = Optional(Number) }
---: Options = { reached = reaching.Reached, now_ms = Function({}, { Number }), random = Function({ Number }, { String }), began_ms = Number, soon = Function({}, {}) }
+--: TrackedCall = { call_key = String, read_request = Optional(String), is_accepted_response_sent = Boolean, running_operation = Optional(Operation), call_response = Optional(HttpResponse), pending_responses = List(PendingResponse), completion_listeners = List(CompletionListener), expires_at_ms = Optional(Number) }
+--: CallRegistryOptions = { resource_server = resource_server.ResourceServer, now_ms = Function({}, { Number }), random = Function({ Number }, { String }), program_started_at_ms = Number, schedule_processing = Function({}, {}) }
 
-local Calls = {}
-Calls.__index = Calls
+local CallRegistry = {}
+CallRegistry.__index = CallRegistry
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Calls)
-	local all = {}
-	--: is(all, Map(String, Call))
-	return setmetatable({ all = all, reached = o.reached, now_ms = o.now_ms, random = o.random, began_ms = o.began_ms, soon = o.soon, used_at = o.now_ms() }, Calls)
+function M.new(options)
+	--: is(options, CallRegistryOptions)
+	--: returns(CallRegistry)
+	local calls_by_key = {}
+	--: is(calls_by_key, Map(String, TrackedCall))
+	return setmetatable({ calls_by_key = calls_by_key, resource_server = options.resource_server, now_ms = options.now_ms, random = options.random, program_started_at_ms = options.program_started_at_ms, schedule_processing = options.schedule_processing, last_used_at_ms = options.now_ms() }, CallRegistry)
 end
 
-local function said(status, body)
+local function create_json_response(status, body)
 	--: is(status, Number)
 	--: is(body, String)
-	--: returns(Answer)
-	return { status = status, type = "application/json", body = body, holds = "nothing private", lasts = false }
+	--: returns(HttpResponse)
+	return { status = status, response_content_type = "application/json", body = body, response_sensitivity = "nothing private", is_response_immutable = false }
 end
 
-local function not_now(why)
-	--: is(why, String)
-	--: returns(Answer)
-	return said(503, '{"discriminator":"not now","why":' .. json.text(why) .. "}")
+local function create_unavailable_response(error_message)
+	--: is(error_message, String)
+	--: returns(HttpResponse)
+	return create_json_response(503, '{"discriminator":"not now","why":' .. json.serialize_text(error_message) .. "}")
 end
 
-local function take_out(list, one)
+local function remove_from_list(list, item)
 	--: is(list, List(T))
-	--: is(one, T)
+	--: is(item, T)
 	--: returns()
-	for i = #list, 1, -1 do if list[i] == one then table.remove(list, i) end end
+	for index = #list, 1, -1 do if list[index] == item then table.remove(list, index) end end
 end
 
 -- Nobody listens to one that only reads: it needn't go on.
-local function look_after(self, call)
-	--: is(self, Calls)
-	--: is(call, Call)
+local function update_expiration(self, call)
+	--: is(self, CallRegistry)
+	--: is(call, TrackedCall)
 	--: returns()
-	if #call.hearers > 0 or #call.waiting > 0 then
-		call.forgets_at = nil
+	if #call.pending_responses > 0 or #call.completion_listeners > 0 then
+		call.expires_at_ms = nil
 		return
 	end
-	if call.question and not call.is_late and not call.answer then
-		self.all[call.key] = nil
-		local running = call.running
-		if running then running.cancel() end
+	if call.read_request and not call.is_accepted_response_sent and not call.call_response then
+		self.calls_by_key[call.call_key] = nil
+		local operation = call.running_operation
+		if operation then operation.cancel() end
 		return
 	end
-	if call.question or call.answer then
-		call.forgets_at = call.forgets_at or self.now_ms() + (call.question and FETCHED_MS or KNOWN_MS)
-		self.soon()
+	if call.read_request or call.call_response then
+		call.expires_at_ms = call.expires_at_ms or self.now_ms() + (call.read_request and UNCLAIMED_RESPONSE_RETENTION_MS or CALL_RETENTION_MS)
+		self.schedule_processing()
 	end
 end
 
-local function listen(self, call, is_patient, hear)
-	--: is(self, Calls)
-	--: is(call, Call)
+local function add_pending_response(self, call, is_patient, callback)
+	--: is(self, CallRegistry)
+	--: is(call, TrackedCall)
 	--: is(is_patient, Boolean)
-	--: is(hear, Hear)
+	--: is(callback, HttpResponseCallback)
 	--: returns(Function({}, {}))
-	local answer = call.answer
-	if answer then
-		if call.question then self.all[call.key] = nil end
-		hear(answer)
+	local response = call.call_response
+	if response then
+		if call.read_request then self.calls_by_key[call.call_key] = nil end
+		callback(response)
 		return function() end
 	end
-	local later_at = nil
-	--: is(later_at, Optional(Number))
-	if not is_patient then later_at = self.now_ms() + LATER_MS end
-	local one = { hear = hear, later_at = later_at } --: is(one, Hearer)
-	call.hearers[#call.hearers + 1] = one
-	call.forgets_at = nil
-	self.soon()
+	local accepted_response_at_ms = nil
+	--: is(accepted_response_at_ms, Optional(Number))
+	if not is_patient then accepted_response_at_ms = self.now_ms() + ACCEPTED_RESPONSE_DELAY_MS end
+	local pending_response = { send_http_response = callback, accepted_response_at_ms = accepted_response_at_ms } --: is(pending_response, PendingResponse)
+	call.pending_responses[#call.pending_responses + 1] = pending_response
+	call.expires_at_ms = nil
+	self.schedule_processing()
 	return function()
-		take_out(call.hearers, one)
-		if self.all[call.key] == call then look_after(self, call) end
+		remove_from_list(call.pending_responses, pending_response)
+		if self.calls_by_key[call.call_key] == call then update_expiration(self, call) end
 	end
 end
 
 -- begin(hear) -> its Running
-local function begin(self, key, question, is_patient, hear, start)
-	--: is(self, Calls)
+local function start_call(self, key, read_request, is_patient, callback, start_operation)
+	--: is(self, CallRegistry)
 	--: is(key, String)
-	--: is(question, Optional(String))
+	--: is(read_request, Optional(String))
 	--: is(is_patient, Boolean)
-	--: is(hear, Hear)
-	--: is(start, Function({ Hear }, { Running }))
+	--: is(callback, HttpResponseCallback)
+	--: is(start_operation, Function({ HttpResponseCallback }, { Operation }))
 	--: returns(Function({}, {}))
-	local count = 0
-	for _, one in pairs(self.all) do if not one.answer then count = count + 1 end end
-	if count >= MOST then
-		hear(not_now("Too many requests at once."))
+	local running_count = 0
+	for _, call in pairs(self.calls_by_key) do if not call.call_response then running_count = running_count + 1 end end
+	if running_count >= MAX_RUNNING_CALLS then
+		callback(create_unavailable_response("Too many requests at once."))
 		return function() end
 	end
-	local new = { key = key, question = question, is_late = false, running = nil, answer = nil, hearers = {}, waiting = {}, forgets_at = nil }
-	--: is(new, Call)
-	local all = self.all
-	all[key] = new
-	local call = all[key]
-	local leave = listen(self, call, is_patient, hear)
-	local running = start(function(answer)
-		if call.answer then return end
-		call.answer, call.running = answer, nil
-		local hearers, waiting = call.hearers, call.waiting
-		call.hearers, call.waiting = {}, {}
-		if question and #hearers > 0 then self.all[key] = nil end
-		for _, one in ipairs(hearers) do one.hear(answer) end
-		for _, one in ipairs(waiting) do one.ready() end
-		if self.all[key] == call then look_after(self, call) end
+	local new_call = { call_key = key, read_request = read_request, is_accepted_response_sent = false, running_operation = nil, call_response = nil, pending_responses = {}, completion_listeners = {}, expires_at_ms = nil }
+	--: is(new_call, TrackedCall)
+	local calls_by_key = self.calls_by_key
+	calls_by_key[key] = new_call
+	local call = calls_by_key[key]
+	local stop_waiting = add_pending_response(self, call, is_patient, callback)
+	local operation = start_operation(function(response)
+		if call.call_response then return end
+		call.call_response, call.running_operation = response, nil
+		local pending_responses, completion_listeners = call.pending_responses, call.completion_listeners
+		call.pending_responses, call.completion_listeners = {}, {}
+		if read_request and #pending_responses > 0 then self.calls_by_key[key] = nil end
+		for _, pending_response in ipairs(pending_responses) do pending_response.send_http_response(response) end
+		for _, listener in ipairs(completion_listeners) do listener.on_call_finished() end
+		if self.calls_by_key[key] == call then update_expiration(self, call) end
 	end)
-	if call.answer then return leave end
-	call.running = running
-	local follow = running.follow_progress
-	if follow then follow(function(progress) for _, one in ipairs(call.waiting) do one.progress(progress) end end) end
-	return leave
+	if call.call_response then return stop_waiting end
+	call.running_operation = operation
+	local follow_progress = operation.subscribe_to_progress
+	if follow_progress then follow_progress(function(progress) for _, listener in ipairs(call.completion_listeners) do listener.on_call_progress(progress) end end) end
+	return stop_waiting
 end
 
-function Calls:read(at, name, query, is_patient, hear)
-	--: is(at, String)
+function CallRegistry:handle_read(address, name, query, is_patient, callback)
+	--: is(address, String)
 	--: is(name, String)
 	--: is(query, String)
 	--: is(is_patient, Boolean)
-	--: is(hear, Hear)
+	--: is(callback, HttpResponseCallback)
 	--: returns(Function({}, {}))
-	local question = at .. "\n" .. name .. "\n" .. query
-	for _, one in pairs(self.all) do
-		if one.question == question and one.is_late then return listen(self, one, is_patient, hear) end
+	local read_request = address .. "\n" .. name .. "\n" .. query
+	for _, call in pairs(self.calls_by_key) do
+		if call.read_request == read_request and call.is_accepted_response_sent then return add_pending_response(self, call, is_patient, callback) end
 	end
-	return begin(self, hash.hex(self.random(16)), question, is_patient, hear, function(told) return self.reached:get(at, name, query, told) end)
+	return start_call(self, hash.hex_from_bytes(self.random(16)), read_request, is_patient, callback, function(on_response) return self.resource_server:handle_get(address, name, query, on_response) end)
 end
 
-function Calls:change(key, at, name, given, is_patient, hear)
+function CallRegistry:handle_change(key, address, name, argument, is_patient, callback)
 	--: is(key, String)
-	--: is(at, String)
+	--: is(address, String)
 	--: is(name, String)
-	--: is(given, Optional(Json))
+	--: is(argument, Optional(Json))
 	--: is(is_patient, Boolean)
-	--: is(hear, Hear)
+	--: is(callback, HttpResponseCallback)
 	--: returns(Function({}, {}))
-	local before = self.all[key]
-	if before then return listen(self, before, is_patient, hear) end
-	return begin(self, key, nil, is_patient, hear, function(told) return self.reached:change(key, at, name, given, told) end)
+	local existing_call = self.calls_by_key[key]
+	if existing_call then return add_pending_response(self, existing_call, is_patient, callback) end
+	return start_call(self, key, nil, is_patient, callback, function(on_response) return self.resource_server:handle_post(key, address, name, argument, on_response) end)
 end
 
-function Calls:find(key, is_patient, hear)
+function CallRegistry:find_response(key, is_patient, callback)
 	--: is(key, String)
 	--: is(is_patient, Boolean)
-	--: is(hear, Hear)
+	--: is(callback, HttpResponseCallback)
 	--: returns(Function({}, {}))
-	local before = self.all[key]
-	if before then return listen(self, before, is_patient, hear) end
-	local now = self.now_ms()
+	local existing_call = self.calls_by_key[key]
+	if existing_call then return add_pending_response(self, existing_call, is_patient, callback) end
+	local now_ms = self.now_ms()
 	-- It may still be on its way, and whoever hears of this takes it as not done.
-	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("The request arrived too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
-	self.soon()
-	hear(said(404, '{"discriminator":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
+	self.calls_by_key[key] = { call_key = key, read_request = nil, is_accepted_response_sent = false, running_operation = nil, call_response = create_unavailable_response("The request arrived too late."), pending_responses = {}, completion_listeners = {}, expires_at_ms = now_ms + CALL_RETENTION_MS }
+	self.schedule_processing()
+	callback(create_json_response(404, '{"discriminator":"unknown","knows_ms":' .. ("%d"):format(math.min(now_ms - self.program_started_at_ms, CALL_RETENTION_MS)) .. "}"))
 	return function() end
 end
 
-function Calls:stop(key)
+function CallRegistry:cancel_call(key)
 	--: is(key, String)
 	--: returns()
-	local call = self.all[key]
-	local running = call and call.running
-	if running then running.cancel() end
+	local call = self.calls_by_key[key]
+	local operation = call and call.running_operation
+	if operation then operation.cancel() end
 end
 
-function Calls:wait(key, waiting)
+function CallRegistry:wait_for_completion(key, listener)
 	--: is(key, String)
-	--: is(waiting, Waiting)
+	--: is(listener, CompletionListener)
 	--: returns(Function({}, {}))
-	local call = self.all[key]
-	if not call or call.answer then
-		waiting.ready()
+	local call = self.calls_by_key[key]
+	if not call or call.call_response then
+		listener.on_call_finished()
 		return function() end
 	end
-	call.waiting[#call.waiting + 1] = waiting
-	call.forgets_at = nil
+	call.completion_listeners[#call.completion_listeners + 1] = listener
+	call.expires_at_ms = nil
 	return function()
-		take_out(call.waiting, waiting)
-		if self.all[key] == call then look_after(self, call) end
+		remove_from_list(call.completion_listeners, listener)
+		if self.calls_by_key[key] == call then update_expiration(self, call) end
 	end
 end
 
-function Calls:follow(at, name, hear) return self.reached:follow(at, name, hear) end
+function CallRegistry:subscribe(address, name, callback) return self.resource_server:subscribe(address, name, callback) end
 
-function Calls:content(at, told) return self.reached:content(at, told) end
+function CallRegistry:open_content(address, callback) return self.resource_server:open_content(address, callback) end
 
-function Calls:used() self.used_at = self.now_ms() end
+function CallRegistry:mark_used() self.last_used_at_ms = self.now_ms() end
 
-function Calls:turn()
+function CallRegistry:process_pending_work()
 	--: returns(Optional(Number))
-	local now, next_time = self.now_ms(), nil
-	--: is(next_time, Optional(Number))
-	local all = {}
-	--: is(all, List(Call))
-	for _, one in pairs(self.all) do all[#all + 1] = one end
-	for _, call in ipairs(all) do
-		local hearers = {}
-		--: is(hearers, List(Hearer))
-		for i, one in ipairs(call.hearers) do hearers[i] = one end
-		for _, one in ipairs(hearers) do
-			local at = one.later_at
-			if at and at <= now then
-				take_out(call.hearers, one)
-				call.is_late = true
-				one.hear(said(202, '{"discriminator":"later","call":' .. json.text(call.key) .. "}"))
-				if self.all[call.key] == call then look_after(self, call) end
-			elseif at then next_time = next_time and math.min(next_time, at) or at end
+	local now_ms, next_time_ms = self.now_ms(), nil
+	--: is(next_time_ms, Optional(Number))
+	local calls = {}
+	--: is(calls, List(TrackedCall))
+	for _, call in pairs(self.calls_by_key) do calls[#calls + 1] = call end
+	for _, call in ipairs(calls) do
+		local pending_responses = {}
+		--: is(pending_responses, List(PendingResponse))
+		for index, pending_response in ipairs(call.pending_responses) do pending_responses[index] = pending_response end
+		for _, pending_response in ipairs(pending_responses) do
+			local accepted_response_at_ms = pending_response.accepted_response_at_ms
+			if accepted_response_at_ms and accepted_response_at_ms <= now_ms then
+				remove_from_list(call.pending_responses, pending_response)
+				call.is_accepted_response_sent = true
+				pending_response.send_http_response(create_json_response(202, '{"discriminator":"later","call":' .. json.serialize_text(call.call_key) .. "}"))
+				if self.calls_by_key[call.call_key] == call then update_expiration(self, call) end
+			elseif accepted_response_at_ms then next_time_ms = next_time_ms and math.min(next_time_ms, accepted_response_at_ms) or accepted_response_at_ms end
 		end
-		local forgets_at = call.forgets_at
-		if forgets_at and forgets_at <= now then
-			self.all[call.key] = nil
-			local running = call.running
-			if running then running.cancel() end
-		elseif forgets_at then next_time = next_time and math.min(next_time, forgets_at) or forgets_at end
+		local expires_at_ms = call.expires_at_ms
+		if expires_at_ms and expires_at_ms <= now_ms then
+			self.calls_by_key[call.call_key] = nil
+			local operation = call.running_operation
+			if operation then operation.cancel() end
+		elseif expires_at_ms then next_time_ms = next_time_ms and math.min(next_time_ms, expires_at_ms) or expires_at_ms end
 	end
-	local gone_at = self.used_at + KNOWN_MS
-	if gone_at > now then next_time = next_time and math.min(next_time, gone_at) or gone_at end
-	return next_time and math.max(0, next_time - now)
+	local registry_expires_at_ms = self.last_used_at_ms + CALL_RETENTION_MS
+	if registry_expires_at_ms > now_ms then next_time_ms = next_time_ms and math.min(next_time_ms, registry_expires_at_ms) or registry_expires_at_ms end
+	return next_time_ms and math.max(0, next_time_ms - now_ms)
 end
 
-function Calls:is_gone()
+function CallRegistry:is_expired()
 	--: returns(Boolean)
-	if self.now_ms() - self.used_at < KNOWN_MS then return false end
-	for _, one in pairs(self.all) do if not one.answer then return false end end
+	if self.now_ms() - self.last_used_at_ms < CALL_RETENTION_MS then return false end
+	for _, call in pairs(self.calls_by_key) do if not call.call_response then return false end end
 	return true
 end
 
-function Calls:close()
-	for _, one in pairs(self.all) do
-		local running = one.running
-		if one.question and running then running.cancel() end
+function CallRegistry:close()
+	for _, call in pairs(self.calls_by_key) do
+		local operation = call.running_operation
+		if call.read_request and operation then operation.cancel() end
 	end
-	self.all = {}
-	self.reached:close()
+	self.calls_by_key = {}
+	self.resource_server:close()
 end
 
-M.Calls = Calls
+M.CallRegistry = CallRegistry
 
 return M

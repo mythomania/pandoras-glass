@@ -40,7 +40,7 @@ return function(tools, open)
 			--: is(finish, results.ResultCallback(String))
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() or is_over then return finish({ discriminator = "stopped" }) end
+				if steps.is_canceled() or is_over then return finish({ discriminator = "stopped" }) end
 				if archive and (archive.is_closed() or at > index or at == index and given > own_given) then begin() end
 				local own = archive or open()
 				archive = own

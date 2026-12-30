@@ -75,7 +75,7 @@ local function format_of(name)
 	return FORMATS[texts.fold(name:match("%.([^.]+)$") or "")]
 end
 
-local kind = board_codec.Edit(carried.DATA)
+local kind = board_codec.Edit(carried.DATA_ONLY_ENDPOINT)
 -- Each edit as JSON, once: a step stays the same, and making 20,000 of them takes 180 ms.
 local written = weak.create() --: is(written, weak.WeakTable(Edit, json.Json))
 local function json_of_one(edit)
@@ -83,7 +83,7 @@ local function json_of_one(edit)
 	--: returns(json.Json)
 	local known = written.get(edit)
 	if known == nil then
-		known = saved_board.to_saved(json.read(kind.write(edit, "")) or error("an edit can be read", 0))
+		known = saved_board.to_saved(json.parse(kind.write(edit, "")) or error("an edit can be read", 0))
 		written.set(edit, known)
 	end
 	return known
@@ -99,7 +99,7 @@ local function edits_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(Edit))
 	local out = {} --: is(out, List(Edit))
-	for i, one in ipairs(values.items(value)) do out[i] = kind.read(saved_board.from_saved(one)) end
+	for i, one in ipairs(values.expect_items(value)) do out[i] = kind.read(saved_board.from_saved(one)) end
 	return out
 end
 
@@ -596,8 +596,8 @@ function M.new(o)
 				end
 				return hands.key("escape")
 			end, hold = function(id, is_down, input) return not (is_down and is_text) and hands.handle_drag_key(id, is_down, input) end, again = function(data)
-				local f = values.fields(data)
-				return change_of(values.text(f.text), edits_of(f.forth), edits_of(f.back))
+				local f = values.expect_fields(data)
+				return change_of(values.expect_text(f.text), edits_of(f.forth), edits_of(f.back))
 			end, places = function()
 				local out, now, shown_at = {}, board, frame --: is(out, List(way.Place))
 				if is_text or not now or not shown_at then return out end

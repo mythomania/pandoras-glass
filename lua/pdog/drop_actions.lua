@@ -35,7 +35,7 @@ function M.new(o)
 	local function asked(given)
 		--: is(given, selections.DataOffer)
 		--: returns(Optional(String))
-		local keys = given.keys
+		local keys = given.get_pressed_modifiers
 		local held = keys and keys()
 		if not held then return nil end
 		local names = {} --: is(names, List(String))
@@ -57,7 +57,7 @@ function M.new(o)
 		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
 		if is_own then return not can_move_own and "copy" or wanted or usual end
 		-- Only files are moved, and only if the other program allows it: a text would be lost if saving it failed.
-		local can_move = given.can_move
+		local can_move = given.is_move_allowed
 		if wanted == "move" and not (given.types[FILES] and can_move and can_move()) then wanted = nil end
 		return wanted or "copy"
 	end

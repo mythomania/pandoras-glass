@@ -339,7 +339,7 @@ function M.is_digest_of(said, text)
 	--: is(said, String); is(text, String)
 	--: returns(Boolean)
 	-- Earlier versions had SHA-256.
-	return said == (#said == 64 and hash.hex(hash.sha256(text)) or M.digest(text))
+	return said == (#said == 64 and hash.hex_from_bytes(hash.sha256(text)) or M.digest(text))
 end
 
 function M.is_of(said, content)

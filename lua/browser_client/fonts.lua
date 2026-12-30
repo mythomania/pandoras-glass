@@ -18,7 +18,7 @@ local function families(choice, usual)
 		--: is(name, Optional(String))
 		--: returns()
 		-- A browser can't use a file of the computer.
-		if name and not name:find("^~?/") then out[#out + 1] = GENERIC[name] and name or json.any_text(name) end
+		if name and not name:find("^~?/") then out[#out + 1] = GENERIC[name] and name or json.serialize_surrogateescape_text(name) end
 	end
 	add(choice and choice.family)
 	for _, name in ipairs(choice and choice.fallback or {}) do add(name) end
@@ -30,7 +30,7 @@ local function tagged(all)
 	--: is(all, Optional(Map(String, Number)))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for tag, value in pairs(all or {}) do out[#out + 1] = json.any_text(tag) .. " " .. value end
+	for tag, value in pairs(all or {}) do out[#out + 1] = json.serialize_surrogateescape_text(tag) .. " " .. value end
 	table.sort(out)
 	return table.concat(out, ", ")
 end

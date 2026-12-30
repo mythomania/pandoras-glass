@@ -15,10 +15,10 @@ local own_settings = require("pdog.settings")
 return function(o)
 	--: is(o, Options)
 	local sys, look, on_disk = o.sys, o.look, { path_of = o.path_of }
-	local model_card, read_model = sys.model_card, sys.read_model
+	local model_card, read_model = sys.model_gpu_process, sys.read_3d_model
 	local function limits() return o.settings.now().model_limits end
 	local function limit_models()
-		if sys.limit_models then sys.limit_models(limits().max_reader_memory_mebibytes.value * 2 ^ 20, limits().max_read_seconds.value * 1000) end
+		if sys.set_3d_model_limits then sys.set_3d_model_limits(limits().max_reader_memory_mebibytes.value * 2 ^ 20, limits().max_read_seconds.value * 1000) end
 	end
 	limit_models()
 	look.follow(limit_models)
@@ -26,7 +26,7 @@ return function(o)
 	local model_opening = model_card and model_files and openings({ memory = sys.memory, schedule = sys.schedule,
 		picture = function(from, done)
 			local side = limits().max_texture_size_pixels.value
-			sys.read_picture({ path = from.path, bytes = from.bytes, enlarged = nil }, { fit = { width = side, height = side } }, function(image) done(image, image and image.width, image and image.height) end)
+			sys.read_image({ path = from.path, bytes = from.bytes, enlarged = nil }, { fit = { width = side, height = side } }, function(image) done(image, image and image.width, image and image.height) end)
 		end,
 		drawer = require("model_3d.card_drawer")({ memory = sys.memory, card = model_card, schedule = sys.schedule, now_ms = sys.now_ms,
 			most_bytes = function() return limits().max_geometry_mebibytes.value * 2 ^ 20 end, longest_ms = function() return limits().max_draw_seconds_per_frame.value * 1000 end,

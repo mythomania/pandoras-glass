@@ -4,11 +4,11 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Picture.content", "Question.instructions", "Text.text")
---: Text = { discriminator = "text", text = call_observer.Content }
---: Picture = { discriminator = "picture", content_type = String, content = call_observer.Content }
+--: Text = { discriminator = "text", text = call_observer.ObservedContent }
+--: Picture = { discriminator = "picture", content_type = String, content = call_observer.ObservedContent }
 --: MessagePart = OneOf(Text, Picture)
 --: Message = { by = model.Speaker, parts = List(MessagePart) }
---: Question = { instructions = call_observer.Content, messages = List(Message), most_tokens = Optional(Number) }
+--: Question = { instructions = call_observer.ObservedContent, messages = List(Message), most_tokens = Optional(Number) }
 --: Piece = OneOf(Text, model.End)
 --: Model_ask = { does = "model.Model.ask", on = model.Model, given = Question, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Piece))) }
 --: Models_list_models = { does = "model.Models.list_models", on = model.Models, result = Optional(results.Result(List(model.Model))) }
@@ -35,7 +35,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Text)
 		--: returns(Text)
-		local own = { discriminator = "text", text = call_observer.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
+		local own = { discriminator = "text", text = call_observer.create_content_wrapper(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -43,7 +43,7 @@ end
 function texts.Text(value)
 	--: is(value, Text)
 	--: returns(String)
-	return call_observer.fields("Text", call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("Text", call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.Picture(watcher)
@@ -52,7 +52,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Picture)
 		--: returns(Picture)
-		local own = { discriminator = "picture", content_type = value.content_type, content = call_observer.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
+		local own = { discriminator = "picture", content_type = value.content_type, content = call_observer.create_content_wrapper(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -60,7 +60,7 @@ end
 function texts.Picture(value)
 	--: is(value, Picture)
 	--: returns(String)
-	return call_observer.fields("Picture", call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Picture", call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Speaker(_)
@@ -71,7 +71,7 @@ end
 function texts.Speaker(value)
 	--: is(value, model.Speaker)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.MessagePart(watcher)
@@ -98,7 +98,7 @@ function kinds.Message(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Message)
 		--: returns(Message)
-		local own = { by = value.by, parts = call_observer.list(kinds.MessagePart(watcher)).create_observed_value(value.parts) } --: is(own, Message)
+		local own = { by = value.by, parts = call_observer.create_list_wrapper(kinds.MessagePart(watcher)).create_observed_value(value.parts) } --: is(own, Message)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -106,7 +106,7 @@ end
 function texts.Message(value)
 	--: is(value, Message)
 	--: returns(String)
-	return call_observer.fields("Message", call_observer.field("by", texts.Speaker(value.by)) .. call_observer.field("parts", call_observer.list_text(texts.MessagePart)(value.parts)))
+	return call_observer.format_record("Message", call_observer.format_field("by", texts.Speaker(value.by)) .. call_observer.format_field("parts", call_observer.create_list_formatter(texts.MessagePart)(value.parts)))
 end
 
 function kinds.Question(watcher)
@@ -115,7 +115,7 @@ function kinds.Question(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Question)
 		--: returns(Question)
-		local own = { instructions = call_observer.content(keeps(watcher, "Question.instructions")).create_observed_value(value.instructions), messages = call_observer.list(kinds.Message(watcher)).create_observed_value(value.messages), most_tokens = value.most_tokens } --: is(own, Question)
+		local own = { instructions = call_observer.create_content_wrapper(keeps(watcher, "Question.instructions")).create_observed_value(value.instructions), messages = call_observer.create_list_wrapper(kinds.Message(watcher)).create_observed_value(value.messages), most_tokens = value.most_tokens } --: is(own, Question)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -123,7 +123,7 @@ end
 function texts.Question(value)
 	--: is(value, Question)
 	--: returns(String)
-	return call_observer.fields("Question", call_observer.field("instructions", call_observer.content_text(value.instructions)) .. call_observer.field("messages", call_observer.list_text(texts.Message)(value.messages)) .. call_observer.field("most_tokens", call_observer.optional_text(call_observer.number_text)(value.most_tokens)))
+	return call_observer.format_record("Question", call_observer.format_field("instructions", call_observer.text_from_content(value.instructions)) .. call_observer.format_field("messages", call_observer.create_list_formatter(texts.Message)(value.messages)) .. call_observer.format_field("most_tokens", call_observer.create_optional_formatter(call_observer.text_from_number)(value.most_tokens)))
 end
 
 function kinds.Why(_)
@@ -134,7 +134,7 @@ end
 function texts.Why(value)
 	--: is(value, model.Why)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.End(_)
@@ -145,7 +145,7 @@ end
 function texts.End(value)
 	--: is(value, model.End)
 	--: returns(String)
-	return call_observer.fields("End", call_observer.field("why", texts.Why(value.why)))
+	return call_observer.format_record("End", call_observer.format_field("why", texts.Why(value.why)))
 end
 
 function kinds.Piece(watcher)
@@ -199,7 +199,7 @@ end
 function texts.Model(value)
 	--: is(value, model.Model)
 	--: returns(String)
-	return call_observer.fields("Model", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Model", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Model(value, visitor)
 	--: is(value, model.Model)
@@ -224,7 +224,7 @@ function kinds.Models(watcher)
 		local kept = {} --: is(kept, List(model.Models))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_models = call_observer.wrap_async_function(own_list_models, call_observer.list(kinds.Model(watcher)), watcher.began, function(result)
+			list_models = call_observer.wrap_async_function(own_list_models, call_observer.create_list_wrapper(kinds.Model(watcher)), watcher.began, function(result)
 				local call = { does = "model.Models.list_models", on = on(), result = result } --: is(call, Models_list_models)
 				return call
 			end),
@@ -256,7 +256,7 @@ end
 function texts.Answer(value)
 	--: is(value, model.Answer)
 	--: returns(String)
-	return call_observer.fields("Answer", call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("why", texts.Why(value.why)))
+	return call_observer.format_record("Answer", call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("why", texts.Why(value.why)))
 end
 
 function M.Model(value, watcher)
@@ -289,9 +289,9 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "model.Model.ask" then
-		return texts.Model(call.on) .. ": ask(" .. texts.Question(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Piece))(call.result)
+		return texts.Model(call.on) .. ": ask(" .. texts.Question(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Piece))(call.result)
 	else
-		return texts.Models(call.on) .. ": list_models()" .. call_observer.result_text(call_observer.list_text(texts.Model))(call.result)
+		return texts.Models(call.on) .. ": list_models()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Model))(call.result)
 	end
 end
 

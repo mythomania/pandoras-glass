@@ -1152,7 +1152,7 @@ function M.speaker(grammar, options)
 			--: is(text, Optional(String))
 			if word then text = type(value) == "string" and value:lower() == word:lower() and word or nil
 			elseif not has_parts(one) and one.discriminator ~= "rule" then
-				local own = type(value) == "number" and json.number(value) or value
+				local own = type(value) == "number" and json.serialize_number(value) or value
 				text = type(own) == "string" and fits(one, own) and own or nil
 			else text = write_value(one, value) end
 			if text then return text end
@@ -1185,7 +1185,7 @@ function M.speaker(grammar, options)
 		if known then return known.write(value) end
 		if not body then return nil end
 		if kind == "text" or kind == "number" then
-			local own = type(value) == "number" and json.number(value) or value
+			local own = type(value) == "number" and json.serialize_number(value) or value
 			if type(own) == "string" and fits(body, own) then return own end
 			return nil
 		end

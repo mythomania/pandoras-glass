@@ -57,7 +57,7 @@ local trash = require("windows.trash")
 local tree_colors = require("writing.tree_colors")
 local turns_of = require("windows.event_loop")
 local unpacking = require("writing.unpacking")
-local waiting = require("event_loop")
+local event_loops = require("event_loop")
 local watching = require("windows.file_watcher")
 local places = require("window.pinning")
 local win = require("c.win")
@@ -70,7 +70,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
---: Options = { collector = garbages.Collector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { collector = garbages.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
@@ -160,7 +160,7 @@ return function(opts)
 	local all_fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system })
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
-	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, waiting.WaitableEventLoop)
+	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
 	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
 	local why_of = texts(c, memory).why
 	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
@@ -173,12 +173,12 @@ return function(opts)
 			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
 		end
 	end
-	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
+	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, schedule = turns.wake, unix_time = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
 	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
-	local index = indexes({ maintenance_script_path = opts.index_keeping, start = start, schedule = turns.wake, now_ms = now_ms, log = log })
+	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = start, schedule = turns.wake, now_ms = now_ms, log = log })
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
@@ -231,7 +231,7 @@ return function(opts)
 	end
 	--: is(place_of, indexed.GetStorageProperties)
 
-	local garbage = garbages.new(opts.collector, now_ms)
+	local garbage = garbages.create_idle_garbage_collection(opts.collector, now_ms)
 
 	local computer = {
 		getenv = opts.getenv,
@@ -245,52 +245,52 @@ return function(opts)
 		glyphs = images_of_glyphs,
 		locale = locale,
 		open_window = open_window,
-		problem_with_window = problem_with_window,
+		find_window_role_error = problem_with_window,
 		get_desktop_window_service = standing_of,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
 		get_storage_properties = place_of,
-		sound = output,
-		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
+		sound_output_device = output,
+		open_video = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
-		last_commit = function(at)
+		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, get_folder = at, schedule = turns.wake, now_ms = now_ms, log = log })
 		end,
-		colorer = function(list)
+		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
-		pdf = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
-		read_fonts = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
-		open_picture = picture.open,
-		read_picture = picture.read,
-		play_film = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
+		pdf_support = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
+		font_reader = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
+		open_image_source = picture.open,
+		read_image = picture.read,
+		play_video = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
 		wait = turns.wait,
-		start_converter = nil,
-		room_for_work = nil,
-		build_page = function(to)
+		start_image_converter = nil,
+		get_available_capacity = nil,
+		start_page_builder = function(to)
 			--: is(to, String)
 			return start("start=annotated_lua.page_companion", { to })
 		end,
-		saving = function(told)
+		create_save_queue = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
 			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, on_write_failure_changed = told })
 		end,
 		schedule = turns.wake,
 		-- Nothing can listen there so far.
-		addresses = function() return {} end,
-		web = servers.new({ listen = listen, schedule = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
+		list_local_ip_addresses = function() return {} end,
+		web_server = servers.new({ listen = listen, schedule = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,
-		own_directory = own_directory,
-		own_path = own_path,
+		create_app_folder = own_directory,
+		find_app_folder_path = own_path,
 		-- TODO: Windows has no file system in memory that is always there, so nothing stands in for a folder that can't be written to.
 		app_folders = nil,
-		move_database = nil,
+		replace_database_file = nil,
 		home_folder_path = files.about(c.WIN_HOME) or "/C:/",
-		trash = function(at)
+		create_trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
 		end,
@@ -304,35 +304,35 @@ return function(opts)
 				told(known == 1)
 			end)
 		end,
-		zone = zone,
-		small_looks = function(o)
+		read_time_zone_file = zone,
+		open_preview_cache = function(o)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.staying, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
-				name = opts.app_id, most_bytes = o.most_bytes, log = log })
+			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
 		end,
 		-- TODO: GetSystemPowerStatus, GetDiskFreeSpaceExW
-		power = function() return nil end,
-		room = function() return nil end,
+		find_power_supply = function() return nil end,
+		find_free_disk_bytes = function() return nil end,
 		get_max_watched_folders = function() return nil end,
-		disk_folders = function(is_low)
+		create_disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			return folders({ is_low = is_low, start = start, schedule = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+			return folders({ is_low_priority = is_low, start = start, schedule = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
 		end,
 		random = random,
-		open_with = function(endings)
+		find_file_association = function(endings)
 			--: is(endings, String)
 			local program = opts.root .. "/bin/pdog.exe"
 			if not opts.name or disk.find_file_type(program) ~= "file" then return nil end
-			return { is_registered = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
+			return { is_registered = function() return c.win_is_open_with(program) ~= 0 end, set_registered = function(is_on)
 				--: is(is_on, Boolean)
 				local ok, code = c.win_open_with(program, "Pandora's Glass", endings, is_on and 1 or 0)
 				return ok ~= nil, not ok and why_of(code) or nil
 			end }
 		end,
 		-- TODO: function() return require("windows.notification_icon")(c, memory, turns, now_ms) end, once native/windows-x86_64/win.dll is built from the source with tray.c. With one that lacks win_tray_next the program ends at its first wait.
-		desktop_tray = nil,
+		create_desktop_tray = nil,
 		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
 		launch_token = function() return "windows" end,
 		acquire_single_instance = function(name, asked)
@@ -349,14 +349,14 @@ return function(opts)
 				asked()
 			end)
 		end,
-		accessibility_bus = function() return nil end,
+		connect_accessibility_bus = function() return nil end,
 		-- Not built for Windows. docs/windows.md says what would do it.
-		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, set_termination_deferred = nil, installed = nil, cpu_architecture = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
-		model_card = nil, open_address = nil, open_database = nil, pick_color = nil, process_rows = nil, read_model = nil, set_windows_hidden = nil, sound_graph = nil, take_screens = nil, terminal_programs = nil, windows = nil, write_pictures = nil,
+		serve_requests = nil, create_application_list = nil, create_screen_capturer = nil, create_command_runner = nil, open_disks = nil, user_font_folder_path = nil, gpu_selector = nil, set_termination_deferred = nil, installed_programs = nil, cpu_architecture = nil, connect_global_shortcuts = nil, libarchive = nil, set_3d_model_limits = nil, list_environment = nil,
+		model_gpu_process = nil, open_url_with_default_app = nil, open_database = nil, pick_color = nil, create_process_listing = nil, read_3d_model = nil, set_windows_hidden = nil, sound_graph = nil, capture_all_screens = nil, create_terminal_process_starter = nil, list_desktop_windows = nil, image_encoder = nil,
 		-- Windows has one clipboard for all, which its windows follow (windows.data_exchange), and keeps what was copied when a program ends.
-		clipboards = nil, is_lending = nil,
+		system_clipboards = nil, is_serving_clipboard = nil,
 		-- Only Linux has buses of D-Bus, and desktops that draw popups above all windows.
-		bus = nil, popups = nil,
+		connect_dbus = nil, popup_mode_selector = nil,
 	} --: is_whole(computer, abilities.Computer)
 	return computer
 end

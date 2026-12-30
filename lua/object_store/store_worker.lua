@@ -2,13 +2,13 @@
 --
 --   companion({ sys, library, path }): returns when the process that started it is gone, or needs it no more; sys: worker_process.lua's Inside
 local c_sqlite = require("c.sqlite")
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local contents = require("object_store.blob_files")
 local helping = require("object_store.store_worker_tasks")
 local messages = require("object_store.length_prefixed_messages")
 local streams = require("net.streams")
 
---: Options = { sys = companions.WorkerContext, library = c_sqlite.Library, path = String }
+--: Options = { sys = worker_processes.WorkerContext, library = c_sqlite.Library, path = String }
 
 return function(opts)
 	--: is(opts, Options)

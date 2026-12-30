@@ -81,7 +81,7 @@ function M.over_http(tools, reach, path, headers)
 					session = head.headers["mcp-session-id"] or session
 					is_wanted = on_head(head)
 					local media = head.headers["content-type"] or ""
-					if routes.is_stream(media) then items = routes.items(media, function(value) got(json.write(value)) end) end
+					if routes.is_stream(media) then items = routes.items(media, function(value) got(json.serialize(value)) end) end
 				end,
 				body = function(piece)
 					if not is_wanted then return end

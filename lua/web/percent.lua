@@ -7,7 +7,7 @@ local json = require("web.json")
 
 local M = {}
 
-function M.decoded(text)
+function M.decode(text)
 	--: is(text, String)
 	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(digits)
@@ -16,25 +16,25 @@ function M.decoded(text)
 	end))
 end
 
-function M.key(text)
+function M.encode_key(text)
 	--: is(text, String)
 	--: returns(String)
-	local function encoded(c)
-		--: is(c, String)
+	local function encode_character(character)
+		--: is(character, String)
 		--: returns(String)
-		return ("%%%02X"):format(c:byte() or 0)
+		return ("%%%02X"):format(character:byte() or 0)
 	end
-	local out = text:gsub("[%z\1-\31/#%%+~]", encoded)
-	return json.is_utf8(text) and out or (out:gsub("[\128-\255]", encoded))
+	local encoded_text = text:gsub("[%z\1-\31/#%%+~]", encode_character)
+	return json.is_utf8(text) and encoded_text or (encoded_text:gsub("[\128-\255]", encode_character))
 end
 
 -- RFC 3986: what isn't unreserved or a separator is encoded.
-function M.file(path)
+function M.file_url_from_path(path)
 	--: is(path, String)
 	--: returns(String)
-	return "file://" .. path:gsub("[^%w%-%._~/]", function(c)
-		--: is(c, String)
-		return ("%%%02X"):format(c:byte() or 0)
+	return "file://" .. path:gsub("[^%w%-%._~/]", function(character)
+		--: is(character, String)
+		return ("%%%02X"):format(character:byte() or 0)
 	end)
 end
 

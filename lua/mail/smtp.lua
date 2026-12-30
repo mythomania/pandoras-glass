@@ -29,7 +29,7 @@ return function(options)
 			end
 		end
 		if #addresses == 0 then return results.deliver_later(tools, told, results.failed("it has no recipients")) end
-		local now, id = tools.unix_time(), message.new_id(from, hash.hex(tools.random(16)))
+		local now, id = tools.unix_time(), message.new_id(from, hash.hex_from_bytes(tools.random(16)))
 		local bytes = message.write(mail, from, { unix_time = now, message_id = id })
 		return connection.call("send", { from = from.address, to = { discriminator = "list", items = addresses }, message = bytes }, { on_partial_result = nil, progress = nil, on_ended = function(outcome)
 			--: is(outcome, services.CallOutcome)

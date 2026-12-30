@@ -7,16 +7,16 @@
 
 local M = {}
 
---: State = OneOf("runs", "not_executable", "missing")
---: Installed = { find_state = Function({ String }, { State }), list_folders = Function({}, { List(String) }) }
+--: ProgramState = OneOf("runs", "not_executable", "missing")
+--: InstalledPrograms = { get_program_state = Function({ String }, { ProgramState }), list_search_path_folders = Function({}, { List(String) }) }
 
-function M.find_path(installed, name)
-	--: is(installed, Installed); is(name, String)
+function M.find_program_path(installed_programs, name)
+	--: is(installed_programs, InstalledPrograms); is(name, String)
 	--: returns(Optional(String))
 	if name == "" or name:find("/", 1, true) then return nil end
-	for _, folder in ipairs(installed.list_folders()) do
+	for _, folder in ipairs(installed_programs.list_search_path_folders()) do
 		local path = folder .. "/" .. name
-		if installed.find_state(path) == "runs" then return path end
+		if installed_programs.get_program_state(path) == "runs" then return path end
 	end
 	return nil
 end

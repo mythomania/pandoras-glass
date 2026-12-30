@@ -65,7 +65,7 @@ local function list_texts(texts)
 	--: is(texts, List(String))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(texts) do out[i] = json.text(bytes.text(one)) end
+	for i, one in ipairs(texts) do out[i] = json.serialize_text(bytes.text(one)) end
 	return "[" .. table.concat(out, ", ") .. "]"
 end
 
@@ -88,7 +88,7 @@ local function show_elf(found, is_there)
 	out[#out + 1] = entries.source("Stripped", found.is_stripped and "true" or "false")
 	if found.has_debug_info then out[#out + 1] = entries.source("Debug info", "true") end
 	local rows = {} --: is(rows, List(String))
-	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.text(bytes.text(one.name)), json.text(one.type), one.size_bytes) end
+	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.serialize_text(bytes.text(one.name)), json.serialize_text(one.type), one.size_bytes) end
 	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
 	local shown = { json = entries.write(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
 	return shown
@@ -142,9 +142,9 @@ local function show_pe(found)
 	if #found.delayed_imports > 0 then out[#out + 1] = entries.source("Delay-loaded libraries", list_texts(found.delayed_imports)) end
 	entries.add_text(out, "Library name", found.library_name)
 	local exported = found.export_count
-	if exported then out[#out + 1] = entries.source("Exports", json.number(exported)) end
+	if exported then out[#out + 1] = entries.source("Exports", json.serialize_number(exported)) end
 	local rows = {} --: is(rows, List(String))
-	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Virtual bytes": %.0f, "Bytes": %.0f }'):format(json.text(one.name), one.virtual_bytes, one.size_bytes) end
+	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Virtual bytes": %.0f, "Bytes": %.0f }'):format(json.serialize_text(one.name), one.virtual_bytes, one.size_bytes) end
 	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
 	entries.add_text(out, "Manifest", found.manifest)
 	local shown = { json = entries.write(out), open = open } --: is(shown, Shown)

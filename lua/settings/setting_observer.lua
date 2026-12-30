@@ -4,9 +4,9 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: ContentPlace = OneOf("OtherValue.written", "TextValue.text", "TextsValue.texts")
---: TextValue = { discriminator = "text", text = call_observer.Content }
---: TextsValue = { discriminator = "texts", texts = List(call_observer.Content) }
---: OtherValue = { discriminator = "other", written = call_observer.Content }
+--: TextValue = { discriminator = "text", text = call_observer.ObservedContent }
+--: TextsValue = { discriminator = "texts", texts = List(call_observer.ObservedContent) }
+--: OtherValue = { discriminator = "other", written = call_observer.ObservedContent }
 --: Value = OneOf(setting.YesOrNoValue, setting.NumberValue, TextValue, TextsValue, OtherValue)
 --: Place = { name = String, value = Optional(Value), change = Optional(Function({ setting.Value, results.ResultCallback(setting.Changed) }, { results.Operation })), forget = Optional(Function({ results.ResultCallback(setting.Changed) }, { results.Operation })) }
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(setting.Moment) }
@@ -44,7 +44,7 @@ end
 function texts.YesOrNoValue(value)
 	--: is(value, setting.YesOrNoValue)
 	--: returns(String)
-	return call_observer.fields("YesOrNoValue", call_observer.field("yes", call_observer.boolean_text(value.yes)))
+	return call_observer.format_record("YesOrNoValue", call_observer.format_field("yes", call_observer.text_from_boolean(value.yes)))
 end
 
 function kinds.NumberValue(_)
@@ -55,7 +55,7 @@ end
 function texts.NumberValue(value)
 	--: is(value, setting.NumberValue)
 	--: returns(String)
-	return call_observer.fields("NumberValue", call_observer.field("number", call_observer.number_text(value.number)))
+	return call_observer.format_record("NumberValue", call_observer.format_field("number", call_observer.text_from_number(value.number)))
 end
 
 function kinds.TextValue(watcher)
@@ -64,7 +64,7 @@ function kinds.TextValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.TextValue)
 		--: returns(TextValue)
-		local own = { discriminator = "text", text = call_observer.content(keeps(watcher, "TextValue.text")).create_observed_value(value.text) } --: is(own, TextValue)
+		local own = { discriminator = "text", text = call_observer.create_content_wrapper(keeps(watcher, "TextValue.text")).create_observed_value(value.text) } --: is(own, TextValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -72,7 +72,7 @@ end
 function texts.TextValue(value)
 	--: is(value, TextValue)
 	--: returns(String)
-	return call_observer.fields("TextValue", call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("TextValue", call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.TextsValue(watcher)
@@ -81,7 +81,7 @@ function kinds.TextsValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.TextsValue)
 		--: returns(TextsValue)
-		local own = { discriminator = "texts", texts = call_observer.list(call_observer.content(keeps(watcher, "TextsValue.texts"))).create_observed_value(value.texts) } --: is(own, TextsValue)
+		local own = { discriminator = "texts", texts = call_observer.create_list_wrapper(call_observer.create_content_wrapper(keeps(watcher, "TextsValue.texts"))).create_observed_value(value.texts) } --: is(own, TextsValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -89,7 +89,7 @@ end
 function texts.TextsValue(value)
 	--: is(value, TextsValue)
 	--: returns(String)
-	return call_observer.fields("TextsValue", call_observer.field("texts", call_observer.list_text(call_observer.content_text)(value.texts)))
+	return call_observer.format_record("TextsValue", call_observer.format_field("texts", call_observer.create_list_formatter(call_observer.text_from_content)(value.texts)))
 end
 
 function kinds.OtherValue(watcher)
@@ -98,7 +98,7 @@ function kinds.OtherValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.OtherValue)
 		--: returns(OtherValue)
-		local own = { discriminator = "other", written = call_observer.content(keeps(watcher, "OtherValue.written")).create_observed_value(value.written) } --: is(own, OtherValue)
+		local own = { discriminator = "other", written = call_observer.create_content_wrapper(keeps(watcher, "OtherValue.written")).create_observed_value(value.written) } --: is(own, OtherValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -106,7 +106,7 @@ end
 function texts.OtherValue(value)
 	--: is(value, OtherValue)
 	--: returns(String)
-	return call_observer.fields("OtherValue", call_observer.field("written", call_observer.content_text(value.written)))
+	return call_observer.format_record("OtherValue", call_observer.format_field("written", call_observer.text_from_content(value.written)))
 end
 
 function kinds.Value(watcher)
@@ -152,7 +152,7 @@ end
 function texts.AllowedNumber(value)
 	--: is(value, setting.AllowedNumber)
 	--: returns(String)
-	return call_observer.fields("AllowedNumber", call_observer.field("least", call_observer.optional_text(call_observer.number_text)(value.least)) .. call_observer.field("most", call_observer.optional_text(call_observer.number_text)(value.most)) .. call_observer.field("is_whole", call_observer.boolean_text(value.is_whole)))
+	return call_observer.format_record("AllowedNumber", call_observer.format_field("least", call_observer.create_optional_formatter(call_observer.text_from_number)(value.least)) .. call_observer.format_field("most", call_observer.create_optional_formatter(call_observer.text_from_number)(value.most)) .. call_observer.format_field("is_whole", call_observer.text_from_boolean(value.is_whole)))
 end
 
 function kinds.AllowedChoice(_)
@@ -163,7 +163,7 @@ end
 function texts.AllowedChoice(value)
 	--: is(value, setting.AllowedChoice)
 	--: returns(String)
-	return call_observer.fields("AllowedChoice", call_observer.field("choices", call_observer.list_text(call_observer.quoted)(value.choices)))
+	return call_observer.format_record("AllowedChoice", call_observer.format_field("choices", call_observer.create_list_formatter(call_observer.quote_text)(value.choices)))
 end
 
 function kinds.AllowedText(_)
@@ -185,7 +185,7 @@ end
 function texts.AllowedTexts(value)
 	--: is(value, setting.AllowedTexts)
 	--: returns(String)
-	return call_observer.fields("AllowedTexts", call_observer.field("choices", call_observer.optional_text(call_observer.list_text(call_observer.quoted))(value.choices)))
+	return call_observer.format_record("AllowedTexts", call_observer.format_field("choices", call_observer.create_optional_formatter(call_observer.create_list_formatter(call_observer.quote_text))(value.choices)))
 end
 
 function kinds.AllowedAnything(_)
@@ -223,7 +223,7 @@ end
 function texts.Moment(value)
 	--: is(value, setting.Moment)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Changed(_)
@@ -234,7 +234,7 @@ end
 function texts.Changed(value)
 	--: is(value, setting.Changed)
 	--: returns(String)
-	return call_observer.fields("Changed", call_observer.field("takes_effect", texts.Moment(value.takes_effect)) .. call_observer.field("is_overruled", call_observer.boolean_text(value.is_overruled)))
+	return call_observer.format_record("Changed", call_observer.format_field("takes_effect", texts.Moment(value.takes_effect)) .. call_observer.format_field("is_overruled", call_observer.text_from_boolean(value.is_overruled)))
 end
 
 function kinds.Place(watcher)
@@ -243,7 +243,7 @@ function kinds.Place(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.Place)
 		--: returns(Place)
-		local own = { name = value.name, value = call_observer.optional(kinds.Value(watcher)).create_observed_value(value.value), change = value.change, forget = value.forget } --: is(own, Place)
+		local own = { name = value.name, value = call_observer.create_optional_wrapper(kinds.Value(watcher)).create_observed_value(value.value), change = value.change, forget = value.forget } --: is(own, Place)
 		if keeps(watcher, "OtherValue.written") and keeps(watcher, "TextValue.text") and keeps(watcher, "TextsValue.texts") then Place_whole[own] = value end
 		return own
 	end
@@ -283,7 +283,7 @@ end
 function texts.Place(value)
 	--: is(value, Place)
 	--: returns(String)
-	return call_observer.fields("Place", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("value", call_observer.optional_text(texts.Value)(value.value)))
+	return call_observer.format_record("Place", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("value", call_observer.create_optional_formatter(texts.Value)(value.value)))
 end
 function walks.Place(value, visitor)
 	--: is(value, Place)
@@ -299,13 +299,13 @@ function kinds.State(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.State)
 		--: returns(State)
-		local own = { in_effect = call_observer.optional(kinds.Value(watcher)).create_observed_value(value.in_effect), default = call_observer.optional(kinds.Value(watcher)).create_observed_value(value.default), places = call_observer.list(kinds.Place(watcher)).create_observed_value(value.places), comes_from = call_observer.optional(kinds.Place(watcher)).create_observed_value(value.comes_from), waits_for = value.waits_for } --: is(own, State)
+		local own = { in_effect = call_observer.create_optional_wrapper(kinds.Value(watcher)).create_observed_value(value.in_effect), default = call_observer.create_optional_wrapper(kinds.Value(watcher)).create_observed_value(value.default), places = call_observer.create_list_wrapper(kinds.Place(watcher)).create_observed_value(value.places), comes_from = call_observer.create_optional_wrapper(kinds.Place(watcher)).create_observed_value(value.comes_from), waits_for = value.waits_for } --: is(own, State)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, setting.State)
 		--: returns(setting.State)
-		return { in_effect = value.in_effect, default = value.default, places = call_observer.list(kinds.Place(watcher)).unwrap(value.places), comes_from = call_observer.optional(kinds.Place(watcher)).unwrap(value.comes_from), waits_for = value.waits_for }
+		return { in_effect = value.in_effect, default = value.default, places = call_observer.create_list_wrapper(kinds.Place(watcher)).unwrap(value.places), comes_from = call_observer.create_optional_wrapper(kinds.Place(watcher)).unwrap(value.comes_from), waits_for = value.waits_for }
 	end
 	local function wrap(value)
 		--: is(value, setting.State)
@@ -313,8 +313,8 @@ function kinds.State(watcher)
 		return {
 			in_effect = value.in_effect,
 			default = value.default,
-			places = call_observer.list(kinds.Place(watcher)).wrap(value.places),
-			comes_from = call_observer.optional(kinds.Place(watcher)).wrap(value.comes_from),
+			places = call_observer.create_list_wrapper(kinds.Place(watcher)).wrap(value.places),
+			comes_from = call_observer.create_optional_wrapper(kinds.Place(watcher)).wrap(value.comes_from),
 			waits_for = value.waits_for,
 		}
 	end
@@ -323,7 +323,7 @@ end
 function texts.State(value)
 	--: is(value, State)
 	--: returns(String)
-	return call_observer.fields("State", call_observer.field("in_effect", call_observer.optional_text(texts.Value)(value.in_effect)) .. call_observer.field("default", call_observer.optional_text(texts.Value)(value.default)) .. call_observer.field("places", call_observer.list_text(texts.Place)(value.places)) .. call_observer.field("comes_from", call_observer.optional_text(texts.Place)(value.comes_from)) .. call_observer.field("waits_for", call_observer.optional_text(texts.Moment)(value.waits_for)))
+	return call_observer.format_record("State", call_observer.format_field("in_effect", call_observer.create_optional_formatter(texts.Value)(value.in_effect)) .. call_observer.format_field("default", call_observer.create_optional_formatter(texts.Value)(value.default)) .. call_observer.format_field("places", call_observer.create_list_formatter(texts.Place)(value.places)) .. call_observer.format_field("comes_from", call_observer.create_optional_formatter(texts.Place)(value.comes_from)) .. call_observer.format_field("waits_for", call_observer.create_optional_formatter(texts.Moment)(value.waits_for)))
 end
 function walks.State(value, visitor)
 	--: is(value, State)
@@ -383,7 +383,7 @@ end
 function texts.Setting(value)
 	--: is(value, setting.Setting)
 	--: returns(String)
-	return call_observer.fields("Setting", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("about", call_observer.optional_text(call_observer.quoted)(value.about)) .. call_observer.field("allowed", texts.Allowed(value.allowed)))
+	return call_observer.format_record("Setting", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("about", call_observer.create_optional_formatter(call_observer.quote_text)(value.about)) .. call_observer.format_field("allowed", texts.Allowed(value.allowed)))
 end
 function walks.Setting(value, visitor)
 	--: is(value, setting.Setting)
@@ -476,10 +476,10 @@ function M.visit(call, visitor)
 		walks.Setting(call.on, visitor)
 	elseif call.does == "setting.Setting.follow" then
 		walks.Setting(call.on, visitor)
-		call_observer.walk_heard(walks.State)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.State)(call.heard, visitor)
 	else
 		walks.Settings(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Setting))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Setting))(call.result, visitor)
 	end
 end
 
@@ -487,19 +487,19 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "setting.Place.change" then
-		return texts.Place(call.on) .. ": change(" .. texts.Value(call.given) .. ")" .. call_observer.result_text(texts.Changed)(call.result)
+		return texts.Place(call.on) .. ": change(" .. texts.Value(call.given) .. ")" .. call_observer.create_result_formatter(texts.Changed)(call.result)
 	elseif call.does == "setting.Place.forget" then
-		return texts.Place(call.on) .. ": forget()" .. call_observer.result_text(texts.Changed)(call.result)
+		return texts.Place(call.on) .. ": forget()" .. call_observer.create_result_formatter(texts.Changed)(call.result)
 	elseif call.does == "setting.Setting.find_state" then
-		return texts.Setting(call.on) .. ": find_state()" .. call_observer.result_text(texts.State)(call.result)
+		return texts.Setting(call.on) .. ": find_state()" .. call_observer.create_result_formatter(texts.State)(call.result)
 	elseif call.does == "setting.Setting.change" then
-		return texts.Setting(call.on) .. ": change(" .. texts.Value(call.given) .. ")" .. call_observer.result_text(texts.Changed)(call.result)
+		return texts.Setting(call.on) .. ": change(" .. texts.Value(call.given) .. ")" .. call_observer.create_result_formatter(texts.Changed)(call.result)
 	elseif call.does == "setting.Setting.reset" then
-		return texts.Setting(call.on) .. ": reset()" .. call_observer.result_text(texts.Changed)(call.result)
+		return texts.Setting(call.on) .. ": reset()" .. call_observer.create_result_formatter(texts.Changed)(call.result)
 	elseif call.does == "setting.Setting.follow" then
-		return texts.Setting(call.on) .. ": follow()" .. call_observer.heard_text(texts.State)(call.heard)
+		return texts.Setting(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.State)(call.heard)
 	else
-		return texts.Settings(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Setting))(call.result)
+		return texts.Settings(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Setting))(call.result)
 	end
 end
 

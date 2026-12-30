@@ -84,8 +84,8 @@ M.AT, M.TITLE = "history", "History"
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
-	--: returns(property.Text)
-	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
+	--: returns(property.TextProperty)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.TextProperty)
 	return own
 end
 
@@ -96,7 +96,7 @@ function M.new(o)
 	local known_edits = weak.create() --: is(known_edits, weak.WeakTable(edits.Edit, KnownEdit))
 	local edit_count, source_count = 0, 0
 	local entries = {} --: is(entries, List(Entry))
-	local followers = {} --: is(followers, List(results.Follower(Changes)))
+	local followers = {} --: is(followers, List(results.EventListener(Changes)))
 	-- The sources whose steps have to be read again; is_all_stale: every one.
 	local stale, is_all_stale, is_waiting = {}, false, false --: is(stale, Set(Entry))
 
@@ -142,7 +142,7 @@ function M.new(o)
 			local state = trouble and "failed" or step.is_undone and "undone" or "done"
 			local note = trouble and (step.is_undone and "Can't redo: " or "Can't undo: ") .. trouble or i == last_done and "Current state" or step.is_left and "Current state before the last jump" or nil
 			local title = (step.text:gsub("^%l", string.upper))
-			local all = { property.title(title), text("thing", thing_name), text("state", state), { discriminator = "number", name = "order", number = step.order } } --: is(all, List(property.Property))
+			local all = { property.create_title_property(title), text("thing", thing_name), text("state", state), { discriminator = "number", name = "order", number = step.order } } --: is(all, List(property.Property))
 			local time = step.time
 			if time then all[#all + 1] = { discriminator = "time", name = "done_at", unix_seconds = time } end
 			if note then all[#all + 1] = property.create_note_property(note) end
@@ -233,9 +233,9 @@ function M.new(o)
 		local one = entry and entry.rows[key]
 		return results.deliver_later(tools, told, results.success(one and one.row or nil))
 	end, follow_changes = function(follower)
-		--: is(follower, results.Follower(Changes))
+		--: is(follower, results.EventListener(Changes))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then

@@ -105,7 +105,7 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 		local marks, said = {}, {} --: is(marks, Map(String, Json)); is(said, List(Json))
 		for path, mark in pairs(added) do marks[path] = mark end
 		for i, one in ipairs(tells) do said[i] = one end
-		local ok, why = files.replace_file(stand_in .. "/" .. ADDED, json.write_any({ discriminator = "object", fields = { added = { discriminator = "object", fields = marks }, tells = { discriminator = "list", items = said }, planned = planned } }), true)
+		local ok, why = files.replace_file(stand_in .. "/" .. ADDED, json.serialize_surrogateescape({ discriminator = "object", fields = { added = { discriminator = "object", fields = marks }, tells = { discriminator = "list", items = said }, planned = planned } }), true)
 		if not ok then error(why or "it can't be written", 0) end
 	end
 	local function adding(path)
@@ -204,7 +204,7 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 			local own, contents = { store, store .. "-wal" }, {} --: is(contents, List(String))
 			for _, name in ipairs(parts.store or {}) do if name:sub(1, #store + 10) == store .. "-contents/" then contents[#contents + 1] = name end end
 			if not any(own, since.is_stand_in_changed) then continue end
-			local move, why = o.move_database, "SQLite is missing" --: is(why, Optional(String))
+			local move, why = o.replace_database_file, "SQLite is missing" --: is(why, Optional(String))
 			local function moved(to, coming)
 				--: is(to, String); is(coming, stand_ins.BeforeRenameCallback)
 				--: returns(Optional(Boolean))
@@ -279,7 +279,7 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 			--: is(of, Function({ String }, { String }))
 			--: returns(joined_sessions.KeptSession, Boolean)
 			local first, second, texts = files.read_file(of(SESSION)), files.read_file(of(NEWER_SESSION)), {} --: is(texts, Map(Number, String))
-			local is_read = not first or json.read_any(first) ~= nil
+			local is_read = not first or json.parse_surrogateescape(first) ~= nil
 			local kept = files.read_file(of(KEPT))
 			for _, name in ipairs(names) do
 				local number = number_in(name)
@@ -322,10 +322,10 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 	local is_whole = false
 	if earlier then
 		pcall(function()
-			local f = values.fields(json.read_any(earlier))
-			for path, mark in pairs(values.fields(f.added)) do added[path] = values.text(mark) end
-			for i, one in ipairs(values.items(f.tells)) do tells[i] = values.text(one) end
-			planned = values.text(f.planned)
+			local f = values.expect_fields(json.parse_surrogateescape(earlier))
+			for path, mark in pairs(values.expect_fields(f.added)) do added[path] = values.expect_text(mark) end
+			for i, one in ipairs(values.expect_items(f.tells)) do tells[i] = values.expect_text(one) end
+			planned = values.expect_text(f.planned)
 		end)
 		for _, name in ipairs({ SESSION, NEWER_SESSION }) do is_whole = is_whole or planned ~= "" and files.read_file(there(name)) == planned end
 	end

@@ -103,7 +103,7 @@ function M.new(o)
 			if not item then return look() end
 			local parent, name = split(item.path)
 			if not parent or not name then return counted("The root folder can't be deleted.") end
-			steps.set_current_operation(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
+			steps.set_current_operation(folders.get_unchanged_entry(o.folder(parent), name, seen_of(item), function(found)
 				if found.discriminator == "stopped" then return end
 				if found.discriminator ~= "done" then return counted(results.error_message_from_result(found)) end
 				local entry = found.value
@@ -144,19 +144,19 @@ function M.new(o)
 			--: returns()
 			local item = items[i]
 			if not item then return over(nil, false) end
-			if steps.is_stopped() then return over(nil, true) end
+			if steps.is_canceled() then return over(nil, true) end
 			local parent, name = split(item.path)
 			local seen = seen_of(item)
 			local function told(why)
 				--: is(why, Optional(String))
-				if why then return over(why, steps.is_stopped()) end
+				if why then return over(why, steps.is_canceled()) end
 				gone[#gone + 1] = item.path
 				next_(i + 1)
 			end
 			--: is(told, trashes.TrashCompletionCallback)
 			if o.trash.is_in_trash(item.path) then steps.set_current_operation(o.trash.delete(item.path, seen, told))
 			else
-				steps.set_current_operation(folders.remove_at(o.folder(parent or "/"), name or "", seen, function(removed)
+				steps.set_current_operation(folders.remove_unchanged_entry(o.folder(parent or "/"), name or "", seen, function(removed)
 					told(removed.discriminator ~= "done" and results.error_message_from_result(removed) or nil)
 				end))
 			end

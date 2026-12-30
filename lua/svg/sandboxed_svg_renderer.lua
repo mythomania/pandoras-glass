@@ -15,7 +15,7 @@ local prepared = require("svg.resolved_svg")
 local scenes = require("svg.scene")
 local texts = require("svg.text_layout")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
+--: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -27,7 +27,7 @@ local DEEP = 257
 
 return function(sys)
 	--: is(sys, System)
-	local memory, shared_memory, film = sys.memory, sys.shared_memory, sys.film
+	local memory, shared_memory, film = sys.memory, sys.shared_memory, sys.input_file
 	local function read_all()
 		--: returns(String)
 		if not film then error("there is no file", 0) end

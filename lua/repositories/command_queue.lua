@@ -17,8 +17,8 @@ local words = require("commands.argument_list")
 
 local M = {}
 
---: Runner = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.Place, environment = List(String), is_busy_message = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
---: Options = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.Place, environment = List(String), is_busy_message = Function({ String }, { Boolean }) }
+--: Runner = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.PathCapability, environment = List(String), is_busy_message = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
+--: Options = { event_loop = results.EventLoop, program = commands.Program, working_directory = places.PathCapability, environment = List(String), is_busy_message = Function({ String }, { Boolean }) }
 
 function M.new(options)
 	--: is(options, Options)
@@ -39,18 +39,18 @@ function M.ask(runner, steps, call, how, fail, next_)
 	--: is(output, List(String)); is(said, List(String)); is(environment, List(String))
 	for _, one in ipairs(runner.environment) do environment[#environment + 1] = one end
 	for _, one in ipairs(how.environment or {}) do environment[#environment + 1] = one end
-	local own, why, refusal = runner.program:run(call, { directory = runner.working_directory, environment = environment, input = input ~= nil, network = how.network, notes_files = nil }, {
-		output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
-			if ending.code == 0 then return next_(table.concat(output), table.concat(said)) end
+	local own, why, refusal = runner.program:run(call, { process_working_directory = runner.working_directory, environment = environment, accepts_input = input ~= nil, allows_network = how.network, records_file_changes = nil }, {
+		on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
+			if ending.process_exit_code == 0 then return next_(table.concat(output), table.concat(said)) end
 			local words_said = table.concat(said):gsub("%s+$", "")
-			local code = ending.code
+			local code = ending.process_exit_code
 			if code then
-				if runner.is_busy_message(words_said) then return fail({ discriminator = "not now", error_message = words_said, again_in_ms = nil }) end
+				if runner.is_busy_message(words_said) then return fail({ discriminator = "not now", error_message = words_said, retry_after_ms = nil }) end
 				return fail(results.failed(words_said ~= "" and words_said or ("%s ended with %d"):format(runner.program.name, code)))
 			end
 			if how.has_side_effects then return fail({ discriminator = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
-			if ending.stopped then return fail({ discriminator = "stopped" }) end
-			fail({ discriminator = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
+			if ending.was_stopped then return fail({ discriminator = "stopped" }) end
+			fail({ discriminator = "not now", error_message = runner.program.name .. " was ended", retry_after_ms = nil })
 		end })
 	if own then
 		local running = own
@@ -62,7 +62,7 @@ function M.ask(runner, steps, call, how, fail, next_)
 	end
 	local reason = why or "it can't be started"
 	runner.event_loop.schedule(function()
-		if refusal == "not_now" then fail({ discriminator = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
+		if refusal == "not_now" then fail({ discriminator = "not now", error_message = reason, retry_after_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.event_loop.now_ms())
 end
 

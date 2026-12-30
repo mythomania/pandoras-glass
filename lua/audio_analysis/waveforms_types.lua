@@ -9,13 +9,13 @@ local own = {
 			{ name = "seconds", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, counts_as = {  } },
+		key = nil, extended_type_names = {  } },
 	["audio_analysis.waveforms.Waveforms"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "audio_analysis.waveforms.Waveform" }, is_optional = false },
+			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "audio_analysis.waveforms.Waveform" }, is_optional = false },
 		},
-		key = nil, counts_as = {  } },
-} --: is(own, described.Types)
+		key = nil, extended_type_names = {  } },
+} --: is(own, described.TypeDescriptions)
 
 return described.merge(own, { file_types })

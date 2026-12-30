@@ -123,7 +123,7 @@ M.STOPPED = "It was stopped."
 --: Drawing = { person = elements.Person, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
 -- count: of a folder, how many items it has that aren't hidden.
 --: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
---: ThumbnailRequest = { at = String, name = String, reach = reaching.ResourceClient, types = described.Types, viewed_part = thing.Resource }
+--: ThumbnailRequest = { at = String, name = String, reach = reaching.ResourceClient, types = described.TypeDescriptions, viewed_part = thing.Resource }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Thumbnail }
 -- The item under the pointer, whose preview is known already and says more than the view shows of it.
@@ -267,7 +267,7 @@ M.STOPPED = "It was stopped."
 --:   viewed_part = thing.Resource,
 --:   saved_state = Optional(Json),
 --:   resource_client = reaching.ResourceClient,
---:   types = described.Types,
+--:   types = described.TypeDescriptions,
 --:   person = elements.Person,
 --:   kept = keeping.Kept,
 --:   now_ms = Function({}, { Number }),

@@ -10,7 +10,7 @@ local folder_codec = require("folders.folder_codec")
 local VERSION = "8924632d"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Opener_of = weak.create() --: is(Opener_of, weak.WeakTable(carried.Entry, resource_opener.Opener))
+local Opener_of = weak.create() --: is(Opener_of, weak.WeakTable(carried.RegisteredObject, resource_opener.Opener))
 local Opener_at = weak.create() --: is(Opener_at, weak.WeakTable(resource_opener.Opener, String))
 
 function M.Where(_)
@@ -20,19 +20,19 @@ function M.Where(_)
 		--: is(value, resource_opener.Where)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("path", carried.text.write(value.path, way .. "/path")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("path", carried.text.write(value.path, way .. "/path")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(resource_opener.Where)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { path = carried.text.read(f.path) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Inside(side)
@@ -42,19 +42,19 @@ function M.Inside(side)
 		--: is(value, resource_opener.Inside)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("path", carried.text.write(value.path, way .. "/path")), carried.field("within", carried.list(carried.text, side).write(value.within, way .. "/within")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("path", carried.text.write(value.path, way .. "/path")), carried.serialize_field("within", carried.list(carried.text, side).write(value.within, way .. "/within")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(resource_opener.Inside)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { path = carried.text.read(f.path), within = carried.list(carried.text, side).read(f.within) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Place(_)
@@ -64,19 +64,19 @@ function M.Place(_)
 		--: is(value, resource_opener.Place)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
+		return "{" .. carried.join_fields({ carried.serialize_field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(resource_opener.Place)
-		local f = values.fields(value)
+		local f = values.expect_fields(value)
 		return { address = carried.text.read(f.address) }
 	end
 	local function key()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 function M.Opener(side)
@@ -87,40 +87,40 @@ function M.Opener(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = Opener_at.get(value)
-		if at then return carried.reference(at, {  }) end
+		if at then return carried.serialize_reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_open_folder = value.open_folder
 		calls["open_folder"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Where(side).read(given)
-			return carried.give(function(told) return own_open_folder(own_given, told) end, folder_codec.Folder(side), own_way, hear)
+			return carried.serve_call(function(told) return own_open_folder(own_given, told) end, folder_codec.Folder(side), own_way, hear)
 		end }
 		local own_open_inside = value.open_inside
 		calls["open_inside"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Inside(side).read(given)
-			return carried.give(function(told) return own_open_inside(own_given, told) end, folder_codec.Folder(side), own_way, hear)
+			return carried.serve_call(function(told) return own_open_inside(own_given, told) end, folder_codec.Folder(side), own_way, hear)
 		end }
 		local own_open_place = value.open_place
 		calls["open_place"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Place(side).read(given)
-			return carried.give(function(told) return own_open_place(own_given, told) end, folder_codec.Folder(side), own_way, hear)
+			return carried.serve_call(function(told) return own_open_place(own_given, told) end, folder_codec.Folder(side), own_way, hear)
 		end }
-		local entry = side.register_object(way, "pdog.resource_opener.Opener", carried.join({  }), calls)
+		local entry = side.register_object(way, "pdog.resource_opener.Opener", carried.join_fields({  }), calls)
 		Opener_of.set(entry, value)
-		return entry.text
+		return entry.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(resource_opener.Opener)
-		local f = values.fields(value)
-		local at = values.text(f.at)
-		if values.is_nil(f.can) then
+		local f = values.expect_fields(value)
+		local at = values.expect_text(f.at)
+		if values.is_null_or_missing(f.can) then
 			local entry = side.find_object(at)
-			return entry and Opener_of.get(entry) or values.wrong("Opener")
+			return entry and Opener_of.get(entry) or values.reject("Opener")
 		end
 		local own = {
-			open_folder = function(given, told) return carried.ask(side, at, "open_folder", "reads", M.Where(side).write(given, ""), folder_codec.Folder(side), told) end,
-			open_inside = function(given, told) return carried.ask(side, at, "open_inside", "reads", M.Inside(side).write(given, ""), folder_codec.Folder(side), told) end,
-			open_place = function(given, told) return carried.ask(side, at, "open_place", "reads", M.Place(side).write(given, ""), folder_codec.Folder(side), told) end,
+			open_folder = function(given, told) return carried.call_remote_method(side, at, "open_folder", "reads", M.Where(side).write(given, ""), folder_codec.Folder(side), told) end,
+			open_inside = function(given, told) return carried.call_remote_method(side, at, "open_inside", "reads", M.Inside(side).write(given, ""), folder_codec.Folder(side), told) end,
+			open_place = function(given, told) return carried.call_remote_method(side, at, "open_place", "reads", M.Place(side).write(given, ""), folder_codec.Folder(side), told) end,
 		} --: is(own, resource_opener.Opener)
 		Opener_at.set(own, at)
 		return own
@@ -129,7 +129,7 @@ function M.Opener(side)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key = key, version = VERSION }
+	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
 end
 
 return M

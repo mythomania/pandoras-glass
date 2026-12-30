@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("yt-dlp", {  }, list)
+		return words.create_call("yt-dlp", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfYtDlp)
@@ -57,7 +57,7 @@ do
 	function command.update_to(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--update-to", words.text(value) }, {  })
+		return made({ "--update-to", words.checked_text(value) }, {  })
 	end
 	function command.ignore_errors()
 		--: returns(OfYtDlp)
@@ -82,12 +82,12 @@ do
 	function command.use_extractors(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--use-extractors", words.text(value) }, {  })
+		return made({ "--use-extractors", words.checked_text(value) }, {  })
 	end
 	function command.default_search(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--default-search", words.text(value) }, {  })
+		return made({ "--default-search", words.checked_text(value) }, {  })
 	end
 	function command.ignore_config()
 		--: returns(OfYtDlp)
@@ -114,7 +114,7 @@ do
 	function command.js_runtimes(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--js-runtimes", words.text(value) }, {  })
+		return made({ "--js-runtimes", words.checked_text(value) }, {  })
 	end
 	function command.no_js_runtimes()
 		--: returns(OfYtDlp)
@@ -123,7 +123,7 @@ do
 	function command.remote_components(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--remote-components", words.text(value) }, {  })
+		return made({ "--remote-components", words.checked_text(value) }, {  })
 	end
 	function command.no_remote_components()
 		--: returns(OfYtDlp)
@@ -148,7 +148,7 @@ do
 	function command.wait_for_video(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--wait-for-video", words.text(value) }, {  })
+		return made({ "--wait-for-video", words.checked_text(value) }, {  })
 	end
 	function command.no_wait_for_video()
 		--: returns(OfYtDlp)
@@ -165,42 +165,42 @@ do
 	function command.color(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--color", words.text(value) }, {  })
+		return made({ "--color", words.checked_text(value) }, {  })
 	end
 	function command.compat_options(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--compat-options", words.text(value) }, {  })
+		return made({ "--compat-options", words.checked_text(value) }, {  })
 	end
 	function command.alias(value, value_2)
 		--: is(value, String); is(value_2, String)
 		--: returns(OfYtDlp)
-		return made({ "--alias", words.text(value), words.text(value_2) }, {  })
+		return made({ "--alias", words.checked_text(value), words.checked_text(value_2) }, {  })
 	end
 	function command.preset_alias(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--preset-alias", words.text(value) }, {  })
+		return made({ "--preset-alias", words.checked_text(value) }, {  })
 	end
 	function command.proxy(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--proxy", words.text(value) }, {  })
+		return made({ "--proxy", words.checked_text(value) }, {  })
 	end
 	function command.socket_timeout(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--socket-timeout", words.text(value) }, {  })
+		return made({ "--socket-timeout", words.checked_text(value) }, {  })
 	end
 	function command.source_address(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--source-address", words.text(value) }, {  })
+		return made({ "--source-address", words.checked_text(value) }, {  })
 	end
 	function command.impersonate(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--impersonate", words.text(value) }, {  })
+		return made({ "--impersonate", words.checked_text(value) }, {  })
 	end
 	function command.list_impersonate_targets()
 		--: returns(OfYtDlp)
@@ -221,47 +221,47 @@ do
 	function command.geo_verification_proxy(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--geo-verification-proxy", words.text(value) }, {  })
+		return made({ "--geo-verification-proxy", words.checked_text(value) }, {  })
 	end
 	function command.xff(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--xff", words.text(value) }, {  })
+		return made({ "--xff", words.checked_text(value) }, {  })
 	end
 	function command.playlist_items(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--playlist-items", words.text(value) }, {  })
+		return made({ "--playlist-items", words.checked_text(value) }, {  })
 	end
 	function command.min_filesize(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--min-filesize", words.text(value) }, {  })
+		return made({ "--min-filesize", words.checked_text(value) }, {  })
 	end
 	function command.max_filesize(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--max-filesize", words.text(value) }, {  })
+		return made({ "--max-filesize", words.checked_text(value) }, {  })
 	end
 	function command.date(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--date", words.text(value) }, {  })
+		return made({ "--date", words.checked_text(value) }, {  })
 	end
 	function command.datebefore(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--datebefore", words.text(value) }, {  })
+		return made({ "--datebefore", words.checked_text(value) }, {  })
 	end
 	function command.dateafter(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--dateafter", words.text(value) }, {  })
+		return made({ "--dateafter", words.checked_text(value) }, {  })
 	end
 	function command.match_filters(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--match-filters", words.text(value) }, {  })
+		return made({ "--match-filters", words.checked_text(value) }, {  })
 	end
 	function command.no_match_filters()
 		--: returns(OfYtDlp)
@@ -270,7 +270,7 @@ do
 	function command.break_match_filters(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--break-match-filters", words.text(value) }, {  })
+		return made({ "--break-match-filters", words.checked_text(value) }, {  })
 	end
 	function command.no_break_match_filters()
 		--: returns(OfYtDlp)
@@ -287,7 +287,7 @@ do
 	function command.age_limit(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--age-limit", words.text(value) }, {  })
+		return made({ "--age-limit", words.checked_text(value) }, {  })
 	end
 	function command.download_archive(value)
 		--: is(value, Place)
@@ -301,7 +301,7 @@ do
 	function command.max_downloads(value)
 		--: is(value, Number)
 		--: returns(OfYtDlp)
-		return made({ "--max-downloads", words.number(value) }, {  })
+		return made({ "--max-downloads", words.text_from_number(value) }, {  })
 	end
 	function command.break_on_existing()
 		--: returns(OfYtDlp)
@@ -322,42 +322,42 @@ do
 	function command.skip_playlist_after_errors(value)
 		--: is(value, Number)
 		--: returns(OfYtDlp)
-		return made({ "--skip-playlist-after-errors", words.number(value) }, {  })
+		return made({ "--skip-playlist-after-errors", words.text_from_number(value) }, {  })
 	end
 	function command.concurrent_fragments(value)
 		--: is(value, Number)
 		--: returns(OfYtDlp)
-		return made({ "--concurrent-fragments", words.number(value) }, {  })
+		return made({ "--concurrent-fragments", words.text_from_number(value) }, {  })
 	end
 	function command.limit_rate(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--limit-rate", words.text(value) }, {  })
+		return made({ "--limit-rate", words.checked_text(value) }, {  })
 	end
 	function command.throttled_rate(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--throttled-rate", words.text(value) }, {  })
+		return made({ "--throttled-rate", words.checked_text(value) }, {  })
 	end
 	function command.retries(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--retries", words.text(value) }, {  })
+		return made({ "--retries", words.checked_text(value) }, {  })
 	end
 	function command.file_access_retries(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--file-access-retries", words.text(value) }, {  })
+		return made({ "--file-access-retries", words.checked_text(value) }, {  })
 	end
 	function command.fragment_retries(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--fragment-retries", words.text(value) }, {  })
+		return made({ "--fragment-retries", words.checked_text(value) }, {  })
 	end
 	function command.retry_sleep(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--retry-sleep", words.text(value) }, {  })
+		return made({ "--retry-sleep", words.checked_text(value) }, {  })
 	end
 	function command.skip_unavailable_fragments()
 		--: returns(OfYtDlp)
@@ -378,7 +378,7 @@ do
 	function command.buffer_size(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--buffer-size", words.text(value) }, {  })
+		return made({ "--buffer-size", words.checked_text(value) }, {  })
 	end
 	function command.resize_buffer()
 		--: returns(OfYtDlp)
@@ -391,7 +391,7 @@ do
 	function command.http_chunk_size(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--http-chunk-size", words.text(value) }, {  })
+		return made({ "--http-chunk-size", words.checked_text(value) }, {  })
 	end
 	function command.playlist_random()
 		--: returns(OfYtDlp)
@@ -404,7 +404,7 @@ do
 	function command.playlist_random_(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--playlist-random", words.text(value) }, {  })
+		return made({ "--playlist-random", words.checked_text(value) }, {  })
 	end
 	function command.playlist_reverse()
 		--: returns(OfYtDlp)
@@ -425,17 +425,17 @@ do
 	function command.download_sections(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--download-sections", words.text(value) }, {  })
+		return made({ "--download-sections", words.checked_text(value) }, {  })
 	end
 	function command.downloader(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--downloader", words.text(value) }, {  })
+		return made({ "--downloader", words.checked_text(value) }, {  })
 	end
 	function command.downloader_(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--downloader", words.text(value) }, {  })
+		return made({ "--downloader", words.checked_text(value) }, {  })
 	end
 	function command.downloader__()
 		--: returns(OfYtDlp)
@@ -444,7 +444,7 @@ do
 	function command.downloader_args(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--downloader-args", words.text(value) }, {  })
+		return made({ "--downloader-args", words.checked_text(value) }, {  })
 	end
 	function command.batch_file(value)
 		--: is(value, Place)
@@ -458,17 +458,17 @@ do
 	function command.paths(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--paths", words.text(value) }, {  })
+		return made({ "--paths", words.checked_text(value) }, {  })
 	end
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--output", words.text(value) }, {  })
+		return made({ "--output", words.checked_text(value) }, {  })
 	end
 	function command.output_na_placeholder(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--output-na-placeholder", words.text(value) }, {  })
+		return made({ "--output-na-placeholder", words.checked_text(value) }, {  })
 	end
 	function command.restrict_filenames()
 		--: returns(OfYtDlp)
@@ -489,7 +489,7 @@ do
 	function command.trim_filenames(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--trim-filenames", words.text(value) }, {  })
+		return made({ "--trim-filenames", words.checked_text(value) }, {  })
 	end
 	function command.no_overwrites()
 		--: returns(OfYtDlp)
@@ -558,7 +558,7 @@ do
 	function command.write_description_(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--write-description", words.text(value) }, {  })
+		return made({ "--write-description", words.checked_text(value) }, {  })
 	end
 	function command.clean_info_json()
 		--: returns(OfYtDlp)
@@ -593,7 +593,7 @@ do
 	function command.cookies_from_browser(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--cookies-from-browser", words.text(value) }, {  })
+		return made({ "--cookies-from-browser", words.checked_text(value) }, {  })
 	end
 	function command.no_cookies_from_browser()
 		--: returns(OfYtDlp)
@@ -679,17 +679,17 @@ do
 	function command.print(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--print", words.text(value) }, {  })
+		return made({ "--print", words.checked_text(value) }, {  })
 	end
 	function command.use_postprocessor(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--use-postprocessor", words.text(value) }, {  })
+		return made({ "--use-postprocessor", words.checked_text(value) }, {  })
 	end
 	function command.print_to_file(value, value_2)
 		--: is(value, String); is(value_2, Place)
 		--: returns(OfYtDlp)
-		return made({ "--print-to-file", words.text(value), value_2.path }, { value_2 })
+		return made({ "--print-to-file", words.checked_text(value), value_2.path }, { value_2 })
 	end
 	function command.dump_json()
 		--: returns(OfYtDlp)
@@ -722,7 +722,7 @@ do
 	function command.progress_template(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--progress-template", words.text(value) }, {  })
+		return made({ "--progress-template", words.checked_text(value) }, {  })
 	end
 	function command.console_title_()
 		--: returns(OfYtDlp)
@@ -735,7 +735,7 @@ do
 	function command.progress_delta(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--progress-delta", words.text(value) }, {  })
+		return made({ "--progress-delta", words.checked_text(value) }, {  })
 	end
 	function command.verbose()
 		--: returns(OfYtDlp)
@@ -756,7 +756,7 @@ do
 	function command.encoding(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--encoding", words.text(value) }, {  })
+		return made({ "--encoding", words.checked_text(value) }, {  })
 	end
 	function command.legacy_server_connect()
 		--: returns(OfYtDlp)
@@ -773,7 +773,7 @@ do
 	function command.add_headers(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--add-headers", words.text(value) }, {  })
+		return made({ "--add-headers", words.checked_text(value) }, {  })
 	end
 	function command.bidi_workaround()
 		--: returns(OfYtDlp)
@@ -782,32 +782,32 @@ do
 	function command.sleep_requests(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sleep-requests", words.text(value) }, {  })
+		return made({ "--sleep-requests", words.checked_text(value) }, {  })
 	end
 	function command.sleep_interval(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sleep-interval", words.text(value) }, {  })
+		return made({ "--sleep-interval", words.checked_text(value) }, {  })
 	end
 	function command.max_sleep_interval(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--max-sleep-interval", words.text(value) }, {  })
+		return made({ "--max-sleep-interval", words.checked_text(value) }, {  })
 	end
 	function command.sleep_subtitles(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sleep-subtitles", words.text(value) }, {  })
+		return made({ "--sleep-subtitles", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	function command.format_sort(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--format-sort", words.text(value) }, {  })
+		return made({ "--format-sort", words.checked_text(value) }, {  })
 	end
 	function command.format_sort_reset()
 		--: returns(OfYtDlp)
@@ -864,7 +864,7 @@ do
 	function command.merge_output_format(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--merge-output-format", words.text(value) }, {  })
+		return made({ "--merge-output-format", words.checked_text(value) }, {  })
 	end
 	function command.write_subs()
 		--: returns(OfYtDlp)
@@ -889,27 +889,27 @@ do
 	function command.sub_format(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sub-format", words.text(value) }, {  })
+		return made({ "--sub-format", words.checked_text(value) }, {  })
 	end
 	function command.sub_langs(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sub-langs", words.text(value) }, {  })
+		return made({ "--sub-langs", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.password(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--password", words.text(value) }, {  })
+		return made({ "--password", words.checked_text(value) }, {  })
 	end
 	function command.twofactor(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--twofactor", words.text(value) }, {  })
+		return made({ "--twofactor", words.checked_text(value) }, {  })
 	end
 	function command.netrc()
 		--: returns(OfYtDlp)
@@ -923,27 +923,27 @@ do
 	function command.netrc_cmd(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--netrc-cmd", words.text(value) }, {  })
+		return made({ "--netrc-cmd", words.checked_text(value) }, {  })
 	end
 	function command.video_password(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--video-password", words.text(value) }, {  })
+		return made({ "--video-password", words.checked_text(value) }, {  })
 	end
 	function command.ap_mso(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--ap-mso", words.text(value) }, {  })
+		return made({ "--ap-mso", words.checked_text(value) }, {  })
 	end
 	function command.ap_username(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--ap-username", words.text(value) }, {  })
+		return made({ "--ap-username", words.checked_text(value) }, {  })
 	end
 	function command.ap_password(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--ap-password", words.text(value) }, {  })
+		return made({ "--ap-password", words.checked_text(value) }, {  })
 	end
 	function command.ap_list_mso()
 		--: returns(OfYtDlp)
@@ -952,17 +952,17 @@ do
 	function command.client_certificate(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--client-certificate", words.text(value) }, {  })
+		return made({ "--client-certificate", words.checked_text(value) }, {  })
 	end
 	function command.client_certificate_key(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--client-certificate-key", words.text(value) }, {  })
+		return made({ "--client-certificate-key", words.checked_text(value) }, {  })
 	end
 	function command.client_certificate_password(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--client-certificate-password", words.text(value) }, {  })
+		return made({ "--client-certificate-password", words.checked_text(value) }, {  })
 	end
 	function command.extract_audio()
 		--: returns(OfYtDlp)
@@ -971,27 +971,27 @@ do
 	function command.audio_format(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--audio-format", words.text(value) }, {  })
+		return made({ "--audio-format", words.checked_text(value) }, {  })
 	end
 	function command.audio_quality(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--audio-quality", words.text(value) }, {  })
+		return made({ "--audio-quality", words.checked_text(value) }, {  })
 	end
 	function command.remux_video(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--remux-video", words.text(value) }, {  })
+		return made({ "--remux-video", words.checked_text(value) }, {  })
 	end
 	function command.recode_video(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--recode-video", words.text(value) }, {  })
+		return made({ "--recode-video", words.checked_text(value) }, {  })
 	end
 	function command.postprocessor_args(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--postprocessor-args", words.text(value) }, {  })
+		return made({ "--postprocessor-args", words.checked_text(value) }, {  })
 	end
 	function command.keep_video()
 		--: returns(OfYtDlp)
@@ -1036,7 +1036,7 @@ do
 	function command.no_embed_info_json(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--no-embed-info-json", words.text(value) }, {  })
+		return made({ "--no-embed-info-json", words.checked_text(value) }, {  })
 	end
 	function command.no_embed_metadata()
 		--: returns(OfYtDlp)
@@ -1061,12 +1061,12 @@ do
 	function command.parse_metadata(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--parse-metadata", words.text(value) }, {  })
+		return made({ "--parse-metadata", words.checked_text(value) }, {  })
 	end
 	function command.replace_in_metadata(value, value_2, value_3)
 		--: is(value, String); is(value_2, String); is(value_3, String)
 		--: returns(OfYtDlp)
-		return made({ "--replace-in-metadata", words.text(value), words.text(value_2), words.text(value_3) }, {  })
+		return made({ "--replace-in-metadata", words.checked_text(value), words.checked_text(value_2), words.checked_text(value_3) }, {  })
 	end
 	function command.xattrs()
 		--: returns(OfYtDlp)
@@ -1075,12 +1075,12 @@ do
 	function command.concat_playlist(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--concat-playlist", words.text(value) }, {  })
+		return made({ "--concat-playlist", words.checked_text(value) }, {  })
 	end
 	function command.fixup(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--fixup", words.text(value) }, {  })
+		return made({ "--fixup", words.checked_text(value) }, {  })
 	end
 	function command.ffmpeg_location(value)
 		--: is(value, Place)
@@ -1090,7 +1090,7 @@ do
 	function command.exec(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--exec", words.text(value) }, {  })
+		return made({ "--exec", words.checked_text(value) }, {  })
 	end
 	function command.no_exec()
 		--: returns(OfYtDlp)
@@ -1099,12 +1099,12 @@ do
 	function command.convert_subs(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--convert-subs", words.text(value) }, {  })
+		return made({ "--convert-subs", words.checked_text(value) }, {  })
 	end
 	function command.convert_thumbnails(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--convert-thumbnails", words.text(value) }, {  })
+		return made({ "--convert-thumbnails", words.checked_text(value) }, {  })
 	end
 	function command.split_chapters()
 		--: returns(OfYtDlp)
@@ -1117,7 +1117,7 @@ do
 	function command.remove_chapters(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--remove-chapters", words.text(value) }, {  })
+		return made({ "--remove-chapters", words.checked_text(value) }, {  })
 	end
 	function command.no_remove_chapters()
 		--: returns(OfYtDlp)
@@ -1134,17 +1134,17 @@ do
 	function command.sponsorblock_mark(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sponsorblock-mark", words.text(value) }, {  })
+		return made({ "--sponsorblock-mark", words.checked_text(value) }, {  })
 	end
 	function command.sponsorblock_remove(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sponsorblock-remove", words.text(value) }, {  })
+		return made({ "--sponsorblock-remove", words.checked_text(value) }, {  })
 	end
 	function command.sponsorblock_chapter_title(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sponsorblock-chapter-title", words.text(value) }, {  })
+		return made({ "--sponsorblock-chapter-title", words.checked_text(value) }, {  })
 	end
 	function command.no_sponsorblock()
 		--: returns(OfYtDlp)
@@ -1153,12 +1153,12 @@ do
 	function command.sponsorblock_api(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--sponsorblock-api", words.text(value) }, {  })
+		return made({ "--sponsorblock-api", words.checked_text(value) }, {  })
 	end
 	function command.extractor_retries(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--extractor-retries", words.text(value) }, {  })
+		return made({ "--extractor-retries", words.checked_text(value) }, {  })
 	end
 	function command.allow_dynamic_mpd()
 		--: returns(OfYtDlp)
@@ -1179,12 +1179,12 @@ do
 	function command.extractor_args(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--extractor-args", words.text(value) }, {  })
+		return made({ "--extractor-args", words.checked_text(value) }, {  })
 	end
 	function command.audio_format_(value)
 		--: is(value, String)
 		--: returns(OfYtDlp)
-		return made({ "--audio-format", words.text(value) }, {  })
+		return made({ "--audio-format", words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end

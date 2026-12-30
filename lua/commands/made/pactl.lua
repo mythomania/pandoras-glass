@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pactl", {  }, list)
+		return words.create_call("pactl", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPactl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPactl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.help()
 		--: returns(OfPactl)
@@ -49,17 +49,17 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfPactl)
-		return made({ "--format=" .. words.text(value) }, {  })
+		return made({ "--format=" .. words.checked_text(value) }, {  })
 	end
 	function command.server(value)
 		--: is(value, String)
 		--: returns(OfPactl)
-		return made({ "--server=" .. words.text(value) }, {  })
+		return made({ "--server=" .. words.checked_text(value) }, {  })
 	end
 	function command.client_name(value)
 		--: is(value, String)
 		--: returns(OfPactl)
-		return made({ "--client-name=" .. words.text(value) }, {  })
+		return made({ "--client-name=" .. words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end

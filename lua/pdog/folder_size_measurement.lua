@@ -111,7 +111,7 @@ function M.new(o)
 			--: returns(String)
 			return root == "" and own or own == "" and root or root .. "/" .. own
 		end
-		local going = running({ started = function() end, on_event = function(changed)
+		local going = running({ on_started = function() end, on_event = function(changed)
 			if pass.state ~= "running" then return end
 			for _, key in ipairs(changed.deleted_keys) do pass.uses[key_of(key)] = nil end
 			for _, row in ipairs(changed.rows) do
@@ -120,13 +120,13 @@ function M.new(o)
 				pass.uses[use.key] = use
 			end
 			tell()
-		end, interrupted = function(why)
+		end, on_interrupted = function(why)
 			if pass.state ~= "running" then return end
 			pass.state, pass.why = "failed", why
 			tell()
 		end })
 		stop_it = going.cancel
-		local follow = going.follow_progress
+		local follow = going.subscribe_to_progress
 		if follow then
 			follow(function(progress)
 				if pass.state ~= "running" then return end
@@ -183,7 +183,7 @@ function M.new(o)
 	local function count_text(n, one, many)
 		--: is(n, Number); is(one, String); is(many, String)
 		--: returns(String)
-		return n == 1 and "1 " .. one or json.number(n) .. " " .. many
+		return n == 1 and "1 " .. one or json.serialize_number(n) .. " " .. many
 	end
 	local own = { want = function(is_asked)
 		local first = passes[1]
@@ -209,7 +209,7 @@ function M.new(o)
 		if first.state == "failed" then return "Can't measure: " .. (first.why or "") .. "." end
 		if not all then return nil end
 		local written = o.written
-		local size = written and written("contained_bytes", all.bytes) or json.number(all.bytes) .. " bytes"
+		local size = written and written("contained_bytes", all.bytes) or json.serialize_number(all.bytes) .. " bytes"
 		local out = { (all.unknown > 0 and "At least " or "") .. size .. " in " .. count_text(all.files, "file", "files") } --: is(out, List(String))
 		if first.state == "stopped" then out[#out + 1] = "stopped early" end
 		if all.unknown > 0 then out[#out + 1] = count_text(all.unknown, "folder", "folders") .. " unreadable" end

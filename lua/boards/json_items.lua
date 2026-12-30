@@ -19,7 +19,7 @@ function M.different(was, now)
 	local set, gone = {}, {} --: is(set, Fields); is(gone, Set(String))
 	for name, value in pairs(now) do
 		local before = was[name]
-		if before == nil or before ~= value and json.write(before) ~= json.write(value) then set[name] = value end
+		if before == nil or before ~= value and json.serialize(before) ~= json.serialize(value) then set[name] = value end
 	end
 	for name in pairs(was) do if now[name] == nil then gone[name] = true end end
 	return set, gone
@@ -46,7 +46,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 			if not new then return nil, "another text" end
 			changes.put(place, new)
 		else
-			local own = { discriminator = "object", fields = one.set } --: is(own, json.Table)
+			local own = { discriminator = "object", fields = one.set } --: is(own, json.JsonTableValue)
 			new[#new + 1], added[#added + 1] = own, i
 		end
 	end
@@ -62,7 +62,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 	end
 	if list then for _, one in ipairs(new) do changes.add(list, one) end
 	elseif #new > 0 then
-		local all = { discriminator = "list", items = new } --: is(all, json.Table)
+		local all = { discriminator = "list", items = new } --: is(all, json.JsonTableValue)
 		changes.set(root, name, all)
 	end
 	local out = changes.text(pause)

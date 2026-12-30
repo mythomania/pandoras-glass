@@ -950,7 +950,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			end
 			return i + 1
 		end, function()
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			done()
 		end)
 	end

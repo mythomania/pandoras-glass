@@ -29,7 +29,7 @@ return function(workshop, memory)
 		--: is(told, results.ResultCallback(String))
 		--: returns(results.Operation)
 		local seconds, rate = source.seconds or 0, source.samples_per_second
-		local total, at, progress = math.floor(seconds * rate + 0.5), 0, results.steps_with_progress()
+		local total, at, progress = math.floor(seconds * rate + 0.5), 0, results.create_operation_sequence_with_progress()
 		progress.set_current_operation(workshops.work(workshop, {}, function(bench)
 			bench.feed(command.call({ command.hide_banner(), command.raw("-nostats"), command.f("f32le"), command.ar(("%d"):format(rate), nil), command.ch_layout(("%dc"):format(source.channels), nil), command.i("pipe:0"), command.af(filters), command.f("null"), command.raw("-") }), function(give)
 				if at >= total then return give(nil) end
@@ -110,7 +110,7 @@ return function(workshop, memory)
 		local source = wanted.source
 		local seconds = source.seconds
 		if not seconds then return results.deliver_later(tools, told, results.failed("its duration is unknown")) end
-		local total, number, progress, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), 0, results.steps_with_progress(), source.width_px * source.height_px
+		local total, number, progress, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), 0, results.create_operation_sequence_with_progress(), source.width_px * source.height_px
 		if total < 2 then
 			local none = {} --: is(none, List(finding.SceneChange))
 			return results.deliver_later(tools, told, results.success(none))

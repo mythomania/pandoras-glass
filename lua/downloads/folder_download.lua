@@ -21,7 +21,7 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: Options = { tools = results.EventLoop, visitor = visiting.Visitor, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
---: Piece = { at = Number, file = folders.PlacedFile }
+--: Piece = { at = Number, file = folders.FileEntry }
 --: Record = { address = String, name = String, tag = Optional(String), total = Optional(Number), is_paused = Boolean, is_complete = Boolean, failure = String }
 
 local RECORD = "download.json"
@@ -33,7 +33,7 @@ local TELL_MS = 200
 local function read_record(text)
 	--: is(text, String)
 	--: returns(Optional(Record))
-	local worked, value = pcall(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.parse(text) end)
 	if not worked then value = nil end
 	local own = value ~= nil and schema.fields(value) or nil
 	local address, name = own and schema.text(own.address), own and schema.text(own.name)
@@ -75,7 +75,7 @@ function M.open(options, told)
 		--: is(buffer, List(String)); is(loading, Optional(Running))
 		for _, one in ipairs(pieces) do kept_bytes = kept_bytes + (one.file.file.size_bytes or 0) end
 		local followers, why, tries, last_told, is_removed, round = {}, "", 0, 0, false, 0
-		--: is(followers, Map(results.Follower(downloads.State), Boolean))
+		--: is(followers, Map(results.EventListener(downloads.State), Boolean))
 		local is_me = function(_) return false end --: is_function(is_me, { downloads.Download }, { Boolean })
 
 		local function state()
@@ -121,7 +121,7 @@ function M.open(options, told)
 					is_done(results.failed("it can't be written down how far it is"))
 					return next_()
 				end
-				replace(json.write({ discriminator = "object", fields = fields }), function(result)
+				replace(json.serialize({ discriminator = "object", fields = fields }), function(result)
 					if result.discriminator == "done" then
 						record_file = result.value
 						is_done(results.success_without_value)
@@ -145,7 +145,7 @@ function M.open(options, told)
 			then_(function(next_)
 				if is_removed then return next_() end
 				local function added(result)
-					--: is(result, results.Result(folders.PlacedFile))
+					--: is(result, results.Result(folders.FileEntry))
 					if result.discriminator == "done" then pieces[#pieces + 1] = { at = at, file = result.value }
 					else
 						-- What came after it is of no use without it.
@@ -155,7 +155,7 @@ function M.open(options, told)
 					end
 					next_()
 				end
-				--: is(added, results.ResultCallback(folders.PlacedFile))
+				--: is(added, results.ResultCallback(folders.FileEntry))
 				local add_file = sub.add_file
 				if add_file then add_file({ name = ("%015d"):format(at), content = content }, added) else added(results.failed(NOTHING_ADDED)) end
 			end)
@@ -177,7 +177,7 @@ function M.open(options, told)
 			then_(function(next_)
 				if is_removed or record.failure ~= "" then return next_() end
 				local function finish(result, name)
-					--: is(result, results.Result(folders.PlacedFile))
+					--: is(result, results.Result(folders.FileEntry))
 					--: is(name, String)
 					--: returns()
 					if result.discriminator ~= "done" then
@@ -203,7 +203,7 @@ function M.open(options, told)
 						count = count + 1
 						name = ("%s (%d)%s"):format(stem or record.name, count, ending or "")
 					end
-					local in_pieces = options.folder.add_file_in_pieces
+					local in_pieces = options.folder.add_file_in_chunks
 					if not in_pieces or #pieces <= 1 then
 						local parts = {}
 						--: is(parts, List(String))
@@ -341,7 +341,7 @@ function M.open(options, told)
 			tools.schedule(function()
 				if followers[follower] == nil then
 					followers[follower] = true
-					follower.started({ can_have_missed_events = false })
+					follower.on_started({ can_have_missed_events = false })
 					follower.on_event(state())
 				end
 			end, tools.now_ms())
@@ -400,7 +400,7 @@ function M.open(options, told)
 				if added.discriminator ~= "done" then return told_it(added) end
 				local add_file = added.value.add_file
 				if not add_file then return told_it(results.failed(NOTHING_ADDED)) end
-				own.set_current_operation(add_file({ name = RECORD, content = json.write({ discriminator = "object", fields = { address = address, name = record.name } }) }, function(kept)
+				own.set_current_operation(add_file({ name = RECORD, content = json.serialize({ discriminator = "object", fields = { address = address, name = record.name } }) }, function(kept)
 					if kept.discriminator ~= "done" then return told_it(kept) end
 					told_it(results.success(make(added.value, record, kept.value.file, {})))
 				end))
@@ -421,7 +421,7 @@ function M.open(options, told)
 		table.sort(left, function(a, b) return a.name > b.name end)
 		local function go()
 			--: returns()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			local one = table.remove(left)
 			if not one then return finish() end
 			if one.discriminator ~= "folder" then return go() end

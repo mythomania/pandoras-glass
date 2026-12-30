@@ -5,120 +5,120 @@
 --   open(path) -> a search.index_process Filed. The file is created when something is indexed, but its directory has to exist. Anyone who can read the file can read its content, so the directory should only be accessible to the user. It doesn't
 --     need backups
 --   close(): ends the processes. If one ends by itself, it's restarted for the next question
-local companions = require("worker_process")
-local filing = require("search.index_process")
+local worker_process = require("worker_process")
+local index_process = require("search.index_process")
 local results = require("results")
 local streams = require("net.streams")
-local telling = require("search.index_protocol")
+local index_protocol = require("search.index_protocol")
 
 -- The minimum delay before restarting the process after it ended unexpectedly.
-local AGAIN_MS = 5000
+local RESTART_DELAY_MS = 5000
 
---: Options = { maintenance_script_path = Optional(String), start = companions.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Question = { text = String, told = results.ResultCallback(List(String)), is_over = Boolean }
+--: IndexesOptions = { maintenance_script_path = Optional(String), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: IndexRequest = { encoded_request = String, callback = results.ResultCallback(List(String)), has_called_back = Boolean }
 
-local function process(opts, how)
-	--: is(opts, Options); is(how, String)
-	--: returns(filing.Ask, Function({}, {}), filing.Listen)
+local function create_process(options, mode)
+	--: is(options, IndexesOptions); is(mode, String)
+	--: returns(index_process.SendIndexRequest, Function({}, {}), index_process.SetMaintenanceListener)
 	-- Who hears what the process says of an index by itself, by the path of its file.
-	local listening = {} --: is(listening, Map(String, Function({ List(String) }, {})))
-	local urgent, waiting, asked, connection, is_closed, ended_at = {}, {}, nil, nil, false, nil
-	--: is(urgent, List(Question)); is(waiting, List(Question)); is(asked, Optional(Question)); is(connection, Optional(streams.Link)); is(ended_at, Optional(Number)); is(is_closed, Boolean)
-	local next_one
+	local listeners_by_path = {} --: is(listeners_by_path, Map(String, Function({ List(String) }, {})))
+	local urgent_requests, waiting_requests, current_request, connection, is_closed, ended_at_ms = {}, {}, nil, nil, false, nil
+	--: is(urgent_requests, List(IndexRequest)); is(waiting_requests, List(IndexRequest)); is(current_request, Optional(IndexRequest)); is(connection, Optional(streams.Link)); is(ended_at_ms, Optional(Number)); is(is_closed, Boolean)
+	local send_next_request
 
-	local function tell(one, answer)
-		--: is(one, Question); is(answer, results.Result(List(String)))
+	local function finish_request(request, result)
+		--: is(request, IndexRequest); is(result, results.Result(List(String)))
 		--: returns()
-		if one.is_over then return end
-		one.is_over = true
-		one.told(answer)
+		if request.has_called_back then return end
+		request.has_called_back = true
+		request.callback(result)
 	end
 
-	local function ended()
+	local function handle_process_end()
 		--: returns()
-		local own, question = connection, asked
-		connection, asked = nil, nil
-		if own then own:close() end
-		if question then tell(question, { discriminator = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
-		local all = {} --: is(all, List(Function({ List(String) }, {})))
-		for _, hear in pairs(listening) do all[#all + 1] = hear end
-		for _, hear in ipairs(all) do hear({ filing.HEARD, "", "ended" }) end
+		local link, request = connection, current_request
+		connection, current_request = nil, nil
+		if link then link:close() end
+		if request then finish_request(request, { discriminator = "not now", error_message = "the indexing process ended unexpectedly", retry_after_ms = RESTART_DELAY_MS }) end
+		local listeners = {} --: is(listeners, List(Function({ List(String) }, {})))
+		for _, listener in pairs(listeners_by_path) do listeners[#listeners + 1] = listener end
+		for _, listener in ipairs(listeners) do listener({ index_process.MAINTENANCE_MESSAGE, "", "ended" }) end
 	end
 
-	local function start()
+	local function start_process()
 		--: returns(Optional(String))
-		local stream, why = opts.start(how == "write" and opts.maintenance_script_path or "search/index_process_start.lua", { how })
-		if not stream then return why or "it can't be started" end
-		local read = telling.reader()
+		local stream, error_message = options.start_worker_process(mode == "write" and options.maintenance_script_path or "search/index_process_start.lua", { mode })
+		if not stream then return error_message or "it can't be started" end
+		local decode = index_protocol.create_decoder()
 		connection = streams.link(stream, { on_data = function(data)
-			for _, message in ipairs(read(data)) do
-				local said = telling.unpacked(message)
-				if said[1] == filing.HEARD then
-					local hear = listening[said[2] or ""]
-					if hear then hear(said) end
+			for _, message in ipairs(decode(data)) do
+				local response = index_protocol.decode_texts(message)
+				if response[1] == index_process.MAINTENANCE_MESSAGE then
+					local listener = listeners_by_path[response[2] or ""]
+					if listener then listener(response) end
 					continue
 				end
-				local question = asked
-				asked = nil
-				if question then tell(question, results.success(said)) end
+				local request = current_request
+				current_request = nil
+				if request then finish_request(request, results.success(response)) end
 			end
-			next_one()
+			send_next_request()
 		end, on_ended = function()
-			opts.log("the indexing process ended unexpectedly")
-			ended_at = opts.now_ms()
-			ended()
-			next_one()
+			options.log("the indexing process ended unexpectedly")
+			ended_at_ms = options.now_ms()
+			handle_process_end()
+			send_next_request()
 		end })
 		return nil
 	end
 
 	-- Sends one question at a time, so that the process reads all of it before it answers, and the two sides can't block each other with full sockets. Urgent questions come first.
-	next_one = function()
+	send_next_request = function()
 		--: returns()
-		while not asked do
-			local one = table.remove(urgent, 1) or table.remove(waiting, 1)
-			if not one then return end
-			if one.is_over then continue end
-			local why = is_closed and "it's closed" or nil
-			if not why and not connection then
-				local at = ended_at
-				if at and opts.now_ms() - at < AGAIN_MS then why = "the indexing process ended unexpectedly" else why = start() end
+		while not current_request do
+			local request = table.remove(urgent_requests, 1) or table.remove(waiting_requests, 1)
+			if not request then return end
+			if request.has_called_back then continue end
+			local error_message = is_closed and "it's closed" or nil
+			if not error_message and not connection then
+				local last_end_ms = ended_at_ms
+				if last_end_ms and options.now_ms() - last_end_ms < RESTART_DELAY_MS then error_message = "the indexing process ended unexpectedly" else error_message = start_process() end
 			end
-			local own = connection
-			if why or not own then tell(one, { discriminator = "not now", error_message = why or "", again_in_ms = AGAIN_MS })
+			local link = connection
+			if error_message or not link then finish_request(request, { discriminator = "not now", error_message = error_message or "", retry_after_ms = RESTART_DELAY_MS })
 			else
-				asked = one
-				own:send(telling.packed({ one.text }))
+				current_request = request
+				link:send(index_protocol.encode_texts({ request.encoded_request }))
 			end
 		end
 	end
 
-	local function ask(question, is_urgent, told)
-		--: is(question, List(String)); is(is_urgent, Boolean); is(told, results.ResultCallback(List(String)))
-		local one = { text = telling.packed(question), told = told, is_over = false } --: is(one, Question)
-		if is_urgent then urgent[#urgent + 1] = one else waiting[#waiting + 1] = one end
-		opts.schedule(next_one, opts.now_ms())
-		return { cancel = function() if one ~= asked then tell(one, { discriminator = "stopped" }) end end }
+	local function send_request(request_texts, is_urgent, callback)
+		--: is(request_texts, List(String)); is(is_urgent, Boolean); is(callback, results.ResultCallback(List(String)))
+		local request = { encoded_request = index_protocol.encode_texts(request_texts), callback = callback, has_called_back = false } --: is(request, IndexRequest)
+		if is_urgent then urgent_requests[#urgent_requests + 1] = request else waiting_requests[#waiting_requests + 1] = request end
+		options.schedule(send_next_request, options.now_ms())
+		return { cancel = function() if request ~= current_request then finish_request(request, { discriminator = "stopped" }) end end }
 	end
-	--: is(ask, filing.Ask)
-	return ask, function()
+	--: is(send_request, index_process.SendIndexRequest)
+	return send_request, function()
 		is_closed = true
-		ended()
-	end, function(path, hear)
-		--: is(path, String); is(hear, Optional(Function({ List(String) }, {})))
-		listening[path] = hear
+		handle_process_end()
+	end, function(path, callback)
+		--: is(path, String); is(callback, Optional(Function({ List(String) }, {})))
+		listeners_by_path[path] = callback
 	end
 end
 
-return function(opts)
-	--: is(opts, Options)
-	local write, end_writing, listen = process(opts, "write")
-	local search, end_searching = process(opts, "search")
+return function(options)
+	--: is(options, IndexesOptions)
+	local send_to_writer, close_writer, set_listener = create_process(options, "write")
+	local send_to_searcher, close_searcher = create_process(options, "search")
 	return { open = function(path)
 		--: is(path, String)
-		return filing.file(write, path, search, opts.maintenance_script_path and listen or nil)
+		return index_process.create_index_file_client(send_to_writer, path, send_to_searcher, options.maintenance_script_path and set_listener or nil)
 	end, close = function()
-		end_writing()
-		end_searching()
+		close_writer()
+		close_searcher()
 	end }
 end

@@ -59,7 +59,7 @@ return function(o, of)
 			local before = kept[key]
 			if before and before.mark == seen then return key, false end
 			local all, named = {}, {} --: is(all, List(property.Property)); is(named, Map(String, OneOf(String, Number)))
-			for _, one in ipairs(values.is_list(fields.properties) and values.items(fields.properties) or {}) do
+			for _, one in ipairs(values.is_list(fields.properties) and values.expect_items(fields.properties) or {}) do
 				local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 				local called = own and own.name
 				if not own or type(called) ~= "string" then continue end
@@ -151,8 +151,8 @@ return function(o, of)
 						for _, key in ipairs({ unpack(keys) }) do drop(key) end
 						return came(results.error_message_from_result(listed))
 					end
-					local fields = values.fields(listed.value.value)
-					for _, one in ipairs(values.items(fields.items)) do
+					local fields = values.expect_fields(listed.value.value)
+					for _, one in ipairs(values.expect_items(fields.items)) do
 						local key = take(one)
 						if key then there[key] = true end
 					end
@@ -172,14 +172,14 @@ return function(o, of)
 				return
 			end
 			if event.discriminator ~= "heard" then return end
-			local changes = json.read_any(event.value)
+			local changes = json.parse_surrogateescape(event.value)
 			if type(changes) ~= "table" or changes.discriminator ~= "object" or not is_listed then return end
 			local others = {} --: is(others, List(String))
-			for _, row in ipairs(values.is_list(changes.fields.rows) and values.items(changes.fields.rows) or {}) do
+			for _, row in ipairs(values.is_list(changes.fields.rows) and values.expect_items(changes.fields.rows) or {}) do
 				local key, is_other = take(row)
 				if key and is_other then others[#others + 1] = key end
 			end
-			for _, key in ipairs(values.is_list(changes.fields.deleted_keys) and values.items(changes.fields.deleted_keys) or {}) do
+			for _, key in ipairs(values.is_list(changes.fields.deleted_keys) and values.expect_items(changes.fields.deleted_keys) or {}) do
 				if type(key) == "string" and drop(key) then others[#others + 1] = key end
 			end
 			if #others > 0 then shown.changed(others) end

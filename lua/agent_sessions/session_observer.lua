@@ -4,23 +4,23 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("About.title", "Action.result", "Choice.description", "Choice.text", "Delegates.task", "Notice.text", "OtherDoing.given", "Part.new_text", "Part.old_text", "Question.text", "Request.refuse", "Request.why", "Runs.command", "Talk.send_text", "Text.text", "Thought.text", "Unknown.text", "Writing.piece", "Written.content")
---: Written = { discriminator = "written", path = String, content = call_observer.Content }
---: Part = { old_text = call_observer.Content, new_text = call_observer.Content }
+--: Written = { discriminator = "written", path = String, content = call_observer.ObservedContent }
+--: Part = { old_text = call_observer.ObservedContent, new_text = call_observer.ObservedContent }
 --: FileEdited = { discriminator = "edited", path = String, parts = List(Part) }
 --: FileChange = OneOf(Written, FileEdited, session.FileRemoved, session.FileMoved)
---: Runs = { discriminator = "runs", command = call_observer.Content, directory = Optional(String) }
+--: Runs = { discriminator = "runs", command = call_observer.ObservedContent, directory = Optional(String) }
 --: Changes = { discriminator = "changes", files = List(FileChange) }
---: Delegates = { discriminator = "delegates", task = call_observer.Content, session = Optional(Session) }
---: OtherDoing = { discriminator = "other", name = String, given = call_observer.Content }
+--: Delegates = { discriminator = "delegates", task = call_observer.ObservedContent, session = Optional(Session) }
+--: OtherDoing = { discriminator = "other", name = String, given = call_observer.ObservedContent }
 --: Doing = OneOf(Runs, Changes, Delegates, OtherDoing)
---: Text = { discriminator = "text", by = session.Speaker, text = call_observer.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Thought = { discriminator = "thought", text = call_observer.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Action = { discriminator = "action", does = Doing, how = session.How, result = Optional(call_observer.Content), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Notice = { discriminator = "notice", text = call_observer.Content, is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Unknown = { discriminator = "unknown", called = String, text = call_observer.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Text = { discriminator = "text", by = session.Speaker, text = call_observer.ObservedContent, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Thought = { discriminator = "thought", text = call_observer.ObservedContent, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Action = { discriminator = "action", does = Doing, how = session.How, result = Optional(call_observer.ObservedContent), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Notice = { discriminator = "notice", text = call_observer.ObservedContent, is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Unknown = { discriminator = "unknown", called = String, text = call_observer.ObservedContent, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
 --: Entry = OneOf(Text, Thought, Action, Notice, Unknown)
---: Choice = { text = call_observer.Content, description = call_observer.Content }
---: Question = { text = call_observer.Content, choices = List(Choice), can_choose_several = Boolean }
+--: Choice = { text = call_observer.ObservedContent, description = call_observer.ObservedContent }
+--: Question = { text = call_observer.ObservedContent, choices = List(Choice), can_choose_several = Boolean }
 --: Chosen = {  }
 --: WaitForPermission = { discriminator = "permission", does = Doing }
 --: WaitForAnswer = { discriminator = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.ResultCallback(results.NoValue) }, { results.Operation })), decline_to_answer = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
@@ -29,26 +29,26 @@ local call_observer = require("call_observer")
 --: State = OneOf(session.Idle, session.Working, Waiting, session.Ended)
 --: Added = { discriminator = "added", entry = Entry }
 --: EntryChanged = { discriminator = "changed", entry = Entry }
---: Writing = { discriminator = "writing", is_thought = Boolean, piece = call_observer.Content }
+--: Writing = { discriminator = "writing", is_thought = Boolean, piece = call_observer.ObservedContent }
 --: StateChanged = { discriminator = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
---: About = { program_name = String, title = Optional(call_observer.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
---: Session = { key = String, about = About, list_entries = Function({ results.ResultCallback(results.ListPage(session.Entry)) }, { results.Operation }), find_usage = Optional(Function({ results.ResultCallback(session.Usage) }, { results.Operation })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Operation })), talk = Optional(session.Talk) }
---: Request = { does = Doing, why = Optional(call_observer.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }) }
+--: About = { program_name = String, title = Optional(call_observer.ObservedContent), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
+--: Session = { key = String, about = About, list_entries = Function({ results.ResultCallback(results.ListPage(session.Entry)) }, { results.Operation }), find_usage = Optional(Function({ results.ResultCallback(session.Usage) }, { results.Operation })), follow = Optional(Function({ results.EventListener(session.Happening) }, { results.Operation })), talk = Optional(session.Talk) }
+--: Request = { does = Doing, why = Optional(call_observer.ObservedContent), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Asked = { discriminator = "asked", request = Request }
 --: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Started = { session = Session, permissions = session.Permissions }
 --: WaitForAnswer_answer = { does = "session.WaitForAnswer.answer", on = WaitForAnswer, given = List(List(Chosen)), result = Optional(results.Result(results.NoValue)) }
 --: WaitForAnswer_decline_to_answer = { does = "session.WaitForAnswer.decline_to_answer", on = WaitForAnswer, result = Optional(results.Result(results.NoValue)) }
---: Talk_send_text = { does = "session.Talk.send_text", on = session.Talk, given = call_observer.Content, result = Optional(results.Result(Entry)) }
+--: Talk_send_text = { does = "session.Talk.send_text", on = session.Talk, given = call_observer.ObservedContent, result = Optional(results.Result(Entry)) }
 --: Talk_stop_working = { does = "session.Talk.stop_working", on = session.Talk, result = Optional(results.Result(results.NoValue)) }
 --: Talk_end_session = { does = "session.Talk.end_session", on = session.Talk, result = Optional(results.Result(results.NoValue)) }
 --: Session_list_entries = { does = "session.Session.list_entries", on = Session, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Entry))) }
 --: Session_find_usage = { does = "session.Session.find_usage", on = Session, result = Optional(results.Result(session.Usage)) }
 --: Session_follow = { does = "session.Session.follow", on = Session, heard = Optional(call_observer.SubscriptionEvent(Happening)) }
 --: WayToAllow_allow_it = { does = "session.WayToAllow.allow_it", on = session.WayToAllow, result = Optional(results.Result(results.NoValue)) }
---: Request_refuse = { does = "session.Request.refuse", on = Request, given = call_observer.Content, result = Optional(results.Result(results.NoValue)) }
+--: Request_refuse = { does = "session.Request.refuse", on = Request, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
 --: Permissions_follow_requests = { does = "session.Permissions.follow_requests", on = session.Permissions, heard = Optional(call_observer.SubscriptionEvent(Asking)) }
 --: SavedSessions_list_sessions = { does = "session.SavedSessions.list_sessions", on = session.SavedSessions, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Session))) }
 --: SavedSessions_find_one = { does = "session.SavedSessions.find_one", on = session.SavedSessions, given = String, result = Optional(results.Result(Optional(Session))) }
@@ -98,7 +98,7 @@ function kinds.Written(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Written)
 		--: returns(Written)
-		local own = { discriminator = "written", path = value.path, content = call_observer.content(keeps(watcher, "Written.content")).create_observed_value(value.content) } --: is(own, Written)
+		local own = { discriminator = "written", path = value.path, content = call_observer.create_content_wrapper(keeps(watcher, "Written.content")).create_observed_value(value.content) } --: is(own, Written)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -106,7 +106,7 @@ end
 function texts.Written(value)
 	--: is(value, Written)
 	--: returns(String)
-	return call_observer.fields("Written", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Written", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Part(watcher)
@@ -115,7 +115,7 @@ function kinds.Part(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Part)
 		--: returns(Part)
-		local own = { old_text = call_observer.content(keeps(watcher, "Part.old_text")).create_observed_value(value.old_text), new_text = call_observer.content(keeps(watcher, "Part.new_text")).create_observed_value(value.new_text) } --: is(own, Part)
+		local own = { old_text = call_observer.create_content_wrapper(keeps(watcher, "Part.old_text")).create_observed_value(value.old_text), new_text = call_observer.create_content_wrapper(keeps(watcher, "Part.new_text")).create_observed_value(value.new_text) } --: is(own, Part)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -123,7 +123,7 @@ end
 function texts.Part(value)
 	--: is(value, Part)
 	--: returns(String)
-	return call_observer.fields("Part", call_observer.field("old_text", call_observer.content_text(value.old_text)) .. call_observer.field("new_text", call_observer.content_text(value.new_text)))
+	return call_observer.format_record("Part", call_observer.format_field("old_text", call_observer.text_from_content(value.old_text)) .. call_observer.format_field("new_text", call_observer.text_from_content(value.new_text)))
 end
 
 function kinds.FileEdited(watcher)
@@ -132,7 +132,7 @@ function kinds.FileEdited(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.FileEdited)
 		--: returns(FileEdited)
-		local own = { discriminator = "edited", path = value.path, parts = call_observer.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, FileEdited)
+		local own = { discriminator = "edited", path = value.path, parts = call_observer.create_list_wrapper(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, FileEdited)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -140,7 +140,7 @@ end
 function texts.FileEdited(value)
 	--: is(value, FileEdited)
 	--: returns(String)
-	return call_observer.fields("FileEdited", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("parts", call_observer.list_text(texts.Part)(value.parts)))
+	return call_observer.format_record("FileEdited", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("parts", call_observer.create_list_formatter(texts.Part)(value.parts)))
 end
 
 function kinds.FileRemoved(_)
@@ -151,7 +151,7 @@ end
 function texts.FileRemoved(value)
 	--: is(value, session.FileRemoved)
 	--: returns(String)
-	return call_observer.fields("FileRemoved", call_observer.field("path", call_observer.quoted(value.path)))
+	return call_observer.format_record("FileRemoved", call_observer.format_field("path", call_observer.quote_text(value.path)))
 end
 
 function kinds.FileMoved(_)
@@ -162,7 +162,7 @@ end
 function texts.FileMoved(value)
 	--: is(value, session.FileMoved)
 	--: returns(String)
-	return call_observer.fields("FileMoved", call_observer.field("path", call_observer.quoted(value.path)) .. call_observer.field("to_path", call_observer.quoted(value.to_path)))
+	return call_observer.format_record("FileMoved", call_observer.format_field("path", call_observer.quote_text(value.path)) .. call_observer.format_field("to_path", call_observer.quote_text(value.to_path)))
 end
 
 function kinds.FileChange(watcher)
@@ -193,7 +193,7 @@ function kinds.Runs(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Runs)
 		--: returns(Runs)
-		local own = { discriminator = "runs", command = call_observer.content(keeps(watcher, "Runs.command")).create_observed_value(value.command), directory = value.directory } --: is(own, Runs)
+		local own = { discriminator = "runs", command = call_observer.create_content_wrapper(keeps(watcher, "Runs.command")).create_observed_value(value.command), directory = value.directory } --: is(own, Runs)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -201,7 +201,7 @@ end
 function texts.Runs(value)
 	--: is(value, Runs)
 	--: returns(String)
-	return call_observer.fields("Runs", call_observer.field("command", call_observer.content_text(value.command)) .. call_observer.field("directory", call_observer.optional_text(call_observer.quoted)(value.directory)))
+	return call_observer.format_record("Runs", call_observer.format_field("command", call_observer.text_from_content(value.command)) .. call_observer.format_field("directory", call_observer.create_optional_formatter(call_observer.quote_text)(value.directory)))
 end
 
 function kinds.Changes(watcher)
@@ -210,7 +210,7 @@ function kinds.Changes(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Changes)
 		--: returns(Changes)
-		local own = { discriminator = "changes", files = call_observer.list(kinds.FileChange(watcher)).create_observed_value(value.files) } --: is(own, Changes)
+		local own = { discriminator = "changes", files = call_observer.create_list_wrapper(kinds.FileChange(watcher)).create_observed_value(value.files) } --: is(own, Changes)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -218,7 +218,7 @@ end
 function texts.Changes(value)
 	--: is(value, Changes)
 	--: returns(String)
-	return call_observer.fields("Changes", call_observer.field("files", call_observer.list_text(texts.FileChange)(value.files)))
+	return call_observer.format_record("Changes", call_observer.format_field("files", call_observer.create_list_formatter(texts.FileChange)(value.files)))
 end
 
 function kinds.Delegates(watcher)
@@ -227,13 +227,13 @@ function kinds.Delegates(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Delegates)
 		--: returns(Delegates)
-		local own = { discriminator = "delegates", task = call_observer.content(keeps(watcher, "Delegates.task")).create_observed_value(value.task), session = call_observer.optional(kinds.Session(watcher)).create_observed_value(value.session) } --: is(own, Delegates)
+		local own = { discriminator = "delegates", task = call_observer.create_content_wrapper(keeps(watcher, "Delegates.task")).create_observed_value(value.task), session = call_observer.create_optional_wrapper(kinds.Session(watcher)).create_observed_value(value.session) } --: is(own, Delegates)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Delegates)
 		--: returns(session.Delegates)
-		return { discriminator = "delegates", task = value.task, session = call_observer.optional(kinds.Session(watcher)).unwrap(value.session) }
+		return { discriminator = "delegates", task = value.task, session = call_observer.create_optional_wrapper(kinds.Session(watcher)).unwrap(value.session) }
 	end
 	local function wrap(value)
 		--: is(value, session.Delegates)
@@ -241,7 +241,7 @@ function kinds.Delegates(watcher)
 		return {
 			discriminator = "delegates",
 			task = value.task,
-			session = call_observer.optional(kinds.Session(watcher)).wrap(value.session),
+			session = call_observer.create_optional_wrapper(kinds.Session(watcher)).wrap(value.session),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -249,7 +249,7 @@ end
 function texts.Delegates(value)
 	--: is(value, Delegates)
 	--: returns(String)
-	return call_observer.fields("Delegates", call_observer.field("task", call_observer.content_text(value.task)) .. call_observer.field("session", call_observer.optional_text(texts.Session)(value.session)))
+	return call_observer.format_record("Delegates", call_observer.format_field("task", call_observer.text_from_content(value.task)) .. call_observer.format_field("session", call_observer.create_optional_formatter(texts.Session)(value.session)))
 end
 function walks.Delegates(value, visitor)
 	--: is(value, Delegates)
@@ -264,7 +264,7 @@ function kinds.OtherDoing(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.OtherDoing)
 		--: returns(OtherDoing)
-		local own = { discriminator = "other", name = value.name, given = call_observer.content(keeps(watcher, "OtherDoing.given")).create_observed_value(value.given) } --: is(own, OtherDoing)
+		local own = { discriminator = "other", name = value.name, given = call_observer.create_content_wrapper(keeps(watcher, "OtherDoing.given")).create_observed_value(value.given) } --: is(own, OtherDoing)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -272,7 +272,7 @@ end
 function texts.OtherDoing(value)
 	--: is(value, OtherDoing)
 	--: returns(String)
-	return call_observer.fields("OtherDoing", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("given", call_observer.content_text(value.given)))
+	return call_observer.format_record("OtherDoing", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("given", call_observer.text_from_content(value.given)))
 end
 
 function kinds.Doing(watcher)
@@ -330,7 +330,7 @@ end
 function texts.Speaker(value)
 	--: is(value, session.Speaker)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.How(_)
@@ -341,7 +341,7 @@ end
 function texts.How(value)
 	--: is(value, session.How)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Text(watcher)
@@ -350,7 +350,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Text)
 		--: returns(Text)
-		local own = { discriminator = "text", by = value.by, text = call_observer.content(keeps(watcher, "Text.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
+		local own = { discriminator = "text", by = value.by, text = call_observer.create_content_wrapper(keeps(watcher, "Text.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
 		if keeps(watcher, "Text.text") then Text_whole[own] = value end
 		return own
 	end
@@ -370,7 +370,7 @@ function kinds.Text(watcher)
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Entry(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Entry(watcher)),
 		} --: is(wrapped, session.Text)
 		kept[1] = wrapped
 		Text_originals[wrapped] = value
@@ -381,7 +381,7 @@ end
 function texts.Text(value)
 	--: is(value, Text)
 	--: returns(String)
-	return call_observer.fields("Text", call_observer.field("by", texts.Speaker(value.by)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.at_unix_seconds)) .. call_observer.field("can_go_on_from", call_observer.boolean_text(value.can_go_on_from)))
+	return call_observer.format_record("Text", call_observer.format_field("by", texts.Speaker(value.by)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("can_go_on_from", call_observer.text_from_boolean(value.can_go_on_from)))
 end
 function walks.Text(value, visitor)
 	--: is(value, Text)
@@ -397,7 +397,7 @@ function kinds.Thought(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Thought)
 		--: returns(Thought)
-		local own = { discriminator = "thought", text = call_observer.content(keeps(watcher, "Thought.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
+		local own = { discriminator = "thought", text = call_observer.create_content_wrapper(keeps(watcher, "Thought.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
 		if keeps(watcher, "Thought.text") then Thought_whole[own] = value end
 		return own
 	end
@@ -416,7 +416,7 @@ function kinds.Thought(watcher)
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Entry(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Entry(watcher)),
 		} --: is(wrapped, session.Thought)
 		kept[1] = wrapped
 		Thought_originals[wrapped] = value
@@ -427,7 +427,7 @@ end
 function texts.Thought(value)
 	--: is(value, Thought)
 	--: returns(String)
-	return call_observer.fields("Thought", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.at_unix_seconds)) .. call_observer.field("can_go_on_from", call_observer.boolean_text(value.can_go_on_from)))
+	return call_observer.format_record("Thought", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("can_go_on_from", call_observer.text_from_boolean(value.can_go_on_from)))
 end
 function walks.Thought(value, visitor)
 	--: is(value, Thought)
@@ -443,7 +443,7 @@ function kinds.Action(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Action)
 		--: returns(Action)
-		local own = { discriminator = "action", does = kinds.Doing(watcher).create_observed_value(value.does), how = value.how, result = call_observer.optional(call_observer.content(keeps(watcher, "Action.result"))).create_observed_value(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
+		local own = { discriminator = "action", does = kinds.Doing(watcher).create_observed_value(value.does), how = value.how, result = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Action.result"))).create_observed_value(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
 		if keeps(watcher, "About.title") and keeps(watcher, "Action.result") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Action_whole[own] = value end
 		return own
 	end
@@ -464,7 +464,7 @@ function kinds.Action(watcher)
 			result = value.result,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Entry(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Entry(watcher)),
 		} --: is(wrapped, session.Action)
 		kept[1] = wrapped
 		Action_originals[wrapped] = value
@@ -475,7 +475,7 @@ end
 function texts.Action(value)
 	--: is(value, Action)
 	--: returns(String)
-	return call_observer.fields("Action", call_observer.field("does", texts.Doing(value.does)) .. call_observer.field("how", texts.How(value.how)) .. call_observer.field("result", call_observer.optional_text(call_observer.content_text)(value.result)) .. call_observer.field("at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.at_unix_seconds)) .. call_observer.field("can_go_on_from", call_observer.boolean_text(value.can_go_on_from)))
+	return call_observer.format_record("Action", call_observer.format_field("does", texts.Doing(value.does)) .. call_observer.format_field("how", texts.How(value.how)) .. call_observer.format_field("result", call_observer.create_optional_formatter(call_observer.text_from_content)(value.result)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("can_go_on_from", call_observer.text_from_boolean(value.can_go_on_from)))
 end
 function walks.Action(value, visitor)
 	--: is(value, Action)
@@ -492,7 +492,7 @@ function kinds.Notice(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Notice)
 		--: returns(Notice)
-		local own = { discriminator = "notice", text = call_observer.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
+		local own = { discriminator = "notice", text = call_observer.create_content_wrapper(keeps(watcher, "Notice.text")).create_observed_value(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
 		if keeps(watcher, "Notice.text") then Notice_whole[own] = value end
 		return own
 	end
@@ -512,7 +512,7 @@ function kinds.Notice(watcher)
 			is_trouble = value.is_trouble,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Entry(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Entry(watcher)),
 		} --: is(wrapped, session.Notice)
 		kept[1] = wrapped
 		Notice_originals[wrapped] = value
@@ -523,7 +523,7 @@ end
 function texts.Notice(value)
 	--: is(value, Notice)
 	--: returns(String)
-	return call_observer.fields("Notice", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("is_trouble", call_observer.boolean_text(value.is_trouble)) .. call_observer.field("at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.at_unix_seconds)) .. call_observer.field("can_go_on_from", call_observer.boolean_text(value.can_go_on_from)))
+	return call_observer.format_record("Notice", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("is_trouble", call_observer.text_from_boolean(value.is_trouble)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("can_go_on_from", call_observer.text_from_boolean(value.can_go_on_from)))
 end
 function walks.Notice(value, visitor)
 	--: is(value, Notice)
@@ -539,7 +539,7 @@ function kinds.Unknown(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Unknown)
 		--: returns(Unknown)
-		local own = { discriminator = "unknown", called = value.called, text = call_observer.content(keeps(watcher, "Unknown.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
+		local own = { discriminator = "unknown", called = value.called, text = call_observer.create_content_wrapper(keeps(watcher, "Unknown.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
 		if keeps(watcher, "Unknown.text") then Unknown_whole[own] = value end
 		return own
 	end
@@ -559,7 +559,7 @@ function kinds.Unknown(watcher)
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Entry(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Entry(watcher)),
 		} --: is(wrapped, session.Unknown)
 		kept[1] = wrapped
 		Unknown_originals[wrapped] = value
@@ -570,7 +570,7 @@ end
 function texts.Unknown(value)
 	--: is(value, Unknown)
 	--: returns(String)
-	return call_observer.fields("Unknown", call_observer.field("called", call_observer.quoted(value.called)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.at_unix_seconds)) .. call_observer.field("can_go_on_from", call_observer.boolean_text(value.can_go_on_from)))
+	return call_observer.format_record("Unknown", call_observer.format_field("called", call_observer.quote_text(value.called)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.at_unix_seconds)) .. call_observer.format_field("can_go_on_from", call_observer.text_from_boolean(value.can_go_on_from)))
 end
 function walks.Unknown(value, visitor)
 	--: is(value, Unknown)
@@ -638,7 +638,7 @@ function kinds.Choice(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Choice)
 		--: returns(Choice)
-		local own = { text = call_observer.content(keeps(watcher, "Choice.text")).create_observed_value(value.text), description = call_observer.content(keeps(watcher, "Choice.description")).create_observed_value(value.description) } --: is(own, Choice)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Choice.text")).create_observed_value(value.text), description = call_observer.create_content_wrapper(keeps(watcher, "Choice.description")).create_observed_value(value.description) } --: is(own, Choice)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -646,7 +646,7 @@ end
 function texts.Choice(value)
 	--: is(value, Choice)
 	--: returns(String)
-	return call_observer.fields("Choice", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("description", call_observer.content_text(value.description)))
+	return call_observer.format_record("Choice", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("description", call_observer.text_from_content(value.description)))
 end
 
 function kinds.Question(watcher)
@@ -655,7 +655,7 @@ function kinds.Question(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Question)
 		--: returns(Question)
-		local own = { text = call_observer.content(keeps(watcher, "Question.text")).create_observed_value(value.text), choices = call_observer.list(kinds.Choice(watcher)).create_observed_value(value.choices), can_choose_several = value.can_choose_several } --: is(own, Question)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Question.text")).create_observed_value(value.text), choices = call_observer.create_list_wrapper(kinds.Choice(watcher)).create_observed_value(value.choices), can_choose_several = value.can_choose_several } --: is(own, Question)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -663,7 +663,7 @@ end
 function texts.Question(value)
 	--: is(value, Question)
 	--: returns(String)
-	return call_observer.fields("Question", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("choices", call_observer.list_text(texts.Choice)(value.choices)) .. call_observer.field("can_choose_several", call_observer.boolean_text(value.can_choose_several)))
+	return call_observer.format_record("Question", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("choices", call_observer.create_list_formatter(texts.Choice)(value.choices)) .. call_observer.format_field("can_choose_several", call_observer.text_from_boolean(value.can_choose_several)))
 end
 
 function kinds.Chosen(watcher)
@@ -710,7 +710,7 @@ end
 function texts.WaitForPermission(value)
 	--: is(value, WaitForPermission)
 	--: returns(String)
-	return call_observer.fields("WaitForPermission", call_observer.field("does", texts.Doing(value.does)))
+	return call_observer.format_record("WaitForPermission", call_observer.format_field("does", texts.Doing(value.does)))
 end
 function walks.WaitForPermission(value, visitor)
 	--: is(value, WaitForPermission)
@@ -725,7 +725,7 @@ function kinds.WaitForAnswer(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.WaitForAnswer)
 		--: returns(WaitForAnswer)
-		local own = { discriminator = "question", questions = call_observer.list(kinds.Question(watcher)).create_observed_value(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
+		local own = { discriminator = "question", questions = call_observer.create_list_wrapper(kinds.Question(watcher)).create_observed_value(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
 		if keeps(watcher, "Choice.description") and keeps(watcher, "Choice.text") and keeps(watcher, "Question.text") then WaitForAnswer_whole[own] = value end
 		return own
 	end
@@ -745,13 +745,13 @@ function kinds.WaitForAnswer(watcher)
 			discriminator = "question",
 			questions = value.questions,
 			answer = own_answer and function(given, told)
-			local given_noted = call_observer.list(call_observer.list(kinds.Chosen(watcher))).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_answer(call_observer.list(call_observer.list(kinds.Chosen(watcher))).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_list_wrapper(call_observer.create_list_wrapper(kinds.Chosen(watcher))).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_answer(call_observer.create_list_wrapper(call_observer.create_list_wrapper(kinds.Chosen(watcher))).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.WaitForAnswer.answer", on = on(), given = given_noted, result = result } --: is(call, WaitForAnswer_answer)
 				return call
 			end)(told)
 		end or nil,
-			decline_to_answer = own_decline_to_answer and call_observer.wrap_async_function(own_decline_to_answer, call_observer.no_value, watcher.began, function(result)
+			decline_to_answer = own_decline_to_answer and call_observer.wrap_async_function(own_decline_to_answer, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.WaitForAnswer.decline_to_answer", on = on(), result = result } --: is(call, WaitForAnswer_decline_to_answer)
 				return call
 			end) or nil,
@@ -765,7 +765,7 @@ end
 function texts.WaitForAnswer(value)
 	--: is(value, WaitForAnswer)
 	--: returns(String)
-	return call_observer.fields("WaitForAnswer", call_observer.field("questions", call_observer.list_text(texts.Question)(value.questions)))
+	return call_observer.format_record("WaitForAnswer", call_observer.format_field("questions", call_observer.create_list_formatter(texts.Question)(value.questions)))
 end
 function walks.WaitForAnswer(value, visitor)
 	--: is(value, WaitForAnswer)
@@ -840,20 +840,20 @@ function kinds.Waiting(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Waiting)
 		--: returns(Waiting)
-		local own = { discriminator = "waiting", waits_for = call_observer.list(kinds.Wait(watcher)).create_observed_value(value.waits_for) } --: is(own, Waiting)
+		local own = { discriminator = "waiting", waits_for = call_observer.create_list_wrapper(kinds.Wait(watcher)).create_observed_value(value.waits_for) } --: is(own, Waiting)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Waiting)
 		--: returns(session.Waiting)
-		return { discriminator = "waiting", waits_for = call_observer.list(kinds.Wait(watcher)).unwrap(value.waits_for) }
+		return { discriminator = "waiting", waits_for = call_observer.create_list_wrapper(kinds.Wait(watcher)).unwrap(value.waits_for) }
 	end
 	local function wrap(value)
 		--: is(value, session.Waiting)
 		--: returns(session.Waiting)
 		return {
 			discriminator = "waiting",
-			waits_for = call_observer.list(kinds.Wait(watcher)).wrap(value.waits_for),
+			waits_for = call_observer.create_list_wrapper(kinds.Wait(watcher)).wrap(value.waits_for),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -861,7 +861,7 @@ end
 function texts.Waiting(value)
 	--: is(value, Waiting)
 	--: returns(String)
-	return call_observer.fields("Waiting", call_observer.field("waits_for", call_observer.list_text(texts.Wait)(value.waits_for)))
+	return call_observer.format_record("Waiting", call_observer.format_field("waits_for", call_observer.create_list_formatter(texts.Wait)(value.waits_for)))
 end
 function walks.Waiting(value, visitor)
 	--: is(value, Waiting)
@@ -878,7 +878,7 @@ end
 function texts.Ended(value)
 	--: is(value, session.Ended)
 	--: returns(String)
-	return call_observer.fields("Ended", call_observer.field("why", call_observer.quoted(value.why)))
+	return call_observer.format_record("Ended", call_observer.format_field("why", call_observer.quote_text(value.why)))
 end
 
 function kinds.State(watcher)
@@ -955,7 +955,7 @@ end
 function texts.Added(value)
 	--: is(value, Added)
 	--: returns(String)
-	return call_observer.fields("Added", call_observer.field("entry", texts.Entry(value.entry)))
+	return call_observer.format_record("Added", call_observer.format_field("entry", texts.Entry(value.entry)))
 end
 function walks.Added(value, visitor)
 	--: is(value, Added)
@@ -991,7 +991,7 @@ end
 function texts.EntryChanged(value)
 	--: is(value, EntryChanged)
 	--: returns(String)
-	return call_observer.fields("EntryChanged", call_observer.field("entry", texts.Entry(value.entry)))
+	return call_observer.format_record("EntryChanged", call_observer.format_field("entry", texts.Entry(value.entry)))
 end
 function walks.EntryChanged(value, visitor)
 	--: is(value, EntryChanged)
@@ -1006,7 +1006,7 @@ function kinds.Writing(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Writing)
 		--: returns(Writing)
-		local own = { discriminator = "writing", is_thought = value.is_thought, piece = call_observer.content(keeps(watcher, "Writing.piece")).create_observed_value(value.piece) } --: is(own, Writing)
+		local own = { discriminator = "writing", is_thought = value.is_thought, piece = call_observer.create_content_wrapper(keeps(watcher, "Writing.piece")).create_observed_value(value.piece) } --: is(own, Writing)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -1014,7 +1014,7 @@ end
 function texts.Writing(value)
 	--: is(value, Writing)
 	--: returns(String)
-	return call_observer.fields("Writing", call_observer.field("is_thought", call_observer.boolean_text(value.is_thought)) .. call_observer.field("piece", call_observer.content_text(value.piece)))
+	return call_observer.format_record("Writing", call_observer.format_field("is_thought", call_observer.text_from_boolean(value.is_thought)) .. call_observer.format_field("piece", call_observer.text_from_content(value.piece)))
 end
 
 function kinds.StateChanged(watcher)
@@ -1044,7 +1044,7 @@ end
 function texts.StateChanged(value)
 	--: is(value, StateChanged)
 	--: returns(String)
-	return call_observer.fields("StateChanged", call_observer.field("state", texts.State(value.state)))
+	return call_observer.format_record("StateChanged", call_observer.format_field("state", texts.State(value.state)))
 end
 function walks.StateChanged(value, visitor)
 	--: is(value, StateChanged)
@@ -1106,7 +1106,7 @@ function kinds.About(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.About)
 		--: returns(About)
-		local own = { program_name = value.program_name, title = call_observer.optional(call_observer.content(keeps(watcher, "About.title"))).create_observed_value(value.title), directory = value.directory, model_name = value.model_name, started_at_unix_seconds = value.started_at_unix_seconds, changed_at_unix_seconds = value.changed_at_unix_seconds } --: is(own, About)
+		local own = { program_name = value.program_name, title = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "About.title"))).create_observed_value(value.title), directory = value.directory, model_name = value.model_name, started_at_unix_seconds = value.started_at_unix_seconds, changed_at_unix_seconds = value.changed_at_unix_seconds } --: is(own, About)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -1114,7 +1114,7 @@ end
 function texts.About(value)
 	--: is(value, About)
 	--: returns(String)
-	return call_observer.fields("About", call_observer.field("program_name", call_observer.quoted(value.program_name)) .. call_observer.field("title", call_observer.optional_text(call_observer.content_text)(value.title)) .. call_observer.field("directory", call_observer.optional_text(call_observer.quoted)(value.directory)) .. call_observer.field("model_name", call_observer.optional_text(call_observer.quoted)(value.model_name)) .. call_observer.field("started_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.started_at_unix_seconds)) .. call_observer.field("changed_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.changed_at_unix_seconds)))
+	return call_observer.format_record("About", call_observer.format_field("program_name", call_observer.quote_text(value.program_name)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.text_from_content)(value.title)) .. call_observer.format_field("directory", call_observer.create_optional_formatter(call_observer.quote_text)(value.directory)) .. call_observer.format_field("model_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.model_name)) .. call_observer.format_field("started_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.started_at_unix_seconds)) .. call_observer.format_field("changed_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.changed_at_unix_seconds)))
 end
 
 function kinds.Usage(_)
@@ -1125,7 +1125,7 @@ end
 function texts.Usage(value)
 	--: is(value, session.Usage)
 	--: returns(String)
-	return call_observer.fields("Usage", call_observer.field("input_tokens", call_observer.number_text(value.input_tokens)) .. call_observer.field("cached_input_tokens", call_observer.number_text(value.cached_input_tokens)) .. call_observer.field("output_tokens", call_observer.number_text(value.output_tokens)) .. call_observer.field("estimated_us_dollars", call_observer.optional_text(call_observer.number_text)(value.estimated_us_dollars)))
+	return call_observer.format_record("Usage", call_observer.format_field("input_tokens", call_observer.text_from_number(value.input_tokens)) .. call_observer.format_field("cached_input_tokens", call_observer.text_from_number(value.cached_input_tokens)) .. call_observer.format_field("output_tokens", call_observer.text_from_number(value.output_tokens)) .. call_observer.format_field("estimated_us_dollars", call_observer.create_optional_formatter(call_observer.text_from_number)(value.estimated_us_dollars)))
 end
 
 function kinds.Talk(watcher)
@@ -1147,17 +1147,17 @@ function kinds.Talk(watcher)
 		local wrapped = {
 			hears_while_working = value.hears_while_working,
 			send_text = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Talk.send_text")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_send_text(call_observer.content(keeps(watcher, "Talk.send_text")).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Talk.send_text")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_send_text(call_observer.create_content_wrapper(keeps(watcher, "Talk.send_text")).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(result)
 				local call = { does = "session.Talk.send_text", on = on(), given = given_noted, result = result } --: is(call, Talk_send_text)
 				return call
 			end)(told)
 		end,
-			stop_working = call_observer.wrap_async_function(own_stop_working, call_observer.no_value, watcher.began, function(result)
+			stop_working = call_observer.wrap_async_function(own_stop_working, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.Talk.stop_working", on = on(), result = result } --: is(call, Talk_stop_working)
 				return call
 			end),
-			end_session = call_observer.wrap_async_function(own_end_session, call_observer.no_value, watcher.began, function(result)
+			end_session = call_observer.wrap_async_function(own_end_session, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.Talk.end_session", on = on(), result = result } --: is(call, Talk_end_session)
 				return call
 			end),
@@ -1171,7 +1171,7 @@ end
 function texts.Talk(value)
 	--: is(value, session.Talk)
 	--: returns(String)
-	return call_observer.fields("Talk", call_observer.field("hears_while_working", call_observer.boolean_text(value.hears_while_working)))
+	return call_observer.format_record("Talk", call_observer.format_field("hears_while_working", call_observer.text_from_boolean(value.hears_while_working)))
 end
 function walks.Talk(value, visitor)
 	--: is(value, session.Talk)
@@ -1219,7 +1219,7 @@ function kinds.Session(watcher)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call
 			end) or nil,
-			talk = call_observer.optional(kinds.Talk(watcher)).wrap(value.talk),
+			talk = call_observer.create_optional_wrapper(kinds.Talk(watcher)).wrap(value.talk),
 		} --: is(wrapped, session.Session)
 		kept[1] = wrapped
 		Session_originals[wrapped] = value
@@ -1230,7 +1230,7 @@ end
 function texts.Session(value)
 	--: is(value, Session)
 	--: returns(String)
-	return call_observer.fields("Session", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("about", texts.About(value.about)) .. call_observer.field("talk", call_observer.optional_text(texts.Talk)(value.talk)))
+	return call_observer.format_record("Session", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("about", texts.About(value.about)) .. call_observer.format_field("talk", call_observer.create_optional_formatter(texts.Talk)(value.talk)))
 end
 function walks.Session(value, visitor)
 	--: is(value, Session)
@@ -1258,7 +1258,7 @@ function kinds.WayToAllow(watcher)
 		local wrapped = {
 			allows_what = value.allows_what,
 			is_only_once = value.is_only_once,
-			allow_it = call_observer.wrap_async_function(own_allow_it, call_observer.no_value, watcher.began, function(result)
+			allow_it = call_observer.wrap_async_function(own_allow_it, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.WayToAllow.allow_it", on = on(), result = result } --: is(call, WayToAllow_allow_it)
 				return call
 			end),
@@ -1272,7 +1272,7 @@ end
 function texts.WayToAllow(value)
 	--: is(value, session.WayToAllow)
 	--: returns(String)
-	return call_observer.fields("WayToAllow", call_observer.field("allows_what", call_observer.quoted(value.allows_what)) .. call_observer.field("is_only_once", call_observer.boolean_text(value.is_only_once)))
+	return call_observer.format_record("WayToAllow", call_observer.format_field("allows_what", call_observer.quote_text(value.allows_what)) .. call_observer.format_field("is_only_once", call_observer.text_from_boolean(value.is_only_once)))
 end
 function walks.WayToAllow(value, visitor)
 	--: is(value, session.WayToAllow)
@@ -1288,7 +1288,7 @@ function kinds.Request(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Request)
 		--: returns(Request)
-		local own = { does = kinds.Doing(watcher).create_observed_value(value.does), why = call_observer.optional(call_observer.content(keeps(watcher, "Request.why"))).create_observed_value(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, hears_reason = value.hears_reason, ways_to_allow = value.ways_to_allow, refuse = value.refuse } --: is(own, Request)
+		local own = { does = kinds.Doing(watcher).create_observed_value(value.does), why = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Request.why"))).create_observed_value(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, hears_reason = value.hears_reason, ways_to_allow = value.ways_to_allow, refuse = value.refuse } --: is(own, Request)
 		if keeps(watcher, "About.title") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Request.why") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Request_whole[own] = value end
 		return own
 	end
@@ -1307,12 +1307,12 @@ function kinds.Request(watcher)
 			does = kinds.Doing(watcher).wrap(value.does),
 			why = value.why,
 			who_asks = value.who_asks,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Request(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Request(watcher)),
 			hears_reason = value.hears_reason,
-			ways_to_allow = call_observer.list(kinds.WayToAllow(watcher)).wrap(value.ways_to_allow),
+			ways_to_allow = call_observer.create_list_wrapper(kinds.WayToAllow(watcher)).wrap(value.ways_to_allow),
 			refuse = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Request.refuse")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_refuse(call_observer.content(keeps(watcher, "Request.refuse")).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Request.refuse")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_refuse(call_observer.create_content_wrapper(keeps(watcher, "Request.refuse")).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "session.Request.refuse", on = on(), given = given_noted, result = result } --: is(call, Request_refuse)
 				return call
 			end)(told)
@@ -1327,7 +1327,7 @@ end
 function texts.Request(value)
 	--: is(value, Request)
 	--: returns(String)
-	return call_observer.fields("Request", call_observer.field("does", texts.Doing(value.does)) .. call_observer.field("why", call_observer.optional_text(call_observer.content_text)(value.why)) .. call_observer.field("who_asks", call_observer.optional_text(call_observer.quoted)(value.who_asks)) .. call_observer.field("hears_reason", call_observer.boolean_text(value.hears_reason)) .. call_observer.field("ways_to_allow", call_observer.list_text(texts.WayToAllow)(value.ways_to_allow)))
+	return call_observer.format_record("Request", call_observer.format_field("does", texts.Doing(value.does)) .. call_observer.format_field("why", call_observer.create_optional_formatter(call_observer.text_from_content)(value.why)) .. call_observer.format_field("who_asks", call_observer.create_optional_formatter(call_observer.quote_text)(value.who_asks)) .. call_observer.format_field("hears_reason", call_observer.text_from_boolean(value.hears_reason)) .. call_observer.format_field("ways_to_allow", call_observer.create_list_formatter(texts.WayToAllow)(value.ways_to_allow)))
 end
 function walks.Request(value, visitor)
 	--: is(value, Request)
@@ -1366,7 +1366,7 @@ end
 function texts.Asked(value)
 	--: is(value, Asked)
 	--: returns(String)
-	return call_observer.fields("Asked", call_observer.field("request", texts.Request(value.request)))
+	return call_observer.format_record("Asked", call_observer.format_field("request", texts.Request(value.request)))
 end
 function walks.Asked(value, visitor)
 	--: is(value, Asked)
@@ -1402,7 +1402,7 @@ end
 function texts.Settled(value)
 	--: is(value, Settled)
 	--: returns(String)
-	return call_observer.fields("Settled", call_observer.field("request", texts.Request(value.request)))
+	return call_observer.format_record("Settled", call_observer.format_field("request", texts.Request(value.request)))
 end
 function walks.Settled(value, visitor)
 	--: is(value, Settled)
@@ -1508,8 +1508,8 @@ function kinds.SavedSessions(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Session(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Session(watcher)), watcher.began, function(result)
 				local call = { does = "session.SavedSessions.find_one", on = on(), given = given_noted, result = result } --: is(call, SavedSessions_find_one)
 				return call
 			end)(told)
@@ -1561,7 +1561,7 @@ end
 function texts.Started(value)
 	--: is(value, Started)
 	--: returns(String)
-	return call_observer.fields("Started", call_observer.field("session", texts.Session(value.session)) .. call_observer.field("permissions", texts.Permissions(value.permissions)))
+	return call_observer.format_record("Started", call_observer.format_field("session", texts.Session(value.session)) .. call_observer.format_field("permissions", texts.Permissions(value.permissions)))
 end
 function walks.Started(value, visitor)
 	--: is(value, Started)
@@ -1787,22 +1787,22 @@ function M.visit(call, visitor)
 		walks.Talk(call.on, visitor)
 	elseif call.does == "session.Session.list_entries" then
 		walks.Session(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Entry))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Entry))(call.result, visitor)
 	elseif call.does == "session.Session.find_usage" then
 		walks.Session(call.on, visitor)
 	elseif call.does == "session.Session.follow" then
 		walks.Session(call.on, visitor)
-		call_observer.walk_heard(walks.Happening)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Happening)(call.heard, visitor)
 	elseif call.does == "session.WayToAllow.allow_it" then
 		walks.WayToAllow(call.on, visitor)
 	elseif call.does == "session.Request.refuse" then
 		walks.Request(call.on, visitor)
 	elseif call.does == "session.Permissions.follow_requests" then
 		walks.Permissions(call.on, visitor)
-		call_observer.walk_heard(walks.Asking)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Asking)(call.heard, visitor)
 	elseif call.does == "session.SavedSessions.list_sessions" then
 		walks.SavedSessions(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Session))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Session))(call.result, visitor)
 	elseif call.does == "session.SavedSessions.find_one" then
 		walks.SavedSessions(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Session))(call.result, visitor)
@@ -1811,7 +1811,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Started)(call.result, visitor)
 	elseif call.does == "session.Agent.list_running" then
 		walks.Agent(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Started))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Started))(call.result, visitor)
 	elseif call.does == "session.Agent.go_on" then
 		walks.Agent(call.on, visitor)
 		walks.Session(call.given, visitor)
@@ -1827,39 +1827,39 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "session.WaitForAnswer.answer" then
-		return texts.WaitForAnswer(call.on) .. ": answer(" .. call_observer.list_text(call_observer.list_text(texts.Chosen))(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.WaitForAnswer(call.on) .. ": answer(" .. call_observer.create_list_formatter(call_observer.create_list_formatter(texts.Chosen))(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.WaitForAnswer.decline_to_answer" then
-		return texts.WaitForAnswer(call.on) .. ": decline_to_answer()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.WaitForAnswer(call.on) .. ": decline_to_answer()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.Talk.send_text" then
-		return texts.Talk(call.on) .. ": send_text(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Entry)(call.result)
+		return texts.Talk(call.on) .. ": send_text(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Entry)(call.result)
 	elseif call.does == "session.Talk.stop_working" then
-		return texts.Talk(call.on) .. ": stop_working()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Talk(call.on) .. ": stop_working()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.Talk.end_session" then
-		return texts.Talk(call.on) .. ": end_session()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Talk(call.on) .. ": end_session()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.Session.list_entries" then
-		return texts.Session(call.on) .. ": list_entries(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Entry))(call.result)
+		return texts.Session(call.on) .. ": list_entries(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Entry))(call.result)
 	elseif call.does == "session.Session.find_usage" then
-		return texts.Session(call.on) .. ": find_usage()" .. call_observer.result_text(texts.Usage)(call.result)
+		return texts.Session(call.on) .. ": find_usage()" .. call_observer.create_result_formatter(texts.Usage)(call.result)
 	elseif call.does == "session.Session.follow" then
-		return texts.Session(call.on) .. ": follow()" .. call_observer.heard_text(texts.Happening)(call.heard)
+		return texts.Session(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	elseif call.does == "session.WayToAllow.allow_it" then
-		return texts.WayToAllow(call.on) .. ": allow_it()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.WayToAllow(call.on) .. ": allow_it()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.Request.refuse" then
-		return texts.Request(call.on) .. ": refuse(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Request(call.on) .. ": refuse(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "session.Permissions.follow_requests" then
-		return texts.Permissions(call.on) .. ": follow_requests()" .. call_observer.heard_text(texts.Asking)(call.heard)
+		return texts.Permissions(call.on) .. ": follow_requests()" .. call_observer.create_subscription_event_formatter(texts.Asking)(call.heard)
 	elseif call.does == "session.SavedSessions.list_sessions" then
-		return texts.SavedSessions(call.on) .. ": list_sessions(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Session))(call.result)
+		return texts.SavedSessions(call.on) .. ": list_sessions(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Session))(call.result)
 	elseif call.does == "session.SavedSessions.find_one" then
-		return texts.SavedSessions(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Session))(call.result)
+		return texts.SavedSessions(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Session))(call.result)
 	elseif call.does == "session.Agent.start_session" then
-		return texts.Agent(call.on) .. ": start_session()" .. call_observer.result_text(texts.Started)(call.result)
+		return texts.Agent(call.on) .. ": start_session()" .. call_observer.create_result_formatter(texts.Started)(call.result)
 	elseif call.does == "session.Agent.list_running" then
-		return texts.Agent(call.on) .. ": list_running(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Started))(call.result)
+		return texts.Agent(call.on) .. ": list_running(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Started))(call.result)
 	elseif call.does == "session.Agent.go_on" then
-		return texts.Agent(call.on) .. ": go_on(" .. texts.Session(call.given) .. ")" .. call_observer.result_text(texts.Started)(call.result)
+		return texts.Agent(call.on) .. ": go_on(" .. texts.Session(call.given) .. ")" .. call_observer.create_result_formatter(texts.Started)(call.result)
 	else
-		return texts.Agent(call.on) .. ": go_on_from(" .. texts.Entry(call.given) .. ")" .. call_observer.result_text(texts.Started)(call.result)
+		return texts.Agent(call.on) .. ": go_on_from(" .. texts.Entry(call.given) .. ")" .. call_observer.create_result_formatter(texts.Started)(call.result)
 	end
 end
 

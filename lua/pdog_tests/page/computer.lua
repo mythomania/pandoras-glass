@@ -53,8 +53,8 @@ return function(command)
 		start()
 	elseif what == "dump" then
 		local titles, texts = {}, {}
-		for id, song in pairs(program.titles) do titles[#titles + 1] = json.text(id) .. ":" .. json.text(song.title) end
-		for i, one in ipairs(program.done) do texts[i] = json.text(one) end
+		for id, song in pairs(program.titles) do titles[#titles + 1] = json.serialize_text(id) .. ":" .. json.serialize_text(song.title) end
+		for i, one in ipairs(program.done) do texts[i] = json.serialize_text(one) end
 		say("dump", "x", '{"songs":{' .. table.concat(titles, ",") .. '},"done":[' .. table.concat(texts, ",") .. '],"moved":' .. program.count() .. "}")
 	end
 	program.turn()

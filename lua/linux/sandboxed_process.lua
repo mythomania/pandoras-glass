@@ -23,12 +23,12 @@ return function(opts)
 		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
 		local own = ours
-		local arguments = { opts.root .. "/lua/sandboxed_process/child_start.lua", opts.root, work.directory, work.module,
-			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file), work.limits.compiles and "1" or "0", ("%d"):format(#work.readable) }
-		for _, path in ipairs(work.readable) do arguments[#arguments + 1] = path end
+		local arguments = { opts.root .. "/lua/sandboxed_process/child_start.lua", opts.root, work.module_folder_path, work.module_name,
+			("%d"):format(c.getpid()), ("%d"):format(work.limits.max_memory_bytes), ("%d"):format(work.limits.max_shared_memory_bytes), work.limits.allows_jit and "1" or "0", ("%d"):format(#work.readable_file_paths) }
+		for _, path in ipairs(work.readable_file_paths) do arguments[#arguments + 1] = path end
 		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
 		-- The film is its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c).
-		local pid, why = program.start(arguments, work.film and opened.descriptor_of(work.film), theirs)
+		local pid, why = program.start(arguments, work.input_file and opened.descriptor_of(work.input_file), theirs)
 		c.close(theirs)
 		if not pid then
 			c.close(own)
@@ -54,7 +54,7 @@ return function(opts)
 			local is_right = kind ~= "p" and #came == 0 and (kind ~= "r" or place ~= nil)
 			drop()
 			return is_right
-		end, progress = function()
+		end, get_progress = function()
 			local stat = opts.read_file("/proc/" .. id .. "/stat")
 			-- Its name can have spaces and parentheses. Then utime and stime are the 12th and 13th (proc_pid_stat.5).
 			local rest = stat and stat:match("^.*%) (.*)$")

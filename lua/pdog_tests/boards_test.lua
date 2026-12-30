@@ -76,7 +76,7 @@ function CHECKS_OF.excalidraw(_, reader, eq)
 	-- Its text goes along with it.
 	local without = change(reader, changed.content, { { discriminator = "remove", id = "one" } })
 	local kept = 0
-	for _, one in ipairs(assert(json.read(without.content, 100)).fields.elements.items) do if one.fields.isDeleted ~= true then kept = kept + 1 end end
+	for _, one in ipairs(assert(json.parse(without.content, 100)).fields.elements.items) do if one.fields.isDeleted ~= true then kept = kept + 1 end end
 	eq(kept, 1, "only the other text")
 	eq(reader.read("[1, 2"), nil, "not a board")
 end

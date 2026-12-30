@@ -7,7 +7,7 @@
 --     multiplied with alpha. pause(): called every few ms
 --   rows.finish() -> the bytes of the file
 local bit = require("bit")
-local deflates = require("deflate")
+local create_deflate = require("deflate")
 local memories = require("bind.memory")
 local png_chunk = require("draw.png_chunk")
 local png_file = require("draw.png_file")
@@ -24,7 +24,7 @@ local PART, PRIME = 16384, 65521
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, chunk = deflates(memory).pack, png_chunk(memory)
+	local pack, chunk = create_deflate(memory).pack, png_chunk(memory)
 	local function four(value)
 		--: is(value, Number)
 		--: returns(String)

@@ -24,10 +24,10 @@ local tmsu = require("commands.made.tmsu")
 local fold = require("unicode.folding")
 local words = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
 --: local Nothing = results.NoValue
 --: local Running = results.Operation
---: Known = { path = String, placed = folders.PlacedFile }
+--: Known = { path = String, placed = folders.FileEntry }
 --: local Fail = Function({ results.ErrorResult }, {})
 --: local Tags = Map(String, List(named_texts.NamedText))
 
@@ -78,7 +78,7 @@ return function(options)
 		--: is(at, folders.Folder)
 		--: is(prefix, String)
 		--: is(is_wanted, Function({ String }, { Boolean }))
-		--: is(found, Map(String, folders.PlacedFile))
+		--: is(found, Map(String, folders.FileEntry))
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		--: returns()
@@ -229,7 +229,7 @@ return function(options)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		--: returns()
-		local found = {} --: is(found, Map(String, folders.PlacedFile))
+		local found = {} --: is(found, Map(String, folders.FileEntry))
 		walk(steps, folder, "", function(on_the_way) return path:sub(1, #on_the_way + 1) == on_the_way .. "/" end, found, fail, function()
 			local placed = found[path]
 			if not placed or not placed.file.is_same_as(file) then return fail(results.failed(path .. " no longer exists")) end
@@ -365,8 +365,8 @@ return function(options)
 		--: is(next_, Function({ List(Described) }, {}))
 		--: returns()
 		needed(steps, conditions, fail, function(names) tagged(steps, names, fail, function(paths)
-			local found, on_the_way, has_untagged = {}, {}, property.fits({}, conditions) == true
-			--: is(found, Map(String, folders.PlacedFile)); is(on_the_way, Set(String))
+			local found, on_the_way, has_untagged = {}, {}, property.matches_conditions({}, conditions) == true
+			--: is(found, Map(String, folders.FileEntry)); is(on_the_way, Set(String))
 			if #paths == 0 and not has_untagged then return next_({}) end
 			for _, path in ipairs(paths) do
 				local up = path:match("^(.*)/")
@@ -384,8 +384,8 @@ return function(options)
 					for path, placed in pairs(found) do
 						local properties = {} --: is(properties, List(property.Property))
 						for i, one in ipairs(tags[path] or {}) do properties[i] = named_texts.read(one) end
-						if (is_tagged[path] or has_untagged) and property.fits(properties, conditions) then
-							all[#all + 1] = { file = M.file(path, placed.file), properties = properties, is_shared = (placed.count_places or 1) > 1 }
+						if (is_tagged[path] or has_untagged) and property.matches_conditions(properties, conditions) then
+							all[#all + 1] = { file = M.file(path, placed.file), properties = properties, is_shared = (placed.known_hard_link_count or 1) > 1 }
 						end
 					end
 					next_(all)
@@ -425,7 +425,7 @@ return function(options)
 	end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
 	if name_new_file then
-		own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = function(steps, placed, properties, told)
+		own.add_file, own.add_file_in_chunks = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = function(steps, placed, properties, told)
 			local file, at = M.file(placed.name, placed.file), 0
 			local function go_on()
 				--: returns()

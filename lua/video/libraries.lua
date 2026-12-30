@@ -81,17 +81,17 @@ function M.fetch(o, told)
 	steps.set_current_operation(o.visitor.fetch(o.address, build.size, function(got)
 		if got.discriminator ~= "done" then return told(got) end
 		local content, path = got.value.content, path_in(o.folder, build)
-		local sum, at = hash.sha256_in_pieces(), 1
+		local sum, at = hash.create_sha256_digest(), 1
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			local until_ = o.tools.now_ms() + SLICE_MS
 			while at <= #content and o.tools.now_ms() < until_ do
 				sum.add(content:sub(at, at + PIECE - 1))
 				at = at + PIECE
 			end
 			if at <= #content then return o.tools.schedule(go_on, 0) end
-			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The FFmpeg download has the wrong checksum.")) end
+			if hash.hex_from_bytes(sum.finish()) ~= build.sha256 then return told(results.failed("The FFmpeg download has the wrong checksum.")) end
 			o.saving.replace(path, content, function(ok, why)
 				told(ok and results.success(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
 			end)

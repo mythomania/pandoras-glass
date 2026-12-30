@@ -16,14 +16,14 @@ local folder_observer = require("folders.folder_observer")
 --: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
 --: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
 --: Volume_close = { does = "disk.Volume.close", on = disk.Volume, result = Optional(results.Result(results.NoValue)) }
---: Disk_plan_division = { does = "disk.Disk.plan_division", on = disk.Disk, given = List(disk.Wanted), result = Optional(results.Result(change_plan.Plan)) }
+--: Disk_plan_division = { does = "disk.Disk.plan_division", on = disk.Disk, given = List(disk.Wanted), result = Optional(results.Result(change_plan.ChangePlan)) }
 --: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.NoValue)) }
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(call_observer.SubscriptionEvent(List(disk.Disk))) }
 --: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
 --: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), Plan = Optional(Function({ change_plan.Plan }, {})), Snapshot = Optional(Function({ change_plan.Snapshot }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), Plan = Optional(Function({ change_plan.ChangePlan }, {})), Snapshot = Optional(Function({ change_plan.RestorableState }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -51,14 +51,14 @@ local function change_plan_visitor(visitor)
 	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
 end
 local function walk_change_plan_Plan(value, visitor)
-	--: is(value, change_plan.Plan)
+	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
 	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
 end
 local function kind_change_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(change_plan.Plan, change_plan.Plan))
+	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
 	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
 end
 
@@ -114,7 +114,7 @@ end
 function texts.Space(value)
 	--: is(value, disk.Space)
 	--: returns(String)
-	return call_observer.fields("Space", call_observer.field("total_bytes", call_observer.number_text(value.total_bytes)) .. call_observer.field("free_bytes", call_observer.number_text(value.free_bytes)))
+	return call_observer.format_record("Space", call_observer.format_field("total_bytes", call_observer.text_from_number(value.total_bytes)) .. call_observer.format_field("free_bytes", call_observer.text_from_number(value.free_bytes)))
 end
 
 function kinds.IsOpen(watcher)
@@ -139,7 +139,7 @@ end
 function texts.IsOpen(value)
 	--: is(value, disk.IsOpen)
 	--: returns(String)
-	return call_observer.fields("IsOpen", call_observer.field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.field("place", call_observer.optional_text(call_observer.quoted)(value.place)))
+	return call_observer.format_record("IsOpen", call_observer.format_field("folder", folder_observer.texts.Folder(value.folder)) .. call_observer.format_field("place", call_observer.create_optional_formatter(call_observer.quote_text)(value.place)))
 end
 function walks.IsOpen(value, visitor)
 	--: is(value, disk.IsOpen)
@@ -166,8 +166,8 @@ function kinds.NeedsPassword(watcher)
 			discriminator = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
-			local given_noted = call_observer.login.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.login.unwrap(given), own_told) end, kinds.Opened(watcher), watcher.began, function(result)
+			local given_noted = call_observer.credentials_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.credentials_wrapper.unwrap(given), own_told) end, kinds.Opened(watcher), watcher.began, function(result)
 				local call = { does = "disk.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
 				return call
 			end)(told)
@@ -182,7 +182,7 @@ end
 function texts.NeedsPassword(value)
 	--: is(value, disk.NeedsPassword)
 	--: returns(String)
-	return call_observer.fields("NeedsPassword", call_observer.field("is_first", call_observer.boolean_text(value.is_first)))
+	return call_observer.format_record("NeedsPassword", call_observer.format_field("is_first", call_observer.text_from_boolean(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, disk.NeedsPassword)
@@ -247,7 +247,7 @@ function kinds.Volume(watcher)
 			is_locked = value.is_locked,
 			size_bytes = value.size_bytes,
 			place = value.place,
-			folder = call_observer.optional(kind_folder_Folder(watcher)).wrap(value.folder),
+			folder = call_observer.create_optional_wrapper(kind_folder_Folder(watcher)).wrap(value.folder),
 			find_space = own_find_space and call_observer.wrap_async_function(own_find_space, kinds.Space(watcher), watcher.began, function(result)
 				local call = { does = "disk.Volume.find_space", on = on(), result = result } --: is(call, Volume_find_space)
 				return call
@@ -256,7 +256,7 @@ function kinds.Volume(watcher)
 				local call = { does = "disk.Volume.open", on = on(), result = result } --: is(call, Volume_open)
 				return call
 			end) or nil,
-			close = own_close and call_observer.wrap_async_function(own_close, call_observer.no_value, watcher.began, function(result)
+			close = own_close and call_observer.wrap_async_function(own_close, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "disk.Volume.close", on = on(), result = result } --: is(call, Volume_close)
 				return call
 			end) or nil,
@@ -270,7 +270,7 @@ end
 function texts.Volume(value)
 	--: is(value, disk.Volume)
 	--: returns(String)
-	return call_observer.fields("Volume", call_observer.field("id", call_observer.quoted(value.id)) .. call_observer.field("label", call_observer.optional_text(call_observer.quoted)(value.label)) .. call_observer.field("format", call_observer.optional_text(call_observer.quoted)(value.format)) .. call_observer.field("is_encrypted", call_observer.boolean_text(value.is_encrypted)) .. call_observer.field("is_locked", call_observer.boolean_text(value.is_locked)) .. call_observer.field("size_bytes", call_observer.number_text(value.size_bytes)) .. call_observer.field("place", call_observer.optional_text(call_observer.quoted)(value.place)) .. call_observer.field("folder", call_observer.optional_text(folder_observer.texts.Folder)(value.folder)))
+	return call_observer.format_record("Volume", call_observer.format_field("id", call_observer.quote_text(value.id)) .. call_observer.format_field("label", call_observer.create_optional_formatter(call_observer.quote_text)(value.label)) .. call_observer.format_field("format", call_observer.create_optional_formatter(call_observer.quote_text)(value.format)) .. call_observer.format_field("is_encrypted", call_observer.text_from_boolean(value.is_encrypted)) .. call_observer.format_field("is_locked", call_observer.text_from_boolean(value.is_locked)) .. call_observer.format_field("size_bytes", call_observer.text_from_number(value.size_bytes)) .. call_observer.format_field("place", call_observer.create_optional_formatter(call_observer.quote_text)(value.place)) .. call_observer.format_field("folder", call_observer.create_optional_formatter(folder_observer.texts.Folder)(value.folder)))
 end
 function walks.Volume(value, visitor)
 	--: is(value, disk.Volume)
@@ -287,7 +287,7 @@ function kinds.Wanted(watcher)
 	local function unwrap(value)
 		--: is(value, disk.Wanted)
 		--: returns(disk.Wanted)
-		return { size_bytes = value.size_bytes, label = value.label, format = value.format, keeps = call_observer.optional(kinds.Volume(watcher)).unwrap(value.keeps) }
+		return { size_bytes = value.size_bytes, label = value.label, format = value.format, keeps = call_observer.create_optional_wrapper(kinds.Volume(watcher)).unwrap(value.keeps) }
 	end
 	local function wrap(value)
 		--: is(value, disk.Wanted)
@@ -296,7 +296,7 @@ function kinds.Wanted(watcher)
 			size_bytes = value.size_bytes,
 			label = value.label,
 			format = value.format,
-			keeps = call_observer.optional(kinds.Volume(watcher)).wrap(value.keeps),
+			keeps = call_observer.create_optional_wrapper(kinds.Volume(watcher)).wrap(value.keeps),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -304,7 +304,7 @@ end
 function texts.Wanted(value)
 	--: is(value, disk.Wanted)
 	--: returns(String)
-	return call_observer.fields("Wanted", call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)) .. call_observer.field("label", call_observer.optional_text(call_observer.quoted)(value.label)) .. call_observer.field("format", call_observer.optional_text(call_observer.quoted)(value.format)) .. call_observer.field("keeps", call_observer.optional_text(texts.Volume)(value.keeps)))
+	return call_observer.format_record("Wanted", call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)) .. call_observer.format_field("label", call_observer.create_optional_formatter(call_observer.quote_text)(value.label)) .. call_observer.format_field("format", call_observer.create_optional_formatter(call_observer.quote_text)(value.format)) .. call_observer.format_field("keeps", call_observer.create_optional_formatter(texts.Volume)(value.keeps)))
 end
 function walks.Wanted(value, visitor)
 	--: is(value, disk.Wanted)
@@ -321,7 +321,7 @@ end
 function texts.Kind(value)
 	--: is(value, disk.Kind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Disk(watcher)
@@ -345,15 +345,15 @@ function kinds.Disk(watcher)
 			kind = value.kind,
 			size_bytes = value.size_bytes,
 			is_removable = value.is_removable,
-			volumes = call_observer.list(kinds.Volume(watcher)).wrap(value.volumes),
+			volumes = call_observer.create_list_wrapper(kinds.Volume(watcher)).wrap(value.volumes),
 			plan_division = own_plan_division and function(given, told)
-			local given_noted = call_observer.list(kinds.Wanted(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_plan_division(call_observer.list(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_list_wrapper(kinds.Wanted(watcher)).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_plan_division(call_observer.create_list_wrapper(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_change_plan_Plan(watcher), watcher.began, function(result)
 				local call = { does = "disk.Disk.plan_division", on = on(), given = given_noted, result = result } --: is(call, Disk_plan_division)
 				return call
 			end)(told)
 		end or nil,
-			take_out = own_take_out and call_observer.wrap_async_function(own_take_out, call_observer.no_value, watcher.began, function(result)
+			take_out = own_take_out and call_observer.wrap_async_function(own_take_out, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "disk.Disk.take_out", on = on(), result = result } --: is(call, Disk_take_out)
 				return call
 			end) or nil,
@@ -367,7 +367,7 @@ end
 function texts.Disk(value)
 	--: is(value, disk.Disk)
 	--: returns(String)
-	return call_observer.fields("Disk", call_observer.field("id", call_observer.quoted(value.id)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("kind", texts.Kind(value.kind)) .. call_observer.field("size_bytes", call_observer.number_text(value.size_bytes)) .. call_observer.field("is_removable", call_observer.boolean_text(value.is_removable)) .. call_observer.field("volumes", call_observer.list_text(texts.Volume)(value.volumes)))
+	return call_observer.format_record("Disk", call_observer.format_field("id", call_observer.quote_text(value.id)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("kind", texts.Kind(value.kind)) .. call_observer.format_field("size_bytes", call_observer.text_from_number(value.size_bytes)) .. call_observer.format_field("is_removable", call_observer.text_from_boolean(value.is_removable)) .. call_observer.format_field("volumes", call_observer.create_list_formatter(texts.Volume)(value.volumes)))
 end
 function walks.Disk(value, visitor)
 	--: is(value, disk.Disk)
@@ -395,17 +395,17 @@ function kinds.Disks(watcher)
 		local kept = {} --: is(kept, List(disk.Disks))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Disk(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Disk(watcher)), watcher.began, function(result)
 				local call = { does = "disk.Disks.list", on = on(), result = result } --: is(call, Disks_list)
 				return call
 			end),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.list(kinds.Disk(watcher)), watcher.began, function(heard)
+			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.create_list_wrapper(kinds.Disk(watcher)), watcher.began, function(heard)
 				local call = { does = "disk.Disks.follow", on = on(), heard = heard } --: is(call, Disks_follow)
 				return call
 			end) or nil,
 			add_image = own_add_image and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_image(call_observer.text.unwrap(given), own_told) end, call_observer.text, watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_image(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.text_wrapper, watcher.began, function(result)
 				local call = { does = "disk.Disks.add_image", on = on(), given = given_noted, result = result } --: is(call, Disks_add_image)
 				return call
 			end)(told)
@@ -581,7 +581,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.Disk))(call.result, visitor)
 	elseif call.does == "disk.Disks.follow" then
 		walks.Disks(call.on, visitor)
-		call_observer.walk_heard(call_observer.walk_list(walks.Disk))(call.heard, visitor)
+		call_observer.walk_subscription_event(call_observer.walk_list(walks.Disk))(call.heard, visitor)
 	else
 		walks.Disks(call.on, visitor)
 	end
@@ -689,23 +689,23 @@ function M.to_text(call)
 	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_observer.to_text(call)
 	elseif call.does == "disk.NeedsPassword.go_on" then
-		return texts.NeedsPassword(call.on) .. ": go_on(" .. call_observer.login_text(call.given) .. ")" .. call_observer.result_text(texts.Opened)(call.result)
+		return texts.NeedsPassword(call.on) .. ": go_on(" .. call_observer.text_from_credentials(call.given) .. ")" .. call_observer.create_result_formatter(texts.Opened)(call.result)
 	elseif call.does == "disk.Volume.find_space" then
-		return texts.Volume(call.on) .. ": find_space()" .. call_observer.result_text(texts.Space)(call.result)
+		return texts.Volume(call.on) .. ": find_space()" .. call_observer.create_result_formatter(texts.Space)(call.result)
 	elseif call.does == "disk.Volume.open" then
-		return texts.Volume(call.on) .. ": open()" .. call_observer.result_text(texts.Opened)(call.result)
+		return texts.Volume(call.on) .. ": open()" .. call_observer.create_result_formatter(texts.Opened)(call.result)
 	elseif call.does == "disk.Volume.close" then
-		return texts.Volume(call.on) .. ": close()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Volume(call.on) .. ": close()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "disk.Disk.plan_division" then
-		return texts.Disk(call.on) .. ": plan_division(" .. call_observer.list_text(texts.Wanted)(call.given) .. ")" .. call_observer.result_text(change_plan_observer.texts.Plan)(call.result)
+		return texts.Disk(call.on) .. ": plan_division(" .. call_observer.create_list_formatter(texts.Wanted)(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
 	elseif call.does == "disk.Disk.take_out" then
-		return texts.Disk(call.on) .. ": take_out()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Disk(call.on) .. ": take_out()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "disk.Disks.list" then
-		return texts.Disks(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Disk))(call.result)
+		return texts.Disks(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Disk))(call.result)
 	elseif call.does == "disk.Disks.follow" then
-		return texts.Disks(call.on) .. ": follow()" .. call_observer.heard_text(call_observer.list_text(texts.Disk))(call.heard)
+		return texts.Disks(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(call_observer.create_list_formatter(texts.Disk))(call.heard)
 	else
-		return texts.Disks(call.on) .. ": add_image(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.quoted)(call.result)
+		return texts.Disks(call.on) .. ": add_image(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.quote_text)(call.result)
 	end
 end
 

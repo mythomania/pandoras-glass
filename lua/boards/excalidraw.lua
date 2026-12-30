@@ -363,7 +363,7 @@ function M.reader(tools)
 			local picture, picture_before = what.discriminator == "picture" and what or nil, before and before.content.discriminator == "picture" and before.content or nil
 			local address = picture and picture.address
 			if address and (not picture_before or picture_before.address ~= address) then
-				local file = hash.hex(hash.sha256(address)):sub(1, 40)
+				local file = hash.hex_from_bytes(hash.sha256(address)):sub(1, 40)
 				fields.fileId = file
 				pictures[#pictures + 1] = { id = file, address = address }
 			end
@@ -405,7 +405,7 @@ function M.reader(tools)
 					if text_y ~= at.y then set.y = text_y end
 					wanted[#wanted + 1] = { number = text.number, set = set, gone = {} }
 				else
-					local text_id = hash.hex(tools.random(10))
+					local text_id = hash.hex_from_bytes(tools.random(10))
 					set = { x = x - width / 2, y = y - height / 2, width = width, height = height, text = words, originalText = words, fontSize = size, textAlign = look.align or "center", verticalAlign = "middle", containerId = id, angle = item.rectangle.turned_radians,
 						frameId = fields.frameId, groupIds = fields.groupIds }
 					if look.color then set.strokeColor = look.color end

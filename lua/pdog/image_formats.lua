@@ -81,8 +81,8 @@ end
 
 function M.need(is_png, has_alpha, others, size)
 	--: is(is_png, Boolean); is(has_alpha, Boolean); is(others, List(String)); is(size, Optional(String))
-	--: returns(invoking.Param)
-	local choices, formats, last = {}, {}, nil --: is(choices, List(invoking.Choice)); is(formats, List(Format)); is(last, Optional(invoking.Choice))
+	--: returns(invoking.ActionParameter)
+	local choices, formats, last = {}, {}, nil --: is(choices, List(invoking.ParameterChoice)); is(formats, List(Format)); is(last, Optional(invoking.ParameterChoice))
 	local function lacks(format)
 		--: is(format, Format)
 		--: returns(Optional(String))
@@ -99,7 +99,7 @@ function M.need(is_png, has_alpha, others, size)
 		for _, other in ipairs(others) do is_here = is_here or other == format.id end
 		if is_here then
 			formats[#formats + 1] = format
-			local one = { value = format.id, label = format.label, secondary_text = note(format) } --: is(one, invoking.Choice)
+			local one = { value = format.id, label = format.label, secondary_text = note(format) } --: is(one, invoking.ParameterChoice)
 			-- A copy in another format is what is asked for more often, so the file's own comes last.
 			if (format.id == "png") == is_png and i <= 2 then last = one else choices[#choices + 1] = one end
 		end
@@ -107,8 +107,8 @@ function M.need(is_png, has_alpha, others, size)
 	if last then choices[#choices + 1] = last end
 	local function typed(words)
 		--: is(words, String)
-		--: returns(List(invoking.Choice))
-		local out, rest = {}, texts.fold(words) --: is(out, List(invoking.Choice))
+		--: returns(List(invoking.ParameterChoice))
+		local out, rest = {}, texts.fold(words) --: is(out, List(invoking.ParameterChoice))
 		local whole, part, unit = rest:match("(%d+)[.,]?(%d*)%s*([kmg]?b)")
 		local most, by = 0, 1
 		for digit in (whole or ""):gmatch("%d") do most = most * 10 + (DIGITS[digit] or 0) end
@@ -166,7 +166,7 @@ function M.need(is_png, has_alpha, others, size)
 		end
 		return out
 	end
-	local out = { name = "format", value_type = "image format", choices = choices, list_choices_for_input = typed } --: is(out, invoking.Param)
+	local out = { name = "format", value_type = "image format", choices = choices, list_choices_for_input = typed } --: is(out, invoking.ActionParameter)
 	return out
 end
 

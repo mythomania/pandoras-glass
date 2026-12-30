@@ -48,7 +48,7 @@ local M = {}
 --: Changed = { takes_effect = Moment, is_overruled = Boolean }
 --: Place = { name = String, value = Optional(Value), change = Optional(results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running }))) }
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(Moment) }
---: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), change = results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running })), reset = results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(State) }, { Running }))) }
+--: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), change = results.Idempotent(Function({ Value, results.ResultCallback(Changed) }, { Running })), reset = results.Idempotent(Function({ results.ResultCallback(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(State) }, { Running }))) }
 --: Settings = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Setting)) }, { Running })) }
 --: function Typed(T) return { setting = Setting, find_value = Function({ results.ResultCallback(Optional(T)) }, { Running }), change = Function({ T, results.ResultCallback(Changed) }, { Running }) } end
 

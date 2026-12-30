@@ -178,7 +178,7 @@ function IMPLS.notion(world)
 	local columns = { Name = "title", Tags = "multi_select", Kind = "rich_text", When = "date", Stage = "select", Count = "number", Done = "checkbox", Site = "url" }
 	local there = require("pdog_tests.notion_server").new(world.tools, "made-up", columns, function() return NOW end)
 	local json, module, beside = require("web.json"), require("notes.notion"), world.directory()
-	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/notion.json"), 100))))
+	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
 	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
@@ -207,8 +207,8 @@ end
 function CHECKS.adds_and_finds(world, own, eq)
 	local book = own.notebook
 	eq(titles(world, book), "", "empty")
-	local pears = add(world, book, "Pears", { heading(1, "Sorts"), paragraph("Williams and *not bold* [[nor a link]] #nor_a_tag.") }, { property.tag("fruit"), { discriminator = "text", name = own.first or "origin", text = "garden: back" } })
-	add(world, book, "Apples", { paragraph("They keep long.") }, { property.tag("fruit"), property.tag("winter") })
+	local pears = add(world, book, "Pears", { heading(1, "Sorts"), paragraph("Williams and *not bold* [[nor a link]] #nor_a_tag.") }, { property.create_tag_property("fruit"), { discriminator = "text", name = own.first or "origin", text = "garden: back" } })
+	add(world, book, "Apples", { paragraph("They keep long.") }, { property.create_tag_property("fruit"), property.create_tag_property("winter") })
 	eq(pears.title, "Pears", "title")
 	eq(values(pears, "tag"), "fruit", "tags")
 	eq(values(pears, own.first or "origin"), "garden: back", "a property")
@@ -342,8 +342,8 @@ end
 
 function CHECKS.properties(world, own, eq)
 	local book, when, odd = own.notebook, own.first or "when", own.second or "odd"
-	local note = add(world, book, "Thing", { paragraph("Text.") }, { property.tag("one") })
-	note = change(world, book, { { discriminator = "new properties", note = note, taken = { property.tag("one") }, put = { property.tag("two"), property.tag("three"), { discriminator = "text", name = when, text = "2026-12-26" }, { discriminator = "text", name = odd, text = "yes" } } } }).notes[1]
+	local note = add(world, book, "Thing", { paragraph("Text.") }, { property.create_tag_property("one") })
+	note = change(world, book, { { discriminator = "new properties", note = note, taken = { property.create_tag_property("one") }, put = { property.create_tag_property("two"), property.create_tag_property("three"), { discriminator = "text", name = when, text = "2026-12-26" }, { discriminator = "text", name = odd, text = "yes" } } } }).notes[1]
 	eq(values(note, "tag") .. " " .. values(note, when) .. " " .. values(note, odd), "three,two 2026-12-26 yes", "changed")
 	note = called(world, own.again(), "Thing")
 	eq(values(note, "tag") .. " " .. values(note, when) .. " " .. values(note, odd), "three,two 2026-12-26 yes", "for others")
@@ -352,7 +352,7 @@ function CHECKS.properties(world, own, eq)
 	note = world.value(function(told) return notebooks.set(book, note, { discriminator = "text", name = odd, text = "no: \"way\" #x" }, told) end).notes[1]
 	eq(values(called(world, own.again(), "Thing"), odd), "no: \"way\" #x", "another")
 	local before = own.raw()
-	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = note, taken = { property.tag("four") }, put = {} } }, told) end).discriminator, "failed", "one that it hasn't")
+	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = note, taken = { property.create_tag_property("four") }, put = {} } }, told) end).discriminator, "failed", "one that it hasn't")
 	same_raw(eq, own.raw(), before, "nothing changed")
 	if own.one_folder then
 		note = change(world, book, { { discriminator = "new properties", note = note, taken = own.has_folder and { { discriminator = "text", name = "folder", text = own.has_folder } } or {}, put = { { discriminator = "text", name = "folder", text = "some/where" } } } }).notes[1]
@@ -412,7 +412,7 @@ function CHECKS.several_new_ones(world, own, eq)
 	local book = own.notebook
 	add(world, book, "There", { paragraph("before") })
 	local before = own.raw()
-	local first, last = { discriminator = "new note", title = "First", properties = { property.tag("new") } }, { discriminator = "new note", title = "Last", properties = {} }
+	local first, last = { discriminator = "new note", title = "First", properties = { property.create_tag_property("new") } }, { discriminator = "new note", title = "Last", properties = {} }
 	local text, more, part = paragraph("To the last and its part, to itself, and to one that was there."), paragraph("Back to first."), heading(1, "Part")
 	first.blocks, last.blocks = { text, paragraph("Behind.") }, { part, more }
 	local function to(block, said, goal) local from, till = block.text:find(said, 1, true) return { block = block, from_byte = from - 1, to_byte = till, is_embedded = false, to = goal } end
@@ -476,7 +476,7 @@ function CHECKS.days(world, own, eq)
 	if not book.note_of_day then return end
 	local day = { year = 2026, month = 12, day = 24 }
 	local note = world.value(function(told) return book.note_of_day(day, told) end)
-	eq(days.number(note.day), days.number(day), "its day")
+	eq(days.day_number_from_day(note.day), days.day_number_from_day(day), "its day")
 	assert(world.value(function(told) return own.again().note_of_day(day, told) end).title == note.title, "the same")
 	eq(#all_notes(world, book), 1, "only one")
 	eq(world.ask(function(told) return book.note_of_day({ year = 2026, month = 2, day = 30 }, told) end).discriminator, "failed", "there is no such day")
@@ -611,7 +611,7 @@ function CHECKS_OF.canvases(world, own, eq)
 	change(world, book, { { discriminator = "new board", page = page, board = board } })
 	eq(#page_of(world, own.again(), "Plan").board.board.items, 2, "one is gone")
 	eq(world.ask(function(told) return book.change({ { discriminator = "new board", page = goal, board = board } }, told) end).discriminator, "failed", "a text is no board")
-	eq(world.ask(function(told) return notebooks.set(book, called(world, book, "Plan"), properties.tag("x"), told) end).discriminator, "failed", "it has no properties")
+	eq(world.ask(function(told) return notebooks.set(book, called(world, book, "Plan"), properties.create_tag_property("x"), told) end).discriminator, "failed", "it has no properties")
 	changed = change(world, book, { { discriminator = "new title", note = called(world, book, "Plan"), title = "Way" }, { discriminator = "new note", title = "Empty", blocks = {}, properties = { { discriminator = "text", name = "folder", text = "in" } }, board = canvas_reader(world).new() } })
 	assert(own.raw()["Way.canvas"] and own.raw()["in/Empty.canvas"], "called as canvases are")
 	own.put("See.md", "![[Way.canvas]] [w](Way.canvas)\n")
@@ -633,7 +633,7 @@ function CHECKS_OF.logseq(world, own, eq)
 	eq(plain(ab):gsub("%s+$", ""), "one\npick pears #Fruit #[[of trees, too]]\nbelow\nit", "what is hidden is hidden")
 	eq(ab.sayings[1].properties[1].name .. " " .. values(ab.sayings[1], "color"), "id [[Fruit]]", "sayings")
 	local task = ab.tasks[1].task
-	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "pick pears|Fruit|of trees, too|normal|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
+	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "pick pears|Fruit|of trees, too|normal|" .. (days.clock_from_date_and_time({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
 	assert(task.is_recurring and not task.finish and ab.tasks[2].task.is_done, "it comes back, and nobody here can say when")
 	local page = page_of(world, book, "Dec 24th, 2026")
 	local goals = {}
@@ -673,9 +673,9 @@ function CHECKS_OF.org(world, own, eq)
 	local fruit = page_of(world, book, "Fruit")
 	eq(values(fruit.note, "tag") .. " " .. values(fruit.note, "alias") .. " " .. values(fruit.note, "rating") .. " " .. values(fruit.note, "author"), "food,garden,work All fruit,Obst 3 Ann Example", "properties")
 	local task = fruit.tasks[1].task
-	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "Pick pears [1/2]|work|high|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
+	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "Pick pears [1/2]|work|high|" .. (days.clock_from_date_and_time({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
 	assert(task.is_recurring and not task.finish and fruit.tasks[2].task.is_done, "it comes back")
-	eq(fruit.tasks[2].task.done_at_unix_seconds, days.clock({ year = 2026, month = 12, day = 25 }, 9, 0, 0) - 3600, "when it was done")
+	eq(fruit.tasks[2].task.done_at_unix_seconds, days.clock_from_date_and_time({ year = 2026, month = 12, day = 25 }, 9, 0, 0) - 3600, "when it was done")
 	eq(values(fruit.sayings[1], "tag") .. " " .. values(fruit.sayings[1], "effort"), "work 0:30", "what is said about a heading")
 	local other = page_of(world, book, "other")
 	local goals = {}
@@ -699,12 +699,12 @@ function CHECKS_OF.org(world, own, eq)
 	same_raw(eq, own.raw(), before, "undone")
 	-- What is said about the file, and about a heading.
 	fruit = page_of(world, book, "Fruit")
-	change(world, book, { { discriminator = "new properties", note = fruit.note, taken = { property.tag("food"), { discriminator = "number", name = "rating", number = 3 } }, put = { property.tag("sweet"), { discriminator = "text", name = "alias", text = "Third one" }, { discriminator = "text", name = "color", text = "red" } } } })
+	change(world, book, { { discriminator = "new properties", note = fruit.note, taken = { property.create_tag_property("food"), { discriminator = "number", name = "rating", number = 3 } }, put = { property.create_tag_property("sweet"), { discriminator = "text", name = "alias", text = "Third one" }, { discriminator = "text", name = "color", text = "red" } } } })
 	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":food:garden:", ":sweet:garden:"):gsub(":RATING: 3\n", ""):gsub("Obst\n", "Obst \"Third one\"\n"):gsub("%]%[o%]%]\n", "][o]]\n:COLOR: red\n", 1)), "properties")
-	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = called(world, book, "Fruit"), taken = { property.tag("work") }, put = {} } }, told) end).discriminator, "failed", "a tag of a heading")
+	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = called(world, book, "Fruit"), taken = { property.create_tag_property("work") }, put = {} } }, told) end).discriminator, "failed", "a tag of a heading")
 	before = own.raw()
 	fruit = page_of(world, book, "Fruit")
-	change(world, book, { { discriminator = "new sayings", page = fruit, block = text_block(fruit, "Pick"), taken = { property.tag("work") }, put = { property.tag("home"), { discriminator = "text", name = "why", text = "ripe" } } } })
+	change(world, book, { { discriminator = "new sayings", page = fruit, block = text_block(fruit, "Pick"), taken = { property.create_tag_property("work") }, put = { property.create_tag_property("home"), { discriminator = "text", name = "why", text = "ripe" } } } })
 	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":work:", ":home:"):gsub("0:30\n", "0:30\n:WHY: ripe\n")), "a heading")
 	-- Links that are made here lead where they should.
 	add(world, book, "Goal [1]: x", { heading(1, "Plain part"), paragraph("one"), heading(2, "Same"), heading(2, "Same"), paragraph("- The paragraph."), { discriminator = "code", language = "lua", text = "* x", marks = {} } })
@@ -725,7 +725,7 @@ end
 
 function CHECKS_OF.our_store(world, own, eq)
 	local book = own.notebook
-	local all = { property.tag("a tag, with a comma"), { discriminator = "time", name = "seen", unix_seconds = 1798286400.5 }, { discriminator = "number", name = "seen", number = 0.1 }, { discriminator = "yes or no", name = "good", is_true = false }, { discriminator = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { discriminator = "text", name = "seen", text = "1" } }
+	local all = { property.create_tag_property("a tag, with a comma"), { discriminator = "time", name = "seen", unix_seconds = 1798286400.5 }, { discriminator = "number", name = "seen", number = 0.1 }, { discriminator = "yes or no", name = "good", is_true = false }, { discriminator = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { discriminator = "text", name = "seen", text = "1" } }
 	local note = add(world, book, "Everything", { paragraph("x") }, all)
 	eq(#note.properties, #all, "as many")
 	for _, one in ipairs(all) do

@@ -125,7 +125,7 @@ return function(options)
 		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return fail(listed) end
-			local found = {} --: is(found, List({ age = Number, file = folders.PlacedFile, is_gz = Boolean }))
+			local found = {} --: is(found, List({ age = Number, file = folders.FileEntry, is_gz = Boolean }))
 			for _, one in ipairs(listed.value) do
 				if one.discriminator == "file" then
 					if one.name == name then found[#found + 1] = { age = -math.huge, file = one, is_gz = false }
@@ -204,7 +204,7 @@ return function(options)
 			tries = tries + 1
 			attempt(function(trouble)
 				--: is(trouble, results.ErrorResult)
-				if trouble.discriminator ~= "failed" or tries >= TRIES or steps.is_stopped() then return fail(trouble) end
+				if trouble.discriminator ~= "failed" or tries >= TRIES or steps.is_canceled() then return fail(trouble) end
 				again()
 			end)
 		end
@@ -269,7 +269,7 @@ return function(options)
 										for k = #lines, 1, -1 do whole[#whole + 1] = lines[k] end
 										entry.text, lines = table.concat(whole, "\n"), {}
 										if oldest and after < oldest - DAY then return hear(results.list_page_result(entries, nil)) end
-										if property.fits(logs.properties_of(entry), conditions) then entries[#entries + 1] = entry end
+										if property.matches_conditions(logs.properties_of(entry), conditions) then entries[#entries + 1] = entry end
 										if #entries >= PAGE then
 											local next_position, before = { head = head, at = from + begins - 1 }, after
 											--: is(next_position, Position)
@@ -299,9 +299,9 @@ return function(options)
 	end
 
 	local function follow(follower)
-		--: is(follower, results.Follower(logs.Entry))
+		--: is(follower, results.EventListener(logs.Entry))
 		--: returns(results.Operation)
-		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.steady(follower), results.create_operation_sequence(), false, false, false, false
+		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.create_deduplicating_listener(follower), results.create_operation_sequence(), false, false, false, false
 		local position = nil --: is(position, Optional(Position))
 		local look = function() end
 		local function rest()
@@ -314,7 +314,7 @@ return function(options)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(results.error_message_from_result(trouble))
+			steady.on_interrupted(results.error_message_from_result(trouble))
 			rest()
 		end
 		-- Only whole lines: the rest is still being written.
@@ -346,23 +346,23 @@ return function(options)
 							if not known then
 								-- What is written once it's there is all new.
 								position = { head = "", at = 0 }
-								steady.started({ can_have_missed_events = is_gap })
+								steady.on_started({ can_have_missed_events = is_gap })
 								is_gap = false
 								return rest()
 							end
 							if #all > 0 then
-								steady.interrupted("the file was replaced")
+								steady.on_interrupted("the file was replaced")
 								position, is_gap = nil, true
 							end
 							return rest()
 						end
 						if not known then
 							position = { head = head, at = source.size }
-							steady.started({ can_have_missed_events = is_gap })
+							steady.on_started({ can_have_missed_events = is_gap })
 							is_gap = false
 							return rest()
 						end
-						steady.started({ can_have_missed_events = is_gap })
+						steady.on_started({ can_have_missed_events = is_gap })
 						is_gap = false
 						source.read(steps, known.at, source.size, failed, function(bytes)
 							if is_stopped then return end
@@ -385,7 +385,7 @@ return function(options)
 			end, fail)
 		end
 		local follow_changes = folder.follow_changes
-		local changes = follow_changes and follow_changes({ started = function() end, interrupted = function() end, on_event = function(changed)
+		local changes = follow_changes and follow_changes({ on_started = function() end, on_interrupted = function() end, on_event = function(changed)
 			if changed ~= name or is_stopped then return end
 			if is_looking then is_wanted = true else tools.schedule(look, tools.now_ms()) end
 		end })

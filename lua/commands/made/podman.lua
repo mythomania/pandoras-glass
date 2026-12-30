@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", {  }, list)
+		return words.create_call("podman", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,37 +36,37 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.cdi_spec_dir(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--cdi-spec-dir", words.text(value) }, {  })
+		return made({ "--cdi-spec-dir", words.checked_text(value) }, {  })
 	end
 	function command.cgroup_manager(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--cgroup-manager", words.text(value) }, {  })
+		return made({ "--cgroup-manager", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.conmon(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--conmon", words.text(value) }, {  })
+		return made({ "--conmon", words.checked_text(value) }, {  })
 	end
 	function command.connection(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--connection", words.text(value) }, {  })
+		return made({ "--connection", words.checked_text(value) }, {  })
 	end
 	function command.events_backend(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--events-backend", words.text(value) }, {  })
+		return made({ "--events-backend", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPodman)
@@ -75,37 +75,37 @@ do
 	function command.hooks_dir(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--hooks-dir", words.text(value) }, {  })
+		return made({ "--hooks-dir", words.checked_text(value) }, {  })
 	end
 	function command.identity(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--identity", words.text(value) }, {  })
+		return made({ "--identity", words.checked_text(value) }, {  })
 	end
 	function command.imagestore(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--imagestore", words.text(value) }, {  })
+		return made({ "--imagestore", words.checked_text(value) }, {  })
 	end
 	function command.log_level(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--log-level", words.text(value) }, {  })
+		return made({ "--log-level", words.checked_text(value) }, {  })
 	end
 	function command.module(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--module", words.text(value) }, {  })
+		return made({ "--module", words.checked_text(value) }, {  })
 	end
 	function command.network_config_dir(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--network-config-dir", words.text(value) }, {  })
+		return made({ "--network-config-dir", words.checked_text(value) }, {  })
 	end
 	function command.out(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--out", words.text(value) }, {  })
+		return made({ "--out", words.checked_text(value) }, {  })
 	end
 	function command.remote()
 		--: returns(OfPodman)
@@ -114,37 +114,37 @@ do
 	function command.root(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--root", words.text(value) }, {  })
+		return made({ "--root", words.checked_text(value) }, {  })
 	end
 	function command.runroot(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--runroot", words.text(value) }, {  })
+		return made({ "--runroot", words.checked_text(value) }, {  })
 	end
 	function command.runtime(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--runtime", words.text(value) }, {  })
+		return made({ "--runtime", words.checked_text(value) }, {  })
 	end
 	function command.runtime_flag(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--runtime-flag", words.text(value) }, {  })
+		return made({ "--runtime-flag", words.checked_text(value) }, {  })
 	end
 	function command.ssh(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--ssh", words.text(value) }, {  })
+		return made({ "--ssh", words.checked_text(value) }, {  })
 	end
 	function command.storage_driver(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--storage-driver", words.text(value) }, {  })
+		return made({ "--storage-driver", words.checked_text(value) }, {  })
 	end
 	function command.storage_opt(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--storage-opt", words.text(value) }, {  })
+		return made({ "--storage-opt", words.checked_text(value) }, {  })
 	end
 	function command.syslog()
 		--: returns(OfPodman)
@@ -153,27 +153,27 @@ do
 	function command.tls_ca(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--tls-ca", words.text(value) }, {  })
+		return made({ "--tls-ca", words.checked_text(value) }, {  })
 	end
 	function command.tls_cert(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--tls-cert", words.text(value) }, {  })
+		return made({ "--tls-cert", words.checked_text(value) }, {  })
 	end
 	function command.tls_details(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--tls-details", words.text(value) }, {  })
+		return made({ "--tls-details", words.checked_text(value) }, {  })
 	end
 	function command.tls_key(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--tls-key", words.text(value) }, {  })
+		return made({ "--tls-key", words.checked_text(value) }, {  })
 	end
 	function command.tmpdir(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--tmpdir", words.text(value) }, {  })
+		return made({ "--tmpdir", words.checked_text(value) }, {  })
 	end
 	function command.transient_store()
 		--: returns(OfPodman)
@@ -182,7 +182,7 @@ do
 	function command.url(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--url", words.text(value) }, {  })
+		return made({ "--url", words.checked_text(value) }, {  })
 	end
 	function command.version()
 		--: returns(OfPodman)
@@ -191,7 +191,7 @@ do
 	function command.volumepath(value)
 		--: is(value, String)
 		--: returns(OfPodman)
-		return made({ "--volumepath", words.text(value) }, {  })
+		return made({ "--volumepath", words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end
@@ -211,12 +211,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "inspect" }, list)
+		return words.create_call("podman", { "inspect" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanInspect)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -226,12 +226,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanInspect)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfPodmanInspect)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanInspect)
@@ -244,7 +244,7 @@ do
 	function command.type(value)
 		--: is(value, String)
 		--: returns(OfPodmanInspect)
-		return made({ "--type", words.text(value) }, {  })
+		return made({ "--type", words.checked_text(value) }, {  })
 	end
 	M.inspect = command
 end
@@ -264,12 +264,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "kill" }, list)
+		return words.create_call("podman", { "kill" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanKill)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -279,7 +279,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanKill)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanKill)
@@ -288,7 +288,7 @@ do
 	function command.cidfile(value)
 		--: is(value, String)
 		--: returns(OfPodmanKill)
-		return made({ "--cidfile", words.text(value) }, {  })
+		return made({ "--cidfile", words.checked_text(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanKill)
@@ -297,7 +297,7 @@ do
 	function command.signal(value)
 		--: is(value, String)
 		--: returns(OfPodmanKill)
-		return made({ "--signal", words.text(value) }, {  })
+		return made({ "--signal", words.checked_text(value) }, {  })
 	end
 	M.kill = command
 end
@@ -317,12 +317,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "pause" }, list)
+		return words.create_call("podman", { "pause" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanPause)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -332,7 +332,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanPause)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanPause)
@@ -341,12 +341,12 @@ do
 	function command.cidfile(value)
 		--: is(value, String)
 		--: returns(OfPodmanPause)
-		return made({ "--cidfile", words.text(value) }, {  })
+		return made({ "--cidfile", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfPodmanPause)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanPause)
@@ -370,12 +370,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "ps" }, list)
+		return words.create_call("podman", { "ps" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanPs)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -385,7 +385,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanPs)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanPs)
@@ -398,17 +398,17 @@ do
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfPodmanPs)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfPodmanPs)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	function command.last(value)
 		--: is(value, Number)
 		--: returns(OfPodmanPs)
-		return made({ "--last", words.number(value) }, {  })
+		return made({ "--last", words.text_from_number(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanPs)
@@ -441,7 +441,7 @@ do
 	function command.sort(value)
 		--: is(value, String)
 		--: returns(OfPodmanPs)
-		return made({ "--sort", words.text(value) }, {  })
+		return made({ "--sort", words.checked_text(value) }, {  })
 	end
 	function command.sync()
 		--: returns(OfPodmanPs)
@@ -450,7 +450,7 @@ do
 	function command.watch(value)
 		--: is(value, Number)
 		--: returns(OfPodmanPs)
-		return made({ "--watch", words.number(value) }, {  })
+		return made({ "--watch", words.text_from_number(value) }, {  })
 	end
 	M.ps = command
 end
@@ -470,12 +470,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "stats" }, list)
+		return words.create_call("podman", { "stats" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanStats)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -485,7 +485,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanStats)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanStats)
@@ -494,12 +494,12 @@ do
 	function command.format(value)
 		--: is(value, String)
 		--: returns(OfPodmanStats)
-		return made({ "--format", words.text(value) }, {  })
+		return made({ "--format", words.checked_text(value) }, {  })
 	end
 	function command.interval(value)
 		--: is(value, Number)
 		--: returns(OfPodmanStats)
-		return made({ "--interval", words.number(value) }, {  })
+		return made({ "--interval", words.text_from_number(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanStats)
@@ -535,12 +535,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "stop" }, list)
+		return words.create_call("podman", { "stop" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanStop)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -550,7 +550,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanStop)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanStop)
@@ -559,12 +559,12 @@ do
 	function command.cidfile(value)
 		--: is(value, String)
 		--: returns(OfPodmanStop)
-		return made({ "--cidfile", words.text(value) }, {  })
+		return made({ "--cidfile", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfPodmanStop)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.ignore()
 		--: returns(OfPodmanStop)
@@ -577,7 +577,7 @@ do
 	function command.time(value)
 		--: is(value, Number)
 		--: returns(OfPodmanStop)
-		return made({ "--time", words.number(value) }, {  })
+		return made({ "--time", words.text_from_number(value) }, {  })
 	end
 	M.stop = command
 end
@@ -597,12 +597,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("podman", { "unpause" }, list)
+		return words.create_call("podman", { "unpause" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPodmanUnpause)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -612,7 +612,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPodmanUnpause)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.all()
 		--: returns(OfPodmanUnpause)
@@ -621,12 +621,12 @@ do
 	function command.cidfile(value)
 		--: is(value, String)
 		--: returns(OfPodmanUnpause)
-		return made({ "--cidfile", words.text(value) }, {  })
+		return made({ "--cidfile", words.checked_text(value) }, {  })
 	end
 	function command.filter(value)
 		--: is(value, String)
 		--: returns(OfPodmanUnpause)
-		return made({ "--filter", words.text(value) }, {  })
+		return made({ "--filter", words.checked_text(value) }, {  })
 	end
 	function command.latest()
 		--: returns(OfPodmanUnpause)

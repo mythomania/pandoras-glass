@@ -49,8 +49,8 @@ local function data_of(address)
 	local comma = address:find(",", 1, true)
 	if not comma then return "" end
 	local data = address:sub(comma + 1)
-	if address:sub(1, comma - 1):lower():find(";%s*base64%s*$") then return hash.from_base64(data:find("%", 1, true) and percent.decoded(data) or data) end
-	return percent.decoded(data)
+	if address:sub(1, comma - 1):lower():find(";%s*base64%s*$") then return hash.bytes_from_base64(data:find("%", 1, true) and percent.decode(data) or data) end
+	return percent.decode(data)
 end
 
 function M.encode_required_resources(scene)
@@ -63,7 +63,7 @@ function M.encode_required_resources(scene)
 		local data = data_of(one)
 		its_pictures[i], all[i] = #data, data
 	end
-	local said = json.write_any({ discriminator = "object", fields = { texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } })
+	local said = json.serialize_surrogateescape({ discriminator = "object", fields = { texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } })
 	return #said .. "\n" .. said .. table.concat(all)
 end
 
@@ -73,7 +73,7 @@ function M.decode_required_resources(bytes)
 	local size = tonumber(bytes:match("^(%d+)\n") or "")
 	if not size then return nil end
 	local at = #tostring(size) + 2
-	local value = json.read_any(bytes:sub(at, at + size - 1))
+	local value = json.parse_surrogateescape(bytes:sub(at, at + size - 1))
 	if not value then return nil end
 	at = at + size
 	local out, all = { texts = {}, pictures = {} }, 0 --: is(out, Wants)
@@ -124,7 +124,7 @@ function M.write(svg, count, shaped, pictures, picture_count)
 			its_pictures[i], pixels[#pixels + 1] = { discriminator = "list", items = { one.w, one.h, one.across, one.down } }, one.px
 		else its_pictures[i] = { discriminator = "null" } end
 	end
-	local said, all = json.write({ discriminator = "object", fields = { outlines = { discriminator = "list", items = outlines }, texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } }), table.concat(pixels)
+	local said, all = json.serialize({ discriminator = "object", fields = { outlines = { discriminator = "list", items = outlines }, texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } }), table.concat(pixels)
 	return ("%s%d %d\n"):format(BEGINS, #said, #all) .. said .. all .. svg
 end
 
@@ -135,7 +135,7 @@ function M.read(bytes)
 	local said, all, from = bytes:match("^(%d+) (%d+)\n()", #BEGINS + 1)
 	local size, pixels, at = tonumber(said), tonumber(all), tonumber(from)
 	if not size or not pixels or not at then return nil end
-	local value = json.read(bytes:sub(at, at + size - 1))
+	local value = json.parse(bytes:sub(at, at + size - 1))
 	local outlines, shaped, pictures = {}, {}, {} --: is(outlines, List(Path)); is(shaped, Map(Number, texts.Shaped)); is(pictures, Map(Number, Picture))
 	for i, one in ipairs(list_of(field(value, "outlines"))) do
 		local path = {} --: is(path, Path)

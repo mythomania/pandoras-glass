@@ -666,7 +666,7 @@ function M.reader(tools)
 		--: is(none, List(results.DataLoss))
 		local reading, why = language.read({ original.content })
 		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function(document, its) document.link_targets = source.find_link_targets(its, source.place_here) end, is_text = true }), none))
+		return results.deliver_later(tools, told, results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function(document, its) document.link_targets = source.find_link_targets(its, source.place_here) end, is_text = true }), none))
 	end }
 end
 
@@ -679,7 +679,7 @@ function M.writer(tools)
 		local losses = {}
 		--: is(losses, List(results.DataLoss))
 		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end, 1)
-		return results.deliver_later(tools, told, results.with_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
+		return results.deliver_later(tools, told, results.success_with_data_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
 	end }
 end
 

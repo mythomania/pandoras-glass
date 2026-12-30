@@ -7,7 +7,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
-local wakes_of = require("scheduled_calls")
+local create_scheduled_calls = require("scheduled_calls")
 
 -- Room for the descriptors of one recvmsg: more than any sender attaches
 -- (Linux allows 253).
@@ -47,7 +47,7 @@ return function(c, memory, log)
 	local refused = {}
 	--: is(refused, Set(Descriptor))
 	local change, reported = c.new.epoll_event(1), c.new.epoll_event(16)
-	local wakes = wakes_of()
+	local wakes = create_scheduled_calls()
 	local now_ms = processes(c).now_ms
 	local in_handler = false
 

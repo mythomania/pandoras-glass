@@ -404,11 +404,11 @@ local function choose(self, base, order)
 	--: is(unread, Optional(memories.Bytes)); is(numbers, List(Number))
 	for i = 1, #wanted.links do numbers[i] = i end
 	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:leads(one.condition)) do
+		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
 			numbers[#numbers + 1] = #wanted.links + one.number
 			-- 1 for what fits, 3 for what may.
 			fill(function(_, set)
-				local some, is_end, is_sure = lead.next(AMOUNTS.rows)
+				local some, is_end, is_sure = lead.read_next_candidates(AMOUNTS.rows)
 				for _, thing in ipairs(some) do if thing < size and (is_sure or set:get(thing) == 0) then set:set(thing, is_sure and 1 or 3) end end
 				return not is_end and 0 or nil
 			end)
@@ -544,9 +544,9 @@ local function shortest(self, base, order)
 		end, given = {}, number = i }
 	end
 	for _, one in ipairs(wanted.leading) do
-		for _, lead in ipairs(kept.values:leads(one.condition)) do
+		for _, lead in ipairs(kept.values:create_condition_cursors(one.condition)) do
 			ways[#ways + 1] = { more = function(count)
-				local some, is_end = lead.next(count)
+				local some, is_end = lead.read_next_candidates(count)
 				return some, is_end
 			end, given = {}, number = #wanted.links + one.number }
 		end

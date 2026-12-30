@@ -2,7 +2,7 @@
 --
 --   companions({ c, memory, architecture, root, socket, now_ms }) -> { start }; as linux.system has them
 --   companions.inside(c, memory, parent, architecture, root) -> an Inside, and its linux.sockets; parent: the id of the process that started this one
-local companions = require("worker_process")
+local worker_processes = require("worker_process")
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local memories = require("bind.memory")
@@ -66,7 +66,7 @@ function M.new(opts)
 		c.fcntl_F_SETFL(ours, c.O_NONBLOCK)
 		return setmetatable({ own = connect(ours), id = id, is_open = true }, Other), nil
 	end
-	--: is(start, companions.StartWorkerProcess)
+	--: is(start, worker_processes.StartWorkerProcess)
 	return { start = start }
 end
 
@@ -85,7 +85,7 @@ function M.inside(c, memory, parent, architecture, root)
 	return { disk_folders = function(is_low)
 		--: is(is_low, Boolean)
 		local watch = watching({ c = c, memory = memory, socket = socket })
-		local disk = folders({ start = start, schedule = socket.schedule, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
+		local disk = folders({ start = start, schedule = socket.schedule, now_ms = process.now_ms, watch = watch.file, is_low_priority = is_low })
 		return { at = disk.get_folder, close = function()
 			disk.close()
 			watch.close()

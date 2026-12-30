@@ -16,7 +16,7 @@ end
 function texts.Point(value)
 	--: is(value, animated_values.Point)
 	--: returns(String)
-	return call_observer.fields("Point", call_observer.field("at_seconds", call_observer.number_text(value.at_seconds)) .. call_observer.field("value", call_observer.number_text(value.value)) .. call_observer.field("to_next", call_observer.quoted(value.to_next)))
+	return call_observer.format_record("Point", call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("value", call_observer.text_from_number(value.value)) .. call_observer.format_field("to_next", call_observer.quote_text(value.to_next)))
 end
 
 function kinds.Moving(_)
@@ -27,7 +27,7 @@ end
 function texts.Moving(value)
 	--: is(value, animated_values.Moving)
 	--: returns(String)
-	return call_observer.fields("Moving", call_observer.field("points", call_observer.list_text(texts.Point)(value.points)))
+	return call_observer.format_record("Moving", call_observer.format_field("points", call_observer.create_list_formatter(texts.Point)(value.points)))
 end
 
 function kinds.Value(_)
@@ -38,7 +38,7 @@ end
 function texts.Value(value)
 	--: is(value, animated_values.Value)
 	--: returns(String)
-		if type(value) == "number" then return call_observer.number_text(value)
+		if type(value) == "number" then return call_observer.text_from_number(value)
 		else return texts.Moving(value) end
 end
 

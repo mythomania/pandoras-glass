@@ -192,7 +192,7 @@ local function work(disk, memory, random, now_ms)
 	local function part_of(name)
 		--: is(name, String)
 		--: returns(String)
-		return "." .. name:sub(1, 200) .. ".part-" .. hash.hex(random(8))
+		return "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(random(8))
 	end
 	local function at(held, name)
 		--: is(held, Held); is(name, String)
@@ -863,7 +863,7 @@ local function work(disk, memory, random, now_ms)
 			return nil
 		end
 		local part = name .. ".part"
-		if disk.status(at(to, part)) then part = name .. "." .. hash.hex(random(4)) .. ".part" end
+		if disk.status(at(to, part)) then part = name .. "." .. hash.hex_from_bytes(random(4)) .. ".part" end
 		-- Whether nothing was changed, added or taken away since it was copied.
 		local function is_unchanged()
 			--: returns(Boolean, String)
@@ -1123,7 +1123,7 @@ local function work(disk, memory, random, now_ms)
 	end
 	function does.change_properties(given)
 		local how = text(given[3])
-		local this_property = { discriminator = "text", name = text(given[4]), text = text(given[5]) } --: is(this_property, property.Text)
+		local this_property = { discriminator = "text", name = text(given[4]), text = text(given[5]) } --: is(this_property, property.TextProperty)
 		return with_file(text(given[1]), status_of(given[2]), function(held)
 			local known, why = disk.attributes(held.path)
 			if not known then return nil, why end

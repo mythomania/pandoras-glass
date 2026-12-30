@@ -4,7 +4,7 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Notice.text", "Notice.title")
---: Notice = { sender_name = Optional(String), title = call_observer.Content, text = call_observer.Content, urgency = notices.Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })), dismiss = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), is_same_as = Function({ notices.Notice }, { Boolean }) }
+--: Notice = { sender_name = Optional(String), title = call_observer.ObservedContent, text = call_observer.ObservedContent, urgency = notices.Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })), dismiss = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), is_same_as = Function({ notices.Notice }, { Boolean }) }
 --: Came = { discriminator = "came", notice = Notice }
 --: ChangedNotice = { discriminator = "changed", notice = Notice }
 --: TakenBack = { discriminator = "taken back", notice = Notice }
@@ -39,7 +39,7 @@ end
 function texts.Urgency(value)
 	--: is(value, notices.Urgency)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Notice(watcher)
@@ -48,7 +48,7 @@ function kinds.Notice(watcher)
 	local function create_observed_value(value)
 		--: is(value, notices.Notice)
 		--: returns(Notice)
-		local own = { sender_name = value.sender_name, title = call_observer.content(keeps(watcher, "Notice.title")).create_observed_value(value.title), text = call_observer.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, sent_at_unix_seconds = value.sent_at_unix_seconds, choose = value.choose, dismiss = value.dismiss, is_same_as = value.is_same_as } --: is(own, Notice)
+		local own = { sender_name = value.sender_name, title = call_observer.create_content_wrapper(keeps(watcher, "Notice.title")).create_observed_value(value.title), text = call_observer.create_content_wrapper(keeps(watcher, "Notice.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, sent_at_unix_seconds = value.sent_at_unix_seconds, choose = value.choose, dismiss = value.dismiss, is_same_as = value.is_same_as } --: is(own, Notice)
 		if keeps(watcher, "Notice.text") and keeps(watcher, "Notice.title") then Notice_whole[own] = value end
 		return own
 	end
@@ -72,17 +72,17 @@ function kinds.Notice(watcher)
 			answers = value.answers,
 			sent_at_unix_seconds = value.sent_at_unix_seconds,
 			choose = own_choose and function(given, told)
-			local given_noted = call_observer.number.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_choose(call_observer.number.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.number_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_choose(call_observer.number_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "notices.Notice.choose", on = on(), given = given_noted, result = result } --: is(call, Notice_choose)
 				return call
 			end)(told)
 		end or nil,
-			dismiss = own_dismiss and call_observer.wrap_async_function(own_dismiss, call_observer.no_value, watcher.began, function(result)
+			dismiss = own_dismiss and call_observer.wrap_async_function(own_dismiss, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "notices.Notice.dismiss", on = on(), result = result } --: is(call, Notice_dismiss)
 				return call
 			end) or nil,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Notice(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Notice(watcher)),
 		} --: is(wrapped, notices.Notice)
 		kept[1] = wrapped
 		Notice_originals[wrapped] = value
@@ -93,7 +93,7 @@ end
 function texts.Notice(value)
 	--: is(value, Notice)
 	--: returns(String)
-	return call_observer.fields("Notice", call_observer.field("sender_name", call_observer.optional_text(call_observer.quoted)(value.sender_name)) .. call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("urgency", texts.Urgency(value.urgency)) .. call_observer.field("answers", call_observer.list_text(call_observer.quoted)(value.answers)) .. call_observer.field("sent_at_unix_seconds", call_observer.number_text(value.sent_at_unix_seconds)))
+	return call_observer.format_record("Notice", call_observer.format_field("sender_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.sender_name)) .. call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("urgency", texts.Urgency(value.urgency)) .. call_observer.format_field("answers", call_observer.create_list_formatter(call_observer.quote_text)(value.answers)) .. call_observer.format_field("sent_at_unix_seconds", call_observer.text_from_number(value.sent_at_unix_seconds)))
 end
 function walks.Notice(value, visitor)
 	--: is(value, Notice)
@@ -130,7 +130,7 @@ end
 function texts.Came(value)
 	--: is(value, Came)
 	--: returns(String)
-	return call_observer.fields("Came", call_observer.field("notice", texts.Notice(value.notice)))
+	return call_observer.format_record("Came", call_observer.format_field("notice", texts.Notice(value.notice)))
 end
 function walks.Came(value, visitor)
 	--: is(value, Came)
@@ -166,7 +166,7 @@ end
 function texts.ChangedNotice(value)
 	--: is(value, ChangedNotice)
 	--: returns(String)
-	return call_observer.fields("ChangedNotice", call_observer.field("notice", texts.Notice(value.notice)))
+	return call_observer.format_record("ChangedNotice", call_observer.format_field("notice", texts.Notice(value.notice)))
 end
 function walks.ChangedNotice(value, visitor)
 	--: is(value, ChangedNotice)
@@ -202,7 +202,7 @@ end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
 	--: returns(String)
-	return call_observer.fields("TakenBack", call_observer.field("notice", texts.Notice(value.notice)))
+	return call_observer.format_record("TakenBack", call_observer.format_field("notice", texts.Notice(value.notice)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
@@ -238,7 +238,7 @@ end
 function texts.SeenElsewhere(value)
 	--: is(value, SeenElsewhere)
 	--: returns(String)
-	return call_observer.fields("SeenElsewhere", call_observer.field("notice", texts.Notice(value.notice)))
+	return call_observer.format_record("SeenElsewhere", call_observer.format_field("notice", texts.Notice(value.notice)))
 end
 function walks.SeenElsewhere(value, visitor)
 	--: is(value, SeenElsewhere)
@@ -363,7 +363,7 @@ function M.visit(call, visitor)
 		walks.Notice(call.on, visitor)
 	else
 		walks.Notices(call.on, visitor)
-		call_observer.walk_heard(walks.Happening)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Happening)(call.heard, visitor)
 	end
 end
 
@@ -371,11 +371,11 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "notices.Notice.choose" then
-		return texts.Notice(call.on) .. ": choose(" .. call_observer.number_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Notice(call.on) .. ": choose(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "notices.Notice.dismiss" then
-		return texts.Notice(call.on) .. ": dismiss()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Notice(call.on) .. ": dismiss()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	else
-		return texts.Notices(call.on) .. ": follow()" .. call_observer.heard_text(texts.Happening)(call.heard)
+		return texts.Notices(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	end
 end
 

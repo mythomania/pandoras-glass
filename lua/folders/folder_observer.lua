@@ -8,19 +8,19 @@ local file = require("files.file")
 local file_observer = require("files.file_observer")
 
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
---: NewFile = { name = String, content = call_observer.Content }
---: NewFileWriting_write = { does = "folder.NewFileWriting.write", on = folder.NewFileWriting, given = call_observer.Content, result = Optional(results.Result(results.NoValue)) }
---: NewFileWriting_finish = { does = "folder.NewFileWriting.finish", on = folder.NewFileWriting, result = Optional(results.Result(folder.PlacedFile)) }
---: NewFileWriting_cancel = { does = "folder.NewFileWriting.cancel", on = folder.NewFileWriting, result = Optional(results.Result(results.NoValue)) }
---: PlacedFile_remove = { does = "folder.PlacedFile.remove", on = folder.PlacedFile, result = Optional(results.Result(results.NoValue)) }
---: PlacedFile_rename = { does = "folder.PlacedFile.rename", on = folder.PlacedFile, given = String, result = Optional(results.Result(folder.PlacedFile)) }
---: PlacedFile_move_to = { does = "folder.PlacedFile.move_to", on = folder.PlacedFile, given = folder.EntryDestination, result = Optional(results.Result(folder.PlacedFile)) }
---: PlacedFile_make_separate = { does = "folder.PlacedFile.make_separate", on = folder.PlacedFile, result = Optional(results.Result(folder.PlacedFile)) }
+--: NewFile = { name = String, content = call_observer.ObservedContent }
+--: NewFileWriting_write = { does = "folder.NewFileWriting.write", on = folder.NewFileWriter, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
+--: NewFileWriting_finish = { does = "folder.NewFileWriting.finish", on = folder.NewFileWriter, result = Optional(results.Result(folder.FileEntry)) }
+--: NewFileWriting_cancel = { does = "folder.NewFileWriting.cancel", on = folder.NewFileWriter, result = Optional(results.Result(results.NoValue)) }
+--: PlacedFile_remove = { does = "folder.PlacedFile.remove", on = folder.FileEntry, result = Optional(results.Result(results.NoValue)) }
+--: PlacedFile_rename = { does = "folder.PlacedFile.rename", on = folder.FileEntry, given = String, result = Optional(results.Result(folder.FileEntry)) }
+--: PlacedFile_move_to = { does = "folder.PlacedFile.move_to", on = folder.FileEntry, given = folder.EntryDestination, result = Optional(results.Result(folder.FileEntry)) }
+--: PlacedFile_make_separate = { does = "folder.PlacedFile.make_separate", on = folder.FileEntry, result = Optional(results.Result(folder.FileEntry)) }
 --: Folder_list = { does = "folder.Folder.list", on = folder.Folder, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(folder.Entry))) }
 --: Folder_find_one = { does = "folder.Folder.find_one", on = folder.Folder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
---: Folder_add_file = { does = "folder.Folder.add_file", on = folder.Folder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
---: Folder_add_file_in_pieces = { does = "folder.Folder.add_file_in_pieces", on = folder.Folder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
---: Folder_add_same_file = { does = "folder.Folder.add_same_file", on = folder.Folder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
+--: Folder_add_file = { does = "folder.Folder.add_file", on = folder.Folder, given = NewFile, result = Optional(results.Result(folder.FileEntry)) }
+--: Folder_add_file_in_pieces = { does = "folder.Folder.add_file_in_pieces", on = folder.Folder, given = folder.NewFileMetadata, result = Optional(results.Result(folder.NewFileWriter)) }
+--: Folder_add_same_file = { does = "folder.Folder.add_same_file", on = folder.Folder, given = folder.NewHardLink, result = Optional(results.Result(folder.FileEntry)) }
 --: Folder_add_folder = { does = "folder.Folder.add_folder", on = folder.Folder, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: Folder_add_link = { does = "folder.Folder.add_link", on = folder.Folder, given = folder.NewLink, result = Optional(results.Result(folder.Link)) }
 --: Folder_follow_changes = { does = "folder.Folder.follow_changes", on = folder.Folder, heard = Optional(call_observer.SubscriptionEvent(String)) }
@@ -29,9 +29,9 @@ local file_observer = require("files.file_observer")
 --: Subfolder_move_to = { does = "folder.Subfolder.move_to", on = folder.Subfolder, given = folder.EntryDestination, result = Optional(results.Result(folder.Subfolder)) }
 --: Subfolder_list = { does = "folder.Subfolder.list", on = folder.Subfolder, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(folder.Entry))) }
 --: Subfolder_find_one = { does = "folder.Subfolder.find_one", on = folder.Subfolder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
---: Subfolder_add_file = { does = "folder.Subfolder.add_file", on = folder.Subfolder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
---: Subfolder_add_file_in_pieces = { does = "folder.Subfolder.add_file_in_pieces", on = folder.Subfolder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
---: Subfolder_add_same_file = { does = "folder.Subfolder.add_same_file", on = folder.Subfolder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
+--: Subfolder_add_file = { does = "folder.Subfolder.add_file", on = folder.Subfolder, given = NewFile, result = Optional(results.Result(folder.FileEntry)) }
+--: Subfolder_add_file_in_pieces = { does = "folder.Subfolder.add_file_in_pieces", on = folder.Subfolder, given = folder.NewFileMetadata, result = Optional(results.Result(folder.NewFileWriter)) }
+--: Subfolder_add_same_file = { does = "folder.Subfolder.add_same_file", on = folder.Subfolder, given = folder.NewHardLink, result = Optional(results.Result(folder.FileEntry)) }
 --: Subfolder_add_folder = { does = "folder.Subfolder.add_folder", on = folder.Subfolder, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: Subfolder_add_link = { does = "folder.Subfolder.add_link", on = folder.Subfolder, given = folder.NewLink, result = Optional(results.Result(folder.Link)) }
 --: Subfolder_follow_changes = { does = "folder.Subfolder.follow_changes", on = folder.Subfolder, heard = Optional(call_observer.SubscriptionEvent(String)) }
@@ -42,12 +42,12 @@ local file_observer = require("files.file_observer")
 --: SubfolderOnlyFields_move_to = { does = "folder.SubfolderOnlyFields.move_to", on = folder.SubfolderOnlyFields, given = folder.EntryDestination, result = Optional(results.Result(folder.Subfolder)) }
 --: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_cancel, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_find_one, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_one, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, OtherEntry_remove, SubfolderOnlyFields_remove_if_empty, SubfolderOnlyFields_rename, SubfolderOnlyFields_move_to, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+--: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
-local NewFileWriting_originals = weak_map() --: is(NewFileWriting_originals, Map(folder.NewFileWriting, folder.NewFileWriting))
-local PlacedFile_originals = weak_map() --: is(PlacedFile_originals, Map(folder.PlacedFile, folder.PlacedFile))
+local NewFileWriting_originals = weak_map() --: is(NewFileWriting_originals, Map(folder.NewFileWriter, folder.NewFileWriter))
+local PlacedFile_originals = weak_map() --: is(PlacedFile_originals, Map(folder.FileEntry, folder.FileEntry))
 local Folder_originals = weak_map() --: is(Folder_originals, Map(folder.Folder, folder.Folder))
 local Subfolder_originals = weak_map() --: is(Subfolder_originals, Map(folder.Subfolder, folder.Subfolder))
 local Link_originals = weak_map() --: is(Link_originals, Map(folder.Link, folder.Link))
@@ -101,7 +101,7 @@ function kinds.NewFile(watcher)
 	local function create_observed_value(value)
 		--: is(value, folder.NewFile)
 		--: returns(NewFile)
-		local own = { name = value.name, content = call_observer.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content) } --: is(own, NewFile)
+		local own = { name = value.name, content = call_observer.create_content_wrapper(keeps(watcher, "NewFile.content")).create_observed_value(value.content) } --: is(own, NewFile)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -109,18 +109,18 @@ end
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	--: returns(String)
-	return call_observer.fields("NewFile", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("NewFile", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.ComingFile(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.ComingFile, folder.ComingFile))
+	--: returns(call_observer.ValueWrapper(folder.NewFileMetadata, folder.NewFileMetadata))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ComingFile(value)
-	--: is(value, folder.ComingFile)
+	--: is(value, folder.NewFileMetadata)
 	--: returns(String)
-	return call_observer.fields("ComingFile", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)))
+	return call_observer.format_record("ComingFile", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)))
 end
 
 function kinds.NewLink(_)
@@ -131,7 +131,7 @@ end
 function texts.NewLink(value)
 	--: is(value, folder.NewLink)
 	--: returns(String)
-	return call_observer.fields("NewLink", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("link_target", call_observer.quoted(value.link_target)))
+	return call_observer.format_record("NewLink", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("link_target", call_observer.quote_text(value.link_target)))
 end
 
 function kinds.EntryDestination(watcher)
@@ -155,7 +155,7 @@ end
 function texts.EntryDestination(value)
 	--: is(value, folder.EntryDestination)
 	--: returns(String)
-	return call_observer.fields("EntryDestination", call_observer.field("folder", texts.Folder(value.folder)) .. call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("EntryDestination", call_observer.format_field("folder", texts.Folder(value.folder)) .. call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.EntryDestination(value, visitor)
 	--: is(value, folder.EntryDestination)
@@ -166,15 +166,15 @@ end
 
 function kinds.NewPlaceOfFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.NewPlaceOfFile, folder.NewPlaceOfFile))
+	--: returns(call_observer.ValueWrapper(folder.NewHardLink, folder.NewHardLink))
 	local function unwrap(value)
-		--: is(value, folder.NewPlaceOfFile)
-		--: returns(folder.NewPlaceOfFile)
+		--: is(value, folder.NewHardLink)
+		--: returns(folder.NewHardLink)
 		return { file = kind_file_File(watcher).unwrap(value.file), name = value.name }
 	end
 	local function wrap(value)
-		--: is(value, folder.NewPlaceOfFile)
-		--: returns(folder.NewPlaceOfFile)
+		--: is(value, folder.NewHardLink)
+		--: returns(folder.NewHardLink)
 		return {
 			file = kind_file_File(watcher).wrap(value.file),
 			name = value.name,
@@ -183,12 +183,12 @@ function kinds.NewPlaceOfFile(watcher)
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewPlaceOfFile(value)
-	--: is(value, folder.NewPlaceOfFile)
+	--: is(value, folder.NewHardLink)
 	--: returns(String)
-	return call_observer.fields("NewPlaceOfFile", call_observer.field("file", file_observer.texts.File(value.file)) .. call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("NewPlaceOfFile", call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.NewPlaceOfFile(value, visitor)
-	--: is(value, folder.NewPlaceOfFile)
+	--: is(value, folder.NewHardLink)
 	--: is(visitor, Visitor)
 	--: returns()
 	walk_file_File(value.file, visitor)
@@ -196,24 +196,24 @@ end
 
 function kinds.NewFileWriting(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.NewFileWriting, folder.NewFileWriting))
+	--: returns(call_observer.ValueWrapper(folder.NewFileWriter, folder.NewFileWriter))
 	local function unwrap(value)
-		--: is(value, folder.NewFileWriting)
-		--: returns(folder.NewFileWriting)
+		--: is(value, folder.NewFileWriter)
+		--: returns(folder.NewFileWriter)
 		return NewFileWriting_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, folder.NewFileWriting)
-		--: returns(folder.NewFileWriting)
+		--: is(value, folder.NewFileWriter)
+		--: returns(folder.NewFileWriter)
 		local own_write = value.write
 		local own_finish = value.finish
 		local own_cancel = value.cancel
-		local kept = {} --: is(kept, List(folder.NewFileWriting))
+		local kept = {} --: is(kept, List(folder.NewFileWriter))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			write = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "NewFileWriting.write")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_write(call_observer.content(keeps(watcher, "NewFileWriting.write")).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "NewFileWriting.write")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_write(call_observer.create_content_wrapper(keeps(watcher, "NewFileWriting.write")).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.NewFileWriting.write", on = on(), given = given_noted, result = result } --: is(call, NewFileWriting_write)
 				return call
 			end)(told)
@@ -222,11 +222,11 @@ function kinds.NewFileWriting(watcher)
 				local call = { does = "folder.NewFileWriting.finish", on = on(), result = result } --: is(call, NewFileWriting_finish)
 				return call
 			end),
-			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value, watcher.began, function(result)
+			cancel = call_observer.wrap_async_function(own_cancel, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.NewFileWriting.cancel", on = on(), result = result } --: is(call, NewFileWriting_cancel)
 				return call
 			end),
-		} --: is(wrapped, folder.NewFileWriting)
+		} --: is(wrapped, folder.NewFileWriter)
 		kept[1] = wrapped
 		NewFileWriting_originals[wrapped] = value
 		return wrapped
@@ -234,12 +234,12 @@ function kinds.NewFileWriting(watcher)
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.NewFileWriting(_)
-	--: is(_, folder.NewFileWriting)
+	--: is(_, folder.NewFileWriter)
 	--: returns(String)
 	return "NewFileWriting"
 end
 function walks.NewFileWriting(value, visitor)
-	--: is(value, folder.NewFileWriting)
+	--: is(value, folder.NewFileWriter)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.NewFileWriting
@@ -248,20 +248,20 @@ end
 
 function kinds.PlacedFile(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.PlacedFile, folder.PlacedFile))
+	--: returns(call_observer.ValueWrapper(folder.FileEntry, folder.FileEntry))
 	local function unwrap(value)
-		--: is(value, folder.PlacedFile)
-		--: returns(folder.PlacedFile)
+		--: is(value, folder.FileEntry)
+		--: returns(folder.FileEntry)
 		return PlacedFile_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, folder.PlacedFile)
-		--: returns(folder.PlacedFile)
+		--: is(value, folder.FileEntry)
+		--: returns(folder.FileEntry)
 		local own_remove = value.remove
 		local own_rename = value.rename
 		local own_move_to = value.move_to
-		local own_make_separate = value.make_separate
-		local kept = {} --: is(kept, List(folder.PlacedFile))
+		local own_make_separate = value.break_hard_link
+		local kept = {} --: is(kept, List(folder.FileEntry))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			discriminator = "file",
@@ -269,15 +269,15 @@ function kinds.PlacedFile(watcher)
 			entity_tag = value.entity_tag,
 			name = value.name,
 			file = kind_file_File(watcher).wrap(value.file),
-			is_same_place = call_observer.compared(value.is_same_place, kinds.PlacedFile(watcher)),
-			count_places = value.count_places,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			has_same_path = call_observer.wrap_comparison(value.has_same_path, kinds.PlacedFile(watcher)),
+			known_hard_link_count = value.known_hard_link_count,
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.remove", on = on(), result = result } --: is(call, PlacedFile_remove)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text.unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.rename", on = on(), given = given_noted, result = result } --: is(call, PlacedFile_rename)
 				return call
 			end)(told)
@@ -289,11 +289,11 @@ function kinds.PlacedFile(watcher)
 				return call
 			end)(told)
 		end or nil,
-			make_separate = own_make_separate and call_observer.wrap_async_function(own_make_separate, kinds.PlacedFile(watcher), watcher.began, function(result)
+			break_hard_link = own_make_separate and call_observer.wrap_async_function(own_make_separate, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.PlacedFile.make_separate", on = on(), result = result } --: is(call, PlacedFile_make_separate)
 				return call
 			end) or nil,
-		} --: is(wrapped, folder.PlacedFile)
+		} --: is(wrapped, folder.FileEntry)
 		kept[1] = wrapped
 		PlacedFile_originals[wrapped] = value
 		return wrapped
@@ -301,12 +301,12 @@ function kinds.PlacedFile(watcher)
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
 function texts.PlacedFile(value)
-	--: is(value, folder.PlacedFile)
+	--: is(value, folder.FileEntry)
 	--: returns(String)
-	return call_observer.fields("PlacedFile", call_observer.field("is_hidden", call_observer.optional_text(call_observer.boolean_text)(value.is_hidden)) .. call_observer.field("entity_tag", call_observer.quoted(value.entity_tag)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("file", file_observer.texts.File(value.file)) .. call_observer.field("count_places", call_observer.optional_text(call_observer.number_text)(value.count_places)))
+	return call_observer.format_record("PlacedFile", call_observer.format_field("is_hidden", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_hidden)) .. call_observer.format_field("entity_tag", call_observer.quote_text(value.entity_tag)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("file", file_observer.texts.File(value.file)) .. call_observer.format_field("count_places", call_observer.create_optional_formatter(call_observer.text_from_number)(value.known_hard_link_count)))
 end
 function walks.PlacedFile(value, visitor)
-	--: is(value, folder.PlacedFile)
+	--: is(value, folder.FileEntry)
 	--: is(visitor, Visitor)
 	--: returns()
 	local take = visitor.PlacedFile
@@ -328,8 +328,8 @@ function kinds.Folder(watcher)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_add_file = value.add_file
-		local own_add_file_in_pieces = value.add_file_in_pieces
-		local own_add_same_file = value.add_same_file
+		local own_add_file_in_pieces = value.add_file_in_chunks
+		local own_add_same_file = value.add_hard_link
 		local own_add_folder = value.add_folder
 		local own_add_link = value.add_link
 		local own_follow_changes = value.follow_changes
@@ -341,8 +341,8 @@ function kinds.Folder(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "folder.Folder.find_one", on = on(), given = given_noted, result = result } --: is(call, Folder_find_one)
 				return call
 			end)(told)
@@ -354,14 +354,14 @@ function kinds.Folder(watcher)
 				return call
 			end)(told)
 		end or nil,
-			add_file_in_pieces = own_add_file_in_pieces and function(given, told)
+			add_file_in_chunks = own_add_file_in_pieces and function(given, told)
 			local given_noted = kinds.ComingFile(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Folder_add_file_in_pieces)
 				return call
 			end)(told)
 		end or nil,
-			add_same_file = own_add_same_file and function(given, told)
+			add_hard_link = own_add_same_file and function(given, told)
 			local given_noted = kinds.NewPlaceOfFile(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_same_file", on = on(), given = given_noted, result = result } --: is(call, Folder_add_same_file)
@@ -369,8 +369,8 @@ function kinds.Folder(watcher)
 			end)(told)
 		end or nil,
 			add_folder = own_add_folder and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_folder(call_observer.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_folder(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Folder.add_folder", on = on(), given = given_noted, result = result } --: is(call, Folder_add_folder)
 				return call
 			end)(told)
@@ -382,7 +382,7 @@ function kinds.Folder(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, call_observer.text, watcher.began, function(heard)
+			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, call_observer.text_wrapper, watcher.began, function(heard)
 				local call = { does = "folder.Folder.follow_changes", on = on(), heard = heard } --: is(call, Folder_follow_changes)
 				return call
 			end) or nil,
@@ -408,24 +408,24 @@ end
 
 function kinds.ToMove(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.ToMove, folder.ToMove))
+	--: returns(call_observer.ValueWrapper(folder.EntryMoveRequest, folder.EntryMoveRequest))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.ToMove(value)
-	--: is(value, folder.ToMove)
+	--: is(value, folder.EntryMoveRequest)
 	--: returns(String)
-	return call_observer.fields("ToMove", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("version_tag", call_observer.quoted(value.version_tag)) .. call_observer.field("to_name", call_observer.quoted(value.to_name)))
+	return call_observer.format_record("ToMove", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("version_tag", call_observer.quote_text(value.version_tag)) .. call_observer.format_field("to_name", call_observer.quote_text(value.destination_name)))
 end
 
 function kinds.MovedItem(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(folder.MovedItem, folder.MovedItem))
+	--: returns(call_observer.ValueWrapper(folder.MovedEntry, folder.MovedEntry))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
 function texts.MovedItem(value)
-	--: is(value, folder.MovedItem)
+	--: is(value, folder.MovedEntry)
 	--: returns(String)
-	return call_observer.fields("MovedItem", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("version_tag", call_observer.quoted(value.version_tag)))
+	return call_observer.format_record("MovedItem", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("version_tag", call_observer.quote_text(value.version_tag)))
 end
 
 function kinds.Subfolder(watcher)
@@ -445,8 +445,8 @@ function kinds.Subfolder(watcher)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_add_file = value.add_file
-		local own_add_file_in_pieces = value.add_file_in_pieces
-		local own_add_same_file = value.add_same_file
+		local own_add_file_in_pieces = value.add_file_in_chunks
+		local own_add_same_file = value.add_hard_link
 		local own_add_folder = value.add_folder
 		local own_add_link = value.add_link
 		local own_follow_changes = value.follow_changes
@@ -458,15 +458,15 @@ function kinds.Subfolder(watcher)
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			entity_tag = value.entity_tag,
 			name = value.name,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Subfolder(watcher)),
-			is_same_place = call_observer.compared(value.is_same_place, kinds.Subfolder(watcher)),
-			remove_if_empty = own_remove_if_empty and call_observer.wrap_async_function(own_remove_if_empty, call_observer.no_value, watcher.began, function(result)
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Subfolder(watcher)),
+			has_same_path = call_observer.wrap_comparison(value.has_same_path, kinds.Subfolder(watcher)),
+			remove_if_empty = own_remove_if_empty and call_observer.wrap_async_function(own_remove_if_empty, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.Subfolder.remove_if_empty", on = on(), result = result } --: is(call, Subfolder_remove_if_empty)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.rename", on = on(), given = given_noted, result = result } --: is(call, Subfolder_rename)
 				return call
 			end)(told)
@@ -483,8 +483,8 @@ function kinds.Subfolder(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Entry(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Entry(watcher)), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.find_one", on = on(), given = given_noted, result = result } --: is(call, Subfolder_find_one)
 				return call
 			end)(told)
@@ -496,14 +496,14 @@ function kinds.Subfolder(watcher)
 				return call
 			end)(told)
 		end or nil,
-			add_file_in_pieces = own_add_file_in_pieces and function(given, told)
+			add_file_in_chunks = own_add_file_in_pieces and function(given, told)
 			local given_noted = kinds.ComingFile(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_pieces(kinds.ComingFile(watcher).unwrap(given), own_told) end, kinds.NewFileWriting(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_file_in_pieces)
 				return call
 			end)(told)
 		end or nil,
-			add_same_file = own_add_same_file and function(given, told)
+			add_hard_link = own_add_same_file and function(given, told)
 			local given_noted = kinds.NewPlaceOfFile(watcher).create_observed_value(given)
 			return call_observer.wrap_async_function(function(own_told) return own_add_same_file(kinds.NewPlaceOfFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_same_file", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_same_file)
@@ -511,8 +511,8 @@ function kinds.Subfolder(watcher)
 			end)(told)
 		end or nil,
 			add_folder = own_add_folder and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_folder(call_observer.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_folder(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.Subfolder.add_folder", on = on(), given = given_noted, result = result } --: is(call, Subfolder_add_folder)
 				return call
 			end)(told)
@@ -524,7 +524,7 @@ function kinds.Subfolder(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, call_observer.text, watcher.began, function(heard)
+			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, call_observer.text_wrapper, watcher.began, function(heard)
 				local call = { does = "folder.Subfolder.follow_changes", on = on(), heard = heard } --: is(call, Subfolder_follow_changes)
 				return call
 			end) or nil,
@@ -539,7 +539,7 @@ end
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
 	--: returns(String)
-	return call_observer.fields("Subfolder", call_observer.field("is_hidden", call_observer.optional_text(call_observer.boolean_text)(value.is_hidden)) .. call_observer.field("changed_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.changed_at_unix_seconds)) .. call_observer.field("entity_tag", call_observer.quoted(value.entity_tag)) .. call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Subfolder", call_observer.format_field("is_hidden", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_hidden)) .. call_observer.format_field("changed_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.changed_at_unix_seconds)) .. call_observer.format_field("entity_tag", call_observer.quote_text(value.entity_tag)) .. call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Subfolder(value, visitor)
 	--: is(value, folder.Subfolder)
@@ -569,7 +569,7 @@ function kinds.Link(watcher)
 			entity_tag = value.entity_tag,
 			name = value.name,
 			link_target = value.link_target,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.Link.remove", on = on(), result = result } --: is(call, Link_remove)
 				return call
 			end) or nil,
@@ -583,7 +583,7 @@ end
 function texts.Link(value)
 	--: is(value, folder.Link)
 	--: returns(String)
-	return call_observer.fields("Link", call_observer.field("is_hidden", call_observer.optional_text(call_observer.boolean_text)(value.is_hidden)) .. call_observer.field("entity_tag", call_observer.quoted(value.entity_tag)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("link_target", call_observer.quoted(value.link_target)))
+	return call_observer.format_record("Link", call_observer.format_field("is_hidden", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_hidden)) .. call_observer.format_field("entity_tag", call_observer.quote_text(value.entity_tag)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("link_target", call_observer.quote_text(value.link_target)))
 end
 function walks.Link(value, visitor)
 	--: is(value, folder.Link)
@@ -612,7 +612,7 @@ function kinds.OtherEntry(watcher)
 			is_hidden = value.is_hidden,
 			entity_tag = value.entity_tag,
 			name = value.name,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.OtherEntry.remove", on = on(), result = result } --: is(call, OtherEntry_remove)
 				return call
 			end) or nil,
@@ -626,7 +626,7 @@ end
 function texts.OtherEntry(value)
 	--: is(value, folder.OtherEntry)
 	--: returns(String)
-	return call_observer.fields("OtherEntry", call_observer.field("is_hidden", call_observer.optional_text(call_observer.boolean_text)(value.is_hidden)) .. call_observer.field("entity_tag", call_observer.quoted(value.entity_tag)) .. call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("OtherEntry", call_observer.format_field("is_hidden", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_hidden)) .. call_observer.format_field("entity_tag", call_observer.quote_text(value.entity_tag)) .. call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.OtherEntry(value, visitor)
 	--: is(value, folder.OtherEntry)
@@ -695,15 +695,15 @@ function kinds.SubfolderOnlyFields(watcher)
 			is_hidden = value.is_hidden,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			entity_tag = value.entity_tag,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Subfolder(watcher)),
-			is_same_place = call_observer.compared(value.is_same_place, kinds.Subfolder(watcher)),
-			remove_if_empty = own_remove_if_empty and call_observer.wrap_async_function(own_remove_if_empty, call_observer.no_value, watcher.began, function(result)
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Subfolder(watcher)),
+			has_same_path = call_observer.wrap_comparison(value.has_same_path, kinds.Subfolder(watcher)),
+			remove_if_empty = own_remove_if_empty and call_observer.wrap_async_function(own_remove_if_empty, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "folder.SubfolderOnlyFields.remove_if_empty", on = on(), result = result } --: is(call, SubfolderOnlyFields_remove_if_empty)
 				return call
 			end) or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Subfolder(watcher), watcher.began, function(result)
 				local call = { does = "folder.SubfolderOnlyFields.rename", on = on(), given = given_noted, result = result } --: is(call, SubfolderOnlyFields_rename)
 				return call
 			end)(told)
@@ -725,7 +725,7 @@ end
 function texts.SubfolderOnlyFields(value)
 	--: is(value, folder.SubfolderOnlyFields)
 	--: returns(String)
-	return call_observer.fields("SubfolderOnlyFields", call_observer.field("is_hidden", call_observer.optional_text(call_observer.boolean_text)(value.is_hidden)) .. call_observer.field("changed_at_unix_seconds", call_observer.optional_text(call_observer.number_text)(value.changed_at_unix_seconds)) .. call_observer.field("entity_tag", call_observer.quoted(value.entity_tag)))
+	return call_observer.format_record("SubfolderOnlyFields", call_observer.format_field("is_hidden", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_hidden)) .. call_observer.format_field("changed_at_unix_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.changed_at_unix_seconds)) .. call_observer.format_field("entity_tag", call_observer.quote_text(value.entity_tag)))
 end
 function walks.SubfolderOnlyFields(value, visitor)
 	--: is(value, folder.SubfolderOnlyFields)
@@ -736,16 +736,16 @@ function walks.SubfolderOnlyFields(value, visitor)
 end
 
 function M.NewFileWriting(value, watcher)
-	--: is(value, folder.NewFileWriting)
+	--: is(value, folder.NewFileWriter)
 	--: is(watcher, Watcher)
-	--: returns(folder.NewFileWriting)
+	--: returns(folder.NewFileWriter)
 	return kinds.NewFileWriting(watcher).wrap(value)
 end
 
 function M.PlacedFile(value, watcher)
-	--: is(value, folder.PlacedFile)
+	--: is(value, folder.FileEntry)
 	--: is(watcher, Watcher)
-	--: returns(folder.PlacedFile)
+	--: returns(folder.FileEntry)
 	return kinds.PlacedFile(watcher).wrap(value)
 end
 
@@ -839,7 +839,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.PlacedFile)(call.result, visitor)
 	elseif call.does == "folder.Folder.list" then
 		walks.Folder(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Entry))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Entry))(call.result, visitor)
 	elseif call.does == "folder.Folder.find_one" then
 		walks.Folder(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Entry))(call.result, visitor)
@@ -872,7 +872,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Subfolder)(call.result, visitor)
 	elseif call.does == "folder.Subfolder.list" then
 		walks.Subfolder(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Entry))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Entry))(call.result, visitor)
 	elseif call.does == "folder.Subfolder.find_one" then
 		walks.Subfolder(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Entry))(call.result, visitor)
@@ -944,67 +944,67 @@ function M.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_observer.to_text(call)
 	elseif call.does == "folder.NewFileWriting.write" then
-		return texts.NewFileWriting(call.on) .. ": write(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NewFileWriting(call.on) .. ": write(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.NewFileWriting.finish" then
-		return texts.NewFileWriting(call.on) .. ": finish()" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.NewFileWriting(call.on) .. ": finish()" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.NewFileWriting.cancel" then
-		return texts.NewFileWriting(call.on) .. ": cancel()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NewFileWriting(call.on) .. ": cancel()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.PlacedFile.remove" then
-		return texts.PlacedFile(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.PlacedFile(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.PlacedFile.rename" then
-		return texts.PlacedFile(call.on) .. ": rename(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.PlacedFile(call.on) .. ": rename(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.PlacedFile.move_to" then
-		return texts.PlacedFile(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.PlacedFile(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.PlacedFile.make_separate" then
-		return texts.PlacedFile(call.on) .. ": make_separate()" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.PlacedFile(call.on) .. ": make_separate()" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Folder.list" then
-		return texts.Folder(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Entry))(call.result)
+		return texts.Folder(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Entry))(call.result)
 	elseif call.does == "folder.Folder.find_one" then
-		return texts.Folder(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Entry))(call.result)
+		return texts.Folder(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Entry))(call.result)
 	elseif call.does == "folder.Folder.add_file" then
-		return texts.Folder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.Folder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Folder.add_file_in_pieces" then
-		return texts.Folder(call.on) .. ": add_file_in_pieces(" .. texts.ComingFile(call.given) .. ")" .. call_observer.result_text(texts.NewFileWriting)(call.result)
+		return texts.Folder(call.on) .. ": add_file_in_pieces(" .. texts.ComingFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.NewFileWriting)(call.result)
 	elseif call.does == "folder.Folder.add_same_file" then
-		return texts.Folder(call.on) .. ": add_same_file(" .. texts.NewPlaceOfFile(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.Folder(call.on) .. ": add_same_file(" .. texts.NewPlaceOfFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Folder.add_folder" then
-		return texts.Folder(call.on) .. ": add_folder(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.Folder(call.on) .. ": add_folder(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	elseif call.does == "folder.Folder.add_link" then
-		return texts.Folder(call.on) .. ": add_link(" .. texts.NewLink(call.given) .. ")" .. call_observer.result_text(texts.Link)(call.result)
+		return texts.Folder(call.on) .. ": add_link(" .. texts.NewLink(call.given) .. ")" .. call_observer.create_result_formatter(texts.Link)(call.result)
 	elseif call.does == "folder.Folder.follow_changes" then
-		return texts.Folder(call.on) .. ": follow_changes()" .. call_observer.heard_text(call_observer.quoted)(call.heard)
+		return texts.Folder(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(call_observer.quote_text)(call.heard)
 	elseif call.does == "folder.Subfolder.remove_if_empty" then
-		return texts.Subfolder(call.on) .. ": remove_if_empty()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Subfolder(call.on) .. ": remove_if_empty()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.Subfolder.rename" then
-		return texts.Subfolder(call.on) .. ": rename(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.Subfolder(call.on) .. ": rename(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	elseif call.does == "folder.Subfolder.move_to" then
-		return texts.Subfolder(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.Subfolder(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	elseif call.does == "folder.Subfolder.list" then
-		return texts.Subfolder(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Entry))(call.result)
+		return texts.Subfolder(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Entry))(call.result)
 	elseif call.does == "folder.Subfolder.find_one" then
-		return texts.Subfolder(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Entry))(call.result)
+		return texts.Subfolder(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Entry))(call.result)
 	elseif call.does == "folder.Subfolder.add_file" then
-		return texts.Subfolder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.Subfolder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Subfolder.add_file_in_pieces" then
-		return texts.Subfolder(call.on) .. ": add_file_in_pieces(" .. texts.ComingFile(call.given) .. ")" .. call_observer.result_text(texts.NewFileWriting)(call.result)
+		return texts.Subfolder(call.on) .. ": add_file_in_pieces(" .. texts.ComingFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.NewFileWriting)(call.result)
 	elseif call.does == "folder.Subfolder.add_same_file" then
-		return texts.Subfolder(call.on) .. ": add_same_file(" .. texts.NewPlaceOfFile(call.given) .. ")" .. call_observer.result_text(texts.PlacedFile)(call.result)
+		return texts.Subfolder(call.on) .. ": add_same_file(" .. texts.NewPlaceOfFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Subfolder.add_folder" then
-		return texts.Subfolder(call.on) .. ": add_folder(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.Subfolder(call.on) .. ": add_folder(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	elseif call.does == "folder.Subfolder.add_link" then
-		return texts.Subfolder(call.on) .. ": add_link(" .. texts.NewLink(call.given) .. ")" .. call_observer.result_text(texts.Link)(call.result)
+		return texts.Subfolder(call.on) .. ": add_link(" .. texts.NewLink(call.given) .. ")" .. call_observer.create_result_formatter(texts.Link)(call.result)
 	elseif call.does == "folder.Subfolder.follow_changes" then
-		return texts.Subfolder(call.on) .. ": follow_changes()" .. call_observer.heard_text(call_observer.quoted)(call.heard)
+		return texts.Subfolder(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(call_observer.quote_text)(call.heard)
 	elseif call.does == "folder.Link.remove" then
-		return texts.Link(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Link(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.OtherEntry.remove" then
-		return texts.OtherEntry(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.OtherEntry(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
-		return texts.SubfolderOnlyFields(call.on) .. ": remove_if_empty()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.SubfolderOnlyFields(call.on) .. ": remove_if_empty()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "folder.SubfolderOnlyFields.rename" then
-		return texts.SubfolderOnlyFields(call.on) .. ": rename(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.SubfolderOnlyFields(call.on) .. ": rename(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	else
-		return texts.SubfolderOnlyFields(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.result_text(texts.Subfolder)(call.result)
+		return texts.SubfolderOnlyFields(call.on) .. ": move_to(" .. texts.EntryDestination(call.given) .. ")" .. call_observer.create_result_formatter(texts.Subfolder)(call.result)
 	end
 end
 

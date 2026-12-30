@@ -64,7 +64,7 @@ function M.name(id)
 	--: is(id, String)
 	--: returns(Optional(String))
 	if id:sub(1, #PREFIX) ~= PREFIX then return nil end
-	return percent.decoded(id:sub(#PREFIX + 1))
+	return percent.decode(id:sub(#PREFIX + 1))
 end
 
 local function part_of(name, kind_of)
@@ -169,7 +169,7 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 		local mark = inner.mark(key)
 		-- Another mark for other properties, so that it's filed again.
 		local all, said = read.known(key), {} --: is(said, List(String))
-		for i, one in ipairs(all or {}) do said[i] = one.name .. "=" .. property_kind.to_text(one) end
+		for i, one in ipairs(all or {}) do said[i] = one.name .. "=" .. property_kind.text_from_property(one) end
 		return mark and all and mark .. "\0" .. table.concat(said, "\0") or mark
 	end, name = inner.name, is_folder = inner.is_folder, value = function(key, part)
 		if not name_of(part) then return inner.value(key, part) end
@@ -181,7 +181,7 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 		if not name then return inner.sorts(key, part) end
 		-- One part is sorted by numbers or by texts, as the two can't be compared: a value that isn't of the declared kind comes last.
 		local all, declared = of(key, part), kind_of(name)
-		local by = all and property_kind.sorts(all)
+		local by = all and property_kind.get_sort_key(all)
 		if declared and not declared.is_list and (declared.discriminator == "number" or declared.discriminator == "date" or declared.discriminator == "yes or no") then return type(by) == "number" and by or nil end
 		return by ~= nil and tostring(by) or nil
 	end, said = inner.said, properties = function(key)
@@ -236,7 +236,7 @@ function M.create_property_columns_provider(o)
 			local name, value = word:match("^([^:]+):(.*)$")
 			if not name or not value or not is_name(name) then return nil end
 			local declared = o.kind_of(name)
-			local own = declared and value ~= "" and property_kind.conditions(declared, name, value) or nil
+			local own = declared and value ~= "" and property_kind.conditions_from_search_value(declared, name, value) or nil
 			if own then return own end
 			local plain = { value == "" and { discriminator = "has", name = name } or { discriminator = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
 			return plain

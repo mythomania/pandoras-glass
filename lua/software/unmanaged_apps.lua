@@ -71,7 +71,7 @@ return function(o)
 				if package and place then all[#all + 1], owners[place] = package, package.key end
 			end
 		end
-		return results.deliver_later(o.event_loop, told, results.with_losses(all, {}))
+		return results.deliver_later(o.event_loop, told, results.success_with_data_losses(all, {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		local at = path --: is(at, Optional(String))

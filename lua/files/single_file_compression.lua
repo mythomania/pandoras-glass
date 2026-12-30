@@ -65,7 +65,7 @@ local function new(options)
 							return own.operation
 						end, finish = function(finished)
 							if coming.size_bytes and came ~= coming.size_bytes then return results.deliver_later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
-							local own = results.steps_with_progress()
+							local own = results.create_operation_sequence_with_progress()
 							own.set_current_operation(packer.finish(function(packed)
 								if packed.discriminator ~= "done" then return finished(packed) end
 								own.set_current_operation(writing.write(packed.value, function(written)
@@ -86,7 +86,7 @@ local function new(options)
 			content.replace = function(text, told)
 				local in_pieces = content.replace_in_pieces
 				if in_pieces then return files.write_whole(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.PIECE, told) end
-				local steps, packer = results.steps_with_progress(), pack()
+				local steps, packer = results.create_operation_sequence_with_progress(), pack()
 				steps.set_current_operation(packer.piece(text, function(first)
 					if first.discriminator ~= "done" then return told(first) end
 					steps.set_current_operation(packer.finish(function(last)

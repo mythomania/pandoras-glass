@@ -10,7 +10,7 @@ local argument_list = require("commands.argument_list")
 -- startup_grace_ms: A launch succeeds when the program has run for this long. If it exits with an error before that, as many do if
 --   something is missing, the launch fails with the last line of its output.
 --: GameLauncherOptions = { event_loop = results.EventLoop, open_program = Function({ String }, { Optional(process_runner.Program), Optional(String), Optional(process_runner.StartErrorCode) }), environment = List(String), startup_grace_ms = Number }
---: LaunchRequest = { game_key = String, game_program_path = String, program_arguments = List(String), working_directory = path_capabilities.Place }
+--: LaunchRequest = { game_key = String, game_program_path = String, program_arguments = List(String), working_directory = path_capabilities.PathCapability }
 --: local EndCallback = results.ResultCallback(results.NoValue)
 --: GameLauncher = { launch = Function({ LaunchRequest, results.ResultCallback(games.GameSession) }, { results.Operation }), get_running_sessions = Function({ String }, { List(games.GameSession) }) }
 
@@ -28,13 +28,13 @@ return function(options)
 		if not program then return results.deliver_later(event_loop, callback, start_error_code == "not_now" and { discriminator = "not now", error_message = error_message or "" } or results.failed(error_message or "")) end
 		local command_arguments, output_tail, process_result, is_launch_reported, end_callbacks = {}, "", nil, false, {}
 		--: is(command_arguments, List(argument_list.Argument)); is(process_result, Optional(process_runner.ProcessResult)); is(end_callbacks, List(EndCallback))
-		for i, program_argument in ipairs(launch_request.program_arguments) do command_arguments[i] = argument_list.raw(program_argument) end
+		for i, program_argument in ipairs(launch_request.program_arguments) do command_arguments[i] = argument_list.create_raw_argument(program_argument) end
 		local function result_from_exit(exit_result)
 			--: is(exit_result, process_runner.ProcessResult)
 			--: returns(results.Result(results.NoValue))
-			if exit_result.stopped or exit_result.code == 0 then return results.success_without_value end
+			if exit_result.was_stopped or exit_result.process_exit_code == 0 then return results.success_without_value end
 			local last_line = output_tail:match("([^\n]*%S[^\n]*)%s*$") or ""
-			return results.failed((exit_result.code and "exit code " .. exit_result.code or "ended by signal " .. (exit_result.signal or 0)) .. (last_line ~= "" and ": " .. last_line or ""))
+			return results.failed((exit_result.process_exit_code and "exit code " .. exit_result.process_exit_code or "ended by signal " .. (exit_result.termination_signal or 0)) .. (last_line ~= "" and ": " .. last_line or ""))
 		end
 		local function wait_for_end(on_ended)
 			--: is(on_ended, EndCallback)
@@ -57,7 +57,7 @@ return function(options)
 			--: returns()
 			output_tail = (output_tail .. output_bytes):sub(-MAX_OUTPUT_BYTES)
 		end
-		local started_process, start_error_message = program:run(argument_list.call(program.name, {}, command_arguments), { directory = launch_request.working_directory, environment = options.environment }, { output = append_output, on_stderr = append_output, on_exit = function(exit_result)
+		local started_process, start_error_message = program:run(argument_list.create_call(program.name, {}, command_arguments), { process_working_directory = launch_request.working_directory, environment = options.environment }, { on_output = append_output, on_stderr = append_output, on_exit = function(exit_result)
 			process_result = exit_result
 			for index, game_session in ipairs(game_sessions) do if game_session == session then
 				table.remove(game_sessions, index)

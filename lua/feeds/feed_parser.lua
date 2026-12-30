@@ -98,7 +98,7 @@ return function(options)
 		local all = schema.fields(value) or {}
 		--: is(all, schema.Fields)
 		local made = { about = { title = "", text = "", page_address = "" }, entries = {} } --: is(made, Read)
-		local distinct = keys.new()
+		local distinct = keys.create_deduplicator()
 		local function whole(text)
 			--: is(text, String)
 			--: returns(String)
@@ -115,7 +115,7 @@ return function(options)
 			--: is(published, String)
 			--: is(media, List(feeds.Medium))
 			--: returns()
-			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.of_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.deliver_later(tools, told, results.success(media)) end } --: is(entry, feeds.Entry)
+			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.key_from_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.deliver_later(tools, told, results.success(media)) end } --: is(entry, feeds.Entry)
 			made.entries[#made.entries + 1] = entry
 		end
 		local function texts(list, name)
@@ -220,7 +220,7 @@ return function(options)
 			if trouble then return told(trouble) end
 			local before = last
 			if status == 304 and before then return told(results.success(before)) end
-			if status == 429 or status == 503 then return told({ discriminator = "not now", error_message = reason, again_in_ms = after_ms }) end
+			if status == 429 or status == 503 then return told({ discriminator = "not now", error_message = reason, retry_after_ms = after_ms }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			if count > MOST_BYTES then return told(results.failed("it's too much for a feed")) end
 			local is, value, notes = formats_of.read(options.formats, table.concat(parts))

@@ -18,7 +18,7 @@ local ROOTS = { "bookmark_bar", "other", "synced" }
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(List(sources.Bookmark)), Optional(String))
-	local document, why = json.read_any(text)
+	local document, why = json.parse_surrogateescape(text)
 	local top = schema.fields(document)
 	local roots = top and schema.fields(top.roots)
 	if not roots then return nil, why or "it has no “roots”" end

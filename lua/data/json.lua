@@ -146,7 +146,7 @@ local function value_at(r, p)
 	if c == QUOTE then
 		local closed, last = text_end(r, p)
 		if not closed then return "mistake", last, 0, "Missing closing quote." end
-		if type((json.read(cut(r, p, closed)))) ~= "string" then
+		if type((json.parse(cut(r, p, closed)))) ~= "string" then
 			-- Half of a pair is a text to most programs, though nobody can show it.
 			local source = cut(r, p, closed)
 			if not source:find("[%z\1-\31]") and not source:gsub("\\u%x%x%x%x", ""):gsub('\\["\\/bfnrt]', ""):find("\\", 1, true) then return "text", closed, 0, nil end
@@ -234,7 +234,7 @@ local function read_inside(r, at, key, o, some)
 			if c == QUOTE then
 				local closed, last = text_end(r, start)
 				name_to = last
-				local said = json.read(cut(r, start, last))
+				local said = json.parse(cut(r, start, last))
 				if type(said) == "string" then name = said else name = cut(r, start + 1, closed and last - 1 or last) end
 				named = true
 				if not closed then why = "Missing closing quote." end
@@ -815,7 +815,7 @@ return function(o)
 		--: is(doc, Doc); is(entry, Entry)
 		local source = doc.get_text_range(entry.value_from, entry.value_to)
 		if entry.node_type ~= "text" then return source, true end
-		local said = json.read(source)
+		local said = json.parse(source)
 		if type(said) ~= "string" or said:find("[%z\1-\31]") then return source, true, type(said) == "string" and said or nil end
 		return said, false
 	end, glimpse = function(doc, entry)

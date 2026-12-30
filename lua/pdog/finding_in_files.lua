@@ -58,7 +58,7 @@ return function(o)
 	return function(around, of_folder, saved, close)
 		--: is(around, way.ViewerContext); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
 		local texts, path = of_folder.texts, of_folder.path
-		local worked, was = pcall(function() return saved and values.fields(saved) or {} end)
+		local worked, was = pcall(function() return saved and values.expect_fields(saved) or {} end)
 		local noted, before = changes.new(), worked and was or {}
 		--: is(before, Map(String, Json))
 		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Operation))

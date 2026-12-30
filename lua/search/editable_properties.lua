@@ -12,104 +12,104 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
---: local List_ = results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Running }))
---: Change = Function({ property.Property, results.ResultCallback(Nothing) }, { Running })
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
+--: local ListProperties = results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Operation }))
+--: ChangeProperty = Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })
 --: EditableProperties = {
---:   list = List_,
---:   set = Change,
---:   add_another = Change,
---:   remove = Change,
+--:   list = ListProperties,
+--:   set = ChangeProperty,
+--:   add_another = ChangeProperty,
+--:   remove = ChangeProperty,
 --: }
 
-local function is_same(one, other)
-	--: is(one, property.Property); is(other, property.Property)
+local function is_same(this_property, other_property)
+	--: is(this_property, property.Property); is(other_property, property.Property)
 	--: returns(Boolean)
-	if one.name ~= other.name then return false end
-	if one.discriminator == "text" then return other.discriminator == "text" and one.text == other.text
-	elseif one.discriminator == "number" then return other.discriminator == "number" and one.number == other.number
-	elseif one.discriminator == "time" then return other.discriminator == "time" and one.unix_seconds == other.unix_seconds
-	else return other.discriminator == "yes or no" and one.is_true == other.is_true end
+	if this_property.name ~= other_property.name then return false end
+	if this_property.discriminator == "text" then return other_property.discriminator == "text" and this_property.text == other_property.text
+	elseif this_property.discriminator == "number" then return other_property.discriminator == "number" and this_property.number == other_property.number
+	elseif this_property.discriminator == "time" then return other_property.discriminator == "time" and this_property.unix_seconds == other_property.unix_seconds
+	else return other_property.discriminator == "yes or no" and this_property.is_true == other_property.is_true end
 end
 M.is_same = is_same
 
-function M.either(own, kept)
-	--: is(own, EditableProperties); is(kept, EditableProperties)
+function M.combine_with_fallback(primary, fallback)
+	--: is(primary, EditableProperties); is(fallback, EditableProperties)
 	--: returns(EditableProperties)
-	local function list(told)
-		--: is(told, results.ResultCallback(List(property.Property)))
-		local running = { cancel = function() end } --: is(running, Running)
-		running = own.list(function(first)
-			running = kept.list(function(second)
-				if second.discriminator ~= "done" then return told(second) end
-				local all = {} --: is(all, List(property.Property))
-				for _, one in ipairs(first.discriminator == "done" and first.value or {}) do all[#all + 1] = one end
-				for _, one in ipairs(second.value) do
-					local is_there = false
-					for _, other in ipairs(all) do is_there = is_there or is_same(one, other) end
-					if not is_there then all[#all + 1] = one end
+	local function list(callback)
+		--: is(callback, results.ResultCallback(List(property.Property)))
+		local operation = { cancel = function() end } --: is(operation, Operation)
+		operation = primary.list(function(primary_result)
+			operation = fallback.list(function(fallback_result)
+				if fallback_result.discriminator ~= "done" then return callback(fallback_result) end
+				local properties = {} --: is(properties, List(property.Property))
+				for _, primary_property in ipairs(primary_result.discriminator == "done" and primary_result.value or {}) do properties[#properties + 1] = primary_property end
+				for _, fallback_property in ipairs(fallback_result.value) do
+					local is_present = false
+					for _, present_property in ipairs(properties) do is_present = is_present or is_same(fallback_property, present_property) end
+					if not is_present then properties[#properties + 1] = fallback_property end
 				end
-				told(results.success(all))
+				callback(results.success(properties))
 			end)
 		end)
-		return { cancel = function() running.cancel() end }
+		return { cancel = function() operation.cancel() end }
 	end
-	--: is(list, List_)
+	--: is(list, ListProperties)
 	-- What `kept` has under the name goes when the thing itself takes a new value for it, so that the name has the one value that was set.
-	local function set(this_property, told)
-		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
-		local running = { cancel = function() end } --: is(running, Running)
-		running = own.set(this_property, function(done)
-			if done.discriminator == "stopped" then return told(done) end
-			if done.discriminator ~= "done" then
-				running = kept.set(this_property, told)
+	local function set(this_property, callback)
+		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
+		local operation = { cancel = function() end } --: is(operation, Operation)
+		operation = primary.set(this_property, function(result)
+			if result.discriminator == "stopped" then return callback(result) end
+			if result.discriminator ~= "done" then
+				operation = fallback.set(this_property, callback)
 				return
 			end
-			running = kept.list(function(listed)
-				local left = {} --: is(left, List(property.Property))
-				for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do if one.name == this_property.name then left[#left + 1] = one end end
-				local function go_on(i)
-					--: is(i, Number)
+			operation = fallback.list(function(list_result)
+				local obsolete_properties = {} --: is(obsolete_properties, List(property.Property))
+				for _, fallback_property in ipairs(list_result.discriminator == "done" and list_result.value or {}) do if fallback_property.name == this_property.name then obsolete_properties[#obsolete_properties + 1] = fallback_property end end
+				local function remove_next(index)
+					--: is(index, Number)
 					--: returns()
-					local one = left[i]
-					if not one then return told(results.success_without_value) end
-					running = kept.remove(one, function() go_on(i + 1) end)
+					local obsolete_property = obsolete_properties[index]
+					if not obsolete_property then return callback(results.success_without_value) end
+					operation = fallback.remove(obsolete_property, function() remove_next(index + 1) end)
 				end
-				go_on(1)
+				remove_next(1)
 			end)
 		end)
-		return { cancel = function() running.cancel() end }
+		return { cancel = function() operation.cancel() end }
 	end
-	--: is(set, Change)
-	local function add_another(this_property, told)
-		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
-		local running = { cancel = function() end } --: is(running, Running)
-		running = own.add_another(this_property, function(done)
-			if done.discriminator == "done" or done.discriminator == "stopped" then return told(done) end
-			running = kept.add_another(this_property, told)
+	--: is(set, ChangeProperty)
+	local function add_another(this_property, callback)
+		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
+		local operation = { cancel = function() end } --: is(operation, Operation)
+		operation = primary.add_another(this_property, function(result)
+			if result.discriminator == "done" or result.discriminator == "stopped" then return callback(result) end
+			operation = fallback.add_another(this_property, callback)
 		end)
-		return { cancel = function() running.cancel() end }
+		return { cancel = function() operation.cancel() end }
 	end
-	--: is(add_another, Change)
-	local function remove(this_property, told)
-		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
-		local running = { cancel = function() end } --: is(running, Running)
-		running = kept.remove(this_property, function(done)
-			if done.discriminator ~= "done" then return told(done) end
+	--: is(add_another, ChangeProperty)
+	local function remove(this_property, callback)
+		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
+		local operation = { cancel = function() end } --: is(operation, Operation)
+		operation = fallback.remove(this_property, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
 			-- Only what the thing has itself is removed from it: one that can't be written to would fail for a property that it never had.
-			running = own.list(function(listed)
-				local has = false
-				for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do has = has or is_same(one, this_property) end
-				if not has then return told(results.success_without_value) end
-				running = own.remove(this_property, told)
+			operation = primary.list(function(list_result)
+				local is_present = false
+				for _, primary_property in ipairs(list_result.discriminator == "done" and list_result.value or {}) do is_present = is_present or is_same(primary_property, this_property) end
+				if not is_present then return callback(results.success_without_value) end
+				operation = primary.remove(this_property, callback)
 			end)
 		end)
-		return { cancel = function() running.cancel() end }
+		return { cancel = function() operation.cancel() end }
 	end
-	--: is(remove, Change)
-	local both = { list = list, set = set, add_another = add_another, remove = remove } --: is(both, EditableProperties)
-	return both
+	--: is(remove, ChangeProperty)
+	local combined = { list = list, set = set, add_another = add_another, remove = remove } --: is(combined, EditableProperties)
+	return combined
 end
 
 return M

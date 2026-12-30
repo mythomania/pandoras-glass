@@ -377,7 +377,7 @@ function M.new(o)
 	end, end_search = end_search, copy_value = function()
 		local text, said = copied()
 		if not text then return end
-		around.copy(selections.text(text))
+		around.copy(selections.create_text_source(text))
 		around.show_message("Copied: " .. said)
 	end, large = function()
 		local colors = drawn_with

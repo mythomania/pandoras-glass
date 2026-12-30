@@ -62,34 +62,34 @@ end
 local T = {}
 
 T.messages = function()
-	local numbers = { 0, 1, -1, message.MOST, -message.MOST, 255, 256, 1e12 }
-	local bytes = message.write("a", numbers, "some text")
-	eq(#bytes, message.SIZE)
-	local got = message.read(bytes)
+	local numbers = { 0, 1, -1, message.MAX_INTEGER, -message.MAX_INTEGER, 255, 256, 1e12 }
+	local bytes = message.serialize("a", numbers, "some text")
+	eq(#bytes, message.SIZE_BYTES)
+	local got = message.parse(bytes)
 	eq(got.kind, "a")
 	eq(got.text, "some text")
 	for i, value in ipairs(numbers) do eq(got.numbers[i], value) end
-	eq(message.read(message.write("e", { 7 }, "a\nb\0c\200")).text, "a?b?c?")
-	eq(#message.read(message.write("e", {}, ("x"):rep(1000))).text, message.SIZE - 57)
-	eq(#message.write("e", {}, ("x"):rep(1000)), message.SIZE)
+	eq(message.parse(message.serialize("e", { 7 }, "a\nb\0c\200")).text, "a?b?c?")
+	eq(#message.parse(message.serialize("e", {}, ("x"):rep(1000))).text, message.SIZE_BYTES - 57)
+	eq(#message.serialize("e", {}, ("x"):rep(1000)), message.SIZE_BYTES)
 	-- Whatever the other side sends is a message or none.
-	eq(message.read(bytes:sub(2)), nil)
-	eq(message.read(bytes:sub(1, -2) .. "x"), nil)
-	eq(message.read(("\255"):rep(message.SIZE)), nil)
+	eq(message.parse(bytes:sub(2)), nil)
+	eq(message.parse(bytes:sub(1, -2) .. "x"), nil)
+	eq(message.parse(("\255"):rep(message.SIZE_BYTES)), nil)
 	local state = 1
 	for _ = 1, 300 do
 		local all = {}
-		for i = 1, message.SIZE do
+		for i = 1, message.SIZE_BYTES do
 			state = state * 48271 % 2147483647
 			all[i] = string.char(i > 57 and i % 3 == 0 and 0 or state % 128)
 		end
-		local random = message.read(table.concat(all))
+		local random = message.parse(table.concat(all))
 		for _, value in ipairs(random and random.numbers or {}) do
-			assert(value % 1 == 0 and math.abs(value) <= message.MOST)
+			assert(value % 1 == 0 and math.abs(value) <= message.MAX_INTEGER)
 		end
 	end
 	for _, wrong in ipairs({ 0.5, 0 / 0, math.huge, 2 ^ 53 }) do
-		assert(not pcall(function() return message.write("a", { wrong }, "") end))
+		assert(not pcall(function() return message.serialize("a", { wrong }, "") end))
 	end
 end
 

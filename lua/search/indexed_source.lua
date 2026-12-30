@@ -27,276 +27,276 @@
 --     take_out(keys, told): for things that were just permanently deleted. Done once their data can't be read from the file any more. give_up(told): closes the index and deletes its file
 --
 -- Indexing starts immediately and is done in small steps: first the list of things, then the texts that have to be read, TEXTS things or BYTES at a time. Searches take precedence.
-local changes = require("search.change_detection")
-local filed_things = require("search.index_file")
-local filing = require("search.index_process")
-local finding = require("search.searchable")
+local change_detection = require("search.change_detection")
+local index_file = require("search.index_file")
+local index_process = require("search.index_process")
+local searchable = require("search.searchable")
 local property = require("search.property")
 local results = require("results")
-local sources = require("search.index_source")
-local staying = require("files.permanent_drives")
+local index_source = require("search.index_source")
+local permanent_drives = require("files.permanent_drives")
 
 local M = {}
 
---: local Running = results.Operation
+--: local Operation = results.Operation
 --: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 -- Compares the disk of the path with the disk of the directory where the index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable.
 -- With a Staying, disks that are marked as permanent don't count as removable.
---: GetStorageProperties = Function({ String, String, Optional(staying.PermanentDrives) }, { StorageProperties })
+--: GetStorageProperties = Function({ String, String, Optional(permanent_drives.PermanentDrives) }, { StorageProperties })
 --: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
---: State = { has_completed_pass = Boolean, is_known = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
---: Kept = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String), losses = List(results.DataLoss) }
---: Apart = { state = Function({}, { Kept }), list_waiting = Function({ Number, results.ResultCallback(List(String)) }, { Running }), queue = Function({ List(String) }, {}), look_again = Function({ results.ResultCallback(results.NoValue) }, { Running }), hold = Function({ Boolean }, {}), close = Function({}, {}) }
---: function Options(T) return { remote_indexer = Optional(Apart), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = filing.IndexFileClient, source = sources.Source(T), log = Function({ String }, {}) } end
---: Keys = { keys = List(String), is_complete = Boolean }
---: function Indexed(T) return { get_state_with_data_losses = Function({}, { Kept }), list_pending_keys = Function({}, { List(String) }), queue = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(Keys) }, { Running }), find_below = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.ResultCallback(List(String)) }, { Running }),
---:     count = Function({ List(String), results.ResultCallback(filing.Counts) }, { Running }), set_indexing_paused = Function({ Boolean }, {}), find_by_keys = sources.FindSeveral(T), findable = finding.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Running }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Running }),
---:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Running }), close = Function({}, {}),
---:     look_up = Function({ List(String), List(String), results.ResultCallback(List(filed_things.IndexedItem)) }, { Running }) } end
+--: IndexState = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
+--: IndexStateWithDataLosses = { is_whole = Boolean, is_up_to_date = Boolean, is_heard = Boolean, is_working = Boolean, error_message = Optional(String), losses = List(results.DataLoss) }
+--: RemoteIndexer = { get_indexer_state = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
+--: function IndexedSourceOptions(T) return { remote_indexer = Optional(RemoteIndexer), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = index_process.IndexFileClient, source = index_source.IndexSource(T), log = Function({ String }, {}) } end
+--: FoundKeys = { keys = List(String), is_complete = Boolean }
+--: function IndexedSource(T) return { get_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_below = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
+--:     count_items = Function({ List(String), results.ResultCallback(index_process.IndexedItemCounts) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), find_by_keys = index_source.FindByKeys(T), findable = searchable.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }),
+--:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
+--:     read_indexed_items = Function({ List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) } end
 
-local function why_not(place)
-	--: is(place, StorageProperties)
+local function find_privacy_reason(storage_properties)
+	--: is(storage_properties, StorageProperties)
 	--: returns(Optional(String))
-	if place.is_encrypted then return "it's on an encrypted disk" end
-	if place.is_removable then return "it's on a removable disk" end
-	if place.needs_password then return "it needs a password" end
-	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "unknown whether it's encrypted, removable or needs a password" end
+	if storage_properties.is_encrypted then return "it's on an encrypted disk" end
+	if storage_properties.is_removable then return "it's on a removable disk" end
+	if storage_properties.needs_password then return "it needs a password" end
+	if storage_properties.is_encrypted == nil or storage_properties.is_removable == nil or storage_properties.needs_password == nil then return "unknown whether it's encrypted, removable or needs a password" end
 	return nil
 end
 
 -- The maximum number of things per batch, and of bytes of text.
-local PIECE, BYTES = 32, 2 ^ 20
+local MAX_ITEMS_PER_BATCH, MAX_BYTES_PER_BATCH = 32, 2 ^ 20
 -- How many things have their texts read for one put.
-local TEXTS = 256
+local MAX_ITEMS_PER_TEXT_BATCH = 256
 -- The delay before retrying after an error, if the source doesn't specify one.
-local AGAIN_MS = 60 * 1000
+local RETRY_MS = 60 * 1000
 
 function M.new(options)
-	--: is(options, Options(T))
-	--: returns(Optional(Indexed(T)), Optional(String))
-	local reason = why_not(options.storage_properties)
+	--: is(options, IndexedSourceOptions(T))
+	--: returns(Optional(IndexedSource(T)), Optional(String))
+	local reason = find_privacy_reason(options.storage_properties)
 	if reason and not options.is_allowed_by_user then return nil, reason .. ": its content isn't indexed without your permission" end
-	local tools, filed, source, apart = options.event_loop, options.index_file, options.source, options.remote_indexer
+	local event_loop, index_client, source, remote_indexer = options.event_loop, options.index_file, options.source, options.remote_indexer
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
 	-- has_begun: whether is_whole is known. current: what was taken from the queue and isn't in the index yet.
-	local is_known, is_whole, is_held, has_begun, current = false, false, false, false, {}
-	--: is(is_whole, Boolean); is(is_held, Boolean); is(has_begun, Boolean); is(current, List(String))
-	local is_closed, is_busy, is_pass_wanted, are_texts_wanted, steps, last_why, following = false, false, true, true, results.create_operation_sequence(), nil, nil
-	--: is(is_closed, Boolean); is(is_busy, Boolean); is(is_pass_wanted, Boolean); is(are_texts_wanted, Boolean); is(last_why, Optional(String)); is(following, Optional(Running))
-	local function say_changed()
-		local changed = options.on_state_changed
-		if changed and not is_closed then changed() end
+	local is_up_to_date, has_completed_pass, is_paused, has_started_pass, current_keys = false, false, false, false, {}
+	--: is(has_completed_pass, Boolean); is(is_paused, Boolean); is(has_started_pass, Boolean); is(current_keys, List(String))
+	local is_closed, is_busy, needs_pass, has_unread_texts, steps, last_error_message, subscription = false, false, true, true, results.create_operation_sequence(), nil, nil
+	--: is(is_closed, Boolean); is(is_busy, Boolean); is(needs_pass, Boolean); is(has_unread_texts, Boolean); is(last_error_message, Optional(String)); is(subscription, Optional(Operation))
+	local function notify_state_changed()
+		local on_state_changed = options.on_state_changed
+		if on_state_changed and not is_closed then on_state_changed() end
 	end
 	-- The things that may have changed, in order and without duplicates.
 	local queue, is_queued, listing_losses = {}, {}, {}
 	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.DataLoss))
 	-- waiting: callbacks for the end of the next pass. served: callbacks for the end of the current pass, which were there before it started.
-	local waiting, served = {}, {}
-	--: is(waiting, List(results.ResultCallback(results.NoValue))); is(served, List(results.ResultCallback(results.NoValue)))
-	local work
+	local waiting_callbacks, current_pass_callbacks = {}, {}
+	--: is(waiting_callbacks, List(results.ResultCallback(results.NoValue))); is(current_pass_callbacks, List(results.ResultCallback(results.NoValue)))
+	local run_next_step
 
-	local function wake(ms)
-		--: is(ms, Number)
+	local function schedule_next_step(delay_ms)
+		--: is(delay_ms, Number)
 		--: returns()
-		tools.schedule(work, tools.now_ms() + ms)
+		event_loop.schedule(run_next_step, event_loop.now_ms() + delay_ms)
 	end
-	local function put_in_queue(keys)
+	local function queue_keys(keys)
 		--: is(keys, List(String))
 		--: returns()
-		if apart then return apart.queue(keys) end
+		if remote_indexer then return remote_indexer.queue_keys(keys) end
 		for _, key in ipairs(keys) do
 			if not is_queued[key] then
 				is_queued[key] = true
 				queue[#queue + 1] = key
 			end
 		end
-		if not is_busy then wake(0) end
+		if not is_busy then schedule_next_step(0) end
 	end
 
 	-- The prefix of stamps in the file. A new version of the source therefore changes all stamps.
-	local begin = source.version .. "\0"
-	local function without(text)
+	local stamp_prefix = source.version .. "\0"
+	local function remove_stamp_prefix(text)
 		--: is(text, String)
 		--: returns(String)
-		return text:sub(1, #begin) == begin and text:sub(#begin + 1) or ""
+		return text:sub(1, #stamp_prefix) == stamp_prefix and text:sub(#stamp_prefix + 1) or ""
 	end
-	local function with(stamp)
+	local function add_stamp_prefix(stamp)
 		--: is(stamp, String)
 		--: returns(String)
-		return stamp ~= "" and begin .. stamp or ""
+		return stamp ~= "" and stamp_prefix .. stamp or ""
 	end
 
-	local function ended()
-		is_busy, last_why, current = false, nil, {}
-		wake(0)
-		say_changed()
+	local function finish_step()
+		is_busy, last_error_message, current_keys = false, nil, {}
+		schedule_next_step(0)
+		notify_state_changed()
 	end
-	local function fail(trouble)
-		--: is(trouble, results.ErrorResult)
+	local function fail(error_result)
+		--: is(error_result, results.ErrorResult)
 		--: returns()
 		is_busy = false
-		if is_closed or trouble.discriminator == "stopped" then return end
-		local why = results.error_message_from_result(trouble)
-		if why ~= last_why then options.log("the index isn't complete for now: " .. why) end
-		last_why = why
+		if is_closed or error_result.discriminator == "stopped" then return end
+		local error_message = results.error_message_from_result(error_result)
+		if error_message ~= last_error_message then options.log("the index isn't complete for now: " .. error_message) end
+		last_error_message = error_message
 		-- The index can have been made anew, or another copy of the program can have written to it.
-		is_pass_wanted = true
-		say_changed()
-		wake(trouble.discriminator == "not now" and trouble.again_in_ms or AGAIN_MS)
+		needs_pass = true
+		notify_state_changed()
+		schedule_next_step(error_result.discriminator == "not now" and error_result.retry_after_ms or RETRY_MS)
 	end
 
-	local function filed_or_fail(next_)
-		--: is(next_, Function({}, {}))
+	local function continue_or_fail(continuation)
+		--: is(continuation, Function({}, {}))
 		--: returns(results.ResultCallback(results.NoValue))
 		return function(result)
 			--: is(result, results.Result(results.NoValue))
-			if result.discriminator == "done" then next_() else fail(result) end
+			if result.discriminator == "done" then continuation() else fail(result) end
 		end
 	end
 
 	-- Indexes the properties of each, without the texts that have to be read.
-	local function file(changed, next_)
-		--: is(changed, List(changes.ChangedItem(T))); is(next_, Function({}, {}))
+	local function index_items(changed_items, continuation)
+		--: is(changed_items, List(change_detection.ChangedItem(T))); is(continuation, Function({}, {}))
 		--: returns()
-		local at = 0
-		local function go_on()
+		local index = 0
+		local function index_next_batch()
 			--: returns()
-			local some, size = {}, 0
-			--: is(some, List(filed_things.Thing))
-			local function put(one)
-				--: is(one, filed_things.Thing)
+			local batch, batch_bytes = {}, 0
+			--: is(batch, List(index_file.ItemToIndex))
+			local function add_to_batch(item)
+				--: is(item, index_file.ItemToIndex)
 				--: returns()
-				some[#some + 1] = one
-				for _, own in ipairs(one.properties or {}) do size = size + (own.discriminator == "text" and #own.text or 0) end
+				batch[#batch + 1] = item
+				for _, item_property in ipairs(item.properties or {}) do batch_bytes = batch_bytes + (item_property.discriminator == "text" and #item_property.text or 0) end
 			end
-			local function next_thing()
+			local function add_next_item()
 				--: returns()
-				at = at + 1
-				local one = changed[at]
+				index = index + 1
+				local changed_item = changed_items[index]
 				-- It will be processed from the queue anyway, and may have been removed since it was listed.
-				if one and is_queued[one.key] then return next_thing() end
-				if not one or #some >= PIECE or size > BYTES then
-					at = at - 1
-					if #some == 0 then return next_() end
-					return steps.set_current_operation(filed.put(some, filed_or_fail(go_on)))
+				if changed_item and is_queued[changed_item.key] then return add_next_item() end
+				if not changed_item or #batch >= MAX_ITEMS_PER_BATCH or batch_bytes > MAX_BYTES_PER_BATCH then
+					index = index - 1
+					if #batch == 0 then return continuation() end
+					return steps.set_current_operation(index_client.put_items(batch, continue_or_fail(index_next_batch)))
 				end
-				local thing = one.item
-				if thing == nil then
-					put({ key = one.key, stamp = with(one.stamp), properties = nil, unread = {} })
-					return next_thing()
+				local source_item = changed_item.item
+				if source_item == nil then
+					add_to_batch({ key = changed_item.key, stamp = add_stamp_prefix(changed_item.stamp), properties = nil, unread_text_names = {} })
+					return add_next_item()
 				end
-				return source.ask_for(steps, thing, function(trouble)
-					if trouble.discriminator ~= "failed" then return fail(trouble) end
-					local loss = { lost_item_description = "an item's properties", reason = trouble.error_message } --: is(loss, results.DataLoss)
+				return source.request_item_properties(steps, source_item, function(error_result)
+					if error_result.discriminator ~= "failed" then return fail(error_result) end
+					local loss = { lost_item_description = "an item's properties", reason = error_result.error_message } --: is(loss, results.DataLoss)
 					listing_losses[#listing_losses + 1] = loss
-					put({ key = one.key, stamp = "", properties = {}, unread = {} })
-					return next_thing()
+					add_to_batch({ key = changed_item.key, stamp = "", properties = {}, unread_text_names = {} })
+					return add_next_item()
 				end, function(properties, unread)
 					local names = {}
 					--: is(names, List(String))
 					for i, text in ipairs(unread or {}) do names[i] = text.name end
-					are_texts_wanted = are_texts_wanted or #names > 0
-					put({ key = one.key, stamp = with(one.stamp), properties = properties, unread = names })
-					return next_thing()
+					has_unread_texts = has_unread_texts or #names > 0
+					add_to_batch({ key = changed_item.key, stamp = add_stamp_prefix(changed_item.stamp), properties = properties, unread_text_names = names })
+					return add_next_item()
 				end)
 			end
-			next_thing()
+			add_next_item()
 		end
-		go_on()
+		index_next_batch()
 	end
 
-	local function ask_again()
-		is_pass_wanted = true
-		if not is_busy then work() end
+	local function check_again()
+		needs_pass = true
+		if not is_busy then run_next_step() end
 	end
-	local function tell_served(result)
+	local function notify_pass_callbacks(result)
 		--: is(result, results.Result(results.NoValue))
 		--: returns()
-		local all = served
-		served = {}
-		for _, told in ipairs(all) do told(result) end
+		local callbacks = current_pass_callbacks
+		current_pass_callbacks = {}
+		for _, callback in ipairs(callbacks) do callback(result) end
 	end
 
 	local function list_changes()
 		--: returns()
-		is_pass_wanted = false
-		served, waiting = waiting, {}
-		local looked_at = tools.unix_time()
-		local function again(trouble)
-			--: is(trouble, results.ErrorResult)
+		needs_pass = false
+		current_pass_callbacks, waiting_callbacks = waiting_callbacks, {}
+		local started_unix_seconds = event_loop.unix_time()
+		local function fail_pass(error_result)
+			--: is(error_result, results.ErrorResult)
 			--: returns()
-			is_pass_wanted, is_known = true, false
-			tell_served(trouble)
-			fail(trouble)
+			needs_pass, is_up_to_date = true, false
+			notify_pass_callbacks(error_result)
+			fail(error_result)
 		end
-		local losses, is_all = {}, true
-		--: is(losses, List(results.DataLoss)); is(is_all, Boolean)
-		steps.set_current_operation(filed.begin_pass(function(begun)
-			if begun.discriminator ~= "done" then return again(begun) end
-			is_whole = begun.value.is_whole
-			if is_held and not is_whole then
-				is_pass_wanted, is_busy = true, false
-				tell_served({ discriminator = "not now", error_message = "indexing is paused", again_in_ms = AGAIN_MS })
-				return say_changed()
+		local losses, is_complete = {}, true
+		--: is(losses, List(results.DataLoss)); is(is_complete, Boolean)
+		steps.set_current_operation(index_client.begin_pass(function(result)
+			if result.discriminator ~= "done" then return fail_pass(result) end
+			has_completed_pass = result.value.was_pass_completed
+			if is_paused and not has_completed_pass then
+				needs_pass, is_busy = true, false
+				notify_pass_callbacks({ discriminator = "not now", error_message = "indexing is paused", retry_after_ms = RETRY_MS })
+				return notify_state_changed()
 			end
-			say_changed()
-			local known = { token = without(begun.value.token), list_stamps = function(keys, told)
-				return filed.stamps(keys, function(stamps)
-					if stamps.discriminator ~= "done" then return told(stamps) end
-					local all = {}
-					--: is(all, List(String))
-					for i, one in ipairs(stamps.value) do all[i] = without(one) end
-					told(results.success(all))
+			notify_state_changed()
+			local previous_state = { token = remove_stamp_prefix(result.value.token), list_stamps = function(keys, callback)
+				return index_client.read_stamps(keys, function(stamps_result)
+					if stamps_result.discriminator ~= "done" then return callback(stamps_result) end
+					local source_stamps = {}
+					--: is(source_stamps, List(String))
+					for i, stamp in ipairs(stamps_result.value) do source_stamps[i] = remove_stamp_prefix(stamp) end
+					callback(results.success(source_stamps))
 				end)
-			end } --: is(known, changes.PreviousState)
-			local function hear(part)
-				--: is(part, results.Result(changes.ChangeSet(T)))
-				if part.discriminator ~= "done" then return again(part) end
-				local new = part.value
-				for _, one in ipairs(new.losses) do losses[#losses + 1] = one end
-				is_all = is_all and new.is_complete
-				file(new.changed_items, function()
-					local same = new.unchanged_keys
-					for _, one in ipairs(new.changed_items) do if is_queued[one.key] then same[#same + 1] = one.key end end
-					steps.set_current_operation(filed.keep(same, filed_or_fail(function()
-						steps.set_current_operation(filed.keep_below(new.unknown_below, filed_or_fail(function()
-							steps.set_current_operation(filed.take_out(new.deleted_keys, source.is_tree, filed_or_fail(function()
-								local more = new.list_more
-								if more then return steps.set_current_operation(more(hear)) end
-								steps.set_current_operation(filed.end_pass(with(new.token), is_all, looked_at, filed_or_fail(function()
-									listing_losses, is_known, is_whole = losses, not is_pass_wanted, true
-									if not following then tools.schedule(ask_again, tools.now_ms() + source.again_ms) end
-									ended()
-									tell_served(results.success_without_value)
+			end } --: is(previous_state, change_detection.PreviousState)
+			local function handle_change_set(change_set_result)
+				--: is(change_set_result, results.Result(change_detection.ChangeSet(T)))
+				if change_set_result.discriminator ~= "done" then return fail_pass(change_set_result) end
+				local change_set = change_set_result.value
+				for _, loss in ipairs(change_set.losses) do losses[#losses + 1] = loss end
+				is_complete = is_complete and change_set.is_complete
+				index_items(change_set.changed_items, function()
+					local existing_keys = change_set.unchanged_keys
+					for _, changed_item in ipairs(change_set.changed_items) do if is_queued[changed_item.key] then existing_keys[#existing_keys + 1] = changed_item.key end end
+					steps.set_current_operation(index_client.mark_as_existing(existing_keys, continue_or_fail(function()
+						steps.set_current_operation(index_client.mark_prefixes_as_existing(change_set.unknown_key_prefixes, continue_or_fail(function()
+							steps.set_current_operation(index_client.remove_items(change_set.deleted_keys, source.has_hierarchical_keys, continue_or_fail(function()
+								local list_more = change_set.list_more
+								if list_more then return steps.set_current_operation(list_more(handle_change_set)) end
+								steps.set_current_operation(index_client.end_pass(add_stamp_prefix(change_set.token), is_complete, started_unix_seconds, continue_or_fail(function()
+									listing_losses, is_up_to_date, has_completed_pass = losses, not needs_pass, true
+									if not subscription then event_loop.schedule(check_again, event_loop.now_ms() + source.check_interval_ms) end
+									finish_step()
+									notify_pass_callbacks(results.success_without_value)
 								end)))
 							end)))
 						end)))
 					end)))
 				end)
 			end
-			--: is(hear, results.ResultCallback(changes.ChangeSet(T)))
-			steps.set_current_operation(source.list_changes(known, hear))
+			--: is(handle_change_set, results.ResultCallback(change_detection.ChangeSet(T)))
+			steps.set_current_operation(source.list_changes(previous_state, handle_change_set))
 		end))
 	end
 
-	local function look_again(keys)
+	local function recheck_keys(keys)
 		--: is(keys, List(String))
 		--: returns()
-		steps.set_current_operation(source.find_by_keys(keys, function(found)
-			if found.discriminator ~= "done" then
-				put_in_queue(keys)
-				return fail(found)
+		steps.set_current_operation(source.find_by_keys(keys, function(result)
+			if result.discriminator ~= "done" then
+				queue_keys(keys)
+				return fail(result)
 			end
-			local gone, there = {}, {}
-			--: is(gone, List(String)); is(there, List(changes.ChangedItem(T)))
+			local deleted_keys, existing_items = {}, {}
+			--: is(deleted_keys, List(String)); is(existing_items, List(change_detection.ChangedItem(T)))
 			for _, key in ipairs(keys) do
-				local one = found.value.items_by_key[key]
-				if one then there[#there + 1] = { key = key, stamp = one.stamp, item = one.item } elseif not found.value.losses[key] then gone[#gone + 1] = key end
+				local changed_item = result.value.items_by_key[key]
+				if changed_item then existing_items[#existing_items + 1] = { key = key, stamp = changed_item.stamp, item = changed_item.item } elseif not result.value.losses[key] then deleted_keys[#deleted_keys + 1] = key end
 			end
-			file(there, function()
-				if #gone == 0 then return ended() end
-				steps.set_current_operation(filed.take_out(gone, source.is_tree, filed_or_fail(ended)))
+			index_items(existing_items, function()
+				if #deleted_keys == 0 then return finish_step() end
+				steps.set_current_operation(index_client.remove_items(deleted_keys, source.has_hierarchical_keys, continue_or_fail(finish_step)))
 			end)
 		end))
 	end
@@ -304,314 +304,314 @@ function M.new(options)
 	-- Some at a time: each put is a transaction, and each question a turn of the process that answers it.
 	local function read_texts()
 		--: returns()
-		steps.set_current_operation(filed.list_unread(TEXTS, function(listed)
-			if listed.discriminator ~= "done" then return fail(listed) end
-			local keys = listed.value
+		steps.set_current_operation(index_client.list_unread_keys(MAX_ITEMS_PER_TEXT_BATCH, function(list_result)
+			if list_result.discriminator ~= "done" then return fail(list_result) end
+			local keys = list_result.value
 			if #keys == 0 then
-				are_texts_wanted = false
-				return ended()
+				has_unread_texts = false
+				return finish_step()
 			end
-			steps.set_current_operation(source.find_by_keys(keys, function(found)
-				if found.discriminator ~= "done" then return fail(found) end
-				local some, gone, failed, size, at = {}, {}, {}, 0, 0
-				--: is(some, List(filed_things.Thing)); is(gone, List(String)); is(failed, List(String))
-				local function give_up(k)
-					--: is(k, Number)
+			steps.set_current_operation(source.find_by_keys(keys, function(fetch_result)
+				if fetch_result.discriminator ~= "done" then return fail(fetch_result) end
+				local batch, deleted_keys, failed_keys, batch_bytes, index = {}, {}, {}, 0, 0
+				--: is(batch, List(index_file.ItemToIndex)); is(deleted_keys, List(String)); is(failed_keys, List(String))
+				local function mark_next_failed(failed_index)
+					--: is(failed_index, Number)
 					--: returns()
-					local key = failed[k]
-					if not key then return ended() end
-					steps.set_current_operation(filed.give_up(key, filed_or_fail(function() give_up(k + 1) end)))
+					local key = failed_keys[failed_index]
+					if not key then return finish_step() end
+					steps.set_current_operation(index_client.mark_texts_as_failed(key, continue_or_fail(function() mark_next_failed(failed_index + 1) end)))
 				end
-				local function take_out()
-					if #gone == 0 then return give_up(1) end
-					steps.set_current_operation(filed.take_out(gone, source.is_tree, filed_or_fail(function() give_up(1) end)))
+				local function remove_deleted()
+					if #deleted_keys == 0 then return mark_next_failed(1) end
+					steps.set_current_operation(index_client.remove_items(deleted_keys, source.has_hierarchical_keys, continue_or_fail(function() mark_next_failed(1) end)))
 				end
-				local function finish()
-					if #some == 0 then return take_out() end
-					steps.set_current_operation(filed.put(some, filed_or_fail(take_out)))
+				local function write_batch()
+					if #batch == 0 then return remove_deleted() end
+					steps.set_current_operation(index_client.put_items(batch, continue_or_fail(remove_deleted)))
 				end
-				local function next_key()
+				local function read_next_key()
 					--: returns()
-					at = at + 1
-					local key = keys[at]
+					index = index + 1
+					local key = keys[index]
 					-- What is left stays unread, and comes with the next ones.
-					if not key or size > BYTES then return finish() end
-					local one = found.value.items_by_key[key]
-					if found.value.losses[key] then
-						failed[#failed + 1] = key
-						return next_key()
+					if not key or batch_bytes > MAX_BYTES_PER_BATCH then return write_batch() end
+					local changed_item = fetch_result.value.items_by_key[key]
+					if fetch_result.value.losses[key] then
+						failed_keys[#failed_keys + 1] = key
+						return read_next_key()
 					end
-					local thing = one and one.item
-					if not one or thing == nil then
-						gone[#gone + 1] = key
-						return next_key()
+					local source_item = changed_item and changed_item.item
+					if not changed_item or source_item == nil then
+						deleted_keys[#deleted_keys + 1] = key
+						return read_next_key()
 					end
-					local stamp = one.stamp
-					local function trouble(result)
+					local stamp = changed_item.stamp
+					local function handle_error(result)
 						--: is(result, results.ErrorResult)
 						--: returns()
 						if result.discriminator ~= "failed" then return fail(result) end
-						failed[#failed + 1] = key
-						next_key()
+						failed_keys[#failed_keys + 1] = key
+						read_next_key()
 					end
-					source.ask_for(steps, thing, trouble, function(properties, unread)
-						local all, n = {}, 0
-						--: is(all, List(property.Property))
-						for i, own in ipairs(properties) do all[i] = own end
-						local function next_text()
+					source.request_item_properties(steps, source_item, handle_error, function(properties, unread)
+						local all_properties, text_index = {}, 0
+						--: is(all_properties, List(property.Property))
+						for i, source_property in ipairs(properties) do all_properties[i] = source_property end
+						local function read_next_text()
 							--: returns()
-							n = n + 1
-							local text = (unread or {})[n]
-							local said = source.list_properties_found_while_reading
-							if not text and said then for _, own in ipairs(said(thing)) do all[#all + 1] = own end end
+							text_index = text_index + 1
+							local text = (unread or {})[text_index]
+							local list_found_properties = source.list_properties_found_while_reading
+							if not text and list_found_properties then for _, found_property in ipairs(list_found_properties(source_item)) do all_properties[#all_properties + 1] = found_property end end
 							if not text then
-								some[#some + 1] = { key = key, stamp = with(stamp), properties = all, unread = {} }
-								return next_key()
+								batch[#batch + 1] = { key = key, stamp = add_stamp_prefix(stamp), properties = all_properties, unread_text_names = {} }
+								return read_next_key()
 							end
-							return steps.set_current_operation(text.read(function(read)
-								if read.discriminator ~= "done" then return trouble(read) end
-								local own = read.value
-								if own then all[#all + 1], size = { discriminator = "text", name = text.name, text = own }, size + #own end
-								next_text()
+							return steps.set_current_operation(text.read(function(text_result)
+								if text_result.discriminator ~= "done" then return handle_error(text_result) end
+								local text_value = text_result.value
+								if text_value then all_properties[#all_properties + 1], batch_bytes = { discriminator = "text", name = text.name, text = text_value }, batch_bytes + #text_value end
+								read_next_text()
 							end))
 						end
-						next_text()
+						read_next_text()
 					end)
 				end
-				next_key()
+				read_next_key()
 			end))
 		end))
 	end
 
-	work = function()
+	run_next_step = function()
 		if is_closed or is_busy then return end
-		if is_held and is_pass_wanted and not is_whole and has_begun then return end
-		if not is_pass_wanted and #queue == 0 and (is_held or not are_texts_wanted) then return end
+		if is_paused and needs_pass and not has_completed_pass and has_started_pass then return end
+		if not needs_pass and #queue == 0 and (is_paused or not has_unread_texts) then return end
 		is_busy = true
-		if is_pass_wanted then
-			has_begun = true
+		if needs_pass then
+			has_started_pass = true
 			return list_changes()
 		end
 		if #queue == 0 then return read_texts() end
-		local some = {}
-		--: is(some, List(String))
-		while #queue > 0 and #some < PIECE do
+		local batch_keys = {}
+		--: is(batch_keys, List(String))
+		while #queue > 0 and #batch_keys < MAX_ITEMS_PER_BATCH do
 			local key = table.remove(queue) or ""
 			is_queued[key] = nil
-			some[#some + 1] = key
+			batch_keys[#batch_keys + 1] = key
 		end
-		current = some
-		look_again(some)
+		current_keys = batch_keys
+		recheck_keys(batch_keys)
 	end
 
-	local function kept()
-		--: returns(Kept)
-		if apart then return apart.state() end
-		local own = { is_whole = is_whole, is_known = is_known, is_heard = source.is_notified_immediately(), is_working = is_busy, why = last_why, losses = listing_losses } --: is(own, Kept)
-		return own
+	local function get_state_with_losses()
+		--: returns(IndexStateWithDataLosses)
+		if remote_indexer then return remote_indexer.get_indexer_state() end
+		local state = { is_whole = has_completed_pass, is_up_to_date = is_up_to_date, is_heard = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, losses = listing_losses } --: is(state, IndexStateWithDataLosses)
+		return state
 	end
-	local function find_below(below, conditions, told, is_as_filed)
-		--: is(is_as_filed, Optional(Boolean)); is(below, String); is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(T)))
-		--: returns(Running)
-		local function hear(asking, tell, is_first)
-			--: is(asking, results.OperationSequence); is(tell, results.ResultCallback(results.ListPage(T))); is(is_first, Boolean)
-			--: returns(results.ResultCallback(filing.Answer))
-			return function(answer)
-				--: is(answer, results.Result(filing.Answer))
-				if answer.discriminator ~= "done" then return tell(answer) end
-				local own, go_on = answer.value, answer.value.go_on
-				local losses, all, keys = {}, {}, {}
-				--: is(losses, List(results.DataLoss)); is(all, List(T)); is(keys, List(String))
-				local now = kept()
-				if is_first then for i, one in ipairs(now.losses) do losses[i] = one end end
-				for i, one in ipairs(own.found) do keys[i] = one.key end
+	local function find_below(key_prefix, conditions, callback, accepts_indexed_state)
+		--: is(accepts_indexed_state, Optional(Boolean)); is(key_prefix, String); is(conditions, List(property.Condition)); is(callback, results.ResultCallback(results.ListPage(T)))
+		--: returns(Operation)
+		local function create_search_callback(operation_sequence, page_callback, is_first)
+			--: is(operation_sequence, results.OperationSequence); is(page_callback, results.ResultCallback(results.ListPage(T))); is(is_first, Boolean)
+			--: returns(results.ResultCallback(index_process.SearchResponse))
+			return function(result)
+				--: is(result, results.Result(index_process.SearchResponse))
+				if result.discriminator ~= "done" then return page_callback(result) end
+				local search_response, request_more = result.value, result.value.request_more_results
+				local losses, matching_items, keys = {}, {}, {}
+				--: is(losses, List(results.DataLoss)); is(matching_items, List(T)); is(keys, List(String))
+				local state = get_state_with_losses()
+				if is_first then for i, loss in ipairs(state.losses) do losses[i] = loss end end
+				for i, found_item in ipairs(search_response.found_items) do keys[i] = found_item.key end
 				-- Skips empty parts.
-				if #keys + #losses == 0 and go_on then return asking.set_current_operation(go_on(hear(asking, tell, false))) end
-				if not go_on then
-					local since = own.looked_at_unix_seconds
-					if not since then losses[#losses + 1] = { lost_item_description = "items not indexed yet", reason = "the index is being created" } end
-					if since and not now.is_known then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = now.why or "it's being checked again", since_unix_seconds = since }
-					elseif since and not now.is_heard then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since } end
-					for _, one in ipairs(own.unread) do
-						local depends = false
-						for _, wanted in ipairs(conditions) do depends = depends or property.depends_on(wanted, one.name) end
-						if depends and one.count > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), reason = "the index is still being created" } end
-						if depends and one.count_failed > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), reason = "it's damaged, locked, too large, or you don't have permission to read it" } end
+				if #keys + #losses == 0 and request_more then return operation_sequence.set_current_operation(request_more(create_search_callback(operation_sequence, page_callback, false))) end
+				if not request_more then
+					local since_unix_seconds = search_response.last_pass_started_unix_seconds
+					if not since_unix_seconds then losses[#losses + 1] = { lost_item_description = "items not indexed yet", reason = "the index is being created" } end
+					if since_unix_seconds and not state.is_up_to_date then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = state.error_message or "it's being checked again", since_unix_seconds = since_unix_seconds }
+					elseif since_unix_seconds and not state.is_heard then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since_unix_seconds } end
+					for _, text_count in ipairs(search_response.unread_text_counts) do
+						local is_affected = false
+						for _, condition in ipairs(conditions) do is_affected = is_affected or property.condition_depends_on_text(condition, text_count.name) end
+						if is_affected and text_count.unread_count > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" hasn\'t been read yet: %d'):format(text_count.name, text_count.unread_count), reason = "the index is still being created" } end
+						if is_affected and text_count.failed_count > 0 then losses[#losses + 1] = { lost_item_description = ('items whose "%s" can\'t be read: %d'):format(text_count.name, text_count.failed_count), reason = "it's damaged, locked, too large, or you don't have permission to read it" } end
 					end
 				end
-				local at = 0
+				local index = 0
 				local function finish()
-					tell(results.list_page_result(all, go_on and function(told_more)
-						local later = results.create_operation_sequence()
-						later.set_current_operation(go_on(hear(later, told_more, false)))
-						return later.operation
+					page_callback(results.list_page_result(matching_items, request_more and function(more_callback)
+						local later_sequence = results.create_operation_sequence()
+						later_sequence.set_current_operation(request_more(create_search_callback(later_sequence, more_callback, false)))
+						return later_sequence.operation
 					end or nil, losses))
 				end
 				if #keys == 0 then return finish() end
-				asking.set_current_operation(source.find_by_keys(keys, function(found)
-					if found.discriminator ~= "done" then return tell(found) end
-					local others = {}
-					--: is(others, List(String))
-					local function next_one()
+				operation_sequence.set_current_operation(source.find_by_keys(keys, function(fetch_result)
+					if fetch_result.discriminator ~= "done" then return page_callback(fetch_result) end
+					local changed_keys = {}
+					--: is(changed_keys, List(String))
+					local function check_next_item()
 						--: returns()
-						at = at + 1
-						local key = keys[at]
+						index = index + 1
+						local key = keys[index]
 						if not key then
-							if #others > 0 then put_in_queue(others) end
+							if #changed_keys > 0 then queue_keys(changed_keys) end
 							return finish()
 						end
-						local one, why, known = found.value.items_by_key[key], found.value.losses[key], own.found[at]
-						if why then losses[#losses + 1] = { lost_item_description = "a previous result", reason = why } end
-						local thing = one and one.item
-						if not one or thing == nil then
-							if not why then others[#others + 1] = key end
-							return next_one()
+						local changed_item, error_message, found_item = fetch_result.value.items_by_key[key], fetch_result.value.losses[key], search_response.found_items[index]
+						if error_message then losses[#losses + 1] = { lost_item_description = "a previous result", reason = error_message } end
+						local source_item = changed_item and changed_item.item
+						if not changed_item or source_item == nil then
+							if not error_message then changed_keys[#changed_keys + 1] = key end
+							return check_next_item()
 						end
-						if is_as_filed or one.stamp ~= "" and known and with(one.stamp) == known.stamp then
-							all[#all + 1] = thing
-							return next_one()
+						if accepts_indexed_state or changed_item.stamp ~= "" and found_item and add_stamp_prefix(changed_item.stamp) == found_item.stamp then
+							matching_items[#matching_items + 1] = source_item
+							return check_next_item()
 						end
-						if one.stamp ~= "" then others[#others + 1] = key end
-						return source.ask_for(asking, thing, function(trouble)
-							if trouble.discriminator ~= "failed" then return tell(trouble) end
-							losses[#losses + 1] = { lost_item_description = "an item's properties", reason = trouble.error_message }
-							return next_one()
+						if changed_item.stamp ~= "" then changed_keys[#changed_keys + 1] = key end
+						return source.request_item_properties(operation_sequence, source_item, function(error_result)
+							if error_result.discriminator ~= "failed" then return page_callback(error_result) end
+							losses[#losses + 1] = { lost_item_description = "an item's properties", reason = error_result.error_message }
+							return check_next_item()
 						end, function(properties, unread)
-							return finding.check_conditions(asking, properties, unread, conditions, tell, function(fits, loss)
-								if fits then all[#all + 1] = thing end
+							return searchable.check_conditions(operation_sequence, properties, unread, conditions, page_callback, function(is_match, loss)
+								if is_match then matching_items[#matching_items + 1] = source_item end
 								losses[#losses + 1] = loss
-								return next_one()
+								return check_next_item()
 							end)
 						end)
 					end
-					next_one()
+					check_next_item()
 				end))
 			end
 		end
-		local asking = results.create_operation_sequence()
-		asking.set_current_operation(filed.search(conditions, below, hear(asking, told, true)))
-		return asking.operation
+		local operation_sequence = results.create_operation_sequence()
+		operation_sequence.set_current_operation(index_client.search_items(conditions, key_prefix, create_search_callback(operation_sequence, callback, true)))
+		return operation_sequence.operation
 	end
-	local function find(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(T)))
-		--: returns(Running)
-		return find_below("", conditions, told)
+	local function find_items(conditions, callback)
+		--: is(conditions, List(property.Condition)); is(callback, results.ResultCallback(results.ListPage(T)))
+		--: returns(Operation)
+		return find_below("", conditions, callback)
 	end
-	local function list_keys(below, conditions, most, told)
-		--: is(below, String); is(conditions, List(property.Condition)); is(most, Number); is(told, results.ResultCallback(Keys))
-		--: returns(Running)
-		local asking, keys = results.create_operation_sequence(), {} --: is(keys, List(String))
-		local function hear(answer)
-			--: is(answer, results.Result(filing.Answer))
-			if answer.discriminator ~= "done" then return told(answer) end
-			for _, one in ipairs(answer.value.found) do if #keys < most then keys[#keys + 1] = one.key end end
-			local go_on = answer.value.go_on
-			if go_on and #keys < most then return asking.set_current_operation(go_on(hear)) end
-			local all = { keys = keys, is_complete = go_on == nil } --: is(all, Keys)
-			told(results.success(all))
+	local function list_keys(key_prefix, conditions, max_count, callback)
+		--: is(key_prefix, String); is(conditions, List(property.Condition)); is(max_count, Number); is(callback, results.ResultCallback(FoundKeys))
+		--: returns(Operation)
+		local operation_sequence, keys = results.create_operation_sequence(), {} --: is(keys, List(String))
+		local function handle_response(result)
+			--: is(result, results.Result(index_process.SearchResponse))
+			if result.discriminator ~= "done" then return callback(result) end
+			for _, found_item in ipairs(result.value.found_items) do if #keys < max_count then keys[#keys + 1] = found_item.key end end
+			local request_more = result.value.request_more_results
+			if request_more and #keys < max_count then return operation_sequence.set_current_operation(request_more(handle_response)) end
+			local found_keys = { keys = keys, is_complete = request_more == nil } --: is(found_keys, FoundKeys)
+			callback(results.success(found_keys))
 		end
-		--: is(hear, results.ResultCallback(filing.Answer))
-		asking.set_current_operation(filed.search(conditions, below, hear))
-		return asking.operation
+		--: is(handle_response, results.ResultCallback(index_process.SearchResponse))
+		operation_sequence.set_current_operation(index_client.search_items(conditions, key_prefix, handle_response))
+		return operation_sequence.operation
 	end
 
-	local follow = source.follow
-	if follow and not apart then
-		following = follow(function(keys, was_gap)
+	local subscribe_to_changes = source.subscribe_to_item_changes
+	if subscribe_to_changes and not remote_indexer then
+		subscription = subscribe_to_changes(function(keys, was_gap)
 			if is_closed then return end
-			if keys then return put_in_queue(keys) end
-			is_pass_wanted, is_known = true, is_known and not was_gap
-			if not is_busy then wake(0) end
+			if keys then return queue_keys(keys) end
+			needs_pass, is_up_to_date = true, is_up_to_date and not was_gap
+			if not is_busy then schedule_next_step(0) end
 		end, function()
-			following, is_pass_wanted, is_known = nil, true, false
-			if not is_busy then wake(0) end
+			subscription, needs_pass, is_up_to_date = nil, true, false
+			if not is_busy then schedule_next_step(0) end
 		end)
 	end
-	if not apart then wake(0) end
-	local function waiting_now()
+	if not remote_indexer then schedule_next_step(0) end
+	local function list_pending_keys()
 		--: returns(List(String))
-		local all, waiting_keys = {}, source.list_waiting --: is(all, List(String))
-		for _, list in ipairs({ queue, current, waiting_keys and waiting_keys() or {} }) do
-			for _, key in ipairs(list) do all[#all + 1] = key end
+		local pending_keys, list_unreported_changed_keys = {}, source.list_unreported_changed_keys --: is(pending_keys, List(String))
+		for _, list in ipairs({ queue, current_keys, list_unreported_changed_keys and list_unreported_changed_keys() or {} }) do
+			for _, key in ipairs(list) do pending_keys[#pending_keys + 1] = key end
 		end
-		return all
+		return pending_keys
 	end
 	local function close()
 		is_closed = true
-		if apart then apart.close() end
-		tools.schedule(work, nil)
-		tools.schedule(ask_again, nil)
+		if remote_indexer then remote_indexer.close() end
+		event_loop.schedule(run_next_step, nil)
+		event_loop.schedule(check_again, nil)
 		steps.operation.cancel()
-		if following then following.cancel() end
-		local all = waiting
-		waiting = {}
-		for _, told in ipairs(all) do told({ discriminator = "stopped" }) end
-		tell_served({ discriminator = "stopped" })
+		if subscription then subscription.cancel() end
+		local callbacks = waiting_callbacks
+		waiting_callbacks = {}
+		for _, callback in ipairs(callbacks) do callback({ discriminator = "stopped" }) end
+		notify_pass_callbacks({ discriminator = "stopped" })
 	end
-	return { get_state_with_data_losses = kept, list_pending_keys = waiting_now, queue = put_in_queue, list_keys = list_keys, find_by_keys = source.find_by_keys, find_below = find_below, state = function()
-		local now = kept()
-		return { has_completed_pass = now.is_whole, is_known = now.is_known, is_notified_immediately = now.is_heard, is_working = now.is_working, error_message = now.why }
-	end, count = filed.count, look_up = function(keys, names, told)
-		return filed.look_up(keys, names, function(known)
-			if known.discriminator ~= "done" then return told(known) end
-			local all = {} --: is(all, List(filed_things.IndexedItem))
-			for i, one in ipairs(known.value) do all[i] = { stamp = without(one.stamp), properties = one.properties } end
-			told(results.success(all))
+	return { get_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, list_keys = list_keys, find_by_keys = source.find_by_keys, find_items_below = find_below, get_index_state = function()
+		local state = get_state_with_losses()
+		return { has_completed_pass = state.is_whole, is_up_to_date = state.is_up_to_date, is_notified_immediately = state.is_heard, is_working = state.is_working, error_message = state.error_message }
+	end, count_items = index_client.count_items, read_indexed_items = function(keys, names, callback)
+		return index_client.read_indexed_items(keys, names, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local indexed_items = {} --: is(indexed_items, List(index_file.IndexedItem))
+			for i, indexed_item in ipairs(result.value) do indexed_items[i] = { stamp = remove_stamp_prefix(indexed_item.stamp), properties = indexed_item.properties } end
+			callback(results.success(indexed_items))
 		end)
-	end, set_indexing_paused = function(so)
-		if apart then return apart.hold(so) end
-		is_held = so
-		if not is_busy then wake(0) end
-	end, list_left = function(most, told)
-		local asking = results.create_operation_sequence()
-		local function tell_with(first)
-			--: is(first, List(String))
+	end, set_indexing_paused = function(is_indexing_paused)
+		if remote_indexer then return remote_indexer.set_indexing_paused(is_indexing_paused) end
+		is_paused = is_indexing_paused
+		if not is_busy then schedule_next_step(0) end
+	end, list_keys_not_indexed = function(max_count, callback)
+		local operation_sequence = results.create_operation_sequence()
+		local function add_unread_keys(pending_keys)
+			--: is(pending_keys, List(String))
 			--: returns()
-			asking.set_current_operation(filed.list_left(most, function(listed)
-				if listed.discriminator ~= "done" then return told(listed) end
-				local all, taken = {}, {}
-				--: is(all, List(String)); is(taken, Set(String))
-				for _, list in ipairs({ first, listed.value }) do
+			operation_sequence.set_current_operation(index_client.list_unread_keys_urgently(max_count, function(list_result)
+				if list_result.discriminator ~= "done" then return callback(list_result) end
+				local keys, seen_keys = {}, {}
+				--: is(keys, List(String)); is(seen_keys, Set(String))
+				for _, list in ipairs({ pending_keys, list_result.value }) do
 					for _, key in ipairs(list) do
-						if not taken[key] and #all < most then all[#all + 1], taken[key] = key, true end
+						if not seen_keys[key] and #keys < max_count then keys[#keys + 1], seen_keys[key] = key, true end
 					end
 				end
-				told(results.success(all))
+				callback(results.success(keys))
 			end))
 		end
-		if apart then
-			asking.set_current_operation(apart.list_waiting(most, function(listed)
-				if listed.discriminator ~= "done" then return told(listed) end
-				tell_with(listed.value)
+		if remote_indexer then
+			operation_sequence.set_current_operation(remote_indexer.request_pending_keys(max_count, function(list_result)
+				if list_result.discriminator ~= "done" then return callback(list_result) end
+				add_unread_keys(list_result.value)
 			end))
-		else tell_with(waiting_now()) end
-		return asking.operation
-	end, findable = { find_items = find }, refresh = function(told)
-		if apart then return apart.look_again(told) end
-		waiting[#waiting + 1] = told
-		is_pass_wanted = true
-		if not is_busy then wake(0) end
+		else add_unread_keys(list_pending_keys()) end
+		return operation_sequence.operation
+	end, findable = { find_items = find_items }, refresh = function(callback)
+		if remote_indexer then return remote_indexer.refresh(callback) end
+		waiting_callbacks[#waiting_callbacks + 1] = callback
+		needs_pass = true
+		if not is_busy then schedule_next_step(0) end
 		return { cancel = function()
-			for _, all in ipairs({ waiting, served }) do
-				for i, one in ipairs(all) do
-					if one == told then
+			for _, callbacks in ipairs({ waiting_callbacks, current_pass_callbacks }) do
+				for i, pending_callback in ipairs(callbacks) do
+					if pending_callback == callback then
 						local stopped = { discriminator = "stopped" } --: is(stopped, results.Result(results.NoValue))
-						table.remove(all, i)
-						return told(stopped)
+						table.remove(callbacks, i)
+						return callback(stopped)
 					end
 				end
 			end
 		end }
-	end, erase_deleted_items = function(keys, told)
+	end, erase_deleted_items = function(keys, callback)
 		-- They may be in the batch that is being indexed right now, so they are checked again afterwards.
-		put_in_queue(keys)
-		return filed.take_out(keys, source.is_tree, told)
-	end, delete_index = function(told)
+		queue_keys(keys)
+		return index_client.remove_items(keys, source.has_hierarchical_keys, callback)
+	end, delete_index = function(callback)
 		close()
-		return filed.delete(told)
+		return index_client.delete_index_file(callback)
 	end, close = function()
 		close()
-		filed.close()
+		index_client.close()
 	end }, nil
 end
 

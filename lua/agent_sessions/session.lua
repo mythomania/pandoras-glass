@@ -94,13 +94,13 @@ local M = {}
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
 --: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.ResultCallback(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
+--: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.ResultCallback(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))), talk = Optional(Talk) }
 --: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })) }
 --: Asked = { discriminator = "asked", request = Request }
 --: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
---: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
+--: Permissions = { follow_requests = results.ReadOnly(Function({ results.EventListener(Asking) }, { Running })) }
 --: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
 --: Agent = { start_session = Function({ results.ResultCallback(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Started)) }, { Running })), go_on = Optional(Function({ Session, results.ResultCallback(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.ResultCallback(Started) }, { Running })) }
@@ -122,8 +122,8 @@ function M.only_reading(session)
 	--: returns(Session)
 	local follow = session.follow
 	return { key = session.key, about = session.about, list_entries = session.list_entries, find_usage = session.find_usage, follow = follow and function(follower)
-		--: is(follower, results.Follower(Happening))
-		return follow({ started = follower.started, interrupted = follower.interrupted, on_event = function(happening)
+		--: is(follower, results.EventListener(Happening))
+		return follow({ on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(happening)
 			--: is(happening, Happening)
 			if happening.discriminator == "state" then follower.on_event({ discriminator = "state", state = without_answers(happening.state) }) else follower.on_event(happening) end
 		end })
@@ -164,7 +164,7 @@ function M.properties_of(session)
 	--: returns(List(property.Property))
 	local about, all = session.about, {}
 	--: is(all, List(property.Property))
-	if about.title then all[#all + 1] = property.title(about.title) end
+	if about.title then all[#all + 1] = property.create_title_property(about.title) end
 	if about.directory then all[#all + 1] = { discriminator = "text", name = "directory", text = about.directory } end
 	all[#all + 1] = { discriminator = "text", name = "program", text = about.program_name }
 	local at = about.changed_at_unix_seconds
@@ -175,13 +175,13 @@ end
 function M.findable(saved)
 	--: is(saved, SavedSessions)
 	--: returns(finding.SearchableSource(Session))
-	return finding.by_looking(saved.list_sessions, M.properties_of)
+	return finding.create_searchable_from_list(saved.list_sessions, M.properties_of)
 end
 
 function M.source(tools, saved)
 	--: is(tools, results.EventLoop); is(saved, SavedSessions)
-	--: returns(sources.Source(Session))
-	return sources.create_source_from_list({ event_loop = tools, list = saved.list_sessions, get_key = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	--: returns(sources.IndexSource(Session))
+	return sources.create_source_from_list({ event_loop = tools, list_all_items = saved.list_sessions, get_key = function(session) return session.key end, find_one = saved.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

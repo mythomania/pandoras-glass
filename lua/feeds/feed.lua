@@ -22,17 +22,17 @@ local M = {}
 --: local Running = results.Operation
 --: About = { title = String, text = results.Content(String), page_address = String }
 --: MediumType = OneOf("sound", "film", "other")
---: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.PlacedFile) }, { Running }) }
+--: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.FileEntry) }, { Running }) }
 --: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.ResultCallback(List(Medium)) }, { Running })) }
---: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.Follower(Entry) }, { Running })) }
+--: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.EventListener(Entry) }, { Running })) }
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
 	--: returns(List(property.Property))
-	local all = { property.title(entry.title), { discriminator = "text", name = "text", text = entry.text } }
+	local all = { property.create_title_property(entry.title), { discriminator = "text", name = "text", text = entry.text } }
 	--: is(all, List(property.Property))
-	for _, one in ipairs(entry.tags) do all[#all + 1] = property.tag(one) end
-	for _, one in ipairs(entry.authors) do all[#all + 1] = property.person(one) end
+	for _, one in ipairs(entry.tags) do all[#all + 1] = property.create_tag_property(one) end
+	for _, one in ipairs(entry.authors) do all[#all + 1] = property.create_person_property(one) end
 	local at = entry.published_at_unix_seconds
 	if at then all[#all + 1] = { discriminator = "time", name = "published", unix_seconds = at } end
 	return all
@@ -41,14 +41,14 @@ end
 function M.findable(feed)
 	--: is(feed, Feed)
 	--: returns(finding.SearchableSource(Entry))
-	return finding.by_looking(feed.list_entries, M.properties_of)
+	return finding.create_searchable_from_list(feed.list_entries, M.properties_of)
 end
 
 -- What is new is heard, what is gone isn't.
 function M.source(tools, feed)
 	--: is(tools, results.EventLoop); is(feed, Feed)
-	--: returns(sources.Source(Entry))
-	return sources.create_source_from_list({ event_loop = tools, list = feed.list_entries, get_key = function(entry) return entry.key end, find_one = nil, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	--: returns(sources.IndexSource(Entry))
+	return sources.create_source_from_list({ event_loop = tools, list_all_items = feed.list_entries, get_key = function(entry) return entry.key end, find_one = nil, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 -- For impls whose source can only be asked for all.
@@ -69,15 +69,15 @@ function M.following(tools, list, every_ms, follower)
 	--: is(tools, results.EventLoop)
 	--: is(list, Function({ results.ResultCallback(List(Entry)) }, { Running }))
 	--: is(every_ms, Number)
-	--: is(follower, results.Follower(Entry))
+	--: is(follower, results.EventListener(Entry))
 	--: returns(Running)
-	local steps, own, known = results.create_operation_sequence(), results.steady(follower), nil
+	local steps, own, known = results.create_operation_sequence(), results.create_deduplicating_listener(follower), nil
 	--: is(known, Optional(Set(String)))
 	local function look()
 		--: returns()
-		if steps.is_stopped() then return end
+		if steps.is_canceled() then return end
 		steps.set_current_operation(list(function(result)
-			if steps.is_stopped() then return end
+			if steps.is_canceled() then return end
 			local again_ms = every_ms
 			if result.discriminator == "done" then
 				local before, now, fresh = known, {}, {}
@@ -91,16 +91,16 @@ function M.following(tools, list, every_ms, follower)
 				known = now
 				-- If none is known, there were more in between than it has.
 				local is_gap = before ~= nil and #fresh > 0 and #fresh == #result.value
-				if is_gap then own.interrupted("more came than the source still has") end
-				own.started({ can_have_missed_events = is_gap })
+				if is_gap then own.on_interrupted("more came than the source still has") end
+				own.on_started({ can_have_missed_events = is_gap })
 				for i = #fresh, 1, -1 do
 					local one = fresh[i]
 					if one then own.on_event(one) end
 				end
 			elseif result.discriminator == "not now" then
-				own.interrupted(result.error_message)
-				again_ms = math.max(result.again_in_ms or 0, every_ms)
-			else own.interrupted(results.error_message_from_result(result)) end
+				own.on_interrupted(result.error_message)
+				again_ms = math.max(result.retry_after_ms or 0, every_ms)
+			else own.on_interrupted(results.error_message_from_result(result)) end
 			tools.schedule(look, tools.now_ms() + again_ms)
 		end))
 	end

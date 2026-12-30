@@ -22,7 +22,7 @@ local M = {}
 local function read(text)
 	--: is(text, String)
 	--: returns(Optional(Fields))
-	local worked, value = pcall(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.parse(text) end)
 	if not worked then value = nil end
 	return value ~= nil and schema.fields(value) or nil
 end
@@ -34,7 +34,7 @@ function M.error_result_from_response(status, fields, headers)
 	--: returns(results.ErrorResult)
 	local problem = fields and schema.fields(fields.error)
 	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
-	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, again_in_ms = http.after_ms(headers, 0) } end
+	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, retry_after_ms = http.after_ms(headers, 0) } end
 	return results.failed(why)
 end
 
@@ -114,7 +114,7 @@ function M.ask(options, body, understand, told)
 	local sent = { { "Content-Type", "application/json" }, { "Accept", "text/event-stream" } }
 	--: is(sent, List(http.Header))
 	for _, one in ipairs(options.headers) do sent[#sent + 1] = one end
-	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.write({ discriminator = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
+	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.serialize({ discriminator = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
 		buffer = buffer .. bytes
 		if status ~= 200 then return end
 		while true do

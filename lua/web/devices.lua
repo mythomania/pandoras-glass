@@ -19,133 +19,133 @@ local json = require("web.json")
 
 local M = {}
 
-local MINUTES = 5 * 60 * 1000
+local INVITATION_LIFETIME_MS = 5 * 60 * 1000
 -- What a device says of itself is only for a person to recognize it by.
-local SAYS = 400
+local MAX_USER_AGENT_BYTES = 400
 
---: Device = { id = String, connected_at_unix_seconds = Number, user_agent = String, hash = String, granted_access = Optional(String), is_private = Optional(Boolean) }
---: Word = { ends = Number, gives = Optional(String) }
---: Saved = List(Device)
---: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved), keep = Optional(Function({ Saved }, {})) }
+--: Device = { id = String, connected_at_unix_seconds = Number, user_agent = String, credentials_hash = String, granted_access = Optional(String), is_connection_private = Optional(Boolean) }
+--: DeviceInvitation = { valid_until_ms = Number, access_to_grant = Optional(String) }
+--: SavedDevices = List(Device)
+--: DeviceRegistryOptions = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
 
-local Devices = {}
-Devices.__index = Devices
+local DeviceRegistry = {}
+DeviceRegistry.__index = DeviceRegistry
 
-local function hashed(secret)
+local function hash_secret(secret)
 	--: is(secret, String)
 	--: returns(String)
-	return hash.hex(hash.sha256(secret))
+	return hash.hex_from_bytes(hash.sha256(secret))
 end
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Devices)
-	local all, words = {}, {}
-	--: is(all, List(Device))
-	--: is(words, Map(String, Word))
-	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, connected_at_unix_seconds = one.connected_at_unix_seconds, user_agent = one.user_agent, hash = one.hash, granted_access = one.granted_access, is_private = one.is_private } end
+function M.new(options)
+	--: is(options, DeviceRegistryOptions)
+	--: returns(DeviceRegistry)
+	local devices, invitations_by_token_hash = {}, {}
+	--: is(devices, List(Device))
+	--: is(invitations_by_token_hash, Map(String, DeviceInvitation))
+	for index, device in ipairs(options.initial_devices or {}) do devices[index] = { id = device.id, connected_at_unix_seconds = device.connected_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
 	-- words: by their hashes. ends: until when it works.
-	return setmetatable({ all = all, words = words, keep = o.keep, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
+	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, changes = changes.new() }, DeviceRegistry)
 end
 
-local function kept(self)
-	--: is(self, Devices)
+local function notify_devices_changed(self)
+	--: is(self, DeviceRegistry)
 	--: returns()
-	local all = {}
-	--: is(all, Saved)
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, connected_at_unix_seconds = one.connected_at_unix_seconds, user_agent = one.user_agent, hash = one.hash, granted_access = one.granted_access, is_private = one.is_private } end
-	if self.keep then self.keep(all) end
+	local devices = {}
+	--: is(devices, SavedDevices)
+	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, connected_at_unix_seconds = device.connected_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
+	if self.on_devices_changed then self.on_devices_changed(devices) end
 	self.changes:record_change("list")
 end
 
-function Devices:invite(gives)
-	--: is(gives, Optional(String))
+function DeviceRegistry:create_invitation_token(access_to_grant)
+	--: is(access_to_grant, Optional(String))
 	--: returns(String)
-	local word, now = hash.hex(self.random(16)), self.now_ms()
-	for other, one in pairs(self.words) do
-		if one.ends <= now then self.words[other] = nil end
+	local token, now_ms = hash.hex_from_bytes(self.random(16)), self.now_ms()
+	for token_hash, invitation in pairs(self.invitations_by_token_hash) do
+		if invitation.valid_until_ms <= now_ms then self.invitations_by_token_hash[token_hash] = nil end
 	end
-	local one = { ends = now + MINUTES, gives = gives } --: is(one, Word)
-	self.words[hashed(word)] = one
-	return word
+	local new_invitation = { valid_until_ms = now_ms + INVITATION_LIFETIME_MS, access_to_grant = access_to_grant } --: is(new_invitation, DeviceInvitation)
+	self.invitations_by_token_hash[hash_secret(token)] = new_invitation
+	return token
 end
 
 -- How long a word still works (ms), or nil if it doesn't.
-function Devices:left(word)
-	--: is(word, String)
+function DeviceRegistry:get_remaining_token_ms(token)
+	--: is(token, String)
 	--: returns(Optional(Number))
 	self.changes:read("words")
-	local one, now = self.words[hashed(word)], self.now_ms()
-	return one and one.ends > now and one.ends - now or nil
+	local invitation, now_ms = self.invitations_by_token_hash[hash_secret(token)], self.now_ms()
+	return invitation and invitation.valid_until_ms > now_ms and invitation.valid_until_ms - now_ms or nil
 end
 
-function Devices:enter(word, says, is_private)
-	--: is(word, String)
-	--: is(says, String)
-	--: is(is_private, Optional(Boolean))
+function DeviceRegistry:register_device(token, user_agent, is_connection_private)
+	--: is(token, String)
+	--: is(user_agent, String)
+	--: is(is_connection_private, Optional(Boolean))
 	--: returns(Optional(String), Optional(String))
-	local known = hashed(word)
-	local one = self.words[known]
-	self.words[known] = nil
-	if one then self.changes:record_change("words") end
-	if not one or one.ends <= self.now_ms() then return nil end
-	local path, key = hash.hex(self.random(16)), hash.hex(self.random(32))
-	if #says > SAYS or not json.is_utf8(says) then says = "" end
-	local device = { id = hash.hex(self.random(8)), connected_at_unix_seconds = self.unix_time(), user_agent = says, hash = hashed(path .. "/" .. key), granted_access = one.gives, is_private = is_private == true }
+	local token_hash = hash_secret(token)
+	local invitation = self.invitations_by_token_hash[token_hash]
+	self.invitations_by_token_hash[token_hash] = nil
+	if invitation then self.changes:record_change("words") end
+	if not invitation or invitation.valid_until_ms <= self.now_ms() then return nil end
+	local path, secret_key = hash.hex_from_bytes(self.random(16)), hash.hex_from_bytes(self.random(32))
+	if #user_agent > MAX_USER_AGENT_BYTES or not json.is_utf8(user_agent) then user_agent = "" end
+	local device = { id = hash.hex_from_bytes(self.random(8)), connected_at_unix_seconds = self.unix_time(), user_agent = user_agent, credentials_hash = hash_secret(path .. "/" .. secret_key), granted_access = invitation.access_to_grant, is_connection_private = is_connection_private == true }
 	--: is(device, Device)
-	self.all[#self.all + 1] = device
-	kept(self)
-	return path, key
+	self.devices[#self.devices + 1] = device
+	notify_devices_changed(self)
+	return path, secret_key
 end
 
-function Devices:of(path, key)
+function DeviceRegistry:find_device_id(path, secret_key)
 	--: is(path, String)
-	--: is(key, String)
+	--: is(secret_key, String)
 	--: returns(Optional(String))
 	-- By their hashes, so how long it takes says nothing about them.
-	local known = hashed(path .. "/" .. key)
-	for _, one in ipairs(self.all) do
-		if one.hash == known then return one.id end
+	local credentials_hash = hash_secret(path .. "/" .. secret_key)
+	for _, device in ipairs(self.devices) do
+		if device.credentials_hash == credentials_hash then return device.id end
 	end
 	return nil
 end
 
-function Devices:get_granted_access(id)
-	--: is(id, String)
+function DeviceRegistry:get_granted_access(device_id)
+	--: is(device_id, String)
 	--: returns(Optional(String))
-	for _, one in ipairs(self.all) do if one.id == id then return one.granted_access end end
+	for _, device in ipairs(self.devices) do if device.id == device_id then return device.granted_access end end
 	return nil
 end
 
-function Devices:is_private(id)
-	--: is(id, String)
+function DeviceRegistry:is_connection_private(device_id)
+	--: is(device_id, String)
 	--: returns(Boolean)
-	for _, one in ipairs(self.all) do if one.id == id then return one.is_private == true end end
+	for _, device in ipairs(self.devices) do if device.id == device_id then return device.is_connection_private == true end end
 	return false
 end
 
---: Listed = { id = String, since = Number, says = String, granted_access = Optional(String), is_private = Boolean }
-function Devices:list()
+--: DeviceInfo = { id = String, connected_since_unix_seconds = Number, reported_user_agent = String, granted_access = Optional(String), is_connection_private = Boolean }
+function DeviceRegistry:list_devices()
 	self.changes:read("list")
-	local all = {}
-	--: is(all, List(Listed))
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, granted_access = one.granted_access, is_private = one.is_private == true } end
-	return all
+	local devices = {}
+	--: is(devices, List(DeviceInfo))
+	for index, device in ipairs(self.devices) do devices[index] = { id = device.id, connected_since_unix_seconds = device.connected_at_unix_seconds, reported_user_agent = device.user_agent, granted_access = device.granted_access, is_connection_private = device.is_connection_private == true } end
+	return devices
 end
 
-function Devices:finish(id)
-	--: is(id, String)
+function DeviceRegistry:remove_device(device_id)
+	--: is(device_id, String)
 	--: returns()
-	for i, one in ipairs(self.all) do
-		if one.id == id then
-			table.remove(self.all, i)
-			return kept(self)
+	for index, device in ipairs(self.devices) do
+		if device.id == device_id then
+			table.remove(self.devices, index)
+			return notify_devices_changed(self)
 		end
 	end
 end
 
-function Devices:close() self.words = {} end
+function DeviceRegistry:revoke_invitations() self.invitations_by_token_hash = {} end
 
-M.Devices = Devices
+M.DeviceRegistry = DeviceRegistry
 
 return M

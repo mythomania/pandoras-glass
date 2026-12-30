@@ -27,15 +27,15 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
---: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
---: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.Handing), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
+--: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
+--: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.HostedSite), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
 
 -- An error: they can't be used.
 local function read_settings(own)
 	--: is(own, declared_settings.Sharing)
 	--: returns(Settings)
 	for _, one in ipairs(own.public_addresses.value) do
-		if not servers.address(one) then error("“" .. one .. "” isn't a URL such as https://example.org or https://example.org/files/", 0) end
+		if not servers.parse_base_url(one) then error("“" .. one .. "” isn't a URL such as https://example.org or https://example.org/files/", 0) end
 	end
 	local settings = { is_on = own.enabled.value, listen = own.listen_addresses.value, port = own.port.value, addresses = own.public_addresses.value, changes_without_encryption = own.allow_changes_without_encryption.value, keeps_versions = own.keep_previous_versions.value } --: is(settings, Settings)
 	return settings
@@ -45,21 +45,21 @@ function M.serialize_share_grant(path, can_change)
 	--: is(path, String); is(can_change, Boolean)
 	--: returns(String)
 	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
-	return json.write_any({ discriminator = "object", fields = fields })
+	return json.serialize_surrogateescape({ discriminator = "object", fields = fields })
 end
 function M.path_from_share_grant(gives)
 	--: is(gives, String)
 	--: returns(Optional(String))
 	local worked, value = pcall(function()
-		local value = json.read_any(gives)
-		return values.text(values.fields(value).path)
+		local value = json.parse_surrogateescape(gives)
+		return values.expect_text(values.expect_fields(value).path)
 	end)
 	return worked and value or nil
 end
 local function wants_change(gives)
 	--: is(gives, String)
 	--: returns(Boolean)
-	local worked, can_change = pcall(function() return values.fields(json.read_any(gives)).can_change == true end)
+	local worked, can_change = pcall(function() return values.expect_fields(json.parse_surrogateescape(gives)).can_change == true end)
 	return worked and can_change
 end
 M.wants_change = wants_change
@@ -71,16 +71,16 @@ end
 function M.is_private(link)
 	--: is(link, String)
 	--: returns(Boolean)
-	return link:sub(1, 6) == "https:" or servers.is_here(link)
+	return link:sub(1, 6) == "https:" or servers.is_local_link(link)
 end
 
 local function read_devices(text)
 	--: is(text, String)
 	--: returns(List(devices.Device))
 	local all = {} --: is(all, List(devices.Device))
-	for i, one in ipairs(values.items(json.read_any(text))) do
-		local f = values.fields(one)
-		all[i] = { id = values.text(f.id), connected_at_unix_seconds = values.number(f.since), user_agent = values.text(f.says), hash = values.text(f.hash), granted_access = values.text(f.gives), is_private = f.is_private == true }
+	for i, one in ipairs(values.expect_items(json.parse_surrogateescape(text))) do
+		local f = values.expect_fields(one)
+		all[i] = { id = values.expect_text(f.id), connected_at_unix_seconds = values.expect_number(f.since), user_agent = values.expect_text(f.says), credentials_hash = values.expect_text(f.hash), granted_access = values.expect_text(f.gives), is_connection_private = f.is_private == true }
 	end
 	return all
 end
@@ -89,10 +89,10 @@ local function devices_text(all)
 	--: returns(String)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
-		local fields = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, hash = one.hash, gives = one.granted_access or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
+		local fields = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, hash = one.credentials_hash, gives = one.granted_access or "", is_private = one.is_connection_private == true } --: is(fields, Map(String, Json))
 		items[i] = { discriminator = "object", fields = fields }
 	end
-	return json.write_any({ discriminator = "list", items = items })
+	return json.serialize_surrogateescape({ discriminator = "list", items = items })
 end
 
 local function same(one, other)
@@ -106,7 +106,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Sharing)
 	local noted, settings, handing, problem = changes.new(), read_settings(declared_settings.NONE.sharing), nil, nil
-	--: is(handing, Optional(servers.Handing)); is(problem, Optional(String))
+	--: is(handing, Optional(servers.HostedSite)); is(problem, Optional(String))
 	-- Those that are there stay connected when it's turned off and on, or changed.
 	local known = {} --: is(known, List(devices.Device))
 	local text = o.read_devices()
@@ -168,7 +168,7 @@ function M.new(o)
 				o.write_devices(devices_text(all))
 			end)
 			if problem then o.log("Can't share: " .. problem) end
-			for _, why in ipairs(handing and handing.troubles or {}) do o.log("Sharing: " .. why) end
+			for _, why in ipairs(handing and handing.error_messages or {}) do o.log("Sharing: " .. why) end
 			noted:record_change("sharing")
 		end
 		if settings.is_on then

@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", {  }, list)
+		return words.create_call("pijul", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijul)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,12 +36,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijul)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijul)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijul)
@@ -69,12 +69,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "add" }, list)
+		return words.create_call("pijul", { "add" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulAdd)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -84,7 +84,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulAdd)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -102,7 +102,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulAdd)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulAdd)
@@ -126,12 +126,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "apply" }, list)
+		return words.create_call("pijul", { "apply" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulApply)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -141,7 +141,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulApply)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -151,7 +151,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulApply)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.deps_only()
 		--: returns(OfPijulApply)
@@ -160,7 +160,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulApply)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulApply)
@@ -184,12 +184,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "archive" }, list)
+		return words.create_call("pijul", { "archive" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -199,7 +199,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -209,12 +209,12 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.k()
 		--: returns(OfPijulArchive)
@@ -223,32 +223,32 @@ do
 	function command.state(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--state", words.text(value) }, {  })
+		return made({ "--state", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.prefix(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--prefix", words.text(value) }, {  })
+		return made({ "--prefix", words.checked_text(value) }, {  })
 	end
 	function command.umask(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--umask", words.text(value) }, {  })
+		return made({ "--umask", words.checked_text(value) }, {  })
 	end
 	function command.o(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "-o", words.text(value) }, {  })
+		return made({ "-o", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulArchive)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulArchive)
@@ -272,12 +272,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "change" }, list)
+		return words.create_call("pijul", { "change" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChange)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -287,7 +287,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChange)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -301,7 +301,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChange)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChange)
@@ -325,12 +325,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "channel" }, list)
+		return words.create_call("pijul", { "channel" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChannel)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -340,7 +340,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChannel)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -350,7 +350,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChannel)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChannel)
@@ -374,12 +374,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "channel", "delete" }, list)
+		return words.create_call("pijul", { "channel", "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -389,12 +389,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelDelete)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChannelDelete)
@@ -418,12 +418,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "channel", "new" }, list)
+		return words.create_call("pijul", { "channel", "new" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelNew)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -433,7 +433,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelNew)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.empty()
 		--: returns(OfPijulChannelNew)
@@ -442,7 +442,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelNew)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChannelNew)
@@ -466,12 +466,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "channel", "rename" }, list)
+		return words.create_call("pijul", { "channel", "rename" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelRename)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -481,12 +481,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelRename)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelRename)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChannelRename)
@@ -510,12 +510,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "channel", "switch" }, list)
+		return words.create_call("pijul", { "channel", "switch" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelSwitch)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -525,12 +525,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelSwitch)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulChannelSwitch)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulChannelSwitch)
@@ -554,12 +554,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "client" }, list)
+		return words.create_call("pijul", { "client" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulClient)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -569,12 +569,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulClient)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulClient)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulClient)
@@ -598,12 +598,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "clone" }, list)
+		return words.create_call("pijul", { "clone" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -613,22 +613,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.state(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ "--state", words.text(value) }, {  })
+		return made({ "--state", words.checked_text(value) }, {  })
 	end
 	function command.path_(value)
 		--: is(value, Place)
@@ -638,7 +638,7 @@ do
 	function command.into(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ "--into", words.text(value) }, {  })
+		return made({ "--into", words.checked_text(value) }, {  })
 	end
 	function command.k()
 		--: returns(OfPijulClone)
@@ -647,7 +647,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulClone)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulClone)
@@ -671,12 +671,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion" }, list)
+		return words.create_call("pijul", { "completion" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletion)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -686,12 +686,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletion)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletion)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletion)
@@ -715,12 +715,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion", "bash" }, list)
+		return words.create_call("pijul", { "completion", "bash" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionBash)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -730,12 +730,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionBash)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionBash)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletionBash)
@@ -759,12 +759,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion", "elvish" }, list)
+		return words.create_call("pijul", { "completion", "elvish" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionElvish)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -774,12 +774,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionElvish)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionElvish)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletionElvish)
@@ -803,12 +803,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion", "fish" }, list)
+		return words.create_call("pijul", { "completion", "fish" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionFish)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -818,12 +818,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionFish)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionFish)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletionFish)
@@ -847,12 +847,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion", "power-shell" }, list)
+		return words.create_call("pijul", { "completion", "power-shell" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionPowerShell)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -862,12 +862,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionPowerShell)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionPowerShell)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletionPowerShell)
@@ -891,12 +891,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "completion", "zsh" }, list)
+		return words.create_call("pijul", { "completion", "zsh" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionZsh)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -906,12 +906,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionZsh)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCompletionZsh)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCompletionZsh)
@@ -935,12 +935,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "credit" }, list)
+		return words.create_call("pijul", { "credit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulCredit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -950,7 +950,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulCredit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -960,7 +960,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulCredit)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, OneOf("plaintext", "json"))
@@ -970,7 +970,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulCredit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulCredit)
@@ -994,12 +994,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "debug" }, list)
+		return words.create_call("pijul", { "debug" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulDebug)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1009,7 +1009,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulDebug)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1019,7 +1019,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulDebug)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.sanakirja_only()
 		--: returns(OfPijulDebug)
@@ -1028,7 +1028,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulDebug)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulDebug)
@@ -1052,12 +1052,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "dependents" }, list)
+		return words.create_call("pijul", { "dependents" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulDependents)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1067,7 +1067,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulDependents)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1077,7 +1077,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulDependents)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulDependents)
@@ -1101,12 +1101,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "diff" }, list)
+		return words.create_call("pijul", { "diff" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulDiff)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1116,7 +1116,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulDiff)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1126,7 +1126,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulDiff)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, OneOf("plaintext", "json"))
@@ -1153,7 +1153,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulDiff)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulDiff)
@@ -1177,12 +1177,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "fork" }, list)
+		return words.create_call("pijul", { "fork" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1192,7 +1192,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1202,22 +1202,22 @@ do
 	function command.state(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ "--state", words.text(value) }, {  })
+		return made({ "--state", words.checked_text(value) }, {  })
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.change(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ "--change", words.text(value) }, {  })
+		return made({ "--change", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulFork)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulFork)
@@ -1241,12 +1241,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "git" }, list)
+		return words.create_call("pijul", { "git" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulGit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1256,12 +1256,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulGit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulGit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulGit)
@@ -1285,12 +1285,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "hooks" }, list)
+		return words.create_call("pijul", { "hooks" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulHooks)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1300,7 +1300,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulHooks)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1310,7 +1310,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulHooks)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulHooks)
@@ -1334,12 +1334,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "hooks", "approve" }, list)
+		return words.create_call("pijul", { "hooks", "approve" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksApprove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1349,12 +1349,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksApprove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksApprove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulHooksApprove)
@@ -1378,12 +1378,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "hooks", "revoke" }, list)
+		return words.create_call("pijul", { "hooks", "revoke" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksRevoke)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1393,12 +1393,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksRevoke)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksRevoke)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulHooksRevoke)
@@ -1422,12 +1422,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "hooks", "show" }, list)
+		return words.create_call("pijul", { "hooks", "show" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksShow)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1437,12 +1437,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksShow)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulHooksShow)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulHooksShow)
@@ -1466,12 +1466,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "http-token" }, list)
+		return words.create_call("pijul", { "http-token" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulHttpToken)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1481,17 +1481,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulHttpToken)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.identity(value)
 		--: is(value, String)
 		--: returns(OfPijulHttpToken)
-		return made({ "--identity", words.text(value) }, {  })
+		return made({ "--identity", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulHttpToken)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulHttpToken)
@@ -1515,12 +1515,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity" }, list)
+		return words.create_call("pijul", { "identity" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentity)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1530,7 +1530,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentity)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1544,7 +1544,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentity)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentity)
@@ -1568,12 +1568,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "edit" }, list)
+		return words.create_call("pijul", { "identity", "edit" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1583,7 +1583,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_link()
 		--: returns(OfPijulIdentityEdit)
@@ -1592,37 +1592,37 @@ do
 	function command.display_name(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--display-name", words.text(value) }, {  })
+		return made({ "--display-name", words.checked_text(value) }, {  })
 	end
 	function command.email(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--email", words.text(value) }, {  })
+		return made({ "--email", words.checked_text(value) }, {  })
 	end
 	function command.expiry(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--expiry", words.text(value) }, {  })
+		return made({ "--expiry", words.checked_text(value) }, {  })
 	end
 	function command.new_name(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--new-name", words.text(value) }, {  })
+		return made({ "--new-name", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityEdit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityEdit)
@@ -1646,12 +1646,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "list" }, list)
+		return words.create_call("pijul", { "identity", "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1661,12 +1661,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityList)
@@ -1690,12 +1690,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "new" }, list)
+		return words.create_call("pijul", { "identity", "new" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1705,7 +1705,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.no_link()
 		--: returns(OfPijulIdentityNew)
@@ -1714,32 +1714,32 @@ do
 	function command.display_name(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--display-name", words.text(value) }, {  })
+		return made({ "--display-name", words.checked_text(value) }, {  })
 	end
 	function command.email(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--email", words.text(value) }, {  })
+		return made({ "--email", words.checked_text(value) }, {  })
 	end
 	function command.expiry(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--expiry", words.text(value) }, {  })
+		return made({ "--expiry", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--remote", words.text(value) }, {  })
+		return made({ "--remote", words.checked_text(value) }, {  })
 	end
 	function command.username(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--username", words.text(value) }, {  })
+		return made({ "--username", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityNew)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityNew)
@@ -1763,12 +1763,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "prove" }, list)
+		return words.create_call("pijul", { "identity", "prove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityProve)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1778,17 +1778,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityProve)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityProve)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityProve)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityProve)
@@ -1812,12 +1812,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "remove" }, list)
+		return words.create_call("pijul", { "identity", "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1827,17 +1827,17 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.name(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRemove)
-		return made({ "--name", words.text(value) }, {  })
+		return made({ "--name", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRemove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityRemove)
@@ -1861,12 +1861,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "identity", "repair" }, list)
+		return words.create_call("pijul", { "identity", "repair" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRepair)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1876,12 +1876,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRepair)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulIdentityRepair)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulIdentityRepair)
@@ -1905,12 +1905,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "init" }, list)
+		return words.create_call("pijul", { "init" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulInit)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1920,22 +1920,22 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulInit)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulInit)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.kind(value)
 		--: is(value, String)
 		--: returns(OfPijulInit)
-		return made({ "--kind", words.text(value) }, {  })
+		return made({ "--kind", words.checked_text(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulInit)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulInit)
@@ -1959,12 +1959,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "list" }, list)
+		return words.create_call("pijul", { "list" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulList)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -1974,7 +1974,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulList)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -1984,7 +1984,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulList)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulList)
@@ -2008,12 +2008,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "log" }, list)
+		return words.create_call("pijul", { "log" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2023,7 +2023,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2033,7 +2033,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.hash_only()
 		--: returns(OfPijulLog)
@@ -2054,12 +2054,12 @@ do
 	function command.offset(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ "--offset", words.text(value) }, {  })
+		return made({ "--offset", words.checked_text(value) }, {  })
 	end
 	function command.limit(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ "--limit", words.text(value) }, {  })
+		return made({ "--limit", words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, OneOf("plaintext", "json"))
@@ -2069,7 +2069,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulLog)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulLog)
@@ -2093,12 +2093,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "move" }, list)
+		return words.create_call("pijul", { "move" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulMove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2108,7 +2108,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulMove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2118,7 +2118,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulMove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulMove)
@@ -2142,12 +2142,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "pull" }, list)
+		return words.create_call("pijul", { "pull" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulPull)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2157,7 +2157,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulPull)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2167,7 +2167,7 @@ do
 	function command.to_channel(value)
 		--: is(value, String)
 		--: returns(OfPijulPull)
-		return made({ "--to-channel", words.text(value) }, {  })
+		return made({ "--to-channel", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfPijulPull)
@@ -2197,7 +2197,7 @@ do
 	function command.from_channel(value)
 		--: is(value, String)
 		--: returns(OfPijulPull)
-		return made({ "--from-channel", words.text(value) }, {  })
+		return made({ "--from-channel", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfPijulPull)
@@ -2206,7 +2206,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulPull)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulPull)
@@ -2230,12 +2230,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "push" }, list)
+		return words.create_call("pijul", { "push" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulPush)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2245,7 +2245,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulPush)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2255,7 +2255,7 @@ do
 	function command.from_channel(value)
 		--: is(value, String)
 		--: returns(OfPijulPush)
-		return made({ "--from-channel", words.text(value) }, {  })
+		return made({ "--from-channel", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfPijulPush)
@@ -2277,7 +2277,7 @@ do
 	function command.to_channel(value)
 		--: is(value, String)
 		--: returns(OfPijulPush)
-		return made({ "--to-channel", words.text(value) }, {  })
+		return made({ "--to-channel", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfPijulPush)
@@ -2286,7 +2286,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulPush)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulPush)
@@ -2310,12 +2310,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "record" }, list)
+		return words.create_call("pijul", { "record" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2325,7 +2325,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2335,7 +2335,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.all()
 		--: returns(OfPijulRecord)
@@ -2356,32 +2356,32 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.description(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--description", words.text(value) }, {  })
+		return made({ "--description", words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--author", words.text(value) }, {  })
+		return made({ "--author", words.checked_text(value) }, {  })
 	end
 	function command.timestamp(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--timestamp", words.text(value) }, {  })
+		return made({ "--timestamp", words.checked_text(value) }, {  })
 	end
 	function command.identity(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--identity", words.text(value) }, {  })
+		return made({ "--identity", words.checked_text(value) }, {  })
 	end
 	function command.amend(value)
 		--: is(value, Optional(String))
 		--: returns(OfPijulRecord)
-		if value then return made({ "--amend", words.text(value) }, {  }) end return made({ "--amend" }, {})
+		if value then return made({ "--amend", words.checked_text(value) }, {  }) end return made({ "--amend" }, {})
 	end
 	function command.algorithm(value)
 		--: is(value, OneOf("patience", "histogram"))
@@ -2396,7 +2396,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulRecord)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulRecord)
@@ -2420,12 +2420,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "remote" }, list)
+		return words.create_call("pijul", { "remote" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulRemote)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2435,7 +2435,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulRemote)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2445,7 +2445,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulRemote)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulRemote)
@@ -2469,12 +2469,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "remote", "default" }, list)
+		return words.create_call("pijul", { "remote", "default" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDefault)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2484,12 +2484,12 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDefault)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDefault)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulRemoteDefault)
@@ -2513,12 +2513,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "remote", "delete" }, list)
+		return words.create_call("pijul", { "remote", "delete" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDelete)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2528,7 +2528,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDelete)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.exact()
 		--: returns(OfPijulRemoteDelete)
@@ -2541,7 +2541,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulRemoteDelete)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulRemoteDelete)
@@ -2565,12 +2565,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "remove" }, list)
+		return words.create_call("pijul", { "remove" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulRemove)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2580,7 +2580,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulRemove)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2590,7 +2590,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulRemove)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulRemove)
@@ -2614,12 +2614,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "reset" }, list)
+		return words.create_call("pijul", { "reset" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulReset)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2629,7 +2629,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulReset)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2639,7 +2639,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulReset)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.dry_run()
 		--: returns(OfPijulReset)
@@ -2648,7 +2648,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulReset)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulReset)
@@ -2672,12 +2672,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "squash" }, list)
+		return words.create_call("pijul", { "squash" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2687,7 +2687,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2697,7 +2697,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfPijulSquash)
@@ -2706,37 +2706,37 @@ do
 	function command.message(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--message", words.text(value) }, {  })
+		return made({ "--message", words.checked_text(value) }, {  })
 	end
 	function command.description(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--description", words.text(value) }, {  })
+		return made({ "--description", words.checked_text(value) }, {  })
 	end
 	function command.author(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--author", words.text(value) }, {  })
+		return made({ "--author", words.checked_text(value) }, {  })
 	end
 	function command.timestamp(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--timestamp", words.text(value) }, {  })
+		return made({ "--timestamp", words.checked_text(value) }, {  })
 	end
 	function command.identity(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--identity", words.text(value) }, {  })
+		return made({ "--identity", words.checked_text(value) }, {  })
 	end
 	function command.remote(value)
 		--: is(value, Optional(String))
 		--: returns(OfPijulSquash)
-		if value then return made({ "--remote", words.text(value) }, {  }) end return made({ "--remote" }, {})
+		if value then return made({ "--remote", words.checked_text(value) }, {  }) end return made({ "--remote" }, {})
 	end
 	function command.remote_channel(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--remote-channel", words.text(value) }, {  })
+		return made({ "--remote-channel", words.checked_text(value) }, {  })
 	end
 	function command.k()
 		--: returns(OfPijulSquash)
@@ -2745,7 +2745,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulSquash)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulSquash)
@@ -2769,12 +2769,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "status" }, list)
+		return words.create_call("pijul", { "status" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulStatus)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2784,7 +2784,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulStatus)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2794,7 +2794,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulStatus)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.output_format(value)
 		--: is(value, OneOf("plaintext", "json"))
@@ -2804,7 +2804,7 @@ do
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulStatus)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulStatus)
@@ -2828,12 +2828,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("pijul", { "unrecord" }, list)
+		return words.create_call("pijul", { "unrecord" }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfPijulUnrecord)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -2843,7 +2843,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfPijulUnrecord)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.repository(value)
 		--: is(value, Place)
@@ -2853,7 +2853,7 @@ do
 	function command.channel(value)
 		--: is(value, String)
 		--: returns(OfPijulUnrecord)
-		return made({ "--channel", words.text(value) }, {  })
+		return made({ "--channel", words.checked_text(value) }, {  })
 	end
 	function command.reset()
 		--: returns(OfPijulUnrecord)
@@ -2862,12 +2862,12 @@ do
 	function command.show_changes(value)
 		--: is(value, Number)
 		--: returns(OfPijulUnrecord)
-		return made({ "--show-changes", words.number(value) }, {  })
+		return made({ "--show-changes", words.text_from_number(value) }, {  })
 	end
 	function command.config(value)
 		--: is(value, String)
 		--: returns(OfPijulUnrecord)
-		return made({ "--config", words.text(value) }, {  })
+		return made({ "--config", words.checked_text(value) }, {  })
 	end
 	function command.help()
 		--: returns(OfPijulUnrecord)

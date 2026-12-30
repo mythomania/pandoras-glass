@@ -16,8 +16,8 @@ local function line_of(one)
 	--: is(one, property.Property)
 	--: returns(String)
 	local value = ""
-	if one.discriminator == "text" then value = json.write(one.text) elseif one.discriminator == "number" then value = json.write(one.number) elseif one.discriminator == "yes or no" then value = one.is_true and "true" or "false" else value = '{ "' .. TIME .. '": ' .. json.write(one.unix_seconds) .. " }" end
-	return json.write(one.name) .. ": " .. value
+	if one.discriminator == "text" then value = json.serialize(one.text) elseif one.discriminator == "number" then value = json.serialize(one.number) elseif one.discriminator == "yes or no" then value = one.is_true and "true" or "false" else value = '{ "' .. TIME .. '": ' .. json.serialize(one.unix_seconds) .. " }" end
+	return json.serialize(one.name) .. ": " .. value
 end
 
 function M.serialize_note(properties, body)
@@ -45,7 +45,7 @@ function M.read(content)
 		at = after
 		local quoted, rest = line:match('^("[^"]*"): (.*)$')
 		if not quoted or not rest or quoted:find("\\", 1, true) then quoted, rest = line:match('^(".-[^\\]"): (.*)$') end
-		local name, value = quoted and json.read(quoted), rest and json.read(rest)
+		local name, value = quoted and json.parse(quoted), rest and json.parse(rest)
 		local own = schema.text(name)
 		if own and value ~= nil then
 			local text, number = schema.text(value), schema.number(value)
@@ -65,7 +65,7 @@ end
 function M.title(properties)
 	--: is(properties, List(property.Property))
 	--: returns(String)
-	return property.texts(properties, M.name)[1] or ""
+	return property.list_texts(properties, M.name)[1] or ""
 end
 
 return M

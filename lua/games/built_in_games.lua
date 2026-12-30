@@ -59,7 +59,7 @@ return function(options)
 			return results.deliver_later(event_loop, callback, results.success(session_list))
 		end }, install = nil, uninstall = nil, saves_folder = nil, list_mods = nil, language = nil, launch_options = {} }
 	end
-	return { name = options.library_name, list_games = function(callback) return results.deliver_later(event_loop, callback, results.with_losses(entries, {})) end, find_game = function(key, callback)
+	return { name = options.library_name, list_games = function(callback) return results.deliver_later(event_loop, callback, results.success_with_data_losses(entries, {})) end, find_game = function(key, callback)
 		local matching_entry = nil
 		--: is(matching_entry, Optional(games.LibraryEntry))
 		for _, entry in ipairs(entries) do if entry.key == key then matching_entry = entry end end

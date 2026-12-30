@@ -43,7 +43,7 @@ return function(options)
 		--: returns()
 		following.run_read_only(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors(), of and pw_dump.itself.raw(("%d"):format(of)) or nil }), fail, function(output)
 			-- It says nothing at all if there is no such thing.
-			local read, why = json.read(output:find("%S") and output or "[]", DEEPEST)
+			local read, why = json.parse(output:find("%S") and output or "[]", DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
 			local state = { nodes = {}, usual = {}, devices = {}, links = {} } --: is(state, State)
 			for _, one in ipairs(schema.items(read) or {}) do
@@ -234,7 +234,7 @@ return function(options)
 					end
 				end
 			end
-			told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
+			told(results.success_with_data_losses(recording, { sound_devices.PAST_THE_SERVER }))
 		end)
 		return steps.operation
 	end

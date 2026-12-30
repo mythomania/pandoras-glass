@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local amount = require("money.amount")
 local amount_observer = require("money.amount_observer")
 
---: Details = { text = call_observer.Content, tags = List(String), released = String }
+--: Details = { text = call_observer.ObservedContent, tags = List(String), released = String }
 --: Offer_look = { does = "store.Offer.look", on = store.Offer, result = Optional(results.Result(Details)) }
 --: Store_search = { does = "store.Store.search", on = store.Store, given = String, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(store.Offer))) }
 --: Call = OneOf(Offer_look, Store_search)
@@ -44,7 +44,7 @@ end
 function texts.Price(value)
 	--: is(value, store.Price)
 	--: returns(String)
-	return call_observer.fields("Price", call_observer.field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.field("usual", call_observer.optional_text(amount_observer.texts.Amount)(value.usual)))
+	return call_observer.format_record("Price", call_observer.format_field("amount", amount_observer.texts.Amount(value.amount)) .. call_observer.format_field("usual", call_observer.create_optional_formatter(amount_observer.texts.Amount)(value.usual)))
 end
 
 function kinds.Details(watcher)
@@ -53,7 +53,7 @@ function kinds.Details(watcher)
 	local function create_observed_value(value)
 		--: is(value, store.Details)
 		--: returns(Details)
-		local own = { text = call_observer.content(keeps(watcher, "Details.text")).create_observed_value(value.text), tags = value.tags, released = value.released } --: is(own, Details)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Details.text")).create_observed_value(value.text), tags = value.tags, released = value.released } --: is(own, Details)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -61,7 +61,7 @@ end
 function texts.Details(value)
 	--: is(value, Details)
 	--: returns(String)
-	return call_observer.fields("Details", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("tags", call_observer.list_text(call_observer.quoted)(value.tags)) .. call_observer.field("released", call_observer.quoted(value.released)))
+	return call_observer.format_record("Details", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("tags", call_observer.create_list_formatter(call_observer.quote_text)(value.tags)) .. call_observer.format_field("released", call_observer.quote_text(value.released)))
 end
 
 function kinds.Offer(watcher)
@@ -98,7 +98,7 @@ end
 function texts.Offer(value)
 	--: is(value, store.Offer)
 	--: returns(String)
-	return call_observer.fields("Offer", call_observer.field("title", call_observer.quoted(value.title)) .. call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("makers", call_observer.list_text(call_observer.quoted)(value.makers)) .. call_observer.field("price", call_observer.optional_text(texts.Price)(value.price)) .. call_observer.field("page_address", call_observer.quoted(value.page_address)))
+	return call_observer.format_record("Offer", call_observer.format_field("title", call_observer.quote_text(value.title)) .. call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("makers", call_observer.create_list_formatter(call_observer.quote_text)(value.makers)) .. call_observer.format_field("price", call_observer.create_optional_formatter(texts.Price)(value.price)) .. call_observer.format_field("page_address", call_observer.quote_text(value.page_address)))
 end
 function walks.Offer(value, visitor)
 	--: is(value, store.Offer)
@@ -125,8 +125,8 @@ function kinds.Store(watcher)
 		local wrapped = {
 			name = value.name,
 			search = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_list_function(function(own_told) return own_search(call_observer.text.unwrap(given), own_told) end, kinds.Offer(watcher), watcher.began, function(part, result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_list_function(function(own_told) return own_search(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Offer(watcher), watcher.began, function(part, result)
 				local call = { does = "store.Store.search", on = on(), given = given_noted, part = part, result = result } --: is(call, Store_search)
 				return call
 			end, 1)(told)
@@ -141,7 +141,7 @@ end
 function texts.Store(value)
 	--: is(value, store.Store)
 	--: returns(String)
-	return call_observer.fields("Store", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Store", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.Store(value, visitor)
 	--: is(value, store.Store)
@@ -173,7 +173,7 @@ function M.visit(call, visitor)
 		walks.Offer(call.on, visitor)
 	else
 		walks.Store(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Offer))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Offer))(call.result, visitor)
 	end
 end
 
@@ -181,9 +181,9 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "store.Offer.look" then
-		return texts.Offer(call.on) .. ": look()" .. call_observer.result_text(texts.Details)(call.result)
+		return texts.Offer(call.on) .. ": look()" .. call_observer.create_result_formatter(texts.Details)(call.result)
 	else
-		return texts.Store(call.on) .. ": search(" .. call_observer.quoted(call.given) .. ", part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Offer))(call.result)
+		return texts.Store(call.on) .. ": search(" .. call_observer.quote_text(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Offer))(call.result)
 	end
 end
 

@@ -93,7 +93,7 @@ function M.probe_file(workshop, copy, told)
 	--: returns(results.Operation)
 	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.of("json"), command.show_entries(ENTRIES), command.raw(copy.name) }), function(asked)
 		if asked.discriminator ~= "done" then return told(asked) end
-		local value, why = json.read(asked.value.output)
+		local value, why = json.parse(asked.value.output)
 		if not value then return told(results.failed("ffprobe can't be understood: " .. (why or ""))) end
 		local all = fields_of(value)
 		local format = fields_of(all.format)

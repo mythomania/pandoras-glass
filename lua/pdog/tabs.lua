@@ -191,7 +191,7 @@ function M.new(o)
 		--: is(own, Own); is(spot, Optional(presentations.Spot))
 		--: returns()
 		local out = {} --: is(out, Map(String, Json))
-		for name, one in pairs(values.fields(own.serialize_state())) do out[name] = one end
+		for name, one in pairs(values.expect_fields(own.serialize_state())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
 		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
@@ -205,7 +205,7 @@ function M.new(o)
 		--: is(told, Function({ Optional(presentations.Spot) }, {}))
 		--: returns()
 		local desktop = o.get_desktop_window_service()
-		local point = desktop and desktop.pointer
+		local point = desktop and desktop.read_pointer_position
 		if not desktop or not point then return told(nil) end
 		point(function(x, y)
 			if not x then return told(nil) end
@@ -234,7 +234,7 @@ function M.new(o)
 		local into = onto.tab_here()
 		if not into then return end
 		local out = {} --: is(out, Map(String, Json))
-		for name, one in pairs(values.fields(own.serialize_state())) do out[name] = one end
+		for name, one in pairs(values.expect_fields(own.serialize_state())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
 		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
@@ -253,7 +253,7 @@ function M.new(o)
 		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(is_taken)
 			-- Dropped where nothing takes a tab: it becomes a window, at the pointer if the desktop tells where that is.
 			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
-		end, can_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
+		end, allows_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
 	end
 	-- steps: of the place that it's opened from (pdog.neighbor_navigation). view: as thing_window's Wanted has it.
 	local function open_in(at, name, own, steps, view)
@@ -274,7 +274,7 @@ function M.new(o)
 		local fields, is_shown = {}, own.is_shown_tab() --: is(fields, Map(String, Json))
 		for _, other in ipairs(group.list) do
 			if other.is_shown_tab() then
-				local its = values.fields(other.serialize_state())
+				local its = values.expect_fields(other.serialize_state())
 				for _, name in ipairs(OF_WINDOW) do fields[name] = its[name] end
 			end
 		end
@@ -293,7 +293,7 @@ function M.new(o)
 	end, takes = function(given) return given.types[TAB] and TAB or o.find_accepted_media_type(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
 		local types = { TAB } --: is(types, List(String))
 		for _, one in ipairs(offered.types) do types[#types + 1] = one end
-		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, on_offer_ended = offered.on_offer_ended, can_move = offered.can_move, types_to_store = offered.types_to_store }
+		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, on_offer_ended = offered.on_offer_ended, allows_move = offered.allows_move, types_to_store = offered.types_to_store }
 	end, let_go = function(own, offered)
 		find_pointer(function(spot) offered.write(handed.OWN, function(text) if text then o.open_dragged_items_in_new_windows(text, own, spot) end end) end)
 	end, take = function(given, onto, index)
@@ -342,7 +342,7 @@ function M.new(o)
 		local added = ended and ended[own.id] or added_for(own)
 		if not added then return out end
 		local fields = {} --: is(fields, Map(String, Json))
-		for name, one in pairs(values.fields(out)) do fields[name] = one end
+		for name, one in pairs(values.expect_fields(out)) do fields[name] = one end
 		for name, one in pairs(added) do fields[name] = one end
 		return { discriminator = "object", fields = fields }
 	end, ending = function(all)

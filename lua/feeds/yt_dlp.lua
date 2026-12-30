@@ -16,7 +16,7 @@ local yt_dlp = require("commands.made.yt_dlp")
 
 --: local Json = json.Json
 --: local Running = results.Operation
---: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), address = String, place = places.Place, folder = folders.Folder, every_ms = Number }
+--: Options = { tools = results.EventLoop, program = commands.Program, environment = List(String), address = String, place = places.PathCapability, folder = folders.Folder, every_ms = Number }
 --: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 return function(options)
@@ -32,11 +32,11 @@ return function(options)
 		local list = { yt_dlp.itself.ignore_config(), yt_dlp.itself.no_cache_dir(), yt_dlp.itself.no_warnings() }
 		--: is(list, List(yt_dlp.OfYtDlp))
 		for _, one in ipairs(arguments) do list[#list + 1] = one end
-		local started, why = options.program:run(yt_dlp.itself.call(list), { directory = options.place, environment = options.environment }, { output = hear, on_stderr = function(bytes)
+		local started, why = options.program:run(yt_dlp.itself.call(list), { process_working_directory = options.place, environment = options.environment }, { on_output = hear, on_stderr = function(bytes)
 			said = (said .. bytes):sub(-2000)
 		end, on_exit = function(ending)
 			if is_stopped then return told({ discriminator = "stopped" }) end
-			if ending.code == 0 then return told(results.success_without_value) end
+			if ending.process_exit_code == 0 then return told(results.success_without_value) end
 			local problem = said:match("ERROR: ([^\n]*)") or said
 			-- What it says of a network that isn't there, a site that is busy or doesn't answer.
 			if problem:find("HTTP Error 5%d%d") or problem:find("HTTP Error 429") or problem:find("Unable to download") and (problem:find("refused") or problem:find("timed out") or problem:find("resolve")) then return told({ discriminator = "not now", error_message = problem }) end
@@ -56,7 +56,7 @@ return function(options)
 		--: is(output, List(String))
 		return run(arguments, function(bytes) output[#output + 1] = bytes end, function(result)
 			if result.discriminator ~= "done" then return told(result) end
-			local worked, value = pcall(function() return json.read(table.concat(output)) end)
+			local worked, value = pcall(function() return json.parse(table.concat(output)) end)
 			if not worked then value = nil end
 			local fields = value ~= nil and schema.fields(value) or nil
 			if fields then told(results.success(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
@@ -68,9 +68,9 @@ return function(options)
 		--: is(format, String)
 		--: is(ending, String)
 		--: is(place, folders.EntryDestination)
-		--: is(told, results.ResultCallback(folders.PlacedFile))
+		--: is(told, results.ResultCallback(folders.FileEntry))
 		--: returns(Running)
-		local steps, line = results.steps_with_progress(), ""
+		local steps, line = results.create_operation_sequence_with_progress(), ""
 		count = count + 1
 		local name = ("%d.%s"):format(count, ending)
 		steps.set_current_operation(run({ yt_dlp.itself.format(format), yt_dlp.itself.no_part(), yt_dlp.itself.newline(), yt_dlp.itself.progress_template("download:%(progress.downloaded_bytes)s of %(progress.total_bytes)s"), yt_dlp.itself.output(name),
@@ -83,7 +83,7 @@ return function(options)
 			line = line:match("[^\n]*$") or ""
 		end, function(result)
 			local function clean(outcome)
-				--: is(outcome, results.Result(folders.PlacedFile))
+				--: is(outcome, results.Result(folders.FileEntry))
 				--: returns()
 				steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
@@ -101,7 +101,7 @@ return function(options)
 				if found.discriminator ~= "done" then return told(found) end
 				local file = found.value
 				if file.discriminator ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
-				steps.set_current_operation(folders.add_copy(file.file, place, function(copied) if copied.discriminator == "done" then clean(results.success(copied.value.value)) else clean(copied) end end))
+				steps.set_current_operation(folders.copy_file(file.file, place, function(copied) if copied.discriminator == "done" then clean(results.success(copied.value.value)) else clean(copied) end end))
 			end))
 		end))
 		return steps.operation
@@ -147,7 +147,7 @@ return function(options)
 			local all = result.value
 			local made = { about = { title = schema.text(all.title) or "", text = schema.text(all.description) or "", page_address = schema.text(all.webpage_url) or options.address }, entries = {} } --: is(made, Read)
 			local alone = { discriminator = "object", fields = all } --: is(alone, Json)
-			local distinct = keys.new()
+			local distinct = keys.create_deduplicator()
 			for i, one in ipairs(schema.items(all.entries) or { alone }) do
 				local own = schema.fields(one)
 				if not own then continue end

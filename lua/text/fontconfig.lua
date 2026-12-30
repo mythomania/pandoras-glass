@@ -641,7 +641,7 @@ local BINDINGS = { weak = true, strong = true, same = true }
 local TARGETS = { pattern = true, font = true, scan = true }
 
 -- What is read from the file system.
---: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
 
 local Config = {}
 Config.__index = Config
@@ -1007,7 +1007,7 @@ function Loader:filename(p, keep_relative)
 		if not home then return nil end
 		p = home .. p:sub(2)
 	end
-	if path.is_abs(p) then return path.normalize(p) end
+	if path.is_absolute(p) then return path.normalize(p) end
 	-- There is no working directory when it was removed; no relative name is found then.
 	if keep_relative or not self.cwd then return p end
 	return path.normalize(self.cwd .. "/" .. p)

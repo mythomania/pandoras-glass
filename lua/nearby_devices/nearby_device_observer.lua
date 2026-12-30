@@ -56,8 +56,8 @@ function kinds.Compare(watcher)
 			discriminator = "compare",
 			code = value.code,
 			go_on = function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.boolean.unwrap(given), own_told) end, kinds.Pairing(watcher), watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.boolean_wrapper.unwrap(given), own_told) end, kinds.Pairing(watcher), watcher.began, function(result)
 				local call = { does = "nearby_device.Compare.go_on", on = on(), given = given_noted, result = result } --: is(call, Compare_go_on)
 				return call
 			end)(told)
@@ -72,7 +72,7 @@ end
 function texts.Compare(value)
 	--: is(value, nearby_device.Compare)
 	--: returns(String)
-	return call_observer.fields("Compare", call_observer.field("code", call_observer.quoted(value.code)))
+	return call_observer.format_record("Compare", call_observer.format_field("code", call_observer.quote_text(value.code)))
 end
 function walks.Compare(value, visitor)
 	--: is(value, nearby_device.Compare)
@@ -113,7 +113,7 @@ end
 function texts.TypeThere(value)
 	--: is(value, nearby_device.TypeThere)
 	--: returns(String)
-	return call_observer.fields("TypeThere", call_observer.field("code", call_observer.quoted(value.code)))
+	return call_observer.format_record("TypeThere", call_observer.format_field("code", call_observer.quote_text(value.code)))
 end
 function walks.TypeThere(value, visitor)
 	--: is(value, nearby_device.TypeThere)
@@ -140,8 +140,8 @@ function kinds.TypeHere(watcher)
 		local wrapped = {
 			discriminator = "type here",
 			go_on = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.text.unwrap(given), own_told) end, kinds.Pairing(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_go_on(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Pairing(watcher), watcher.began, function(result)
 				local call = { does = "nearby_device.TypeHere.go_on", on = on(), given = given_noted, result = result } --: is(call, TypeHere_go_on)
 				return call
 			end)(told)
@@ -232,15 +232,15 @@ function kinds.NearbyDevice(watcher)
 				local call = { does = "nearby_device.NearbyDevice.pair", on = on(), result = result } --: is(call, NearbyDevice_pair)
 				return call
 			end) or nil,
-			connect = own_connect and call_observer.wrap_async_function(own_connect, call_observer.no_value, watcher.began, function(result)
+			connect = own_connect and call_observer.wrap_async_function(own_connect, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "nearby_device.NearbyDevice.connect", on = on(), result = result } --: is(call, NearbyDevice_connect)
 				return call
 			end) or nil,
-			disconnect = own_disconnect and call_observer.wrap_async_function(own_disconnect, call_observer.no_value, watcher.began, function(result)
+			disconnect = own_disconnect and call_observer.wrap_async_function(own_disconnect, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "nearby_device.NearbyDevice.disconnect", on = on(), result = result } --: is(call, NearbyDevice_disconnect)
 				return call
 			end) or nil,
-			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value, watcher.began, function(result)
+			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "nearby_device.NearbyDevice.forget", on = on(), result = result } --: is(call, NearbyDevice_forget)
 				return call
 			end) or nil,
@@ -254,7 +254,7 @@ end
 function texts.NearbyDevice(value)
 	--: is(value, nearby_device.NearbyDevice)
 	--: returns(String)
-	return call_observer.fields("NearbyDevice", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("what", call_observer.optional_text(call_observer.quoted)(value.what)) .. call_observer.field("belongs_here", call_observer.boolean_text(value.belongs_here)) .. call_observer.field("is_connected", call_observer.boolean_text(value.is_connected)) .. call_observer.field("charge", call_observer.optional_text(call_observer.number_text)(value.charge)))
+	return call_observer.format_record("NearbyDevice", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("what", call_observer.create_optional_formatter(call_observer.quote_text)(value.what)) .. call_observer.format_field("belongs_here", call_observer.text_from_boolean(value.belongs_here)) .. call_observer.format_field("is_connected", call_observer.text_from_boolean(value.is_connected)) .. call_observer.format_field("charge", call_observer.create_optional_formatter(call_observer.text_from_number)(value.charge)))
 end
 function walks.NearbyDevice(value, visitor)
 	--: is(value, nearby_device.NearbyDevice)
@@ -280,13 +280,13 @@ function kinds.Radio(watcher)
 		local kept = {} --: is(kept, List(nearby_device.Radio))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			find_whether_on = call_observer.wrap_async_function(own_find_whether_on, call_observer.boolean, watcher.began, function(result)
+			find_whether_on = call_observer.wrap_async_function(own_find_whether_on, call_observer.boolean_wrapper, watcher.began, function(result)
 				local call = { does = "nearby_device.Radio.find_whether_on", on = on(), result = result } --: is(call, Radio_find_whether_on)
 				return call
 			end),
 			change = function(given, told)
-			local given_noted = call_observer.boolean.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "nearby_device.Radio.change", on = on(), given = given_noted, result = result } --: is(call, Radio_change)
 				return call
 			end)(told)
@@ -327,7 +327,7 @@ function kinds.NearbyDevices(watcher)
 		local kept = {} --: is(kept, List(nearby_device.NearbyDevices))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.NearbyDevice(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.NearbyDevice(watcher)), watcher.began, function(result)
 				local call = { does = "nearby_device.NearbyDevices.list", on = on(), result = result } --: is(call, NearbyDevices_list)
 				return call
 			end),
@@ -335,7 +335,7 @@ function kinds.NearbyDevices(watcher)
 				local call = { does = "nearby_device.NearbyDevices.look_around", on = on(), heard = heard } --: is(call, NearbyDevices_look_around)
 				return call
 			end),
-			radio = call_observer.optional(kinds.Radio(watcher)).wrap(value.radio),
+			radio = call_observer.create_optional_wrapper(kinds.Radio(watcher)).wrap(value.radio),
 		} --: is(wrapped, nearby_device.NearbyDevices)
 		kept[1] = wrapped
 		NearbyDevices_originals[wrapped] = value
@@ -346,7 +346,7 @@ end
 function texts.NearbyDevices(value)
 	--: is(value, nearby_device.NearbyDevices)
 	--: returns(String)
-	return call_observer.fields("NearbyDevices", call_observer.field("radio", call_observer.optional_text(texts.Radio)(value.radio)))
+	return call_observer.format_record("NearbyDevices", call_observer.format_field("radio", call_observer.create_optional_formatter(texts.Radio)(value.radio)))
 end
 function walks.NearbyDevices(value, visitor)
 	--: is(value, nearby_device.NearbyDevices)
@@ -430,7 +430,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.NearbyDevice))(call.result, visitor)
 	else
 		walks.NearbyDevices(call.on, visitor)
-		call_observer.walk_heard(walks.NearbyDevice)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.NearbyDevice)(call.heard, visitor)
 	end
 end
 
@@ -438,27 +438,27 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "nearby_device.Compare.go_on" then
-		return texts.Compare(call.on) .. ": go_on(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(texts.Pairing)(call.result)
+		return texts.Compare(call.on) .. ": go_on(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(texts.Pairing)(call.result)
 	elseif call.does == "nearby_device.TypeThere.go_on" then
-		return texts.TypeThere(call.on) .. ": go_on()" .. call_observer.result_text(texts.Pairing)(call.result)
+		return texts.TypeThere(call.on) .. ": go_on()" .. call_observer.create_result_formatter(texts.Pairing)(call.result)
 	elseif call.does == "nearby_device.TypeHere.go_on" then
-		return texts.TypeHere(call.on) .. ": go_on(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Pairing)(call.result)
+		return texts.TypeHere(call.on) .. ": go_on(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Pairing)(call.result)
 	elseif call.does == "nearby_device.NearbyDevice.pair" then
-		return texts.NearbyDevice(call.on) .. ": pair()" .. call_observer.result_text(texts.Pairing)(call.result)
+		return texts.NearbyDevice(call.on) .. ": pair()" .. call_observer.create_result_formatter(texts.Pairing)(call.result)
 	elseif call.does == "nearby_device.NearbyDevice.connect" then
-		return texts.NearbyDevice(call.on) .. ": connect()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NearbyDevice(call.on) .. ": connect()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "nearby_device.NearbyDevice.disconnect" then
-		return texts.NearbyDevice(call.on) .. ": disconnect()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NearbyDevice(call.on) .. ": disconnect()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "nearby_device.NearbyDevice.forget" then
-		return texts.NearbyDevice(call.on) .. ": forget()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.NearbyDevice(call.on) .. ": forget()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "nearby_device.Radio.find_whether_on" then
-		return texts.Radio(call.on) .. ": find_whether_on()" .. call_observer.result_text(call_observer.boolean_text)(call.result)
+		return texts.Radio(call.on) .. ": find_whether_on()" .. call_observer.create_result_formatter(call_observer.text_from_boolean)(call.result)
 	elseif call.does == "nearby_device.Radio.change" then
-		return texts.Radio(call.on) .. ": change(" .. call_observer.boolean_text(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Radio(call.on) .. ": change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "nearby_device.NearbyDevices.list" then
-		return texts.NearbyDevices(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.NearbyDevice))(call.result)
+		return texts.NearbyDevices(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.NearbyDevice))(call.result)
 	else
-		return texts.NearbyDevices(call.on) .. ": look_around()" .. call_observer.heard_text(texts.NearbyDevice)(call.heard)
+		return texts.NearbyDevices(call.on) .. ": look_around()" .. call_observer.create_subscription_event_formatter(texts.NearbyDevice)(call.heard)
 	end
 end
 

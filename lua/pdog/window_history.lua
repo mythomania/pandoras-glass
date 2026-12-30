@@ -88,8 +88,8 @@ function M.new(o)
 		local function take(change, saved, i)
 			--: is(change, Optional(Change)); is(saved, Optional(Json)); is(i, Number)
 			--: returns()
-			local item = values.is_list(saved) and values.items(saved)[i] or nil
-			local time = item ~= nil and values.fields(item)[TIME] or nil
+			local item = values.is_list(saved) and values.expect_items(saved)[i] or nil
+			local time = item ~= nil and values.expect_fields(item)[TIME] or nil
 			if change then stamp(change, type(time) == "number" and time or nil) end
 		end
 		for i = 1, #done do take(done[i], saved_done, i) end

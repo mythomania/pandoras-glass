@@ -10,7 +10,7 @@
 local changes = require("object_store.change_tracking")
 local hash = require("web.hash")
 local indexed = require("search.indexed_source")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local looks = require("image.previews")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
@@ -63,7 +63,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(looks.PreviewCache)
-	local files, root, unpacker, write = o.files, o.root, inflates(o.memory), png_file(o.memory)
+	local files, root, unpacker, write = o.files, o.root, create_inflate(o.memory), png_file(o.memory)
 	local failed_in = "fail/" .. o.name .. "-" .. READS
 
 	-- What a PNG says about itself before its pixels (PNG, 11.3.3). Qt packs what is long.
@@ -254,7 +254,7 @@ function M.new(o)
 		-- The standard: of what is in these folders, none are made.
 		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
 		local address, changed_at, bytes_count = M.address(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
-		local name = hash.hex(hash.md5(address)) .. ".png"
+		local name = hash.hex_from_bytes(hash.md5(address)) .. ".png"
 		local known_of = nil --: is(known_of, Optional(pictures.ImageInfo))
 		local function at(where)
 			--: is(where, String)
@@ -310,7 +310,7 @@ function M.new(o)
 	local function forget(path)
 		--: is(path, String)
 		--: returns()
-		local name = hash.hex(hash.md5(M.address(path))) .. ".png"
+		local name = hash.hex_from_bytes(hash.md5(M.address(path))) .. ".png"
 		local folders = { failed_in } --: is(folders, List(String))
 		for _, one in ipairs(SIZES) do folders[#folders + 1] = one.name end
 		for _, folder in ipairs(folders) do

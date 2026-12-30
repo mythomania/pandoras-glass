@@ -91,7 +91,7 @@ function M.new(o)
 		--: is(address, String)
 		--: returns(Optional(String))
 		local path = address:match("^file://(/.*)$")
-		return path and percent.decoded(path) or nil
+		return path and percent.decode(path) or nil
 	end
 
 	local function read(text)
@@ -99,7 +99,7 @@ function M.new(o)
 		--: returns(Optional(Json), Optional(String))
 		text = text:gsub("^\239\187\191", "")
 		if not json.is_utf8(text) then return nil, "it isn't UTF-8" end
-		local value, why = json.read_in_order(text, DEEPEST)
+		local value, why = json.parse_in_order(text, DEEPEST)
 		if value == nil then return nil, "it isn't valid JSON: " .. (why or "") end
 		if type(value) ~= "table" or value.discriminator ~= "object" then return nil, "it isn't a schema" end
 		return value, nil

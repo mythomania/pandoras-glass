@@ -6,31 +6,31 @@ local hash = require("web.hash")
 
 local M = {}
 
-function M.new()
+function M.create_deduplicator()
 	--: returns(Function({ String }, { String }))
-	local counts, taken = {}, {}
-	--: is(counts, Map(String, Number)); is(taken, Set(String))
+	local counts, used_keys = {}, {}
+	--: is(counts, Map(String, Number)); is(used_keys, Set(String))
 	return function(key)
-		local own = key
-		while taken[own] do
+		local unique_key = key
+		while used_keys[unique_key] do
 			counts[key] = (counts[key] or 1) + 1
-			own = ("%s %d"):format(key, counts[key] or 0)
+			unique_key = ("%s %d"):format(key, counts[key] or 0)
 		end
-		taken[own] = true
-		return own
+		used_keys[unique_key] = true
+		return unique_key
 	end
 end
 
 -- 128 bits, so accidental collisions are practically impossible.
-local DIGITS = 32
+local KEY_DIGITS = 32
 
-function M.of_content(texts)
+function M.key_from_content(texts)
 	--: is(texts, List(String))
 	--: returns(String)
-	local all = {}
-	--: is(all, List(String))
-	for i, one in ipairs(texts) do all[i] = #one .. " " .. one end
-	return hash.hex(hash.sha256(table.concat(all))):sub(1, DIGITS)
+	local parts = {}
+	--: is(parts, List(String))
+	for i, text in ipairs(texts) do parts[i] = #text .. " " .. text end
+	return hash.hex_from_bytes(hash.sha256(table.concat(parts))):sub(1, KEY_DIGITS)
 end
 
 return M

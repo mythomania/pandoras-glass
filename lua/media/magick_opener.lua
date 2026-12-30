@@ -120,7 +120,7 @@ return function(workshop, memory)
 								--: is(exif, Optional(String))
 								--: returns()
 								local opened = { picture = picture, icc_profile = profile, exif = exif, about = about, close = function() end } --: is(opened, opening.OpenedPicture)
-								bench.tell(results.with_losses(opened, losses))
+								bench.tell(results.success_with_data_losses(opened, losses))
 							end
 							if not ("\n" .. (rest or "")):find("\nexif:") then return tell(nil) end
 							bench.run(command.call({ command.raw(name .. "[0]"), command.raw("exif:-") }), nil, function(exif) tell(profiles.turned_right((exif:gsub("^Exif%z%z", "")))) end)

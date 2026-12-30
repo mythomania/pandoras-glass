@@ -30,13 +30,13 @@ local M = {}
 
 function M.source(options)
 	--: is(options, ToFind(T))
-	--: returns(sources.Source(T))
+	--: returns(sources.IndexSource(T))
 	local tools, find_one, properties_of = options.event_loop, options.find_one, options.properties_of
 	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
 	--: is(ask_for, sources.RequestProperties(T))
 	return { list_changes = function(known, told)
 		return options.card_store.list_changes(known, function(new) if new.discriminator == "done" then told(results.success(changes.map_items(new.value, options.item_from_card))) else told(new) end end)
-	end, find_by_keys = sources.one_by_one(function(key, told)
+	end, find_by_keys = sources.create_find_by_keys(function(key, told)
 		return find_one(key, function(one)
 			if one.discriminator ~= "done" then return told(one) end
 			local thing = one.value
@@ -44,7 +44,7 @@ function M.source(options)
 			local own = { key = key, stamp = "", item = thing } --: is(own, changes.ChangedItem(T))
 			told(results.success(own))
 		end)
-	end), ask_for = ask_for, follow = function(tell)
+	end), request_item_properties = ask_for, subscribe_to_item_changes = function(tell)
 		local is_over = false
 		local function again()
 			--: returns()
@@ -54,16 +54,16 @@ function M.source(options)
 		end
 		tools.schedule(again, tools.now_ms() + options.poll_ms)
 		return { cancel = function() is_over = true end }
-	end, is_notified_immediately = function() return false end, again_ms = options.poll_ms, is_tree = false, version = "1" }
+	end, is_notified_immediately = function() return false end, check_interval_ms = options.poll_ms, has_hierarchical_keys = false, version = "1" }
 end
 
 function M.subscribe_by_polling(tools, poll_ms, cards, given)
 	--: is(tools, results.EventLoop)
 	--: is(poll_ms, Number)
 	--: is(cards, Cards)
-	--: is(given, results.Follower(Changed))
+	--: is(given, results.EventListener(Changed))
 	--: returns(Running)
-	local steps, follower, is_over, known, stamps, token, is_first = results.create_operation_sequence(), results.steady(given), false, {}, {}, "", true
+	local steps, follower, is_over, known, stamps, token, is_first = results.create_operation_sequence(), results.create_deduplicating_listener(given), false, {}, {}, "", true
 	--: is(known, Map(String, Card)); is(stamps, Map(String, String)); is(token, String)
 	local look
 	local function again()
@@ -74,13 +74,13 @@ function M.subscribe_by_polling(tools, poll_ms, cards, given)
 		steps.set_current_operation(cards.list_changes(changes.previous_state_from_stamps(tools, token, stamps), function(listed)
 			if is_over then return end
 			if listed.discriminator ~= "done" then
-				follower.interrupted(results.error_message_from_result(listed))
+				follower.on_interrupted(results.error_message_from_result(listed))
 				return again()
 			end
 			local new, was_first = listed.value, is_first
 			token, is_first = new.token, false
 			-- Two changes of the same card since the last look are heard as one.
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			local gone = new.deleted_keys
 			if new.is_complete then
 				local there = {}

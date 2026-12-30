@@ -16,43 +16,43 @@
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 
---: Answer = Function({ List(Number), String }, { List(Number), String })
---: Prepare = Function({}, { Answer })
---: Film = { read = Function({ Number, memories.Bytes }, { Optional(Number) }), rewind = Function({}, {}) }
---: Readable = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
+--: RequestHandler = Function({ List(Number), String }, { List(Number), String })
+--: PrepareRequestHandler = Function({}, { RequestHandler })
+--: InputFile = { read = Function({ Number, memories.Bytes }, { Optional(Number) }), rewind = Function({}, {}) }
+--: ReadableFile = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
 --: SharedMemoryWriter = { write = Function({ Number, memories.Bytes }, { Boolean }) }
---: ChildProcessPlatform = { memory = memories.Memory, film = Optional(Film), readable = List(Readable), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), share_memory = Function({}, {}), lock = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
+--: ChildProcessPlatform = { memory = memories.Memory, input_file = Optional(InputFile), readable_files = List(ReadableFile), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), create_shared_memory = Function({}, {}), enter_sandbox = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
 
-local function child(inside, prepare)
-	--: is(inside, ChildProcessPlatform)
-	--: is(prepare, Prepare)
+local function run_child(platform, prepare)
+	--: is(platform, ChildProcessPlatform)
+	--: is(prepare, PrepareRequestHandler)
 	--: returns()
-	local helps = false
-	local worked, answer_or_why = pcall(function()
-		inside.share_memory()
-		local prepared = prepare()
-		local is_doubly, why = inside.lock()
-		if is_doubly == nil then error(why or "it can't be locked", 0) end
-		helps = is_doubly
-		return prepared
+	local is_fully_sandboxed = false
+	local is_prepared, handler_or_error = pcall(function()
+		platform.create_shared_memory()
+		local request_handler = prepare()
+		local is_fully_enforced, error_message = platform.enter_sandbox()
+		if is_fully_enforced == nil then error(error_message or "it can't be locked", 0) end
+		is_fully_sandboxed = is_fully_enforced
+		return request_handler
 	end)
-	if not worked then
-		inside.write_bytes(message.write("e", {}, answer_or_why))
+	if not is_prepared then
+		platform.write_bytes(message.serialize("e", {}, handler_or_error))
 		return
 	end
-	local answer = answer_or_why
-	inside.write_bytes(message.write("r", { helps and 1 or 0 }, ""))
+	local handle_request = handler_or_error
+	platform.write_bytes(message.serialize("r", { is_fully_sandboxed and 1 or 0 }, ""))
 	while true do
-		local bytes = inside.receive_bytes(message.SIZE)
-		local question = bytes and message.read(bytes)
-		if not question then return end
+		local bytes = platform.receive_bytes(message.SIZE_BYTES)
+		local request = bytes and message.parse(bytes)
+		if not request then return end
 		-- Also a number that no message can have is an error that the other side gets.
-		local worked, written = pcall(function()
-			local numbers, text = answer(question.numbers, question.text)
-			return message.write("a", numbers, text)
+		local is_handled, response_or_error = pcall(function()
+			local numbers, text = handle_request(request.numbers, request.text)
+			return message.serialize("a", numbers, text)
 		end)
-		if not inside.write_bytes(worked and written or message.write("e", {}, written)) then return end
+		if not platform.write_bytes(is_handled and response_or_error or message.serialize("e", {}, response_or_error)) then return end
 	end
 end
 
-return child
+return run_child

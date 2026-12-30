@@ -4,22 +4,22 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Look.link", "Notified.text", "Notified.title", "Paste.text", "PictureData.bytes", "Screen.directory", "Screen.title", "Stretch.text", "WantsToCopy.text")
---: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = terminal.Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(terminal.Color), back_color = Optional(terminal.Color), underline_color = Optional(terminal.Color), link = Optional(call_observer.Content) }
---: Stretch = { text = call_observer.Content, column = Number, cells_per_character = Number, is_one_character = Boolean, look = Look }
+--: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = terminal.Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(terminal.Color), back_color = Optional(terminal.Color), underline_color = Optional(terminal.Color), link = Optional(call_observer.ObservedContent) }
+--: Stretch = { text = call_observer.ObservedContent, column = Number, cells_per_character = Number, is_one_character = Boolean, look = Look }
 --: Character = { discriminator = "character" }
 --: Key = OneOf(Character, terminal.Named)
 --: Press = { key = Key, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean, has_super = Boolean }
---: PictureData = { kind = terminal.PictureKind, width = Number, height = Number, bytes = call_observer.Content }
+--: PictureData = { kind = terminal.PictureKind, width = Number, height = Number, bytes = call_observer.ObservedContent }
 --: Picture = { column = Number, columns = Number, rows = Number, part = terminal.Part, shift_x_pixels = Number, shift_y_pixels = Number, is_below_text = Boolean, data = PictureData }
 --: Row = { stretches = List(Stretch), shown_columns = Number, goes_on = Boolean, marks = List(terminal.Mark), pictures = List(Picture) }
 --: Line = { stretches = List(Stretch), columns = Number, marks = List(terminal.Mark) }
---: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = call_observer.Content, directory = call_observer.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.ExitStatus) }
+--: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = call_observer.ObservedContent, directory = call_observer.ObservedContent, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.ExitStatus) }
 --: Seen = { discriminator = "seen", screen = Screen }
---: Notified = { discriminator = "notified", title = call_observer.Content, text = call_observer.Content }
---: WantsToCopy = { discriminator = "wants to copy", text = call_observer.Content }
+--: Notified = { discriminator = "notified", title = call_observer.ObservedContent, text = call_observer.ObservedContent }
+--: WantsToCopy = { discriminator = "wants to copy", text = call_observer.ObservedContent }
 --: Happening = OneOf(Seen, terminal.Rang, Notified, terminal.CommandEnded, WantsToCopy)
 --: Typed = {  }
---: Paste = { text = call_observer.Content, may_run_lines = Boolean }
+--: Paste = { text = call_observer.ObservedContent, may_run_lines = Boolean }
 --: Variable = { name = String }
 --: NewTerminal = { name = String, program_and_arguments = List(String), directory = String, environment = List(Variable), size = terminal.Size, unclear_codes = List(terminal.UnclearCode) }
 --: History_list_lines = { does = "terminal.History.list_lines", on = terminal.History, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Line))) }
@@ -65,7 +65,7 @@ end
 function texts.Numbered(value)
 	--: is(value, terminal.Numbered)
 	--: returns(String)
-	return call_observer.fields("Numbered", call_observer.field("number", call_observer.number_text(value.number)))
+	return call_observer.format_record("Numbered", call_observer.format_field("number", call_observer.text_from_number(value.number)))
 end
 
 function kinds.Exact(_)
@@ -76,7 +76,7 @@ end
 function texts.Exact(value)
 	--: is(value, terminal.Exact)
 	--: returns(String)
-	return call_observer.fields("Exact", call_observer.field("red", call_observer.number_text(value.red)) .. call_observer.field("green", call_observer.number_text(value.green)) .. call_observer.field("blue", call_observer.number_text(value.blue)))
+	return call_observer.format_record("Exact", call_observer.format_field("red", call_observer.text_from_number(value.red)) .. call_observer.format_field("green", call_observer.text_from_number(value.green)) .. call_observer.format_field("blue", call_observer.text_from_number(value.blue)))
 end
 
 function kinds.Color(_)
@@ -99,7 +99,7 @@ end
 function texts.Underline(value)
 	--: is(value, terminal.Underline)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Look(watcher)
@@ -108,7 +108,7 @@ function kinds.Look(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Look)
 		--: returns(Look)
-		local own = { is_bold = value.is_bold, is_faint = value.is_faint, is_italic = value.is_italic, underline = value.underline, is_blinking = value.is_blinking, is_inverse = value.is_inverse, is_hidden = value.is_hidden, is_struck = value.is_struck, is_overlined = value.is_overlined, text_color = value.text_color, back_color = value.back_color, underline_color = value.underline_color, link = call_observer.optional(call_observer.content(keeps(watcher, "Look.link"))).create_observed_value(value.link) } --: is(own, Look)
+		local own = { is_bold = value.is_bold, is_faint = value.is_faint, is_italic = value.is_italic, underline = value.underline, is_blinking = value.is_blinking, is_inverse = value.is_inverse, is_hidden = value.is_hidden, is_struck = value.is_struck, is_overlined = value.is_overlined, text_color = value.text_color, back_color = value.back_color, underline_color = value.underline_color, link = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Look.link"))).create_observed_value(value.link) } --: is(own, Look)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -116,7 +116,7 @@ end
 function texts.Look(value)
 	--: is(value, Look)
 	--: returns(String)
-	return call_observer.fields("Look", call_observer.field("is_bold", call_observer.boolean_text(value.is_bold)) .. call_observer.field("is_faint", call_observer.boolean_text(value.is_faint)) .. call_observer.field("is_italic", call_observer.boolean_text(value.is_italic)) .. call_observer.field("underline", texts.Underline(value.underline)) .. call_observer.field("is_blinking", call_observer.boolean_text(value.is_blinking)) .. call_observer.field("is_inverse", call_observer.boolean_text(value.is_inverse)) .. call_observer.field("is_hidden", call_observer.boolean_text(value.is_hidden)) .. call_observer.field("is_struck", call_observer.boolean_text(value.is_struck)) .. call_observer.field("is_overlined", call_observer.boolean_text(value.is_overlined)) .. call_observer.field("text_color", call_observer.optional_text(texts.Color)(value.text_color)) .. call_observer.field("back_color", call_observer.optional_text(texts.Color)(value.back_color)) .. call_observer.field("underline_color", call_observer.optional_text(texts.Color)(value.underline_color)) .. call_observer.field("link", call_observer.optional_text(call_observer.content_text)(value.link)))
+	return call_observer.format_record("Look", call_observer.format_field("is_bold", call_observer.text_from_boolean(value.is_bold)) .. call_observer.format_field("is_faint", call_observer.text_from_boolean(value.is_faint)) .. call_observer.format_field("is_italic", call_observer.text_from_boolean(value.is_italic)) .. call_observer.format_field("underline", texts.Underline(value.underline)) .. call_observer.format_field("is_blinking", call_observer.text_from_boolean(value.is_blinking)) .. call_observer.format_field("is_inverse", call_observer.text_from_boolean(value.is_inverse)) .. call_observer.format_field("is_hidden", call_observer.text_from_boolean(value.is_hidden)) .. call_observer.format_field("is_struck", call_observer.text_from_boolean(value.is_struck)) .. call_observer.format_field("is_overlined", call_observer.text_from_boolean(value.is_overlined)) .. call_observer.format_field("text_color", call_observer.create_optional_formatter(texts.Color)(value.text_color)) .. call_observer.format_field("back_color", call_observer.create_optional_formatter(texts.Color)(value.back_color)) .. call_observer.format_field("underline_color", call_observer.create_optional_formatter(texts.Color)(value.underline_color)) .. call_observer.format_field("link", call_observer.create_optional_formatter(call_observer.text_from_content)(value.link)))
 end
 
 function kinds.MarkKind(_)
@@ -127,7 +127,7 @@ end
 function texts.MarkKind(value)
 	--: is(value, terminal.MarkKind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Mark(_)
@@ -138,7 +138,7 @@ end
 function texts.Mark(value)
 	--: is(value, terminal.Mark)
 	--: returns(String)
-	return call_observer.fields("Mark", call_observer.field("discriminator", texts.MarkKind(value.discriminator)) .. call_observer.field("column", call_observer.number_text(value.column)) .. call_observer.field("exit_code", call_observer.optional_text(call_observer.number_text)(value.exit_code)))
+	return call_observer.format_record("Mark", call_observer.format_field("discriminator", texts.MarkKind(value.discriminator)) .. call_observer.format_field("column", call_observer.text_from_number(value.column)) .. call_observer.format_field("exit_code", call_observer.create_optional_formatter(call_observer.text_from_number)(value.exit_code)))
 end
 
 function kinds.Part(_)
@@ -149,7 +149,7 @@ end
 function texts.Part(value)
 	--: is(value, terminal.Part)
 	--: returns(String)
-	return call_observer.fields("Part", call_observer.field("x", call_observer.number_text(value.x)) .. call_observer.field("y", call_observer.number_text(value.y)) .. call_observer.field("width", call_observer.number_text(value.width)) .. call_observer.field("height", call_observer.number_text(value.height)))
+	return call_observer.format_record("Part", call_observer.format_field("x", call_observer.text_from_number(value.x)) .. call_observer.format_field("y", call_observer.text_from_number(value.y)) .. call_observer.format_field("width", call_observer.text_from_number(value.width)) .. call_observer.format_field("height", call_observer.text_from_number(value.height)))
 end
 
 function kinds.Stretch(watcher)
@@ -158,7 +158,7 @@ function kinds.Stretch(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Stretch)
 		--: returns(Stretch)
-		local own = { text = call_observer.content(keeps(watcher, "Stretch.text")).create_observed_value(value.text), column = value.column, cells_per_character = value.cells_per_character, is_one_character = value.is_one_character, look = kinds.Look(watcher).create_observed_value(value.look) } --: is(own, Stretch)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Stretch.text")).create_observed_value(value.text), column = value.column, cells_per_character = value.cells_per_character, is_one_character = value.is_one_character, look = kinds.Look(watcher).create_observed_value(value.look) } --: is(own, Stretch)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -166,7 +166,7 @@ end
 function texts.Stretch(value)
 	--: is(value, Stretch)
 	--: returns(String)
-	return call_observer.fields("Stretch", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("column", call_observer.number_text(value.column)) .. call_observer.field("cells_per_character", call_observer.number_text(value.cells_per_character)) .. call_observer.field("is_one_character", call_observer.boolean_text(value.is_one_character)) .. call_observer.field("look", texts.Look(value.look)))
+	return call_observer.format_record("Stretch", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("column", call_observer.text_from_number(value.column)) .. call_observer.format_field("cells_per_character", call_observer.text_from_number(value.cells_per_character)) .. call_observer.format_field("is_one_character", call_observer.text_from_boolean(value.is_one_character)) .. call_observer.format_field("look", texts.Look(value.look)))
 end
 
 function kinds.KeyName(_)
@@ -177,7 +177,7 @@ end
 function texts.KeyName(value)
 	--: is(value, terminal.KeyName)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Character(watcher)
@@ -205,7 +205,7 @@ end
 function texts.Named(value)
 	--: is(value, terminal.Named)
 	--: returns(String)
-	return call_observer.fields("Named", call_observer.field("name", texts.KeyName(value.name)))
+	return call_observer.format_record("Named", call_observer.format_field("name", texts.KeyName(value.name)))
 end
 
 function kinds.Key(watcher)
@@ -240,7 +240,7 @@ end
 function texts.Press(value)
 	--: is(value, Press)
 	--: returns(String)
-	return call_observer.fields("Press", call_observer.field("key", texts.Key(value.key)) .. call_observer.field("has_shift", call_observer.boolean_text(value.has_shift)) .. call_observer.field("has_ctrl", call_observer.boolean_text(value.has_ctrl)) .. call_observer.field("has_alt", call_observer.boolean_text(value.has_alt)) .. call_observer.field("has_super", call_observer.boolean_text(value.has_super)))
+	return call_observer.format_record("Press", call_observer.format_field("key", texts.Key(value.key)) .. call_observer.format_field("has_shift", call_observer.text_from_boolean(value.has_shift)) .. call_observer.format_field("has_ctrl", call_observer.text_from_boolean(value.has_ctrl)) .. call_observer.format_field("has_alt", call_observer.text_from_boolean(value.has_alt)) .. call_observer.format_field("has_super", call_observer.text_from_boolean(value.has_super)))
 end
 
 function kinds.Button(_)
@@ -251,7 +251,7 @@ end
 function texts.Button(value)
 	--: is(value, terminal.Button)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.PointKind(_)
@@ -262,7 +262,7 @@ end
 function texts.PointKind(value)
 	--: is(value, terminal.PointKind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Point(_)
@@ -273,7 +273,7 @@ end
 function texts.Point(value)
 	--: is(value, terminal.Point)
 	--: returns(String)
-	return call_observer.fields("Point", call_observer.field("discriminator", texts.PointKind(value.discriminator)) .. call_observer.field("button", call_observer.optional_text(texts.Button)(value.button)) .. call_observer.field("column", call_observer.number_text(value.column)) .. call_observer.field("row", call_observer.number_text(value.row)) .. call_observer.field("x", call_observer.number_text(value.x)) .. call_observer.field("y", call_observer.number_text(value.y)) .. call_observer.field("has_shift", call_observer.boolean_text(value.has_shift)) .. call_observer.field("has_ctrl", call_observer.boolean_text(value.has_ctrl)) .. call_observer.field("has_alt", call_observer.boolean_text(value.has_alt)))
+	return call_observer.format_record("Point", call_observer.format_field("discriminator", texts.PointKind(value.discriminator)) .. call_observer.format_field("button", call_observer.create_optional_formatter(texts.Button)(value.button)) .. call_observer.format_field("column", call_observer.text_from_number(value.column)) .. call_observer.format_field("row", call_observer.text_from_number(value.row)) .. call_observer.format_field("x", call_observer.text_from_number(value.x)) .. call_observer.format_field("y", call_observer.text_from_number(value.y)) .. call_observer.format_field("has_shift", call_observer.text_from_boolean(value.has_shift)) .. call_observer.format_field("has_ctrl", call_observer.text_from_boolean(value.has_ctrl)) .. call_observer.format_field("has_alt", call_observer.text_from_boolean(value.has_alt)))
 end
 
 function kinds.Size(_)
@@ -284,7 +284,7 @@ end
 function texts.Size(value)
 	--: is(value, terminal.Size)
 	--: returns(String)
-	return call_observer.fields("Size", call_observer.field("columns", call_observer.number_text(value.columns)) .. call_observer.field("rows", call_observer.number_text(value.rows)) .. call_observer.field("cell_width_pixels", call_observer.optional_text(call_observer.number_text)(value.cell_width_pixels)) .. call_observer.field("cell_height_pixels", call_observer.optional_text(call_observer.number_text)(value.cell_height_pixels)))
+	return call_observer.format_record("Size", call_observer.format_field("columns", call_observer.text_from_number(value.columns)) .. call_observer.format_field("rows", call_observer.text_from_number(value.rows)) .. call_observer.format_field("cell_width_pixels", call_observer.create_optional_formatter(call_observer.text_from_number)(value.cell_width_pixels)) .. call_observer.format_field("cell_height_pixels", call_observer.create_optional_formatter(call_observer.text_from_number)(value.cell_height_pixels)))
 end
 
 function kinds.PictureKind(_)
@@ -295,7 +295,7 @@ end
 function texts.PictureKind(value)
 	--: is(value, terminal.PictureKind)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.PictureData(watcher)
@@ -304,7 +304,7 @@ function kinds.PictureData(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.PictureData)
 		--: returns(PictureData)
-		local own = { kind = value.kind, width = value.width, height = value.height, bytes = call_observer.content(keeps(watcher, "PictureData.bytes")).create_observed_value(value.bytes) } --: is(own, PictureData)
+		local own = { kind = value.kind, width = value.width, height = value.height, bytes = call_observer.create_content_wrapper(keeps(watcher, "PictureData.bytes")).create_observed_value(value.bytes) } --: is(own, PictureData)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -312,7 +312,7 @@ end
 function texts.PictureData(value)
 	--: is(value, PictureData)
 	--: returns(String)
-	return call_observer.fields("PictureData", call_observer.field("kind", texts.PictureKind(value.kind)) .. call_observer.field("width", call_observer.number_text(value.width)) .. call_observer.field("height", call_observer.number_text(value.height)) .. call_observer.field("bytes", call_observer.content_text(value.bytes)))
+	return call_observer.format_record("PictureData", call_observer.format_field("kind", texts.PictureKind(value.kind)) .. call_observer.format_field("width", call_observer.text_from_number(value.width)) .. call_observer.format_field("height", call_observer.text_from_number(value.height)) .. call_observer.format_field("bytes", call_observer.text_from_content(value.bytes)))
 end
 
 function kinds.Picture(watcher)
@@ -329,7 +329,7 @@ end
 function texts.Picture(value)
 	--: is(value, Picture)
 	--: returns(String)
-	return call_observer.fields("Picture", call_observer.field("column", call_observer.number_text(value.column)) .. call_observer.field("columns", call_observer.number_text(value.columns)) .. call_observer.field("rows", call_observer.number_text(value.rows)) .. call_observer.field("part", texts.Part(value.part)) .. call_observer.field("shift_x_pixels", call_observer.number_text(value.shift_x_pixels)) .. call_observer.field("shift_y_pixels", call_observer.number_text(value.shift_y_pixels)) .. call_observer.field("is_below_text", call_observer.boolean_text(value.is_below_text)) .. call_observer.field("data", texts.PictureData(value.data)))
+	return call_observer.format_record("Picture", call_observer.format_field("column", call_observer.text_from_number(value.column)) .. call_observer.format_field("columns", call_observer.text_from_number(value.columns)) .. call_observer.format_field("rows", call_observer.text_from_number(value.rows)) .. call_observer.format_field("part", texts.Part(value.part)) .. call_observer.format_field("shift_x_pixels", call_observer.text_from_number(value.shift_x_pixels)) .. call_observer.format_field("shift_y_pixels", call_observer.text_from_number(value.shift_y_pixels)) .. call_observer.format_field("is_below_text", call_observer.text_from_boolean(value.is_below_text)) .. call_observer.format_field("data", texts.PictureData(value.data)))
 end
 
 function kinds.Row(watcher)
@@ -338,7 +338,7 @@ function kinds.Row(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Row)
 		--: returns(Row)
-		local own = { stretches = call_observer.list(kinds.Stretch(watcher)).create_observed_value(value.stretches), shown_columns = value.shown_columns, goes_on = value.goes_on, marks = value.marks, pictures = call_observer.list(kinds.Picture(watcher)).create_observed_value(value.pictures) } --: is(own, Row)
+		local own = { stretches = call_observer.create_list_wrapper(kinds.Stretch(watcher)).create_observed_value(value.stretches), shown_columns = value.shown_columns, goes_on = value.goes_on, marks = value.marks, pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).create_observed_value(value.pictures) } --: is(own, Row)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -346,7 +346,7 @@ end
 function texts.Row(value)
 	--: is(value, Row)
 	--: returns(String)
-	return call_observer.fields("Row", call_observer.field("stretches", call_observer.list_text(texts.Stretch)(value.stretches)) .. call_observer.field("shown_columns", call_observer.number_text(value.shown_columns)) .. call_observer.field("goes_on", call_observer.boolean_text(value.goes_on)) .. call_observer.field("marks", call_observer.list_text(texts.Mark)(value.marks)) .. call_observer.field("pictures", call_observer.list_text(texts.Picture)(value.pictures)))
+	return call_observer.format_record("Row", call_observer.format_field("stretches", call_observer.create_list_formatter(texts.Stretch)(value.stretches)) .. call_observer.format_field("shown_columns", call_observer.text_from_number(value.shown_columns)) .. call_observer.format_field("goes_on", call_observer.text_from_boolean(value.goes_on)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.Mark)(value.marks)) .. call_observer.format_field("pictures", call_observer.create_list_formatter(texts.Picture)(value.pictures)))
 end
 
 function kinds.Line(watcher)
@@ -355,7 +355,7 @@ function kinds.Line(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Line)
 		--: returns(Line)
-		local own = { stretches = call_observer.list(kinds.Stretch(watcher)).create_observed_value(value.stretches), columns = value.columns, marks = value.marks } --: is(own, Line)
+		local own = { stretches = call_observer.create_list_wrapper(kinds.Stretch(watcher)).create_observed_value(value.stretches), columns = value.columns, marks = value.marks } --: is(own, Line)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -363,7 +363,7 @@ end
 function texts.Line(value)
 	--: is(value, Line)
 	--: returns(String)
-	return call_observer.fields("Line", call_observer.field("stretches", call_observer.list_text(texts.Stretch)(value.stretches)) .. call_observer.field("columns", call_observer.number_text(value.columns)) .. call_observer.field("marks", call_observer.list_text(texts.Mark)(value.marks)))
+	return call_observer.format_record("Line", call_observer.format_field("stretches", call_observer.create_list_formatter(texts.Stretch)(value.stretches)) .. call_observer.format_field("columns", call_observer.text_from_number(value.columns)) .. call_observer.format_field("marks", call_observer.create_list_formatter(texts.Mark)(value.marks)))
 end
 
 function kinds.CursorShape(_)
@@ -374,7 +374,7 @@ end
 function texts.CursorShape(value)
 	--: is(value, terminal.CursorShape)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Cursor(_)
@@ -385,7 +385,7 @@ end
 function texts.Cursor(value)
 	--: is(value, terminal.Cursor)
 	--: returns(String)
-	return call_observer.fields("Cursor", call_observer.field("column", call_observer.number_text(value.column)) .. call_observer.field("row", call_observer.number_text(value.row)) .. call_observer.field("shape", texts.CursorShape(value.shape)) .. call_observer.field("blinks", call_observer.boolean_text(value.blinks)))
+	return call_observer.format_record("Cursor", call_observer.format_field("column", call_observer.text_from_number(value.column)) .. call_observer.format_field("row", call_observer.text_from_number(value.row)) .. call_observer.format_field("shape", texts.CursorShape(value.shape)) .. call_observer.format_field("blinks", call_observer.text_from_boolean(value.blinks)))
 end
 
 function kinds.Returned(_)
@@ -396,7 +396,7 @@ end
 function texts.Returned(value)
 	--: is(value, terminal.Returned)
 	--: returns(String)
-	return call_observer.fields("Returned", call_observer.field("exit_code", call_observer.number_text(value.exit_code)))
+	return call_observer.format_record("Returned", call_observer.format_field("exit_code", call_observer.text_from_number(value.exit_code)))
 end
 
 function kinds.WasEnded(_)
@@ -407,7 +407,7 @@ end
 function texts.WasEnded(value)
 	--: is(value, terminal.WasEnded)
 	--: returns(String)
-	return call_observer.fields("WasEnded", call_observer.field("signal", call_observer.number_text(value.signal)))
+	return call_observer.format_record("WasEnded", call_observer.format_field("signal", call_observer.text_from_number(value.signal)))
 end
 
 function kinds.EndUnclear(_)
@@ -418,7 +418,7 @@ end
 function texts.EndUnclear(value)
 	--: is(value, terminal.EndUnclear)
 	--: returns(String)
-	return call_observer.fields("EndUnclear", call_observer.field("error_message", call_observer.quoted(value.error_message)))
+	return call_observer.format_record("EndUnclear", call_observer.format_field("error_message", call_observer.quote_text(value.error_message)))
 end
 
 function kinds.ExitStatus(_)
@@ -442,7 +442,7 @@ end
 function texts.PaletteColor(value)
 	--: is(value, terminal.PaletteColor)
 	--: returns(String)
-	return call_observer.fields("PaletteColor", call_observer.field("number", call_observer.number_text(value.number)) .. call_observer.field("red_green_blue", call_observer.number_text(value.red_green_blue)))
+	return call_observer.format_record("PaletteColor", call_observer.format_field("number", call_observer.text_from_number(value.number)) .. call_observer.format_field("red_green_blue", call_observer.text_from_number(value.red_green_blue)))
 end
 
 function kinds.ChangedColors(_)
@@ -453,7 +453,7 @@ end
 function texts.ChangedColors(value)
 	--: is(value, terminal.ChangedColors)
 	--: returns(String)
-	return call_observer.fields("ChangedColors", call_observer.field("text", call_observer.optional_text(call_observer.number_text)(value.text)) .. call_observer.field("back", call_observer.optional_text(call_observer.number_text)(value.back)) .. call_observer.field("cursor", call_observer.optional_text(call_observer.number_text)(value.cursor)) .. call_observer.field("palette", call_observer.list_text(texts.PaletteColor)(value.palette)))
+	return call_observer.format_record("ChangedColors", call_observer.format_field("text", call_observer.create_optional_formatter(call_observer.text_from_number)(value.text)) .. call_observer.format_field("back", call_observer.create_optional_formatter(call_observer.text_from_number)(value.back)) .. call_observer.format_field("cursor", call_observer.create_optional_formatter(call_observer.text_from_number)(value.cursor)) .. call_observer.format_field("palette", call_observer.create_list_formatter(texts.PaletteColor)(value.palette)))
 end
 
 function kinds.Awaited(_)
@@ -464,7 +464,7 @@ end
 function texts.Awaited(value)
 	--: is(value, terminal.Awaited)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.WayState(_)
@@ -475,7 +475,7 @@ end
 function texts.WayState(value)
 	--: is(value, terminal.WayState)
 	--: returns(String)
-	return call_observer.quoted(value)
+	return call_observer.quote_text(value)
 end
 
 function kinds.Progress(_)
@@ -486,7 +486,7 @@ end
 function texts.Progress(value)
 	--: is(value, terminal.Progress)
 	--: returns(String)
-	return call_observer.fields("Progress", call_observer.field("state", texts.WayState(value.state)) .. call_observer.field("percent", call_observer.optional_text(call_observer.number_text)(value.percent)))
+	return call_observer.format_record("Progress", call_observer.format_field("state", texts.WayState(value.state)) .. call_observer.format_field("percent", call_observer.create_optional_formatter(call_observer.text_from_number)(value.percent)))
 end
 
 function kinds.Screen(watcher)
@@ -495,7 +495,7 @@ function kinds.Screen(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Screen)
 		--: returns(Screen)
-		local own = { columns = value.columns, rows = call_observer.list(kinds.Row(watcher)).create_observed_value(value.rows), cursor = value.cursor, title = call_observer.content(keeps(watcher, "Screen.title")).create_observed_value(value.title), directory = call_observer.content(keeps(watcher, "Screen.directory")).create_observed_value(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
+		local own = { columns = value.columns, rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.rows), cursor = value.cursor, title = call_observer.create_content_wrapper(keeps(watcher, "Screen.title")).create_observed_value(value.title), directory = call_observer.create_content_wrapper(keeps(watcher, "Screen.directory")).create_observed_value(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -503,7 +503,7 @@ end
 function texts.Screen(value)
 	--: is(value, Screen)
 	--: returns(String)
-	return call_observer.fields("Screen", call_observer.field("columns", call_observer.number_text(value.columns)) .. call_observer.field("rows", call_observer.list_text(texts.Row)(value.rows)) .. call_observer.field("cursor", call_observer.optional_text(texts.Cursor)(value.cursor)) .. call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("directory", call_observer.content_text(value.directory)) .. call_observer.field("is_whole_page", call_observer.boolean_text(value.is_whole_page)) .. call_observer.field("takes_pointer", call_observer.boolean_text(value.takes_pointer)) .. call_observer.field("takes_wheel", call_observer.boolean_text(value.takes_wheel)) .. call_observer.field("knows_pasting", call_observer.boolean_text(value.knows_pasting)) .. call_observer.field("colors", texts.ChangedColors(value.colors)) .. call_observer.field("waits_for", call_observer.optional_text(texts.Awaited)(value.waits_for)) .. call_observer.field("progress", call_observer.optional_text(texts.Progress)(value.progress)) .. call_observer.field("ending", call_observer.optional_text(texts.ExitStatus)(value.ending)))
+	return call_observer.format_record("Screen", call_observer.format_field("columns", call_observer.text_from_number(value.columns)) .. call_observer.format_field("rows", call_observer.create_list_formatter(texts.Row)(value.rows)) .. call_observer.format_field("cursor", call_observer.create_optional_formatter(texts.Cursor)(value.cursor)) .. call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("directory", call_observer.text_from_content(value.directory)) .. call_observer.format_field("is_whole_page", call_observer.text_from_boolean(value.is_whole_page)) .. call_observer.format_field("takes_pointer", call_observer.text_from_boolean(value.takes_pointer)) .. call_observer.format_field("takes_wheel", call_observer.text_from_boolean(value.takes_wheel)) .. call_observer.format_field("knows_pasting", call_observer.text_from_boolean(value.knows_pasting)) .. call_observer.format_field("colors", texts.ChangedColors(value.colors)) .. call_observer.format_field("waits_for", call_observer.create_optional_formatter(texts.Awaited)(value.waits_for)) .. call_observer.format_field("progress", call_observer.create_optional_formatter(texts.Progress)(value.progress)) .. call_observer.format_field("ending", call_observer.create_optional_formatter(texts.ExitStatus)(value.ending)))
 end
 
 function kinds.Seen(watcher)
@@ -520,7 +520,7 @@ end
 function texts.Seen(value)
 	--: is(value, Seen)
 	--: returns(String)
-	return call_observer.fields("Seen", call_observer.field("screen", texts.Screen(value.screen)))
+	return call_observer.format_record("Seen", call_observer.format_field("screen", texts.Screen(value.screen)))
 end
 
 function kinds.Rang(_)
@@ -540,7 +540,7 @@ function kinds.Notified(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Notified)
 		--: returns(Notified)
-		local own = { discriminator = "notified", title = call_observer.content(keeps(watcher, "Notified.title")).create_observed_value(value.title), text = call_observer.content(keeps(watcher, "Notified.text")).create_observed_value(value.text) } --: is(own, Notified)
+		local own = { discriminator = "notified", title = call_observer.create_content_wrapper(keeps(watcher, "Notified.title")).create_observed_value(value.title), text = call_observer.create_content_wrapper(keeps(watcher, "Notified.text")).create_observed_value(value.text) } --: is(own, Notified)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -548,7 +548,7 @@ end
 function texts.Notified(value)
 	--: is(value, Notified)
 	--: returns(String)
-	return call_observer.fields("Notified", call_observer.field("title", call_observer.content_text(value.title)) .. call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("Notified", call_observer.format_field("title", call_observer.text_from_content(value.title)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.CommandEnded(_)
@@ -559,7 +559,7 @@ end
 function texts.CommandEnded(value)
 	--: is(value, terminal.CommandEnded)
 	--: returns(String)
-	return call_observer.fields("CommandEnded", call_observer.field("exit_code", call_observer.optional_text(call_observer.number_text)(value.exit_code)))
+	return call_observer.format_record("CommandEnded", call_observer.format_field("exit_code", call_observer.create_optional_formatter(call_observer.text_from_number)(value.exit_code)))
 end
 
 function kinds.WantsToCopy(watcher)
@@ -568,7 +568,7 @@ function kinds.WantsToCopy(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.WantsToCopy)
 		--: returns(WantsToCopy)
-		local own = { discriminator = "wants to copy", text = call_observer.content(keeps(watcher, "WantsToCopy.text")).create_observed_value(value.text) } --: is(own, WantsToCopy)
+		local own = { discriminator = "wants to copy", text = call_observer.create_content_wrapper(keeps(watcher, "WantsToCopy.text")).create_observed_value(value.text) } --: is(own, WantsToCopy)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -576,7 +576,7 @@ end
 function texts.WantsToCopy(value)
 	--: is(value, WantsToCopy)
 	--: returns(String)
-	return call_observer.fields("WantsToCopy", call_observer.field("text", call_observer.content_text(value.text)))
+	return call_observer.format_record("WantsToCopy", call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
 function kinds.Focus(_)
@@ -587,7 +587,7 @@ end
 function texts.Focus(value)
 	--: is(value, terminal.Focus)
 	--: returns(String)
-	return call_observer.fields("Focus", call_observer.field("is_in_front", call_observer.boolean_text(value.is_in_front)))
+	return call_observer.format_record("Focus", call_observer.format_field("is_in_front", call_observer.text_from_boolean(value.is_in_front)))
 end
 
 function kinds.Happening(watcher)
@@ -637,7 +637,7 @@ function kinds.Paste(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Paste)
 		--: returns(Paste)
-		local own = { text = call_observer.content(keeps(watcher, "Paste.text")).create_observed_value(value.text), may_run_lines = value.may_run_lines } --: is(own, Paste)
+		local own = { text = call_observer.create_content_wrapper(keeps(watcher, "Paste.text")).create_observed_value(value.text), may_run_lines = value.may_run_lines } --: is(own, Paste)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -645,7 +645,7 @@ end
 function texts.Paste(value)
 	--: is(value, Paste)
 	--: returns(String)
-	return call_observer.fields("Paste", call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("may_run_lines", call_observer.boolean_text(value.may_run_lines)))
+	return call_observer.format_record("Paste", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("may_run_lines", call_observer.text_from_boolean(value.may_run_lines)))
 end
 
 function kinds.History(watcher)
@@ -668,7 +668,7 @@ function kinds.History(watcher)
 				local call = { does = "terminal.History.list_lines", on = on(), part = part, result = result } --: is(call, History_list_lines)
 				return call
 			end, 1),
-			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value, watcher.began, function(result)
+			forget = own_forget and call_observer.wrap_async_function(own_forget, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.History.forget", on = on(), result = result } --: is(call, History_forget)
 				return call
 			end) or nil,
@@ -719,7 +719,7 @@ function kinds.Terminal(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Terminal(watcher)),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Terminal(watcher)),
 			follow = call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "terminal.Terminal.follow", on = on(), heard = heard } --: is(call, Terminal_follow)
 				return call
@@ -730,66 +730,66 @@ function kinds.Terminal(watcher)
 			end),
 			type_text = function(given, told)
 			local given_noted = kinds.Typed(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_type_text(kinds.Typed(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_type_text(kinds.Typed(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.type_text", on = on(), given = given_noted, result = result } --: is(call, Terminal_type_text)
 				return call
 			end)(told)
 		end,
 			press = function(given, told)
 			local given_noted = kinds.Press(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_press(kinds.Press(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_press(kinds.Press(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.press", on = on(), given = given_noted, result = result } --: is(call, Terminal_press)
 				return call
 			end)(told)
 		end,
 			paste = function(given, told)
 			local given_noted = kinds.Paste(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_paste(kinds.Paste(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_paste(kinds.Paste(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.paste", on = on(), given = given_noted, result = result } --: is(call, Terminal_paste)
 				return call
 			end)(told)
 		end,
 			tell_focus = own_tell_focus and function(given, told)
 			local given_noted = kinds.Focus(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_tell_focus(kinds.Focus(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_tell_focus(kinds.Focus(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.tell_focus", on = on(), given = given_noted, result = result } --: is(call, Terminal_tell_focus)
 				return call
 			end)(told)
 		end or nil,
 			point = own_point and function(given, told)
 			local given_noted = kinds.Point(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_point(kinds.Point(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_point(kinds.Point(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.point", on = on(), given = given_noted, result = result } --: is(call, Terminal_point)
 				return call
 			end)(told)
 		end or nil,
 			resize = own_resize and function(given, told)
 			local given_noted = kinds.Size(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_resize(kinds.Size(watcher).unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_resize(kinds.Size(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.resize", on = on(), given = given_noted, result = result } --: is(call, Terminal_resize)
 				return call
 			end)(told)
 		end or nil,
 			rename = own_rename and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text.unwrap(given), own_told) end, call_observer.no_value, watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_rename(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.rename", on = on(), given = given_noted, result = result } --: is(call, Terminal_rename)
 				return call
 			end)(told)
 		end or nil,
-			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value, watcher.began, function(result)
+			ask_to_end = call_observer.wrap_async_function(own_ask_to_end, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.ask_to_end", on = on(), result = result } --: is(call, Terminal_ask_to_end)
 				return call
 			end),
-			kill_process = call_observer.wrap_async_function(own_kill_process, call_observer.no_value, watcher.began, function(result)
+			kill_process = call_observer.wrap_async_function(own_kill_process, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.kill_process", on = on(), result = result } --: is(call, Terminal_kill_process)
 				return call
 			end),
-			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "terminal.Terminal.remove", on = on(), result = result } --: is(call, Terminal_remove)
 				return call
 			end),
-			history = call_observer.optional(kinds.History(watcher)).wrap(value.history),
+			history = call_observer.create_optional_wrapper(kinds.History(watcher)).wrap(value.history),
 		} --: is(wrapped, terminal.Terminal)
 		kept[1] = wrapped
 		Terminal_originals[wrapped] = value
@@ -800,7 +800,7 @@ end
 function texts.Terminal(value)
 	--: is(value, terminal.Terminal)
 	--: returns(String)
-	return call_observer.fields("Terminal", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("history", call_observer.optional_text(texts.History)(value.history)))
+	return call_observer.format_record("Terminal", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("history", call_observer.create_optional_formatter(texts.History)(value.history)))
 end
 function walks.Terminal(value, visitor)
 	--: is(value, terminal.Terminal)
@@ -825,7 +825,7 @@ end
 function texts.Variable(value)
 	--: is(value, Variable)
 	--: returns(String)
-	return call_observer.fields("Variable", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("Variable", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 
 function kinds.UnclearCode(_)
@@ -836,7 +836,7 @@ end
 function texts.UnclearCode(value)
 	--: is(value, terminal.UnclearCode)
 	--: returns(String)
-	return call_observer.fields("UnclearCode", call_observer.field("exit_code", call_observer.number_text(value.exit_code)) .. call_observer.field("why", call_observer.quoted(value.why)))
+	return call_observer.format_record("UnclearCode", call_observer.format_field("exit_code", call_observer.text_from_number(value.exit_code)) .. call_observer.format_field("why", call_observer.quote_text(value.why)))
 end
 
 function kinds.NewTerminal(watcher)
@@ -845,7 +845,7 @@ function kinds.NewTerminal(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.NewTerminal)
 		--: returns(NewTerminal)
-		local own = { name = value.name, program_and_arguments = value.program_and_arguments, directory = value.directory, environment = call_observer.list(kinds.Variable(watcher)).create_observed_value(value.environment), size = value.size, unclear_codes = value.unclear_codes } --: is(own, NewTerminal)
+		local own = { name = value.name, program_and_arguments = value.program_and_arguments, directory = value.directory, environment = call_observer.create_list_wrapper(kinds.Variable(watcher)).create_observed_value(value.environment), size = value.size, unclear_codes = value.unclear_codes } --: is(own, NewTerminal)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -853,7 +853,7 @@ end
 function texts.NewTerminal(value)
 	--: is(value, NewTerminal)
 	--: returns(String)
-	return call_observer.fields("NewTerminal", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("program_and_arguments", call_observer.list_text(call_observer.quoted)(value.program_and_arguments)) .. call_observer.field("directory", call_observer.quoted(value.directory)) .. call_observer.field("environment", call_observer.list_text(texts.Variable)(value.environment)) .. call_observer.field("size", texts.Size(value.size)) .. call_observer.field("unclear_codes", call_observer.list_text(texts.UnclearCode)(value.unclear_codes)))
+	return call_observer.format_record("NewTerminal", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("program_and_arguments", call_observer.create_list_formatter(call_observer.quote_text)(value.program_and_arguments)) .. call_observer.format_field("directory", call_observer.quote_text(value.directory)) .. call_observer.format_field("environment", call_observer.create_list_formatter(texts.Variable)(value.environment)) .. call_observer.format_field("size", texts.Size(value.size)) .. call_observer.format_field("unclear_codes", call_observer.create_list_formatter(texts.UnclearCode)(value.unclear_codes)))
 end
 
 function kinds.Terminals(watcher)
@@ -873,7 +873,7 @@ function kinds.Terminals(watcher)
 		local kept = {} --: is(kept, List(terminal.Terminals))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list = call_observer.wrap_async_function(own_list, call_observer.list(kinds.Terminal(watcher)), watcher.began, function(result)
+			list = call_observer.wrap_async_function(own_list, call_observer.create_list_wrapper(kinds.Terminal(watcher)), watcher.began, function(result)
 				local call = { does = "terminal.Terminals.list", on = on(), result = result } --: is(call, Terminals_list)
 				return call
 			end),
@@ -884,7 +884,7 @@ function kinds.Terminals(watcher)
 				return call
 			end)(told)
 		end,
-			follow_list = call_observer.observe_subscription(own_follow_list, call_observer.list(kinds.Terminal(watcher)), watcher.began, function(heard)
+			follow_list = call_observer.observe_subscription(own_follow_list, call_observer.create_list_wrapper(kinds.Terminal(watcher)), watcher.began, function(heard)
 				local call = { does = "terminal.Terminals.follow_list", on = on(), heard = heard } --: is(call, Terminals_follow_list)
 				return call
 			end),
@@ -969,7 +969,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Terminal)(call.result, visitor)
 	else
 		walks.Terminals(call.on, visitor)
-		call_observer.walk_heard(call_observer.walk_list(walks.Terminal))(call.heard, visitor)
+		call_observer.walk_subscription_event(call_observer.walk_list(walks.Terminal))(call.heard, visitor)
 	end
 end
 
@@ -977,39 +977,39 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "terminal.History.list_lines" then
-		return texts.History(call.on) .. ": list_lines(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Line))(call.result)
+		return texts.History(call.on) .. ": list_lines(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Line))(call.result)
 	elseif call.does == "terminal.History.forget" then
-		return texts.History(call.on) .. ": forget()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.History(call.on) .. ": forget()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.follow" then
-		return texts.Terminal(call.on) .. ": follow()" .. call_observer.heard_text(texts.Happening)(call.heard)
+		return texts.Terminal(call.on) .. ": follow()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	elseif call.does == "terminal.Terminal.read_screen" then
-		return texts.Terminal(call.on) .. ": read_screen()" .. call_observer.result_text(texts.Screen)(call.result)
+		return texts.Terminal(call.on) .. ": read_screen()" .. call_observer.create_result_formatter(texts.Screen)(call.result)
 	elseif call.does == "terminal.Terminal.type_text" then
-		return texts.Terminal(call.on) .. ": type_text(" .. texts.Typed(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": type_text(" .. texts.Typed(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.press" then
-		return texts.Terminal(call.on) .. ": press(" .. texts.Press(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": press(" .. texts.Press(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.paste" then
-		return texts.Terminal(call.on) .. ": paste(" .. texts.Paste(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": paste(" .. texts.Paste(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.tell_focus" then
-		return texts.Terminal(call.on) .. ": tell_focus(" .. texts.Focus(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": tell_focus(" .. texts.Focus(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.point" then
-		return texts.Terminal(call.on) .. ": point(" .. texts.Point(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": point(" .. texts.Point(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.resize" then
-		return texts.Terminal(call.on) .. ": resize(" .. texts.Size(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": resize(" .. texts.Size(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.rename" then
-		return texts.Terminal(call.on) .. ": rename(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": rename(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.ask_to_end" then
-		return texts.Terminal(call.on) .. ": ask_to_end()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": ask_to_end()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.kill_process" then
-		return texts.Terminal(call.on) .. ": kill_process()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": kill_process()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminal.remove" then
-		return texts.Terminal(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Terminal(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "terminal.Terminals.list" then
-		return texts.Terminals(call.on) .. ": list()" .. call_observer.result_text(call_observer.list_text(texts.Terminal))(call.result)
+		return texts.Terminals(call.on) .. ": list()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Terminal))(call.result)
 	elseif call.does == "terminal.Terminals.start" then
-		return texts.Terminals(call.on) .. ": start(" .. texts.NewTerminal(call.given) .. ")" .. call_observer.result_text(texts.Terminal)(call.result)
+		return texts.Terminals(call.on) .. ": start(" .. texts.NewTerminal(call.given) .. ")" .. call_observer.create_result_formatter(texts.Terminal)(call.result)
 	else
-		return texts.Terminals(call.on) .. ": follow_list()" .. call_observer.heard_text(call_observer.list_text(texts.Terminal))(call.heard)
+		return texts.Terminals(call.on) .. ": follow_list()" .. call_observer.create_subscription_event_formatter(call_observer.create_list_formatter(texts.Terminal))(call.heard)
 	end
 end
 

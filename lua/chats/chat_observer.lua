@@ -4,9 +4,9 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("Chat.send_text", "Message.edit", "Message.reply", "Message.text", "NewFile.content", "NewFile.text", "Quoted.text", "SentFile.read")
---: Quoted = { sender_name = Optional(String), text = Optional(call_observer.Content) }
---: NewFile = { name = String, content_type = String, content = call_observer.Content, text = Optional(call_observer.Content) }
---: Message = { key = Optional(String), sender_name = String, text = call_observer.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), edit = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), react = Optional(Function({ String, results.ResultCallback(chat.Reaction) }, { results.Operation })) }
+--: Quoted = { sender_name = Optional(String), text = Optional(call_observer.ObservedContent) }
+--: NewFile = { name = String, content_type = String, content = call_observer.ObservedContent, text = Optional(call_observer.ObservedContent) }
+--: Message = { key = Optional(String), sender_name = String, text = call_observer.ObservedContent, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), edit = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), react = Optional(Function({ String, results.ResultCallback(chat.Reaction) }, { results.Operation })) }
 --: Said = { discriminator = "said", message = Message }
 --: Edited = { discriminator = "edited", message = Message }
 --: Removed = { discriminator = "removed", message = Message }
@@ -14,13 +14,13 @@ local call_observer = require("call_observer")
 --: TakenBack = { discriminator = "reaction taken back", message = Message, reaction = chat.Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
---: SentFile_read = { does = "chat.SentFile.read", on = chat.SentFile, result = Optional(results.Result(call_observer.Content)) }
+--: SentFile_read = { does = "chat.SentFile.read", on = chat.SentFile, result = Optional(results.Result(call_observer.ObservedContent)) }
 --: Reaction_take_back = { does = "chat.Reaction.take_back", on = chat.Reaction, result = Optional(results.Result(results.NoValue)) }
---: Message_reply = { does = "chat.Message.reply", on = Message, given = call_observer.Content, result = Optional(results.Result(Message)) }
---: Message_edit = { does = "chat.Message.edit", on = Message, given = call_observer.Content, result = Optional(results.Result(Message)) }
+--: Message_reply = { does = "chat.Message.reply", on = Message, given = call_observer.ObservedContent, result = Optional(results.Result(Message)) }
+--: Message_edit = { does = "chat.Message.edit", on = Message, given = call_observer.ObservedContent, result = Optional(results.Result(Message)) }
 --: Message_remove = { does = "chat.Message.remove", on = Message, result = Optional(results.Result(results.NoValue)) }
 --: Message_react = { does = "chat.Message.react", on = Message, given = String, result = Optional(results.Result(chat.Reaction)) }
---: Chat_send_text = { does = "chat.Chat.send_text", on = chat.Chat, given = call_observer.Content, result = Optional(results.Result(Message)) }
+--: Chat_send_text = { does = "chat.Chat.send_text", on = chat.Chat, given = call_observer.ObservedContent, result = Optional(results.Result(Message)) }
 --: Chat_send_file = { does = "chat.Chat.send_file", on = chat.Chat, given = NewFile, result = Optional(results.Result(Message)) }
 --: Chat_list_people = { does = "chat.Chat.list_people", on = chat.Chat, result = Optional(results.Result(List(chat.Person))) }
 --: Chat_follow_messages = { does = "chat.Chat.follow_messages", on = chat.Chat, heard = Optional(call_observer.SubscriptionEvent(Happening)) }
@@ -52,7 +52,7 @@ function kinds.Quoted(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Quoted)
 		--: returns(Quoted)
-		local own = { sender_name = value.sender_name, text = call_observer.optional(call_observer.content(keeps(watcher, "Quoted.text"))).create_observed_value(value.text) } --: is(own, Quoted)
+		local own = { sender_name = value.sender_name, text = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Quoted.text"))).create_observed_value(value.text) } --: is(own, Quoted)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -60,7 +60,7 @@ end
 function texts.Quoted(value)
 	--: is(value, Quoted)
 	--: returns(String)
-	return call_observer.fields("Quoted", call_observer.field("sender_name", call_observer.optional_text(call_observer.quoted)(value.sender_name)) .. call_observer.field("text", call_observer.optional_text(call_observer.content_text)(value.text)))
+	return call_observer.format_record("Quoted", call_observer.format_field("sender_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.sender_name)) .. call_observer.format_field("text", call_observer.create_optional_formatter(call_observer.text_from_content)(value.text)))
 end
 
 function kinds.SentFile(watcher)
@@ -81,7 +81,7 @@ function kinds.SentFile(watcher)
 			name = value.name,
 			content_type = value.content_type,
 			size_bytes = value.size_bytes,
-			read = call_observer.wrap_async_function(own_read, call_observer.content(keeps(watcher, "SentFile.read")), watcher.began, function(result)
+			read = call_observer.wrap_async_function(own_read, call_observer.create_content_wrapper(keeps(watcher, "SentFile.read")), watcher.began, function(result)
 				local call = { does = "chat.SentFile.read", on = on(), result = result } --: is(call, SentFile_read)
 				return call
 			end),
@@ -95,7 +95,7 @@ end
 function texts.SentFile(value)
 	--: is(value, chat.SentFile)
 	--: returns(String)
-	return call_observer.fields("SentFile", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("size_bytes", call_observer.optional_text(call_observer.number_text)(value.size_bytes)))
+	return call_observer.format_record("SentFile", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("size_bytes", call_observer.create_optional_formatter(call_observer.text_from_number)(value.size_bytes)))
 end
 function walks.SentFile(value, visitor)
 	--: is(value, chat.SentFile)
@@ -111,7 +111,7 @@ function kinds.NewFile(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.NewFile)
 		--: returns(NewFile)
-		local own = { name = value.name, content_type = value.content_type, content = call_observer.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content), text = call_observer.optional(call_observer.content(keeps(watcher, "NewFile.text"))).create_observed_value(value.text) } --: is(own, NewFile)
+		local own = { name = value.name, content_type = value.content_type, content = call_observer.create_content_wrapper(keeps(watcher, "NewFile.content")).create_observed_value(value.content), text = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "NewFile.text"))).create_observed_value(value.text) } --: is(own, NewFile)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -119,7 +119,7 @@ end
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	--: returns(String)
-	return call_observer.fields("NewFile", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("content", call_observer.content_text(value.content)) .. call_observer.field("text", call_observer.optional_text(call_observer.content_text)(value.text)))
+	return call_observer.format_record("NewFile", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("text", call_observer.create_optional_formatter(call_observer.text_from_content)(value.text)))
 end
 
 function kinds.Reaction(watcher)
@@ -140,7 +140,7 @@ function kinds.Reaction(watcher)
 			text = value.text,
 			by_name = value.by_name,
 			is_mine = value.is_mine,
-			take_back = own_take_back and call_observer.wrap_async_function(own_take_back, call_observer.no_value, watcher.began, function(result)
+			take_back = own_take_back and call_observer.wrap_async_function(own_take_back, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "chat.Reaction.take_back", on = on(), result = result } --: is(call, Reaction_take_back)
 				return call
 			end) or nil,
@@ -154,7 +154,7 @@ end
 function texts.Reaction(value)
 	--: is(value, chat.Reaction)
 	--: returns(String)
-	return call_observer.fields("Reaction", call_observer.field("text", call_observer.quoted(value.text)) .. call_observer.field("by_name", call_observer.quoted(value.by_name)) .. call_observer.field("is_mine", call_observer.boolean_text(value.is_mine)))
+	return call_observer.format_record("Reaction", call_observer.format_field("text", call_observer.quote_text(value.text)) .. call_observer.format_field("by_name", call_observer.quote_text(value.by_name)) .. call_observer.format_field("is_mine", call_observer.text_from_boolean(value.is_mine)))
 end
 function walks.Reaction(value, visitor)
 	--: is(value, chat.Reaction)
@@ -170,7 +170,7 @@ function kinds.Message(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Message)
 		--: returns(Message)
-		local own = { key = value.key, sender_name = value.sender_name, text = call_observer.content(keeps(watcher, "Message.text")).create_observed_value(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = call_observer.optional(kinds.Quoted(watcher)).create_observed_value(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
+		local own = { key = value.key, sender_name = value.sender_name, text = call_observer.create_content_wrapper(keeps(watcher, "Message.text")).create_observed_value(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = call_observer.create_optional_wrapper(kinds.Quoted(watcher)).create_observed_value(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
 		if keeps(watcher, "Message.text") and keeps(watcher, "Quoted.text") then Message_whole[own] = value end
 		return own
 	end
@@ -195,29 +195,29 @@ function kinds.Message(watcher)
 			said_at_unix_seconds = value.said_at_unix_seconds,
 			is_mine = value.is_mine,
 			answers = value.answers,
-			file = call_observer.optional(kinds.SentFile(watcher)).wrap(value.file),
-			is_same_as = call_observer.compared(value.is_same_as, kinds.Message(watcher)),
+			file = call_observer.create_optional_wrapper(kinds.SentFile(watcher)).wrap(value.file),
+			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Message(watcher)),
 			reply = own_reply and function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Message.reply")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_reply(call_observer.content(keeps(watcher, "Message.reply")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Message.reply")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_reply(call_observer.create_content_wrapper(keeps(watcher, "Message.reply")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.reply", on = on(), given = given_noted, result = result } --: is(call, Message_reply)
 				return call
 			end)(told)
 		end or nil,
 			edit = own_edit and function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Message.edit")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_edit(call_observer.content(keeps(watcher, "Message.edit")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Message.edit")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_edit(call_observer.create_content_wrapper(keeps(watcher, "Message.edit")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.edit", on = on(), given = given_noted, result = result } --: is(call, Message_edit)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "chat.Message.remove", on = on(), result = result } --: is(call, Message_remove)
 				return call
 			end) or nil,
 			react = own_react and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_react(call_observer.text.unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_react(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
 				local call = { does = "chat.Message.react", on = on(), given = given_noted, result = result } --: is(call, Message_react)
 				return call
 			end)(told)
@@ -232,7 +232,7 @@ end
 function texts.Message(value)
 	--: is(value, Message)
 	--: returns(String)
-	return call_observer.fields("Message", call_observer.field("key", call_observer.optional_text(call_observer.quoted)(value.key)) .. call_observer.field("sender_name", call_observer.quoted(value.sender_name)) .. call_observer.field("text", call_observer.content_text(value.text)) .. call_observer.field("said_at_unix_seconds", call_observer.number_text(value.said_at_unix_seconds)) .. call_observer.field("is_mine", call_observer.boolean_text(value.is_mine)) .. call_observer.field("answers", call_observer.optional_text(texts.Quoted)(value.answers)) .. call_observer.field("file", call_observer.optional_text(texts.SentFile)(value.file)))
+	return call_observer.format_record("Message", call_observer.format_field("key", call_observer.create_optional_formatter(call_observer.quote_text)(value.key)) .. call_observer.format_field("sender_name", call_observer.quote_text(value.sender_name)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("said_at_unix_seconds", call_observer.text_from_number(value.said_at_unix_seconds)) .. call_observer.format_field("is_mine", call_observer.text_from_boolean(value.is_mine)) .. call_observer.format_field("answers", call_observer.create_optional_formatter(texts.Quoted)(value.answers)) .. call_observer.format_field("file", call_observer.create_optional_formatter(texts.SentFile)(value.file)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)
@@ -270,7 +270,7 @@ end
 function texts.Said(value)
 	--: is(value, Said)
 	--: returns(String)
-	return call_observer.fields("Said", call_observer.field("message", texts.Message(value.message)))
+	return call_observer.format_record("Said", call_observer.format_field("message", texts.Message(value.message)))
 end
 function walks.Said(value, visitor)
 	--: is(value, Said)
@@ -306,7 +306,7 @@ end
 function texts.Edited(value)
 	--: is(value, Edited)
 	--: returns(String)
-	return call_observer.fields("Edited", call_observer.field("message", texts.Message(value.message)))
+	return call_observer.format_record("Edited", call_observer.format_field("message", texts.Message(value.message)))
 end
 function walks.Edited(value, visitor)
 	--: is(value, Edited)
@@ -342,7 +342,7 @@ end
 function texts.Removed(value)
 	--: is(value, Removed)
 	--: returns(String)
-	return call_observer.fields("Removed", call_observer.field("message", texts.Message(value.message)))
+	return call_observer.format_record("Removed", call_observer.format_field("message", texts.Message(value.message)))
 end
 function walks.Removed(value, visitor)
 	--: is(value, Removed)
@@ -379,7 +379,7 @@ end
 function texts.Reacted(value)
 	--: is(value, Reacted)
 	--: returns(String)
-	return call_observer.fields("Reacted", call_observer.field("message", texts.Message(value.message)) .. call_observer.field("reaction", texts.Reaction(value.reaction)))
+	return call_observer.format_record("Reacted", call_observer.format_field("message", texts.Message(value.message)) .. call_observer.format_field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.Reacted(value, visitor)
 	--: is(value, Reacted)
@@ -417,7 +417,7 @@ end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
 	--: returns(String)
-	return call_observer.fields("TakenBack", call_observer.field("message", texts.Message(value.message)) .. call_observer.field("reaction", texts.Reaction(value.reaction)))
+	return call_observer.format_record("TakenBack", call_observer.format_field("message", texts.Message(value.message)) .. call_observer.format_field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
@@ -487,7 +487,7 @@ end
 function texts.Person(value)
 	--: is(value, chat.Person)
 	--: returns(String)
-	return call_observer.fields("Person", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("shown_name", call_observer.optional_text(call_observer.quoted)(value.shown_name)) .. call_observer.field("is_me", call_observer.boolean_text(value.is_me)))
+	return call_observer.format_record("Person", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("shown_name", call_observer.create_optional_formatter(call_observer.quote_text)(value.shown_name)) .. call_observer.format_field("is_me", call_observer.text_from_boolean(value.is_me)))
 end
 
 function kinds.Chat(watcher)
@@ -512,8 +512,8 @@ function kinds.Chat(watcher)
 		local wrapped = {
 			can_have_lines = value.can_have_lines,
 			send_text = function(given, told)
-			local given_noted = call_observer.content(keeps(watcher, "Chat.send_text")).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_send_text(call_observer.content(keeps(watcher, "Chat.send_text")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
+			local given_noted = call_observer.create_content_wrapper(keeps(watcher, "Chat.send_text")).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_send_text(call_observer.create_content_wrapper(keeps(watcher, "Chat.send_text")).unwrap(given), own_told) end, kinds.Message(watcher), watcher.began, function(result)
 				local call = { does = "chat.Chat.send_text", on = on(), given = given_noted, result = result } --: is(call, Chat_send_text)
 				return call
 			end)(told)
@@ -525,7 +525,7 @@ function kinds.Chat(watcher)
 				return call
 			end)(told)
 		end or nil,
-			list_people = call_observer.wrap_async_function(own_list_people, call_observer.list(kinds.Person(watcher)), watcher.began, function(result)
+			list_people = call_observer.wrap_async_function(own_list_people, call_observer.create_list_wrapper(kinds.Person(watcher)), watcher.began, function(result)
 				local call = { does = "chat.Chat.list_people", on = on(), result = result } --: is(call, Chat_list_people)
 				return call
 			end),
@@ -538,8 +538,8 @@ function kinds.Chat(watcher)
 				return call
 			end, 1) or nil,
 			find_one = own_find_one and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Message(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Message(watcher)), watcher.began, function(result)
 				local call = { does = "chat.Chat.find_one", on = on(), given = given_noted, result = result } --: is(call, Chat_find_one)
 				return call
 			end)(told)
@@ -554,7 +554,7 @@ end
 function texts.Chat(value)
 	--: is(value, chat.Chat)
 	--: returns(String)
-	return call_observer.fields("Chat", call_observer.field("can_have_lines", call_observer.boolean_text(value.can_have_lines)))
+	return call_observer.format_record("Chat", call_observer.format_field("can_have_lines", call_observer.text_from_boolean(value.can_have_lines)))
 end
 function walks.Chat(value, visitor)
 	--: is(value, chat.Chat)
@@ -570,19 +570,19 @@ function kinds.Several(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Several)
 		--: returns(Several)
-		local own = { sent = call_observer.list(kinds.Message(watcher)).create_observed_value(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why } --: is(own, Several)
+		local own = { sent = call_observer.create_list_wrapper(kinds.Message(watcher)).create_observed_value(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why } --: is(own, Several)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.Several)
 		--: returns(chat.Several)
-		return { sent = call_observer.list(kinds.Message(watcher)).unwrap(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why }
+		return { sent = call_observer.create_list_wrapper(kinds.Message(watcher)).unwrap(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why }
 	end
 	local function wrap(value)
 		--: is(value, chat.Several)
 		--: returns(chat.Several)
 		return {
-			sent = call_observer.list(kinds.Message(watcher)).wrap(value.sent),
+			sent = call_observer.create_list_wrapper(kinds.Message(watcher)).wrap(value.sent),
 			unclear = value.unclear,
 			not_sent = value.not_sent,
 			why = value.why,
@@ -593,7 +593,7 @@ end
 function texts.Several(value)
 	--: is(value, Several)
 	--: returns(String)
-	return call_observer.fields("Several", call_observer.field("sent", call_observer.list_text(texts.Message)(value.sent)) .. call_observer.field("unclear", call_observer.optional_text(call_observer.quoted)(value.unclear)) .. call_observer.field("not_sent", call_observer.list_text(call_observer.quoted)(value.not_sent)) .. call_observer.field("why", call_observer.optional_text(call_observer.quoted)(value.why)))
+	return call_observer.format_record("Several", call_observer.format_field("sent", call_observer.create_list_formatter(texts.Message)(value.sent)) .. call_observer.format_field("unclear", call_observer.create_optional_formatter(call_observer.quote_text)(value.unclear)) .. call_observer.format_field("not_sent", call_observer.create_list_formatter(call_observer.quote_text)(value.not_sent)) .. call_observer.format_field("why", call_observer.create_optional_formatter(call_observer.quote_text)(value.why)))
 end
 function walks.Several(value, visitor)
 	--: is(value, Several)
@@ -665,10 +665,10 @@ function M.visit(call, visitor)
 		walks.Chat(call.on, visitor)
 	elseif call.does == "chat.Chat.follow_messages" then
 		walks.Chat(call.on, visitor)
-		call_observer.walk_heard(walks.Happening)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.Happening)(call.heard, visitor)
 	elseif call.does == "chat.Chat.list_messages" then
 		walks.Chat(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Message))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Message))(call.result, visitor)
 	else
 		walks.Chat(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Message))(call.result, visitor)
@@ -679,29 +679,29 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "chat.SentFile.read" then
-		return texts.SentFile(call.on) .. ": read()" .. call_observer.result_text(call_observer.content_text)(call.result)
+		return texts.SentFile(call.on) .. ": read()" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "chat.Reaction.take_back" then
-		return texts.Reaction(call.on) .. ": take_back()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Reaction(call.on) .. ": take_back()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "chat.Message.reply" then
-		return texts.Message(call.on) .. ": reply(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Message)(call.result)
+		return texts.Message(call.on) .. ": reply(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Message)(call.result)
 	elseif call.does == "chat.Message.edit" then
-		return texts.Message(call.on) .. ": edit(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Message)(call.result)
+		return texts.Message(call.on) .. ": edit(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Message)(call.result)
 	elseif call.does == "chat.Message.remove" then
-		return texts.Message(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Message(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "chat.Message.react" then
-		return texts.Message(call.on) .. ": react(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.Reaction)(call.result)
+		return texts.Message(call.on) .. ": react(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.Reaction)(call.result)
 	elseif call.does == "chat.Chat.send_text" then
-		return texts.Chat(call.on) .. ": send_text(" .. call_observer.content_text(call.given) .. ")" .. call_observer.result_text(texts.Message)(call.result)
+		return texts.Chat(call.on) .. ": send_text(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Message)(call.result)
 	elseif call.does == "chat.Chat.send_file" then
-		return texts.Chat(call.on) .. ": send_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.result_text(texts.Message)(call.result)
+		return texts.Chat(call.on) .. ": send_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.Message)(call.result)
 	elseif call.does == "chat.Chat.list_people" then
-		return texts.Chat(call.on) .. ": list_people()" .. call_observer.result_text(call_observer.list_text(texts.Person))(call.result)
+		return texts.Chat(call.on) .. ": list_people()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Person))(call.result)
 	elseif call.does == "chat.Chat.follow_messages" then
-		return texts.Chat(call.on) .. ": follow_messages()" .. call_observer.heard_text(texts.Happening)(call.heard)
+		return texts.Chat(call.on) .. ": follow_messages()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	elseif call.does == "chat.Chat.list_messages" then
-		return texts.Chat(call.on) .. ": list_messages(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Message))(call.result)
+		return texts.Chat(call.on) .. ": list_messages(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Message))(call.result)
 	else
-		return texts.Chat(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Message))(call.result)
+		return texts.Chat(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Message))(call.result)
 	end
 end
 

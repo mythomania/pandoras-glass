@@ -62,9 +62,9 @@ local function without_pictures(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(String)
 	if name ~= "chara" and name ~= "ccv3" then return bytes_.without_data(text) end
-	local content = hash.from_base64(text)
+	local content = hash.bytes_from_base64(text)
 	local new = bytes_.without_data(content)
-	return new == content and text or hash.base64(new)
+	return new == content and text or hash.base64_from_bytes(new)
 end
 
 function M.create_orientation_part(way)

@@ -68,7 +68,7 @@ function M.reader(tools)
 				--: is(none, List(results.DataLoss))
 				local reading, why = language.read(parts)
 				if not reading then return told(results.failed(why or "")) end
-				told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = reading, is_text = false, pack = function(new, _, heard)
+				told(results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = reading, is_text = false, pack = function(new, _, heard)
 					local files = {}
 					--: is(files, Map(String, String))
 					for number, text in ipairs(new) do if text ~= parts[number] then files[paths[number] or ""] = text end end
@@ -78,7 +78,7 @@ function M.reader(tools)
 					for number, path in ipairs(paths) do numbers[path] = number end
 					document.link_targets = source.find_link_targets(its, function(part, address)
 						local name = address:match("#(.+)$")
-						return address:sub(1, 1) == "#" and part or numbers[path_from(paths[part] or "", address)], name and percent.decoded(name)
+						return address:sub(1, 1) == "#" and part or numbers[path_from(paths[part] or "", address)], name and percent.decode(name)
 					end)
 					document.read_picture = function(picture, heard)
 						local at = its.marks[picture]

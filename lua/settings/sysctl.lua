@@ -21,7 +21,7 @@ local settings = require("settings.setting")
 local tee = require("commands.made.tee").itself
 
 --: Directory = { name = String, folder = folders.Folder, can_change = Boolean, read_linked = Function({ String }, { Optional(String) }) }
---: Options = { tools = results.EventLoop, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
+--: Options = { tools = results.EventLoop, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.PathCapability, prefix = String, places = List(Directory), own_file = String }
 --: Line = { pattern = String, is_exact = Boolean, content = String }
 --: Read = { name = String, file = Optional(files.File), directory = Directory, text = String, lines = List(Line) }
 

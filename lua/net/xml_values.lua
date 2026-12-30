@@ -21,9 +21,9 @@ local function word(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value end
-	if type(value) == "number" then return json.number(value) end
+	if type(value) == "number" then return json.serialize_number(value) end
 	if type(value) == "boolean" then return value and "true" or "false" end
-	return value.discriminator == "null" and "" or json.write(value)
+	return value.discriminator == "null" and "" or json.serialize(value)
 end
 M.word = word
 

@@ -26,19 +26,19 @@ local TOLD_MS = 100
 return function(o)
 	--: is(o, Options)
 	local sys = o.sys
-	local installed = sys.installed
+	local installed = sys.installed_programs
 	if not installed then return nil end
-	local commands = sys.commands
+	local commands = sys.create_command_runner
 	if not commands then return nil end
 	local environment = {}
 	for _, name in ipairs(HANDED) do
 		local value = o.sys.getenv(name)
 		if value then environment[#environment + 1] = name .. "=" .. value end
 	end
-	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
+	local confined, confiner = nil, nil --: is(confined, Optional(running.ProgramOpener)); is(confiner, Optional(String))
 	local function start_git()
 		--: returns(Optional(git_folder_state.GitRunConfiguration))
-		local wall, path = installs.find_path(installed, "bwrap"), installs.find_path(installed, "git")
+		local wall, path = installs.find_program_path(installed, "bwrap"), installs.find_program_path(installed, "git")
 		if not wall or not path then return nil end
 		local kept = wall == confiner and confined or commands(wall)
 		confined, confiner = kept, wall

@@ -174,7 +174,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 		end))
 	end
 	function go_on()
-		if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+		if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 		while true do
 			if waiting_bytes >= PIECE then return hand_over(go_on) end
 			local one = merged[index]
@@ -204,7 +204,7 @@ end
 local function writing_of(raw, make)
 	--: is(raw, Raw)
 	--: is(make, Function({}, { T }))
-	--: returns(results.Writing(T))
+	--: returns(results.ContentWriter(T))
 	return { write = raw.write, finish = function(told)
 		return raw.finish(told, function() told(results.success(make())) end)
 	end, cancel = raw.give_up }
@@ -340,7 +340,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns(Running)
-		local steps = results.steps_with_progress()
+		local steps = results.create_operation_sequence_with_progress()
 		queue[#queue + 1] = function(done)
 			local function fail(trouble)
 				--: is(trouble, results.ErrorResult)
@@ -348,7 +348,7 @@ local function look_inside(options, archive_file, listing)
 				done()
 				told(trouble)
 			end
-			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local kept, new, why = edit()
 			if not kept or not write then return fail(results.failed(why or "this archive can't be changed")) end
 			write(steps, { file = now.file, listing = now.listing, kept = kept, new = new }, fail, function(writer)
@@ -394,7 +394,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(fail_told, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Raw }, {}))
 		--: returns(Running)
-		local steps, before, in_pieces = results.steps_with_progress(), now, now.file.replace_in_pieces
+		local steps, before, in_pieces = results.create_operation_sequence_with_progress(), now, now.file.replace_in_pieces
 		local kept, why = begin()
 		if codec.needs_size and not new.size_bytes then why = "this archive format needs the file's size in advance" end
 		-- Results must come after this function has returned, but a codec may call back immediately.
@@ -424,14 +424,14 @@ local function look_inside(options, archive_file, listing)
 								waiting[#waiting + 1], waiting_bytes = some, waiting_bytes + #some
 								return nil
 							end, function()
-								if own_steps.is_stopped() then return wrote({ discriminator = "stopped" }) end
+								if own_steps.is_canceled() then return wrote({ discriminator = "stopped" }) end
 								if waiting_bytes < PIECE then return wrote(results.success_without_value) end
 								flush(own_steps, wrote, function() wrote(results.success_without_value) end)
 							end)
 						end, tools.now_ms())
 						return own_steps.operation
 					end, finish = function(finish_failed, finished)
-						local own_steps = results.steps_with_progress()
+						local own_steps = results.create_operation_sequence_with_progress()
 						queue[#queue + 1] = function(done)
 							local function fail(trouble)
 								--: is(trouble, results.ErrorResult)
@@ -467,7 +467,7 @@ local function look_inside(options, archive_file, listing)
 	-- Only for paths that were just checked to be files.
 	local function placed_there(path)
 		--: is(path, String)
-		--: returns(folders.PlacedFile)
+		--: returns(folders.FileEntry)
 		return own.placed(path, assert((now.found[path])))
 	end
 	local function count_places(item)
@@ -520,7 +520,7 @@ local function look_inside(options, archive_file, listing)
 			latest.version = came_at[path] or 0
 			return own.file(path, assert((now.found[path])), latest)
 		end
-		local file = { is_same_as = places_of.never, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
+		local file = { is_same_as = places_of.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
 			data_losses_on_change = loses, read_part = read_part, read = function() error("it's set below") end } --: is(file, files.File)
 		file.read = function(told)
 			local problem = item.size_bytes and files.problem_of_size(item.size_bytes)
@@ -551,7 +551,7 @@ local function look_inside(options, archive_file, listing)
 			end
 		end
 		file_versions[file] = version
-		return places.file(path, file)
+		return places.register_file(path, file)
 	end
 
 	local function removing(path, latest)
@@ -565,7 +565,7 @@ local function look_inside(options, archive_file, listing)
 				local kept, why = kept_without()
 				return kept, nil, why
 			end, told, function()
-				places.removed(path)
+				places.record_removal(path)
 				told(results.success_without_value)
 			end)
 		end
@@ -584,7 +584,7 @@ local function look_inside(options, archive_file, listing)
 		--: returns(Running)
 		local to = to_folder == "" and to_name or (to_folder or "") .. "/" .. to_name
 		return change(function()
-			local problem = folders.problem_of_name(to_name) or not to_folder and "the target folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
+			local problem = folders.find_name_error(to_name) or not to_folder and "the target folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
 			if problem then return nil, nil, problem end
 			local there, why = nil, problem_of_folder(path, version)
 			--: is(there, Optional(Item)); is(why, Optional(String))
@@ -598,7 +598,7 @@ local function look_inside(options, archive_file, listing)
 			end
 			return kept, nil, nil
 		end, told, function()
-			places.renamed(path, to)
+			places.record_rename(path, to)
 			for _, all in ipairs({ now.found, now.is_folder }) do for there in pairs(all) do if there == to or there:sub(1, #to + 1) == to .. "/" then came(there) end end end
 			next_(to)
 		end)
@@ -607,23 +607,23 @@ local function look_inside(options, archive_file, listing)
 	function own.placed(path, item)
 		--: is(path, String)
 		--: is(item, Item)
-		--: returns(folders.PlacedFile)
+		--: returns(folders.FileEntry)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
 		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
-		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
+		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, has_same_path = places_of.never_same, known_hard_link_count = count, remove = removing(path, latest) } --: is(placed, folders.FileEntry)
 		if can_change then
 			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.success(placed_there(there))) end) end
 			placed.move_to = function(place, told) return rename(path, false, latest.version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(placed_there(there))) end) end
 			if count > 1 then
-				placed.make_separate = function(told)
-					local steps = results.steps_with_progress()
+				placed.break_hard_link = function(told)
+					local steps = results.create_operation_sequence_with_progress()
 					steps.set_current_operation(file.read(function(content)
 						if content.discriminator ~= "done" then return told(content) end
 						steps.set_current_operation(change(function()
 							local kept, why = kept_without()
 							return kept, new_file(path, item, content.value, nil), why
 						end, told, function()
-							places.removed(path)
+							places.record_removal(path)
 							told(results.success(placed_there(path)))
 						end))
 					end))
@@ -638,7 +638,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		--: returns(folders.Subfolder)
 		local name, version = name_of(path), came_at[path] or 0
-		local more = { entity_tag = entity_tag_from_version(version), is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.SubfolderOnlyFields)
+		local more = { entity_tag = entity_tag_from_version(version), is_same_as = places_of.never_same, has_same_path = places_of.never_same } --: is(more, folders.SubfolderOnlyFields)
 		if can_change then
 			more.remove_if_empty = function(told)
 				return change(function()
@@ -647,16 +647,16 @@ local function look_inside(options, archive_file, listing)
 					if now.names[path] then return nil, nil, name .. " isn't empty" end
 					return all_kept(path), nil, nil
 				end, told, function()
-					places.removed(path)
+					places.record_removal(path)
 					told(results.success_without_value)
 				end)
 			end
 			more.rename = function(to, told) return rename(path, true, version, above(path), nil, to, told, function(there) told(results.success(own.subfolder(there))) end) end
 			more.move_to = function(place, told) return rename(path, true, version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(own.subfolder(there))) end) end
 		end
-		local subfolder = folders.subfolder(name, own.folder(path, version), more)
+		local subfolder = folders.subfolder_from_folder(name, own.folder(path, version), more)
 		folder_versions[subfolder] = version
-		return places.subfolder(path, subfolder)
+		return places.register_subfolder(path, subfolder)
 	end
 
 	local function link(path, item)
@@ -693,7 +693,7 @@ local function look_inside(options, archive_file, listing)
 			--: returns(Running)
 			local steps = results.create_operation_sequence()
 			tools.schedule(function()
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				local problem = problem_of_folder(path, version)
 				if problem then return told(results.failed(problem)) end
 				-- Reading a byte fails if others have changed the file.
@@ -713,7 +713,7 @@ local function look_inside(options, archive_file, listing)
 			end)
 		end, find_one = function(name, told)
 			return looking(told, function()
-				local is_there = not folders.problem_of_name(name) and (now.found[full(name)] ~= nil or now.is_folder[full(name)] ~= nil)
+				local is_there = not folders.find_name_error(name) and (now.found[full(name)] ~= nil or now.is_folder[full(name)] ~= nil)
 				told(results.success(is_there and entry(name) or nil))
 			end)
 		end } --: is(folder, folders.Folder)
@@ -721,7 +721,7 @@ local function look_inside(options, archive_file, listing)
 		local function free(name)
 			--: is(name, String)
 			--: returns(Optional(List(Kept)), Optional(String))
-			local problem = folders.problem_of_name(name) or problem_of(path, version, name)
+			local problem = folders.find_name_error(name) or problem_of(path, version, name)
 			if problem then return nil, problem end
 			return all_kept(nil), nil
 		end
@@ -741,7 +741,7 @@ local function look_inside(options, archive_file, listing)
 			--: is(told, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({}, { Running }))
 			--: returns(Running)
-			local problem = folders.problem_of_name(name)
+			local problem = folders.find_name_error(name)
 			if not problem then return next_() end
 			local why = results.failed(problem)
 			tools.schedule(function() told(why) end, tools.now_ms())
@@ -767,9 +767,9 @@ local function look_inside(options, archive_file, listing)
 				end
 			end
 			if codec.has_same_files then
-				folder.add_same_file = function(new, told)
+				folder.add_hard_link = function(new, told)
 					return checked(new.name, told, function()
-						local from = places.path_of_file(new.file) or ""
+						local from = places.find_file_path(new.file) or ""
 						return change(function()
 							local kept, why = free(new.name)
 							local there = now.found[from]
@@ -784,7 +784,7 @@ local function look_inside(options, archive_file, listing)
 			end
 		end
 		if can_write_pieces then
-			folder.add_file_in_pieces = function(file, told)
+			folder.add_file_in_chunks = function(file, told)
 				return checked(file.name, told, function()
 					return writing_into(function() return free(file.name) end, new_file(full(file.name), nil, nil, file.size_bytes), told, function(raw)
 						told(results.success(writing_of(raw, function() return placed_there(full(file.name)) end)))
@@ -792,7 +792,7 @@ local function look_inside(options, archive_file, listing)
 				end)
 			end
 		end
-		return places.folder(path, folder)
+		return places.register_folder(path, folder)
 	end
 
 	return { discriminator = "folder", folder = own.folder("", nil), problems = now.problems, loses_if_changed = loses }

@@ -12,7 +12,7 @@ local runs = require("repositories.command_queue")
 local schema = require("net.schema")
 local times = require("services.times")
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String) }
 --: Known = { id = String, started = String }
 
 local STATES = { running = "running", stopping = "running", paused = "paused" }
@@ -76,7 +76,7 @@ return function(options)
 					was_asked = true
 					end_it(steps, function(trouble)
 						-- podman was told to stop waiting, and says that in its own way.
-						if steps.is_stopped() then return told({ discriminator = "unclear", error_message = "it was asked to end, and may still do so" }) end
+						if steps.is_canceled() then return told({ discriminator = "unclear", error_message = "it was asked to end, and may still do so" }) end
 						told(trouble)
 					end, function() told(results.success_without_value) end)
 				end
@@ -140,7 +140,7 @@ return function(options)
 			end)
 		end
 		runs.run_read_only(runner, steps, podman.ps.call({ podman.ps.all(), podman.ps.format("json") }), told, function(output)
-			local items = schema.items((json.read(output)))
+			local items = schema.items((json.parse(output)))
 			if not items then return told(results.failed("podman told something else than its containers")) end
 			for i, one in ipairs(items) do found[i] = one end
 			next_one()

@@ -3,7 +3,7 @@
 --
 --   terminal_keeper(c, memory, place, say): linux.daemon's. keeper_numbers[1]: how many bytes each terminal keeps of what has scrolled away
 -- Nothing is written to the disk: what programs show can be secret. So with this process the terminals end, and what they have shown is gone.
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 local keeper = require("linux.daemon")
 local kept = require("terminals.local_terminals")
 local libc = require("c.libc")
@@ -23,7 +23,7 @@ return function(c, memory, place, say)
 	keeper(c, memory, place, say, function(socket, tools, changed)
 		local watching = watchings({ c = c, memory = memory, socket = socket })
 		local start = terminal_programs({ c = c, memory = memory, socket = socket, now_ms = tools.now_ms, watch = watching.process })
-		local inflate = inflates(memory)
+		local inflate = create_inflate(memory)
 		-- A few bytes can be made to unpack to very many.
 		local function decompress(data)
 			--: is(data, String)

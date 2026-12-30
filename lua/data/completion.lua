@@ -77,7 +77,7 @@ function M.new(o)
 			told(result or { discriminator = "failed", error_message = "no result" })
 		end
 		tools.schedule(go, tools.now_ms())
-		return { cancel = function() is_stopped = true end, follow_progress = nil }
+		return { cancel = function() is_stopped = true end, subscribe_to_progress = nil }
 	end
 
 	local function text_of(name, format, content, doc)

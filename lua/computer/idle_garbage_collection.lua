@@ -5,53 +5,53 @@
 --       one: 200 is twice as much. forget_code(): what was compiled is compiled again when it's needed
 local M = {}
 
---: Collector = { count = Function({}, { Number }), step = Function({}, { Boolean }), all = Function({}, {}), set_pause = Function({ Number }, {}), forget_code = Function({}, {}) }
---: Garbage = { create_idle_garbage_collector = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }), collect_garbage_for_ms = Function({ Number }, { Boolean }), set_frequent_garbage_collection = Function({ Boolean }, {}) }
+--: LuaCollector = { get_memory_kb = Function({}, { Number }), run_step = Function({}, { Boolean }), collect_fully = Function({}, {}), set_pause = Function({ Number }, {}), discard_compiled_code = Function({}, {}) }
+--: IdleGarbageCollection = { create_idle_garbage_collector = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }), collect_garbage_for_ms = Function({ Number }, { Boolean }), set_frequent_garbage_collection = Function({ Boolean }, {}) }
 
 -- So many KB of garbage are kept. LuaJIT only collects while it allocates, so a program that waits would keep what a closed text or a saved copy has left, which can be hundreds of MB.
-local KEPT = 32768
+local MAX_GARBAGE_KB = 32768
 -- LuaJIT's own pace, and that of whoever makes a lot of garbage (percent).
-local USUAL, OFTEN = 200, 125
+local DEFAULT_PAUSE_PERCENT, FREQUENT_PAUSE_PERCENT = 200, 125
 
-function M.new(collector, now_ms)
-	--: is(collector, Collector); is(now_ms, Function({}, { Number }))
-	--: returns(Garbage)
-	local least = 0
+function M.create_idle_garbage_collection(collector, now_ms)
+	--: is(collector, LuaCollector); is(now_ms, Function({}, { Number }))
+	--: returns(IdleGarbageCollection)
+	local min_memory_kb = 0
 	-- Only the end of the marking can't be divided.
-	local function collect_for(ms)
-		--: is(ms, Number)
+	local function collect_garbage_for_ms(duration_ms)
+		--: is(duration_ms, Number)
 		--: returns(Boolean)
-		local until_ms = now_ms() + ms
+		local until_ms = now_ms() + duration_ms
 		repeat
-			if collector.step() then return true end
+			if collector.run_step() then return true end
 		until now_ms() >= until_ms
 		return false
 	end
-	return { collect_garbage_for_ms = collect_for, create_idle_garbage_collector = function(has_closed)
-		local count = collector.count()
-		if count < least then least = count end
-		if count - (has_closed and 0 or least) < KEPT then return nil end
+	return { collect_garbage_for_ms = collect_garbage_for_ms, create_idle_garbage_collector = function(has_closed)
+		local memory_kb = collector.get_memory_kb()
+		if memory_kb < min_memory_kb then min_memory_kb = memory_kb end
+		if memory_kb - (has_closed and 0 or min_memory_kb) < MAX_GARBAGE_KB then return nil end
 		-- The first pass may have begun long ago, and what became garbage since is only found by the next one.
-		local passes, has_flushed = 0, false
-		return function(ms)
-			if not collect_for(ms) then return false end
-			local before = count
-			passes, count = passes + 1, collector.count()
+		local pass_count, has_flushed = 0, false
+		return function(duration_ms)
+			if not collect_garbage_for_ms(duration_ms) then return false end
+			local previous_memory_kb = memory_kb
+			pass_count, memory_kb = pass_count + 1, collector.get_memory_kb()
 			-- LuaJIT's buffer for joined strings, which is as long as the longest, only halves with each collection.
-			if passes < 2 or before - count >= KEPT / 8 then return false end
+			if pass_count < 2 or previous_memory_kb - memory_kb >= MAX_GARBAGE_KB / 8 then return false end
 			-- Compiled code keeps the functions that it was made for, and with them the text of a closed window. It's compiled again as soon as it's needed.
-			if has_closed and not has_flushed and count > 2 * KEPT then
-				collector.forget_code()
-				passes, has_flushed = 0, true
+			if has_closed and not has_flushed and memory_kb > 2 * MAX_GARBAGE_KB then
+				collector.discard_compiled_code()
+				pass_count, has_flushed = 0, true
 				return false
 			end
-			least = count
+			min_memory_kb = memory_kb
 			return true
 		end
-	end, set_frequent_garbage_collection = function(is_so)
-		collector.set_pause(is_so and OFTEN or USUAL)
+	end, set_frequent_garbage_collection = function(is_frequent)
+		collector.set_pause(is_frequent and FREQUENT_PAUSE_PERCENT or DEFAULT_PAUSE_PERCENT)
 		-- A new pace counts from the end of a collection.
-		if is_so then collector.all() end
+		if is_frequent then collector.collect_fully() end
 	end }
 end
 

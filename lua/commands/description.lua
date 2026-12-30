@@ -5,63 +5,63 @@
 
 -- What a value is, as far as its name tells: "path" names a file or directory, "number" is one, and "text" is all that's left,
 -- also where nothing is known.
---: ValueKind = OneOf("text", "path", "number")
+--: CommandValueType = OneOf("text", "path", "number")
 -- choices: what it can be. is_closed: whether the source says that it can't be anything else
---: Value = { name = String, kind = ValueKind, choices = List(String), is_closed = Boolean, is_optional = Boolean, is_many = Boolean }
+--: ValueDescription = { name = String, command_value_type = CommandValueType, choices = List(String), has_only_listed_choices = Boolean, is_optional = Boolean, is_repeatable = Boolean }
 -- How the value of an option follows its name: as the next word, in the same word, or after "=".
---: How = OneOf("next", "joined", "equals")
+--: ValuePlacement = OneOf("next", "joined", "equals")
 -- One way to write an option. suffix: what may be added to the name, as in -c:v of `-c[:stream_specifier]`
---: Name = { text = String, how = How, values = List(Value), suffix = Optional(String) }
+--: OptionName = { text = String, value_placement = ValuePlacement, values = List(ValueDescription), suffix_name = Optional(String) }
 -- The names that are described together. They mostly mean the same, but not always (--color, --no-color), and a source doesn't say.
---: Option = { names = List(Name), text = String, section = String }
+--: Option = { names = List(OptionName), text = String, section = String }
 -- One way to call it. operands: what isn't an option, in this order. ends_options: "--" may stand before them
---: Form = { text = String, operands = List(Value), ends_options = Boolean }
+--: SynopsisForm = { text = String, operands = List(ValueDescription), accepts_end_of_options_marker = Boolean }
 -- What a command ended with means. code: as the source has it, "1" or ">0"
---: Status = { code = String, text = String }
+--: ExitStatusDescription = { code = String, text = String }
 -- Something with a name and an explanation: a command below this one, a variable, or a letter of a format such as %H
---: Named = { name = String, text = String }
---: Command = { command_path = List(String), summary = String, forms = List(Form), options = List(Option), commands = List(Named),
---:     statuses = List(Status), variables = List(Named), directives = List(Named), problems = List(String), sources = List(String) }
+--: NamedDescription = { name = String, text = String }
+--: Command = { command_path = List(String), summary = String, synopsis_forms = List(SynopsisForm), options = List(Option), subcommands = List(NamedDescription),
+--:     exit_statuses = List(ExitStatusDescription), environment_variables = List(NamedDescription), format_directives = List(NamedDescription), unparsed_texts = List(String), source_names = List(String) }
 
 local M = {}
 
-function M.new(words, source)
-	--: is(words, List(String))
-	--: is(source, String)
+function M.create_command(command_path, source_name)
+	--: is(command_path, List(String))
+	--: is(source_name, String)
 	--: returns(Command)
-	return { command_path = words, summary = "", forms = {}, options = {}, commands = {}, statuses = {}, variables = {}, directives = {}, problems = {}, sources = { source } }
+	return { command_path = command_path, summary = "", synopsis_forms = {}, options = {}, subcommands = {}, exit_statuses = {}, environment_variables = {}, format_directives = {}, unparsed_texts = {}, source_names = { source_name } }
 end
 
-local PATHS = {
+local PATH_VALUE_NAMES = {
 	file = true, files = true, filename = true, filenames = true, path = true, paths = true, pathname = true, dir = true, directory = true, directories = true, folder = true,
 	infile = true, outfile = true, dirname = true, ["dir-name"] = true, filepath = true, pathspec = false, logfile = true, configfile = true, socket = false, output_file = true,
-} --: is(PATHS, Map(String, Boolean))
-local NUMBERS = { n = true, num = true, number = true, int = true, integer = true, count = true, nr = true, uint = true, ["#"] = true }
---: is(NUMBERS, Set(String))
+} --: is(PATH_VALUE_NAMES, Map(String, Boolean))
+local NUMBER_VALUE_NAMES = { n = true, num = true, number = true, int = true, integer = true, count = true, nr = true, uint = true, ["#"] = true }
+--: is(NUMBER_VALUE_NAMES, Set(String))
 
 function M.value_type_from_name(name)
 	--: is(name, String)
-	--: returns(ValueKind)
-	local last = name:lower():match("([%w#]+)[^%w#]*$") or ""
+	--: returns(CommandValueType)
+	local last_word = name:lower():match("([%w#]+)[^%w#]*$") or ""
 	if name:find("[|,:=/]") then return "text" end
-	return PATHS[last] and "path" or NUMBERS[last] and "number" or "text"
+	return PATH_VALUE_NAMES[last_word] and "path" or NUMBER_VALUE_NAMES[last_word] and "number" or "text"
 end
 
-function M.value(name, is_optional)
+function M.create_value_description(name, is_optional)
 	--: is(name, String)
 	--: is(is_optional, Boolean)
-	--: returns(Value)
-	return { name = name, kind = M.value_type_from_name(name), choices = {}, is_closed = false, is_optional = is_optional, is_many = false }
+	--: returns(ValueDescription)
+	return { name = name, command_value_type = M.value_type_from_name(name), choices = {}, has_only_listed_choices = false, is_optional = is_optional, is_repeatable = false }
 end
 
 -- The option that has this name, and the name.
-function M.find_option(command, text)
+function M.find_option(command, option_text)
 	--: is(command, Command)
-	--: is(text, String)
-	--: returns(Optional(Option), Optional(Name))
+	--: is(option_text, String)
+	--: returns(Optional(Option), Optional(OptionName))
 	for _, option in ipairs(command.options) do
 		for _, name in ipairs(option.names) do
-			if name.text == text then return option, name end
+			if name.text == option_text then return option, name end
 		end
 	end
 	return nil, nil
@@ -69,63 +69,63 @@ end
 
 -- Adds what another source says of the same command. Where both speak of the same name, the first one is kept, but for a value
 -- that only the other knows of: a source leaves things out more often than it makes them up.
-function M.named(list, name)
-	--: is(list, List(Named))
+function M.find_named_description(named_descriptions, name)
+	--: is(named_descriptions, List(NamedDescription))
 	--: is(name, String)
-	--: returns(Optional(Named))
-	for _, item in ipairs(list) do
-		if item.name == name then return item end
+	--: returns(Optional(NamedDescription))
+	for _, named_description in ipairs(named_descriptions) do
+		if named_description.name == name then return named_description end
 	end
 	return nil
 end
 
-function M.join(into, other)
-	--: is(into, Command)
-	--: is(other, Command)
+function M.merge_command(target_command, source_command)
+	--: is(target_command, Command)
+	--: is(source_command, Command)
 	--: returns()
-	if into.summary == "" then into.summary = other.summary end
-	if #into.forms == 0 then into.forms = other.forms end
-	if #into.statuses == 0 then into.statuses = other.statuses end
-	if #into.directives == 0 then into.directives = other.directives end
-	for _, option in ipairs(other.options) do
-		local missing = {} --: is(missing, List(Name))
-		local known = nil --: is(known, Optional(Option))
+	if target_command.summary == "" then target_command.summary = source_command.summary end
+	if #target_command.synopsis_forms == 0 then target_command.synopsis_forms = source_command.synopsis_forms end
+	if #target_command.exit_statuses == 0 then target_command.exit_statuses = source_command.exit_statuses end
+	if #target_command.format_directives == 0 then target_command.format_directives = source_command.format_directives end
+	for _, option in ipairs(source_command.options) do
+		local missing_names = {} --: is(missing_names, List(OptionName))
+		local existing_option = nil --: is(existing_option, Optional(Option))
 		for _, name in ipairs(option.names) do
-			local there, its = M.find_option(into, name.text)
-			if there and its then
-				known = known or there
-				if #its.values == 0 and #name.values > 0 then
-					its.values, its.how = name.values, name.how
-				elseif #its.values == 1 and #name.values == 1 then
-					local mine, theirs = its.values[1], name.values[1]
-					if mine and theirs and #mine.choices == 0 then mine.choices, mine.is_closed = theirs.choices, theirs.is_closed end
-					if mine and theirs and mine.kind == "text" and #mine.choices == 0 then mine.kind = theirs.kind end
+			local matching_option, matching_name = M.find_option(target_command, name.text)
+			if matching_option and matching_name then
+				existing_option = existing_option or matching_option
+				if #matching_name.values == 0 and #name.values > 0 then
+					matching_name.values, matching_name.value_placement = name.values, name.value_placement
+				elseif #matching_name.values == 1 and #name.values == 1 then
+					local existing_value, added_value = matching_name.values[1], name.values[1]
+					if existing_value and added_value and #existing_value.choices == 0 then existing_value.choices, existing_value.has_only_listed_choices = added_value.choices, added_value.has_only_listed_choices end
+					if existing_value and added_value and existing_value.command_value_type == "text" and #existing_value.choices == 0 then existing_value.command_value_type = added_value.command_value_type end
 				end
 			else
-				missing[#missing + 1] = name
+				missing_names[#missing_names + 1] = name
 			end
 		end
-		if known then
-			for _, name in ipairs(missing) do known.names[#known.names + 1] = name end
-			if known.text == "" then known.text = option.text end
-		elseif #missing > 0 then
-			into.options[#into.options + 1] = { names = missing, text = option.text, section = option.section }
+		if existing_option then
+			for _, name in ipairs(missing_names) do existing_option.names[#existing_option.names + 1] = name end
+			if existing_option.text == "" then existing_option.text = option.text end
+		elseif #missing_names > 0 then
+			target_command.options[#target_command.options + 1] = { names = missing_names, text = option.text, section = option.section }
 		end
 	end
-	local function add(list, more)
-		--: is(list, List(Named))
-		--: is(more, List(Named))
+	local function add_missing_descriptions(named_descriptions, added_descriptions)
+		--: is(named_descriptions, List(NamedDescription))
+		--: is(added_descriptions, List(NamedDescription))
 		--: returns()
-		local known = {} --: is(known, Set(String))
-		for _, item in ipairs(list) do known[item.name] = true end
-		for _, item in ipairs(more) do
-			if not known[item.name] then list[#list + 1] = item end
+		local existing_names = {} --: is(existing_names, Set(String))
+		for _, named_description in ipairs(named_descriptions) do existing_names[named_description.name] = true end
+		for _, named_description in ipairs(added_descriptions) do
+			if not existing_names[named_description.name] then named_descriptions[#named_descriptions + 1] = named_description end
 		end
 	end
-	add(into.commands, other.commands)
-	add(into.variables, other.variables)
-	for _, problem in ipairs(other.problems) do into.problems[#into.problems + 1] = problem end
-	for _, source in ipairs(other.sources) do into.sources[#into.sources + 1] = source end
+	add_missing_descriptions(target_command.subcommands, source_command.subcommands)
+	add_missing_descriptions(target_command.environment_variables, source_command.environment_variables)
+	for _, unparsed_text in ipairs(source_command.unparsed_texts) do target_command.unparsed_texts[#target_command.unparsed_texts + 1] = unparsed_text end
+	for _, source_name in ipairs(source_command.source_names) do target_command.source_names[#target_command.source_names + 1] = source_name end
 end
 
 return M

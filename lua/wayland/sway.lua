@@ -15,7 +15,7 @@ local values = require("web.argument_validation")
 local M = {}
 
 --: local Json = json.Json
---: local Screen = placed.Screen
+--: local Screen = placed.MonitorGeometry
 --: local Shown = placing.Shown
 --: local Seen = placing.Seen
 --: SwayRequestFunction = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
@@ -24,7 +24,7 @@ local M = {}
 -- layout: its parent's (sway-ipc(7)).
 --: Above = {
 --:   id = String,
---:   outer = placed.Box,
+--:   outer = placed.WindowBox,
 --:   before = Optional(String),
 --:   after = Optional(String),
 --:   layout = String,
@@ -32,7 +32,7 @@ local M = {}
 -- How a window stands in the tree: as Above; a floating one has no neighbors and the layout "". up: the containers it's in below its workspace, the nearest first.
 -- was_kept: it was shown from the scratchpad, and stays one of the scratchpad's windows.
 --: Beside = {
---:   outer = placed.Box,
+--:   outer = placed.WindowBox,
 --:   before = Optional(String),
 --:   after = Optional(String),
 --:   layout = String,
@@ -62,14 +62,14 @@ local SPLITS = { splith = "splith", splitv = "splitv", tabbed = "splith, layout 
 local function id_of(value)
 	--: is(value, Optional(Json))
 	--: returns(String)
-	return ("%d"):format(values.number(values.fields(value).id))
+	return ("%d"):format(values.expect_number(values.expect_fields(value).id))
 end
 
 local function box_of(value)
 	--: is(value, Optional(Json))
-	--: returns(placed.Box)
-	local f = values.fields(value)
-	return { x = values.number(f.x), y = values.number(f.y), w = values.number(f.width), h = values.number(f.height) }
+	--: returns(placed.WindowBox)
+	local f = values.expect_fields(value)
+	return { x = values.expect_number(f.x), y = values.expect_number(f.y), w = values.expect_number(f.width), h = values.expect_number(f.height) }
 end
 
 function M.new(o)
@@ -89,7 +89,7 @@ function M.new(o)
 		--: returns()
 		o.ask(kind, text, function(answer)
 			--: is(answer, Optional(String))
-			told(answer and json.is_utf8(answer) and json.read(answer) or nil)
+			told(answer and json.is_utf8(answer) and json.parse(answer) or nil)
 		end)
 	end
 
@@ -103,19 +103,19 @@ function M.new(o)
 	local function gather(value, output, workspace, into, full)
 		--: is(value, Json); is(output, Optional(String)); is(workspace, String); is(into, List(Shown)); is(full, List(Shown))
 		--: returns()
-		local f = values.fields(value)
-		if f.focused == true then focus, in_use = values.number(f.id), workspace end
-		local kind = values.text(f.type)
+		local f = values.expect_fields(value)
+		if f.focused == true then focus, in_use = values.expect_number(f.id), workspace end
+		local kind = values.expect_text(f.type)
 		-- Only views have a pid.
 		if type(f.pid) == "number" and (kind == "con" or kind == "floating_con") then
 			-- Its rect includes the border.
 			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
-			local new = { id = ("%d"):format(values.number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
+			local new = { id = ("%d"):format(values.expect_number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
 				x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
 			local to = is_full and full or into
 			to[#to + 1] = new
 		end
-		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.items(below)) do gather(one, output, workspace, into, full) end end
+		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.expect_items(below)) do gather(one, output, workspace, into, full) end end
 	end
 
 	local function seen_in(tree)
@@ -125,14 +125,14 @@ function M.new(o)
 		local on = {} --: is(on, Map(String, String))
 		-- The scratchpad counts as visible, because the user has put the window there deliberately and knows where it is.
 		local now = { screens = {}, on = nil, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
-		for _, each in ipairs(values.items(values.fields(tree).nodes)) do
-			local f = values.fields(each)
-			local name, box, current = values.text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
+		for _, each in ipairs(values.expect_items(values.expect_fields(tree).nodes)) do
+			local f = values.expect_fields(each)
+			local name, box, current = values.expect_text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
 			-- "__i3" contains the scratchpad and isn't a screen.
 			local is_screen, work, was = f.active == true, box, in_use
-			for _, one in ipairs(values.items(f.nodes)) do
-				local inside, full = values.fields(one), {} --: is(full, List(Shown))
-				local workspace = values.text(inside.name)
+			for _, one in ipairs(values.expect_items(f.nodes)) do
+				local inside, full = values.expect_fields(one), {} --: is(full, List(Shown))
+				local workspace = values.expect_text(inside.name)
 				if is_screen then
 					on[workspace] = name
 					if workspace == current then now.visible[workspace], shown[name], work = true, workspace, box_of(inside.rect) end
@@ -141,8 +141,8 @@ function M.new(o)
 				for _, own in ipairs(full) do now.windows[#now.windows + 1] = own end
 			end
 			if is_screen then
-				local about = values.text(f.make) .. " " .. values.text(f.model) .. " " .. values.text(f.serial)
-				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work, is_active = in_use ~= was }
+				local about = values.expect_text(f.make) .. " " .. values.expect_text(f.model) .. " " .. values.expect_text(f.serial)
+				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work_area = work, is_active = in_use ~= was }
 			end
 		end
 		now.on = on
@@ -207,8 +207,8 @@ function M.new(o)
 				return done()
 			end
 			local worked, why = pcall(function()
-				for _, one in ipairs(values.items(answers)) do
-					local f = values.fields(one)
+				for _, one in ipairs(values.expect_items(answers)) do
+					local f = values.expect_fields(one)
 					if f.success ~= true then return tostring(f.error or "it failed") end
 				end
 				return ""
@@ -228,17 +228,17 @@ function M.new(o)
 		local function note(value, is_kept, up)
 			--: is(value, Json); is(is_kept, Boolean); is(up, List(Above))
 			--: returns()
-			local f = values.fields(value)
-			local tiled = values.items(f.nodes)
+			local f = values.expect_fields(value)
+			local tiled = values.expect_items(f.nodes)
 			if is_kept then out.there[id_of(value)] = true end
 			local below, ups = {}, {} --: is(below, Map(String, Json)); is(ups, Map(String, List(Above)))
 			for i, one in ipairs(tiled) do
-				local id, about = id_of(one), values.fields(one)
+				local id, about = id_of(one), values.expect_fields(one)
 				local before, after = tiled[i - 1], tiled[i + 1]
 				-- "resize set" counts the title bar of a tiled container, and `rect` is without it.
 				local outer, title = box_of(about.rect), box_of(about.deco_rect)
 				outer.h = outer.h + title.h
-				local own = { id = id, outer = outer, before = before and id_of(before) or nil, after = after and id_of(after) or nil, layout = values.text(f.layout) } --: is(own, Above)
+				local own = { id = id, outer = outer, before = before and id_of(before) or nil, after = after and id_of(after) or nil, layout = values.expect_text(f.layout) } --: is(own, Above)
 				below[id] = one
 				if type(about.pid) == "number" then
 					if is_kept then out.by[id] = { outer = own.outer, before = own.before, after = own.after, layout = own.layout, up = up, was_kept = false } end
@@ -248,19 +248,19 @@ function M.new(o)
 					ups[id] = around
 				end
 			end
-			for _, one in ipairs(values.items(f.floating_nodes)) do
-				local id, about = id_of(one), values.fields(one)
+			for _, one in ipairs(values.expect_items(f.floating_nodes)) do
+				local id, about = id_of(one), values.expect_fields(one)
 				below[id] = one
 				if is_kept and type(about.pid) == "number" then
 					out.by[id] = { outer = box_of(about.rect), before = nil, after = nil, layout = "", up = {}, was_kept = type(about.scratchpad_state) == "string" and about.scratchpad_state ~= "none" }
 				end
 			end
 			-- `focus` has the ids of what is below, the one used last first.
-			for _, used in ipairs(values.items(f.focus)) do
-				local id = ("%d"):format(values.number(used))
+			for _, used in ipairs(values.expect_items(f.focus)) do
+				local id = ("%d"):format(values.expect_number(used))
 				local one = below[id]
 				if one then
-					local about = values.fields(one)
+					local about = values.expect_fields(one)
 					if type(about.pid) == "number" then out.recent[#out.recent + 1] = id end
 					note(one, is_kept and about.name ~= SCRATCH, ups[id] or {})
 				end
@@ -311,7 +311,7 @@ function M.new(o)
 			words[#words + 1] = ("[con_id=%s] mark --add %s; %smove container to mark %s%s; [con_id=%s] unmark %s"):format(id, MARK, own, MARK, is_before and ", swap container with con_id " .. id or "", id, MARK)
 		end
 		local function size(own, layout_of, box)
-			--: is(own, String); is(layout_of, String); is(box, placed.Box)
+			--: is(own, String); is(layout_of, String); is(box, placed.WindowBox)
 			--: returns()
 			if layout_of == "splith" then sizes[#sizes + 1] = ("%sresize set width %d px"):format(own, box.w) elseif layout_of == "splitv" then sizes[#sizes + 1] = ("%sresize set height %d px"):format(own, box.h) end
 		end
@@ -401,8 +401,8 @@ function M.new(o)
 		--: returns(Optional(String))
 		if answers == nil then return "no answer" end
 		local worked, why = pcall(function()
-			for _, one in ipairs(values.items(answers)) do
-				local f = values.fields(one)
+			for _, one in ipairs(values.expect_items(answers)) do
+				local f = values.expect_fields(one)
 				if f.success ~= true then return tostring(f.error or "it failed") end
 			end
 			return ""

@@ -109,7 +109,7 @@ function M.new(tools, reach, root, list)
 		while rest ~= "" do
 			local name, more = rest:match("^/list/([^/#]+)(.*)$")
 			if not name or not more then return nil end
-			names[#names + 1], rest = percent.decoded(name), more
+			names[#names + 1], rest = percent.decode(name), more
 		end
 		return "/" .. table.concat(names, "/")
 	end, read = function(folder, paths, told)

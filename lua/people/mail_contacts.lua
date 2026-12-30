@@ -57,7 +57,7 @@ local function in_mails(options)
 					for _, one in ipairs(mail.recipients) do add(one) end
 					for _, one in ipairs(mail.copy_recipients) do add(one) end
 				end
-				for _, one in ipairs(part.value.losses) do losses[#losses + 1] = one end
+				for _, one in ipairs(part.value.data_losses) do losses[#losses + 1] = one end
 				count = count + #part.value.items
 				local list_more = part.value.list_more
 				if list_more and count < options.most_mails then return steps.set_current_operation(list_more(heard)) end

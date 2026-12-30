@@ -20,7 +20,7 @@ local wire = require("terminals.protocol")
 -- changes: whether it can have done something without an answer. goes_on: it's asked again after a break. is_sent: over the way that is there now
 --: Question = { put = Function({ wire.Out }, {}), take = Take, changes = Boolean, is_sent = Boolean, follows = Boolean }
 --: Own = { number = Number, terminal = Terminal, instance = String }
---: Listener = { follower = results.Follower(List(Terminal)), has_begun = Boolean }
+--: Listener = { follower = results.EventListener(List(Terminal)), has_begun = Boolean }
 
 return function(options)
 	--: is(options, Options)
@@ -81,13 +81,13 @@ return function(options)
 				one.take(nil, results.failed(why))
 			elseif one and (one.is_sent or not was_open) then
 				questions[id] = nil
-				if one.is_sent and one.changes then one.take(nil, { discriminator = "unclear", error_message = why }) else one.take(nil, { discriminator = "not now", error_message = why, again_in_ms = nil }) end
+				if one.is_sent and one.changes then one.take(nil, { discriminator = "unclear", error_message = why }) else one.take(nil, { discriminator = "not now", error_message = why, retry_after_ms = nil }) end
 			end
 		end
 		local asked = waiting
 		waiting = {}
-		for _, told in ipairs(asked) do told({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
-		for _, one in ipairs(listening) do one.follower.interrupted(why) end
+		for _, told in ipairs(asked) do told({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
+		for _, one in ipairs(listening) do one.follower.on_interrupted(why) end
 	end
 	local function open() if way then way.open_way() end end
 
@@ -147,7 +147,7 @@ return function(options)
 			from_instance = instance
 			local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(terminal.Line)) }, { Running })))
 			if has_more then more = function(own_told)
-				if from_instance ~= instance then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = "the way there broke, so the list has to begin again", again_in_ms = nil }) end
+				if from_instance ~= instance then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = "the way there broke, so the list has to begin again", retry_after_ms = nil }) end
 				local next_take, set_next = take_lines(own_told)
 				local running, own_id = ask({ put = function(out)
 					out:text("more")
@@ -207,12 +207,12 @@ return function(options)
 			follow = function(follower)
 				local got, has_begun, is_over, last_screen = wire.create_received_state(), false, false, nil
 				--: is(last_screen, Optional(terminal.Screen))
-				local steady = results.steady(follower)
+				local steady = results.create_deduplicating_listener(follower)
 				return (ask({ put = put_number("follow"), changes = false, is_sent = false, follows = true, take = function(from_there, trouble)
 					if is_over then return end
 					if trouble then
 						got = wire.create_received_state()
-						return steady.interrupted(results.error_message_from_result(trouble))
+						return steady.on_interrupted(results.error_message_from_result(trouble))
 					end
 					if not from_there then return end
 					local kind = from_there:text()
@@ -222,16 +222,16 @@ return function(options)
 						steady.on_event(one)
 					elseif kind == "started" then
 						local gap = from_there:flag()
-						steady.started({ can_have_missed_events = gap or has_begun })
+						steady.on_started({ can_have_missed_events = gap or has_begun })
 						has_begun = true
-					elseif kind == "interrupted" then steady.interrupted(from_there:text())
+					elseif kind == "interrupted" then steady.on_interrupted(from_there:text())
 					else
 						-- The terminal isn't there any more.
 						is_over = true
 						local before = last_screen
-						if not before then return steady.interrupted("what kept this terminal has ended, and with it the program") end
+						if not before then return steady.on_interrupted("what kept this terminal has ended, and with it the program") end
 						if before.ending then return end
-						steady.started({ can_have_missed_events = true })
+						steady.on_started({ can_have_missed_events = true })
 						steady.on_event({ discriminator = "seen", screen = { columns = before.columns, rows = before.rows, cursor = nil, title = before.title, directory = before.directory, is_whole_page = before.is_whole_page,
 							takes_pointer = false, takes_wheel = false, knows_pasting = false, colors = before.colors, waits_for = nil, progress = nil,
 							ending = { discriminator = "unclear", error_message = "what kept this terminal has ended" } } })
@@ -293,7 +293,7 @@ return function(options)
 		if id == 0 then
 			if from:text() == "interrupted" then
 				local why = from:text()
-				for _, one in ipairs(listening) do one.follower.interrupted(why) end
+				for _, one in ipairs(listening) do one.follower.on_interrupted(why) end
 				return
 			end
 			local all = wire.take_list(from, function() return made(from, now) end)
@@ -306,7 +306,7 @@ return function(options)
 			waiting = {}
 			for _, told in ipairs(asked) do told(results.success(all)) end
 			for _, one in ipairs(listening) do
-				one.follower.started({ can_have_missed_events = one.has_begun })
+				one.follower.on_started({ can_have_missed_events = one.has_begun })
 				one.has_begun = true
 				one.follower.on_event(all)
 			end
@@ -351,7 +351,7 @@ return function(options)
 			end }))
 		end,
 		follow_list = function(follower)
-			local entry = { follower = results.steady(follower), has_begun = false } --: is(entry, Listener)
+			local entry = { follower = results.create_deduplicating_listener(follower), has_begun = false } --: is(entry, Listener)
 			listening[#listening + 1] = entry
 			local now = list
 			if now then
@@ -360,7 +360,7 @@ return function(options)
 					for _, one in ipairs(listening) do
 						if one == entry then
 							entry.has_begun = true
-							entry.follower.started({ can_have_missed_events = false })
+							entry.follower.on_started({ can_have_missed_events = false })
 							entry.follower.on_event(list or now)
 						end
 					end

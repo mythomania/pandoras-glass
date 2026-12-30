@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("journalctl", {  }, list)
+		return words.create_call("journalctl", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.system()
 		--: returns(OfJournalctl)
@@ -49,7 +49,7 @@ do
 	function command.machine(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--machine=" .. words.text(value) }, {  })
+		return made({ "--machine=" .. words.checked_text(value) }, {  })
 	end
 	function command.merge()
 		--: returns(OfJournalctl)
@@ -63,47 +63,47 @@ do
 	function command.file(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--file=" .. words.text(value) }, {  })
+		return made({ "--file=" .. words.checked_text(value) }, {  })
 	end
 	function command.root(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--root=" .. words.text(value) }, {  })
+		return made({ "--root=" .. words.checked_text(value) }, {  })
 	end
 	function command.image(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--image=" .. words.text(value) }, {  })
+		return made({ "--image=" .. words.checked_text(value) }, {  })
 	end
 	function command.image_policy(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--image-policy=" .. words.text(value) }, {  })
+		return made({ "--image-policy=" .. words.checked_text(value) }, {  })
 	end
 	function command.namespace(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--namespace=" .. words.text(value) }, {  })
+		return made({ "--namespace=" .. words.checked_text(value) }, {  })
 	end
 	function command.since(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--since=" .. words.text(value) }, {  })
+		return made({ "--since=" .. words.checked_text(value) }, {  })
 	end
 	function command.until_(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--until=" .. words.text(value) }, {  })
+		return made({ "--until=" .. words.checked_text(value) }, {  })
 	end
 	function command.cursor(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--cursor=" .. words.text(value) }, {  })
+		return made({ "--cursor=" .. words.checked_text(value) }, {  })
 	end
 	function command.after_cursor(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--after-cursor=" .. words.text(value) }, {  })
+		return made({ "--after-cursor=" .. words.checked_text(value) }, {  })
 	end
 	function command.cursor_file(value)
 		--: is(value, Place)
@@ -113,52 +113,52 @@ do
 	function command.boot(value)
 		--: is(value, Optional(String))
 		--: returns(OfJournalctl)
-		if value then return made({ "--boot=" .. words.text(value) }, {  }) end return made({ "--boot" }, {})
+		if value then return made({ "--boot=" .. words.checked_text(value) }, {  }) end return made({ "--boot" }, {})
 	end
 	function command.unit(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--unit=" .. words.text(value) }, {  })
+		return made({ "--unit=" .. words.checked_text(value) }, {  })
 	end
 	function command.user_unit(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--user-unit=" .. words.text(value) }, {  })
+		return made({ "--user-unit=" .. words.checked_text(value) }, {  })
 	end
 	function command.invocation(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--invocation=" .. words.text(value) }, {  })
+		return made({ "--invocation=" .. words.checked_text(value) }, {  })
 	end
 	function command.identifier(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--identifier=" .. words.text(value) }, {  })
+		return made({ "--identifier=" .. words.checked_text(value) }, {  })
 	end
 	function command.exclude_identifier(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--exclude-identifier=" .. words.text(value) }, {  })
+		return made({ "--exclude-identifier=" .. words.checked_text(value) }, {  })
 	end
 	function command.priority(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--priority=" .. words.text(value) }, {  })
+		return made({ "--priority=" .. words.checked_text(value) }, {  })
 	end
 	function command.facility(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--facility=" .. words.text(value) }, {  })
+		return made({ "--facility=" .. words.checked_text(value) }, {  })
 	end
 	function command.grep(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--grep=" .. words.text(value) }, {  })
+		return made({ "--grep=" .. words.checked_text(value) }, {  })
 	end
 	function command.case_sensitive(value)
 		--: is(value, Optional(String))
 		--: returns(OfJournalctl)
-		if value then return made({ "--case-sensitive=" .. words.text(value) }, {  }) end return made({ "--case-sensitive" }, {})
+		if value then return made({ "--case-sensitive=" .. words.checked_text(value) }, {  }) end return made({ "--case-sensitive" }, {})
 	end
 	function command.dmesg()
 		--: returns(OfJournalctl)
@@ -167,7 +167,7 @@ do
 	function command.output(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--output=" .. words.text(value) }, {  })
+		return made({ "--output=" .. words.checked_text(value) }, {  })
 	end
 	function command.truncate_newline()
 		--: returns(OfJournalctl)
@@ -176,12 +176,12 @@ do
 	function command.output_fields(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--output-fields=" .. words.text(value) }, {  })
+		return made({ "--output-fields=" .. words.checked_text(value) }, {  })
 	end
 	function command.lines(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--lines=" .. words.text(value) }, {  })
+		return made({ "--lines=" .. words.checked_text(value) }, {  })
 	end
 	function command.reverse()
 		--: returns(OfJournalctl)
@@ -230,7 +230,7 @@ do
 	function command.synchronize_on_exit(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--synchronize-on-exit=" .. words.text(value) }, {  })
+		return made({ "--synchronize-on-exit=" .. words.checked_text(value) }, {  })
 	end
 	function command.no_pager()
 		--: returns(OfJournalctl)
@@ -243,12 +243,12 @@ do
 	function command.interval(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--interval=" .. words.text(value) }, {  })
+		return made({ "--interval=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify_key(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--verify-key=" .. words.text(value) }, {  })
+		return made({ "--verify-key=" .. words.checked_text(value) }, {  })
 	end
 	function command.force()
 		--: returns(OfJournalctl)
@@ -261,7 +261,7 @@ do
 	function command.field(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--field=" .. words.text(value) }, {  })
+		return made({ "--field=" .. words.checked_text(value) }, {  })
 	end
 	function command.list_boots()
 		--: returns(OfJournalctl)
@@ -278,17 +278,17 @@ do
 	function command.vacuum_size(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--vacuum-size=" .. words.text(value) }, {  })
+		return made({ "--vacuum-size=" .. words.checked_text(value) }, {  })
 	end
 	function command.vacuum_time(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--vacuum-time=" .. words.text(value) }, {  })
+		return made({ "--vacuum-time=" .. words.checked_text(value) }, {  })
 	end
 	function command.vacuum_files(value)
 		--: is(value, String)
 		--: returns(OfJournalctl)
-		return made({ "--vacuum-files=" .. words.text(value) }, {  })
+		return made({ "--vacuum-files=" .. words.checked_text(value) }, {  })
 	end
 	function command.verify()
 		--: returns(OfJournalctl)
@@ -321,12 +321,12 @@ do
 	function command.list_catalog(value)
 		--: is(value, Optional(String))
 		--: returns(OfJournalctl)
-		if value then return made({ "--list-catalog", words.text(value) }, {  }) end return made({ "--list-catalog" }, {})
+		if value then return made({ "--list-catalog", words.checked_text(value) }, {  }) end return made({ "--list-catalog" }, {})
 	end
 	function command.dump_catalog(value)
 		--: is(value, Optional(String))
 		--: returns(OfJournalctl)
-		if value then return made({ "--dump-catalog", words.text(value) }, {  }) end return made({ "--dump-catalog" }, {})
+		if value then return made({ "--dump-catalog", words.checked_text(value) }, {  }) end return made({ "--dump-catalog" }, {})
 	end
 	function command.update_catalog()
 		--: returns(OfJournalctl)

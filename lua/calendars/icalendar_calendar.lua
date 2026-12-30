@@ -22,7 +22,7 @@ local M = {}
 
 --: CalendarDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(CalendarDependencies, results.EventLoop)
---: Options = { dependencies = CalendarDependencies, card_store = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.Zone, name = String, poll_ms = Number, my_addresses = List(String) }
+--: Options = { dependencies = CalendarDependencies, card_store = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number, my_addresses = List(String) }
 --: local Component = schema.Fields
 --: local Event = calendars.Event
 --: local EventChanges = calendars.EventChanges
@@ -30,7 +30,7 @@ local M = {}
 --: TellEvent = Function({ results.Result(Event) }, {})
 -- Of one card. master: what says how it repeats, or nil if only single times are there. others: by the clock that each takes the place of. clocks: the times that
 -- are there at all, from <= clock < before, by the master's clocks
---: Read = { card = card.Card, whole = Component, uid = String, master = Optional(Component), start = Optional(fields.DateOrDateTime), length = Number, rule = Optional(repeats.Repeats), extra = List(Number), left_out = List(Number), others = Map(Number, Component), moments = Function({ fields.Property }, { List(fields.DateOrDateTime) }), problem = Optional(String) }
+--: Read = { card = card.Card, whole = Component, uid = String, master = Optional(Component), start = Optional(fields.DateOrDateTime), length = Number, rule = Optional(repeats.RecurrenceRule), extra = List(Number), left_out = List(Number), others = Map(Number, Component), moments = Function({ fields.Property }, { List(fields.DateOrDateTime) }), problem = Optional(String) }
 
 local ANSWERS = { ACCEPTED = "comes", DECLINED = "doesn't come", TENTATIVE = "may come" }
 --: is(ANSWERS, Map(String, calendars.Answer))
@@ -57,7 +57,7 @@ local function length_of(component, start, moments)
 	if finish then
 		-- It can end in another zone, as a flight does.
 		local own, other = start.zone, finish.zone
-		if own and other and own.name ~= other.name then return math.max(0, zones.unix_seconds(other, finish.clock) - zones.unix_seconds(own, start.clock)) end
+		if own and other and own.name ~= other.name then return math.max(0, zones.unix_seconds_from_clock(other, finish.clock) - zones.unix_seconds_from_clock(own, start.clock)) end
 		return math.max(0, finish.clock - start.clock)
 	end
 	return fields.seconds(fields.text(component, "DURATION")) or start.is_day and 86400 or 0
@@ -115,9 +115,9 @@ function M.create_with_event_lookup(options)
 			found.start, found.length = start, length_of(master, start, moments)
 			local rule = fields.find_property(master, "RRULE")
 			if rule then
-				local read_rule, why = rules.read(fields.rule_parts_from_property(rule), function(text)
+				local read_rule, why = rules.parse(fields.rule_parts_from_property(rule), function(text)
 					local clock, _, is_utc = fields.clock_of(text)
-					if clock and is_utc and not start.is_day then return zones.clock(start.zone or here, clock) end
+					if clock and is_utc and not start.is_day then return zones.clock_from_unix_seconds(start.zone or here, clock) end
 					return clock
 				end)
 				found.rule = read_rule
@@ -131,7 +131,7 @@ function M.create_with_event_lookup(options)
 			--: returns(Number)
 			if start and start.is_day then return moment.clock - moment.clock % 86400 end
 			local zone, other = start and start.zone, moment.zone
-			if zone and other and zone.name ~= other.name then return zones.clock(zone, zones.unix_seconds(other, moment.clock)) end
+			if zone and other and zone.name ~= other.name then return zones.clock_from_unix_seconds(zone, zones.unix_seconds_from_clock(other, moment.clock)) end
 			return moment.clock
 		end
 		if master then
@@ -157,7 +157,7 @@ function M.create_with_event_lookup(options)
 		local all, start, rule = {}, found.start, found.rule
 		--: is(all, Set(Number))
 		if not start then return {} end
-		if rule then for _, clock in ipairs(repeats.clocks(rule, start.clock, from, before)) do all[clock] = true end
+		if rule then for _, clock in ipairs(repeats.list_occurrence_clocks(rule, start.clock, from, before)) do all[clock] = true end
 		elseif start.clock >= from and start.clock < before then all[start.clock] = true end
 		for _, clock in ipairs(found.extra) do if clock >= from and clock < before then all[clock] = true end end
 		for _, clock in ipairs(found.left_out) do all[clock] = nil end
@@ -171,10 +171,10 @@ function M.create_with_event_lookup(options)
 		local zone = start.zone
 		if start.is_day then
 			local first = start.clock / 86400
-			return { discriminator = "days", first_day = days.from_number(first), last_day = days.from_number(first + math.max(1, math.floor(length / 86400)) - 1) }
+			return { discriminator = "days", first_day = days.day_from_day_number(first), last_day = days.day_from_day_number(first + math.max(1, math.floor(length / 86400)) - 1) }
 		elseif not zone then return { discriminator = "wall clock", from_clock = start.clock, to_clock = start.clock + length } end
-		local from = zones.unix_seconds(zone, start.clock)
-		return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, zones.unix_seconds(zone, start.clock + length)), zone_name = zone.name }
+		local from = zones.unix_seconds_from_clock(zone, start.clock)
+		return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, zones.unix_seconds_from_clock(zone, start.clock + length)), zone_name = zone.name }
 	end
 
 	local function guest(property)
@@ -190,8 +190,8 @@ function M.create_with_event_lookup(options)
 		--: is(when, calendars.When)
 		--: returns(Optional(fields.DateOrDateTime), Number, Optional(String))
 		if when.discriminator == "days" then
-			if not days.is_real(when.first_day) or not days.is_real(when.last_day) then return nil, 0, "there is no such day" end
-			local first, last = days.number(when.first_day), days.number(when.last_day)
+			if not days.is_valid_day(when.first_day) or not days.is_valid_day(when.last_day) then return nil, 0, "there is no such day" end
+			local first, last = days.day_number_from_day(when.first_day), days.day_number_from_day(when.last_day)
 			if last < first then return nil, 0, "it ends before it begins" end
 			return { clock = first * 86400, is_day = true, zone = nil }, (last - first + 1) * 86400, nil
 		elseif when.discriminator == "wall clock" then
@@ -202,9 +202,9 @@ function M.create_with_event_lookup(options)
 		local zone = name and options.zones_of(name) or not name and zones.utc or nil
 		if not zone then return nil, 0, "unknown time zone: " .. (name or "") end
 		if to < from then return nil, 0, "it ends before it begins" end
-		local clock = zones.clock(zone, from)
+		local clock = zones.clock_from_unix_seconds(zone, from)
 		return { clock = clock
-, is_day = false, zone = zone }, zones.clock(zone, to) - clock, nil
+, is_day = false, zone = zone }, zones.clock_from_unix_seconds(zone, to) - clock, nil
 	end
 
 	local function set_time(component, start, length)
@@ -311,16 +311,16 @@ function M.create_with_event_lookup(options)
 	end
 	local function set_rule(component, rule, start)
 		--: is(component, Component)
-		--: is(rule, repeats.Repeats)
+		--: is(rule, repeats.RecurrenceRule)
 		--: is(start, fields.DateOrDateTime)
 		--: returns(Optional(String))
-		local words = rules.write(rule, function(clock)
+		local words = rules.serialize(rule, function(clock)
 			if start.is_day then return fields.date_time_text_from_clock(clock, true) end
 			local zone = start.zone
-			return fields.date_time_text_from_clock(zone and zones.unix_seconds(zone, clock) or clock, false) .. (zone and "Z" or "")
+			return fields.date_time_text_from_clock(zone and zones.unix_seconds_from_clock(zone, clock) or clock, false) .. (zone and "Z" or "")
 		end)
 		-- What nobody could read again isn't written.
-		local again, why = rules.read(words, function() return 0 end)
+		local again, why = rules.parse(words, function() return 0 end)
 		if not again then return why or "it can't repeat like that" end
 		fields.set_property(component, "RRULE", fields.property_from_rule_parts(words))
 		return nil
@@ -396,7 +396,7 @@ function M.create_with_event_lookup(options)
 			local by_days = math.floor(start.clock / 86400) - math.floor(before.clock / 86400)
 			local has_days = #rule.days_of_month + #rule.days_of_year + #rule.weeks_of_year + #rule.months + #rule.positions > 0
 			local weekdays = {}
-			--: is(weekdays, List(repeats.RepeatedDay))
+			--: is(weekdays, List(repeats.RecurrenceWeekday))
 			for i, one in ipairs(rule.weekdays) do
 				has_days = has_days or one.nth ~= nil
 				weekdays[i] = { weekday = (one.weekday - 1 + by_days) % 7 + 1, nth = nil }
@@ -404,8 +404,8 @@ function M.create_with_event_lookup(options)
 			if by_days ~= 0 and has_days then return nil, {}, "it repeats on certain days, so it has to be said how it repeats then" end
 			if start.clock % 86400 ~= before.clock % 86400 and #rule.hours + #rule.minutes + #rule.seconds > 0 then return nil, {}, "it repeats at certain times, so it has to be said how it repeats then" end
 			local last = rule.last_clock
-			local new = { unit = rule.unit, every = rule.every, occurrence_count = rule.occurrence_count, last_clock = last and last + by, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year, days_of_month = rule.days_of_month,
-				weekdays = by_days == 0 and rule.weekdays or weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.Repeats)
+			local new = { unit = rule.unit, interval = rule.interval, occurrence_count = rule.occurrence_count, last_clock = last and last + by, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year, days_of_month = rule.days_of_month,
+				weekdays = by_days == 0 and rule.weekdays or weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
 			local why = set_rule(own, new, start)
 			if why then return nil, {}, why end
 		end
@@ -444,10 +444,10 @@ function M.create_with_event_lookup(options)
 		if not start then return nil end
 		if rule then
 			local times = rule.occurrence_count
-			local count = times and #repeats.clocks(rule, start.clock, start.clock, clock) or 0
+			local count = times and #repeats.list_occurrence_clocks(rule, start.clock, start.clock, clock) or 0
 			local last = rule.last_clock
-			local new = { unit = rule.unit, every = rule.every, occurrence_count = times and not is_before and times - count or nil, last_clock = last, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year,
-				days_of_month = rule.days_of_month, weekdays = rule.weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.Repeats)
+			local new = { unit = rule.unit, interval = rule.interval, occurrence_count = times and not is_before and times - count or nil, last_clock = last, months = rule.months, weeks_of_year = rule.weeks_of_year, days_of_year = rule.days_of_year,
+				days_of_month = rule.days_of_month, weekdays = rule.weekdays, hours = rule.hours, minutes = rule.minutes, seconds = rule.seconds, positions = rule.positions, week_starts_on = rule.week_starts_on } --: is(new, repeats.RecurrenceRule)
 			if is_before then new.last_clock = clock - (start.is_day and 86400 or 1) end
 			set_rule(own, new, start)
 		end
@@ -476,7 +476,7 @@ function M.create_with_event_lookup(options)
 		--: returns()
 		for _, one in ipairs(fields.list_components(whole, "VEVENT")) do fields.set_property(one, "UID", fields.property(uid, nil)) end
 	end
-	local function new_uid() return hash.hex(tools.random(16)) end
+	local function new_uid() return hash.hex_from_bytes(tools.random(16)) end
 
 	local function is_invited(component)
 		--: is(component, Component)
@@ -553,7 +553,7 @@ function M.create_with_event_lookup(options)
 			if why then return not_now(told, why) end
 			stamp(new, false, false)
 			-- Of those that were changed on their own, the ones that still come up.
-			for at, one in pairs(found.others) do if repeats.clocks(rule, first, at, at + 1)[1] then others[at] = one end end
+			for at, one in pairs(found.others) do if repeats.list_occurrence_clocks(rule, first, at, at + 1)[1] then others[at] = one end end
 			return replace(text_of(put_events(found, new, others)), tell(first, told))
 		end, remove_all = remove, remove_from_here = function(told)
 			if clock == first then return remove(told) end
@@ -690,7 +690,7 @@ function M.create_with_event_lookup(options)
 		return cards.list({ component = "VEVENT", from_unix_seconds = nil, before_unix_seconds = nil }, told)
 	end
 	local calendar = { name = options.name, list_events = function(period, told)
-		local function unix_of(clock) return zones.unix_seconds(here, clock) end
+		local function unix_of(clock) return zones.unix_seconds_from_clock(here, clock) end
 		return cards.list({ component = "VEVENT", from_unix_seconds = period.from_unix_seconds, before_unix_seconds = period.before_unix_seconds }, function(listed)
 			if listed.discriminator ~= "done" then return told(listed) end
 			local all, losses, starts = {}, {}, {}
@@ -724,7 +724,7 @@ function M.create_with_event_lookup(options)
 				if x ~= y then return x < y end
 				return a.title < b.title
 			end)
-			told(results.with_losses(all, losses))
+			told(results.success_with_data_losses(all, losses))
 		end)
 	end, find_one = function(key, told)
 		local which, own = key:match("^(%S+) (.*)$")
@@ -758,7 +758,7 @@ function M.create_with_event_lookup(options)
 		add_zone(whole, start)
 		return add({ uid = uid, text = text_of(whole) }, tell(start.clock, told))
 	end or nil, follow_changes = function(follower)
-		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
+		return card.subscribe_by_polling(tools, options.poll_ms, cards, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(changed)
 			local found = read(changed.card)
 			local event = found and make(found, nil)
 			if not event then return end
@@ -776,7 +776,7 @@ function M.create_with_event_lookup(options)
 			if got.discriminator ~= "done" then return told(got) end
 			told(results.success(got.value and first_of(got.value)))
 		end)
-	end, properties_of = function(event) return calendars.properties_of(event, function(clock) return zones.unix_seconds(options.local_time_zone, clock) end) end })
+	end, properties_of = function(event) return calendars.properties_of(event, function(clock) return zones.unix_seconds_from_clock(options.local_time_zone, clock) end) end })
 	return { calendar = calendar, event_of
  = function(own, clock)
 		local found = read(own)

@@ -68,7 +68,7 @@ function M.write_rows(tensors)
 		local shape = {} --: is(shape, List(String))
 		for d, n in ipairs(one.shape) do shape[d] = ("%.0f"):format(n) end
 		local size = one.size_bytes
-		out[i] = ('    { "Name": %s, "Type": %s, "Shape": %s, "Parameters": %.0f, "Bytes": %s }'):format(json.text(one.name), json.text(one.type), json.text(table.concat(shape, " × ")), one.parameters, size and ("%.0f"):format(size) or "null")
+		out[i] = ('    { "Name": %s, "Type": %s, "Shape": %s, "Parameters": %.0f, "Bytes": %s }'):format(json.serialize_text(one.name), json.serialize_text(one.type), json.serialize_text(table.concat(shape, " × ")), one.parameters, size and ("%.0f"):format(size) or "null")
 	end
 	return "[\n" .. table.concat(out, ",\n") .. "\n  ]"
 end

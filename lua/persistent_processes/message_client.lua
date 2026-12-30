@@ -168,7 +168,7 @@ function M.new(tools, random, program, uses)
 		trouble(own and own.of_saying, { discriminator = "unclear", error_message = "the program ended before it's known whether it got that" })
 		for _, one in ipairs(all) do one.said_to(results.failed("the program has ended")) end
 	end
-	following = program.follow_happenings(0, { started = function() end, interrupted = function() end, on_event = function(happening)
+	following = program.follow_happenings(0, { on_started = function() end, on_interrupted = function() end, on_event = function(happening)
 		if is_over then return end
 		if happening.discriminator == "message" then
 			if happening.written_by == "us" then last = happening.message_number end

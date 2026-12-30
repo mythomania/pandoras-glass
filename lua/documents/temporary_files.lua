@@ -9,13 +9,13 @@ local results = require("results")
 
 local M = {}
 
---: Work = { folder = folders.Folder, place = places.Place }
+--: Work = { folder = folders.Folder, place = places.PathCapability }
 
 local count = 0
 
 function M.with_files(work, files, steps, told, start)
 	--: is(work, Work); is(files, Map(String, String)); is(steps, results.OperationSequence); is(told, results.ResultCallback(T))
-	--: is(start, Function({ folders.Folder, places.Place, Function({ results.Result(T) }, {}) }, {}))
+	--: is(start, Function({ folders.Folder, places.PathCapability, Function({ results.Result(T) }, {}) }, {}))
 	--: returns()
 	local tries = 0
 	local add_folder = work.folder.add_folder
@@ -28,7 +28,7 @@ function M.with_files(work, files, steps, told, start)
 			-- Another program may have one of that name.
 			if added.discriminator == "failed" and tries < 100 then return begin() end
 			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, work.place:child(name)
+			local own, place = added.value, work.place:create_child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
 				--: returns()
@@ -46,7 +46,7 @@ function M.with_files(work, files, steps, told, start)
 				--: is(i, Number)
 				--: returns()
 				local one = names[i]
-				if steps.is_stopped() then return finish({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return finish({ discriminator = "stopped" }) end
 				if not one then return start(own, place, finish) end
 				steps.set_current_operation(add_file({ name = one, content = files[one] or "" }, function(written)
 					if written.discriminator ~= "done" then return finish(written) end

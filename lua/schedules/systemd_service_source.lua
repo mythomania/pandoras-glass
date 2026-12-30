@@ -49,7 +49,7 @@ return function(tools, service)
 	local units, object = made.units, service.object(PATH)
 	-- By the unit's name, with its ending; and the name of each object.
 	local known, names = {}, {} --: is(known, Map(String, Known)); is(names, Map(String, String))
-	local followers = {} --: is(followers, List(results.Follower(sources.Seens)))
+	local followers = {} --: is(followers, List(results.EventListener(sources.Seens)))
 	local stops = {} --: is(stops, List(Function({}, {})))
 	-- What was told while a list was on its way, which may or may not have it: it's taken again by what was listed, in its order, so the last word counts.
 	local listing, told_meanwhile = 0, {} --: is(listing, Number); is(told_meanwhile, List(Function({}, {})))
@@ -68,8 +68,8 @@ return function(tools, service)
 	local function tell_missed()
 		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do
-			follower.interrupted("systemd read its files again")
-			follower.started({ can_have_missed_events = true })
+			follower.on_interrupted("systemd read its files again")
+			follower.on_started({ can_have_missed_events = true })
 		end
 	end
 
@@ -232,9 +232,9 @@ return function(tools, service)
 			fail({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
-		--: is(follower, results.Follower(sources.Seens))
+		--: is(follower, results.EventListener(sources.Seens))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_events = false })
+		follower.on_started({ can_have_missed_events = false })
 		if #followers == 1 then begin() end
 		return { cancel = function()
 			for i, one in ipairs(followers) do

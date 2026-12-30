@@ -20,7 +20,7 @@ local running = require("repositories.command_queue")
 local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }
 --: local Steps = results.OperationSequence
 
 -- The folder that git runs in, which is all files.

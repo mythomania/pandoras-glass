@@ -23,7 +23,7 @@ local workshops = require("media.media_tool_sandbox")
 
 local floor, max = math.floor, math.max
 
---: Options = { tools = results.EventLoop, memory = memories.Memory, ffmpeg = commands.Program, ffprobe = commands.Program, place = places.Place, folder = folders.Folder, environment = List(String) }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, ffmpeg = commands.Program, ffprobe = commands.Program, place = places.PathCapability, folder = folders.Folder, environment = List(String) }
 --: Arguments = List(ffmpeg.OfFfmpeg)
 
 local command = ffmpeg.itself
@@ -104,7 +104,7 @@ return function(options)
 			steps.set_current_operation(moments(function(result)
 				--: is(result, results.Result(List(Number)))
 				if result.discriminator ~= "done" then return told(result) end
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				-- The last one that is seen by then. -ss gives the first that comes no sooner than it says.
 				local moment = 0
 				for _, one in ipairs(result.value) do
@@ -243,7 +243,7 @@ return function(options)
 					for i, line in ipairs(said) do all[i] = { at_seconds = nil, why = line } end
 					return results.deliver_later(tools, hear, results.list_page_result(all, nil))
 				end, close = copy.remove } --: is(opened, opening.OpenedFilm)
-				told(results.with_losses(opened, losses))
+				told(results.success_with_data_losses(opened, losses))
 			end))
 		end))
 		return steps.operation

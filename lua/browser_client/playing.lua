@@ -60,7 +60,7 @@ function M.new(browser, put_there, from)
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end
 		local noted, trouble = changes.new(), nil --: is(trouble, Optional(String))
-		local worked, at = pcall(function() return values.number(values.fields(around.saved_state).at) end)
+		local worked, at = pcall(function() return values.expect_number(values.expect_fields(around.saved_state).at) end)
 		at = worked and at or 0
 		node.setAttribute("aria-label", around.resource.name)
 		video.controls, video.preload = true, "metadata"
@@ -172,7 +172,7 @@ function M.new(browser, put_there, from)
 					if is_closed then return end
 					if result.discriminator == "done" then return told(result.value) end
 					if result.discriminator == "not now" then
-						browser.setTimeout(go, result.again_in_ms or AGAIN_MS)
+						browser.setTimeout(go, result.retry_after_ms or AGAIN_MS)
 					else
 						-- A file without sound, or one the computer can't read: no spectrogram.
 					end

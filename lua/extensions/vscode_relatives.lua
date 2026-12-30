@@ -29,7 +29,7 @@ local M = {}
 --: RelativeParts = {
 --:   relative = Relative,
 --:   own_command = running.Program,
---:   command_working_directory = places.Place,
+--:   command_working_directory = places.PathCapability,
 --:   handed_environment = List(String),
 --:   command_event_loop = results.EventLoop,
 --:   disk_files = on_disk.Files,
@@ -94,11 +94,11 @@ function M.new(o)
 			go_on()
 		end
 		local arguments = {} --: is(arguments, List(words.Argument))
-		for i, one in ipairs(asked.given_words) do arguments[i] = words.raw(one) end
-		local run, why = o.own_command:run(words.call(o.own_command.name, {}, arguments), { directory = o.command_working_directory, environment = o.handed_environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes)
+		for i, one in ipairs(asked.given_words) do arguments[i] = words.create_raw_argument(one) end
+		local run, why = o.own_command:run(words.create_call(o.own_command.name, {}, arguments), { process_working_directory = o.command_working_directory, environment = o.handed_environment }, { on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes)
 			if kept_bytes < MOST_SAID then said[#said + 1], kept_bytes = bytes, kept_bytes + #bytes end
 		end, on_exit = function(ending)
-			if ending.code == 0 then return finish(results.success(table.concat(output))) end
+			if ending.process_exit_code == 0 then return finish(results.success(table.concat(output))) end
 			if is_late then
 				local text = called .. " didn't answer in time"
 				return finish(asked.changes_something and { discriminator = "unclear", error_message = text } or results.failed(text))
@@ -165,7 +165,7 @@ function M.new(o)
 				end
 			end
 			local state = { extensions = all, program_fixed = nil } --: is(state, extensible.InstalledThere)
-			if #all == 0 then return told(results.with_losses(state, {})) end
+			if #all == 0 then return told(results.success_with_data_losses(state, {})) end
 			steps.set_current_operation(ask(arguments, false, function(located)
 				if located.discriminator ~= "done" then return told(located) end
 				local losses, packs = {}, {} --: is(losses, List(results.DataLoss)); is(packs, Map(String, List(String)))
@@ -199,7 +199,7 @@ function M.new(o)
 					end
 					take(one.extension_id:lower())
 				end
-				told(results.with_losses(state, losses))
+				told(results.success_with_data_losses(state, losses))
 			end))
 		end))
 		return steps.operation

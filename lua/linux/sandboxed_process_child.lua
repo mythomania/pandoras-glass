@@ -15,7 +15,7 @@ local sockets = require("linux.sockets")
 local function inside(sys, parent, limits, paths)
 	--: is(sys, System)
 	--: is(parent, Number)
-	--: is(limits, processes.Limits)
+	--: is(limits, processes.SandboxLimits)
 	--: is(paths, List(String))
 	--: returns(Optional(child.ChildProcessPlatform))
 	local c, memory = sys.c, sys.memory
@@ -45,7 +45,7 @@ local function inside(sys, parent, limits, paths)
 			if reason ~= c.EINTR then return nil end
 		end
 	end
-	local readable = {} --: is(readable, List(child.Readable))
+	local readable = {} --: is(readable, List(child.ReadableFile))
 	for i, path in ipairs(paths) do
 		local file = c.open(path, c.O_RDONLY + c.O_CLOEXEC)
 		readable[i] = { size = file and c.lseek(file, 0, c.SEEK_END) or 0, read = function(at, room) return file and read_from(file, at, room) or nil end }
@@ -63,13 +63,13 @@ local function inside(sys, parent, limits, paths)
 		return true
 	end
 
-	return { memory = memory, film = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable = readable, shared_memory = { write = write }, now_ms = function()
+	return { memory = memory, input_file = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable_files = readable, shared_memory = { write = write }, now_ms = function()
 		c.clock_gettime(c.CLOCK_MONOTONIC, time)
 		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
-	end, share_memory = function()
-		local is_sent, why = socket:send(message.write("p", {}, ""), { place })
+	end, create_shared_memory = function()
+		local is_sent, why = socket:send(message.serialize("p", {}, ""), { place })
 		if not is_sent then error(why or "", 0) end
-	end, lock = function() return lock(c, sys.architecture, limits) end, write_bytes = function(written)
+	end, enter_sandbox = function() return lock(c, sys.architecture, limits) end, write_bytes = function(written)
 		local bytes, sent = memory.view(written), 0
 		while sent < #written do
 			local n, reason = c.write(fd, bytes:view(sent, #written - sent))

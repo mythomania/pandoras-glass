@@ -66,14 +66,14 @@ return function(tools, conversation)
 		end)
 		return steps.operation
 	end, sleep = nil, hibernate = nil, keep_awake = nil, follow = function(follower)
-		--: is(follower, results.Follower(computers.Happening))
-		local steady, is_stopped, is_first = results.steady(follower), false, true
+		--: is(follower, results.EventListener(computers.Happening))
+		local steady, is_stopped, is_first = results.create_deduplicating_listener(follower), false, true
 		local again = function() end
 		local function fail(why)
 			--: is(why, String)
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(why)
+			steady.on_interrupted(why)
 			tools.schedule(again, tools.now_ms() + 1000)
 		end
 		local stop = conversation.follow(function(event)
@@ -83,7 +83,7 @@ return function(tools, conversation)
 		again = function()
 			conversation.ask(results.create_operation_sequence(), "query-status", {}, false, function(trouble) fail(results.error_message_from_result(trouble)) end, function()
 				if is_stopped then return end
-				steady.started({ can_have_missed_events = not is_first })
+				steady.on_started({ can_have_missed_events = not is_first })
 				is_first = false
 			end)
 		end

@@ -93,7 +93,7 @@ function M.read(formats, text)
 	--: returns(Optional(String), Optional(Json), List(String))
 	text = text:gsub("^\239\187\191", ""):gsub("^%s+", "")
 	if text:sub(1, 1) == "{" then
-		local value, why = json.read(text)
+		local value, why = json.parse(text)
 		local fields = value ~= nil and schema.fields(value) or NONE
 		local version = fields.version
 		if value == nil or type(version) ~= "string" or not version:find("jsonfeed.org", 1, true) then return nil, nil, { why or "it isn't a JSON Feed" } end

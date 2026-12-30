@@ -14,7 +14,7 @@ local results = require("results")
 local savings = require("files.save_queue")
 local unpacked = require("files.decompressed_random_access")
 local visiting = require("net.fetch_url")
-local inflates = require("inflate")
+local create_inflate = require("inflate")
 
 local M = {}
 
@@ -120,7 +120,7 @@ function M.fetch(o, told)
 	local build = library.build
 	steps.set_current_operation(o.visitor.fetch(library.address, build.bytes, function(got)
 		if got.discriminator ~= "done" then return told(got) end
-		local content, sum = got.value.content, hash.sha256_in_pieces()
+		local content, sum = got.value.content, hash.create_sha256_digest()
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
 		local function save()
 			--: returns()
@@ -131,7 +131,7 @@ function M.fetch(o, told)
 			local function next_one()
 				--: returns()
 				index = index + 1
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				local text, path = texts[index], library.folder .. "/" .. build.file
 				o.saving.replace(text and library.folder .. "/" .. text.path or path, text and text.content or whole, function(ok, why)
 					if not ok then return told(results.failed("Can't save PDFium: " .. (why or ""))) end
@@ -143,8 +143,8 @@ function M.fetch(o, told)
 		end
 		local function unpack_()
 			--: returns()
-			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
-			local decoder = inflates(o.dependencies.memory).decoder()
+			if hash.hex_from_bytes(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
+			local decoder = create_inflate(o.dependencies.memory).decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
 			end)
@@ -152,7 +152,7 @@ function M.fetch(o, told)
 				local ok, why = decoder:push(piece, take)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
-				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+				if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 				if why then return told(results.failed("Can't unpack the download: " .. why)) end
 				save()
 			end)
@@ -161,7 +161,7 @@ function M.fetch(o, told)
 			sum.add(piece)
 			return nil
 		end, function()
-			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
+			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			unpack_()
 		end)
 	end))

@@ -19,9 +19,9 @@ local M = {}
 
 local function box_of(value)
 	--: is(value, Optional(Json))
-	--: returns(placed.Box)
-	local f = values.fields(value)
-	return { x = values.number(f.x), y = values.number(f.y), w = values.number(f.w), h = values.number(f.h) }
+	--: returns(placed.WindowBox)
+	local f = values.expect_fields(value)
+	return { x = values.expect_number(f.x), y = values.expect_number(f.y), w = values.expect_number(f.w), h = values.expect_number(f.h) }
 end
 local function text_or_nil(value)
 	--: is(value, Optional(Json))
@@ -32,16 +32,16 @@ end
 local function seen_of(answer)
 	--: is(answer, Json)
 	--: returns(Seen)
-	local f = values.fields(answer)
+	local f = values.expect_fields(answer)
 	local out = { screens = {}, on = nil, visible = {}, windows = {} } --: is(out, Seen)
-	for _, each in ipairs(values.items(f.screens)) do
-		local s, box = values.fields(each), box_of(each)
-		out.screens[#out.screens + 1] = { name = values.text(s.name), monitor_description = values.text(s.about), x = box.x, y = box.y, w = box.w, h = box.h, work = box_of(s.work), is_active = s.is_active == true }
+	for _, each in ipairs(values.expect_items(f.screens)) do
+		local s, box = values.expect_fields(each), box_of(each)
+		out.screens[#out.screens + 1] = { name = values.expect_text(s.name), monitor_description = values.expect_text(s.about), x = box.x, y = box.y, w = box.w, h = box.h, work_area = box_of(s.work), is_active = s.is_active == true }
 	end
-	for _, name in ipairs(values.items(f.visible)) do out.visible[values.text(name)] = true end
-	for _, each in ipairs(values.items(f.windows)) do
-		local w, box = values.fields(each), box_of(each)
-		local new = { id = values.text(w.id), title = values.text(w.title), tag = text_or_nil(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, w = box.w, h = box.h, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
+	for _, name in ipairs(values.expect_items(f.visible)) do out.visible[values.expect_text(name)] = true end
+	for _, each in ipairs(values.expect_items(f.windows)) do
+		local w, box = values.expect_fields(each), box_of(each)
+		local new = { id = values.expect_text(w.id), title = values.expect_text(w.title), tag = text_or_nil(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, w = box.w, h = box.h, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
 			is_sticky = w.is_sticky == true, is_full = w.is_full == true } --: is(new, placing.Shown)
 		out.windows[#out.windows + 1] = new
 	end
@@ -56,9 +56,9 @@ function M.new(o)
 		--: is(what, String); is(more, Map(String, Json)); is(told, Function({ Optional(Json) }, {}))
 		--: returns()
 		more["do"] = what
-		o.ask(json.write({ discriminator = "object", fields = more }), function(answer, why)
+		o.ask(json.serialize({ discriminator = "object", fields = more }), function(answer, why)
 			--: is(answer, Optional(String)); is(why, Optional(String))
-			local read = answer and json.is_utf8(answer) and json.read(answer) or nil
+			local read = answer and json.is_utf8(answer) and json.parse(answer) or nil
 			local problem = read == nil and (why or "no answer") or type(read) == "table" and read.discriminator == "object" and text_or_nil(read.fields.problem) or nil
 			-- Log each reason only once, because requests are frequent.
 			if problem and not complained[problem] then
@@ -86,7 +86,7 @@ function M.new(o)
 		end
 		ask("hide", {}, function(answer)
 			--: is(answer, Optional(Json))
-			hidden = values.fields(answer).hidden
+			hidden = values.expect_fields(answer).hidden
 			done(hidden ~= nil)
 		end)
 	end
@@ -104,7 +104,7 @@ function M.new(o)
 		if box then fields.box = { discriminator = "object", fields = { x = box.x, y = box.y, w = box.w, h = box.h } } end
 		ask("put", { id = own.id, to = { discriminator = "object", fields = fields } }, function() done() end)
 	end, focus = function(id) ask("focus", { id = id }, function() end) end, in_front = o.tells_front and function(told)
-		ask("front", {}, function(answer) told(text_or_nil(values.fields(answer).program)) end)
+		ask("front", {}, function(answer) told(text_or_nil(values.expect_fields(answer).program)) end)
 	end or nil }
 end
 

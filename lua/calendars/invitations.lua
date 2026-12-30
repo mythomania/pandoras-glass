@@ -246,13 +246,13 @@ function M.of(options, sender)
 		local wanted = {}
 		--: is(wanted, List(mails.Attachment))
 		for _, one in ipairs(content.attachments) do if one.content_type == "text/calendar" or one.content_type == "application/ics" then wanted[#wanted + 1] = one end end
-		if #wanted == 0 then return results.deliver_later(options.dependencies, told, results.with_losses(all, losses)) end
+		if #wanted == 0 then return results.deliver_later(options.dependencies, told, results.success_with_data_losses(all, losses)) end
 		local steps = results.create_operation_sequence()
 		local function read_from(i)
 			--: is(i, Number)
 			--: returns()
 			local one = wanted[i]
-			if not one then return told(results.with_losses(all, losses)) end
+			if not one then return told(results.success_with_data_losses(all, losses)) end
 			steps.set_current_operation(one.read(function(got)
 				if got.discriminator ~= "done" then return told(got) end
 				take(one, got.value)

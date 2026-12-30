@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("nix-env", {  }, list)
+		return words.create_call("nix-env", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfNixEnv)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfNixEnv)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.profile(value)
 		--: is(value, Place)
@@ -46,7 +46,7 @@ do
 	function command.set(value)
 		--: is(value, String)
 		--: returns(OfNixEnv)
-		return made({ "--set", words.text(value) }, {  })
+		return made({ "--set", words.checked_text(value) }, {  })
 	end
 	function command.list_generations()
 		--: returns(OfNixEnv)
@@ -55,7 +55,7 @@ do
 	function command.switch_generation(value)
 		--: is(value, Number)
 		--: returns(OfNixEnv)
-		return made({ "--switch-generation", words.number(value) }, {  })
+		return made({ "--switch-generation", words.text_from_number(value) }, {  })
 	end
 	M.itself = command
 end

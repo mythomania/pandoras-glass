@@ -55,7 +55,7 @@ return function(tools, service)
 			end)
 		end)
 		-- No signal comes from a program that has gone.
-		stop_watching = asking.subscribe_to_availability(function(is_there) if not is_there then finish(function() fail({ discriminator = "not now", error_message = "the program that keeps them has ended", again_in_ms = nil }) end) end end)
+		stop_watching = asking.subscribe_to_availability(function(is_there) if not is_there then finish(function() fail({ discriminator = "not now", error_message = "the program that keeps them has ended", retry_after_ms = nil }) end) end end)
 		prompt_made.call.Prompt(asking, "", OPTIONS, function(answer, problem)
 			if not answer then finish(function() fail(bus_outcomes.error_result_from_problem(problem, false)) end) end
 		end)

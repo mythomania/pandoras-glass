@@ -23,11 +23,11 @@ local windows = require("window.window")
 --: local System = panes.System
 --: local Popup = popups_of.Popup
 --: local Where = places.WindowRole
---: local Pinned = places.Pinned
+--: local Pinned = places.PinnedWindow
 --: local Options = windows.WindowOptions
---: local Event = windows.Event
---: local Field = windows.Field
---: local Icon = windows.Icon
+--: local Event = windows.WindowEvent
+--: local Field = windows.FocusedTextField
+--: local Icon = windows.DragIcon
 --: local Offered = selections.DataSource
 --: local Given = selections.DataOffer
 --: local Heard = desks.Event
@@ -66,12 +66,12 @@ local KEPT = { left = 1, top = 2, right = 3, bottom = 4 } --: is(KEPT, Map(Strin
 -- window.saved_position counts in logical pixels of all screens. Here each screen has a density of its own, so all are given in those of the screen that it's about, `on`.
 local function seen_from(on, screens)
 	--: is(on, Screen); is(screens, List(Screen))
-	--: returns(List(placed.Screen), Optional(placed.Screen))
-	local all, own, scale = {}, nil, on.scale --: is(all, List(placed.Screen)); is(own, Optional(placed.Screen))
+	--: returns(List(placed.MonitorGeometry), Optional(placed.MonitorGeometry))
+	local all, own, scale = {}, nil, on.scale --: is(all, List(placed.MonitorGeometry)); is(own, Optional(placed.MonitorGeometry))
 	for i, one in ipairs(screens) do
 		local a, f = one.all, one.free
-		local new = { name = one.name, monitor_description = one.about, x = a.x / scale, y = a.y / scale, w = a.w / scale, h = a.h / scale, work = { x = f.x / scale, y = f.y / scale, w = f.w / scale, h = f.h / scale }, is_active = i == 1 }
-		--: is(new, placed.Screen)
+		local new = { name = one.name, monitor_description = one.about, x = a.x / scale, y = a.y / scale, w = a.w / scale, h = a.h / scale, work_area = { x = f.x / scale, y = f.y / scale, w = f.w / scale, h = f.h / scale }, is_active = i == 1 }
+		--: is(new, placed.MonitorGeometry)
 		all[i] = new
 		if one.name == on.name then own = new end
 	end
@@ -104,8 +104,8 @@ end
 function M.problem_with(sys, where)
 	--: is(sys, System); is(where, Where)
 	--: returns(Optional(String))
-	if where.discriminator == "pinned" and where.keyboard == "all" then return "Windows doesn't let a window keep the keyboard while another one is clicked" end
-	return places.problem(where)
+	if where.discriminator == "pinned" and where.keyboard_focus_mode == "all" then return "Windows doesn't let a window keep the keyboard while another one is clicked" end
+	return places.find_validation_error(where)
 end
 
 function M.open(sys, opts, where)
@@ -125,11 +125,11 @@ function M.open(sys, opts, where)
 	-- something dragged. is_composing: whether an input method shows something that isn't done. kept: the place that a bar got, and what the screen was like then
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
-	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, no_key_up = true, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.saved_placement, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
+	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), window_role = there, title = opts.title, pane = nil, popups = above,
+		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, uses_client_side_decorations = opts.is_undecorated_and_transparent or false, needs_client_side_resize_edges = false, lacks_key_release_events = true, is_size_determined_by_desktop = false, can_blur = false, is_maximized = false, place = opts.session and opts.session.saved_placement, to_desktop = nil, look_at_place = nil, is_waiting_for_screen = false, disconnect_reason = nil, shape = sys.c.WIN_POINTER_ARROW,
 		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false, tag = nil, shifting = nil, origin = nil }, Window)
-	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.Origin)); is(self.origin, Optional(windows.Origin))
-	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
+	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.PinnedWindowOrigin)); is(self.origin, Optional(windows.PinnedWindowOrigin))
+	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.disconnect_reason, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.WindowPlacement)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
@@ -145,8 +145,8 @@ function M.open(sys, opts, where)
 		elseif what == "popup_done" then push(queue, { discriminator = "popup_done", popup = popup }) end
 	end
 	hear = tell
-	local size = opts.size
-	if size then self.logical_w, self.logical_h = size(self:room()) end
+	local size = opts.compute_initial_size
+	if size then self.logical_w, self.logical_h = size(self:get_available_size()) end
 	local why = self:take_place()
 	if why then return nil, why end
 	sys.windows[self] = function() self:screens_changed() end
@@ -158,15 +158,15 @@ end
 -- Returns why there is no window, or nil.
 function Window:take_place()
 	--: returns(Optional(String))
-	local where, sys, opts = self.where, self.sys, self.opts
+	local where, sys, opts = self.window_role, self.sys, self.opts
 	local c = sys.c
-	local looks = self.fingers + (opts.bare and c.WIN_CLEAR or 0)
-	if where.discriminator == "ordinary" then looks = looks + (opts.bare and 0 or c.WIN_FRAMED)
+	local looks = self.fingers + (opts.is_undecorated_and_transparent and c.WIN_CLEAR or 0)
+	if where.discriminator == "ordinary" then looks = looks + (opts.is_undecorated_and_transparent and 0 or c.WIN_FRAMED)
 	else
-		self.is_waiting = not self:screen_for(where)
-		if self.is_waiting then return nil end
+		self.is_waiting_for_screen = not self:screen_for(where)
+		if self.is_waiting_for_screen then return nil end
 		looks = looks + c.WIN_PINNED + ((where.level == "above windows" or where.level == "above all") and c.WIN_TOPMOST or c.WIN_BOTTOM)
-			+ (where.keyboard == "never" and c.WIN_NO_KEYBOARD or 0)
+			+ (where.keyboard_focus_mode == "never" and c.WIN_NO_KEYBOARD or 0)
 	end
 	local pane, why = panes(sys, looks, nil, self.title)
 	if not pane then return why or "no window" end
@@ -175,8 +175,8 @@ function Window:take_place()
 	sys.desk.own(pane.number, function(event) self:happened(event, pane, nil) end)
 	c.win_window_pointer(pane.window, self.shape)
 	if where.discriminator == "ordinary" then
-		local size = opts.size
-		if size and not self.is_sized then self.logical_w, self.logical_h = size(self:room()) end
+		local size = opts.compute_initial_size
+		if size and not self.is_sized then self.logical_w, self.logical_h = size(self:get_available_size()) end
 		self.is_sized = true
 		if not self:be_where_it_was() then
 			self:be_so_large(self.logical_w, self.logical_h)
@@ -198,15 +198,15 @@ function Window:be_where_it_was()
 	local first = screens[1]
 	if not pane or not place or not first then return false end
 	local all = seen_from(first, screens)
-	local wanted, on = placed.screen_of(place, all), first
+	local wanted, on = placed.find_screen(place, all), first
 	for _, one in ipairs(screens) do if wanted and one.name == wanted.name then on = one end end
 	local from_it, own = seen_from(on, screens)
 	if not own then return false end
-	local box, scale = placed.target(place, from_it, own), on.scale
+	local box, scale = placed.compute_target_box(place, from_it, own), on.scale
 	-- The second time counts: with the first it can come to a screen with another density, and Windows gives it another size for that.
 	for _ = 1, 2 do pane:put(box.x * scale, box.y * scale, box.w * scale, box.h * scale) end
 	pane:look()
-	local desktop = placed.on_desktop(place, DESKTOP).workspace
+	local desktop = placed.for_desktop(place, DESKTOP).workspace
 	if desktop and self.sys.c.win_window_hide(pane.window, 1) then self.to_desktop = desktop end
 	return true
 end
@@ -245,7 +245,7 @@ end
 
 function Window:report_placement_change()
 	local pane, session, desk, c = self.pane, self.opts.session, self.sys.desk, self.sys.c
-	if not pane or not session or self.is_closed or self.to_desktop or self.where.discriminator ~= "ordinary" then return end
+	if not pane or not session or self.is_closed or self.to_desktop or self.window_role.discriminator ~= "ordinary" then return end
 	pane:look()
 	local on = desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
 	-- While it fills the screen or is minimized, it isn't where it belongs.
@@ -253,16 +253,16 @@ function Window:report_placement_change()
 	local screens, own = seen_from(on, desk.screens())
 	if not own then return end
 	local desktop = texts_of(c, self.sys.memory).take(function(room) return c.win_window_desktop(pane.window, room) end)
-	local box = { x = pane.x / on.scale, y = pane.y / on.scale, w = pane.w / on.scale, h = pane.h / on.scale } --: is(box, placed.Box)
-	local place = placed.placement_from_box(box, screens, own, { desktop = DESKTOP, workspace = desktop, floats = true, is_sticky = false })
-	if placed.is_same(place, self.place) then return end
+	local box = { x = pane.x / on.scale, y = pane.y / on.scale, w = pane.w / on.scale, h = pane.h / on.scale } --: is(box, placed.WindowBox)
+	local place = placed.placement_from_box(box, screens, own, { desktop_name = DESKTOP, workspace = desktop, is_floating = true, is_sticky = false })
+	if placed.is_same_placement(place, self.place) then return end
 	self.place = place
 	session.on_placement_changed(place)
 end
 
 function Window:tell_least()
 	local pane, opts = self.pane, self.opts
-	if pane and self.where.discriminator == "ordinary" then
+	if pane and self.window_role.discriminator == "ordinary" then
 		self.sys.c.win_window_least(pane.window, math.ceil((opts.min_width or 0) * pane.scale), math.ceil((opts.min_height or 0) * pane.scale))
 	end
 end
@@ -291,7 +291,7 @@ function Window:be_in_sight()
 	if x ~= pane.x or y ~= pane.y then pane:put(x, y, pane.w, pane.h) end
 end
 
-function Window:room()
+function Window:get_available_size()
 	--: returns(Optional(Number), Optional(Number))
 	local pane = self.pane
 	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
@@ -304,30 +304,30 @@ function Window:switch_to_window()
 	local pane = self.pane
 	if pane then self.sys.c.win_window_take_keyboard(pane.window) end
 end
-function Window:shift(left, top)
+function Window:set_pinned_gaps(left, top)
 	--: is(left, Number); is(top, Number)
 	--: returns()
-	local to = { left = left, top = top } --: is(to, windows.Origin)
+	local to = { left = left, top = top } --: is(to, windows.PinnedWindowOrigin)
 	self.shifting = to
 end
 
 -- Before the picture is presented, which takes it there.
 function Window:shift_now()
-	local to, where, pane = self.shifting, self.where, self.pane
+	local to, where, pane = self.shifting, self.window_role, self.pane
 	self.shifting = nil
 	if not to or not pane or where.discriminator == "ordinary" then return end
 	local screen, old = self:screen_for(where), where.gaps
 	if not screen or old and old.left == to.left and old.top == to.top then return end
 	-- Then it stays there, too, when screens or bars change.
-	self.where = { discriminator = "pinned", level = where.level, edges = where.edges, gaps = { top = to.top, right = old and old.right or 0, bottom = old and old.bottom or 0, left = to.left }, width = where.width,
-		height = where.height, room = where.room, screen = where.screen, keyboard = where.keyboard }
-	local area = where.room.discriminator == "ignores" and screen.all or screen.free
+	self.window_role = { discriminator = "pinned", level = where.level, edges = where.edges, gaps = { top = to.top, right = old and old.right or 0, bottom = old and old.bottom or 0, left = to.left }, width = where.width,
+		height = where.height, reserved_space_mode = where.reserved_space_mode, screen = where.screen, keyboard_focus_mode = where.keyboard_focus_mode }
+	local area = where.reserved_space_mode.discriminator == "ignores" and screen.all or screen.free
 	self.sys.c.win_window_shift(pane.window, math.floor(area.x + to.left * screen.scale + 0.5), math.floor(area.y + to.top * screen.scale + 0.5))
 end
 
-function Window:popups_shown()
-	--: returns(List(windows.PopupShown))
-	local all, scale = {}, self.scale --: is(all, List(windows.PopupShown))
+function Window:list_visible_popups()
+	--: returns(List(windows.VisiblePopup))
+	local all, scale = {}, self.scale --: is(all, List(windows.VisiblePopup))
 	for _, popup in ipairs(self.popups.list) do
 		local list, m = popup.pane.shown, popup.margin
 		if list then
@@ -339,15 +339,15 @@ function Window:popups_shown()
 	return all
 end
 
-function Window:own_size()
+function Window:get_unconstrained_size()
 	--: returns(Number, Number)
 	return self.logical_w, self.logical_h
 end
 
 -- Nobody but the program keeps where it was.
-function Window:forget() end
+function Window:discard_saved_position() end
 
-function Window:ask_to_show()
+function Window:create_activation_token()
 	--: returns(Optional(String))
 	return TOKEN
 end
@@ -356,7 +356,7 @@ function Window:request_activation(token)
 	--: is(token, String)
 	--: returns()
 	local pane = self.pane
-	if pane and token == TOKEN and self.where.discriminator == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
+	if pane and token == TOKEN and self.window_role.discriminator == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
 end
 
 function Window:screen_for(where)
@@ -383,15 +383,15 @@ function Window:lie(where)
 	local pane, screen, c = self.pane, self:screen_for(where), self.sys.c
 	if not pane or not screen then return end
 	self.last_on = screen
-	local scale, edges, room = screen.scale, where.edges, where.room
+	local scale, edges, room = screen.scale, where.edges, where.reserved_space_mode
 	local gaps = where.gaps or { top = 0, right = 0, bottom = 0, left = 0 }
 	local by_edge = { top = gaps.top, right = gaps.right, bottom = gaps.bottom, left = gaps.left } --: is(by_edge, Map(String, Number))
 	local area = room.discriminator == "ignores" and screen.all or screen.free
 	local wide, high = math.ceil((where.width or self.logical_w) * scale), math.ceil((where.height or self.logical_h) * scale)
-	local edge = room.discriminator == "keeps free" and places.kept_edge(where)
+	local edge = room.discriminator == "keeps free" and places.find_reservable_edge(where)
 	if edge and room.discriminator == "keeps free" then
 		local is_flat = edge == "top" or edge == "bottom"
-		local thick = math.ceil((room.size or (is_flat and high or wide) / scale) * scale + (by_edge[edge] ?? 0) * scale)
+		local thick = math.ceil((room.reserved_size or (is_flat and high or wide) / scale) * scale + (by_edge[edge] ?? 0) * scale)
 		-- Others move for a bar, which changes what is free, which is told to all bars: it's only asked for again if something else did.
 		pane:put(screen.all.x, screen.all.y, wide, high)
 		local place = self.sys.memory.Doubles(c.WIN_PLACE)
@@ -424,13 +424,13 @@ end
 
 -- Screens or bars changed.
 function Window:screens_changed()
-	local where = self.where
+	local where = self.window_role
 	if self.is_closed or where.discriminator == "ordinary" or self:screen_now() == self.screen_then then return end
-	if self.is_waiting then
+	if self.is_waiting_for_screen then
 		self:take_place()
 	elseif not self:screen_for(where) then
 		self:leave_place()
-		self.is_waiting = true
+		self.is_waiting_for_screen = true
 	else
 		self:lie(where)
 		self:measure(false)
@@ -447,7 +447,7 @@ function Window:leave_place()
 	if pane then pane:close() end
 end
 
-function Window:problem_with(where)
+function Window:find_role_error(where)
 	--: is(where, Where)
 	--: returns(Optional(String))
 	return M.problem_with(self.sys, where)
@@ -458,10 +458,10 @@ function Window:set_window_role(where)
 	--: returns(Boolean, Optional(String))
 	local why = M.problem_with(self.sys, where)
 	if why then return false, why end
-	local old = self.where
+	local old = self.window_role
 	if old.discriminator == "ordinary" and where.discriminator == "ordinary" then return true, nil end
-	self.where = where
-	if self.pane and old.discriminator == "pinned" and where.discriminator == "pinned" and old.level == where.level and old.keyboard == where.keyboard and self:screen_for(where) then
+	self.window_role = where
+	if self.pane and old.discriminator == "pinned" and where.discriminator == "pinned" and old.level == where.level and old.keyboard_focus_mode == where.keyboard_focus_mode and self:screen_for(where) then
 		self:lie(where)
 		self:measure(false)
 		return true, nil
@@ -481,8 +481,8 @@ function Window:measure(is_first)
 	-- One that is minimized comes back as it was.
 	if pane.state ~= 1 then
 		local is_full = pane.state == 2
-		if is_full ~= self.constrained then push(self.queue, { discriminator = "decoration", csd = self.csd }) end
-		self.maximized, self.constrained = is_full, is_full
+		if is_full ~= self.is_size_determined_by_desktop then push(self.queue, { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }) end
+		self.is_maximized, self.is_size_determined_by_desktop = is_full, is_full
 	end
 	if pane.scale ~= self.scale then
 		self.scale, is_new = pane.scale, true
@@ -490,7 +490,7 @@ function Window:measure(is_first)
 	end
 	if not is_new and pane.w == self.w and pane.h == self.h then return end
 	self.w, self.h = pane.w, pane.h
-	local is_ordinary = self.where.discriminator == "ordinary"
+	local is_ordinary = self.window_role.discriminator == "ordinary"
 	if is_ordinary and pane.state == 0 then self.logical_w, self.logical_h = pane.w / pane.scale, pane.h / pane.scale end
 	push(self.queue, { discriminator = "resize", w = pane.w, h = pane.h })
 end
@@ -498,7 +498,7 @@ end
 function Window:resize(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(Boolean)
-	local where, pane = self.where, self.pane
+	local where, pane = self.window_role, self.pane
 	if where.discriminator == "pinned" then
 		self.logical_w, self.logical_h = w, h
 		self:lie(where)
@@ -515,7 +515,7 @@ function Window:move_and_resize(within, cannot)
 	--: is(within, windows.WindowRectCallback); is(cannot, Function({}, {}))
 	--: returns()
 	local pane = self.pane
-	if not pane or pane.state ~= 0 or self.where.discriminator ~= "ordinary" then return cannot() end
+	if not pane or pane.state ~= 0 or self.window_role.discriminator ~= "ordinary" then return cannot() end
 	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
 	if not screen then return cannot() end
 	local free = screen.free
@@ -554,7 +554,7 @@ function Window:set_input_region(rects)
 end
 
 -- Windows draws nothing around a window that is clear, and one that it draws something around is asked for as such.
-function Window:edgeless(whether)
+function Window:set_borderless(whether)
 	--: is(whether, Boolean)
 	--: returns()
 	return
@@ -572,7 +572,7 @@ end
 
 function Window:begin_move()
 	local pane = self.pane
-	if not pane or self.where.discriminator ~= "ordinary" then return false end
+	if not pane or self.window_role.discriminator ~= "ordinary" then return false end
 	self.sys.c.win_window_grab(pane.window, 0)
 	return true
 end
@@ -582,7 +582,7 @@ function Window:begin_resize(edge, shape)
 	--: is(shape, Optional(Number))
 	--: returns()
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
-	if not pane or self.where.discriminator ~= "ordinary" then return end
+	if not pane or self.window_role.discriminator ~= "ordinary" then return end
 	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` would make of any.
 	self.sys.c.win_window_shape(pane.window, shape or 0)
 	self.sys.c.win_window_grab(pane.window, own)
@@ -592,17 +592,17 @@ function Window:maximize(whether)
 	--: is(whether, Optional(Boolean))
 	--: returns()
 	local pane = self.pane
-	if whether == nil then whether = not self.maximized end
-	if not pane or self.where.discriminator ~= "ordinary" then return end
+	if whether == nil then whether = not self.is_maximized end
+	if not pane or self.window_role.discriminator ~= "ordinary" then return end
 	self.sys.c.win_window_fill(pane.window, whether and 1 or 0)
 	self:measure(false)
 end
 
-function Window:show_menu(x, y)
+function Window:show_window_menu(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns()
 	local pane = self.pane
-	if pane and self.where.discriminator == "ordinary" then self.sys.c.win_window_menu(pane.window, math.floor(x), math.floor(y)) end
+	if pane and self.window_role.discriminator == "ordinary" then self.sys.c.win_window_menu(pane.window, math.floor(x), math.floor(y)) end
 end
 
 -- What happened ---------------------------------------------------------------------
@@ -610,11 +610,11 @@ end
 -- For what is pinned: its gaps when the pointer was there, if they are others than before.
 function Window:new_origin(n)
 	--: is(n, List(Number))
-	--: returns(Optional(windows.Origin))
-	local where, screen, old = self.where, self.last_on, self.origin
+	--: returns(Optional(windows.PinnedWindowOrigin))
+	local where, screen, old = self.window_role, self.last_on, self.origin
 	if where.discriminator == "ordinary" or not screen then return nil end
-	local area = where.room.discriminator == "ignores" and screen.all or screen.free
-	local new = { left = ((n[5] or 0) - area.x) / screen.scale, top = ((n[6] or 0) - area.y) / screen.scale } --: is(new, windows.Origin)
+	local area = where.reserved_space_mode.discriminator == "ignores" and screen.all or screen.free
+	local new = { left = ((n[5] or 0) - area.x) / screen.scale, top = ((n[6] or 0) - area.y) / screen.scale } --: is(new, windows.PinnedWindowOrigin)
 	if old and old.left == new.left and old.top == new.top then return nil end
 	self.origin = new
 	return new
@@ -727,23 +727,23 @@ function Window:settle()
 	local has = self.keyboard_on ~= nil
 	if has == self.focused then return end
 	self.focused = has
-	push(self.queue, { discriminator = "focus", focused = has })
+	push(self.queue, { discriminator = "focus", is_window_focused = has })
 end
 
 -- What it's asked for ------------------------------------------------------------------
 
-function Window:modifiers()
+function Window:get_modifiers()
 	local held = self.sys.c.win_modifiers()
 	return bit.band(held, 1) ~= 0, bit.band(held, 2) ~= 0, bit.band(held, 4) ~= 0, bit.band(held, 8) ~= 0
 end
 
-function Window:deadline()
+function Window:get_next_poll_deadline_ms()
 	--: returns(Optional(Number))
 	return nil
 end
 
 -- What lies behind it is blurred by nobody here, and can_blur says so.
-function Window:blur()
+function Window:set_background_blur()
 	--: returns(Boolean)
 	return false
 end
@@ -779,20 +779,20 @@ function Window:set_text_input(state)
 	self.sys.c.win_window_typing(pane.window, state and state.purpose ~= "password" and 1 or 0, math.floor(x + r.x), math.floor(y + r.y), math.ceil(r.w), math.ceil(r.h))
 end
 
-function Window:set_clipboard(which, text)
+function Window:set_clipboard_text(which, text)
 	--: is(which, String); is(text, Optional(String))
 	--: returns()
-	self.sys.passing.offer(which, text and selections.text(text) or nil)
+	self.sys.passing.offer(which, text and selections.create_text_source(text) or nil)
 end
 
-function Window:get_clipboard(which, fn)
+function Window:read_clipboard_text(which, fn)
 	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
 	local given = self.sys.passing.given(which, self.later)
 	if given then return selections.read_text(given, fn) end
 	self.later(function() fn(nil) end)
 end
 
-function Window:offer(which, offered)
+function Window:set_data_source(which, offered)
 	--: is(which, String); is(offered, Optional(Offered))
 	--: returns()
 	self.sys.passing.offer(which, offered)
@@ -804,7 +804,7 @@ function Window:get_data_offer(which)
 	return self.sys.passing.given(which, self.later)
 end
 
-function Window:drag(offered, icon, popup)
+function Window:start_drag(offered, icon, popup)
 	--: is(offered, Offered); is(icon, Optional(Icon)); is(popup, Optional(popups.Popup))
 	--: returns(Boolean)
 	if self.icon then return false end
@@ -827,7 +827,7 @@ function Window:drag(offered, icon, popup)
 	return true
 end
 
-function Window:ready()
+function Window:can_draw_frame()
 	local pane = self.pane
 	return pane ~= nil and pane:ready()
 end

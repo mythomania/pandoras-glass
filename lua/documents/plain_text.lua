@@ -68,7 +68,7 @@ local function reader(tools, formats, are_code)
 		--: is(none, List(results.DataLoss))
 		local reading, why = language.read({ original.content })
 		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.with_losses(source.document(tools, original.format, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
+		return results.deliver_later(tools, told, results.success_with_data_losses(source.document(tools, original.format, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
 	end }
 end
 
@@ -96,7 +96,7 @@ function M.writer(tools)
 			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.discriminator, content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
 			if one.discriminator == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", content = one.text, reason = "a text alone has none" } else continue end
 		end
-		return results.deliver_later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
+		return results.deliver_later(tools, told, results.success_with_data_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }
 end
 

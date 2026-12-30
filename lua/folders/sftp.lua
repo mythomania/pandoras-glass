@@ -14,479 +14,479 @@
 local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
-local outcomes = require("services.results_from_responses")
-local places_of = require("folders.path_locations")
+local results_from_responses = require("services.results_from_responses")
+local path_locations = require("folders.path_locations")
 local results = require("results")
 local services = require("net.service")
 local sftp = require("services.sftp")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.EventLoop)
---: Options = { tools = Tools, connection = services.Connection, path = String }
---: local Running = results.Operation
---: local Nothing = results.NoValue
+--: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(EventLoopWithRandom, results.EventLoop)
+--: SftpFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
 --: local Attributes = sftp.ATTRS
---: Latest = { attributes = Attributes }
---: Names = { oldpath = String, newpath = String }
---: extends(Names, sftp.Rename_takes)
---: extends(Names, sftp.Rename_over_takes)
+--: LatestAttributes = { attributes = Attributes }
+--: RenamePaths = { oldpath = String, newpath = String }
+--: extends(RenamePaths, sftp.Rename_takes)
+--: extends(RenamePaths, sftp.Rename_over_takes)
 
 -- The most bytes in flight.
-local PIECE = 8 * 2 ^ 20
+local MAX_BYTES_IN_FLIGHT = 8 * 2 ^ 20
 -- S_IFMT, S_IFDIR, S_IFREG and S_IFLNK of POSIX, which the draft only says are in `permissions`. The lower bits are the access rights.
-local KINDS, RIGHTS, FOLDER, FILE, LINK = 0x10000, 0x1000, 0x4000, 0x8000, 0xA000
+local FILE_TYPE_LIMIT, PERMISSION_LIMIT, DIRECTORY_TYPE, REGULAR_FILE_TYPE, SYMBOLIC_LINK_TYPE = 0x10000, 0x1000, 0x4000, 0x8000, 0xA000
 
-local function kind_of(attributes)
+local function file_type_from_attributes(attributes)
 	--: is(attributes, Attributes)
 	--: returns(Number)
-	local permissions = attributes.permissions or FILE
-	return permissions % KINDS - permissions % RIGHTS
+	local permissions = attributes.permissions or REGULAR_FILE_TYPE
+	return permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT
 end
 
 -- Sets the execute bit for user, group and others, each only if it has the read bit.
-local function with_program(rights, is_program)
-	--: is(rights, Number)
-	--: is(is_program, Boolean)
+local function permissions_with_executable(permissions, is_executable)
+	--: is(permissions, Number)
+	--: is(is_executable, Boolean)
 	--: returns(Number)
-	local all = 0
-	for _, who in ipairs({ 512, 64, 8, 1 }) do
-		local own = math.floor(rights / who) % 8
-		if who < 512 then own = own - own % 2 + (is_program and own >= 4 and 1 or 0) end
-		all = all + who * own
+	local new_permissions = 0
+	for _, class_factor in ipairs({ 512, 64, 8, 1 }) do
+		local class_permissions = math.floor(permissions / class_factor) % 8
+		if class_factor < 512 then class_permissions = class_permissions - class_permissions % 2 + (is_executable and class_permissions >= 4 and 1 or 0) end
+		new_permissions = new_permissions + class_factor * class_permissions
 	end
-	return all
+	return new_permissions
 end
 
 return function(options)
-	--: is(options, Options)
-	local tools, connection = options.tools, options.connection
+	--: is(options, SftpFolderOptions)
+	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
-	local places = places_of.new()
+	local locations = path_locations.new()
 	-- The names under which folders were listed. The outermost has none.
-	local names_there = weak_map() --: is(names_there, Map(folders.Folder, String))
+	local listed_names_by_folder = weak_map() --: is(listed_names_by_folder, Map(folders.Folder, String))
 
-	local function look(steps, path, fail, next_)
-		--: is(steps, results.OperationSequence)
+	local function read_attributes(operation_sequence, path, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Attributes }, {}))
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ Attributes }, {}))
 		--: returns()
-		steps.set_current_operation(sftp.lstat(connection, { path = path }, outcomes.expect(false, fail, next_)))
+		operation_sequence.set_current_operation(sftp.lstat(connection, { path = path }, results_from_responses.expect(false, on_error, continuation)))
 	end
 
 	-- Compares everything that the protocol provides.
-	local function is_still(now, before)
-		--: is(now, Attributes); is(before, Attributes)
+	local function is_unchanged(current_attributes, expected_attributes)
+		--: is(current_attributes, Attributes); is(expected_attributes, Attributes)
 		--: returns(Boolean)
-		local kind = kind_of(before)
-		return kind_of(now) == kind and (kind == FOLDER or now.size == before.size and now.mtime == before.mtime)
+		local file_type = file_type_from_attributes(expected_attributes)
+		return file_type_from_attributes(current_attributes) == file_type and (file_type == DIRECTORY_TYPE or current_attributes.size == expected_attributes.size and current_attributes.mtime == expected_attributes.mtime)
 	end
 	local function entity_tag_from_attributes(attributes)
 		--: is(attributes, Attributes)
 		--: returns(String)
 		local mtime, size = attributes.mtime, attributes.size or 0
-		return mtime and ("%.0f %.0f %.0f"):format(kind_of(attributes), size, mtime) or ""
+		return mtime and ("%.0f %.0f %.0f"):format(file_type_from_attributes(attributes), size, mtime) or ""
 	end
 	-- Fails if the item has changed since it was listed.
-	local function check_same(steps, path, name, before, fail, next_)
-		--: is(steps, results.OperationSequence)
+	local function check_unchanged(operation_sequence, path, name, expected_attributes, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
 		--: is(name, String)
-		--: is(before, Attributes)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
+		--: is(expected_attributes, Attributes)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
 		--: returns()
-		look(steps, path, function(trouble) fail(trouble.discriminator == "failed" and results.failed(name .. " has changed since it was loaded") or trouble) end, function(now)
-			if is_still(now, before) then next_() else fail(results.failed(name .. " has changed since it was loaded")) end
+		read_attributes(operation_sequence, path, function(error_result) on_error(error_result.discriminator == "failed" and results.failed(name .. " has changed since it was loaded") or error_result) end, function(current_attributes)
+			if is_unchanged(current_attributes, expected_attributes) then continuation() else on_error(results.failed(name .. " has changed since it was loaded")) end
 		end)
 	end
-	local function check_free(steps, path, name, fail, next_)
-		--: is(steps, results.OperationSequence)
+	local function check_name_available(operation_sequence, path, name, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
 		--: is(name, String)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
 		--: returns()
-		look(steps, path, function(trouble)
+		read_attributes(operation_sequence, path, function(error_result)
 			-- "failed" can also have another cause, which the next operation will report.
-			if trouble.discriminator == "failed" then next_() else fail(trouble) end
-		end, function() fail(results.failed(name .. " already exists")) end)
+			if error_result.discriminator == "failed" then continuation() else on_error(error_result) end
+		end, function() on_error(results.failed(name .. " already exists")) end)
 	end
 
 	-- An unguessable name in the same folder.
-	local function part_of(path, name)
+	local function create_temporary_path(path, name)
 		--: is(path, String); is(name, String)
 		--: returns(String)
-		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
+		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
 	end
 	-- Restores the name of an item that turned out to be a different one.
-	local function give_back(steps, from, path, name, told)
-		--: is(steps, results.OperationSequence); is(from, String); is(path, String); is(name, String)
-		--: is(told, Function({ results.ErrorResult }, {}))
+	local function restore_name(operation_sequence, temporary_path, path, name, on_error)
+		--: is(operation_sequence, results.OperationSequence); is(temporary_path, String); is(path, String); is(name, String)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
 		--: returns()
-		steps.set_current_operation(sftp.rename(connection, { oldpath = from, newpath = path }, function(_, outcome)
-			told(results.failed(name .. " has changed since it was loaded" .. (outcome.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (from:match("[^/]*$") or from))))
+		operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = temporary_path, newpath = path }, function(_, outcome)
+			on_error(results.failed(name .. " has changed since it was loaded" .. (outcome.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (temporary_path:match("[^/]*$") or temporary_path))))
 		end))
 	end
 
 	-- Attributes of an item that was just renamed.
-	local function found(steps, path, told, next_)
-		--: is(steps, results.OperationSequence)
+	local function read_renamed_attributes(operation_sequence, path, on_error, continuation)
+		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Attributes }, {}))
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ Attributes }, {}))
 		--: returns()
-		look(steps, path, function() told({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, next_)
+		read_attributes(operation_sequence, path, function() on_error({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, continuation)
 	end
 
 	-- attributes: of the file to replace, or nil if the name must be free. make: creates the result.
-	local function beginning(path, name, attributes, make)
+	local function create_writer_opener(path, name, attributes, create_result)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Optional(Attributes))
-		--: is(make, Function({ Attributes }, { T }))
-		--: returns(Function({ results.ResultCallback(results.Writing(T)) }, { Running }))
-		return function(told)
-			local part = part_of(path, name)
-			local function check(steps, fail, next_)
-				--: is(steps, results.OperationSequence)
-				--: is(fail, Function({ results.ErrorResult }, {}))
-				--: is(next_, Function({}, {}))
+		--: is(create_result, Function({ Attributes }, { T }))
+		--: returns(Function({ results.ResultCallback(results.ContentWriter(T)) }, { Operation }))
+		return function(callback)
+			local temporary_path = create_temporary_path(path, name)
+			local function check_target(operation_sequence, on_error, continuation)
+				--: is(operation_sequence, results.OperationSequence)
+				--: is(on_error, Function({ results.ErrorResult }, {}))
+				--: is(continuation, Function({}, {}))
 				--: returns()
-				if attributes then check_same(steps, path, name, attributes, fail, next_) else check_free(steps, path, name, fail, next_) end
+				if attributes then check_unchanged(operation_sequence, path, name, attributes, on_error, continuation) else check_name_available(operation_sequence, path, name, on_error, continuation) end
 			end
-			local rights = attributes and attributes.permissions and { permissions = attributes.permissions % RIGHTS } or nil
-			--: is(rights, Optional(Attributes))
-			local at = nil
-			--: is(at, Optional(Number))
-			local function write(piece, wrote)
-				--: is(piece, String)
-				--: is(wrote, results.ResultCallback(Nothing))
-				--: returns(Running)
-				return sftp.put(connection, { path = part, content = piece, offset = at }, outcomes.expect(false, wrote, function()
-					at = (at or 0) + #piece
-					wrote(results.success_without_value)
+			local permission_attributes = attributes and attributes.permissions and { permissions = attributes.permissions % PERMISSION_LIMIT } or nil
+			--: is(permission_attributes, Optional(Attributes))
+			local write_offset = nil
+			--: is(write_offset, Optional(Number))
+			local function write(chunk, write_callback)
+				--: is(chunk, String)
+				--: is(write_callback, results.ResultCallback(NoValue))
+				--: returns(Operation)
+				return sftp.put(connection, { path = temporary_path, content = chunk, offset = write_offset }, results_from_responses.expect(false, write_callback, function()
+					write_offset = (write_offset or 0) + #chunk
+					write_callback(results.success_without_value)
 				end))
 			end
-			local writing = { write = write, finish = function(finished)
-				local steps = results.create_operation_sequence()
-				local function done() found(steps, path, finished, function(now) finished(results.success(make(now))) end) end
-				local function put_there()
+			local writer = { write = write, finish = function(finish_callback)
+				local operation_sequence = results.create_operation_sequence()
+				local function report_result() read_renamed_attributes(operation_sequence, path, finish_callback, function(new_attributes) finish_callback(results.success(create_result(new_attributes))) end) end
+				local function rename_to_target()
 					-- If the name exists, the server only reports "Failure", so it's checked first.
-					check(steps, finished, function()
-						local names = { oldpath = part, newpath = path } --: is(names, Names)
-						if attributes then steps.set_current_operation(sftp.rename_over(connection, names, outcomes.expect(true, finished, done)))
-						else steps.set_current_operation(sftp.rename(connection, names, outcomes.expect(true, finished, done))) end
+					check_target(operation_sequence, finish_callback, function()
+						local rename_paths = { oldpath = temporary_path, newpath = path } --: is(rename_paths, RenamePaths)
+						if attributes then operation_sequence.set_current_operation(sftp.rename_over(connection, rename_paths, results_from_responses.expect(true, finish_callback, report_result)))
+						else operation_sequence.set_current_operation(sftp.rename(connection, rename_paths, results_from_responses.expect(true, finish_callback, report_result))) end
 					end)
 				end
-				local function set_rights()
-					if not rights then return put_there() end
-					steps.set_current_operation(sftp.setstat(connection, { path = part, attrs = rights }, outcomes.expect(false, finished, put_there)))
+				local function set_permissions()
+					if not permission_attributes then return rename_to_target() end
+					operation_sequence.set_current_operation(sftp.setstat(connection, { path = temporary_path, attrs = permission_attributes }, results_from_responses.expect(false, finish_callback, rename_to_target)))
 				end
-				if at then set_rights() else
-					steps.set_current_operation(write("", function(result) if result.discriminator == "done" then set_rights() else finished(result) end end))
+				if write_offset then set_permissions() else
+					operation_sequence.set_current_operation(write("", function(result) if result.discriminator == "done" then set_permissions() else finish_callback(result) end end))
 				end
-				return steps.operation
-			end, cancel = function(gone)
-				return sftp.remove(connection, { filename = part }, function() gone(results.success_without_value) end)
-			end } --: is(writing, results.Writing(T))
-			local steps = results.create_operation_sequence()
-			check(steps, told, function() told(results.success(writing)) end)
-			return steps.operation
+				return operation_sequence.operation
+			end, cancel = function(cancel_callback)
+				return sftp.remove(connection, { filename = temporary_path }, function() cancel_callback(results.success_without_value) end)
+			end } --: is(writer, results.ContentWriter(T))
+			local operation_sequence = results.create_operation_sequence()
+			check_target(operation_sequence, callback, function() callback(results.success(writer)) end)
+			return operation_sequence.operation
 		end
 	end
 
 	-- before: the attributes when it was listed
-	local function rename(path, name, before, to, to_name, told, next_)
+	local function rename(path, name, expected_attributes, new_path, new_name, on_error, continuation)
 		--: is(path, String)
 		--: is(name, String)
-		--: is(before, Attributes)
-		--: is(to, String)
-		--: is(to_name, String)
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Attributes }, {}))
-		--: returns(Running)
-		local problem = folders.problem_of_name(to_name)
-		if problem then
-			local why = results.failed(problem)
-			tools.schedule(function() told(why) end, tools.now_ms())
+		--: is(expected_attributes, Attributes)
+		--: is(new_path, String)
+		--: is(new_name, String)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ Attributes }, {}))
+		--: returns(Operation)
+		local error_message = folders.find_name_error(new_name)
+		if error_message then
+			local error_result = results.failed(error_message)
+			event_loop.schedule(function() on_error(error_result) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
-		local steps = results.create_operation_sequence()
-		check_same(steps, path, name, before, told, function()
-			check_free(steps, to, to_name, told, function()
-				steps.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = to }, outcomes.expect(true, told, function()
-					found(steps, to, told, function(now)
-						if not is_still(now, before) then return give_back(steps, to, path, name, told) end
-						if path ~= to then places.renamed(path, to) end
-						next_(now)
+		local operation_sequence = results.create_operation_sequence()
+		check_unchanged(operation_sequence, path, name, expected_attributes, on_error, function()
+			check_name_available(operation_sequence, new_path, new_name, on_error, function()
+				operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = new_path }, results_from_responses.expect(true, on_error, function()
+					read_renamed_attributes(operation_sequence, new_path, on_error, function(new_attributes)
+						if not is_unchanged(new_attributes, expected_attributes) then return restore_name(operation_sequence, new_path, path, name, on_error) end
+						if path ~= new_path then locations.record_rename(path, new_path) end
+						continuation(new_attributes)
 					end)
 				end)))
 			end)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
-	local THE_FOLDER = { permissions = FOLDER } --: is(THE_FOLDER, Attributes)
+	local DIRECTORY_ATTRIBUTES = { permissions = DIRECTORY_TYPE } --: is(DIRECTORY_ATTRIBUTES, Attributes)
 	-- begin(path): called once it's certain that the target is a folder of this server, and not a link
-	local function into(place, told, begin)
-		--: is(place, folders.EntryDestination)
-		--: is(told, Function({ results.ErrorResult }, {}))
-		--: is(begin, Function({ String }, { Running }))
-		--: returns(Running)
-		local own, name = places.find_folder_path(place.folder), names_there[place.folder]
-		if own and not name then return begin(own .. "/" .. place.name) end
-		if own and name then
-			local steps = results.create_operation_sequence()
-			check_same(steps, own, name, THE_FOLDER, told, function() steps.set_current_operation(begin(own .. "/" .. place.name)) end)
-			return steps.operation
+	local function run_with_destination_path(destination, on_error, start_operation)
+		--: is(destination, folders.EntryDestination)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(start_operation, Function({ String }, { Operation }))
+		--: returns(Operation)
+		local folder_path, listed_name = locations.find_folder_path(destination.folder), listed_names_by_folder[destination.folder]
+		if folder_path and not listed_name then return start_operation(folder_path .. "/" .. destination.name) end
+		if folder_path and listed_name then
+			local operation_sequence = results.create_operation_sequence()
+			check_unchanged(operation_sequence, folder_path, listed_name, DIRECTORY_ATTRIBUTES, on_error, function() operation_sequence.set_current_operation(start_operation(folder_path .. "/" .. destination.name)) end)
+			return operation_sequence.operation
 		end
-		tools.schedule(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
+		event_loop.schedule(function() on_error(results.failed("that folder isn't on this server")) end, event_loop.now_ms())
 		return { cancel = function() end }
 	end
 
 	-- For everything but folders. before: the attributes when it was listed
-	local function remove(path, name, before, told)
+	local function remove(path, name, expected_attributes, callback)
 		--: is(path, String); is(name, String)
-		--: is(before, Attributes)
-		--: is(told, results.ResultCallback(Nothing))
-		--: returns(Running)
-		local steps, aside = results.create_operation_sequence(), part_of(path, name)
-		local function take(from)
-			--: is(from, String)
+		--: is(expected_attributes, Attributes)
+		--: is(callback, results.ResultCallback(NoValue))
+		--: returns(Operation)
+		local operation_sequence, temporary_path = results.create_operation_sequence(), create_temporary_path(path, name)
+		local function remove_path(current_path)
+			--: is(current_path, String)
 			--: returns()
-			steps.set_current_operation(sftp.remove(connection, { filename = from }, outcomes.expect(true, function(trouble)
-				if from == path or trouble.discriminator == "unclear" then return told(trouble) end
-				steps.set_current_operation(sftp.rename(connection, { oldpath = from, newpath = path }, function() told(trouble) end))
+			operation_sequence.set_current_operation(sftp.remove(connection, { filename = current_path }, results_from_responses.expect(true, function(error_result)
+				if current_path == path or error_result.discriminator == "unclear" then return callback(error_result) end
+				operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = current_path, newpath = path }, function() callback(error_result) end))
 			end, function()
-				places.removed(path)
-				told(results.success_without_value)
+				locations.record_removal(path)
+				callback(results.success_without_value)
 			end)))
 		end
-		check_same(steps, path, name, before, told, function()
-			steps.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = aside }, function(_, outcome)
-				if outcome.discriminator == "refused" then return take(path) end
-				if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
-				look(steps, aside, function() told({ discriminator = "unclear", error_message = name .. " wasn't removed, but is now called " .. (aside:match("[^/]*$") or aside) }) end, function(now)
-					if is_still(now, before) then take(aside) else give_back(steps, aside, path, name, told) end
+		check_unchanged(operation_sequence, path, name, expected_attributes, callback, function()
+			operation_sequence.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = temporary_path }, function(_, outcome)
+				if outcome.discriminator == "refused" then return remove_path(path) end
+				if outcome.discriminator ~= "answer" then return callback(results_from_responses.error_result_from_outcome(outcome, true)) end
+				read_attributes(operation_sequence, temporary_path, function() callback({ discriminator = "unclear", error_message = name .. " wasn't removed, but is now called " .. (temporary_path:match("[^/]*$") or temporary_path) }) end, function(current_attributes)
+					if is_unchanged(current_attributes, expected_attributes) then remove_path(temporary_path) else restore_name(operation_sequence, temporary_path, path, name, callback) end
 				end)
 			end))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
 	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
-	function M.file(path, name, attributes, latest)
+	function M.file(path, name, attributes, latest_attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
-		--: is(latest, Latest)
+		--: is(latest_attributes, LatestAttributes)
 		--: returns(files.File)
 		local permissions = attributes.permissions
-		local function changed(now)
-			--: is(now, Attributes)
+		local function file_after_change(new_attributes)
+			--: is(new_attributes, Attributes)
 			--: returns(files.File)
-			latest.attributes = now
-			return M.file(path, name, now, latest)
+			latest_attributes.attributes = new_attributes
+			return M.file(path, name, new_attributes, latest_attributes)
 		end
-		local begin_again = beginning(path, name, attributes, changed)
-		return places.file(path, {
-			is_same_as = places_of.never, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime, is_program = permissions and permissions % 128 >= 64,
+		local open_replacement_writer = create_writer_opener(path, name, attributes, file_after_change)
+		return locations.register_file(path, {
+			is_same_as = path_locations.never_same, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime, is_program = permissions and permissions % 128 >= 64,
 			data_losses_on_change = {},
-			read = function(told)
-				local steps = results.steps_with_progress()
-				local problem = files.problem_of_size(attributes.size or 0)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				steps.set_current_operation(sftp.get(connection, { path = path }, outcomes.expect(false, told, function(content) told(results.success(content)) end),
-					{ progress = function(done, total) steps.report_progress({ completed_count = done, total = total, unit = "bytes" }) end }))
-				return steps.operation
+			read = function(callback)
+				local operation_sequence = results.create_operation_sequence_with_progress()
+				local error_message = files.problem_of_size(attributes.size or 0)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				operation_sequence.set_current_operation(sftp.get(connection, { path = path }, results_from_responses.expect(false, callback, function(content) callback(results.success(content)) end),
+					{ progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total = total_bytes, unit = "bytes" }) end }))
+				return operation_sequence.operation
 			end,
-			read_part = function(range, told)
-				local steps = results.create_operation_sequence()
-				check_same(steps, path, name, attributes, told, function()
-					steps.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.count_bytes }, outcomes.expect(false, told, function(content) told(results.success(content)) end)))
+			read_part = function(range, callback)
+				local operation_sequence = results.create_operation_sequence()
+				check_unchanged(operation_sequence, path, name, attributes, callback, function()
+					operation_sequence.set_current_operation(sftp.get(connection, { path = path, offset = range.from_byte, count = range.count_bytes }, results_from_responses.expect(false, callback, function(content) callback(results.success(content)) end)))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
-			replace = function(content, told) return files.write_whole(begin_again, content, PIECE, told) end,
-			replace_in_pieces = function(_, told) return begin_again(told) end,
-			set_is_program = permissions and function(whether, told)
-				local steps = results.create_operation_sequence()
-				local attrs = { permissions = with_program(permissions % RIGHTS, whether) } --: is(attrs, Attributes)
-				check_same(steps, path, name, attributes, told, function()
-					steps.set_current_operation(sftp.setstat(connection, { path = path, attrs = attrs }, outcomes.expect(true, told, function()
-						found(steps, path, told, function(now) told(results.success(changed(now))) end)
+			replace = function(content, callback) return files.write_whole(open_replacement_writer, content, MAX_BYTES_IN_FLIGHT, callback) end,
+			replace_in_pieces = function(_, callback) return open_replacement_writer(callback) end,
+			set_is_program = permissions and function(is_executable, callback)
+				local operation_sequence = results.create_operation_sequence()
+				local new_attributes = { permissions = permissions_with_executable(permissions % PERMISSION_LIMIT, is_executable) } --: is(new_attributes, Attributes)
+				check_unchanged(operation_sequence, path, name, attributes, callback, function()
+					operation_sequence.set_current_operation(sftp.setstat(connection, { path = path, attrs = new_attributes }, results_from_responses.expect(true, callback, function()
+						read_renamed_attributes(operation_sequence, path, callback, function(updated_attributes) callback(results.success(file_after_change(updated_attributes))) end)
 					end)))
 				end)
-				return steps.operation
+				return operation_sequence.operation
 			end,
 		})
 	end
 
-	function M.placed(path, name, attributes)
+	function M.create_file_entry(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
-		--: returns(folders.PlacedFile)
-		local beside, latest = path:sub(1, #path - #name), { attributes = attributes }
-		--: is(latest, Latest)
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.ResultCallback(folders.PlacedFile))
-			--: returns(Running)
-			return rename(path, name, latest.attributes, to, to_name, told, function(now) told(results.success(M.placed(to, to_name, now))) end)
+		--: returns(folders.FileEntry)
+		local parent_prefix, latest_attributes = path:sub(1, #path - #name), { attributes = attributes }
+		--: is(latest_attributes, LatestAttributes)
+		local function rename_file(new_path, new_name, callback)
+			--: is(new_path, String)
+			--: is(new_name, String)
+			--: is(callback, results.ResultCallback(folders.FileEntry))
+			--: returns(Operation)
+			return rename(path, name, latest_attributes.attributes, new_path, new_name, callback, function(new_attributes) callback(results.success(M.create_file_entry(new_path, new_name, new_attributes))) end)
 		end
-		return places.register_placed_file(path, {
-			discriminator = "file", entity_tag = entity_tag_from_attributes(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
-			remove = function(told) return remove(path, name, latest.attributes, told) end,
-			rename = function(to, told) return renamed(beside .. to, to, told) end,
-			move_to = function(place, told)
-				return into(place, told, function(to) return renamed(to, place.name, told) end)
+		return locations.register_placed_file(path, {
+			discriminator = "file", entity_tag = entity_tag_from_attributes(attributes), name = name, file = M.file(path, name, attributes, latest_attributes), has_same_path = path_locations.never_same,
+			remove = function(callback) return remove(path, name, latest_attributes.attributes, callback) end,
+			rename = function(new_name, callback) return rename_file(parent_prefix .. new_name, new_name, callback) end,
+			move_to = function(destination, callback)
+				return run_with_destination_path(destination, callback, function(new_path) return rename_file(new_path, destination.name, callback) end)
 			end,
 		})
 	end
 
-	local function link(path, name, attributes, leads_to)
+	local function create_link_entry(path, name, attributes, link_target)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
-		--: is(leads_to, String)
+		--: is(link_target, String)
 		--: returns(folders.Link)
-		return { discriminator = "link", entity_tag = entity_tag_from_attributes(attributes), name = name, link_target = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "link", entity_tag = entity_tag_from_attributes(attributes), name = name, link_target = link_target, remove = function(callback) return remove(path, name, attributes, callback) end }
 	end
-	local function other(path, name, attributes)
+	local function create_other_entry(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
 		--: returns(folders.OtherEntry)
-		return { discriminator = "other", entity_tag = entity_tag_from_attributes(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "other", entity_tag = entity_tag_from_attributes(attributes), name = name, remove = function(callback) return remove(path, name, attributes, callback) end }
 	end
 
-	function M.subfolder(path, name)
+	function M.create_subfolder_entry(path, name)
 		--: is(path, String)
 		--: is(name, String)
 		--: returns(folders.Subfolder)
-		local beside = path:sub(1, #path - #name)
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.ResultCallback(folders.Subfolder))
-			--: returns(Running)
-			return rename(path, name, THE_FOLDER, to, to_name, told, function() told(results.success(M.subfolder(to, to_name))) end)
+		local parent_prefix = path:sub(1, #path - #name)
+		local function rename_folder(new_path, new_name, callback)
+			--: is(new_path, String)
+			--: is(new_name, String)
+			--: is(callback, results.ResultCallback(folders.Subfolder))
+			--: returns(Operation)
+			return rename(path, name, DIRECTORY_ATTRIBUTES, new_path, new_name, callback, function() callback(results.success(M.create_subfolder_entry(new_path, new_name))) end)
 		end
-		local subfolder = folders.subfolder(name, M.folder(path, name), { entity_tag = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
+		local subfolder = folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
 			-- The server refuses that for anything else.
-			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function()
-				places.removed(path)
-				told(results.success_without_value)
+			return sftp.rmdir(connection, { path = path }, results_from_responses.expect(true, callback, function()
+				locations.record_removal(path)
+				callback(results.success_without_value)
 			end))
-		end, rename = function(to, told) return renamed(beside .. to, to, told) end, move_to = function(place, told)
-			return into(place, told, function(to) return renamed(to, place.name, told) end)
+		end, rename = function(new_name, callback) return rename_folder(parent_prefix .. new_name, new_name, callback) end, move_to = function(destination, callback)
+			return run_with_destination_path(destination, callback, function(new_path) return rename_folder(new_path, destination.name, callback) end)
 		end })
-		names_there[subfolder] = name
-		return places.subfolder(path, subfolder)
+		listed_names_by_folder[subfolder] = name
+		return locations.register_subfolder(path, subfolder)
 	end
 
 	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
-	function M.folder(path, name_there)
+	function M.folder(path, listed_name)
 		--: is(path, String)
-		--: is(name_there, Optional(String))
+		--: is(listed_name, Optional(String))
 		--: returns(folders.Folder)
 		-- begin: called once it's certain that a listed folder is still a folder, and not a link.
-		local function inside(told, begin)
-			--: is(told, Function({ results.ErrorResult }, {}))
-			--: is(begin, Function({ results.OperationSequence }, {}))
-			--: returns(Running)
-			local steps = results.create_operation_sequence()
-			if name_there then check_same(steps, path, name_there, THE_FOLDER, told, function() begin(steps) end) else begin(steps) end
-			return steps.operation
+		local function run_if_folder_exists(on_error, continuation)
+			--: is(on_error, Function({ results.ErrorResult }, {}))
+			--: is(continuation, Function({ results.OperationSequence }, {}))
+			--: returns(Operation)
+			local operation_sequence = results.create_operation_sequence()
+			if listed_name then check_unchanged(operation_sequence, path, listed_name, DIRECTORY_ATTRIBUTES, on_error, function() continuation(operation_sequence) end) else continuation(operation_sequence) end
+			return operation_sequence.operation
 		end
-		local function adding(name)
+		local function create_new_file_opener(name)
 			--: is(name, String)
-			--: returns(Function({ results.ResultCallback(folders.NewFileWriting) }, { Running }))
-			local full = path .. "/" .. name
-			return beginning(full, name, nil, function(now)
-				--: is(now, Attributes)
-				return M.placed(full, name, now)
+			--: returns(Function({ results.ResultCallback(folders.NewFileWriter) }, { Operation }))
+			local path_in_folder = path .. "/" .. name
+			return create_writer_opener(path_in_folder, name, nil, function(new_attributes)
+				--: is(new_attributes, Attributes)
+				return M.create_file_entry(path_in_folder, name, new_attributes)
 			end)
 		end
-		return places.folder(path, {
-			find_one = function(name, told)
-				if folders.problem_of_name(name) then return results.deliver_later(tools, told, results.success(nil)) end
-				local full = path .. "/" .. name
-				return inside(told, function(steps) steps.set_current_operation(sftp.lstat(connection, { path = full }, function(attributes, outcome)
-					if not attributes then return told(outcome.discriminator == "refused" and outcome.code == "NO_SUCH_FILE" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
-					local kind = kind_of(attributes)
-					if kind == FILE then return told(results.success(M.placed(full, name, attributes))) end
-					if kind == FOLDER then return told(results.success(M.subfolder(full, name))) end
-					if kind ~= LINK then return told(results.success(other(full, name, attributes))) end
-					steps.set_current_operation(sftp.readlink(connection, { path = full }, outcomes.expect(false, told, function(leads_to)
-						told(results.success(link(full, name, attributes, leads_to[1] and leads_to[1].filename or "")))
+		return locations.register_folder(path, {
+			find_one = function(name, callback)
+				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
+				local entry_path = path .. "/" .. name
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.lstat(connection, { path = entry_path }, function(attributes, outcome)
+					if not attributes then return callback(outcome.discriminator == "refused" and outcome.code == "NO_SUCH_FILE" and results.success(nil) or results_from_responses.error_result_from_outcome(outcome, false)) end
+					local file_type = file_type_from_attributes(attributes)
+					if file_type == REGULAR_FILE_TYPE then return callback(results.success(M.create_file_entry(entry_path, name, attributes))) end
+					if file_type == DIRECTORY_TYPE then return callback(results.success(M.create_subfolder_entry(entry_path, name))) end
+					if file_type ~= SYMBOLIC_LINK_TYPE then return callback(results.success(create_other_entry(entry_path, name, attributes))) end
+					operation_sequence.set_current_operation(sftp.readlink(connection, { path = entry_path }, results_from_responses.expect(false, callback, function(link_targets)
+						callback(results.success(create_link_entry(entry_path, name, attributes, link_targets[1] and link_targets[1].filename or "")))
 					end)))
 				end)) end)
 			end,
-			list = function(told)
-				local is_over = false
-				return inside(told, function(steps) steps.set_current_operation(sftp.list(connection, { path = path }, outcomes.expect(false, told, function(listed)
-					--: is(listed, List(sftp.List_gives_item))
-					local items, asked, left = {}, {}, 1
-					--: is(items, List(folders.Entry)); is(asked, List(Running))
+			list = function(callback)
+				local is_finished = false
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.list(connection, { path = path }, results_from_responses.expect(false, callback, function(listed_items)
+					--: is(listed_items, List(sftp.List_gives_item))
+					local entries, link_operations, remaining_count = {}, {}, 1
+					--: is(entries, List(folders.Entry)); is(link_operations, List(Operation))
 					local function finish(result)
 						--: is(result, results.Result(results.ListPage(folders.Entry)))
 						--: returns()
-						if is_over then return end
-						is_over = true
-						told(result)
+						if is_finished then return end
+						is_finished = true
+						callback(result)
 					end
-					local function count()
-						left = left - 1
-						if left == 0 then finish(results.list_page_result(items, nil)) end
+					local function finish_one()
+						remaining_count = remaining_count - 1
+						if remaining_count == 0 then finish(results.list_page_result(entries, nil)) end
 					end
-					for _, one in ipairs(listed) do
-						local name, attributes = one.filename, one.attrs or {}
+					for _, listed_item in ipairs(listed_items) do
+						local name, attributes = listed_item.filename, listed_item.attrs or {}
 						--: is(attributes, Attributes)
-						local full, kind = path .. "/" .. name, kind_of(attributes)
-						if kind == FILE then items[#items + 1] = M.placed(full, name, attributes)
-						elseif kind == FOLDER then items[#items + 1] = M.subfolder(full, name)
-						elseif kind == LINK then
-							left = left + 1
-							asked[#asked + 1] = sftp.readlink(connection, { path = full }, function(leads_to, outcome)
-								local first = leads_to and leads_to[1]
-								if first then items[#items + 1] = link(full, name, attributes, first.filename) end
+						local entry_path, file_type = path .. "/" .. name, file_type_from_attributes(attributes)
+						if file_type == REGULAR_FILE_TYPE then entries[#entries + 1] = M.create_file_entry(entry_path, name, attributes)
+						elseif file_type == DIRECTORY_TYPE then entries[#entries + 1] = M.create_subfolder_entry(entry_path, name)
+						elseif file_type == SYMBOLIC_LINK_TYPE then
+							remaining_count = remaining_count + 1
+							link_operations[#link_operations + 1] = sftp.readlink(connection, { path = entry_path }, function(link_targets, outcome)
+								local first_target = link_targets and link_targets[1]
+								if first_target then entries[#entries + 1] = create_link_entry(entry_path, name, attributes, first_target.filename) end
 								-- Refused: it was removed in the meantime.
-								if not first and outcome.discriminator ~= "refused" and outcome.discriminator ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
-								count()
+								if not first_target and outcome.discriminator ~= "refused" and outcome.discriminator ~= "answer" then return finish(results_from_responses.error_result_from_outcome(outcome, false)) end
+								finish_one()
 							end)
-						else items[#items + 1] = other(full, name, attributes) end
+						else entries[#entries + 1] = create_other_entry(entry_path, name, attributes) end
 					end
-					steps.set_current_operation({ cancel = function() for _, one in ipairs(asked) do one.cancel() end end })
-					count()
+					operation_sequence.set_current_operation({ cancel = function() for _, link_operation in ipairs(link_operations) do link_operation.cancel() end end })
+					finish_one()
 				end))) end)
 			end,
-			add_file = function(file, told)
-				local problem = folders.problem_of_name(file.name)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return inside(told, function(steps) steps.set_current_operation(files.write_whole(adding(file.name), file.content, PIECE, told)) end)
+			add_file = function(new_file, callback)
+				local error_message = folders.find_name_error(new_file.name)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(files.write_whole(create_new_file_opener(new_file.name), new_file.content, MAX_BYTES_IN_FLIGHT, callback)) end)
 			end,
-			add_file_in_pieces = function(file, told)
-				local name = file.name
-				local problem = folders.problem_of_name(name)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return inside(told, function(steps) steps.set_current_operation(adding(name)(told)) end)
+			add_file_in_chunks = function(new_file, callback)
+				local name = new_file.name
+				local error_message = folders.find_name_error(name)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(create_new_file_opener(name)(callback)) end)
 			end,
-			add_folder = function(name, told)
-				local problem = folders.problem_of_name(name)
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				local own = path .. "/" .. name
-				return inside(told, function(steps) steps.set_current_operation(sftp.mkdir(connection, { path = own }, outcomes.expect(true, told, function() told(results.success(M.subfolder(own, name))) end))) end)
+			add_folder = function(name, callback)
+				local error_message = folders.find_name_error(name)
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				local subfolder_path = path .. "/" .. name
+				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.mkdir(connection, { path = subfolder_path }, results_from_responses.expect(true, callback, function() callback(results.success(M.create_subfolder_entry(subfolder_path, name))) end))) end)
 			end,
-			add_link = function(new, told)
-				local problem = folders.problem_of_name(new.name) or (new.link_target == "" or new.link_target:find("%z")) and "the target of the link is invalid"
-				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				local full = path .. "/" .. new.name
-				return inside(told, function(steps)
-					steps.set_current_operation(sftp.symlink(connection, { linkpath = full, targetpath = new.link_target }, outcomes.expect(true, told, function()
-						found(steps, full, told, function(now) told(results.success(link(full, new.name, now, new.link_target))) end)
+			add_link = function(new_link, callback)
+				local error_message = folders.find_name_error(new_link.name) or (new_link.link_target == "" or new_link.link_target:find("%z")) and "the target of the link is invalid"
+				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
+				local link_path = path .. "/" .. new_link.name
+				return run_if_folder_exists(callback, function(operation_sequence)
+					operation_sequence.set_current_operation(sftp.symlink(connection, { linkpath = link_path, targetpath = new_link.link_target }, results_from_responses.expect(true, callback, function()
+						read_renamed_attributes(operation_sequence, link_path, callback, function(new_attributes) callback(results.success(create_link_entry(link_path, new_link.name, new_attributes, new_link.link_target))) end)
 					end)))
 				end)
 			end,

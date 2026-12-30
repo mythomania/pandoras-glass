@@ -52,7 +52,7 @@ function M.up_to(list, is_it)
 			end
 			local more = result.value.list_more
 			local missing = { lost_item_description = "what was said before the session was gone on with", reason = "the entry that it was gone on from isn't there any more" } --: is(missing, results.DataLoss)
-			if is_there then return told(results.list_page_result(left, more, result.value.losses)) end
+			if is_there then return told(results.list_page_result(left, more, result.value.data_losses)) end
 			if not more then return told(results.list_page_result(left, nil, { missing })) end
 			steps.set_current_operation(more(look))
 		end
@@ -68,7 +68,7 @@ function M.new(options)
 	local tools, known = options.tools, options.known
 	local entries, places, followers, watchers, open, idle = {}, {}, {}, {}, {}, {}
 	--: is(entries, List(sessions.Entry)); is(places, Map(String, Number)); is(open, List(Open))
-	--: is(followers, List(results.Follower(sessions.Happening))); is(watchers, List(results.Follower(sessions.Asking))); is(idle, List(Told))
+	--: is(followers, List(results.EventListener(sessions.Happening))); is(watchers, List(results.EventListener(sessions.Asking))); is(idle, List(Told))
 	local losses = {} --: is(losses, List(results.DataLoss))
 	local is_working, ended = false, nil
 	--: is(ended, Optional(String))
@@ -110,15 +110,15 @@ function M.new(options)
 
 	-- Added to the end of `list`, and told at first what `begin` says.
 	local function follow(list, follower, begin)
-		--: is(list, List(results.Follower(T)))
-		--: is(follower, results.Follower(T))
-		--: is(begin, Function({ results.Follower(T) }, {}))
+		--: is(list, List(results.EventListener(T)))
+		--: is(follower, results.EventListener(T))
+		--: is(begin, Function({ results.EventListener(T) }, {}))
 		--: returns(Running)
 		local is_over = false
 		tools.schedule(function()
 			if is_over then return end
 			list[#list + 1] = follower
-			follower.started({ can_have_missed_events = false })
+			follower.on_started({ can_have_missed_events = false })
 			begin(follower)
 		end, tools.now_ms())
 		return { cancel = function()

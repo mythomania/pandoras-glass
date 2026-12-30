@@ -215,7 +215,7 @@ local function read(parts)
 				for key in rest:gmatch("\\m%s+(%S+)") do cited[#cited + 1] = { key = key, prefix = "", suffix = "" } end
 			elseif code:find("CSL_CITATION", 1, true) then
 				-- Zotero and Mendeley keep it as JSON.
-				local top = schema.fields(json.read(code:match("(%{.*%})") or "", 50)) or NONE
+				local top = schema.fields(json.parse(code:match("(%{.*%})") or "", 50)) or NONE
 				for _, one in ipairs(schema.items(top.citationItems) or {}) do
 					local item = schema.fields(one) or NONE
 					local inner = schema.fields(item.itemData) or NONE
@@ -960,7 +960,7 @@ function M.reader(tools)
 						end
 					end
 					local own_pack = packing(archive)
-					told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = got, pack = own_pack, is_text = false, finish = function(document, its)
+					told(results.success_with_data_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = parts, parsed_document = got, pack = own_pack, is_text = false, finish = function(document, its)
 						document.link_targets = source.find_link_targets(its, source.place_here)
 						document.read_picture = function(picture, heard)
 							local address = picture.address:gsub("^/", "")

@@ -5,11 +5,11 @@ local call_observer = require("call_observer")
 local change_plan = require("change_plans.change_plan")
 local change_plan_observer = require("change_plans.change_plan_observer")
 
---: Declared_plan = { does = "declared.Declared.plan", on = declared.Declared, result = Optional(results.Result(change_plan.Plan)) }
---: Declared_list_earlier = { does = "declared.Declared.list_earlier", on = declared.Declared, result = Optional(results.Result(List(change_plan.Snapshot))) }
+--: Declared_plan = { does = "declared.Declared.plan", on = declared.Declared, result = Optional(results.Result(change_plan.ChangePlan)) }
+--: Declared_list_earlier = { does = "declared.Declared.list_earlier", on = declared.Declared, result = Optional(results.Result(List(change_plan.RestorableState))) }
 --: Call = OneOf(Declared_plan, Declared_list_earlier, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return)
 --: Watcher = { began = call_observer.CallStartedCallback(Call) }
---: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ change_plan.Plan }, {})), Snapshot = Optional(Function({ change_plan.Snapshot }, {})) }
+--: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ change_plan.ChangePlan }, {})), Snapshot = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -26,25 +26,25 @@ local function change_plan_visitor(visitor)
 	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
 end
 local function walk_change_plan_Plan(value, visitor)
-	--: is(value, change_plan.Plan)
+	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
 	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
 end
 local function kind_change_plan_Plan(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(change_plan.Plan, change_plan.Plan))
+	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
 	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
 end
 local function walk_change_plan_Snapshot(value, visitor)
-	--: is(value, change_plan.Snapshot)
+	--: is(value, change_plan.RestorableState)
 	--: is(visitor, Visitor)
 	--: returns()
 	change_plan_observer.walks.Snapshot(value, change_plan_visitor(visitor))
 end
 local function kind_change_plan_Snapshot(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(change_plan.Snapshot, change_plan.Snapshot))
+	--: returns(call_observer.ValueWrapper(change_plan.RestorableState, change_plan.RestorableState))
 	return change_plan_observer.kinds.Snapshot(change_plan_watcher(watcher))
 end
 
@@ -68,7 +68,7 @@ function kinds.Declared(watcher)
 				local call = { does = "declared.Declared.plan", on = on(), result = result } --: is(call, Declared_plan)
 				return call
 			end),
-			list_earlier = own_list_earlier and call_observer.wrap_async_function(own_list_earlier, call_observer.list(kind_change_plan_Snapshot(watcher)), watcher.began, function(result)
+			list_earlier = own_list_earlier and call_observer.wrap_async_function(own_list_earlier, call_observer.create_list_wrapper(kind_change_plan_Snapshot(watcher)), watcher.began, function(result)
 				local call = { does = "declared.Declared.list_earlier", on = on(), result = result } --: is(call, Declared_list_earlier)
 				return call
 			end) or nil,
@@ -128,9 +128,9 @@ function M.to_text(call)
 	elseif call.does == "change_plan.Snapshot.plan_return" then
 		return change_plan_observer.to_text(call)
 	elseif call.does == "declared.Declared.plan" then
-		return texts.Declared(call.on) .. ": plan()" .. call_observer.result_text(change_plan_observer.texts.Plan)(call.result)
+		return texts.Declared(call.on) .. ": plan()" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
 	else
-		return texts.Declared(call.on) .. ": list_earlier()" .. call_observer.result_text(call_observer.list_text(change_plan_observer.texts.Snapshot))(call.result)
+		return texts.Declared(call.on) .. ": list_earlier()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(change_plan_observer.texts.Snapshot))(call.result)
 	end
 end
 

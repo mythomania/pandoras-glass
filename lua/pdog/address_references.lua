@@ -90,7 +90,7 @@ function M.in_store(raw, keeping, hold)
 		return out
 	end, list_all = function(told)
 		raw.list_all(function(all)
-			local moves, keys = {}, {} --: is(moves, List(settable_in_store.Move)); is(keys, List(String))
+			local moves, keys = {}, {} --: is(moves, List(settable_in_store.PropertyMove)); is(keys, List(String))
 			for _, one in ipairs(all) do
 				local key = keepings.is_key(one.key) and one.key or keeping.key(one.key)
 				if key ~= one.key then moves[#moves + 1] = { source_key = one.key, destination_key = key } end
@@ -106,16 +106,16 @@ function M.in_store(raw, keeping, hold)
 			if #moves == 0 then return tell() end
 			raw.move_properties(moves, "Keep properties by what a thing is, not where it is", function() tell() end)
 		end)
-	end, get_properties = function(at) return raw.get_properties(known(at)) end, put_all = function(all, says, with, told)
+	end, get_properties = function(at) return raw.get_properties(known(at)) end, replace_all_properties = function(all, says, with, told)
 		local out = {} --: is(out, List(settable_in_store.ItemProperties))
 		for i, one in ipairs(all) do out[i] = { key = #one.properties > 0 and keeping.key(one.key) or known(one.key), properties = one.properties } end
-		return raw.put_all(out, says, with, told)
+		return raw.replace_all_properties(out, says, with, told)
 	end, move_properties = function(moves, says, told)
-		local out = {} --: is(out, List(settable_in_store.Move))
+		local out = {} --: is(out, List(settable_in_store.PropertyMove))
 		for i, one in ipairs(moves) do out[i] = { source_key = known(one.source_key), destination_key = keeping.key(one.destination_key) } end
 		return raw.move_properties(out, says, told)
-	end, follow = function(hear)
-		local stop = raw.follow(function(keys)
+	end, subscribe = function(hear)
+		local stop = raw.subscribe(function(keys)
 			local out = {} --: is(out, List(String))
 			for i, key in ipairs(keys) do out[i] = keeping.at(key) end
 			hear(out)
@@ -133,7 +133,7 @@ function M.in_store(raw, keeping, hold)
 			stop()
 			stop_moves()
 		end
-	end, note_used = raw.note_used, list_recent_properties = raw.list_recent_properties } --: is(own, settable_in_store.EditablePropertyStore)
+	end, record_recent_property = raw.record_recent_property, list_recent_properties = raw.list_recent_properties } --: is(own, settable_in_store.EditablePropertyStore)
 	return own
 end
 

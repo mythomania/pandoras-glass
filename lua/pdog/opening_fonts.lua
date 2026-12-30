@@ -27,7 +27,7 @@ return function(o)
 			local view = characters.new({ font = font, face = nothing, names = o.names(), timers = around.timers, person = around.person, colors = function()
 				local now = seen()
 				return { ink = now.document.ink, secondary_text_color = now.document.pale, line = now.panel.line, hover_background_color = now.document.raised, fill = now.panel.fill }
-			end, controls = function() return seen().panel end, copy = function(text) around.copy(selections.text(text)) end, show_message = around.show_message, set_axis = hears.set_axis })
+			end, controls = function() return seen().panel end, copy = function(text) around.copy(selections.create_text_source(text)) end, show_message = around.show_message, set_axis = hears.set_axis })
 			told({ faces = font.faces, names = font.names, face = function(index, hear)
 				font.face(index, function(face, trouble)
 					if face then view:set_face(face) end

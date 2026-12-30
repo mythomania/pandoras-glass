@@ -8,11 +8,11 @@
 --   random(count): bytes that nobody can guess
 local folders = require("folders.folder")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local streams = require("net.streams")
 
 --: StartWorkerProcess = Function({ String, List(String) }, { Optional(streams.Stream), Optional(String) })
 --: DiskFolders = { get_folder = Function({ String }, { folders.Folder }), close = Function({}, {}) }
---: WorkerContext = { disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
+--: WorkerContext = { disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = file_system.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
 
 return {}

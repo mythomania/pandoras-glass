@@ -20,10 +20,10 @@
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
-local ways = require("web.resource_urls")
-local carried = require("web.codec")
+local resource_addresses = require("web.resource_urls")
+local codec = require("web.codec")
 local hash = require("web.hash")
-local percent = require("web.percent")
+local percent_encoding = require("web.percent")
 local json = require("web.json")
 local results = require("results")
 
@@ -31,444 +31,444 @@ local M = {}
 
 -- After so many things, those that weren't used since the last time this many came are forgotten. Those that a list gave are found again when they're needed; what a change gave isn't, nor what nothing tells from others beside it,
 -- so more of it is kept, and long lists don't push it out. With a file goes about 5 KB.
-local MOST, MOST_OF_CALLS = 1500, 20000
+local MAX_LIST_CACHE_INSERTS, MAX_RESULT_CACHE_INSERTS = 1500, 20000
 -- What results.Writing has: it holds something until one of the last two.
-local WRITING = { "write", "finish", "cancel" }
+local CONTENT_WRITER_METHODS = { "write", "finish", "cancel" }
 -- Of the hash (hex digits).
-local DIGITS = 12
+local HASH_DIGITS = 12
 
 --: local Json = json.Json
---: RootWriters = Map(String, Function({ carried.Endpoint }, { String }))
---: Answer = { status = Number, type = String, body = String, holds = carried.Sensitivity, lasts = Boolean, again_in_seconds = Optional(Number) }
---: Stream = { size_bytes = Optional(Number), tag = Optional(String), read = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
---: Options = { root_writers = RootWriters, log = Function({ String }, {}), change_key = Optional(Function({}, { String })) }
+--: RootWriters = Map(String, Function({ codec.Endpoint }, { String }))
+--: HttpResponse = { status = Number, response_content_type = String, body = String, response_sensitivity = codec.Sensitivity, is_response_immutable = Boolean, retry_after_seconds = Optional(Number) }
+--: ContentReader = { size_bytes = Optional(Number), content_tag = Optional(String), read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
+--: ResourceServerOptions = { root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
 -- is_dated: when it was changed is in the hash.
---: Given = { entry = carried.Entry, hash = String, is_dated = Boolean }
---: Kept = { now = Map(String, Given), before = Map(String, Given), kept = Number, most = Number }
+--: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
+--: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }
 
-local Reached = {}
-Reached.__index = Reached
+local ResourceServer = {}
+ResourceServer.__index = ResourceServer
 
-local function kept_for(self, way)
-	--: is(self, Reached); is(way, String)
-	--: returns(Kept)
-	return (way:sub(1, 6) == "calls/" or way:find("/~", 1, true)) and self.of_calls or self.of_lists
+local function get_cache(self, path)
+	--: is(self, ResourceServer); is(path, String)
+	--: returns(GenerationCache)
+	return (path:sub(1, 6) == "calls/" or path:find("/~", 1, true)) and self.result_cache or self.list_cache
 end
 
-local function look(self, way)
-	--: is(self, Reached)
-	--: is(way, String)
-	--: returns(Optional(Given))
-	local own = kept_for(self, way)
-	local given = own.now[way]
-	if given then return given end
-	given = own.before[way] or self.writing[way]
-	if given then own.now[way] = given end
-	return given
+local function find_cached_object(self, path)
+	--: is(self, ResourceServer)
+	--: is(path, String)
+	--: returns(Optional(CachedObject))
+	local cache = get_cache(self, path)
+	local cached_object = cache.current_generation[path]
+	if cached_object then return cached_object end
+	cached_object = cache.previous_generation[path] or self.content_writers[path]
+	if cached_object then cache.current_generation[path] = cached_object end
+	return cached_object
 end
 
 -- So that the next one who goes there asks for it anew. Returns whether that can lead to it again: not to a result that is only kept here, nor to what is being written.
-local function forget(self, way)
-	--: is(self, Reached)
-	--: is(way, String)
+local function forget_object(self, path)
+	--: is(self, ResourceServer)
+	--: is(path, String)
 	--: returns(Boolean)
-	if way:find("/~", 1, true) or self.root_writers[way] or self.writing[way] then return false end
-	local own = kept_for(self, way)
-	own.now[way], own.before[way] = nil, nil
+	if path:find("/~", 1, true) or self.root_writers[path] or self.content_writers[path] then return false end
+	local cache = get_cache(self, path)
+	cache.current_generation[path], cache.previous_generation[path] = nil, nil
 	return true
 end
 
-function M.new(o)
-	--: is(o, Options)
-	--: returns(Reached)
-	local function kept(most)
-		--: is(most, Number)
-		--: returns(Kept)
-		return { now = {}, before = {}, kept = 0, most = most }
+function M.new(options)
+	--: is(options, ResourceServerOptions)
+	--: returns(ResourceServer)
+	local function create_cache(max_insert_count)
+		--: is(max_insert_count, Number)
+		--: returns(GenerationCache)
+		return { current_generation = {}, previous_generation = {}, insert_count = 0, max_insert_count = max_insert_count }
 	end
-	local self = setmetatable({ root_writers = o.root_writers, log = o.log, of_lists = kept(MOST), of_calls = kept(MOST_OF_CALLS), count = 0, side = nil, writing = {}, change_key = o.change_key }, Reached)
-	--: is(self.side, Optional(carried.Endpoint))
-	self.writing = {}
-	--: is(self.writing, Map(String, Given))
-	self.side = {
-		register_object = function(way, type_, values, calls)
-			local mark, can = "", {}
-			--: is(can, List(String))
-			if values ~= "" then mark = hash.hex(hash.sha256(values)):sub(1, DIGITS)
-			elseif way:find("/~%d+$") then
+	local server = setmetatable({ root_writers = options.root_writers, log = options.log, list_cache = create_cache(MAX_LIST_CACHE_INSERTS), result_cache = create_cache(MAX_RESULT_CACHE_INSERTS), unkeyed_object_count = 0, endpoint = nil, content_writers = {}, create_change_key = options.create_change_key }, ResourceServer)
+	--: is(server.endpoint, Optional(codec.Endpoint))
+	server.content_writers = {}
+	--: is(server.content_writers, Map(String, CachedObject))
+	server.endpoint = {
+		register_object = function(path, type_name, fields_json, remote_methods)
+			local values_hash, method_names_json = "", {}
+			--: is(method_names_json, List(String))
+			if fields_json ~= "" then values_hash = hash.hex_from_bytes(hash.sha256(fields_json)):sub(1, HASH_DIGITS)
+			elseif path:find("/~%d+$") then
 				-- Nothing tells it from another one at the same place.
-				self.count = self.count + 1
-				mark = ("n%d"):format(self.count)
+				server.unkeyed_object_count = server.unkeyed_object_count + 1
+				values_hash = ("n%d"):format(server.unkeyed_object_count)
 			end
-			for name, one in pairs(calls) do if one.side_effects == "reads" or self.change_key then can[#can + 1] = json.any_text(name) end end
-			table.sort(can)
-			local at = mark == "" and way or way .. "#" .. mark
-			local text = "{" .. carried.join({ carried.field("at", json.any_text(at)), '"can":[' .. table.concat(can, ",") .. "]", values }) .. "}"
-			local entry = { address = at, type_name = type_, text = text, calls = calls, sensitivity = carried.get_sensitivity() } --: is(entry, carried.Entry)
-			local given = { entry = entry, hash = mark, is_dated = values:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(given, Given)
-			local own = kept_for(self, way)
-			own.now[way] = given
-			local is_writing = way:find("^calls/") ~= nil
-			for _, name in ipairs(WRITING) do is_writing = is_writing and calls[name] ~= nil end
-			if is_writing then self.writing[way] = given end
-			own.kept = own.kept + 1
-			if own.kept >= own.most then own.before, own.now, own.kept = own.now, {}, 0 end
-			return entry
+			for name, remote_method in pairs(remote_methods) do if remote_method.side_effects == "reads" or server.create_change_key then method_names_json[#method_names_json + 1] = json.serialize_surrogateescape_text(name) end end
+			table.sort(method_names_json)
+			local address = values_hash == "" and path or path .. "#" .. values_hash
+			local object_json = "{" .. codec.join_fields({ codec.serialize_field("at", json.serialize_surrogateescape_text(address)), '"can":[' .. table.concat(method_names_json, ",") .. "]", fields_json }) .. "}"
+			local registered_object = { address = address, type_name = type_name, object_json = object_json, remote_methods = remote_methods, sensitivity = codec.get_sensitivity() } --: is(registered_object, codec.RegisteredObject)
+			local cached_object = { registered_object = registered_object, values_hash = values_hash, includes_change_time = fields_json:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(cached_object, CachedObject)
+			local cache = get_cache(server, path)
+			cache.current_generation[path] = cached_object
+			local is_content_writer = path:find("^calls/") ~= nil
+			for _, name in ipairs(CONTENT_WRITER_METHODS) do is_content_writer = is_content_writer and remote_methods[name] ~= nil end
+			if is_content_writer then server.content_writers[path] = cached_object end
+			cache.insert_count = cache.insert_count + 1
+			if cache.insert_count >= cache.max_insert_count then cache.previous_generation, cache.current_generation, cache.insert_count = cache.current_generation, {}, 0 end
+			return registered_object
 		end,
-		find_object = function(at)
-			local way, mark = at:match("^([^#]*)#?(.*)$")
-			local given = way and look(self, way)
-			return given and given.hash == mark and given.entry or nil
+		find_object = function(address)
+			local path, values_hash = address:match("^([^#]*)#?(.*)$")
+			local cached_object = path and find_cached_object(server, path)
+			return cached_object and cached_object.values_hash == values_hash and cached_object.registered_object or nil
 		end,
-		create_item_path = function(way, key, number)
-			if key then return (way:gsub("%++$", "")) .. "/" .. percent.key(key) end
-			return way .. ("/~%d"):format(number)
+		create_item_path = function(path, key, item_number)
+			if key then return (path:gsub("%++$", "")) .. "/" .. percent_encoding.encode_key(key) end
+			return path .. ("/~%d"):format(item_number)
 		end,
-		ask = function() error("only a page asks", 0) end,
+		send_request = function() error("only a page asks", 0) end,
 	}
-	return self
+	return server
 end
 
-local GONE = "It no longer exists."
+local NOT_FOUND_MESSAGE = "It no longer exists."
 
 -- Makes sure that what is at an address is there, and tells its entry.
-local function go(self, at, steps, told)
-	--: is(self, Reached)
-	--: is(at, String)
-	--: is(steps, results.OperationSequence)
-	--: is(told, results.ResultCallback(carried.Entry))
+local function resolve_address(self, address, operation_sequence, callback)
+	--: is(self, ResourceServer)
+	--: is(address, String)
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(callback, results.ResultCallback(codec.RegisteredObject))
 	--: returns()
-	local way, mark = at:match("^([^#]*)#?(.*)$")
-	if not way then return told(results.failed(GONE)) end
+	local path, values_hash = address:match("^([^#]*)#?(.*)$")
+	if not path then return callback(results.failed(NOT_FOUND_MESSAGE)) end
 	-- How many parts of what a function gives were asked for on this way.
-	local parts, asked = {}, {}
-	--: is(parts, Map(String, Number)); is(asked, Set(String))
-	local function on()
-		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
-		local given = look(self, way)
-		if given then
-			if mark ~= "" and given.hash ~= mark then return told(results.failed("It was changed in the meantime.")) end
-			return told(results.success(given.entry))
+	local requested_page_counts, requested_item_paths = {}, {}
+	--: is(requested_page_counts, Map(String, Number)); is(requested_item_paths, Set(String))
+	local function run_next_step()
+		if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+		local cached_object = find_cached_object(self, path)
+		if cached_object then
+			if values_hash ~= "" and cached_object.values_hash ~= values_hash then return callback(results.failed("It was changed in the meantime.")) end
+			return callback(results.success(cached_object.registered_object))
 		end
-		if way:find("/~", 1, true) then return told(results.failed("The computer no longer has this result. Reload to get it again.")) end
+		if path:find("/~", 1, true) then return callback(results.failed("The computer no longer has this result. Reload to get it again.")) end
 		-- The last thing on the way that is there, and the part after it.
-		local before, near = way, nil
-		--: is(near, Optional(Given))
-		while not near do
-			local shorter = before:match("^(.*)/[^/]*$")
-			if not shorter then break end
-			before = shorter
-			near = look(self, before)
+		local ancestor_path, ancestor = path, nil
+		--: is(ancestor, Optional(CachedObject))
+		while not ancestor do
+			local parent_path = ancestor_path:match("^(.*)/[^/]*$")
+			if not parent_path then break end
+			ancestor_path = parent_path
+			ancestor = find_cached_object(self, ancestor_path)
 		end
-		if not near then
-			local begin = self.root_writers[before]
-			local side = self.side
-			if not begin or not side then return told(results.failed(GONE)) end
-			carried.reset_sensitivity()
-			begin(side)
-			if not look(self, before) then return told(results.failed(GONE)) end
-			return on()
+		if not ancestor then
+			local write_root = self.root_writers[ancestor_path]
+			local endpoint = self.endpoint
+			if not write_root or not endpoint then return callback(results.failed(NOT_FOUND_MESSAGE)) end
+			codec.reset_sensitivity()
+			write_root(endpoint)
+			if not find_cached_object(self, ancestor_path) then return callback(results.failed(NOT_FOUND_MESSAGE)) end
+			return run_next_step()
 		end
-		local part = way:sub(#before + 2):match("^[^/+]*") or ""
-		local step = before .. "/" .. part
-		local count = parts[step] or 0
-		local call, with = near.entry.calls[part:match("^[%w_]*") or ""], percent.decoded(part:match("=(.*)$") or "")
-		if count > 0 then
-			local more = look(self, step .. ("+"):rep(count))
-			call, with = more and more.entry.calls.list_more or nil, ""
+		local path_segment = path:sub(#ancestor_path + 2):match("^[^/+]*") or ""
+		local method_path = ancestor_path .. "/" .. path_segment
+		local page_count = requested_page_counts[method_path] or 0
+		local remote_method, argument_text = ancestor.registered_object.remote_methods[path_segment:match("^[%w_]*") or ""], percent_encoding.decode(path_segment:match("=(.*)$") or "")
+		if page_count > 0 then
+			local last_page = find_cached_object(self, method_path .. ("+"):rep(page_count))
+			remote_method, argument_text = last_page and last_page.registered_object.remote_methods.list_more or nil, ""
 		end
-		if not call or call.side_effects ~= "reads" then return told(results.failed(GONE)) end
+		if not remote_method or remote_method.side_effects ~= "reads" then return callback(results.failed(NOT_FOUND_MESSAGE)) end
 		-- One of a list by its key.
-		local key = call.item_method_name and way:sub(#step + 2):match("^[^/]+")
-		local one = key and near.entry.calls[call.item_method_name or ""]
-		if key and one then
-			local its = step .. "/" .. key
-			if asked[its] then return told(results.failed(GONE)) end
-			asked[its] = true
-			return steps.set_current_operation(one.call(percent.decoded(key), its, function(result)
-				if result.discriminator == "done" or result.discriminator == "bytes" then return on() end
-				told(result)
+		local item_key = remote_method.item_method_name and path:sub(#method_path + 2):match("^[^/]+")
+		local item_method = item_key and ancestor.registered_object.remote_methods[remote_method.item_method_name or ""]
+		if item_key and item_method then
+			local item_path = method_path .. "/" .. item_key
+			if requested_item_paths[item_path] then return callback(results.failed(NOT_FOUND_MESSAGE)) end
+			requested_item_paths[item_path] = true
+			return operation_sequence.set_current_operation(item_method.call(percent_encoding.decode(item_key), item_path, function(result)
+				if result.discriminator == "done" or result.discriminator == "bytes" then return run_next_step() end
+				callback(result)
 			end))
 		end
-		parts[step] = count + 1
-		local value = nil
-		--: is(value, Optional(Json))
-		if with ~= "" then value = json.read_any(with) end
-		steps.set_current_operation(call.call(value, step .. ("+"):rep(count), function(result)
-			if result.discriminator == "done" or result.discriminator == "bytes" then return on() end
-			told(result)
+		requested_page_counts[method_path] = page_count + 1
+		local argument = nil
+		--: is(argument, Optional(Json))
+		if argument_text ~= "" then argument = json.parse_surrogateescape(argument_text) end
+		operation_sequence.set_current_operation(remote_method.call(argument, method_path .. ("+"):rep(page_count), function(result)
+			if result.discriminator == "done" or result.discriminator == "bytes" then return run_next_step() end
+			callback(result)
 		end))
 	end
-	on()
+	run_next_step()
 end
 
 -- The addresses of all things in what a function is given.
-local function addresses(value, found)
+local function collect_addresses(value, found_addresses)
 	--: is(value, Json)
-	--: is(found, List(String))
+	--: is(found_addresses, List(String))
 	--: returns()
 	if type(value) ~= "table" then return end
-	if value.discriminator == "list" then for _, one in ipairs(value.items) do addresses(one, found) end
+	if value.discriminator == "list" then for _, json_value in ipairs(value.items) do collect_addresses(json_value, found_addresses) end
 	elseif value.discriminator == "object" then
-		local at = value.fields.at
-		if type(at) == "string" then found[#found + 1] = at end
-		for _, one in pairs(value.fields) do addresses(one, found) end
+		local address = value.fields.at
+		if type(address) == "string" then found_addresses[#found_addresses + 1] = address end
+		for _, json_value in pairs(value.fields) do collect_addresses(json_value, found_addresses) end
 	else return end
 end
 
-local STATUS = { failed = 422, ["not now"] = 503, unclear = 502, stopped = 409 }
---: is(STATUS, Map(String, Number))
+local STATUS_BY_DISCRIMINATOR = { failed = 422, ["not now"] = 503, unclear = 502, stopped = 409 }
+--: is(STATUS_BY_DISCRIMINATOR, Map(String, Number))
 
-local function answer(told, lasts)
-	--: is(told, carried.Told)
-	--: is(lasts, Boolean)
-	--: returns(Answer)
-	if told.discriminator == "bytes" then return { status = 200, type = "application/octet-stream", body = told.bytes, holds = told.sensitivity, lasts = lasts } end
-	if told.discriminator == "done" then return { status = 200, type = "application/json", body = '{"discriminator":"done","value":' .. told.value .. "}", holds = told.sensitivity, lasts = lasts } end
-	local why, again = "", ""
-	local seconds, ms = nil, nil
-	--: is(seconds, Optional(Number))
-	--: is(ms, Optional(Number))
-	if told.discriminator == "stopped" then why = ""
-	elseif told.discriminator == "not now" then why, ms = ',"why":' .. json.any_text(told.error_message), told.again_in_ms
-	else why = ',"why":' .. json.any_text(told.error_message) end
-	if ms then
-		again = ',"again_in_ms":' .. json.number(ms)
-		seconds = math.ceil(ms / 1000)
+local function http_response_from_result(result, is_immutable)
+	--: is(result, codec.EncodedResult)
+	--: is(is_immutable, Boolean)
+	--: returns(HttpResponse)
+	if result.discriminator == "bytes" then return { status = 200, response_content_type = "application/octet-stream", body = result.bytes, response_sensitivity = result.sensitivity, is_response_immutable = is_immutable } end
+	if result.discriminator == "done" then return { status = 200, response_content_type = "application/json", body = '{"discriminator":"done","value":' .. result.value .. "}", response_sensitivity = result.sensitivity, is_response_immutable = is_immutable } end
+	local error_json, retry_json = "", ""
+	local retry_after_seconds, retry_after_ms = nil, nil
+	--: is(retry_after_seconds, Optional(Number))
+	--: is(retry_after_ms, Optional(Number))
+	if result.discriminator == "stopped" then error_json = ""
+	elseif result.discriminator == "not now" then error_json, retry_after_ms = ',"why":' .. json.serialize_surrogateescape_text(result.error_message), result.retry_after_ms
+	else error_json = ',"why":' .. json.serialize_surrogateescape_text(result.error_message) end
+	if retry_after_ms then
+		retry_json = ',"again_in_ms":' .. json.serialize_number(retry_after_ms)
+		retry_after_seconds = math.ceil(retry_after_ms / 1000)
 	end
-	return { status = STATUS[told.discriminator] or 500, type = "application/json", body = '{"discriminator":' .. json.text(told.discriminator) .. why .. again .. "}", holds = "content", lasts = false, again_in_seconds = seconds }
+	return { status = STATUS_BY_DISCRIMINATOR[result.discriminator] or 500, response_content_type = "application/json", body = '{"discriminator":' .. json.serialize_text(result.discriminator) .. error_json .. retry_json .. "}", response_sensitivity = "content", is_response_immutable = false, retry_after_seconds = retry_after_seconds }
 end
 
 -- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
 -- device begins at has none, as it's no other one later.
-local function go_to_all(self, at, given, steps, fail, act)
-	--: is(self, Reached)
-	--: is(at, String)
-	--: is(given, Optional(Json))
-	--: is(steps, results.OperationSequence)
-	--: is(fail, Function({ results.ErrorResult }, {}))
-	--: is(act, Function({ carried.Entry, Boolean }, {}))
+local function resolve_with_argument(self, address, argument, operation_sequence, on_error, on_resolved)
+	--: is(self, ResourceServer)
+	--: is(address, String)
+	--: is(argument, Optional(Json))
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(on_error, Function({ results.ErrorResult }, {}))
+	--: is(on_resolved, Function({ codec.RegisteredObject, Boolean }, {}))
 	--: returns()
-	local needed, is_dated = {}, true
-	--: is(needed, List(String))
-	if given ~= nil then addresses(given, needed) end
-	local function next_one(i)
-		--: is(i, Number)
+	local argument_addresses, includes_change_time = {}, true
+	--: is(argument_addresses, List(String))
+	if argument ~= nil then collect_addresses(argument, argument_addresses) end
+	local function resolve_next(index)
+		--: is(index, Number)
 		--: returns()
-		go(self, needed[i] or at, steps, function(found)
-			if found.discriminator ~= "done" then return fail(found) end
-			local way, mark = (needed[i] or at):match("^([^#]*)#?(.*)$")
-			local given = way and look(self, way)
-			is_dated = is_dated and (given ~= nil and given.is_dated and mark ~= "" or not needed[i] and way ~= nil and self.root_writers[way] ~= nil and #needed > 0)
-			if needed[i] then return next_one(i + 1) end
-			act(found.value, is_dated)
+		resolve_address(self, argument_addresses[index] or address, operation_sequence, function(result)
+			if result.discriminator ~= "done" then return on_error(result) end
+			local path, values_hash = (argument_addresses[index] or address):match("^([^#]*)#?(.*)$")
+			local cached_object = path and find_cached_object(self, path)
+			includes_change_time = includes_change_time and (cached_object ~= nil and cached_object.includes_change_time and values_hash ~= "" or not argument_addresses[index] and path ~= nil and self.root_writers[path] ~= nil and #argument_addresses > 0)
+			if argument_addresses[index] then return resolve_next(index + 1) end
+			on_resolved(result.value, includes_change_time)
 		end)
 	end
-	next_one(1)
+	resolve_next(1)
 end
 
 -- change_way: where what comes of a change is; nil: it can't change anything.
-local function ask(self, at, name, given, change_way, hear)
-	--: is(self, Reached)
-	--: is(at, String)
-	--: is(name, String)
-	--: is(given, Optional(Json))
-	--: is(change_way, Optional(String))
-	--: is(hear, Function({ carried.Told, Boolean }, {}))
+local function call_method(self, address, method_name, argument, change_path, callback)
+	--: is(self, ResourceServer)
+	--: is(address, String)
+	--: is(method_name, String)
+	--: is(argument, Optional(Json))
+	--: is(change_path, Optional(String))
+	--: is(callback, Function({ codec.EncodedResult, Boolean }, {}))
 	--: returns(results.Operation)
-	local steps = results.steps_with_progress()
-	local function fail(trouble)
-		--: is(trouble, results.ErrorResult)
+	local operation_sequence = results.create_operation_sequence_with_progress()
+	local function fail(error_result)
+		--: is(error_result, results.ErrorResult)
 		--: returns()
-		hear(trouble, false)
+		callback(error_result, false)
 	end
-	local is_again = false
-	local go_there = function() end --: is(go_there, Function({}, {}))
-	local function act(entry, is_dated)
-		--: is(entry, carried.Entry)
-		--: is(is_dated, Boolean)
+	local is_retry = false
+	local resolve = function() end --: is(resolve, Function({}, {}))
+	local function call_resolved(registered_object, includes_change_time)
+		--: is(registered_object, codec.RegisteredObject)
+		--: is(includes_change_time, Boolean)
 		--: returns()
-		if name == "" then return hear({ discriminator = "done", value = entry.text, sensitivity = entry.sensitivity }, false) end
-		local call = entry.calls[name]
-		if not call then
+		if method_name == "" then return callback({ discriminator = "done", value = registered_object.object_json, sensitivity = registered_object.sensitivity }, false) end
+		local remote_method = registered_object.remote_methods[method_name]
+		if not remote_method then
 			-- An address without a hash is of whatever is there now, and what is kept of it can be from before: a program that has been paused since can go on.
-			if is_again or at:find("#", 1, true) or not forget(self, at) then return fail(results.failed("This isn't supported.")) end
-			is_again = true
-			return go_there()
+			if is_retry or address:find("#", 1, true) or not forget_object(self, address) then return fail(results.failed("This isn't supported.")) end
+			is_retry = true
+			return resolve()
 		end
-		local way = change_way
+		local result_path = change_path
 		-- What a change is given can be a whole file, and isn't in its address.
-		if call.side_effects == "reads" then way = ways.create_call_address(entry.address, name, given) end
-		local own_way = way
-		if not own_way then return fail(results.failed("This device can only read.")) end
-		local ok, why = pcall(function()
-			local thing = entry.address:match("^[^#]*") or ""
-			local running = call.call(given, own_way, function(told)
-				local is_over = told.discriminator == "done" and (name == "finish" or name == "cancel")
-				if is_over then self.writing[thing] = nil end
-				hear(told, call.is_immutable == true and is_dated)
+		if remote_method.side_effects == "reads" then result_path = resource_addresses.create_call_address(registered_object.address, method_name, argument) end
+		local known_result_path = result_path
+		if not known_result_path then return fail(results.failed("This device can only read.")) end
+		local is_started, error_message = pcall(function()
+			local object_path = registered_object.address:match("^[^#]*") or ""
+			local operation = remote_method.call(argument, known_result_path, function(result)
+				local is_writer_closed = result.discriminator == "done" and (method_name == "finish" or method_name == "cancel")
+				if is_writer_closed then self.content_writers[object_path] = nil end
+				callback(result, remote_method.is_immutable == true and includes_change_time)
 			end)
-			local follow = running.follow_progress
-			if follow then follow(steps.report_progress) end
-			steps.set_current_operation(running)
+			local follow_progress = operation.subscribe_to_progress
+			if follow_progress then follow_progress(operation_sequence.report_progress) end
+			operation_sequence.set_current_operation(operation)
 		end)
-		if not ok then
-			self.log("something that was asked for failed: " .. why)
+		if not is_started then
+			self.log("something that was asked for failed: " .. error_message)
 			fail(results.failed("Invalid request."))
 		end
 	end
-	go_there = function() go_to_all(self, at, given, steps, fail, act) end
-	go_there()
-	return steps.operation
+	resolve = function() resolve_with_argument(self, address, argument, operation_sequence, fail, call_resolved) end
+	resolve()
+	return operation_sequence.operation
 end
 
-function Reached:get(at, name, query, hear)
-	--: is(at, String)
-	--: is(name, String)
+function ResourceServer:handle_get(address, method_name, query, callback)
+	--: is(address, String)
+	--: is(method_name, String)
 	--: is(query, String)
-	--: is(hear, Function({ Answer }, {}))
+	--: is(callback, Function({ HttpResponse }, {}))
 	--: returns(results.Operation)
-	local function tell(told, lasts)
-		--: is(told, carried.Told)
-		--: is(lasts, Boolean)
+	local function send_result(result, is_immutable)
+		--: is(result, codec.EncodedResult)
+		--: is(is_immutable, Boolean)
 		--: returns()
-		hear(answer(told, lasts))
+		callback(http_response_from_result(result, is_immutable))
 	end
-	local text = ("&" .. query):match("&with=([^&]*)")
-	local with, wrong = nil, nil
-	--: is(with, Optional(Json))
-	if text then with, wrong = json.read_any(percent.decoded(text)) end
-	if wrong then
-		tell(results.failed("Invalid request."), false)
+	local encoded_argument = ("&" .. query):match("&with=([^&]*)")
+	local argument, parse_error_message = nil, nil
+	--: is(argument, Optional(Json))
+	if encoded_argument then argument, parse_error_message = json.parse_surrogateescape(percent_encoding.decode(encoded_argument)) end
+	if parse_error_message then
+		send_result(results.failed("Invalid request."), false)
 		return { cancel = function() end }
 	end
-	if name == "" then
+	if method_name == "" then
 		-- What is there by now, and of which type, as nothing else says that to a page.
-		return self:reload_entry(at, function(found)
-			if found.discriminator ~= "done" then return tell(found, false) end
-			local entry = found.value
-			hear({ status = 200, type = "application/json", body = '{"discriminator":"done","type":' .. json.text(entry.type_name) .. ',"value":' .. entry.text .. "}", holds = entry.sensitivity, lasts = false })
+		return self:reload_object(address, function(result)
+			if result.discriminator ~= "done" then return send_result(result, false) end
+			local registered_object = result.value
+			callback({ status = 200, response_content_type = "application/json", body = '{"discriminator":"done","type":' .. json.serialize_text(registered_object.type_name) .. ',"value":' .. registered_object.object_json .. "}", response_sensitivity = registered_object.sensitivity, is_response_immutable = false })
 		end)
 	end
-	return ask(self, at, name, with, nil, tell)
+	return call_method(self, address, method_name, argument, nil, send_result)
 end
 
-function Reached:content(at, told)
-	--: is(self, Reached); is(at, String); is(told, results.ResultCallback(Stream))
+function ResourceServer:open_content(address, callback)
+	--: is(self, ResourceServer); is(address, String); is(callback, results.ResultCallback(ContentReader))
 	--: returns(results.Operation)
-	local steps = results.create_operation_sequence()
-	go(self, at, steps, function(found)
-		if found.discriminator ~= "done" then return told(found) end
-		local entry = found.value
-		local call = entry.calls.read_part
-		if not call or call.side_effects ~= "reads" then return told(results.failed("This isn't supported.")) end
-		local value, given = json.read_any(entry.text), look(self, at:match("^[^#]*") or "")
-		local size = type(value) == "table" and value.discriminator == "object" and value.fields.size_bytes or nil
-		local stream = { size_bytes = type(size) == "number" and size or nil, tag = given and given.is_dated and given.hash ~= "" and given.hash or nil, read = function(from, count, hear)
+	local operation_sequence = results.create_operation_sequence()
+	resolve_address(self, address, operation_sequence, function(result)
+		if result.discriminator ~= "done" then return callback(result) end
+		local registered_object = result.value
+		local read_part_method = registered_object.remote_methods.read_part
+		if not read_part_method or read_part_method.side_effects ~= "reads" then return callback(results.failed("This isn't supported.")) end
+		local object_value, cached_object = json.parse_surrogateescape(registered_object.object_json), find_cached_object(self, address:match("^[^#]*") or "")
+		local size_bytes = type(object_value) == "table" and object_value.discriminator == "object" and object_value.fields.size_bytes or nil
+		local content_reader = { size_bytes = type(size_bytes) == "number" and size_bytes or nil, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
 			-- Bytes have no things in them, which would need an address.
-			return call.call({ discriminator = "object", fields = { from_byte = from, count_bytes = count } }, "", function(part)
-				if part.discriminator == "bytes" then return hear(results.success(part.bytes)) end
-				if part.discriminator == "done" then return hear(results.failed("The response has no content.")) end
-				hear(part)
+			return read_part_method.call({ discriminator = "object", fields = { from_byte = start_offset, count_bytes = byte_count } }, "", function(part_result)
+				if part_result.discriminator == "bytes" then return on_bytes(results.success(part_result.bytes)) end
+				if part_result.discriminator == "done" then return on_bytes(results.failed("The response has no content.")) end
+				on_bytes(part_result)
 			end)
-		end } --: is(stream, Stream)
-		told(results.success(stream))
+		end } --: is(content_reader, ContentReader)
+		callback(results.success(content_reader))
 	end)
-	return steps.operation
+	return operation_sequence.operation
 end
 
 -- What is at an address is given out without being asked for there, and its JSON returned: as if the list that it's in had been read. write: of the kind's Carried.
-function Reached:publish_resource(way, write)
-	--: is(self, Reached); is(way, String); is(write, Function({ carried.Endpoint, String }, { String }))
+function ResourceServer:publish_resource(path, write_resource)
+	--: is(self, ResourceServer); is(path, String); is(write_resource, Function({ codec.Endpoint, String }, { String }))
 	--: returns(Optional(String))
-	local side = self.side
-	if not side then return nil end
-	carried.reset_sensitivity()
-	return write(side, way)
+	local endpoint = self.endpoint
+	if not endpoint then return nil end
+	codec.reset_sensitivity()
+	return write_resource(endpoint, path)
 end
 
 -- Forgets a thing and what it's a part of, up to what a function gave, so that this function is called again.
-local function forget(self, way)
-	--: is(self, Reached)
-	--: is(way, String)
+local function forget_ancestors(self, path)
+	--: is(self, ResourceServer)
+	--: is(path, String)
 	--: returns()
 	-- What came of a change can't be had again, nor what nothing tells from others beside it.
-	if way:sub(1, 6) == "calls/" or way:find("/~", 1, true) then return end
+	if path:sub(1, 6) == "calls/" or path:find("/~", 1, true) then return end
 	while true do
-		local own = kept_for(self, way)
-		own.now[way], own.before[way] = nil, nil
-		local around, part = way:match("^(.*)/([^/]*)$")
-		if not around or not part then return end
-		local given = look(self, around)
-		if given and given.entry.calls[part:match("^[%w_]*") or ""] then return end
-		way = around
+		local cache = get_cache(self, path)
+		cache.current_generation[path], cache.previous_generation[path] = nil, nil
+		local parent_path, path_segment = path:match("^(.*)/([^/]*)$")
+		if not parent_path or not path_segment then return end
+		local cached_object = find_cached_object(self, parent_path)
+		if cached_object and cached_object.registered_object.remote_methods[path_segment:match("^[%w_]*") or ""] then return end
+		path = parent_path
 	end
 end
 
-function Reached:reload_entry(at, told)
-	--: is(at, String)
-	--: is(told, results.ResultCallback(carried.Entry))
+function ResourceServer:reload_object(address, callback)
+	--: is(address, String)
+	--: is(callback, results.ResultCallback(codec.RegisteredObject))
 	--: returns(results.Operation)
-	local steps = results.create_operation_sequence()
-	forget(self, at:match("^[^#]*") or "")
-	go(self, at, steps, told)
-	return steps.operation
+	local operation_sequence = results.create_operation_sequence()
+	forget_ancestors(self, address:match("^[^#]*") or "")
+	resolve_address(self, address, operation_sequence, callback)
+	return operation_sequence.operation
 end
 
-function Reached:call(at, name, given, hear)
-	--: is(at, String); is(name, String); is(given, Optional(Json)); is(hear, Function({ carried.Told }, {}))
+function ResourceServer:call(address, method_name, argument, callback)
+	--: is(address, String); is(method_name, String); is(argument, Optional(Json)); is(callback, Function({ codec.EncodedResult }, {}))
 	--: returns(results.Operation)
-	local change_key = self.change_key
-	return ask(self, at, name, given, change_key and "calls/" .. change_key(), hear)
+	local create_change_key = self.create_change_key
+	return call_method(self, address, method_name, argument, create_change_key and "calls/" .. create_change_key(), callback)
 end
 
-function Reached:change(key, at, name, given, hear)
-	--: is(key, String)
-	--: is(hear, Function({ Answer }, {}))
-	--: is(at, String); is(name, String); is(given, Optional(Json))
+function ResourceServer:handle_post(call_key, address, method_name, argument, callback)
+	--: is(call_key, String)
+	--: is(callback, Function({ HttpResponse }, {}))
+	--: is(address, String); is(method_name, String); is(argument, Optional(Json))
 	--: returns(results.Operation)
-	return ask(self, at, name, given, self.change_key and "calls/" .. key or nil, function(told) hear(answer(told, false)) end)
+	return call_method(self, address, method_name, argument, self.create_change_key and "calls/" .. call_key or nil, function(result) callback(http_response_from_result(result, false)) end)
 end
 
-function Reached:close()
-	local all = self.writing
-	self.writing = {}
-	for _, given in pairs(all) do
-		local call = given.entry.calls.give_up
-		if call then call.call(nil, "", function() end) end
+function ResourceServer:close()
+	local content_writers = self.content_writers
+	self.content_writers = {}
+	for _, content_writer in pairs(content_writers) do
+		local cancel_method = content_writer.registered_object.remote_methods.give_up
+		if cancel_method then cancel_method.call(nil, "", function() end) end
 	end
 end
 
-function Reached:follow(at, name, hear)
-	--: is(at, String)
-	--: is(name, String)
-	--: is(hear, Function({ carried.EncodedSubscriptionEvent }, {}))
+function ResourceServer:subscribe(address, method_name, callback)
+	--: is(address, String)
+	--: is(method_name, String)
+	--: is(callback, Function({ codec.EncodedSubscriptionEvent }, {}))
 	--: returns(results.Operation)
-	local steps = results.create_operation_sequence()
-	go(self, at, steps, function(found)
-		if found.discriminator == "stopped" then return end
-		if found.discriminator ~= "done" then return hear({ discriminator = "interrupted", error_message = found.error_message }) end
-		local call = found.value.calls[name]
-		local follow = call and call.follow
-		if not follow then return hear({ discriminator = "interrupted", error_message = "Live updates aren't supported for this." }) end
-		steps.set_current_operation(follow(ways.create_call_address(found.value.address, name, nil), hear))
+	local operation_sequence = results.create_operation_sequence()
+	resolve_address(self, address, operation_sequence, function(result)
+		if result.discriminator == "stopped" then return end
+		if result.discriminator ~= "done" then return callback({ discriminator = "interrupted", error_message = result.error_message }) end
+		local remote_method = result.value.remote_methods[method_name]
+		local subscribe_to_events = remote_method and remote_method.subscribe_to_events
+		if not subscribe_to_events then return callback({ discriminator = "interrupted", error_message = "Live updates aren't supported for this." }) end
+		operation_sequence.set_current_operation(subscribe_to_events(resource_addresses.create_call_address(result.value.address, method_name, nil), callback))
 	end)
-	return steps.operation
+	return operation_sequence.operation
 end
 
-function Reached:create_call_address(at, name, given)
-	--: is(at, String); is(name, String); is(given, Optional(Json))
+function ResourceServer:create_call_address(address, method_name, argument)
+	--: is(address, String); is(method_name, String); is(argument, Optional(Json))
 	--: returns(String)
-	return ways.create_call_address(at, name, given)
+	return resource_addresses.create_call_address(address, method_name, argument)
 end
 
-function Reached:create_sibling_address(at, key)
-	--: is(at, String)
+function ResourceServer:create_sibling_address(address, key)
+	--: is(address, String)
 	--: is(key, String)
 	--: returns(String)
-	return ways.create_sibling_address(at, key)
+	return resource_addresses.create_sibling_address(address, key)
 end
 
-M.Reached = Reached
+M.ResourceServer = ResourceServer
 
 return M

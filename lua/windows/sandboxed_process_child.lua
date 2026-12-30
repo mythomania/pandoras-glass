@@ -31,7 +31,7 @@ local function inside(sys, files)
 		end
 		return true
 	end
-	local readable = {} --: is(readable, List(child.Readable))
+	local readable = {} --: is(readable, List(child.ReadableFile))
 	for i, file in ipairs(files) do
 		readable[i] = { size = file.size, read = function(at, room)
 			local bytes = file.read(at, math.min(room:size(), MOST_READ))
@@ -39,9 +39,9 @@ local function inside(sys, files)
 			return bytes and #bytes
 		end }
 	end
-	local own = { memory = memory, film = { read = function(at, room) return (c.shut_film_read(at, room)) end, rewind = function() c.shut_film_rewind() end },
-		readable = readable, shared_memory = { write = function(at, bytes) return c.shut_place(at, bytes) ~= nil end }, now_ms = c.shut_now_ms, share_memory = function() assert(say(message.write("p", {}, ""))) end,
-		lock = function()
+	local own = { memory = memory, input_file = { read = function(at, room) return (c.shut_film_read(at, room)) end, rewind = function() c.shut_film_rewind() end },
+		readable_files = readable, shared_memory = { write = function(at, bytes) return c.shut_place(at, bytes) ~= nil end }, now_ms = c.shut_now_ms, create_shared_memory = function() assert(say(message.serialize("p", {}, ""))) end,
+		enter_sandbox = function()
 			local missing = c.shut_lock()
 			if not missing then return nil, "it can't be shut in" end
 			if missing == c.SHUT_ALL then return true, nil end

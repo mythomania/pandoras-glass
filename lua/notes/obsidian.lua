@@ -64,7 +64,7 @@ end
 local function fields_of(settings, path)
 	--: is(settings, Settings); is(path, String)
 	--: returns(schema.Fields)
-	local value = json.read(settings[path] or "")
+	local value = json.parse(settings[path] or "")
 	return value ~= nil and schema.fields(value) or {}
 end
 function M.settings_needed(settings)
@@ -376,7 +376,7 @@ function M.notation(options)
 		local in_front = {}
 		--: is(in_front, Set(String))
 		local is_canvas = M.is_canvas(head.key)
-		if not is_canvas then for _, one in ipairs(property.texts((front.read(head.content)), property.names.tag)) do in_front[one] = true end end
+		if not is_canvas then for _, one in ipairs(property.list_texts((front.read(head.content)), property.names.tag)) do in_front[one] = true end end
 		for _, one in ipairs(taken) do
 			if one.name == "folder" then
 				if one.discriminator ~= "text" or one.text ~= folder then return nil, "it isn't in that folder" end
@@ -476,7 +476,7 @@ function M.notation(options)
 		if not names then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
-			if day and days.number(day) == days.number(today) then return { key = head.key, content = noted.appended(head.content, written) }, nil end
+			if day and days.day_number_from_day(day) == days.day_number_from_day(today) then return { key = head.key, content = noted.appended(head.content, written) }, nil end
 		end
 		local placed, why = add(index, { title = nil, day = today, text = "", properties = {} })
 		if not placed then return nil, why end

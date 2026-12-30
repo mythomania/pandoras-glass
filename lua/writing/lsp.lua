@@ -33,8 +33,8 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local FollowFiles = followed_files.FollowFiles
---: Options = { event_loop = results.EventLoop, server_name = Optional(String), program = commands.Program, call = words.Call, folder = folders.Folder, folder_capability = places_of.Place, work = Optional(places_of.Place), languages = Map(String, String), patience_ms = Number, most_memory_bytes = Optional(Number), follow_files = Optional(FollowFiles), on_refresh_needed = Optional(Function({}, {})) }
+--: local FollowFiles = followed_files.WatchFiles
+--: Options = { event_loop = results.EventLoop, server_name = Optional(String), program = commands.Program, call = words.Call, folder = folders.Folder, folder_capability = places_of.PathCapability, work = Optional(places_of.PathCapability), languages = Map(String, String), patience_ms = Number, most_memory_bytes = Optional(Number), follow_files = Optional(FollowFiles), on_refresh_needed = Optional(Function({}, {})) }
 -- A server that runs. can: nil until it has said so
 --: Server = { peer = rpc.Peer, stop = Function({}, {}) }
 -- versions: the last one of each text that was ever open, as a text that is opened again must not have one that was there before. count_changes: how often any text was opened, changed or closed. is_versionless: whether it
@@ -178,7 +178,7 @@ function M.helper(options)
 		--: is(heard, Function({ String, Fields }, {})); is(ended, Function({ String }, {})); is(ready, Function({ Server, Fields }, {}))
 		--: returns(Function({}, {}))
 		local program, given, is_over = options.program, {}, false
-		--: is(given, List(places_of.Place))
+		--: is(given, List(places_of.PathCapability))
 		for _, one in ipairs(options.call.path_capabilities) do given[#given + 1] = one end
 		given[#given + 1] = options.folder_capability
 		local work, memory_bytes = options.work, options.most_memory_bytes
@@ -200,9 +200,9 @@ function M.helper(options)
 			if not own_peer or is_over then return end
 			if not pcall(function() own_peer.handle_message(message) end) then broken() end
 		end, broken)
-		local run, why = program:run({ program = options.call.program, arguments = options.call.arguments, path_capabilities = given }, { directory = work or options.folder_capability, environment = { "HOME=" .. (work and work.path or "/tmp") }, input = true, network = false, notes_files = nil,
-			limits = memory_bytes and { memory_bytes = memory_bytes, seconds = nil } or nil }, {
-			output = function(bytes) if not is_over then push(bytes) end end, on_stderr = nil, on_exit = function() finish(server_name .. " ended unexpectedly") end })
+		local run, why = program:run({ program = options.call.program, arguments = options.call.arguments, path_capabilities = given }, { process_working_directory = work or options.folder_capability, environment = { "HOME=" .. (work and work.path or "/tmp") }, accepts_input = true, allows_network = false, records_file_changes = nil,
+			resource_limits = memory_bytes and { max_memory_bytes = memory_bytes, max_duration_seconds = nil } or nil }, {
+			on_output = function(bytes) if not is_over then push(bytes) end end, on_stderr = nil, on_exit = function() finish(server_name .. " ended unexpectedly") end })
 		if not run then
 			tools.schedule(function() finish(server_name .. " can't be started" .. (why and ": " .. why or "")) end, tools.now_ms())
 			return function() finish(nil) end
@@ -294,7 +294,7 @@ function M.helper(options)
 
 	-- Others changed files of the folder.
 	local function files_changed(own, changed)
-		--: is(own, Session); is(changed, Optional(List(commands.Change)))
+		--: is(own, Session); is(changed, Optional(List(commands.ProcessFileChange)))
 		--: returns()
 		if session ~= own then return end
 		if not changed then
@@ -369,7 +369,7 @@ function M.helper(options)
 	-- As language_assistant.lua has it: the text has to be opened again.
 	local function no_server()
 		--: returns(results.Unavailable)
-		return { discriminator = "not now", error_message = server_name .. " ended", again_in_ms = nil }
+		return { discriminator = "not now", error_message = server_name .. " ended", retry_after_ms = nil }
 	end
 	-- What is asked, as a Running. A server that ended is asked nothing any more, and nobody else is.
 	local function ask(own, method, params, told, next_)
@@ -383,7 +383,7 @@ function M.helper(options)
 			is_over = true
 			if failure then
 				-- -32801: the text changed; -32802: it has better things to do; -32002: it isn't ready yet (3.17, "Response Message").
-				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ discriminator = "not now", error_message = server_name .. " isn't ready yet", again_in_ms = 500 }) end
+				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ discriminator = "not now", error_message = server_name .. " isn't ready yet", retry_after_ms = 500 }) end
 				-- RequestFailed: nothing is wrong with the question, but there is no answer, such as while another file has a syntax error.
 				if failure.code == -32803 then return told(results.failed(server_name .. " can't answer this now")) end
 				return told(results.failed(("%s reported error %d"):format(server_name, failure.code)))
@@ -397,7 +397,7 @@ function M.helper(options)
 			is_over = true
 			own.peer.forget(number)
 			own.peer.send_notification("$/cancelRequest", { id = number })
-			told({ discriminator = "not now", error_message = server_name .. " doesn't respond", again_in_ms = options.patience_ms })
+			told({ discriminator = "not now", error_message = server_name .. " doesn't respond", retry_after_ms = options.patience_ms })
 		end, tools.now_ms() + options.patience_ms)
 		return { cancel = function()
 			local number = id
@@ -458,7 +458,7 @@ function M.helper(options)
 			local open = own.texts[plain_uri(one.uri)]
 			is_other = is_other or one.version ~= nil and open ~= nil and one.version ~= open.version
 		end
-		local function changed() fail({ discriminator = "not now", error_message = "a text was changed while the server answered", again_in_ms = 0 }) end
+		local function changed() fail({ discriminator = "not now", error_message = "a text was changed while the server answered", retry_after_ms = 0 }) end
 		if is_other then return changed() end
 		read_files(own, uris, steps, fail, function(contents)
 			if own.count_changes ~= count then return changed() end
@@ -704,7 +704,7 @@ function M.helper(options)
 				-- It says so by itself when it has looked, and never that it won't.
 				tools.schedule(function()
 					own.stops[stop] = nil
-					finish({ discriminator = "not now", error_message = server_name .. " is still checking", again_in_ms = 500 })
+					finish({ discriminator = "not now", error_message = server_name .. " is still checking", retry_after_ms = 500 })
 				end, tools.now_ms() + options.patience_ms)
 			end
 			return { cancel = function() tools.schedule(function() finish({ discriminator = "stopped" }) end, tools.now_ms()) end }
@@ -777,7 +777,7 @@ function M.helper(options)
 	return { open = function(new, told)
 		--: is(new, helpers.NewText); is(told, results.ResultCallback(helpers.OpenText))
 		if is_closed then return results.deliver_later(tools, told, results.failed("it's closed")) end
-		if not options.program.is_shut_in then return results.deliver_later(tools, told, results.failed("a language server has to be shut in")) end
+		if not options.program.is_sandboxed then return results.deliver_later(tools, told, results.failed("a language server has to be shut in")) end
 		local is_over, leave = false, nil
 		--: is(leave, Optional(Function({}, {})))
 		local function finish(result)
@@ -791,7 +791,7 @@ function M.helper(options)
 			if is_over then return end
 			leave = connect(function(own, why)
 				if is_over then return end
-				if not own then return finish({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
+				if not own then return finish({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
 				local uri = uri_of(new.name)
 				local key, hold = plain_uri(uri), { at_version = nil }
 				--: is(hold, TextHold)

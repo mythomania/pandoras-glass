@@ -49,9 +49,9 @@ return function(sys)
 		told(standing)
 	end
 
-	local out = { read_desktop_snapshot = look, focus = function(tag)
+	local out = { read_desktop_snapshot = look, focus_window = function(tag)
 		for window in pairs(sys.windows) do if window.tag == tag then window:switch_to_window() end end
 	-- Each event of the pointer says where the window was then, so nobody has to look whether that's right.
-	end, pointer = nil, has_press_relative_pointer_positions = false, popups_above = false, animates_gaps = false } --: is(out, stands.DesktopWindowService)
+	end, read_pointer_position = nil, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = false } --: is(out, stands.DesktopWindowService)
 	return out
 end

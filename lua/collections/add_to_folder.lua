@@ -9,7 +9,7 @@ local property = require("search.property")
 local results = require("results")
 
 --: NameNewFile = Function({ List(property.Property) }, { String })
---: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.PlacedFile, List(property.Property), results.ResultCallback(files.File) }, {}) }
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name_new_file = NameNewFile, describe = Function({ results.OperationSequence, folders.FileEntry, List(property.Property), results.ResultCallback(files.File) }, {}) }
 --: local Running = results.Operation
 
 local M = {}
@@ -22,9 +22,9 @@ function M.new(options)
 		--: is(steps, results.OperationSequence)
 		--: is(properties, List(property.Property))
 		--: is(told, results.ResultCallback(files.File))
-		--: returns(results.ResultCallback(folders.PlacedFile))
+		--: returns(results.ResultCallback(folders.FileEntry))
 		return function(added)
-			--: is(added, results.Result(folders.PlacedFile))
+			--: is(added, results.Result(folders.FileEntry))
 			if added.discriminator ~= "done" then return told(added) end
 			local placed = added.value
 			options.describe(steps, placed, properties, function(described)
@@ -39,7 +39,7 @@ function M.new(options)
 			end)
 		end
 	end
-	local add, begin = folder.add_file, folder.add_file_in_pieces
+	local add, begin = folder.add_file, folder.add_file_in_chunks
 	local add_file, add_file_in_pieces = nil, nil
 	--: is(add_file, Optional(Function({ collections.NewFile, results.ResultCallback(files.File) }, { Running })))
 	--: is(add_file_in_pieces, Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })))

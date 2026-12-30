@@ -28,8 +28,8 @@ local HANDED = { "HOME", "XDG_CONFIG_HOME", "PATH", "LANG", "LC_ALL" }
 return function(o)
 	--: is(o, Options)
 	local sys, settings = o.sys, o.settings
-	local installed = sys.installed
-	local commands_in = sys.commands
+	local installed = sys.installed_programs
+	local commands_in = sys.create_command_runner
 	if not installed or not commands_in then return nil end
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local environment = {} --: is(environment, List(String))
@@ -38,13 +38,13 @@ return function(o)
 		if value then environment[#environment + 1] = name .. "=" .. value end
 	end
 	-- One for programs that are shut in, by the path of what shuts them in, and one for those that aren't.
-	local open, confined, confiner = nil, nil, nil --: is(open, Optional(running.Commands)); is(confined, Optional(running.Commands)); is(confiner, Optional(String))
+	local open, confined, confiner = nil, nil, nil --: is(open, Optional(running.ProgramOpener)); is(confined, Optional(running.ProgramOpener)); is(confiner, Optional(String))
 	local function commands_now()
 		if not settings.now().text_checking.confine_checkers.value then
 			open = open or commands_in(nil)
 			return open
 		end
-		local path = installs.find_path(installed, "bwrap")
+		local path = installs.find_program_path(installed, "bwrap")
 		if not path then return nil end
 		if path ~= confiner then confined, confiner = commands_in(path), path end
 		return confined
@@ -55,19 +55,19 @@ return function(o)
 	end
 	-- The folder that a run can read, and the file's own in it. Never the home folder for a settings file in it: settings_of hands that file alone.
 	local function place_of(commands, folder, checker)
-		--: is(commands, running.Commands); is(folder, String); is(checker, checked.Checker)
-		--: returns(Optional(places.Place))
+		--: is(commands, running.ProgramOpener); is(folder, String); is(checker, checked.Checker)
+		--: returns(Optional(places.PathCapability))
 		local root, home = folder, o.sys.getenv("HOME")
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
 		if root == "" or root == home and folder ~= home then root = folder end
 		local given = commands.create_path_capability(root, "read")
-		return root == folder and given or given:child(folder:sub(#root + 2))
+		return root == folder and given or given:create_child(folder:sub(#root + 2))
 	end
 	-- The person's own settings for a checker that are there.
 	local function settings_of(commands, checker)
-		--: is(commands, running.Commands); is(checker, checked.Checker)
-		--: returns(List(places.Place))
-		local out, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME") --: is(out, List(places.Place))
+		--: is(commands, running.ProgramOpener); is(checker, checked.Checker)
+		--: returns(List(places.PathCapability))
+		local out, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME") --: is(out, List(places.PathCapability))
 		if not config or config == "" then config = home and home .. "/.config" end
 		local function add(folder, names)
 			--: is(folder, Optional(String)); is(names, List(String))
@@ -101,7 +101,7 @@ return function(o)
 			help:add_helper(checked.helper({ event_loop = tools, checker = checker, start = function(name, text)
 				local folder = (path() or ""):match("^(.+)/[^/]*$")
 				if not folder or not wants(checker, name, text) then return nil end
-				local program_path, commands = installs.find_path(installed, checker.program), commands_now()
+				local program_path, commands = installs.find_program_path(installed, checker.program), commands_now()
 				local program = program_path and commands and commands.open(program_path)
 				if not commands or not program then return nil end
 				local place = place_of(commands, folder, checker)

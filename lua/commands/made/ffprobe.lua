@@ -2,7 +2,7 @@
 local words = require("commands.argument_list")
 local places = require("commands.path_capabilities")
 
---: local Place = places.Place
+--: local Place = places.PathCapability
 --: local Call = words.Call
 local M = {}
 
@@ -21,12 +21,12 @@ do
 		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("ffprobe", {  }, list)
+		return words.create_call("ffprobe", {  }, list)
 	end
 	function command.text(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ words.operand_text(value) }, {})
+		return made({ words.checked_operand_text(value) }, {})
 	end
 	function command.path(place)
 		--: is(place, Place)
@@ -36,7 +36,7 @@ do
 	function command.raw(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ words.text(value) }, {})
+		return made({ words.checked_text(value) }, {})
 	end
 	function command.license()
 		--: returns(OfFfprobe)
@@ -45,12 +45,12 @@ do
 	function command.help(value)
 		--: is(value, Optional(String))
 		--: returns(OfFfprobe)
-		if value then return made({ "-help", words.text(value) }, {  }) end return made({ "-help" }, {})
+		if value then return made({ "-help", words.checked_text(value) }, {  }) end return made({ "-help" }, {})
 	end
 	function command.help_(value)
 		--: is(value, Optional(String))
 		--: returns(OfFfprobe)
-		if value then return made({ "--help", words.text(value) }, {  }) end return made({ "--help" }, {})
+		if value then return made({ "--help", words.checked_text(value) }, {  }) end return made({ "--help" }, {})
 	end
 	function command.version()
 		--: returns(OfFfprobe)
@@ -123,17 +123,17 @@ do
 	function command.sources(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-sources", words.text(value) }, {  })
+		return made({ "-sources", words.checked_text(value) }, {  })
 	end
 	function command.sinks(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-sinks", words.text(value) }, {  })
+		return made({ "-sinks", words.checked_text(value) }, {  })
 	end
 	function command.loglevel(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-loglevel", words.text(value) }, {  })
+		return made({ "-loglevel", words.checked_text(value) }, {  })
 	end
 	function command.report()
 		--: returns(OfFfprobe)
@@ -146,22 +146,22 @@ do
 	function command.cpuflags(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-cpuflags", words.text(value) }, {  })
+		return made({ "-cpuflags", words.checked_text(value) }, {  })
 	end
 	function command.cpucount(value)
 		--: is(value, Number)
 		--: returns(OfFfprobe)
-		return made({ "-cpucount", words.number(value) }, {  })
+		return made({ "-cpucount", words.text_from_number(value) }, {  })
 	end
 	function command.max_alloc(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-max_alloc", words.text(value) }, {  })
+		return made({ "-max_alloc", words.checked_text(value) }, {  })
 	end
 	function command.f(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-f", words.text(value) }, {  })
+		return made({ "-f", words.checked_text(value) }, {  })
 	end
 	function command.unit()
 		--: returns(OfFfprobe)
@@ -186,17 +186,17 @@ do
 	function command.output_format(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-output_format", words.text(value) }, {  })
+		return made({ "-output_format", words.checked_text(value) }, {  })
 	end
 	function command.of(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-of", words.text(value) }, {  })
+		return made({ "-of", words.checked_text(value) }, {  })
 	end
 	function command.print_format(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-print_format", words.text(value) }, {  })
+		return made({ "-print_format", words.checked_text(value) }, {  })
 	end
 	function command.sections()
 		--: returns(OfFfprobe)
@@ -205,7 +205,7 @@ do
 	function command.select_streams(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-select_streams", words.text(value) }, {  })
+		return made({ "-select_streams", words.checked_text(value) }, {  })
 	end
 	function command.show_data()
 		--: returns(OfFfprobe)
@@ -214,12 +214,12 @@ do
 	function command.show_data_hash(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-show_data_hash", words.text(value) }, {  })
+		return made({ "-show_data_hash", words.checked_text(value) }, {  })
 	end
 	function command.data_dump_format(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-data_dump_format", words.text(value) }, {  })
+		return made({ "-data_dump_format", words.checked_text(value) }, {  })
 	end
 	function command.show_error()
 		--: returns(OfFfprobe)
@@ -232,7 +232,7 @@ do
 	function command.show_entries(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-show_entries", words.text(value) }, {  })
+		return made({ "-show_entries", words.checked_text(value) }, {  })
 	end
 	function command.show_packets()
 		--: returns(OfFfprobe)
@@ -245,7 +245,7 @@ do
 	function command.show_log(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-show_log", words.text(value) }, {  })
+		return made({ "-show_log", words.checked_text(value) }, {  })
 	end
 	function command.show_streams()
 		--: returns(OfFfprobe)
@@ -274,7 +274,7 @@ do
 	function command.read_intervals(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-read_intervals", words.text(value) }, {  })
+		return made({ "-read_intervals", words.checked_text(value) }, {  })
 	end
 	function command.show_private_data()
 		--: returns(OfFfprobe)
@@ -303,7 +303,7 @@ do
 	function command.show_optional_fields(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-show_optional_fields", words.text(value) }, {  })
+		return made({ "-show_optional_fields", words.checked_text(value) }, {  })
 	end
 	function command.analyze_frames()
 		--: returns(OfFfprobe)
@@ -316,22 +316,22 @@ do
 	function command.i(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-i", words.text(value) }, {  })
+		return made({ "-i", words.checked_text(value) }, {  })
 	end
 	function command.o(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-o", words.text(value) }, {  })
+		return made({ "-o", words.checked_text(value) }, {  })
 	end
 	function command.c(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-c" .. words.text(value) }, {  })
+		return made({ "-c" .. words.checked_text(value) }, {  })
 	end
 	function command.codec(value)
 		--: is(value, String)
 		--: returns(OfFfprobe)
-		return made({ "-codec" .. words.text(value) }, {  })
+		return made({ "-codec" .. words.checked_text(value) }, {  })
 	end
 	M.itself = command
 end

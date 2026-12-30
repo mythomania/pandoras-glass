@@ -4,10 +4,10 @@ local results = require("results")
 local call_observer = require("call_observer")
 
 --: Place = OneOf("NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content")
---: Picture = { content_type = String, content = call_observer.Content }
---: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = call_observer.Content, labels = List(String), read_picture = Optional(Function({ results.ResultCallback(people.Picture) }, { results.Operation })), change = Optional(Function({ people.PersonChanges, results.ResultCallback(people.Person) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
---: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(people.MailAddress)), phone_numbers = Optional(List(people.PhoneNumber)), postal_addresses = Optional(List(people.PostalAddress)), links = Optional(List(String)), birthday = Optional(people.Birthday), is_without_birthday = Optional(Boolean), notes = Optional(call_observer.Content), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
---: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = call_observer.Content, labels = List(String), picture = Optional(Picture) }
+--: Picture = { content_type = String, content = call_observer.ObservedContent }
+--: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = call_observer.ObservedContent, labels = List(String), read_picture = Optional(Function({ results.ResultCallback(people.Picture) }, { results.Operation })), change = Optional(Function({ people.PersonChanges, results.ResultCallback(people.Person) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(people.MailAddress)), phone_numbers = Optional(List(people.PhoneNumber)), postal_addresses = Optional(List(people.PostalAddress)), links = Optional(List(String)), birthday = Optional(people.Birthday), is_without_birthday = Optional(Boolean), notes = Optional(call_observer.ObservedContent), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
+--: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = call_observer.ObservedContent, labels = List(String), picture = Optional(Picture) }
 --: PersonAdded = { discriminator = "added", person = Person }
 --: PersonChanged = { discriminator = "changed", person = Person }
 --: PersonRemoved = { discriminator = "removed", person = Person }
@@ -49,7 +49,7 @@ end
 function texts.MailAddress(value)
 	--: is(value, people.MailAddress)
 	--: returns(String)
-	return call_observer.fields("MailAddress", call_observer.field("address", call_observer.quoted(value.address)) .. call_observer.field("label", call_observer.quoted(value.label)))
+	return call_observer.format_record("MailAddress", call_observer.format_field("address", call_observer.quote_text(value.address)) .. call_observer.format_field("label", call_observer.quote_text(value.label)))
 end
 
 function kinds.PhoneNumber(_)
@@ -60,7 +60,7 @@ end
 function texts.PhoneNumber(value)
 	--: is(value, people.PhoneNumber)
 	--: returns(String)
-	return call_observer.fields("PhoneNumber", call_observer.field("number", call_observer.quoted(value.number)) .. call_observer.field("label", call_observer.quoted(value.label)))
+	return call_observer.format_record("PhoneNumber", call_observer.format_field("number", call_observer.quote_text(value.number)) .. call_observer.format_field("label", call_observer.quote_text(value.label)))
 end
 
 function kinds.PostalAddress(_)
@@ -71,7 +71,7 @@ end
 function texts.PostalAddress(value)
 	--: is(value, people.PostalAddress)
 	--: returns(String)
-	return call_observer.fields("PostalAddress", call_observer.field("street", call_observer.quoted(value.street)) .. call_observer.field("city", call_observer.quoted(value.city)) .. call_observer.field("region", call_observer.quoted(value.region)) .. call_observer.field("postal_code", call_observer.quoted(value.postal_code)) .. call_observer.field("country", call_observer.quoted(value.country)) .. call_observer.field("label", call_observer.quoted(value.label)))
+	return call_observer.format_record("PostalAddress", call_observer.format_field("street", call_observer.quote_text(value.street)) .. call_observer.format_field("city", call_observer.quote_text(value.city)) .. call_observer.format_field("region", call_observer.quote_text(value.region)) .. call_observer.format_field("postal_code", call_observer.quote_text(value.postal_code)) .. call_observer.format_field("country", call_observer.quote_text(value.country)) .. call_observer.format_field("label", call_observer.quote_text(value.label)))
 end
 
 function kinds.Birthday(_)
@@ -82,7 +82,7 @@ end
 function texts.Birthday(value)
 	--: is(value, people.Birthday)
 	--: returns(String)
-	return call_observer.fields("Birthday", call_observer.field("year", call_observer.optional_text(call_observer.number_text)(value.year)) .. call_observer.field("month", call_observer.number_text(value.month)) .. call_observer.field("day", call_observer.number_text(value.day)))
+	return call_observer.format_record("Birthday", call_observer.format_field("year", call_observer.create_optional_formatter(call_observer.text_from_number)(value.year)) .. call_observer.format_field("month", call_observer.text_from_number(value.month)) .. call_observer.format_field("day", call_observer.text_from_number(value.day)))
 end
 
 function kinds.Picture(watcher)
@@ -91,7 +91,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.Picture)
 		--: returns(Picture)
-		local own = { content_type = value.content_type, content = call_observer.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
+		local own = { content_type = value.content_type, content = call_observer.create_content_wrapper(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -99,7 +99,7 @@ end
 function texts.Picture(value)
 	--: is(value, Picture)
 	--: returns(String)
-	return call_observer.fields("Picture", call_observer.field("content_type", call_observer.quoted(value.content_type)) .. call_observer.field("content", call_observer.content_text(value.content)))
+	return call_observer.format_record("Picture", call_observer.format_field("content_type", call_observer.quote_text(value.content_type)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
 function kinds.Person(watcher)
@@ -108,7 +108,7 @@ function kinds.Person(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.Person)
 		--: returns(Person)
-		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = call_observer.content(keeps(watcher, "Person.notes")).create_observed_value(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
+		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = call_observer.create_content_wrapper(keeps(watcher, "Person.notes")).create_observed_value(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
 		if keeps(watcher, "Person.notes") then Person_whole[own] = value end
 		return own
 	end
@@ -149,7 +149,7 @@ function kinds.Person(watcher)
 				return call
 			end)(told)
 		end or nil,
-			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value, watcher.began, function(result)
+			remove = own_remove and call_observer.wrap_async_function(own_remove, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "people.Person.remove", on = on(), result = result } --: is(call, Person_remove)
 				return call
 			end) or nil,
@@ -163,7 +163,7 @@ end
 function texts.Person(value)
 	--: is(value, Person)
 	--: returns(String)
-	return call_observer.fields("Person", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("nicknames", call_observer.list_text(call_observer.quoted)(value.nicknames)) .. call_observer.field("organization", call_observer.quoted(value.organization)) .. call_observer.field("position", call_observer.quoted(value.position)) .. call_observer.field("mail_addresses", call_observer.list_text(texts.MailAddress)(value.mail_addresses)) .. call_observer.field("phone_numbers", call_observer.list_text(texts.PhoneNumber)(value.phone_numbers)) .. call_observer.field("postal_addresses", call_observer.list_text(texts.PostalAddress)(value.postal_addresses)) .. call_observer.field("links", call_observer.list_text(call_observer.quoted)(value.links)) .. call_observer.field("birthday", call_observer.optional_text(texts.Birthday)(value.birthday)) .. call_observer.field("notes", call_observer.content_text(value.notes)) .. call_observer.field("labels", call_observer.list_text(call_observer.quoted)(value.labels)))
+	return call_observer.format_record("Person", call_observer.format_field("key", call_observer.quote_text(value.key)) .. call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("nicknames", call_observer.create_list_formatter(call_observer.quote_text)(value.nicknames)) .. call_observer.format_field("organization", call_observer.quote_text(value.organization)) .. call_observer.format_field("position", call_observer.quote_text(value.position)) .. call_observer.format_field("mail_addresses", call_observer.create_list_formatter(texts.MailAddress)(value.mail_addresses)) .. call_observer.format_field("phone_numbers", call_observer.create_list_formatter(texts.PhoneNumber)(value.phone_numbers)) .. call_observer.format_field("postal_addresses", call_observer.create_list_formatter(texts.PostalAddress)(value.postal_addresses)) .. call_observer.format_field("links", call_observer.create_list_formatter(call_observer.quote_text)(value.links)) .. call_observer.format_field("birthday", call_observer.create_optional_formatter(texts.Birthday)(value.birthday)) .. call_observer.format_field("notes", call_observer.text_from_content(value.notes)) .. call_observer.format_field("labels", call_observer.create_list_formatter(call_observer.quote_text)(value.labels)))
 end
 function walks.Person(value, visitor)
 	--: is(value, Person)
@@ -179,7 +179,7 @@ function kinds.PersonChanges(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.PersonChanges)
 		--: returns(PersonChanges)
-		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, is_without_birthday = value.is_without_birthday, notes = call_observer.optional(call_observer.content(keeps(watcher, "PersonChanges.notes"))).create_observed_value(value.notes), labels = value.labels, picture = call_observer.optional(kinds.Picture(watcher)).create_observed_value(value.picture), is_without_picture = value.is_without_picture } --: is(own, PersonChanges)
+		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, is_without_birthday = value.is_without_birthday, notes = call_observer.create_optional_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PersonChanges.notes"))).create_observed_value(value.notes), labels = value.labels, picture = call_observer.create_optional_wrapper(kinds.Picture(watcher)).create_observed_value(value.picture), is_without_picture = value.is_without_picture } --: is(own, PersonChanges)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -187,7 +187,7 @@ end
 function texts.PersonChanges(value)
 	--: is(value, PersonChanges)
 	--: returns(String)
-	return call_observer.fields("PersonChanges", call_observer.field("name", call_observer.optional_text(call_observer.quoted)(value.name)) .. call_observer.field("nicknames", call_observer.optional_text(call_observer.list_text(call_observer.quoted))(value.nicknames)) .. call_observer.field("organization", call_observer.optional_text(call_observer.quoted)(value.organization)) .. call_observer.field("position", call_observer.optional_text(call_observer.quoted)(value.position)) .. call_observer.field("mail_addresses", call_observer.optional_text(call_observer.list_text(texts.MailAddress))(value.mail_addresses)) .. call_observer.field("phone_numbers", call_observer.optional_text(call_observer.list_text(texts.PhoneNumber))(value.phone_numbers)) .. call_observer.field("postal_addresses", call_observer.optional_text(call_observer.list_text(texts.PostalAddress))(value.postal_addresses)) .. call_observer.field("links", call_observer.optional_text(call_observer.list_text(call_observer.quoted))(value.links)) .. call_observer.field("birthday", call_observer.optional_text(texts.Birthday)(value.birthday)) .. call_observer.field("is_without_birthday", call_observer.optional_text(call_observer.boolean_text)(value.is_without_birthday)) .. call_observer.field("notes", call_observer.optional_text(call_observer.content_text)(value.notes)) .. call_observer.field("labels", call_observer.optional_text(call_observer.list_text(call_observer.quoted))(value.labels)) .. call_observer.field("picture", call_observer.optional_text(texts.Picture)(value.picture)) .. call_observer.field("is_without_picture", call_observer.optional_text(call_observer.boolean_text)(value.is_without_picture)))
+	return call_observer.format_record("PersonChanges", call_observer.format_field("name", call_observer.create_optional_formatter(call_observer.quote_text)(value.name)) .. call_observer.format_field("nicknames", call_observer.create_optional_formatter(call_observer.create_list_formatter(call_observer.quote_text))(value.nicknames)) .. call_observer.format_field("organization", call_observer.create_optional_formatter(call_observer.quote_text)(value.organization)) .. call_observer.format_field("position", call_observer.create_optional_formatter(call_observer.quote_text)(value.position)) .. call_observer.format_field("mail_addresses", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.MailAddress))(value.mail_addresses)) .. call_observer.format_field("phone_numbers", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.PhoneNumber))(value.phone_numbers)) .. call_observer.format_field("postal_addresses", call_observer.create_optional_formatter(call_observer.create_list_formatter(texts.PostalAddress))(value.postal_addresses)) .. call_observer.format_field("links", call_observer.create_optional_formatter(call_observer.create_list_formatter(call_observer.quote_text))(value.links)) .. call_observer.format_field("birthday", call_observer.create_optional_formatter(texts.Birthday)(value.birthday)) .. call_observer.format_field("is_without_birthday", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_without_birthday)) .. call_observer.format_field("notes", call_observer.create_optional_formatter(call_observer.text_from_content)(value.notes)) .. call_observer.format_field("labels", call_observer.create_optional_formatter(call_observer.create_list_formatter(call_observer.quote_text))(value.labels)) .. call_observer.format_field("picture", call_observer.create_optional_formatter(texts.Picture)(value.picture)) .. call_observer.format_field("is_without_picture", call_observer.create_optional_formatter(call_observer.text_from_boolean)(value.is_without_picture)))
 end
 
 function kinds.NewPerson(watcher)
@@ -196,7 +196,7 @@ function kinds.NewPerson(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.NewPerson)
 		--: returns(NewPerson)
-		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = call_observer.content(keeps(watcher, "NewPerson.notes")).create_observed_value(value.notes), labels = value.labels, picture = call_observer.optional(kinds.Picture(watcher)).create_observed_value(value.picture) } --: is(own, NewPerson)
+		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = call_observer.create_content_wrapper(keeps(watcher, "NewPerson.notes")).create_observed_value(value.notes), labels = value.labels, picture = call_observer.create_optional_wrapper(kinds.Picture(watcher)).create_observed_value(value.picture) } --: is(own, NewPerson)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -204,7 +204,7 @@ end
 function texts.NewPerson(value)
 	--: is(value, NewPerson)
 	--: returns(String)
-	return call_observer.fields("NewPerson", call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("nicknames", call_observer.list_text(call_observer.quoted)(value.nicknames)) .. call_observer.field("organization", call_observer.quoted(value.organization)) .. call_observer.field("position", call_observer.quoted(value.position)) .. call_observer.field("mail_addresses", call_observer.list_text(texts.MailAddress)(value.mail_addresses)) .. call_observer.field("phone_numbers", call_observer.list_text(texts.PhoneNumber)(value.phone_numbers)) .. call_observer.field("postal_addresses", call_observer.list_text(texts.PostalAddress)(value.postal_addresses)) .. call_observer.field("links", call_observer.list_text(call_observer.quoted)(value.links)) .. call_observer.field("birthday", call_observer.optional_text(texts.Birthday)(value.birthday)) .. call_observer.field("notes", call_observer.content_text(value.notes)) .. call_observer.field("labels", call_observer.list_text(call_observer.quoted)(value.labels)) .. call_observer.field("picture", call_observer.optional_text(texts.Picture)(value.picture)))
+	return call_observer.format_record("NewPerson", call_observer.format_field("name", call_observer.quote_text(value.name)) .. call_observer.format_field("nicknames", call_observer.create_list_formatter(call_observer.quote_text)(value.nicknames)) .. call_observer.format_field("organization", call_observer.quote_text(value.organization)) .. call_observer.format_field("position", call_observer.quote_text(value.position)) .. call_observer.format_field("mail_addresses", call_observer.create_list_formatter(texts.MailAddress)(value.mail_addresses)) .. call_observer.format_field("phone_numbers", call_observer.create_list_formatter(texts.PhoneNumber)(value.phone_numbers)) .. call_observer.format_field("postal_addresses", call_observer.create_list_formatter(texts.PostalAddress)(value.postal_addresses)) .. call_observer.format_field("links", call_observer.create_list_formatter(call_observer.quote_text)(value.links)) .. call_observer.format_field("birthday", call_observer.create_optional_formatter(texts.Birthday)(value.birthday)) .. call_observer.format_field("notes", call_observer.text_from_content(value.notes)) .. call_observer.format_field("labels", call_observer.create_list_formatter(call_observer.quote_text)(value.labels)) .. call_observer.format_field("picture", call_observer.create_optional_formatter(texts.Picture)(value.picture)))
 end
 
 function kinds.PersonAdded(watcher)
@@ -234,7 +234,7 @@ end
 function texts.PersonAdded(value)
 	--: is(value, PersonAdded)
 	--: returns(String)
-	return call_observer.fields("PersonAdded", call_observer.field("person", texts.Person(value.person)))
+	return call_observer.format_record("PersonAdded", call_observer.format_field("person", texts.Person(value.person)))
 end
 function walks.PersonAdded(value, visitor)
 	--: is(value, PersonAdded)
@@ -270,7 +270,7 @@ end
 function texts.PersonChanged(value)
 	--: is(value, PersonChanged)
 	--: returns(String)
-	return call_observer.fields("PersonChanged", call_observer.field("person", texts.Person(value.person)))
+	return call_observer.format_record("PersonChanged", call_observer.format_field("person", texts.Person(value.person)))
 end
 function walks.PersonChanged(value, visitor)
 	--: is(value, PersonChanged)
@@ -306,7 +306,7 @@ end
 function texts.PersonRemoved(value)
 	--: is(value, PersonRemoved)
 	--: returns(String)
-	return call_observer.fields("PersonRemoved", call_observer.field("person", texts.Person(value.person)))
+	return call_observer.format_record("PersonRemoved", call_observer.format_field("person", texts.Person(value.person)))
 end
 function walks.PersonRemoved(value, visitor)
 	--: is(value, PersonRemoved)
@@ -382,8 +382,8 @@ function kinds.AddressBook(watcher)
 				return call
 			end, 1),
 			find_one = function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Person(watcher)), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text_wrapper.unwrap(given), own_told) end, call_observer.create_optional_wrapper(kinds.Person(watcher)), watcher.began, function(result)
 				local call = { does = "people.AddressBook.find_one", on = on(), given = given_noted, result = result } --: is(call, AddressBook_find_one)
 				return call
 			end)(told)
@@ -399,7 +399,7 @@ function kinds.AddressBook(watcher)
 				local call = { does = "people.AddressBook.follow_changes", on = on(), heard = heard } --: is(call, AddressBook_follow_changes)
 				return call
 			end) or nil,
-			remove_with_all_people = own_remove_with_all_people and call_observer.wrap_async_function(own_remove_with_all_people, call_observer.no_value, watcher.began, function(result)
+			remove_with_all_people = own_remove_with_all_people and call_observer.wrap_async_function(own_remove_with_all_people, call_observer.no_value_wrapper, watcher.began, function(result)
 				local call = { does = "people.AddressBook.remove_with_all_people", on = on(), result = result } --: is(call, AddressBook_remove_with_all_people)
 				return call
 			end) or nil,
@@ -413,7 +413,7 @@ end
 function texts.AddressBook(value)
 	--: is(value, people.AddressBook)
 	--: returns(String)
-	return call_observer.fields("AddressBook", call_observer.field("name", call_observer.quoted(value.name)))
+	return call_observer.format_record("AddressBook", call_observer.format_field("name", call_observer.quote_text(value.name)))
 end
 function walks.AddressBook(value, visitor)
 	--: is(value, people.AddressBook)
@@ -439,13 +439,13 @@ function kinds.AddressBookAccount(watcher)
 		local kept = {} --: is(kept, List(people.AddressBookAccount))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_address_books = call_observer.wrap_async_function(own_list_address_books, call_observer.list(kinds.AddressBook(watcher)), watcher.began, function(result)
+			list_address_books = call_observer.wrap_async_function(own_list_address_books, call_observer.create_list_wrapper(kinds.AddressBook(watcher)), watcher.began, function(result)
 				local call = { does = "people.AddressBookAccount.list_address_books", on = on(), result = result } --: is(call, AddressBookAccount_list_address_books)
 				return call
 			end),
 			add_address_book = own_add_address_book and function(given, told)
-			local given_noted = call_observer.text.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_address_book(call_observer.text.unwrap(given), own_told) end, kinds.AddressBook(watcher), watcher.began, function(result)
+			local given_noted = call_observer.text_wrapper.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_add_address_book(call_observer.text_wrapper.unwrap(given), own_told) end, kinds.AddressBook(watcher), watcher.began, function(result)
 				local call = { does = "people.AddressBookAccount.add_address_book", on = on(), given = given_noted, result = result } --: is(call, AddressBookAccount_add_address_book)
 				return call
 			end)(told)
@@ -510,7 +510,7 @@ function M.visit(call, visitor)
 		walks.Person(call.on, visitor)
 	elseif call.does == "people.AddressBook.list_people" then
 		walks.AddressBook(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_some(walks.Person))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list_page(walks.Person))(call.result, visitor)
 	elseif call.does == "people.AddressBook.find_one" then
 		walks.AddressBook(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_optional(walks.Person))(call.result, visitor)
@@ -519,7 +519,7 @@ function M.visit(call, visitor)
 		call_observer.walk_result(walks.Person)(call.result, visitor)
 	elseif call.does == "people.AddressBook.follow_changes" then
 		walks.AddressBook(call.on, visitor)
-		call_observer.walk_heard(walks.PersonHappening)(call.heard, visitor)
+		call_observer.walk_subscription_event(walks.PersonHappening)(call.heard, visitor)
 	elseif call.does == "people.AddressBook.remove_with_all_people" then
 		walks.AddressBook(call.on, visitor)
 	elseif call.does == "people.AddressBookAccount.list_address_books" then
@@ -535,25 +535,25 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "people.Person.read_picture" then
-		return texts.Person(call.on) .. ": read_picture()" .. call_observer.result_text(texts.Picture)(call.result)
+		return texts.Person(call.on) .. ": read_picture()" .. call_observer.create_result_formatter(texts.Picture)(call.result)
 	elseif call.does == "people.Person.change" then
-		return texts.Person(call.on) .. ": change(" .. texts.PersonChanges(call.given) .. ")" .. call_observer.result_text(texts.Person)(call.result)
+		return texts.Person(call.on) .. ": change(" .. texts.PersonChanges(call.given) .. ")" .. call_observer.create_result_formatter(texts.Person)(call.result)
 	elseif call.does == "people.Person.remove" then
-		return texts.Person(call.on) .. ": remove()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.Person(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "people.AddressBook.list_people" then
-		return texts.AddressBook(call.on) .. ": list_people(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Person))(call.result)
+		return texts.AddressBook(call.on) .. ": list_people(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Person))(call.result)
 	elseif call.does == "people.AddressBook.find_one" then
-		return texts.AddressBook(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Person))(call.result)
+		return texts.AddressBook(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Person))(call.result)
 	elseif call.does == "people.AddressBook.add_person" then
-		return texts.AddressBook(call.on) .. ": add_person(" .. texts.NewPerson(call.given) .. ")" .. call_observer.result_text(texts.Person)(call.result)
+		return texts.AddressBook(call.on) .. ": add_person(" .. texts.NewPerson(call.given) .. ")" .. call_observer.create_result_formatter(texts.Person)(call.result)
 	elseif call.does == "people.AddressBook.follow_changes" then
-		return texts.AddressBook(call.on) .. ": follow_changes()" .. call_observer.heard_text(texts.PersonHappening)(call.heard)
+		return texts.AddressBook(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.PersonHappening)(call.heard)
 	elseif call.does == "people.AddressBook.remove_with_all_people" then
-		return texts.AddressBook(call.on) .. ": remove_with_all_people()" .. call_observer.result_text(call_observer.nothing_text)(call.result)
+		return texts.AddressBook(call.on) .. ": remove_with_all_people()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "people.AddressBookAccount.list_address_books" then
-		return texts.AddressBookAccount(call.on) .. ": list_address_books()" .. call_observer.result_text(call_observer.list_text(texts.AddressBook))(call.result)
+		return texts.AddressBookAccount(call.on) .. ": list_address_books()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.AddressBook))(call.result)
 	else
-		return texts.AddressBookAccount(call.on) .. ": add_address_book(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(texts.AddressBook)(call.result)
+		return texts.AddressBookAccount(call.on) .. ": add_address_book(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(texts.AddressBook)(call.result)
 	end
 end
 

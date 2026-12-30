@@ -119,7 +119,7 @@ function M.read(config_text)
 	--: returns(Optional(KeySoundPack), Optional(String))
 	if not M.may_be_pack(config_text) then return nil end
 	if not json.is_utf8(config_text) then return nil, "config.json isn't UTF-8" end
-	local config, error_message = json.read(config_text)
+	local config, error_message = json.parse(config_text)
 	if config == nil then return nil, "config.json can't be parsed: " .. (error_message or "invalid JSON") end
 	local fields = fields_from_json(config)
 	if not fields then return nil end

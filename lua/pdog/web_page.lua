@@ -49,7 +49,7 @@ local M = {}
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -87,12 +87,12 @@ local function look_for_page(all, name_of)
 	only("appearance", function(name) return name ~= "by_path" end)
 	only("default_view", function() return true end)
 	only("sound", function() return true end)
-	return json.write_any({ discriminator = "object", fields = out })
+	return json.serialize_surrogateescape({ discriminator = "object", fields = out })
 end
 
 function M.serve(o)
 	--: is(o, Options)
-	--: returns(Optional(servers.Handing), Optional(String))
+	--: returns(Optional(servers.HostedSite), Optional(String))
 	local files = files_of.new({ ["base.css"] = pages.BASE, ["pdog.js"] = o.script })
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(path)
@@ -107,13 +107,13 @@ function M.serve(o)
 		return name
 	end
 	local handing, why = nil, nil
-	--: is(handing, Optional(servers.Handing)); is(why, Optional(String))
+	--: is(handing, Optional(servers.HostedSite)); is(why, Optional(String))
 	local function begin(device)
 		--: is(device, String)
 		--: returns(Optional(Beginning), Optional(String))
-		local gives = handing and handing.devices:get_granted_access(device)
+		local gives = handing and handing.device_registry:get_granted_access(device)
 		if not gives then return nil, "Nothing is shared with this device." end
-		return o.begin(gives, device, handing and handing.devices:is_private(device) or false)
+		return o.begin(gives, device, handing and handing.device_registry:is_connection_private(device) or false)
 	end
 	local function page(device)
 		--: is(device, String)
@@ -122,19 +122,19 @@ function M.serve(o)
 		local look, at = look_for_page(o.look(), name_of), AT
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
-		if one then scripts[1] = files:address("pdog.js") end
+		if one then scripts[1] = files:get_file_url("pdog.js") end
 		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:address("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+			styles = { files:get_file_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
-	handing, why = o.web:hand_out({ name = "pdog", port = o.port, listen_addresses = o.places, devices = o.devices, save_devices = o.keep, origins = function(port)
+	handing, why = o.web:host_site({ site_name = "pdog", port = o.port, listen_addresses = o.places, saved_devices = o.devices, save_devices = o.keep, get_base_urls = function(port)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(o.bases) do all[i] = one end
 		all[#all + 1] = ("http://localhost:%d"):format(port)
 		all[#all + 1] = ("http://127.0.0.1:%d"):format(port)
 		return all
-	end, content = function(path, device)
+	end, get_content = function(path, device)
 		if path == "/" then return { media_type = "text/html; charset=utf-8", body = page(device) } end
-		return files:content(path)
+		return files:find_content(path)
 	end, get_root_writers = function(device)
 		local one = begin(device)
 		if not one then return nil end
@@ -160,10 +160,10 @@ function M.serve(o)
 			begins[REMOVED] = function(side) return folder_codec.Folder(side).write(removed, REMOVED) end
 		end
 		return begins
-	end, only_reads = function(device)
+	end, is_device_read_only = function(device)
 		local one = begin(device)
 		return not one or not one.can_change
-	end, get_shared_objects = function() return {} end, stamp = "" })
+	end, get_shared_objects = function() return {} end, page_build_id = "" })
 	return handing, why
 end
 

@@ -184,7 +184,7 @@ local function read_keys(value)
 	--: is(value, Optional(Json))
 	--: returns(List(String))
 	local keys = {} --: is(keys, List(String))
-	for _, one in ipairs(values.is_list(value) and values.items(value) or {}) do if type(one) == "string" then keys[#keys + 1] = one end end
+	for _, one in ipairs(values.is_list(value) and values.expect_items(value) or {}) do if type(one) == "string" then keys[#keys + 1] = one end end
 	return keys
 end
 
@@ -213,7 +213,7 @@ local function read_graph(value, kept)
 	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
 	if type(value) ~= "table" or value.discriminator ~= "object" then return graph end
-	for _, one in ipairs(values.is_list(value.fields.endpoints) and values.items(value.fields.endpoints) or {}) do
+	for _, one in ipairs(values.is_list(value.fields.endpoints) and values.expect_items(value.fields.endpoints) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local key, gives, kind, name, is_busy = f and f.key, f and f.is_source, f and f.endpoint_type, f and f.name, f and f.is_active
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
@@ -223,7 +223,7 @@ local function read_graph(value, kept)
 				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
 		end
 	end
-	for _, one in ipairs(values.is_list(value.fields.lines) and values.items(value.fields.lines) or {}) do
+	for _, one in ipairs(values.is_list(value.fields.lines) and values.expect_items(value.fields.lines) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to, is_busy, made_by = f and f.source_key, f and f.destination_key, f and f.is_active, f and f.created_by
 		if type(from) == "string" and type(to) == "string" and type(is_busy) == "boolean" and type(made_by) == "string" then
@@ -231,7 +231,7 @@ local function read_graph(value, kept)
 		end
 	end
 	local remembered = type(kept) == "table" and kept.discriminator == "object" and kept.fields.remembered or nil
-	for _, one in ipairs(values.is_list(remembered) and values.items(remembered) or {}) do
+	for _, one in ipairs(values.is_list(remembered) and values.expect_items(remembered) or {}) do
 		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
@@ -318,9 +318,9 @@ return function(o, of)
 			local given = { discriminator = "object", fields = { keys = { discriminator = "list", items = keys } } } --: is(given, Json)
 			following_levels = reach.follow(reach.create_call_address(graph_at, "levels", given), "follow", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
-				local heard = json.read_any(event.value)
+				local heard = json.parse_surrogateescape(event.value)
 				local all = type(heard) == "table" and heard.discriminator == "object" and heard.fields.levels or nil
-				for _, one in ipairs(values.is_list(all) and values.items(all) or {}) do
+				for _, one in ipairs(values.is_list(all) and values.expect_items(all) or {}) do
 					local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 					local key, peak = f and f.key, f and f.peak
 					if type(key) == "string" and type(peak) == "number" then peaks[key] = max(0, min(1, peak)) end

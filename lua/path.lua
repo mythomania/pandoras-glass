@@ -6,64 +6,64 @@
 -- nanoseconds after that.
 --: Stat = { size = Number, mtime = Number, mtime_ns = Number }
 -- One of those in a directory. kind: "dir", "link" or "file" (anything else).
---: Entry = { name = String, file_type = String }
+--: DirectoryEntry = { name = String, file_type = String }
 
 local M = {}
 
-function M.is_abs(p)
-	--: is(p, String)
+function M.is_absolute(path)
+	--: is(path, String)
 	--: returns(Boolean)
-	return p:sub(1, 1) == "/"
+	return path:sub(1, 1) == "/"
 end
 
-local function add(p, part)
-	--: is(p, String)
+local function append_part(path, part)
+	--: is(path, String)
 	--: is(part, String)
 	--: returns(String)
-	if part == "" then return p end
-	if p == "" or M.is_abs(part) then return part end
-	return p .. (p:sub(-1) == "/" and "" or "/") .. part
+	if part == "" then return path end
+	if path == "" or M.is_absolute(part) then return part end
+	return path .. (path:sub(-1) == "/" and "" or "/") .. part
 end
 
 -- Two to four parts joined with "/"; an absolute part starts over.
-function M.join(a, b, c, d)
-	--: is(c, Optional(String))
-	--: is(d, Optional(String))
+function M.join(first_part, second_part, third_part, fourth_part)
+	--: is(third_part, Optional(String))
+	--: is(fourth_part, Optional(String))
 	--: returns(String)
-	local out = add(a, b)
-	if c then out = add(out, c) end
-	if d then out = add(out, d) end
-	return out
+	local joined_path = append_part(first_part, second_part)
+	if third_part then joined_path = append_part(joined_path, third_part) end
+	if fourth_part then joined_path = append_part(joined_path, fourth_part) end
+	return joined_path
 end
 
-local function split(p)
-	--: is(p, String)
+local function split_root_and_parts(path)
+	--: is(path, String)
 	local parts = {}
-	for part in p:gmatch("[^/]+") do parts[#parts + 1] = part end
-	return M.is_abs(p) and "/" or "", parts
+	for part in path:gmatch("[^/]+") do parts[#parts + 1] = part end
+	return M.is_absolute(path) and "/" or "", parts
 end
 
 -- p with "." and ".." resolved as text, and separators collapsed.
-function M.normalize(p)
-	local root, parts = split(p)
-	local out = {}
+function M.normalize(path)
+	local root, parts = split_root_and_parts(path)
+	local normalized_parts = {}
 	for _, part in ipairs(parts) do
 		if part == ".." then
-			if #out > 0 and out[#out] ~= ".." then
-				out[#out] = nil
+			if #normalized_parts > 0 and normalized_parts[#normalized_parts] ~= ".." then
+				normalized_parts[#normalized_parts] = nil
 			elseif root == "" then
-				out[#out + 1] = ".."
+				normalized_parts[#normalized_parts + 1] = ".."
 			end
 		elseif part ~= "." then
-			out[#out + 1] = part
+			normalized_parts[#normalized_parts + 1] = part
 		end
 	end
-	local s = root .. table.concat(out, "/")
-	return s ~= "" and s or "."
+	local normalized_path = root .. table.concat(normalized_parts, "/")
+	return normalized_path ~= "" and normalized_path or "."
 end
 
-function M.dirname(p)
-	local root, parts = split(p)
+function M.dirname(path)
+	local root, parts = split_root_and_parts(path)
 	if #parts <= 1 then return root ~= "" and root or "." end
 	parts[#parts] = nil
 	return root .. table.concat(parts, "/")

@@ -43,13 +43,13 @@ end
 local function fields_in(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
-	local worked, found_there = pcall(function() return values.fields(value) end)
+	local worked, found_there = pcall(function() return values.expect_fields(value) end)
 	return worked and found_there or {}
 end
 local function items_in(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	local worked, found_there = pcall(function() return values.items(value) end)
+	local worked, found_there = pcall(function() return values.expect_items(value) end)
 	return worked and found_there or {}
 end
 -- The same as tables of one's own, to change them.
@@ -91,10 +91,10 @@ function M.update_reference_paths(text, led)
 	--: returns(String)
 	local worked, found_there = pcall(function()
 		local all, records, is_another = {}, {}, false --: is(all, Map(String, Json)); is(records, List(Json))
-		for name, value in pairs(values.fields(json.read_any(text))) do all[name] = value end
-		for i, item in ipairs(values.items(all.records)) do
-			local record = values.fields(item)
-			local path = values.text(record.path)
+		for name, value in pairs(values.expect_fields(json.parse_surrogateescape(text))) do all[name] = value end
+		for i, item in ipairs(values.expect_items(all.records)) do
+			local record = values.expect_fields(item)
+			local path = values.expect_text(record.path)
 			local now = led(path)
 			records[i] = item
 			if now ~= path then
@@ -106,7 +106,7 @@ function M.update_reference_paths(text, led)
 			end
 		end
 		all.records = list(records)
-		return is_another and json.write_any(object(all)) or text
+		return is_another and json.serialize_surrogateescape(object(all)) or text
 	end)
 	return worked and found_there or text
 end
@@ -115,7 +115,7 @@ end
 local function in_address(path)
 	--: is(path, String)
 	--: returns(String)
-	return percent.key(json.write_any(path):sub(2, -2))
+	return percent.encode_key(json.serialize_surrogateescape(path):sub(2, -2))
 end
 
 function M.steps_at(text, places)
@@ -125,7 +125,7 @@ function M.steps_at(text, places)
 	for _, one in ipairs(places) do
 		local before = in_address(one.moved_from)
 		-- In the file it's JSON once more. Most sessions have none of them, and aren't read here.
-		if text:find(json.write_any(before):sub(2, -2), 1, true) then from[#from + 1], to[#to + 1] = before, in_address(one.moved_to) end
+		if text:find(json.serialize_surrogateescape(before):sub(2, -2), 1, true) then from[#from + 1], to[#to + 1] = before, in_address(one.moved_to) end
 	end
 	if #from == 0 then return text end
 	local function now(value, name)
@@ -154,10 +154,10 @@ function M.steps_at(text, places)
 		end
 		return value
 	end
-	local read = json.read_any(text)
+	local read = json.parse_surrogateescape(text)
 	if read == nil then return text end
 	local all = read
-	local worked, value = pcall(function() return json.write_any(now(all, "")) end)
+	local worked, value = pcall(function() return json.serialize_surrogateescape(now(all, "")) end)
 	return worked and value or text
 end
 
@@ -165,8 +165,8 @@ end
 local function has(all, value)
 	--: is(all, List(Json)); is(value, Json)
 	--: returns(Boolean)
-	local wanted = json.write_any(value)
-	for _, one in ipairs(all) do if json.write_any(one) == wanted then return true end end
+	local wanted = json.serialize_surrogateescape(value)
+	for _, one in ipairs(all) do if json.serialize_surrogateescape(one) == wanted then return true end end
 	return false
 end
 
@@ -174,10 +174,10 @@ function M.join(there, came, tools)
 	--: is(there, KeptSession); is(came, KeptSession); is(tools, JoiningTools)
 	--: returns(JoinedSession)
 	local tells, added = {}, {} --: is(tells, List(String)); is(added, Map(Number, String))
-	local session = own_fields(there.open_text and json.read_any(there.open_text))
-	local kept = own_fields(there.kept_table and json.read_any(there.kept_table))
-	local came_kept = fields_in(came.kept_table and json.read_any(came.kept_table))
-	local before_session = fields_in(tools.session_before and json.read_any(tools.session_before))
+	local session = own_fields(there.open_text and json.parse_surrogateescape(there.open_text))
+	local kept = own_fields(there.kept_table and json.parse_surrogateescape(there.kept_table))
+	local came_kept = fields_in(came.kept_table and json.parse_surrogateescape(came.kept_table))
+	local before_session = fields_in(tools.session_before and json.parse_surrogateescape(tools.session_before))
 
 	-- What is kept: the identifiers of both, which are random, so two are only equal if they're the same thing's. Where both have made one for a path, that of the folder is used.
 	local records, by_id, by_path, is_now = own_items(kept.records), {}, {}, {} --: is(by_id, Set(String)); is(by_path, Map(String, String)); is(is_now, Map(String, String))
@@ -208,7 +208,7 @@ function M.join(there, came, tools)
 		if next(is_now) == nil then return text end
 		return (text:gsub("%x%x%x%x%x%x%.%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x", is_now))
 	end
-	local came_session = fields_in(came.open_text and json.read_any(with_ids(came.open_text)))
+	local came_session = fields_in(came.open_text and json.parse_surrogateescape(with_ids(came.open_text)))
 
 	-- The typed texts, and what else views keep of things without a window.
 	local entries, came_entries = own_fields(session.written), own_fields(came_session.written)
@@ -222,7 +222,7 @@ function M.join(there, came, tools)
 		local line, rest = bytes:match("^([^\n]*)(.*)$")
 		local own = tools.text_in(bytes)
 		if not line or not rest or not own then return bytes end
-		local from, to = json.write_any(own.of), json.write_any(key)
+		local from, to = json.serialize_surrogateescape(own.of), json.serialize_surrogateescape(key)
 		local first, final = line:find("\"of\":" .. from, 1, true)
 		if not first or not final then return bytes end
 		return line:sub(1, first - 1) .. "\"of\":" .. to .. line:sub(final + 1) .. rest
@@ -351,7 +351,7 @@ function M.join(there, came, tools)
 		end
 	end
 	for name, value in pairs(came_session) do if M.FIELDS[name] ~= "joined" and session[name] == nil then session[name] = value end end
-	local out = { joined_open = json.write_any(object(session)), joined_table = (there.kept_table or came.kept_table or #records > 0) and json.write_any(object(kept)) or nil, added_files = added, for_person = tells } --: is(out, JoinedSession)
+	local out = { joined_open = json.serialize_surrogateescape(object(session)), joined_table = (there.kept_table or came.kept_table or #records > 0) and json.serialize_surrogateescape(object(kept)) or nil, added_files = added, for_person = tells } --: is(out, JoinedSession)
 	return out
 end
 

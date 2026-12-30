@@ -92,7 +92,7 @@ return function(o, of)
 			local key, seen, path, origin, time, elsewhere = fields.key, fields.at, nil, nil, nil, nil
 			--: is(path, Optional(String)); is(origin, Optional(String)); is(time, Optional(Number)); is(elsewhere, Optional(String))
 			if type(key) ~= "string" then return end
-			for _, one in ipairs(values.is_list(fields.properties) and values.items(fields.properties) or {}) do
+			for _, one in ipairs(values.is_list(fields.properties) and values.expect_items(fields.properties) or {}) do
 				local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 				local name, text, number = own and own.name, own and own.text, own and own.unix_seconds
 				if name == trashed.PATH and type(text) == "string" then path = text
@@ -164,9 +164,9 @@ return function(o, of)
 		end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 			local item = items[key]
 			local all, i = number_of(item)
-			if item and item.is_elsewhere then return { property.title(item.called), { discriminator = "text", name = "kind", text = "other" }, { discriminator = "text", name = search_rows.AT, text = item.at } } end
+			if item and item.is_elsewhere then return { property.create_title_property(item.called), { discriminator = "text", name = "kind", text = "other" }, { discriminator = "text", name = search_rows.AT, text = item.at } } end
 			if not item or not all then return {} end
-			local out, size, changed, time = { property.title(item.called), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
+			local out, size, changed, time = { property.create_title_property(item.called), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
 			--: is(out, List(property.Property))
 			if of.origin then out[#out + 1] = { discriminator = "text", name = trashed.ORIGIN, text = item.origin } end
 			if size then out[#out + 1] = { discriminator = "number", name = "size_bytes", number = size } end
@@ -176,7 +176,7 @@ return function(o, of)
 		end, text = function(key, part, count)
 			local all, i = number_of(items[key])
 			if part ~= "size" or not all or not all.is_folder(i) then return nil end
-			return count and (count == 1 and "1 item" or json.number(count) .. " items") or ""
+			return count and (count == 1 and "1 item" or json.serialize_number(count) .. " items") or ""
 			end } --: is(supply, arranging.Supply)
 			return supply
 		end
@@ -298,8 +298,8 @@ return function(o, of)
 						came({}, {}, results.error_message_from_result(found))
 						return done()
 					end
-					local fields = values.fields(found.value.value)
-					for _, one in ipairs(values.items(fields.items)) do take(one, now) end
+					local fields = values.expect_fields(found.value.value)
+					for _, one in ipairs(values.expect_items(fields.items)) do take(one, now) end
 					local more = fields.more
 					if type(more) == "string" then return ask(more, "list_more") end
 					list_folders()

@@ -19,16 +19,16 @@ return function(o)
 	local function saved_item(one)
 		--: is(one, remote_places.Saved)
 		--: returns(palettes.Item)
-		local read = addresses.read(one.address, true)
+		local read = addresses.parse_address(one.address, true)
 		local item = { key = "server " .. one.name, label = one.name, secondary_text = "Saved server · " .. (read and addresses.display_text_from_address(read) or one.address), run = function() o.open(one.address, one.name) end } --: is(item, palettes.Item)
 		return item
 	end
 	local function typed_item(text, is_named)
 		--: is(text, String); is(is_named, Boolean)
 		--: returns(Optional(palettes.Item))
-		local read = addresses.read(text, is_named)
+		local read = addresses.parse_address(text, is_named)
 		if not read then return nil end
-		local written = addresses.write(read)
+		local written = addresses.text_from_address(read)
 		local item = { key = "connect " .. written, label = "Connect to " .. addresses.display_text_from_address(read), secondary_text = "Folder on a server · SFTP", is_first = true, run = function() o.open(written, addresses.folder_name_from_address(read)) end } --: is(item, palettes.Item)
 		return item
 	end
@@ -54,7 +54,7 @@ return function(o)
 		end }, nil
 	end } --: is(source, sources.Source)
 	local listed = { title = "Connect to server", help = "Address, e.g. sftp://host/path or host:path", nothing = function(words)
-		local _, why = addresses.read(words, true)
+		local _, why = addresses.parse_address(words, true)
 		return words:find("%S") and (why or "") or "No saved servers"
 	end, ask = function(words, add)
 		local out = {} --: is(out, List(palettes.Item))

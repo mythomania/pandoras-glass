@@ -128,7 +128,7 @@ local function shown(value)
 	--: returns(String)
 	if type(value) == "string" then return value end
 	if type(value) == "table" and value.discriminator == "null" then return "" end
-	return json.write(value)
+	return json.serialize(value)
 end
 
 -- The names of values that are a list: those of the inputs that stand for them, in the same order, if there are as many.
@@ -154,7 +154,7 @@ local function values_of(value, names)
 	--: returns(List(Value))
 	local out = {} --: is(out, List(Value))
 	if type(value) == "table" and value.discriminator == "object" then
-		for _, name in ipairs(value.order or {}) do
+		for _, name in ipairs(value.field_order or {}) do
 			local one = value.fields[name]
 			-- How videos were shown, not a setting.
 			if one ~= nil and name ~= "videopreview" then out[#out + 1] = { name = name, text = shown(one) } end
@@ -243,7 +243,7 @@ local function prompt_of(own, order)
 		local kind, given = text_of(fields.class_type), fields.inputs
 		if not kind then continue end
 		local inputs, values = {}, {} --: is(inputs, List(Port)); is(values, List(Value))
-		for _, name in ipairs(type(given) == "table" and given.discriminator == "object" and given.order or {}) do
+		for _, name in ipairs(type(given) == "table" and given.discriminator == "object" and given.field_order or {}) do
 			local value = fields_of(given)[name]
 			local items = items_of(value)
 			local from, port = items[1], items[2]
@@ -273,10 +273,10 @@ function M.read(text)
 	local source = entries.json_of(text)
 	if not source then return nil, "it isn't valid JSON" end
 	-- Seeds have more digits than a Number.
-	local value, why = json.read_in_order(entries.exact(source), nil)
+	local value, why = json.parse_in_order(entries.exact(source), nil)
 	if type(value) ~= "table" or value.discriminator ~= "object" then return nil, why or "it isn't a graph" end
 	if value.fields.nodes and value.fields.links then return workflow_of(value.fields), nil end
-	return prompt_of(value.fields, value.order or {}), nil
+	return prompt_of(value.fields, value.field_order or {}), nil
 end
 
 M.detect_format = kind_of

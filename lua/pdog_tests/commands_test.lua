@@ -11,7 +11,7 @@ local programs, open, each = require("pdog_tests.running_programs")(support)
 local T = {}
 
 local function read(name, text)
-	local commands = sources.read(name, text, function() return nil end)
+	local commands = sources.read_descriptions(name, text, function() return nil end)
 	return commands[1] or error("nothing was read"), commands
 end
 -- An option as one text: names, how the value follows, its kind and choices.
@@ -184,7 +184,7 @@ end
 function T.a_call_is_refused_if_it_does_not_fit()
 	local command = read("x.help", "Usage: x [OPTIONS] FILE\n\nOptions:\n  -n, --count=NUM  how many\n  --color=(always|never)  when\n  -v  more\n")
 	local function why(name, values)
-		local argument, reason = words.option(command, name, values)
+		local argument, reason = words.create_option(command, name, values)
 		return argument and table.concat(argument.words, " ") or reason
 	end
 	eq(why("--count", { 3 }), "--count=3")
@@ -193,14 +193,14 @@ function T.a_call_is_refused_if_it_does_not_fit()
 	eq(why("--color", { "maybe" }), "--color takes one of always, never, not maybe")
 	eq(why("--count", {}), "--count takes 1 values, not 0")
 	eq(why("--missing", {}), "x has no option --missing")
-	local _, reason = words.operand("-rf")
+	local _, reason = words.create_operand("-rf")
 	eq(reason, "'-rf' would be taken for an option")
-	eq((pcall(words.raw, "a\0b")), false)
+	eq((pcall(words.create_raw_argument, "a\0b")), false)
 end
 
 function T.what_is_written_while_it_works()
 	local all = {}
-	local reader = output.progress(function(said) all[#all + 1] = said end)
+	local reader = output.create_line_reader(function(said) all[#all + 1] = said end)
 	reader.push("Receiving objects:  45% (9/20)\rReceiving ob")
 	reader.push("jects: 100% (20/20), done.\nfatal: it broke\nframe=  10 fps=2.5 time=00:00:01\r")
 	reader.finish()
@@ -219,7 +219,7 @@ local directories = {}
 
 function T.pipes_at_3_and_4()
 	local commands, place, done = programs(false)
-	local got, _, ending = done(open(commands, "sh", "SH"), words.call("sh", {}, { words.raw("-c"), words.raw("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
+	local got, _, ending = done(open(commands, "sh", "SH"), words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
 	eq(got, "got a line\n")
 	eq(ending.code, 7)
 end
@@ -230,14 +230,14 @@ function T.a_program_that_is_missing_or_not_given()
 	eq(refusal, "missing")
 	directory.write("plain", "text")
 	local program = assert(commands.open(place.path .. "/plain"))
-	local run, _, second = done(program, words.call("plain", {}, {}), { directory = place })
+	local run, _, second = done(program, words.create_call("plain", {}, {}), { directory = place })
 	eq(run, nil)
 	eq(second, "not_allowed")
 	-- Another one's place.
 	local stranger = require("commands.path_capabilities")().give("/etc", "read")
-	_, _, second = done(program, words.call("plain", {}, { { words = { "x" }, places = { stranger } } }), { directory = place })
+	_, _, second = done(program, words.create_call("plain", {}, { { words = { "x" }, places = { stranger } } }), { directory = place })
 	eq(second, "not_allowed")
-	_, _, second = done(program, words.call("other", {}, {}), { directory = place })
+	_, _, second = done(program, words.create_call("other", {}, {}), { directory = place })
 	eq(second, "wrong")
 	eq(place:child("../up"), nil)
 	eq(place:child("/etc"), nil)
@@ -247,7 +247,7 @@ function T.much_in_both_directions_and_nothing_waits()
 	local commands, place, done = programs()
 	local program = open(commands, "cat", "CAT")
 	local much = ("0123456789abcdef"):rep(65536 * 3)
-	local text, _, ending = done(program, words.call("cat", {}, {}), { directory = place }, much)
+	local text, _, ending = done(program, words.create_call("cat", {}, {}), { directory = place }, much)
 	eq(ending.code, 0)
 	eq(#text, #much)
 	eq(text == much, true)
@@ -257,7 +257,7 @@ function T.it_can_be_stopped()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "sleep", "SLEEP")
 	local ending
-	local run = assert(program:run(words.call("sleep", {}, { words.raw("1000") }), { directory = place }, { on_exit = function(e) ending = e end }))
+	local run = assert(program:run(words.create_call("sleep", {}, { words.create_raw_argument("1000") }), { directory = place }, { on_exit = function(e) ending = e end }))
 	run:stop()
 	finish(function() return ending end)
 	eq(ending.stopped, true)
@@ -269,7 +269,7 @@ function T.holding_makes_the_program_wait()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "yes", "YES")
 	local got, ending = 0, nil
-	local run = assert(program:run(words.call("yes", {}, {}), { directory = place }, { output = function(bytes) got = got + #bytes end, on_exit = function(e) ending = e end }))
+	local run = assert(program:run(words.create_call("yes", {}, {}), { directory = place }, { output = function(bytes) got = got + #bytes end, on_exit = function(e) ending = e end }))
 	finish(function() return got > 0 end)
 	run:pause_reading()
 	local before, from = got, support.now_ms()
@@ -283,7 +283,7 @@ function T.holding_makes_the_program_wait()
 end
 
 function T.blocks_keep_text_and_fonts_together()
-	local text, fonts = blocks.tidy("  a  bc ", "RRBRRIIR")
+	local text, fonts = blocks.collapse_spaces("  a  bc ", "RRBRRIIR")
 	eq(text, "a bc")
 	eq(#fonts, #text)
 end

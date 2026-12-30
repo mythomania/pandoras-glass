@@ -26,7 +26,7 @@ local c_sqlite = require("c.sqlite")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.worker_process")
-local starting = require("worker_process")
+local worker_processes = require("worker_process")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -99,7 +99,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { collector = garbages.Collector, index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, mixer_name = Optional(String), name = Optional(String), log = Function({ String }, {}) }
+--: Options = { collector = garbages.LuaCollector, index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, mixer_name = Optional(String), name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
@@ -108,11 +108,11 @@ local BUS_MS = 250
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
-	--: is(about, watching.Options); is(start, starting.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
+	--: is(about, watching.Options); is(start, worker_processes.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
 	--: returns(folders.DiskFolders)
 	local watch = watching(about)
-	local disk = folders({ start = start, schedule = about.socket.schedule, now_ms = now_ms, watch = watch.file, is_low = is_low, met = met })
-	return { get_folder = disk.get_folder, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, read_folder_summary = disk.read_folder_summary, measure = disk.measure, close = function()
+	local disk = folders({ start = start, schedule = about.socket.schedule, now_ms = now_ms, watch = watch.file, is_low_priority = is_low, on_entry_found = met })
+	return { get_folder = disk.get_folder, copy = disk.copy, read_compact_listing = disk.read_compact_listing, move_all = disk.move_all, read_folder_summary = disk.read_folder_summary, measure_disk_usage = disk.measure_disk_usage, close = function()
 		disk.close()
 		watch.close()
 	end }
@@ -169,7 +169,7 @@ return function(opts)
 	local function zone()
 		--: returns(Optional(String))
 		local name = (env("TZ") or ""):gsub("^:", "")
-		local from = name == "" and "/etc/localtime" or path.is_abs(name) and name or "/usr/share/zoneinfo/" .. name
+		local from = name == "" and "/etc/localtime" or path.is_absolute(name) and name or "/usr/share/zoneinfo/" .. name
 		return (file.read_file(from))
 	end
 
@@ -234,7 +234,7 @@ return function(opts)
 			for server in servers:gmatch("%S+") do
 				local place = server:gsub("^{.-}", ""):gsub("^unix:", "")
 				local connection, why = nil, "only socket files are supported, not " .. place
-				if path.is_abs(place) then connection, why = socket.connect(place, false, true) end
+				if path.is_absolute(place) then connection, why = socket.connect(place, false, true) end
 				if connection then return connection end
 				reasons[#reasons + 1] = why
 			end
@@ -267,7 +267,7 @@ return function(opts)
 	local function connect_pipewire()
 		--: returns(Optional(sockets.Socket), Optional(String))
 		local name = env("PIPEWIRE_REMOTE") or "pipewire-0"
-		if not path.is_abs(name) then
+		if not path.is_absolute(name) then
 			local dir = env("PIPEWIRE_RUNTIME_DIR") or env("XDG_RUNTIME_DIR")
 			if not dir then return nil, "no PipeWire server found: XDG_RUNTIME_DIR isn't set" end
 			name = path.join(dir, name)
@@ -281,7 +281,7 @@ return function(opts)
 		--: returns(Optional(sockets.Socket), Optional(String))
 		local name = env("WAYLAND_DISPLAY")
 		if not name then return nil, "no Wayland compositor: WAYLAND_DISPLAY isn't set" end
-		if not path.is_abs(name) then
+		if not path.is_absolute(name) then
 			local dir = env("XDG_RUNTIME_DIR")
 			if not dir then return nil, "no Wayland compositor: XDG_RUNTIME_DIR isn't set" end
 			name = path.join(dir, name)
@@ -398,8 +398,8 @@ return function(opts)
 					end,
 				}, callbacks)
 			end,
-		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
-			should_report_touch_events = o.should_report_touch_events, bare = o.bare, floats = o.floats }, where)
+		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, compute_initial_size = o.compute_initial_size, constrain_size = o.constrain_size, session = o.session,
+			should_report_touch_events = o.should_report_touch_events, is_undecorated_and_transparent = o.is_undecorated_and_transparent, prefers_floating = o.prefers_floating }, where)
 	end
 	--: is(open_once, lasting.OpenWindowFunction)
 	local function open_window(o, where)
@@ -410,7 +410,7 @@ return function(opts)
 
 	local listen = listeners(opts.c, memory, socket, log)
 
-	local start = locked({ start = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), schedule = socket.schedule,
+	local start = locked({ start_process = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), schedule = socket.schedule,
 		now_ms = process.now_ms, log = log })
 
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, schedule = socket.schedule, now_ms = process.now_ms, memory = memory,
@@ -430,11 +430,11 @@ return function(opts)
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
-	local index = indexes({ maintenance_script_path = opts.index_keeping, start = companion.start, schedule = socket.schedule, now_ms = process.now_ms, log = log })
+	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = companion.start, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 
 	local place_of = index_places(on_disk)
 
-	local garbage = garbages.new(opts.collector, process.now_ms)
+	local garbage = garbages.create_idle_garbage_collection(opts.collector, process.now_ms)
 
 	local computer = {
 		getenv = opts.getenv,
@@ -452,25 +452,25 @@ return function(opts)
 		glyphs = images_of_glyphs,
 		locale = locale,
 		open_window = open_window,
-		problem_with_window = problem_with_window,
+		find_window_role_error = problem_with_window,
 		get_desktop_window_service = desktops.stands,
 		set_windows_hidden = desktops.set_hidden,
-		windows = desktops.windows,
+		list_desktop_windows = desktops.windows,
 		replace_file = file.replace_file,
 		open_store = open_store,
-		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
+		system_clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		libarchive = require("linux.libarchive_process")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		get_storage_properties = place_of,
-		popups = { choose = function(way)
+		popup_mode_selector = { select_popup_mode = function(way)
 			--: is(way, String)
 			popups_way = way
 		end },
-		graphics = {
+		gpu_selector = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
 			is_gpu_rendering = function() return card ~= nil and card:shares(nil, nil) end,
-			choose = function(which, told)
+			select_gpu = function(which, told)
 				--: is(which, String); is(told, Function({ String, Boolean }, {}))
 				said = told
 				if not wanted then
@@ -479,92 +479,92 @@ return function(opts)
 				end
 			end,
 		},
-		sound = output,
-		pdf = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
-		read_fonts = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
-		font_folder = path.join(base("data"), "fonts"),
-		open_film = media.open_film,
-		open_picture = media.open_picture,
-		read_picture = media.read_picture,
-		write_pictures = media.write_pictures,
-		read_model = of_models.read,
-		limit_models = of_models.limit,
-		model_card = of_models.drawing,
+		sound_output_device = output,
+		pdf_support = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
+		font_reader = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
+		user_font_folder_path = path.join(base("data"), "fonts"),
+		open_video = media.open_film,
+		open_image_source = media.open_picture,
+		read_image = media.read_picture,
+		image_encoder = media.write_pictures,
+		read_3d_model = of_models.read,
+		set_3d_model_limits = of_models.limit,
+		model_gpu_process = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
-		last_commit = function(at)
+		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start, files = on_disk, memory = memory, root = opts.root, get_folder = at, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 		end,
-		colorer = function(list)
+		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, languages = list, log = log })
 		end,
-		play_film = players({ memory = memory, sound = output, schedule = socket.schedule, now_ms = process.now_ms }),
+		play_video = players({ memory = memory, sound = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait = socket.wait,
 		schedule = socket.schedule,
-		addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
-		web = servers.new({ listen = listen, schedule = socket.schedule, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
-		bus = open_bus,
+		list_local_ip_addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
+		web_server = servers.new({ listen = listen, schedule = socket.schedule, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
+		connect_dbus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = on_disk,
-		own_directory = own_directory,
+		create_app_folder = own_directory,
 		-- While it's held, a request to end the program waits.
 		set_termination_deferred = endings(opts.c).hold,
-		own_path = own_path,
+		find_app_folder_path = own_path,
 		app_folders = own,
-		move_database = sqlite and function(from, to, coming) return require("object_store.replace_database_file")(sqlite, on_disk, from, to, coming) end or nil,
+		replace_database_file = sqlite and function(from, to, coming) return require("object_store.replace_database_file")(sqlite, on_disk, from, to, coming) end or nil,
 		home_folder_path = home,
-		trash = function(at)
+		create_trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			local clock = zone()
-			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time, later = function(run) socket.schedule(run, process.now_ms()) end })
+			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.parse_tzif("here", clock) or zones.utc, unix_time = process.unix_time, later = function(run) socket.schedule(run, process.now_ms()) end })
 		end,
 		subscribe_to_dark_mode = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
-		applications = function(folder_at)
+		create_application_list = function(folder_at)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
 			local tools = { now_ms = process.now_ms, schedule = socket.schedule } --: is(tools, result_types.EventLoop)
 			return require("applications.on_linux")({ event_loop = tools, spawn = require("linux.detached_process")(opts.c, memory, tools), getenv = opts.getenv, find_file_type = file.find_file_type, read_file = file.read_file, get_folder = folder_at })
 		end,
-		cpu_architecture = opts.architecture, installed = {
-			find_state = function(where)
+		cpu_architecture = opts.architecture, installed_programs = {
+			get_program_state = function(where)
 				--: is(where, String)
 				if where:find("\0", 1, true) then return "missing" end
 				local kind = file.find_file_type(where)
 				if not kind then return "missing" end
 				return kind == "file" and opts.c.access(where, opts.c.X_OK) and "runs" or "not_executable"
 			end,
-			list_folders = function()
+			list_search_path_folders = function()
 				local out = {} --: is(out, List(String))
 				for one in (opts.getenv("PATH") or ""):gmatch("[^:]+") do out[#out + 1] = one end
 				return out
 			end,
 		},
-		commands = function(wall)
+		create_command_runner = function(wall)
 			--: is(wall, Optional(String))
 			-- Where distributions have programs and what they load (Filesystem Hierarchy Standard 3.0; /nix/store on NixOS).
 			return require("linux.commands")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = {}, shut_in = wall and { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		end,
 		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
-		terminal_programs = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
-		keys = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
-		take_screens = function(told)
+		create_terminal_process_starter = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
+		connect_global_shortcuts = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		capture_all_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
 			local conn, why = start_connection()
 			if not conn then return told(nil, why) end
 			require("wayland.screen_pictures").capture_screens({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
 		end,
-		is_lending = is_lending,
-		capturing = function()
+		is_serving_clipboard = is_lending,
+		create_screen_capturer = function()
 			return require("wayland.screen_pictures").capturing(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
 			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
-		open_address = function(address, told)
+		open_url_with_default_app = function(address, told)
 			--: is(address, String); is(told, Function({ Optional(String) }, {}))
 			require("screens.opened_address")(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
 		end,
@@ -572,50 +572,50 @@ return function(opts)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
-		zone = zone,
-		small_looks = function(o)
+		read_time_zone_file = zone,
+		open_preview_cache = function(o)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, get_storage_properties = place_of, staying = o.staying, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, unix_time = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
-				name = opts.app_id, most_bytes = o.most_bytes, log = log })
+			return thumbnails.new({ files = on_disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, unix_time = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
 		end,
-		power = capacity.power,
-		room = capacity.room,
+		find_power_supply = capacity.power,
+		find_free_disk_bytes = capacity.room,
 		get_max_watched_folders = capacity.most_followed,
 		sound_graph = require("audio_io.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
 			name = opts.mixer_name or opts.app_id, listen = require("audio_io.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
-		drives = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
-		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
-		start_converter = function(quality)
+		open_disks = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
+		create_process_listing = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
+		start_image_converter = function(quality)
 			--: is(quality, Optional(Number))
 			--: returns(Optional(streams.Stream), Optional(String))
 			return media.start_converter(companion.start, quality, { libraries_folder = own_data and own_data .. "/libraries", known_fonts_file = cache and path.join(cache, "fonts") or nil, system_locale = locale, font_variables = {} }, font_variables, opts.getenv)
 		end,
-		room_for_work = capacity.room_for_work,
-		build_page = function(to)
+		get_available_capacity = capacity.room_for_work,
+		start_page_builder = function(to)
 			--: is(to, String)
 			return companion.start("start=annotated_lua.page_companion", { to })
 		end,
-		saving = function(told)
+		create_save_queue = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
 			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log, on_write_failure_changed = told })
 		end,
-		disk_folders = function(is_low, met)
+		create_disk_folders = function(is_low, met)
 			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)
 		end,
 		acquire_single_instance = only_one(opts.c, memory, socket, log),
-		answering = require("linux.request_socket").answering(opts.c, memory, socket, log),
+		serve_requests = require("linux.request_socket").answering(opts.c, memory, socket, log),
 		random = random,
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		unix_time = process.unix_time,
-		accessibility_bus = accessibility_bus,
-		desktop_tray = function()
+		connect_accessibility_bus = accessibility_bus,
+		create_desktop_tray = function()
 			return require("tray.status_notifier")(function() return open_bus("session") end, opts.app_id, opts.c.getpid(), function(f) socket.schedule(f, process.now_ms()) end)
 		end,
 		-- A desktop entry says it once for all users, and the desktop's settings choose.
-		open_with = nil,
+		find_file_association = nil,
 	} --: is_whole(computer, abilities.Computer)
 	return computer
 end

@@ -24,7 +24,7 @@ local zones = require("times.zones")
 --:   home = String,
 --:   data = String,
 --:   user = Number,
---:   zone = zones.Zone,
+--:   zone = zones.TimeZone,
 --:   unix_time = Function({}, { Number }),
 --:   later = Optional(Function({ Function({}, {}) }, {})),
 --: }
@@ -89,7 +89,7 @@ local function trash(o)
 		--: is(at, Optional(Number))
 		--: returns(String)
 		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
-		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock(o.zone, at or o.unix_time()))
+		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at or o.unix_time()))
 		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(one)
 			--: is(one, String)
 			return ("%%%02X"):format(one:byte() or 0)
@@ -187,7 +187,7 @@ local function trash(o)
 		if path:sub(1, 1) ~= "/" then path = place.top .. "/" .. path end
 		local year, month, day, hour, minute, second = text:match("\nDeletionDate=(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
 		local on = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(on, days.Day)
-		local at = year and days.is_real(on) and zones.unix_seconds(o.zone, days.clock(on, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0)) or nil
+		local at = year and days.is_valid_day(on) and zones.unix_seconds_from_clock(o.zone, days.clock_from_date_and_time(on, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0)) or nil
 		local noted = { path = place.things .. "/" .. name, origin = path, trashed_at_unix_seconds = at } --: is(noted, Noted)
 		return noted
 	end
@@ -255,7 +255,7 @@ local function trash(o)
 			end)
 		end)
 	end, delete = function(path, seen, told)
-		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
+		return folder.remove_unchanged_entry(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)
