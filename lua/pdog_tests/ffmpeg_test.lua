@@ -33,7 +33,7 @@ local function ask(path, text, numbers, bytes)
 		idle:recv(16, 50)
 	end
 	local room = bytes and memory.Bytes(bytes)
-	if answer and room then assert(process:read(0, room), answer.numbers[1] .. " are there") end
+	if answer and room then assert(process:read_from_shared_memory(0, room), answer.numbers[1] .. " are there") end
 	process:close()
 	return answer, why, room
 end
