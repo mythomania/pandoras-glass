@@ -47,7 +47,7 @@ local ITEM, MENU = "/StatusNotifierItem", "/StatusNotifierItem/Menu"
 local function shown(items)
 	local made, heard, waiting = made_up_bus(), {}, {}
 	local icon = status_notifier(function() return made.bus end, "pdog", 7, function(f) waiting[#waiting + 1] = f end).show_icon({ icon_title = "T", menu_items = function() return items end,
-		icon_pictures = { { picture_side = 1, argb_pixels = { 0x80010203 } } },
+		icon_pictures = { { picture_side = 1, unmultiplied_argb_pixels = { 0x80010203 } } },
 		icon_pressed = function(token) heard[#heard + 1] = "pressed " .. tostring(token) end, item_chosen = function(id, token) heard[#heard + 1] = id .. " " .. tostring(token) end })
 	return made, icon, heard, function()
 		local now = waiting
@@ -140,7 +140,7 @@ function M.the_pictures_come_from_the_icon_file()
 	local all = icon_file(icon_bytes(32))
 	eq(#all, 1)
 	eq(all[1].picture_side, 2)
-	eq_all(all[1].argb_pixels, { 0x80030201, 0, 0x08070605, 0x0C0B0A09 })
+	eq_all(all[1].unmultiplied_argb_pixels, { 0x80030201, 0, 0x08070605, 0x0C0B0A09 })
 	for _, broken in ipairs({ "", "x", icon_bytes(24), icon_bytes(32):sub(1, 80) }) do
 		local none, why = icon_file(broken)
 		eq(none, nil)

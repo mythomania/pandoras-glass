@@ -29,7 +29,7 @@ return function(bytes)
 			for y = side - 1, 0, -1 do
 				for x = 0, side - 1 do pixels[#pixels + 1] = number(first + (y * side + x) * 4, 4) end
 			end
-			all[#all + 1] = { picture_side = side, argb_pixels = pixels }
+			all[#all + 1] = { picture_side = side, unmultiplied_argb_pixels = pixels }
 		end
 	end
 	if #all == 0 then return nil, BROKEN end

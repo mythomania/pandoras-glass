@@ -9,7 +9,7 @@
 --   ShownIcon: remove_icon(): nothing is called any more
 
 --: TrayItem = { item_id = String, item_label = String, begins_group = Boolean }
---: TrayPicture = { picture_side = Number, argb_pixels = List(Number) }
+--: TrayPicture = { picture_side = Number, unmultiplied_argb_pixels = List(Number) }
 --: IconToShow = { icon_title = String, icon_pictures = List(TrayPicture), menu_items = Function({}, { List(TrayItem) }), icon_pressed = Function({ Optional(String) }, {}), item_chosen = Function({ String, Optional(String) }, {}) }
 --: ShownIcon = { items_changed = Function({}, {}), remove_icon = Function({}, {}) }
 --: DesktopTray = { show_icon = Function({ IconToShow }, { ShownIcon }) }
