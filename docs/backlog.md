@@ -243,7 +243,7 @@ might as well think carefully about it".
     - **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". There is one way to say what should be shown, everywhere in the program, and whatever can be typed there can be kept. The rest is the assistant's:
       - One that is kept has a name, and can have a color, an arrangement and settings. It exists even if nothing matches. Removing it doesn't remove what it shows.
       - "Unsorted notes" and "Not written yet" are such views, not hardcoded. So a search has to be able to ask for what is missing: no place, no text, nothing that links to it.
-      - What is written while a view is open gets the properties that make it appear there.
+      - What is written while a view is open gets a property for each condition that exactly one settable value fulfills: "work" and "not done", but not "work or study" or "longer than a page". If it still doesn't match the view, it stays visible while it is being written, and says that it won't be shown there later.
     - **Every way to look at notes is supported,** also those that the assistant doesn't find useful: a graph of the links, a folder tree at the side, a canvas, a note for each day. "we need to support everything".
     - **A vault is a saved view** ("'saved views'..."), so there is nothing to build for vaults alone. In two threads of the Obsidian forum, people split their notes so that the rest is out of the way and so that they notice where they are. What annoyed them: deciding where a note goes, switching, forgetting the other vault, no links between them, and setting up each one.
       What has to be really separate goes into another instance of the program (below), not into another store of the same one.
