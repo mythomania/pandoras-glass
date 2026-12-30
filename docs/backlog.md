@@ -153,6 +153,19 @@ might as well think carefully about it".
 - **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
   (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
   such as renaming: "i'm not a fan of string formatting" as the general form for that.
+- **Ideas from December 30,** none of them designed. Quotes are the user's, the rest is the assistant's:
+  - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
+    "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
+    <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
+  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
+  - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
+    Running extensions made for those in ours: "TEMPTING".
+  - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
+  - **OSD and widgets,** as in the user's Quickshell configuration. Both show a value, and differ in when they are seen. What was wrong there: "no direct manip", and that one can't make a clock of one's own by changing its fields.
+  - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal". A miss can't be taken back, so letters are only shown where it's known that the field isn't for a password.
+  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. Each key can have a sound of its own, which gives passwords away
+    as well. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
+  - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
   The D-Bus types for it and its menu are there, unused.
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
