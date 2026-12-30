@@ -42,7 +42,7 @@ Looked up in their documentation, forums and bug trackers. "Not found" means no 
 A thing in the app is already a value independent of its file: an opened picture is a `Picture`, a film a `Film` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Convert…" and "Convert to…" are the same action. It follows that
 
 - a copy in another format includes what is shown: an unsaved crop or drawing is in it, as it is in "Save as…";
-- resizing, trimming, turning, and choosing tracks are edits of the value, not options of converting. They are done before, with the tools that exist for them, and the dialog of converting doesn't repeat them. (For many files at once that needs composing, which is automation; see section 6. Section 8 asks about one exception, a size limit.)
+- trimming, turning, and choosing tracks are edits of the value, not options of converting. They are done before, with the tools that exist for them, and the dialog of converting doesn't repeat them. Width and height are different: the original isn't changed, so they are part of how the copy is made, as its quality is (section 4, "Width and height"). An earlier version of this page left them out; that made the most usual job of a batch converter impossible.
 - the action isn't specific to pictures. The same holds for sounds, films, tables (CSV, SQLite), data (JSON, YAML, TOML), texts (encodings: "Save as UTF-8" exists) and later documents and archives: each kind of value has formats it can be written in.
 
 In the terms of settled.md: reading is a projection `File => Picture`, writing is `Picture => File`, and a conversion is their composition, chosen per thing, type or in general like any other.
@@ -87,6 +87,15 @@ No "converter" type, no registry of pairs of formats: n readers and m writers gi
 
 Several are converted at a time; one failing doesn't stop the others.
 
+**Width and height.** The user: "what about width, height etc? exact values? minimum values? etc etc??" What follows was decided by assistants:
+
+- Width, height, the longer side and the shorter side can each be exactly, at most, at least or between so many pixels, and there is a percentage. All that is given holds at once, and an image changes as little as that allows. With one side given, the other follows from the proportions.
+- If an image can't have it in its proportions, somebody has to choose what gives: cut off (as much on both sides), a white border, or stretch. The window says how many images that concerns, or that it isn't known for some, and nothing is converted before it's chosen.
+- "At least", an exact value and a percentage can enlarge an image. The window says how many.
+- An image that already has the format, the quality and the dimensions that are wanted is left out.
+- In the window of "Convert…" this is one folded line, "Width and height: unchanged". "Resize and convert…" opens the same window with it unfolded, also for a single image and for one that is open. Nothing is called just "size", which could also mean bytes.
+- What is wanted is plain data (`picture/resizing.lua`), and resizing is a function of its own that takes an image and that (`picture/resized.lua`), so converting many is resizing and then saving.
+
 **Progress, stopping, failing.**
 
 - Progress is things done of all, and within a film its time. It is shown as other long changes are (store.md), and the window can be used meanwhile.
@@ -115,7 +124,7 @@ Not designed. What this design does so that it can come later without changing i
 
 - **Converting is a function of values, not a window.** `converting` takes things and a target and returns a `Running`. The action, the menu and the search only call it. A language that the app interprets would call the same function.
 - **The target is data** and can be written down, named and stored: a "preset" is such a value with a name, not a type of its own. None are shipped beyond the formats' defaults.
-- **Edits are separate projections.** "Make everything in this folder at most 2000 pixels wide and save it as WebP" is `resized` then `convert` over a list. Today the first can be done by hand per picture; doing it for many is composing, which is what automation is. This design does not add a second, smaller way to compose inside a convert dialog (XnConvert's "Actions" tab, Shutter Encoder's panels), because that would be the language under another name, and would have to be removed again.
+- **Edits are separate projections.** "Make everything in this folder at most 2000 pixels wide and save it as WebP" is resizing, then saving, over a list. That one is built, as how wide and high a copy gets is asked for with nearly every batch. Composing any others is what automation is. This design does not add a second, smaller way to compose inside a convert dialog (XnConvert's "Actions" tab, Shutter Encoder's panels), because that would be the language under another name, and would have to be removed again.
 - **Watch folders, schedules and rules** ("every screenshot becomes a JPEG") are automation and stay out.
 
 ## 7. Encoders we don't have
@@ -166,7 +175,7 @@ Whether GPL code in a separate, sandboxed process that the app starts makes the 
 Each with what would be taken if nothing is said.
 
 1. **Is converting "Convert…", one action for one thing or many,** rather than a converter window with a list and a queue? Taken: one action.
-2. **No resize, trim or track choice in the conversion,** because they are edits and composing them over many files is automation. That leaves "resize 200 photos and make them JPEG" impossible until automation exists, though it is what batch converters are used for most. Taken: none; or one exception, a "longest side at most … pixels" beside the quality, if you'd rather have it now.
+2. **No trim or track choice in the conversion,** because they are edits and composing them over many files is automation. Taken: none. Width and height are the exception (section 4).
 3. **Where copies go.** Taken: beside the original, same name, new ending, a number if taken. Not: a folder asked for each time, or a name template.
 4. **The original** stays, always. Taken: yes; "convert and remove the original" isn't offered.
 5. **Transparency into a format without it** (PNG to JPEG). Taken: white behind it, said as a loss before starting; the color is a setting.
@@ -196,6 +205,11 @@ Each with what would be taken if nothing is said.
   - Things that aren't on this computer's disk are left out and named. A folder's window in the web page doesn't offer it.
   - Measured on two processor cores of a desktop computer: 1000 PNG files of 800 × 600 (747 MB) to JPEG take 119.7 s one after the other and 57.6 s two at a time, with 67 and 117 MB for all converters together. More cores weren't tried.
   - Tried: broken files, names that are taken, a folder that can't be written to, a full file system (5 of 10 copies fit; the others are named with the reason, and no unfinished file is left), stopping, undoing over several folders.
+- **Width and height** (section 4) for the open picture and for many.
+  - `picture/resized.lua` calculates it itself, with a cubic filter, from the stored values with up to 16 bits, some rows at a time. FFmpeg's scaling isn't used because it lets the hidden colors of transparent pixels show at the edges. Compared with ImageMagick's Catrom filter: the same pixels for a 16-bit PNG and one with transparency, 61 dB for a JPEG that its metadata turns.
+  - SVG images are drawn at the new dimensions. Of an animation that becomes PNG or JPEG, the first image is resized. Resizing to WebP, AVIF and GIF wasn't tried.
+  - 1000 PNG files of 800 × 600 to JPEG with a longer side of 400 take 91.1 s one after the other and 47.7 s two at a time, on the same two cores.
+  - Not in the web page yet. A border is always white.
 - **Not built yet:** savers behind `media.saving`, other kinds of things than pictures.
 - **A typed number** is the format's own quality as its usual programs have it: "JPEG, quality 60/100" (1 to 100), and 0 to 100 for WebP and AVIF. Nothing is mapped between formats.
 - **WebP, AVIF and GIF, also animated:** written, checked by `lua/annotated_lua/all.lua`, and **not yet run in the app**.

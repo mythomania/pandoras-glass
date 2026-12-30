@@ -496,6 +496,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			scan = { lay = { kind = "down", gap = 0.5 * space } }, address = { color = palest, size = 0.875 },
 			actions = { lay = { kind = "across", gap = 0.5 * space } }, device = { lay = { kind = "down", gap = 0.25 * space } },
 			menu = over_all, item = item,
+			number = { fill = color("field", thin(paper, 0.5)), line = lined, across = 0.5, down = 0.25, round = 0.375 * round, least_w = 5, most_w = 5, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil },
 		}),
 		palette = looks.sheet({
 			page = { fill = color("ground", thin(paper, finder)), color = inked, halo = finder_edge, size = letters },

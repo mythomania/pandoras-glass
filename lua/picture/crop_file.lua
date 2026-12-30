@@ -10,6 +10,7 @@
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
 --       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. number: the format's own
 --         quality as the format's usual encoders have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
+--     part_dimensions: how wide and high the part gets (picture.resizing), or nil: as it is. Then no block of a JPEG is copied; `over` is resized with it. told(nil, why) if it can't be so
 --   formats() -> the other formats that can be written now
 --     new: bytes, is_png, format: "png", "jpeg" or what was asked for. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
@@ -25,6 +26,8 @@ local pictures = require("picture.picture")
 local png_file = require("draw.png_file")
 local png_rows = require("draw.png_rows")
 local readings = require("picture.metadata.reading")
+local resizeds = require("picture.resized")
+local resizing = require("picture.resizing")
 local tiffs = require("picture.metadata.tiff")
 local writing = require("picture.writing")
 
@@ -53,7 +56,8 @@ local EFFORT = 5
 --: Options = { memory = memories.Memory, reading = readings.Reading, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), quality = Function({}, { Optional(Number) }), write = Optional(writing.Writing) }
 --: Over = Function({ pictures.Part }, { memories.UInt32s })
 --: Quality = { step = Optional(String), most_bytes = Optional(Number), number = Optional(Number) }
---: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), quality = Optional(Quality), is_bare = Boolean, over = Optional(Over) }
+-- resized_part: what is encoded, if it has other dimensions than in `picture`. `part` is all of it then
+--: Wanted = { part_dimensions = Optional(resizing.WantedDimensions), resized_part = Optional(resizeds.ResizedPart), picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), quality = Optional(Quality), is_bare = Boolean, over = Optional(Over) }
 --: New = { bytes = String, is_png = Boolean, format = Optional(String), lost = Optional(String) }
 --: Told = Function({ Optional(New), Optional(String) }, {})
 --: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step }), is_jpeg = Function({ String }, { Boolean }), formats = Function({}, { List(String) }), crop = Function({ Wanted, Told }, {}) }
@@ -99,10 +103,12 @@ local function is_jpeg(bytes)
 end
 
 -- Whoever wanted the file can have closed the picture between two parts of it.
-local function read_from(picture, wanted, told)
-	--: is(picture, pictures.Picture); is(wanted, pictures.Wanted); is(told, pictures.Shown)
+local function read_from(source, wanted, told)
+	--: is(source, Wanted); is(wanted, pictures.Wanted); is(told, pictures.Shown)
 	--: returns()
+	local picture, resized = source.picture, source.resized_part
 	if picture.is_closed then return told(nil, "the image is closed") end
+	if resized then return resized.read_resized(wanted, told) end
 	picture:read(wanted, told)
 end
 
@@ -133,8 +139,8 @@ function M.new(o)
 		return turned.grid(picture.way, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 	end
 	-- Calls each(image, pause) for the part, some rows at a time.
-	local function bands(picture, part, is_deep, each, told)
-		--: is(picture, pictures.Picture); is(part, pictures.Part); is(is_deep, Boolean); is(each, Function({ pictures.Image, Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
+	local function bands(source, part, is_deep, each, told)
+		--: is(source, Wanted); is(part, pictures.Part); is(is_deep, Boolean); is(each, Function({ pictures.Image, Function({}, {}) }, {})); is(told, Function({ Optional(String) }, {}))
 		--: returns()
 		local rows = max(1, floor(BAND / part.width))
 		local function band(y)
@@ -143,7 +149,7 @@ function M.new(o)
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 			local wanted = { part = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.Wanted)
-			read_from(picture, wanted, function(image, why)
+			read_from(source, wanted, function(image, why)
 				if not image then return told(why or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
 					if trouble then told(trouble) else band(y + high) end
@@ -222,7 +228,7 @@ function M.new(o)
 			--: is(has_alpha, Boolean)
 			local rows = new_rows({ w = part.width, h = part.height, bits = is_deep and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color })
 			local top, paint = 0, painter(map)
-			bands(picture, part, is_deep, function(image, pause)
+			bands(wanted, part, is_deep, function(image, pause)
 				local deep, px, drawn = image.deep, image.px, over and over({ x = part.x, y = part.y + top, width = image.w, height = image.h }) or nil
 				top = top + image.h
 				local wide = image.w
@@ -268,7 +274,7 @@ function M.new(o)
 		if not picture.has_alpha then return write(false) end
 		-- Many files can have transparent pixels, but don't.
 		local is_opaque = true
-		bands(picture, part, is_deep, function(image, pause)
+		bands(wanted, part, is_deep, function(image, pause)
 			local deep, px, most = image.deep, image.px, is_deep and 65535 or 255
 			for i = 0, image.w * image.h - 1 do
 				if (deep and deep:get(i * 4 + 3) or floor(px:get(i) / 2 ^ 24)) < most then
@@ -286,9 +292,11 @@ function M.new(o)
 	local function as_jpeg(wanted, read, told, number)
 		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
 		--: returns()
-		local picture, jpeg, over, way = wanted.picture, wanted.jpeg, wanted.over, wanted.picture.way
-		local header = jpeg or jpegs.describe(wanted.bytes)
-		local w, h = header and header.width or way > 4 and picture.height or picture.width, header and header.height or way > 4 and picture.width or picture.height
+		local picture, jpeg, over, way = wanted.picture, wanted.jpeg, wanted.over, wanted.resized_part and 1 or wanted.picture.way
+		local resized = wanted.resized_part
+		local seen_width, seen_height = resized and resized.resize_plan.result_width or picture.width, resized and resized.resize_plan.result_height or picture.height
+		local header = jpeg or not resized and jpegs.describe(wanted.bytes) or nil
+		local w, h = header and header.width or way > 4 and seen_height or seen_width, header and header.height or way > 4 and seen_width or seen_height
 		local area, count = turned.as_stored(way, w, h, wanted.part), header and #header.components or picture.is_gray and 1 or 3
 		local profile, lost, head = picture.profile, {}, "" --: is(lost, List(String))
 		local space = profile and icc.space(profile) or ""
@@ -341,7 +349,7 @@ function M.new(o)
 					if trouble then return done(trouble) end
 					if #list == 0 then return band(top + high) end
 					local request = { part = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.Wanted)
-					read_from(picture, request, function(image, why)
+					read_from(wanted, request, function(image, why)
 						if not image then return done(why or "the image can't be read") end
 						local deep, px = image.deep, image.px
 						local from = deep and 65535 or 255
@@ -531,7 +539,7 @@ function M.new(o)
 				local high = min(rows, part.height - y)
 				local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 				local request = { number = number_, part = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.Wanted)
-				read_from(picture, request, function(got, trouble)
+				read_from(wanted, request, function(got, trouble)
 					if not got then return fail(trouble) end
 					local px, drawn, at = got.px, over and over(its) or nil, y * part.width * 4
 					run(function(pause)
@@ -587,8 +595,37 @@ function M.new(o)
 		end)
 	end
 
-	local function crop(wanted, told)
+	-- The same with another picture, if it's to have other dimensions; or nil and why it can't have them.
+	local function resized(wanted, told)
 		--: is(wanted, Wanted); is(told, Told)
+		--: returns(Optional(Wanted), Told, Optional(String))
+		local dimensions, part, picture, over = wanted.part_dimensions, wanted.part, wanted.picture, wanted.over
+		if not dimensions then return wanted, told, nil end
+		local plan, why = resizing.plan(dimensions, part.width, part.height)
+		if not plan then return nil, told, why end
+		if not resizing.is_changed(plan, part.width, part.height) then return wanted, told, nil end
+		local tools = { pixel_memory = o.memory, run_in_slices = run } --: is(tools, resizeds.ResizingTools)
+		local is_new_jpeg = wanted.is_jpeg or not wanted.format and not wanted.is_png and is_jpeg(wanted.bytes)
+		local new_over = nil --: is(new_over, Optional(Over))
+		if over then
+			local all = resizeds.over(tools, over, part, plan)
+			new_over = function(area) return all(area) end
+		end
+		local new = { part_dimensions = nil, resized_part = resizeds.new(tools, picture, part, plan), picture = picture, bytes = wanted.bytes, jpeg = nil, part = { x = 0, y = 0, width = plan.result_width, height = plan.result_height }, is_png = wanted.is_png, is_jpeg = is_new_jpeg, format = wanted.format,
+			quality = wanted.quality, is_bare = wanted.is_bare, over = new_over } --: is(new, Wanted)
+		-- The JPEG that it becomes doesn't know what the original was.
+		if not is_new_jpeg or not is_cmyk(wanted) then return new, told, nil end
+		return new, function(made, trouble)
+			if made then made.lost = "CMYK colors are converted to RGB." .. (made.lost and "\n" .. made.lost or "") end
+			told(made, trouble)
+		end, nil
+	end
+
+	local function crop(as_wanted, tell)
+		--: is(as_wanted, Wanted); is(tell, Told)
+		local new, told, problem = resized(as_wanted, tell)
+		if not new then return tell(nil, problem) end
+		local wanted = new
 		local function go(read)
 			--: is(read, Optional(readings.Read))
 			local quality, other = wanted.quality, OTHERS[wanted.format or ""]

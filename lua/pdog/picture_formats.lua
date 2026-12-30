@@ -3,21 +3,22 @@
 --   picture_formats.need(is_png, has_alpha, others, size) -> what "Convert…" needs: one of the formats, the one that the file doesn't have first; and, if "closest", "smaller", "smallest", "exact" or
 --     a size such as "500 kB" is typed, the formats that can have that quality. others: those besides PNG and JPEG that can be written here. size: that of the copy, if it isn't the file's
 --   picture_formats.ending(is_png, format) -> what the name of such a file ends in, without the dot; nil: as the file that it was made from
---   picture_formats.read(value) -> a How, or nil if it isn't one. value: what was chosen, or what somebody wrote who calls the action: "png", "jpeg", or an object with the fields of a How
---   How: format: "png", "jpeg", "webp", "avif" or "gif". step: "closest", "smaller", "smallest" or "exact"; most_bytes: the largest that the file may be; number: the format's own quality, up to 100, as its usual programs have it. Only for a format that has them
+--   picture_formats.read(value) -> a How, or nil if it isn't one. value: what was chosen, or what somebody wrote who calls the action: "png", "jpeg", or an object with the fields of a How, and `dimensions` as picture.resizing reads it
+--   How: format: "png", "jpeg", "webp", "avif" or "gif". step: "closest", "smaller", "smallest" or "exact"; most_bytes: the largest that the file may be; number: the format's own quality, up to 100, as its usual programs have it. Only for a format that has them. wanted_dimensions: how wide and high the copy gets (picture.resizing), for every format; nil: as the original
 --   picture_formats.label(how) -> such as "JPEG, at most 500 kB"
 --   picture_formats.written(how) -> it as such an object, for `read`
 --   picture_formats.lacks(how) -> what such a file can't hold, as sentences for the person, or "" if it holds all that a picture can have
 --   picture_formats.is_of(how, format) -> whether a file in this format, by its name in media.recognizing, is already in that of the How
---   picture_formats.can_leave(how, format, bytes) -> whether such a file with so many bytes already is all that was chosen, so that a copy would only lose quality
+--   picture_formats.can_leave(how, format, bytes) -> whether such a file with so many bytes already is all that was chosen but for its dimensions, so that a copy would only lose quality
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local resizing = require("picture.resizing")
 local texts = require("unicode.texts")
 local values = require("web.values")
 
 local M = {}
 
---: How = { format = String, step = Optional(String), most_bytes = Optional(Number), number = Optional(Number) }
+--: How = { format = String, step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions) }
 -- recognized: its name in media.recognizing. cannot_hold: of what a picture can have.
 -- is_exact: always. can_be_exact: with the step "exact". has_steps: it has qualities. moves: it can be an animation
 --: Format = { recognized = String, cannot_hold = String, id = String, label = String, words = String, ending = String, is_exact = Boolean, can_be_exact = Boolean, has_steps = Boolean, has_alpha = Boolean, moves = Boolean, note = String, least = Number }
@@ -51,6 +52,7 @@ function M.label(how)
 	for _, one in ipairs(STEPS) do if one.id == how.step then out = out .. ", " .. one.label end end
 	if how.number then out = out .. ", quality " .. how.number .. "/100" end
 	if how.most_bytes then out = out .. ", at most " .. size_text(how.most_bytes) end
+	if how.wanted_dimensions then out = out .. ", " .. resizing.label(how.wanted_dimensions) end
 	return out
 end
 
@@ -61,6 +63,7 @@ function M.written(how)
 	if how.step then fields.step = how.step end
 	if how.most_bytes then fields.most_bytes = how.most_bytes end
 	if how.number then fields.number = how.number end
+	if how.wanted_dimensions then fields.dimensions = resizing.written(how.wanted_dimensions) end
 	return { is = "object", fields = fields }
 end
 
@@ -206,7 +209,7 @@ function M.read(value)
 	local id, step, most, quality = type(value) == "string" and value or f.format, f.step, f.most_bytes, f.number
 	for _, format in ipairs(FORMATS) do
 		if format.id == id then
-			local out = { format = format.id } --: is(out, How)
+			local out = { format = format.id, wanted_dimensions = resizing.read(f.dimensions) } --: is(out, How)
 			if type(most) == "number" and most >= 1 and format.has_steps then out.most_bytes = most end
 			if type(quality) == "number" and quality >= format.least and quality <= 100 and format.has_steps then out.number = quality end
 			for _, one in ipairs(STEPS) do

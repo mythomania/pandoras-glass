@@ -1,6 +1,6 @@
 -- The windows of converting many pictures (pdog.converting): what will be done, before it's done, and which pictures weren't converted, at the end.
 --
---   converting_window.open(options, as of pdog.confirm, title, page, closed) -> close, or nil and why there's no window. page() -> what is in it, asked for again when something it reads changes. closed(): it's gone, however
+--   converting_window.open(options, as of pdog.confirm, title, page, closed) -> close, or nil and why there's no window. page(look, kept) -> what is in it, asked for again when something it reads changes. closed(): it's gone, however
 --   converting_window.reasons(reasons, look, unfolded, press) -> Things: for each reason a line that unfolds into the names. unfolded: which are open. press(path): a name was pressed; nil: they can't be
 --   ImagesByReason: reason_order: the reasons, in the order in which they came. images_of_reason: of each, the paths of those that have it. all_images: how many. add_to_reason(path, why)
 local confirm = require("pdog.confirm")
@@ -19,7 +19,7 @@ local M = {}
 --: ImagesByReason = { reason_order = List(String), images_of_reason = Map(String, List(String)), all_images = Number, add_to_reason = Function({ String, String }, {}) }
 --: UnfoldedReasons = { is_unfolded = Function({ String }, { Boolean }), set_unfolded = Function({ String, Boolean }, {}) }
 
-local WIDE, HIGH = 520, 420
+local WIDE, HIGH = 520, 600
 -- So many names are listed for a reason. The others are counted.
 local MOST_NAMES = 200
 
@@ -58,7 +58,7 @@ function M.reasons(reasons, look, unfolded, press)
 end
 
 function M.open(o, title, page, closed)
-	--: is(o, confirm.Options); is(title, String); is(page, Function({ looks.Sheet }, { List(things.Thing) })); is(closed, Function({}, {}))
+	--: is(o, confirm.Options); is(title, String); is(page, Function({ looks.Sheet, keeping.Kept }, { List(things.Thing) })); is(closed, Function({}, {}))
 	--: returns(Optional(Function({}, {})), Optional(String))
 	local kept, opened, is_over = keeping.new(nil), nil, false --: is(opened, Optional(ui_windows.Opened))
 	local function finish()
@@ -74,7 +74,7 @@ function M.open(o, title, page, closed)
 			return seen.line, seen.round.window
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
 			local look = o.seen().sharing
-			return { title = title, look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = page(look) } }
+			return { title = title, look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = page(look, kept) } }
 		end }),
 		with = function()
 			return { event = function(e)

@@ -263,7 +263,8 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   mount_image = Optional(Function({ String, Function({ String }, {}), Function({ Thing }, {}) }, {})),
 --:   pack = Optional(Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {})),
 --:   pack_formats = Optional(Function({}, { List(packings.Format) })),
---:   convert_files = Optional(Function({ List(Thing), picture_formats.How, Own, doing.Done }, {})),
+--:   convert_files = Optional(Function({ List(Thing), picture_formats.How, Own, Boolean, doing.Done }, {})),
+--:   ask_dimensions = Optional(way.AskDimensions),
 --:   convert_formats = Optional(Function({}, { List(String) })),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
@@ -1452,12 +1453,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if convert and can_convert and own then
 			local by, others = own, program.convert_formats
-			out[#out + 1] = { id = "convert", needs = { picture_formats.need(not are_jpeg, true, others and others() or {}, nil) }, run = function(given, context)
+			for _, id in ipairs({ "convert", "convert_resized" }) do out[#out + 1] = { id = id, needs = { picture_formats.need(not are_jpeg, true, others and others() or {}, nil) }, run = function(given, context)
 				local how = picture_formats.read(given.format)
-				if how then convert(what, how, by, did) else say("Not converted: unknown format.") end
+				if how then convert(what, how, by, id == "convert_resized", did) else say("Not converted: unknown format.") end
 				context.finish()
-			end }
-			needs_all.convert = true
+			end } end
+			needs_all.convert, needs_all.convert_resized = true, true
 		end
 		-- What is in the trash can't go there again; an item of it can be put back, and the trash itself emptied.
 		local trashing, by_own = program.trash, own
@@ -2897,7 +2898,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local follow_link = program.follow_link
 		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
 		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
-		by.open({ against = against, is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_held = false, on = nil }) end, refuse = function(why)
+		by.open({ choose_dimensions = program.ask_dimensions, against = against, is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_held = false, on = nil }) end, refuse = function(why)
 			refused = why
 			noted:wrote("refused")
 		end, drag_of = function(input, among)

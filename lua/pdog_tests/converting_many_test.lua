@@ -1,6 +1,7 @@
 -- Copies of many pictures in another format, by picture.converting. Its hand is in this process; FFmpeg runs in locked processes.
 local converting = require("picture.converting")
 local converting_here = require("picture.converting_here")
+local dimension_sorting = require("pdog.dimension_sorting")
 local picture_formats = require("pdog.picture_formats")
 local pictures = require("picture.picture")
 local png_files = require("draw.png_file")
@@ -74,16 +75,19 @@ local RED = 0xffff0000
 function T.what_is_found_and_what_is_left_out()
 	with({ ["sea.png"] = small_png(RED), ["sea.jpg"] = test_picture("four.jpg"), ["notes.txt"] = "words", ["below/one.png"] = small_png(RED), ["below/two.txt"] = "words", [".hidden.png"] = small_png(RED) }, function(folder)
 		local out = looked({ folder }, JPEG)
-		eq(#out.found, 1)
-		eq(out.found[1].copy_name, "sea 2.jpg")
-		eq(out.found[1].is_copy_numbered, true)
-		eq(out.found[1].image_pixels, 16)
-		eq(out.left["sea.jpg"], "Already JPEG.")
+		-- The JPEG is only converted if it's to change.
+		eq(#out.found, 2)
+		eq(out.found[1].is_already_so, true)
+		eq(out.found[1].image_width .. " " .. out.found[1].image_height, "48 32")
+		eq(out.found[2].copy_name, "sea 2.jpg")
+		eq(out.found[2].is_copy_numbered, true)
+		eq(out.found[2].image_pixels, 16)
+		eq(out.found[2].is_already_so, false)
 		eq(out.others, 1)
 		eq(out.below, 1)
 		eq(out.folders, 1)
 		out = looked({ folder }, JPEG, true)
-		eq(#out.found, 2)
+		eq(#out.found, 3)
 		eq(out.found[1].copy_folder, folder .. "/below")
 		eq(out.others, 2)
 		eq(looked({ folder .. "/notes.txt" }, JPEG).left["notes.txt"], "Not a picture.")
@@ -211,8 +215,55 @@ function T.to_png_and_nothing_twice()
 	with({ ["four.jpg"] = test_picture("four.jpg") }, function(folder)
 		eq(converted(new(), looked({ folder }, PNG).found, PNG)["four.jpg"].written_name, "four.png")
 		local out = looked({ folder }, PNG)
-		eq(out.left["four.png"], "Already PNG.")
-		eq(out.found[1].copy_name, "four 2.png")
+		local sorted = dimension_sorting.sorted(out.found, PNG)
+		eq(sorted.left_images[1].left_why, "Already PNG.")
+		eq(#sorted.changed_images, 1)
+		eq(sorted.changed_images[1].copy_name, "four 2.png")
+	end)
+end
+
+local function resizing_to(wanted) return { format = "jpeg", wanted_dimensions = wanted } end
+
+function T.what_width_and_height_mean_for_each()
+	local function image(name, width, height, is_already_so) return { original_path = name, copy_folder = "", copy_name = name, is_copy_numbered = false, image_pixels = width and width * height, image_width = width, image_height = height, is_already_so = is_already_so } end
+	local all = { image("wide", 400, 300, false), image("small", 40, 30, true), image("square", 200, 200, true), image("unknown", nil, nil, false) }
+	local sorted = dimension_sorting.sorted(all, resizing_to({ longer_side_limits = { at_most = 100 } }))
+	eq(#sorted.changed_images, 3)
+	eq(sorted.left_images[1].left_path, "small")
+	eq(sorted.left_images[1].left_why, "Already JPEG, with this width and height.")
+	eq(sorted.enlarged_count + sorted.misfit_count, 0)
+	eq(sorted.unmeasured_count, 1)
+	sorted = dimension_sorting.sorted(all, resizing_to({ width_limits = { at_least = 80, at_most = 80 }, height_limits = { at_least = 60, at_most = 60 } }))
+	eq(sorted.misfit_count, 1)
+	eq(sorted.enlarged_count, 1)
+	eq(#sorted.changed_images, 4)
+	eq(sorted.changed_images[2].image_pixels, 4800)
+	eq(#dimension_sorting.sorted(all, resizing_to({ scale_percent = 1e5 })).left_images, 3)
+end
+
+function T.many_get_another_width_over_a_connection()
+	local apart = require("picture.converting_apart")
+	local connect = require("linux.connections")(support.libc, memory, sockets)
+	local function start()
+		return apart.start(function()
+			local c = support.libc
+			local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_NONBLOCK + c.SOCK_CLOEXEC, 0)
+			apart.serve(connect(other), new_hand(files))
+			return connect(assert(one))
+		end)
+	end
+	with({ ["four.jpg"] = test_picture("four.jpg"), ["red.png"] = small_png(RED) }, function(folder)
+		local how = resizing_to({ width_limits = { at_least = 12, at_most = 12 } })
+		local out = converted(new(start), dimension_sorting.sorted(looked({ folder }, how).found, how).changed_images, how)
+		eq(out["four.jpg"].written_name, "four 2.jpg")
+		eq(out["red.png"].written_name, "red.jpg")
+		local all = looked({ folder }, how).found
+		eq(all[1].original_path:match("[^/]*$") .. " " .. all[1].image_width .. " " .. all[1].image_height, "four 2.jpg 12 8")
+		eq(all[4].original_path:match("[^/]*$") .. " " .. all[4].image_width .. " " .. all[4].image_height, "red.png 4 4")
+		eq(files.read_file(folder .. "/four.jpg"), test_picture("four.jpg"))
+		-- Nobody chose what gives.
+		how = resizing_to({ width_limits = { at_least = 12, at_most = 12 }, height_limits = { at_least = 2, at_most = 2 } })
+		assert(converted(new(start), { looked({ folder .. "/red.png" }, how).found[1] }, how)["red.png"].failed_why:find("proportions", 1, true))
 	end)
 end
 

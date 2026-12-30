@@ -18,6 +18,7 @@ local picture_formats = require("pdog.picture_formats")
 local pictures = require("picture.picture")
 local recognizing = require("media.recognizing")
 local sources = require("film.source")
+local tiffs = require("picture.metadata.tiff")
 
 local M = {}
 
@@ -60,10 +61,10 @@ function M.new(o, cropping, png_chunk)
 		file:close()
 		return first, not first and because("Can't be read", trouble) or nil, status.size
 	end
-	-- Its pixels, if its format says so at the beginning.
-	local function pixels_of(first)
+	-- How wide and high it's seen, if its format says so at the beginning.
+	local function dimensions_of(first)
 		--: is(first, String)
-		--: returns(Optional(Number))
+		--: returns(Optional(Number), Optional(Number))
 		local found = founds.new("")
 		for _, one in ipairs(all_containers) do
 			if one.is(first:sub(1, 64)) then
@@ -72,7 +73,19 @@ function M.new(o, cropping, png_chunk)
 			end
 		end
 		local width, height = found.width, found.height
-		return width and height and width > 0 and height > 0 and width * height or nil
+		if not (width and height and width > 0 and height > 0) then return nil, nil end
+		for _, block in ipairs(found.blocks) do
+			if block.kind == "exif" then
+				local way = attempt(function()
+					local tiff = tiffs.open(block.bytes, false)
+					local tag = tiffs.find(tiff, "Image", tiffs.ORIENTATION)
+					return tag and tiffs.numbers(tiff, tag)[1] or 1
+				end)
+				if way and way > 4 and way <= 8 then return height, width end
+				break
+			end
+		end
+		return width, height
 	end
 
 	local function look(what, hearing)
@@ -117,7 +130,7 @@ function M.new(o, cropping, png_chunk)
 				return
 			end
 			if not first then return hearing.not_convertible(at, why or "Can't be read.") end
-			if format and picture_formats.can_leave(how, format, size) then return hearing.not_convertible(at, "Already " .. picture_formats.label({ format = how.format }) .. (how.most_bytes and " and small enough." or ".")) end
+			local is_already = format ~= nil and picture_formats.can_leave(how, format, size)
 			local place = place_of(folder)
 			local trouble = place.closed_why
 			if trouble then return hearing.not_convertible(at, trouble) end
@@ -126,8 +139,10 @@ function M.new(o, cropping, png_chunk)
 				copy = stem .. (number > 1 and " " .. number or "") .. "." .. ending
 				number = number + 1
 			until not place.taken_names[copy]
-			place.taken_names[copy] = true
-			local found = { original_path = at, copy_folder = folder, copy_name = copy, is_copy_numbered = number > 2, image_pixels = pixels_of(first) } --: is(found, converting.ImageToConvert)
+			-- Whether it's converted is decided later. If it is, it takes the next free name.
+			if not is_already then place.taken_names[copy] = true end
+			local width, height = dimensions_of(first)
+			local found = { original_path = at, copy_folder = folder, copy_name = copy, is_copy_numbered = number > 2, image_pixels = width and height and width * height, image_width = width, image_height = height, is_already_so = is_already } --: is(found, converting.ImageToConvert)
 			hearing.to_convert(found)
 		end
 		local function tell_others()
@@ -258,7 +273,7 @@ function M.new(o, cropping, png_chunk)
 			if not picture then return fail(because("Can't be read", reason), false) end
 			own.opened_picture = picture
 			local wanted = { picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = how.format == "png", is_jpeg = how.format == "jpeg", format = how.format,
-				quality = { step = how.step, most_bytes = how.most_bytes, number = how.number }, is_bare = false, over = nil } --: is(wanted, crop_files.Wanted)
+				quality = { step = how.step, most_bytes = how.most_bytes, number = how.number }, is_bare = false, over = nil, part_dimensions = how.wanted_dimensions } --: is(wanted, crop_files.Wanted)
 			cropping.crop(wanted, function(new, reason_)
 				if own.is_given_up then return end
 				if not new then return fail(because("Can't be converted", reason_), false) end

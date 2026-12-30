@@ -202,6 +202,7 @@ M.people = {
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window then shows the new file, and the original stays as it was last saved.", asks = "Save as", is_here = true },
 	convert = { label = "Convert…", about = "New files in another format, beside the originals, which stay as they are.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”" },
+	convert_resized = { label = "Resize and convert…", about = "New files with another width and height, beside the originals, which stay as they are.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”" },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", slot_group = "view", is_here = true },
@@ -500,6 +501,7 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_as = "save a copy to another folder place name new file duplicate export",
 	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
+	convert_resized = "convert scale resize width height dimensions pixels percent smaller larger shrink enlarge crop fit export picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
 	as_table = "grid rows columns",
@@ -615,6 +617,7 @@ M.bindings = {
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_as", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "convert", scope = "thing" },
+	{ id = "convert_resized", scope = "thing" },
 	-- Before "next_tab" and "previous_tab", which have the same keys: the first binding whose action is there gets a key, so in a file with several tables these are the
 	-- tables' (as in spreadsheet programs), and the tabs' everywhere else (as in browsers). Ctrl+Tab is the tabs' alone.
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
@@ -914,6 +917,7 @@ M.groups = {
 		save_all
 		save_as
 		convert
+		convert_resized
 		save_without_metadata
 		discard
 		keep_mine

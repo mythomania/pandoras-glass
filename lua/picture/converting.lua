@@ -12,7 +12,8 @@
 --     all_found(): that was all of what is converted
 --     in_subfolders(pictures, folders): there are so many pictures in so many folders below the given ones, as far as they were counted. Only if has_subfolders is false
 --     look_ended(why): nothing more comes. why: nil, or why it couldn't be finished
---   ImageToConvert: copy_folder, copy_name: where the copy goes. is_copy_numbered: its name has a number, as the one without is taken. image_pixels: nil: not known without decoding it
+--   ImageToConvert: copy_folder, copy_name: where the copy goes. is_copy_numbered: its name has a number, as the one without is taken. image_pixels: at most of the original and its copy; nil: not known without decoding it. image_width, image_height: as it's seen, nil: likewise.
+--     is_already_so: it already has the format and the quality that are wanted, so only other dimensions are a reason to convert it
 --   ConvertedCopy: written_name: another one than copy_name if that was taken meanwhile. copy_lacks: what it lacks, one per line, or nil. failed_why: nil, or why there is no copy, and then the others are nil. is_folder_closed: nothing can be written into the folder, so it isn't only this picture's fault
 --
 --   Converter: does one thing at a time.
@@ -25,7 +26,7 @@ local picture_formats = require("pdog.picture_formats")
 
 local M = {}
 
---: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_numbered = Boolean, image_pixels = Optional(Number) }
+--: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_numbered = Boolean, image_pixels = Optional(Number), image_width = Optional(Number), image_height = Optional(Number), is_already_so = Boolean }
 --: PickedForConverting = { picked_paths = List(String), has_subfolders = Boolean, copy_format = picture_formats.How }
 --: LookingResults = { to_convert = Function({ ImageToConvert }, {}), not_convertible = Function({ String, String }, {}), not_images = Function({ Number }, {}), all_found = Function({}, {}), in_subfolders = Function({ Number, Number }, {}), look_ended = Function({ Optional(String) }, {}) }
 --: ConvertedCopy = { written_name = Optional(String), copy_byte_count = Optional(Number), copy_lacks = Optional(String), failed_why = Optional(String), is_folder_closed = Boolean }

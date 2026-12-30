@@ -5,7 +5,7 @@
 --
 -- Messages are packed lists of texts (finding.telling), of which the first says what it is:
 --   to the process: "look", FORMAT, "deep" or "", PATH...; "convert", FORMAT, PART, PATH, FOLDER, NAME; "stop"
---   from it: "found", PATH, FOLDER, NAME, "numbered" or "", PIXELS or ""; "left", PATH, WHY; "others", COUNT; "looked"; "below", PICTURES, FOLDERS; "ended", WHY or ""; "made", NAME, BYTES, LOST or ""; "failed", WHY, "place" or ""; "stopped"
+--   from it: "found", PATH, FOLDER, NAME, "numbered" or "", PIXELS or "", WIDTH or "", HEIGHT or "", "already" or ""; "left", PATH, WHY; "others", COUNT; "looked"; "below", PICTURES, FOLDERS; "ended", WHY or ""; "made", NAME, BYTES, LOST or ""; "failed", WHY, "place" or ""; "stopped"
 --   FORMAT: a How of pdog.picture_formats as JSON
 local converting = require("picture.converting")
 local json = require("web.json")
@@ -54,7 +54,7 @@ function M.start(begin)
 		end
 		local heard = hearing
 		if not heard then return end
-		if what == "found" then heard.to_convert({ original_path = first, copy_folder = second, copy_name = third, is_copy_numbered = message[5] == "numbered", image_pixels = tonumber(message[6] or "") })
+		if what == "found" then heard.to_convert({ original_path = first, copy_folder = second, copy_name = third, is_copy_numbered = message[5] == "numbered", image_pixels = tonumber(message[6] or ""), image_width = tonumber(message[7] or ""), image_height = tonumber(message[8] or ""), is_already_so = message[9] == "already" })
 		elseif what == "left" then heard.not_convertible(first, second)
 		elseif what == "others" then heard.not_images(tonumber(first) or 0)
 		elseif what == "looked" then heard.all_found()
@@ -113,7 +113,7 @@ function M.serve(stream, hand)
 			local paths = {} --: is(paths, List(String))
 			for i = 4, #message do paths[#paths + 1] = message[i] end
 			hand.look_through({ picked_paths = paths, has_subfolders = message[3] == "deep", copy_format = how }, {
-				to_convert = function(one) send({ "found", one.original_path, one.copy_folder, one.copy_name, one.is_copy_numbered and "numbered" or "", one.image_pixels and digits(one.image_pixels) or "" }) end,
+				to_convert = function(one) send({ "found", one.original_path, one.copy_folder, one.copy_name, one.is_copy_numbered and "numbered" or "", one.image_pixels and digits(one.image_pixels) or "", one.image_width and digits(one.image_width) or "", one.image_height and digits(one.image_height) or "", one.is_already_so and "already" or "" }) end,
 				not_convertible = function(path, why) send({ "left", path, why }) end,
 				not_images = function(count) send({ "others", digits(count) }) end,
 				all_found = function() send({ "looked" }) end,
@@ -121,7 +121,7 @@ function M.serve(stream, hand)
 				look_ended = function(why) send({ "ended", why or "" }) end,
 			})
 		elseif what == "convert" then
-			hand.convert_image({ original_path = message[4] or "", copy_folder = message[5] or "", copy_name = message[6] or "", is_copy_numbered = false, image_pixels = nil }, how, message[3] or "", function(made)
+			hand.convert_image({ original_path = message[4] or "", copy_folder = message[5] or "", copy_name = message[6] or "", is_copy_numbered = false, image_pixels = nil, image_width = nil, image_height = nil, is_already_so = false }, how, message[3] or "", function(made)
 				if made.failed_why then send({ "failed", made.failed_why, made.is_folder_closed and "place" or "" }) else send({ "made", made.written_name or "", digits(made.copy_byte_count or 0), made.copy_lacks or "" }) end
 			end)
 		end
