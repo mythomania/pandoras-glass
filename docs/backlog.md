@@ -355,6 +355,14 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - "pcall is fine no? error not fine": `attempt` goes, as it was only there because the checker couldn't say what `pcall` returns. Now it can: `returns(True, T)` and `returns(False, LuaErrorMessage)`,
     where `LuaErrorMessage = String` is a newtype ("neat"). Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
     Missing: a way to say several kinds of results for what has no body, such as `pcall` and `io.open`.
+- **Generating code,** talked through on December 30, not designed as a whole. "in general we should codegen whenever possible?" Today more than ten generators each put Lua together from pieces of text,
+  and most generated files aren't compared with what their generator makes. What isn't quoted is the assistant's:
+  - A generator only knows an interface that it hands syntax to, one function for each kind of syntax, generic in what an expression and a statement are. "doesnt DIP make tree vs streaming a non-choice":
+    behind it can be a tree, text that is written right away, or a comparison with the file that is there. Turning a finished tree into text is a walk that calls the same functions.
+  - Leaving a variable that doesn't exist to the checker afterwards is a "copout" (the user). So a variable is only had by declaring it, or from what a library or another file really has, and reading one takes that and
+    not a name. The writer refuses one that is used outside of its block, while generating ("yeah").
+  - To start with: PDF, from the Arlington PDF Model (tables of all objects and their keys, Apache 2.0, <https://github.com/pdf-association/arlington-pdf-model>), for the writer in pdf_pages.md; and one of the generators
+    that exist, to see what the two share. The user's `rescribe` has schemas for Office files and OpenDocument, lists of names for them, and example files.
 
 ## Not planned yet
 
