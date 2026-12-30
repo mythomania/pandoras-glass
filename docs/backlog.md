@@ -293,8 +293,9 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - What names are for, December 30: that whoever reads the code, mostly an LLM, gets it right from the words alone and doesn't have to guess or go and look. "the names have to be *correct*,
     forcing ambiguity due to a reader not knowing makes no sense". So things that mean something different have different names, and things that mean the same have the same one. How common, how long or
     how much used elsewhere a word is doesn't count.
-  - `type` alone is ambiguous until it's defined, as in everyday language anything can be a type of something. The assistant's definition: it says which values something can have. By that a field
-    of a C struct has a `type`, and a mounted disk doesn't: `"ext4"` is the format of its file system. Renaming waits for the vocabulary.
+  - `type` alone is ambiguous, also in code, and a definition in the docs doesn't change that for whoever reads the name. So the name says which: `c_type` for the field of a C struct, `lua_type`,
+    `media_type`, and `data_type` for one of a type system in general ("sounds about right"). What isn't one of those gets the name of what it is: `"ext4"`, the `type` of a mounted disk today, is the
+    format of its file system. Where a format of others says `type`, as a browser does for a dropped file, that stays where it's read. Renaming waits for the vocabulary.
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
