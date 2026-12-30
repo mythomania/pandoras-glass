@@ -9,7 +9,7 @@
 --
 -- That a word is somewhere in a mail or in its text, the server is believed, as every mail that it finds would have to be read otherwise. Conditions within "not" and "any of" aren't
 -- asked for, but looked at here, which reads mails if it's about their text.
-local by_asking = require("search.searchable").create_searchable_from_requests
+local create_searchable_from_requests = require("search.searchable").create_searchable_from_requests
 local mails = require("mail.mail")
 local property = require("search.property")
 local results = require("results")
@@ -101,7 +101,7 @@ function M.search_mails(knows_text, list, conditions, told)
 	--: is(told, results.ResultCallback(results.ListPage(Mail)))
 	--: returns(Running)
 	local asked, rest = narrowed_by(conditions, knows_text)
-	return by_asking(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find_items(rest, told)
+	return create_searchable_from_requests(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find_items(rest, told)
 end
 
 return M

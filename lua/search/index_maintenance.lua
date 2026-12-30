@@ -47,12 +47,12 @@ function M.create_server(options)
 			--: is(maintained_index, Optional(MaintainedIndex)); is(texts, List(String))
 			--: returns()
 			if not maintained_index then
-				texts[#texts + 1] = "none"
+				texts[#texts + 1] = "not maintained"
 				return
 			end
 			local state = maintained_index.maintainer.get_state_with_data_losses()
 			local error_message = state.error_message
-			for _, text in ipairs({ "kept", yes_or_no_from_boolean(state.is_whole), yes_or_no_from_boolean(state.is_up_to_date), yes_or_no_from_boolean(state.is_heard), yes_or_no_from_boolean(state.is_working), yes_or_no_from_boolean(error_message ~= nil), error_message or "", tostring(maintained_index.finished_refresh_count), maintained_index.refresh_error_message, maintained_index.maintainer.get_source_revision(), tostring(#state.losses) }) do texts[#texts + 1] = text end
+			for _, text in ipairs({ "maintained", yes_or_no_from_boolean(state.has_completed_pass), yes_or_no_from_boolean(state.is_up_to_date), yes_or_no_from_boolean(state.is_notified_immediately), yes_or_no_from_boolean(state.is_working), yes_or_no_from_boolean(error_message ~= nil), error_message or "", tostring(maintained_index.finished_refresh_count), maintained_index.refresh_error_message, maintained_index.maintainer.get_source_revision(), tostring(#state.losses) }) do texts[#texts + 1] = text end
 			for _, loss in ipairs(state.losses) do
 				local since_unix_seconds = loss.since_unix_seconds
 				texts[#texts + 1], texts[#texts + 2], texts[#texts + 3] = loss.lost_item_description, loss.reason, since_unix_seconds and ("%.0f"):format(since_unix_seconds) or ""
@@ -111,7 +111,7 @@ function M.create_server(options)
 				return response
 			end
 			if not maintained_index then error(NOT_MAINTAINED_MESSAGE, 0) end
-			if operation_name == "again" then
+			if operation_name == "refresh" then
 				maintained_index.requested_refresh_count = maintained_index.requested_refresh_count + 1
 				local refresh_number = maintained_index.requested_refresh_count
 				maintained_index.maintainer.refresh(function(result)
@@ -120,12 +120,12 @@ function M.create_server(options)
 					schedule_notification(maintained_index)
 				end)
 				response[1] = tostring(refresh_number)
-			elseif operation_name == "waiting" then
+			elseif operation_name == "list pending keys" then
 				local max_count = tonumber(arguments[1]) or 0
 				for _, key in ipairs(maintained_index.maintainer.list_pending_keys()) do if #response < max_count then response[#response + 1] = key end end
-			elseif operation_name == "queue" then maintained_index.maintainer.queue_keys(arguments)
-			elseif operation_name == "hold" then maintained_index.maintainer.set_indexing_paused(arguments[1] == "yes")
-			else error("an unknown question", 0) end
+			elseif operation_name == "queue keys" then maintained_index.maintainer.queue_keys(arguments)
+			elseif operation_name == "set indexing paused" then maintained_index.maintainer.set_indexing_paused(arguments[1] == "yes")
+			else error("unknown request", 0) end
 			return response
 		end, is_working = function()
 			for _, maintained_index in pairs(indexes_by_path) do if maintained_index.maintainer.get_state_with_data_losses().is_working then return true end end
@@ -142,7 +142,7 @@ function M.create_client(options)
 	--: is(options, IndexMaintenanceClientOptions)
 	--: returns(indexed_source.RemoteIndexer)
 	local event_loop, index_file = options.event_loop, options.index_file
-	local state = { is_whole = false, is_up_to_date = false, is_heard = false, is_working = true, error_message = nil, losses = {} } --: is(state, indexed_source.IndexStateWithDataLosses)
+	local state = { has_completed_pass = false, is_up_to_date = false, is_notified_immediately = false, is_working = true, error_message = nil, losses = {} } --: is(state, indexed_source.IndexStateWithDataLosses)
 	local is_started, is_closed, is_paused, keys_before_start, source_revision, finished_refresh_count, refresh_error_message = false, false, nil, {}, nil, 0, ""
 	--: is(is_started, Boolean); is(is_closed, Boolean); is(is_paused, Optional(Boolean)); is(keys_before_start, List(String)); is(source_revision, Optional(String)); is(finished_refresh_count, Number); is(refresh_error_message, String)
 	local pending_refreshes = {} --: is(pending_refreshes, List(PendingRefresh))
@@ -173,7 +173,7 @@ function M.create_client(options)
 	local function request_refresh(refresh)
 		--: is(refresh, PendingRefresh)
 		--: returns()
-		index_file.request_maintenance("again", {}, function(result)
+		index_file.request_maintenance("refresh", {}, function(result)
 			if result.discriminator ~= "done" then return finish_refresh(refresh, result) end
 			refresh.refresh_number = tonumber(result.value[1]) or 0
 			finish_completed_refreshes(nil)
@@ -185,8 +185,8 @@ function M.create_client(options)
 		--: is(texts, List(String)); is(start_index, Number)
 		--: returns(Boolean)
 		local reader = index_protocol.create_reader(texts, start_index)
-		if reader.read_next_text() ~= "kept" then return false end
-		local new_state = { is_whole = reader.read_next_text() == "yes", is_up_to_date = reader.read_next_text() == "yes", is_heard = reader.read_next_text() == "yes", is_working = reader.read_next_text() == "yes", error_message = nil, losses = {} } --: is(new_state, indexed_source.IndexStateWithDataLosses)
+		if reader.read_next_text() ~= "maintained" then return false end
+		local new_state = { has_completed_pass = reader.read_next_text() == "yes", is_up_to_date = reader.read_next_text() == "yes", is_notified_immediately = reader.read_next_text() == "yes", is_working = reader.read_next_text() == "yes", error_message = nil, losses = {} } --: is(new_state, indexed_source.IndexStateWithDataLosses)
 		local has_error, error_message = reader.read_next_text() == "yes", reader.read_next_text()
 		if has_error then new_state.error_message = error_message end
 		finished_refresh_count, refresh_error_message = reader.read_next_number(), reader.read_next_text()
@@ -208,7 +208,7 @@ function M.create_client(options)
 		--: is(error_message, String); is(retry_after_ms, Number)
 		--: returns()
 		if error_message ~= state.error_message then options.log("the index isn't complete for now: " .. error_message) end
-		state = { is_whole = state.is_whole, is_up_to_date = false, is_heard = false, is_working = false, error_message = error_message, losses = state.losses }
+		state = { has_completed_pass = state.has_completed_pass, is_up_to_date = false, is_notified_immediately = false, is_working = false, error_message = error_message, losses = state.losses }
 		event_loop.schedule(start_maintenance, event_loop.now_ms() + retry_after_ms)
 		options.on_state_changed()
 	end
@@ -220,8 +220,8 @@ function M.create_client(options)
 			if result.discriminator ~= "done" then return fail(results.error_message_from_result(result), result.discriminator == "not now" and result.retry_after_ms or RETRY_MS) end
 			if not apply_state(result.value, 1) then return fail(NOT_MAINTAINED_MESSAGE, RETRY_MS) end
 			is_started = true
-			if is_paused ~= nil then index_file.request_maintenance("hold", { yes_or_no_from_boolean(is_paused == true) }, ignore_result) end
-			if #keys_before_start > 0 then index_file.request_maintenance("queue", keys_before_start, ignore_result) end
+			if is_paused ~= nil then index_file.request_maintenance("set indexing paused", { yes_or_no_from_boolean(is_paused == true) }, ignore_result) end
+			if #keys_before_start > 0 then index_file.request_maintenance("queue keys", keys_before_start, ignore_result) end
 			keys_before_start = {}
 			for _, refresh in ipairs(pending_refreshes) do if not refresh.refresh_number and not refresh.has_called_back then request_refresh(refresh) end end
 			options.on_state_changed()
@@ -229,7 +229,7 @@ function M.create_client(options)
 	end
 	index_file.set_maintenance_listener(function(texts)
 		if is_closed then return end
-		if texts[3] == "ended" then
+		if texts[3] == "process ended" then
 			if not is_started then return end
 			is_started = false
 			finish_completed_refreshes({ discriminator = "not now", error_message = "the indexing process ended unexpectedly", retry_after_ms = RETRY_MS })
@@ -242,11 +242,11 @@ function M.create_client(options)
 	return { get_indexer_state = function() return state end, request_pending_keys = function(max_count, callback)
 		--: is(max_count, Number); is(callback, results.ResultCallback(List(String)))
 		if not is_started then return results.deliver_later(event_loop, callback, results.success({})) end
-		return index_file.request_maintenance("waiting", { ("%d"):format(max_count) }, callback)
+		return index_file.request_maintenance("list pending keys", { ("%d"):format(max_count) }, callback)
 	end, queue_keys = function(keys)
 		--: is(keys, List(String))
 		if #keys == 0 then return end
-		if is_started then index_file.request_maintenance("queue", keys, ignore_result) else for _, key in ipairs(keys) do keys_before_start[#keys_before_start + 1] = key end end
+		if is_started then index_file.request_maintenance("queue keys", keys, ignore_result) else for _, key in ipairs(keys) do keys_before_start[#keys_before_start + 1] = key end end
 	end, refresh = function(callback)
 		--: is(callback, results.ResultCallback(NoValue))
 		local refresh = { callback = callback, refresh_number = nil, has_called_back = false } --: is(refresh, PendingRefresh)
@@ -256,7 +256,7 @@ function M.create_client(options)
 	end, set_indexing_paused = function(is_indexing_paused)
 		--: is(is_indexing_paused, Boolean)
 		is_paused = is_indexing_paused
-		if is_started then index_file.request_maintenance("hold", { yes_or_no_from_boolean(is_indexing_paused) }, ignore_result) end
+		if is_started then index_file.request_maintenance("set indexing paused", { yes_or_no_from_boolean(is_indexing_paused) }, ignore_result) end
 	end, close = function()
 		if is_closed then return end
 		is_closed = true

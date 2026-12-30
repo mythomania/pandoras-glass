@@ -42,7 +42,7 @@ local function create_process(options, mode)
 		if request then finish_request(request, { discriminator = "not now", error_message = "the indexing process ended unexpectedly", retry_after_ms = RESTART_DELAY_MS }) end
 		local listeners = {} --: is(listeners, List(Function({ List(String) }, {})))
 		for _, listener in pairs(listeners_by_path) do listeners[#listeners + 1] = listener end
-		for _, listener in ipairs(listeners) do listener({ index_process.MAINTENANCE_MESSAGE, "", "ended" }) end
+		for _, listener in ipairs(listeners) do listener({ index_process.MAINTENANCE_MESSAGE, "", "process ended" }) end
 	end
 
 	local function start_process()

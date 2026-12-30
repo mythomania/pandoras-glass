@@ -56,34 +56,34 @@ insert into postings (postings, rank) values ('secure-delete', 1);
 ]]
 
 local SQL = {
-	record = "select record from records where n = ?",
-	put_record = "insert or replace into records values (?, ?)",
-	remove_record = "delete from records where n = ?",
-	put_has = "insert or ignore into has values (?, ?)",
-	remove_has = "delete from has where name = ? and thing = ?",
-	put_texts = "insert or ignore into texts values (?, ?, ?)",
-	remove_texts = "delete from texts where value = ? and name = ? and thing = ?",
-	put_amounts = "insert or ignore into amounts values (?, ?, ?, ?)",
-	remove_amounts = "delete from amounts where name = ? and kind = ? and amount = ? and thing = ?",
-	word = "select n from words where word = ?",
-	add_word = "insert into words (word, count) values (?, 0) returning n",
-	count_word = "update words set count = count + ? where n = ?",
-	remove_word = "delete from words where n = ? and count <= 0 returning n",
-	put_ending = "insert or ignore into endings values (?, ?)",
-	remove_ending = "delete from endings where ending = ? and word = ?",
-	put_postings = "insert into postings (rowid, text) values (?, ?)",
-	remove_postings = "insert into postings (postings, rowid, text) values ('delete', ?, ?)",
-	find_all = "select n from records where n > ? order by n limit ?",
-	count_all = "select count(*) from records",
-	find_has = "select thing from has where name = ? and thing > ? order by thing limit ?",
-	find_text = "select thing from texts where value = ? and name = ? and thing > ? order by thing limit ?",
-	find_any_text = "select name, thing from texts where value = ? and (name, thing) > (?, ?) order by name, thing limit ?",
-	find_amounts = "select amount, thing from amounts where name = ? and kind = ? and amount <= ? and (amount, thing) > (?, ?) order by amount, thing limit ?",
-	count_so = "select count(*) from amounts where name = ? and kind = 3 and amount = 1",
+	read_record = "select record from records where n = ?",
+	insert_record = "insert or replace into records values (?, ?)",
+	delete_record = "delete from records where n = ?",
+	insert_into_has = "insert or ignore into has values (?, ?)",
+	delete_from_has = "delete from has where name = ? and thing = ?",
+	insert_into_texts = "insert or ignore into texts values (?, ?, ?)",
+	delete_from_texts = "delete from texts where value = ? and name = ? and thing = ?",
+	insert_into_amounts = "insert or ignore into amounts values (?, ?, ?, ?)",
+	delete_from_amounts = "delete from amounts where name = ? and kind = ? and amount = ? and thing = ?",
+	find_word_id = "select n from words where word = ?",
+	insert_word = "insert into words (word, count) values (?, 0) returning n",
+	change_word_count = "update words set count = count + ? where n = ?",
+	delete_unused_word = "delete from words where n = ? and count <= 0 returning n",
+	insert_suffix = "insert or ignore into endings values (?, ?)",
+	delete_suffix = "delete from endings where ending = ? and word = ?",
+	insert_postings = "insert into postings (rowid, text) values (?, ?)",
+	delete_postings = "insert into postings (postings, rowid, text) values ('delete', ?, ?)",
+	list_items = "select n from records where n > ? order by n limit ?",
+	count_items = "select count(*) from records",
+	find_by_name = "select thing from has where name = ? and thing > ? order by thing limit ?",
+	find_by_text_and_name = "select thing from texts where value = ? and name = ? and thing > ? order by thing limit ?",
+	find_by_text = "select name, thing from texts where value = ? and (name, thing) > (?, ?) order by name, thing limit ?",
+	find_by_amount = "select amount, thing from amounts where name = ? and kind = ? and amount <= ? and (amount, thing) > (?, ?) order by amount, thing limit ?",
+	count_true_values = "select count(*) from amounts where name = ? and kind = 3 and amount = 1",
 	find_postings = "select rowid from postings where postings match ? and rowid > ? order by rowid limit ?",
-	words_containing = "select ending, word from endings where ending >= ? and ending < ? and (ending, word) > (?, ?) order by ending, word limit ?",
-	words_ending = "select ending, word from endings where ending = ? and word > ? order by word limit ?",
-	words_beginning = "select word, n from words where word >= ? and word < ? and word > ? order by word limit ?",
+	find_words_containing = "select ending, word from endings where ending >= ? and ending < ? and (ending, word) > (?, ?) order by ending, word limit ?",
+	find_words_ending_with = "select ending, word from endings where ending = ? and word > ? order by word limit ?",
+	find_words_starting_with = "select word, n from words where word >= ? and word < ? and word > ? order by word limit ?",
 }
 --: is(SQL, Map(String, String))
 
@@ -119,7 +119,7 @@ local function for_each_row(query, values, callback)
 	end)
 end
 
--- Calls cut(kind, text, from, to) for each part of a folded text: "word", "mark", or "pairs": characters that are indexed as pairs.
+-- Calls cut(kind, text, from, to) for each part of a folded text: "word", "punctuation", or "character pairs": characters that are indexed as pairs.
 local function split_into_pieces(text, callback)
 	--: is(text, String); is(callback, Function({ String, String, Number, Number }, {}))
 	--: returns()
@@ -131,7 +131,7 @@ local function split_into_pieces(text, callback)
 			while position <= #token do
 				local run = token:match("^[%w\128-\255]+", position)
 				if not run then
-					callback("mark", token:sub(position, position), token_start + position - 1, token_start + position - 1)
+					callback("punctuation", token:sub(position, position), token_start + position - 1, token_start + position - 1)
 					position = position + 1
 				else
 					local run_start = token_start + position - 1
@@ -141,7 +141,7 @@ local function split_into_pieces(text, callback)
 						local part_start, was_paired, character_position = 1, nil, 1
 						--: is(was_paired, Optional(Boolean))
 						local function finish_part()
-							if was_paired ~= nil and character_position > part_start then callback(was_paired and "pairs" or "word", run:sub(part_start, character_position - 1), run_start + part_start - 1, run_start + character_position - 2) end
+							if was_paired ~= nil and character_position > part_start then callback(was_paired and "character pairs" or "word", run:sub(part_start, character_position - 1), run_start + part_start - 1, run_start + character_position - 2) end
 							part_start = character_position
 						end
 						for captured_character in run:gmatch(CHARACTER) do
@@ -204,7 +204,7 @@ end
 function PropertyIndex:read_record(item_id)
 	--: is(item_id, Number)
 	--: returns(Optional(List(property.Property)))
-	local query = self:get_query("record")
+	local query = self:get_query("read_record")
 	if not query:read_first_row({ item_id }) then return nil end
 	return index_protocol.create_reader(index_protocol.decode_texts(query:text(1) or ""), 1).read_next_properties()
 end
@@ -213,7 +213,7 @@ end
 function PropertyIndex:read_original_properties(item_id, requested_names)
 	--: is(item_id, Number); is(requested_names, Set(String))
 	--: returns(List(property.Property))
-	local properties, query = {}, self:get_query("record") --: is(properties, List(property.Property))
+	local properties, query = {}, self:get_query("read_record") --: is(properties, List(property.Property))
 	if not query:read_first_row({ item_id }) then return properties end
 	local record_texts = index_protocol.decode_texts(query:text(1) or "")
 	local folded_properties, originals_start = index_protocol.create_reader(record_texts, 1).read_next_properties(), 2 + 3 * (tonumber(record_texts[1]) or 0)
@@ -260,7 +260,7 @@ function PropertyIndex:create_rows_and_units(properties)
 				if name_ids then name_ids[#name_ids + 1] = name_id
 				else units.unit_texts[#units.unit_texts + 1], units.name_ids_by_unit[unit_text] = unit_text, { name_id } end
 			end
-			split_into_pieces(indexed_property.text, function(piece_type, piece) if piece_type == "pairs" or piece_type == "word" and #piece > MAX_WORD_BYTES then for_each_pair(piece, false, add_unit) else add_unit(piece) end end)
+			split_into_pieces(indexed_property.text, function(piece_type, piece) if piece_type == "character pairs" or piece_type == "word" and #piece > MAX_WORD_BYTES then for_each_pair(piece, false, add_unit) else add_unit(piece) end end)
 		elseif indexed_property.discriminator == "number" then if indexed_property.number == indexed_property.number then add_row("amounts", name_id, "", NUMBER_TYPE, indexed_property.number) end
 		elseif indexed_property.discriminator == "time" then if indexed_property.unix_seconds == indexed_property.unix_seconds then add_row("amounts", name_id, "", TIME_TYPE, indexed_property.unix_seconds) end
 		else add_row("amounts", name_id, "", BOOLEAN_TYPE, indexed_property.is_true and 1 or 0) end
@@ -271,7 +271,7 @@ end
 function PropertyIndex:find_word_id(word)
 	--: is(word, String)
 	--: returns(Optional(Number))
-	local query = self:get_query("word")
+	local query = self:get_query("find_word_id")
 	return query:read_first_row({ sqlite_database.bytes(word) }) and query:number(1) or nil
 end
 
@@ -308,8 +308,8 @@ function PropertyIndex:set_properties(item_id, properties)
 			if text and new_property.name ~= property.names.text and #text <= MAX_ORIGINAL_TEXT_BYTES and text ~= property.list_texts({ new_properties[i] }, new_property.name)[1] then original_properties[#original_properties + 1] = new_property end
 		end
 		if #original_properties > 0 then index_protocol.append_properties(record_texts, original_properties) end
-		self:get_query("put_record"):run({ item_id, sqlite_database.bytes(index_protocol.encode_texts(record_texts)) })
-	else self:get_query("remove_record"):run({ item_id }) end
+		self:get_query("insert_record"):run({ item_id, sqlite_database.bytes(index_protocol.encode_texts(record_texts)) })
+	else self:get_query("delete_record"):run({ item_id }) end
 	local old_rows, old_units = self:create_rows_and_units(old_properties)
 	local new_rows, new_units = self:create_rows_and_units(new_properties)
 	local function change_row(index_row, query_prefix)
@@ -320,21 +320,21 @@ function PropertyIndex:set_properties(item_id, properties)
 		elseif index_row.index_table_name == "texts" then query:run({ sqlite_database.bytes(index_row.text_prefix), index_row.name_id, item_id })
 		else query:run({ index_row.name_id, index_row.amount_type, index_row.amount, item_id }) end
 	end
-	for row_id, old_row in pairs(old_rows) do if not new_rows[row_id] then change_row(old_row, "remove_") end end
-	for row_id, new_row in pairs(new_rows) do if not old_rows[row_id] then change_row(new_row, "put_") end end
+	for row_id, old_row in pairs(old_rows) do if not new_rows[row_id] then change_row(old_row, "delete_from_") end end
+	for row_id, new_row in pairs(new_rows) do if not old_rows[row_id] then change_row(new_row, "insert_into_") end end
 	local word_ids = {}
 	--: is(word_ids, Map(String, Number))
-	if #old_units.unit_texts > 0 then self:get_query("remove_postings"):run({ item_id, self:create_postings_text(old_units, word_ids) }) end
-	local count_query = self:get_query("count_word")
+	if #old_units.unit_texts > 0 then self:get_query("delete_postings"):run({ item_id, self:create_postings_text(old_units, word_ids) }) end
+	local count_query = self:get_query("change_word_count")
 	for _, unit in ipairs(new_units.unit_texts) do
 		if old_units.name_ids_by_unit[unit] then continue end
 		local word_id = self:find_word_id(unit)
 		if not word_id then
-			local insert_query = self:get_query("add_word")
+			local insert_query = self:get_query("insert_word")
 			insert_query:read_first_row({ sqlite_database.bytes(unit) })
 			local new_word_id = insert_query:number(1) or 0
 			word_id = new_word_id
-			for_each_suffix(unit, function(suffix) self:get_query("put_ending"):run({ sqlite_database.bytes(suffix), new_word_id }) end)
+			for_each_suffix(unit, function(suffix) self:get_query("insert_suffix"):run({ sqlite_database.bytes(suffix), new_word_id }) end)
 		end
 		word_ids[unit] = word_id
 		count_query:run({ 1, word_id })
@@ -343,11 +343,11 @@ function PropertyIndex:set_properties(item_id, properties)
 		local word_id = word_ids[unit]
 		if new_units.name_ids_by_unit[unit] or not word_id then continue end
 		count_query:run({ -1, word_id })
-		if self:get_query("remove_word"):read_first_row({ word_id }) then
-			for_each_suffix(unit, function(suffix) self:get_query("remove_ending"):run({ sqlite_database.bytes(suffix), word_id }) end)
+		if self:get_query("delete_unused_word"):read_first_row({ word_id }) then
+			for_each_suffix(unit, function(suffix) self:get_query("delete_suffix"):run({ sqlite_database.bytes(suffix), word_id }) end)
 		end
 	end
-	if #new_units.unit_texts > 0 then self:get_query("put_postings"):run({ item_id, self:create_postings_text(new_units, word_ids) }) end
+	if #new_units.unit_texts > 0 then self:get_query("insert_postings"):run({ item_id, self:create_postings_text(new_units, word_ids) }) end
 end
 
 -- A Lead from a query that continues after the last thing it returned. ask() gets the query on each call, because the connection may have changed.
@@ -438,7 +438,7 @@ function PropertyIndex:create_prefix_word_reader(prefix)
 	--: returns(Function({ Number }, { List(Number) }))
 	local last_word = ""
 	return function(max_count)
-		local word_ids, query = {}, self:get_query("words_beginning")
+		local word_ids, query = {}, self:get_query("find_words_starting_with")
 		--: is(word_ids, List(Number))
 		for_each_row(query, { sqlite_database.bytes(prefix), sqlite_database.bytes(prefix_upper_bound(prefix)), sqlite_database.bytes(last_word), max_count }, function()
 			last_word = query:text(1) or last_word
@@ -468,7 +468,7 @@ end
 function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_continue_left, may_continue_right)
 	--: is(name_id, Optional(Number)); is(piece_type, String); is(text, String); is(may_continue_left, Boolean); is(may_continue_right, Boolean)
 	--: returns(CandidateCursor)
-	if piece_type == "pairs" then return self:create_pairs_cursor(name_id, text) end
+	if piece_type == "character pairs" then return self:create_pairs_cursor(name_id, text) end
 	local function create_exact_word_reader()
 		local is_read = false
 		return function()
@@ -477,12 +477,12 @@ function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_contin
 			return { word_id }
 		end
 	end
-	if piece_type == "mark" then return self:create_words_cursor(name_id, create_exact_word_reader()) end
+	if piece_type == "punctuation" then return self:create_words_cursor(name_id, create_exact_word_reader()) end
 	local read_word_ids
 	if may_continue_left then
 		local last_suffix, last_word_id = "", 0
 		read_word_ids = function(max_count)
-			local word_ids, query = {}, self:get_query(may_continue_right and "words_containing" or "words_ending")
+			local word_ids, query = {}, self:get_query(may_continue_right and "find_words_containing" or "find_words_ending_with")
 			--: is(word_ids, List(Number))
 			for_each_row(query, may_continue_right and { sqlite_database.bytes(text), sqlite_database.bytes(prefix_upper_bound(text)), sqlite_database.bytes(last_suffix), last_word_id, max_count } or { sqlite_database.bytes(text), last_word_id, max_count }, function()
 				last_suffix, last_word_id = query:text(1) or "", query:number(2) or 0
@@ -523,7 +523,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		split_into_pieces(text, function(piece_type, piece, start_position, end_position)
 			local cursor = self:create_piece_cursor(name_id, piece_type, piece, start_position == 1, end_position == #text)
 			-- The index doesn't tell whether the parts are adjacent, so matches are unsure if there are several.
-			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "mark" and 0 or #piece }
+			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "punctuation" and 0 or #piece }
 		end)
 		-- The longest first, because it's usually the rarest, and "any of" only uses the first.
 		table.sort(piece_cursors, function(first, second) return first.sort_length > second.sort_length end)
@@ -536,7 +536,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		local text_prefix = sqlite_database.bytes(condition.text:sub(1, TEXT_PREFIX_BYTES))
 		local last_name_id, last_item_id = -1, 0
 		return { create_cursor(#condition.text < TEXT_PREFIX_BYTES, function(max_count, callback)
-			local named_query, any_name_query = self:get_query("find_text"), self:get_query("find_any_text")
+			local named_query, any_name_query = self:get_query("find_by_text_and_name"), self:get_query("find_by_text")
 			if name_id then
 				for_each_row(named_query, { text_prefix, name_id, last_item_id, max_count }, function()
 					last_item_id = named_query:number(1) or last_item_id
@@ -553,7 +553,7 @@ function PropertyIndex:create_condition_cursors(condition)
 	if condition.discriminator == "has" then
 		local last_item_id = 0
 		return { create_cursor(true, function(max_count, callback)
-			local query = self:get_query("find_has")
+			local query = self:get_query("find_by_name")
 			for_each_row(query, { name_id or 0, last_item_id, max_count }, function()
 				last_item_id = query:number(1) or last_item_id
 				callback(last_item_id)
@@ -573,7 +573,7 @@ function PropertyIndex:create_condition_cursors(condition)
 		local last_amount, last_item_id = min_amount, -1
 		-- The query includes the end of the period, which the condition excludes, so matches are unsure.
 		cursors[#cursors + 1] = create_cursor(condition.discriminator ~= "time from before", function(max_count, callback)
-			local query = self:get_query("find_amounts")
+			local query = self:get_query("find_by_amount")
 			for_each_row(query, { searched_name_id, amount_type, max_amount, last_amount, last_item_id, max_count }, function()
 				last_amount, last_item_id = query:number(1) or last_amount, query:number(2) or last_item_id
 				callback(last_item_id)
@@ -594,7 +594,7 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 		--: returns(CandidateCursor)
 		local last_item_id = 0
 		return create_cursor(true, function(max_count, callback)
-			local query = self:get_query("find_all")
+			local query = self:get_query("list_items")
 			for_each_row(query, { last_item_id, max_count }, function()
 				last_item_id = query:number(1) or last_item_id
 				callback(last_item_id)
@@ -630,7 +630,7 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 					read_count = read_count + #candidates
 					-- The lists for a single letter can be longer in total than the list of all things. `taken` prevents duplicates after switching.
 					if not covers_all_items and read_count > MIN_COUNT_BEFORE_COMPARISON and not is_end then
-						local count_query = self:get_query("count_all")
+						local count_query = self:get_query("count_items")
 						if count_query:read_first_row({}) and read_count > (count_query:number(1) or 0) then chosen_cursor, covers_all_items = create_all_items_cursor(), true end
 						read_count = 0
 					end
@@ -653,7 +653,7 @@ end
 function PropertyIndex:count_true_values(name_id)
 	--: is(name_id, Number)
 	--: returns(Number)
-	local query = self:get_query("count_so")
+	local query = self:get_query("count_true_values")
 	return query:read_first_row({ name_id }) and query:number(1) or 0
 end
 

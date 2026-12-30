@@ -53,30 +53,30 @@ create temp table there (thing integer primary key);
 ]]
 
 local SQL = {
-	about = "select value from about where name = ?",
-	say = "insert or replace into about values (?, ?)",
-	thing = "select n, stamp from things where key = ?",
-	key = "select key, stamp from things where n = ?",
-	below = "select n, key from things where key >= ? and key < ? and key > ? order by key limit 200",
-	add = "insert into things (key, stamp) values (?, ?) returning n",
-	restamp = "update things set stamp = ? where n = ?",
-	count = "select count(*) from things",
-	key_below = "select 1 from things where n = ? and key >= ? and key < ?",
-	remove = "delete from things where n = ?",
-	name = "select n from names where name = ?",
-	add_name = "insert into names (name) values (?) returning n",
-	name_of = "select name from names where n = ?",
-	names = "select n from names",
-	tidy = "pragma wal_checkpoint(truncate)",
-	put_unread = "insert or replace into unread values (?, ?, 0)",
-	remove_unread = "delete from unread where thing = ? and name = ?",
-	unread_of = "select name from unread where thing = ?",
-	fail_unread = "update unread set failed = 1 where thing = ? and name = ?",
-	count_unread = "select n.name, sum(u.failed = 0), sum(u.failed = 1) from unread u join names n on n.n = u.name group by u.name",
-	list_unread = "select t.key from unread u join things t on t.n = u.thing where u.failed = 0 order by u.thing limit ?",
-	there = "insert or ignore into temp.there values (?)",
-	clear_there = "delete from temp.there",
-	not_there = "select n, key from things where n > ? and n not in (select thing from temp.there) order by n limit 200",
+	read_metadata_value = "select value from about where name = ?",
+	write_metadata_value = "insert or replace into about values (?, ?)",
+	find_item = "select n, stamp from things where key = ?",
+	read_key_and_stamp = "select key, stamp from things where n = ?",
+	list_items_with_prefix = "select n, key from things where key >= ? and key < ? and key > ? order by key limit 200",
+	insert_item = "insert into things (key, stamp) values (?, ?) returning n",
+	update_stamp = "update things set stamp = ? where n = ?",
+	count_items = "select count(*) from things",
+	has_key_in_range = "select 1 from things where n = ? and key >= ? and key < ?",
+	delete_item = "delete from things where n = ?",
+	find_name_id = "select n from names where name = ?",
+	insert_name = "insert into names (name) values (?) returning n",
+	read_name = "select name from names where n = ?",
+	list_name_ids = "select n from names",
+	checkpoint_log = "pragma wal_checkpoint(truncate)",
+	insert_unread_text = "insert or replace into unread values (?, ?, 0)",
+	delete_unread_text = "delete from unread where thing = ? and name = ?",
+	list_unread_name_ids = "select name from unread where thing = ?",
+	mark_text_as_failed = "update unread set failed = 1 where thing = ? and name = ?",
+	count_unread_texts = "select n.name, sum(u.failed = 0), sum(u.failed = 1) from unread u join names n on n.n = u.name group by u.name",
+	list_unread_keys = "select t.key from unread u join things t on t.n = u.thing where u.failed = 0 order by u.thing limit ?",
+	mark_as_existing = "insert or ignore into temp.there values (?)",
+	clear_existing_marks = "delete from temp.there",
+	list_unmarked_items = "select n, key from things where n > ? and n not in (select thing from temp.there) order by n limit 200",
 }
 --: is(SQL, Map(String, String))
 
@@ -168,7 +168,7 @@ end
 function File:read_metadata_value(name)
 	--: is(name, String)
 	--: returns(String)
-	local query = self:get_query("about")
+	local query = self:get_query("read_metadata_value")
 	if not query:read_first_row({ name }) then return "" end
 	return query:text(1) or ("%.0f"):format(query:number(1) or 0)
 end
@@ -183,24 +183,24 @@ end
 function File:get_name_id(name, is_new)
 	--: is(name, String); is(is_new, Boolean)
 	--: returns(Optional(Number))
-	local query = self:get_query("name")
+	local query = self:get_query("find_name_id")
 	if query:read_first_row({ sqlite_database.bytes(name) }) then return query:number(1) end
 	if not is_new then return nil end
-	local insert_query = self:get_query("add_name")
+	local insert_query = self:get_query("insert_name")
 	insert_query:read_first_row({ sqlite_database.bytes(name) })
 	return insert_query:number(1)
 end
 
 function File:begin_pass()
 	--: returns(String, Boolean)
-	self:get_query("clear_there"):run({})
+	self:get_query("clear_existing_marks"):run({})
 	return self:read_metadata_value("token"), self:read_metadata_value("is whole") ~= ""
 end
 
 function File:read_stamps(keys)
 	--: is(keys, List(String))
 	--: returns(List(String))
-	local stamps, query = {}, self:get_query("thing")
+	local stamps, query = {}, self:get_query("find_item")
 	--: is(stamps, List(String))
 	for i, key in ipairs(keys) do stamps[i] = query:read_first_row({ sqlite_database.bytes(key) }) and query:text(2) or "" end
 	return stamps
@@ -209,7 +209,7 @@ end
 function File:read_indexed_items(keys, names)
 	--: is(keys, List(String)); is(names, List(String))
 	--: returns(List(IndexedItem))
-	local indexed_items, query, requested_names = {}, self:get_query("thing"), {}
+	local indexed_items, query, requested_names = {}, self:get_query("find_item"), {}
 	--: is(indexed_items, List(IndexedItem)); is(requested_names, Set(String))
 	for _, name in ipairs(names) do requested_names[name] = true end
 	for i, key in ipairs(keys) do
@@ -228,17 +228,17 @@ function File:put_items(items)
 	--: is(items, List(ItemToIndex))
 	--: returns()
 	self:run_transaction(function()
-		local query = self:get_query("thing")
+		local query = self:get_query("find_item")
 		for _, item in ipairs(items) do
 			local item_id = query:read_first_row({ sqlite_database.bytes(item.key) }) and query:number(1) or nil
-			if item_id then self:get_query("restamp"):run({ sqlite_database.bytes(item.stamp), item_id })
+			if item_id then self:get_query("update_stamp"):run({ sqlite_database.bytes(item.stamp), item_id })
 			else
-				local insert_query = self:get_query("add")
+				local insert_query = self:get_query("insert_item")
 				insert_query:read_first_row({ sqlite_database.bytes(item.key), sqlite_database.bytes(item.stamp) })
 				item_id = insert_query:number(1)
 			end
 			local stored_item_id = item_id or 0
-			self:get_query("there"):run({ stored_item_id })
+			self:get_query("mark_as_existing"):run({ stored_item_id })
 			self.property_index:set_properties(stored_item_id, item.properties)
 			self:set_unread_names(stored_item_id, item.unread_text_names)
 		end
@@ -248,7 +248,7 @@ end
 function File:list_unread_name_ids(item_id)
 	--: is(item_id, Number)
 	--: returns(List(Number))
-	local query, name_ids = self:get_query("unread_of"), {}
+	local query, name_ids = self:get_query("list_unread_name_ids"), {}
 	--: is(name_ids, List(Number))
 	for_each_row(query, { item_id }, function() name_ids[#name_ids + 1] = query:number(1) end)
 	return name_ids
@@ -257,14 +257,14 @@ end
 function File:set_unread_names(item_id, names)
 	--: is(item_id, Number); is(names, List(String))
 	--: returns()
-	for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do self:get_query("remove_unread"):run({ item_id, name_id }) end
-	for _, name in ipairs(names) do self:get_query("put_unread"):run({ self:get_name_id(name, true) or 0, item_id }) end
+	for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do self:get_query("delete_unread_text"):run({ item_id, name_id }) end
+	for _, name in ipairs(names) do self:get_query("insert_unread_text"):run({ self:get_name_id(name, true) or 0, item_id }) end
 end
 
 function File:mark_as_existing(keys)
 	--: is(keys, List(String))
 	--: returns()
-	local query, mark_query = self:get_query("thing"), self:get_query("there")
+	local query, mark_query = self:get_query("find_item"), self:get_query("mark_as_existing")
 	for _, key in ipairs(keys) do
 		local item_id = query:read_first_row({ sqlite_database.bytes(key) }) and query:number(1)
 		if item_id then mark_query:run({ item_id }) end
@@ -275,7 +275,7 @@ end
 function File:for_each_batch_with_prefix(prefix, callback)
 	--: is(prefix, String); is(callback, Function({ List(Number) }, {}))
 	--: returns()
-	local last_key, query = "", self:get_query("below")
+	local last_key, query = "", self:get_query("list_items_with_prefix")
 	while true do
 		local item_ids = {}
 		--: is(item_ids, List(Number))
@@ -291,7 +291,7 @@ end
 function File:mark_prefixes_as_existing(prefixes)
 	--: is(prefixes, List(String))
 	--: returns()
-	local query = self:get_query("there")
+	local query = self:get_query("mark_as_existing")
 	for _, prefix in ipairs(prefixes) do self:for_each_batch_with_prefix(prefix, function(item_ids) for _, item_id in ipairs(item_ids) do query:run({ item_id }) end end) end
 end
 
@@ -302,7 +302,7 @@ function File:remove_item_ids(item_ids)
 		for _, item_id in ipairs(item_ids) do
 			self.property_index:set_properties(item_id, nil)
 			self:set_unread_names(item_id, {})
-			self:get_query("remove"):run({ item_id })
+			self:get_query("delete_item"):run({ item_id })
 		end
 	end)
 end
@@ -310,7 +310,7 @@ end
 function File:remove_items(keys, includes_descendants)
 	--: is(keys, List(String)); is(includes_descendants, Boolean)
 	--: returns()
-	local item_ids, query = {}, self:get_query("thing")
+	local item_ids, query = {}, self:get_query("find_item")
 	--: is(item_ids, List(Number))
 	for _, key in ipairs(keys) do
 		if query:read_first_row({ sqlite_database.bytes(key) }) then item_ids[#item_ids + 1] = query:number(1) end
@@ -323,7 +323,7 @@ function File:end_pass(token, is_complete, started_unix_seconds)
 	--: is(token, String); is(is_complete, Boolean); is(started_unix_seconds, Number)
 	--: returns()
 	if is_complete then
-		local last_item_id, query = 0, self:get_query("not_there")
+		local last_item_id, query = 0, self:get_query("list_unmarked_items")
 		while true do
 			local item_ids = {}
 			--: is(item_ids, List(Number))
@@ -334,16 +334,16 @@ function File:end_pass(token, is_complete, started_unix_seconds)
 		end
 	end
 	self:run_transaction(function()
-		self:get_query("say"):run({ "token", sqlite_database.bytes(token) })
-		self:get_query("say"):run({ "is whole", sqlite_database.bytes("yes") })
-		self:get_query("say"):run({ "looked at", sqlite_database.bytes(("%.0f"):format(started_unix_seconds)) })
+		self:get_query("write_metadata_value"):run({ "token", sqlite_database.bytes(token) })
+		self:get_query("write_metadata_value"):run({ "is whole", sqlite_database.bytes("yes") })
+		self:get_query("write_metadata_value"):run({ "looked at", sqlite_database.bytes(("%.0f"):format(started_unix_seconds)) })
 	end)
-	self:get_query("clear_there"):run({})
+	self:get_query("clear_existing_marks"):run({})
 end
 
 function File:count_unread_texts()
 	--: returns(List(UnreadTextCount))
-	local unread_text_counts, query = {}, self:get_query("count_unread")
+	local unread_text_counts, query = {}, self:get_query("count_unread_texts")
 	--: is(unread_text_counts, List(UnreadTextCount))
 	for_each_row(query, {}, function() unread_text_counts[#unread_text_counts + 1] = { name = query:text(1) or "", unread_count = query:number(2) or 0, failed_count = query:number(3) or 0 } end)
 	return unread_text_counts
@@ -352,7 +352,7 @@ end
 function File:list_unread_keys(max_count)
 	--: is(max_count, Number)
 	--: returns(List(String))
-	local keys, query = {}, self:get_query("list_unread")
+	local keys, query = {}, self:get_query("list_unread_keys")
 	--: is(keys, List(String))
 	for_each_row(query, { max_count }, function() keys[#keys + 1] = query:text(1) end)
 	return keys
@@ -361,15 +361,15 @@ end
 function File:mark_texts_as_failed(key)
 	--: is(key, String)
 	--: returns()
-	local query = self:get_query("thing")
+	local query = self:get_query("find_item")
 	local item_id = query:read_first_row({ sqlite_database.bytes(key) }) and query:number(1)
 	if not item_id then return end
-	self:run_transaction(function() for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do self:get_query("fail_unread"):run({ item_id, name_id }) end end)
+	self:run_transaction(function() for _, name_id in ipairs(self:list_unread_name_ids(item_id)) do self:get_query("mark_text_as_failed"):run({ item_id, name_id }) end end)
 end
 
 function File:list_name_ids()
 	--: returns(List(Number))
-	local name_ids, query = {}, self:get_query("names")
+	local name_ids, query = {}, self:get_query("list_name_ids")
 	--: is(name_ids, List(Number))
 	for_each_row(query, {}, function() name_ids[#name_ids + 1] = query:number(1) end)
 	return name_ids
@@ -378,7 +378,7 @@ end
 function File:count_items(names)
 	--: is(names, List(String))
 	--: returns(Number, List(Number))
-	local query, counts = self:get_query("count"), {}
+	local query, counts = self:get_query("count_items"), {}
 	--: is(counts, List(Number))
 	query:read_first_row({})
 	for i, name in ipairs(names) do
@@ -393,7 +393,7 @@ function File:search(conditions, key_prefix)
 	--: returns(IndexFileSearch)
 	local scope = nil --: is(scope, Optional(property_index.SearchScope))
 	if key_prefix ~= "" then
-		local last_key, query, key_query = "", self:get_query("below"), self:get_query("key_below")
+		local last_key, query, key_query = "", self:get_query("list_items_with_prefix"), self:get_query("has_key_in_range")
 		scope = { scope_cursor = { read_next_candidates = function()
 			local item_ids = {}
 			--: is(item_ids, List(Number))
@@ -410,7 +410,7 @@ function File:search(conditions, key_prefix)
 		--: is(unread_texts, List(property.UnreadText))
 		for _, name_id in ipairs(name_ids) do unread_texts[#unread_texts + 1] = self:create_unread_text(name_id) end
 		return unread_texts
-	end, scope), self:get_query("key")
+	end, scope), self:get_query("read_key_and_stamp")
 	return { find_next_items = function(max_count, max_ms)
 		local item_ids, is_end = item_search.find_next_item_ids(max_count, max_ms)
 		local found_items = {}
@@ -423,14 +423,14 @@ end
 function File:create_unread_text(name_id)
 	--: is(name_id, Number)
 	--: returns(property.UnreadText)
-	local query = self:get_query("name_of")
+	local query = self:get_query("read_name")
 	query:read_first_row({ name_id })
 	return { name = query:text(1) or "", read = function() error("nothing is read here", 0) end }
 end
 
 function File:checkpoint_log()
 	--: returns()
-	self:get_query("tidy"):read_first_row({})
+	self:get_query("checkpoint_log"):read_first_row({})
 end
 
 function File:close()

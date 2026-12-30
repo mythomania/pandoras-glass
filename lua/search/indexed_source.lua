@@ -41,12 +41,13 @@ local M = {}
 --: local Operation = results.Operation
 --: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
+--: extends(IndexStateWithDataLosses, IndexState)
 -- Compares the disk of the path with the disk of the directory where the index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable.
 -- With a Staying, disks that are marked as permanent don't count as removable.
 --: GetStorageProperties = Function({ String, String, Optional(permanent_drives.PermanentDrives) }, { StorageProperties })
 --: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
 --: IndexState = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
---: IndexStateWithDataLosses = { is_whole = Boolean, is_up_to_date = Boolean, is_heard = Boolean, is_working = Boolean, error_message = Optional(String), losses = List(results.DataLoss) }
+--: IndexStateWithDataLosses = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String), losses = List(results.DataLoss) }
 --: RemoteIndexer = { get_indexer_state = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
 --: function IndexedSourceOptions(T) return { remote_indexer = Optional(RemoteIndexer), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = index_process.IndexFileClient, source = index_source.IndexSource(T), log = Function({ String }, {}) } end
 --: FoundKeys = { keys = List(String), is_complete = Boolean }
@@ -79,7 +80,7 @@ function M.new(options)
 	if reason and not options.is_allowed_by_user then return nil, reason .. ": its content isn't indexed without your permission" end
 	local event_loop, index_client, source, remote_indexer = options.event_loop, options.index_file, options.source, options.remote_indexer
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
-	-- has_begun: whether is_whole is known. current: what was taken from the queue and isn't in the index yet.
+	-- has_begun: whether has_completed_pass is known. current: what was taken from the queue and isn't in the index yet.
 	local is_up_to_date, has_completed_pass, is_paused, has_started_pass, current_keys = false, false, false, false, {}
 	--: is(has_completed_pass, Boolean); is(is_paused, Boolean); is(has_started_pass, Boolean); is(current_keys, List(String))
 	local is_closed, is_busy, needs_pass, has_unread_texts, steps, last_error_message, subscription = false, false, true, true, results.create_operation_sequence(), nil, nil
@@ -407,7 +408,7 @@ function M.new(options)
 	local function get_state_with_losses()
 		--: returns(IndexStateWithDataLosses)
 		if remote_indexer then return remote_indexer.get_indexer_state() end
-		local state = { is_whole = has_completed_pass, is_up_to_date = is_up_to_date, is_heard = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, losses = listing_losses } --: is(state, IndexStateWithDataLosses)
+		local state = { has_completed_pass = has_completed_pass, is_up_to_date = is_up_to_date, is_notified_immediately = source.is_notified_immediately(), is_working = is_busy, error_message = last_error_message, losses = listing_losses } --: is(state, IndexStateWithDataLosses)
 		return state
 	end
 	local function find_below(key_prefix, conditions, callback, accepts_indexed_state)
@@ -431,7 +432,7 @@ function M.new(options)
 					local since_unix_seconds = search_response.last_pass_started_unix_seconds
 					if not since_unix_seconds then losses[#losses + 1] = { lost_item_description = "items not indexed yet", reason = "the index is being created" } end
 					if since_unix_seconds and not state.is_up_to_date then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = state.error_message or "it's being checked again", since_unix_seconds = since_unix_seconds }
-					elseif since_unix_seconds and not state.is_heard then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since_unix_seconds } end
+					elseif since_unix_seconds and not state.is_notified_immediately then losses[#losses + 1] = { lost_item_description = "anything added or changed since the last check", reason = "no change notifications; it's checked periodically", since_unix_seconds = since_unix_seconds } end
 					for _, text_count in ipairs(search_response.unread_text_counts) do
 						local is_affected = false
 						for _, condition in ipairs(conditions) do is_affected = is_affected or property.condition_depends_on_text(condition, text_count.name) end
@@ -550,7 +551,7 @@ function M.new(options)
 	end
 	return { get_state_with_data_losses = get_state_with_losses, list_pending_keys = list_pending_keys, queue_keys = queue_keys, list_keys = list_keys, find_by_keys = source.find_by_keys, find_items_below = find_below, get_index_state = function()
 		local state = get_state_with_losses()
-		return { has_completed_pass = state.is_whole, is_up_to_date = state.is_up_to_date, is_notified_immediately = state.is_heard, is_working = state.is_working, error_message = state.error_message }
+		return { has_completed_pass = state.has_completed_pass, is_up_to_date = state.is_up_to_date, is_notified_immediately = state.is_notified_immediately, is_working = state.is_working, error_message = state.error_message }
 	end, count_items = index_client.count_items, read_indexed_items = function(keys, names, callback)
 		return index_client.read_indexed_items(keys, names, function(result)
 			if result.discriminator ~= "done" then return callback(result) end

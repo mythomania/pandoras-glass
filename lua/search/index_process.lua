@@ -51,7 +51,9 @@ local IDLE_MS = 1000
 local MAX_OPEN_SEARCHES = 200
 local REOPENED_MESSAGE = "the index is no longer open"
 -- The first text of what the process says without having been asked.
-M.MAINTENANCE_MESSAGE = "heard"
+M.MAINTENANCE_MESSAGE = "maintenance state"
+-- Requests whose operation name starts with this are passed to the IndexMaintenanceServer.
+local MAINTENANCE_PREFIX = "maintenance: "
 -- Behind the path of an index: a database that is only there to be locked.
 M.LOCK_SUFFIX = ".lock"
 
@@ -131,11 +133,11 @@ function M.serve(options)
 		--: returns(List(String))
 		local response, arguments, path, operation_name = { "done" }, {}, request[1] or "", request[2] or ""
 		--: is(arguments, List(String))
-		if operation_name:sub(1, 5) == "kept " then
+		if operation_name:sub(1, #MAINTENANCE_PREFIX) == MAINTENANCE_PREFIX then
 			local server = maintenance_server
 			if not server then error("nothing keeps indexes here", 0) end
 			for i = 3, #request do arguments[#arguments + 1] = request[i] end
-			for _, text in ipairs(server.handle_maintenance_request(path, operation_name:sub(6), arguments)) do response[#response + 1] = text end
+			for _, text in ipairs(server.handle_maintenance_request(path, operation_name:sub(#MAINTENANCE_PREFIX + 1), arguments)) do response[#response + 1] = text end
 			return response
 		end
 		if operation_name == "close" or operation_name == "delete" then
@@ -150,14 +152,14 @@ function M.serve(options)
 			return response
 		end
 		local file = open_file(path)
-		if operation_name == "begin" then
+		if operation_name == "begin pass" then
 			local token, was_pass_completed = file:begin_pass()
 			response[2], response[3] = token, was_pass_completed and "yes" or "no"
 			return response
-		elseif operation_name == "unread" then
+		elseif operation_name == "list unread keys" then
 			for _, key in ipairs(file:list_unread_keys(tonumber(request[3]) or 1)) do response[#response + 1] = key end
 			return response
-		elseif operation_name == "look up" then
+		elseif operation_name == "read indexed items" then
 			-- How many keys, the keys, then the names.
 			local count, keys = tonumber(request[3]) or 0, {} --: is(keys, List(String))
 			for i = 1, count do keys[i] = request[3 + i] or "" end
@@ -167,7 +169,7 @@ function M.serve(options)
 				index_protocol.append_properties(response, indexed_item.properties)
 			end
 			return response
-		elseif operation_name == "count" then
+		elseif operation_name == "count items" then
 			for i = 3, #request do arguments[#arguments + 1] = request[i] end
 			local count, true_counts = file:count_items(arguments)
 			local unread_count, failed_count = 0, 0
@@ -182,10 +184,10 @@ function M.serve(options)
 			if #search_ids > MAX_OPEN_SEARCHES then searches_by_id[table.remove(search_ids, 1) or ""] = nil end
 			append_next_results(id, file, response)
 			return response
-		elseif operation_name == "go on" then
+		elseif operation_name == "continue search" then
 			append_next_results(request[3] or "", file, response)
 			return response
-		elseif operation_name == "put" then
+		elseif operation_name == "put items" then
 			changed_paths[path] = true
 			local reader, items = index_protocol.create_reader(request, 3), {}
 			--: is(items, List(index_file.ItemToIndex))
@@ -199,21 +201,21 @@ function M.serve(options)
 			return response
 		end
 		for i = 3, #request do arguments[#arguments + 1] = request[i] end
-		if operation_name == "stamps" then
+		if operation_name == "read stamps" then
 			for _, stamp in ipairs(file:read_stamps(arguments)) do response[#response + 1] = stamp end
 			return response
-		elseif operation_name == "keep" then file:mark_as_existing(arguments)
-		elseif operation_name == "keep below" then file:mark_prefixes_as_existing(arguments)
+		elseif operation_name == "mark as existing" then file:mark_as_existing(arguments)
+		elseif operation_name == "mark prefixes as existing" then file:mark_prefixes_as_existing(arguments)
 		else
 			changed_paths[path] = true
 			local first_argument = table.remove(arguments, 1) or ""
-			if operation_name == "take out" then
-				file:remove_items(arguments, first_argument == "tree")
+			if operation_name == "remove items" then
+				file:remove_items(arguments, first_argument == "with descendants")
 				-- The write-ahead log still contains the deleted data, which must not remain readable.
 				file:checkpoint_log()
-			elseif operation_name == "end" then file:end_pass(first_argument, arguments[1] == "all", tonumber(arguments[2]) or 0)
-			elseif operation_name == "give up" then file:mark_texts_as_failed(first_argument)
-			else error("an unknown question", 0) end
+			elseif operation_name == "end pass" then file:end_pass(first_argument, arguments[1] == "complete", tonumber(arguments[2]) or 0)
+			elseif operation_name == "mark texts as failed" then file:mark_texts_as_failed(first_argument)
+			else error("unknown request", 0) end
 		end
 		return response
 	end
@@ -229,9 +231,9 @@ function M.serve(options)
 				close_file(path)
 				if not options.is_read_only then options.delete_file(path) end
 			end)
-			return { "again", REOPENED_MESSAGE }
+			return { "reopened", REOPENED_MESSAGE }
 		end
-		return { response_or_error == REOPENED_MESSAGE and "again" or "failed", response_or_error }
+		return { response_or_error == REOPENED_MESSAGE and "reopened" or "failed", response_or_error }
 	end
 	local create_server, schedule = options.create_maintenance_server, options.schedule
 	if create_server and schedule then
@@ -285,7 +287,7 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 			if result.discriminator ~= "done" then return callback(result) end
 			local response = result.value
 			if response[1] == "done" then return callback(result) end
-			if response[1] == "again" then return callback({ discriminator = "not now", error_message = response[2] or "", retry_after_ms = 0 }) end
+			if response[1] == "reopened" then return callback({ discriminator = "not now", error_message = response[2] or "", retry_after_ms = 0 }) end
 			callback(results.failed(response[2] or ""))
 		end)
 	end
@@ -329,17 +331,17 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 			end
 			for i = 2 + 3 + count * 3, #result.value, 2 do found_items[#found_items + 1] = { key = result.value[i] or "", stamp = result.value[i + 1] or "" } end
 			local search_response = { found_items = found_items, last_pass_started_unix_seconds = last_pass_started_unix_seconds, unread_text_counts = unread_text_counts, request_more_results = nil } --: is(search_response, SearchResponse)
-			if not is_end then search_response.request_more_results = function(more_callback) return send_to_process(send_search_request, "go on", { id }, true, create_search_callback(id, more_callback)) end end
+			if not is_end then search_response.request_more_results = function(more_callback) return send_to_process(send_search_request, "continue search", { id }, true, create_search_callback(id, more_callback)) end end
 			callback(results.success(search_response))
 		end
 	end
-	return { request_maintenance = function(operation_name, arguments, callback) return send("kept " .. operation_name, arguments, true, create_list_callback(callback)) end, set_maintenance_listener = function(callback) if set_listener then set_listener(path, callback) end end, begin_pass = function(callback)
-		return send("begin", {}, false, function(result)
+	return { request_maintenance = function(operation_name, arguments, callback) return send(MAINTENANCE_PREFIX .. operation_name, arguments, true, create_list_callback(callback)) end, set_maintenance_listener = function(callback) if set_listener then set_listener(path, callback) end end, begin_pass = function(callback)
+		return send("begin pass", {}, false, function(result)
 			if result.discriminator ~= "done" then return callback(result) end
 			local pass_start = { token = result.value[2] or "", was_pass_completed = result.value[3] == "yes" } --: is(pass_start, PassStart)
 			callback(results.success(pass_start))
 		end)
-	end, read_stamps = function(keys, callback) return send("stamps", keys, false, create_list_callback(callback)) end, put_items = function(items, callback)
+	end, read_stamps = function(keys, callback) return send("read stamps", keys, false, create_list_callback(callback)) end, put_items = function(items, callback)
 		--: is(items, List(index_file.ItemToIndex))
 		local arguments = { tostring(#items) }
 		--: is(arguments, List(String))
@@ -349,18 +351,18 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 			for _, name in ipairs(item.unread_text_names) do arguments[#arguments + 1] = name end
 			if properties then index_protocol.append_properties(arguments, properties) end
 		end
-		return send_without_value("put", arguments, callback)
-	end, mark_as_existing = function(keys, callback) return send_without_value("keep", keys, callback) end, mark_prefixes_as_existing = function(prefixes, callback) return send_without_value("keep below", prefixes, callback) end,
+		return send_without_value("put items", arguments, callback)
+	end, mark_as_existing = function(keys, callback) return send_without_value("mark as existing", keys, callback) end, mark_prefixes_as_existing = function(prefixes, callback) return send_without_value("mark prefixes as existing", prefixes, callback) end,
 		remove_items = function(keys, includes_descendants, callback)
-			local arguments = { includes_descendants and "tree" or "" }
+			local arguments = { includes_descendants and "with descendants" or "" }
 			for i, key in ipairs(keys) do arguments[i + 1] = key end
-			return send("take out", arguments, true, function(result) if result.discriminator == "done" then callback(results.success_without_value) else callback(result) end end)
-		end, end_pass = function(token, is_complete, started_unix_seconds, callback) return send_without_value("end", { token, is_complete and "all" or "", ("%.0f"):format(started_unix_seconds) }, callback) end,
+			return send("remove items", arguments, true, function(result) if result.discriminator == "done" then callback(results.success_without_value) else callback(result) end end)
+		end, end_pass = function(token, is_complete, started_unix_seconds, callback) return send_without_value("end pass", { token, is_complete and "complete" or "", ("%.0f"):format(started_unix_seconds) }, callback) end,
 		read_indexed_items = function(keys, names, callback)
 			local arguments = { tostring(#keys) } --: is(arguments, List(String))
 			for _, key in ipairs(keys) do arguments[#arguments + 1] = key end
 			for _, name in ipairs(names) do arguments[#arguments + 1] = name end
-			return send_to_process(send_search_request, "look up", arguments, true, function(result)
+			return send_to_process(send_search_request, "read indexed items", arguments, true, function(result)
 				if result.discriminator ~= "done" then return callback(result) end
 				local reader, indexed_items = index_protocol.create_reader(result.value, 2), {} --: is(indexed_items, List(index_file.IndexedItem))
 				for i = 1, #keys do
@@ -370,9 +372,9 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 				callback(results.success(indexed_items))
 			end)
 		end,
-		list_unread_keys = function(max_count, callback) return send("unread", { tostring(max_count) }, false, create_list_callback(callback)) end, list_unread_keys_urgently = function(max_count, callback) return send_to_process(send_search_request, "unread", { tostring(max_count) }, true, create_list_callback(callback)) end, mark_texts_as_failed = function(key, callback) return send_without_value("give up", { key }, callback) end,
+		list_unread_keys = function(max_count, callback) return send("list unread keys", { tostring(max_count) }, false, create_list_callback(callback)) end, list_unread_keys_urgently = function(max_count, callback) return send_to_process(send_search_request, "list unread keys", { tostring(max_count) }, true, create_list_callback(callback)) end, mark_texts_as_failed = function(key, callback) return send_without_value("mark texts as failed", { key }, callback) end,
 		count_items = function(names, callback)
-			return send_to_process(send_search_request, "count", names, true, function(result)
+			return send_to_process(send_search_request, "count items", names, true, function(result)
 				if result.discriminator ~= "done" then return callback(result) end
 				local response = result.value
 				local counts = { item_count = tonumber(response[2]) or 0, unread_text_count = tonumber(response[3]) or 0, failed_text_count = tonumber(response[4]) or 0, true_counts_by_name = {} } --: is(counts, IndexedItemCounts)
