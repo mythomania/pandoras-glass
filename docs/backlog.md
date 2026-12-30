@@ -225,12 +225,23 @@ might as well think carefully about it".
   - **Notes.** Still being discussed ("we're not done"), nothing built. What isn't quoted is the assistant's.
     - What people note down is "structured data": a list, a phone number, a sketch, a photo, and also "browser bookmarks... cli commands... software...". That it's only text while somebody writes it "is as idiotic as saying programming languages are text"; "if anything the text is garbage".
       For "milk, eggs, bread", writing is right.
-    - Not a separate notes app and not a mode of its own: what somebody keeps are the same things that the app shows already.
+    - Not a mode of its own: what somebody keeps are the same things that the app shows already.
+    - **All notes in one place.** That is what makes Notion, Obsidian, Evernote and the like similar, and what sticky notes, Notepad and Word don't have. It contains what the user wrote or kept, not every file on the disk. A note that sticks to a thing is there too.
+    - **Where a note belongs** can be set before, while or after it's written, and changed at any time. Many people sort their notes as they write them. "or when youre jotting something down in a rush": then nothing is asked, and the note is in "unsorted notes" until it's put somewhere.
+    - **Grouping by properties,** not by tags: "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A property says how the two are related, and its value can be a thing. A folder is a property with one value; nobody has to use folders, and everybody can.
+    - **A page** that shows a table, a checklist and a picture: "the page is a thing", "the table is a thing". The page only shows the table, so deleting the page doesn't delete it. What prevents this today is that views are hardcoded.
+    - **Tens of thousands of notes** are normal, so a list by date isn't enough. The assistant's ideas: record what was open when a note was written, to find it by that, without showing the note there; show related notes while somebody writes a new one.
+    - **General form,** the assistant's: things (also parts of things, days and times), connections between things, and functions that select or show things. A sticky note, a reminder, a backlink, a page and a trip are connections; a search, a table and a map are functions.
+    - **Keeping something** ("save this webpage") means to have a thing; when it's needed is often not known. People rarely want the page, but what is on it, such as a recipe or a receipt. One function for everything, with an interface that each type implements: what of it is kept.
+      If a type has no implementation: a picture of what is on the screen, and its text where the app exposes it.
+    - Exists without a UI: `lua/notes` reads and writes the notes of Obsidian, Logseq, Org, Joplin and Notion, updates links when a note is renamed, and saves a text without asking for a title or a place ([notes.md](notes.md)). The app uses it only for search and tasks.
+    - What other notes apps have and this one doesn't, from the assistant's memory: working on a note with others, sync and phone apps, databases with fields and views of one's own, backlinks, a page for each day, links to single lines, saving web pages, finding text in photos.
     - "sticky notes + hotkey": a global shortcut opens a new note, without asking for a name or a place. "the notes you write with the hotkey shouldnt all be sticky".
     - A sticky note reminds at the right moment without being looked for. It sticks to a thing, not to the screen, and is shown where that thing is. "page and project are things", like files, people, programs and other notes, so there is no rule for each.
       A note that is in the way is "in the wrong place"; closing it is no answer to that.
     - What is open in other apps comes from one interface with several implementations: a browser extension, accessibility, the files and folders that a process has open, media players, window titles. None of it was tried for this.
-    - Open: how a note is stuck to something; notes whose moment is a time ("call mom at 6" was the assistant's example); how notes that aren't sticky are found again.
+    - Sticking a note, the assistant's idea: the note is put on the thing and pressed down, also on a paragraph or on a file in a folder, and pulled off again. A reminder is a note that is stuck to a time.
+    - Open: sticking a note to something that isn't on the screen; whether related notes can be found well enough.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
