@@ -79,7 +79,7 @@ function tests.nonsense_is_refused_and_nothing_ends()
 		-- HarfBuzz is told no length of the text's memory by its header.
 		if not wrong[4] then
 			eq(results, nil, wrong[1])
-			eq(trouble.kind, "wrong", wrong[1])
+			eq(trouble.discriminator, "wrong", wrong[1])
 		end
 		eq(library:state(), "there", wrong[1])
 	end
@@ -94,9 +94,9 @@ function tests.a_crash_is_a_trouble_and_it_can_start_again()
 			local first = call(library, "getpid")[1]
 			local results, trouble = call(library, unpack(crash))
 			eq(results, nil)
-			eq(trouble.kind, "gone")
+			eq(trouble.discriminator, "gone")
 			eq(library:state(), "gone")
-			eq(select(2, call(library, "getpid")).kind, "gone")
+			eq(select(2, call(library, "getpid")).discriminator, "gone")
 			library:start_again()
 			wait_for(function() return library:state() == "there" end)
 			eq(call(library, "getpid")[1] ~= first, true)
@@ -114,7 +114,7 @@ function tests.what_was_made_before_it_ended_is_gone()
 	library:start_again()
 	wait_for(function() return library:state() == "there" end)
 	local _, trouble = call(library, "hb_buffer_get_length", buffer)
-	eq(trouble and trouble.kind, "gone")
+	eq(trouble and trouble.discriminator, "gone")
 	library:close()
 	directory.remove()
 end
@@ -129,7 +129,7 @@ function tests.one_that_never_answers_can_be_ended()
 		eq(trouble, nil)
 		library:close()
 		wait_for(function() return trouble end)
-		eq(trouble.kind, "gone")
+		eq(trouble.discriminator, "gone")
 	end)
 end
 
@@ -162,7 +162,7 @@ end
 
 function tests.a_function_that_never_returns_is_not_called()
 	with_lies(function(library)
-		eq(select(2, call(library, "abort")).kind, "impossible")
+		eq(select(2, call(library, "abort")).discriminator, "impossible")
 		eq(library:state(), "there")
 	end)
 end
