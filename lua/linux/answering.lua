@@ -4,7 +4,7 @@
 --   answering(c, memory, sockets, log) -> serve; c: the C library (c.libc); memory: bind.memory; sockets: linux.sockets
 --   serve(path, came) -> an end, to be called when the program is over; nil and why if nobody can wait there
 --     came(line, waiter): somebody connected and sent a line, which comes without its newline
---     Waiter: answer(text): sends it and ends the connection. gone(heard): heard() is called once if the other side ends it before there's an answer
+--     Waiter: answer(text): sends it and ends the connection. end_unanswered(): ends it without an answer. gone(heard): heard() is called once if the other side ends it before there's an answer
 --       process: the id of the process at the other end, as it was when it connected; nil if the system doesn't say
 --   awaiting(c, memory, sockets)(path, line, within_ms) -> all that was answered, or nil and why: "nobody is there" if nobody listens within that time,
 --     "it ended" if the connection ended without an answer
@@ -19,7 +19,7 @@ local WAITING, LINE = 8, 4096
 -- Between two attempts to connect (ms).
 local AGAIN_MS = 30
 
---: Waiter = { answer = Function({ String }, {}), gone = Function({ Function({}, {}) }, {}), process = Optional(Number) }
+--: Waiter = { answer = Function({ String }, {}), end_unanswered = Function({}, {}), gone = Function({ Function({}, {}) }, {}), process = Optional(Number) }
 
 local function address(c, path)
 	--: is(c, libc.Library); is(path, String)
@@ -58,6 +58,10 @@ function M.answering(c, memory, socket, log)
 				is_over = true
 				local sent, trouble = one:send(text)
 				if not sent then log(trouble or "") end
+				one:close()
+			end, end_unanswered = function()
+				if is_over then return end
+				is_over = true
 				one:close()
 			end, gone = function(fn) heard = fn end } --: is(waiter, Waiter)
 			local is_asked = false

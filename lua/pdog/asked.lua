@@ -3,7 +3,7 @@
 --
 --   asked.files_in(args, tools) -> paths, problems: reads command line arguments: absolute or relative paths, or file:// addresses. problems: a message for each invalid one
 --     tools: written, kind: files.on_disk's
---   asked.new({ files, directory, unix_time, random }) -> { put, take }; files: files.on_disk's Files; random(n) -> n random bytes
+--   asked.new({ files, directory, unix_time, random }) -> { put, put_given, put_action, take, has_ticket }; files: files.on_disk's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as pdog.handed_over reads it
 --   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
@@ -13,7 +13,10 @@
 --   asked.TAKES_INPUT: the actions that take the standard input of their start as the thing they're about
 --   asked.input_path(directory, ticket): where that input is handed over, in the same directory
 --   asked.EXIT: how `pdog do` ends, by what became of its action (docs/asking.md)
---   take() -> all requests since the last call, oldest first, and removes them. One that can't be removed isn't taken, as it would be again each time
+--   asked.result_path(directory, ticket): where the result of an action is left for a caller that isn't connected, in the same directory
+--   asked.forget_results(files, directory, unix_time): removes those that nobody has fetched for a day, as their caller was killed
+--   take(only) -> all requests since the last call, oldest first, and removes them. One that can't be removed isn't taken, as it would be again each time. only: an action's id: others stay
+--   has_ticket(ticket): whether an action with this ticket waits to be taken
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
@@ -22,7 +25,7 @@ local taking = require("loose.taking")
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
---: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
+--: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({ Optional(String) }, { List(Asked) }), has_ticket = Function({ String }, { Boolean }) }
 
 local M = {}
 
@@ -31,13 +34,31 @@ local M = {}
 -- wrong: there is no such action, or it doesn't take these arguments.
 M.EXIT = { accepted = 0, given_up = 1, closed = 2, unreachable = 3, wrong = 4 }
 
-local ENDING, GIVEN, ACTION, UNFINISHED = ".asked", ".given", ".do", ".new"
+local ENDING, GIVEN, ACTION, UNFINISHED, RESULT = ".asked", ".given", ".do", ".new", ".result"
+-- Seconds.
+local DAY = 86400
 M.TAKES_INPUT = { ask = true, show = true } --: is(M.TAKES_INPUT, Set(String))
 
 function M.input_path(directory, ticket)
 	--: is(directory, String); is(ticket, String)
 	--: returns(String)
 	return directory .. "/" .. ticket .. ".input"
+end
+
+function M.result_path(directory, ticket)
+	--: is(directory, String); is(ticket, String)
+	--: returns(String)
+	return directory .. "/" .. ticket .. RESULT
+end
+
+function M.forget_results(files, directory, unix_time)
+	--: is(files, on_disk.Files); is(directory, String); is(unix_time, Number)
+	--: returns()
+	for _, one in ipairs(files.list(directory) or {}) do
+		local path = directory .. "/" .. one.name
+		local status = one.name:sub(-#RESULT) == RESULT and files.status(path) or nil
+		if status and unix_time - status.mtime > DAY then files.remove(path) end
+	end
 end
 
 function M.files_in(args, tools)
@@ -88,13 +109,27 @@ function M.new(o)
 		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
 		return ok, why, ok and name .. ending or nil
 	end
-	return { put = function(paths, token)
+	-- The parts of an action that was handed over.
+	local function parts_of(rest)
+		--: is(rest, String)
+		--: returns(Optional(String), Optional(String), Optional(String))
+		return rest:match("^(%Z+)%z(%Z*)%z(.*)$")
+	end
+	return { has_ticket = function(ticket)
+		for _, one in ipairs(files.list(directory) or {}) do
+			if one.name:sub(-#ACTION) == ACTION then
+				local _, waiting = parts_of((files.read_file(directory .. "/" .. one.name) or ""):match("^%Z*%z(.*)$") or "")
+				if waiting == ticket then return true end
+			end
+		end
+		return false
+	end, put = function(paths, token)
 		local ok, why = write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING)
 		return ok, why
 	end, put_given = function(text, token)
 		local ok, why = write((token or "") .. "\0" .. text, GIVEN)
 		return ok, why
-	end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function()
+	end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function(only)
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
 		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
@@ -102,6 +137,7 @@ function M.new(o)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
 			local text = files.read_file(path)
+			if only and (name:sub(-#ACTION) ~= ACTION or parts_of((text or ""):match("^%Z*%z(.*)$") or "") ~= only) then continue end
 			local is_taken = files.remove(path)
 			local token, rest = (is_taken and text or ""):match("^(%Z*)%z(.*)$")
 			if token and rest then
@@ -109,7 +145,7 @@ function M.new(o)
 				local given = name:sub(-#GIVEN) == GIVEN and rest or nil
 				local id, args = nil, nil --: is(id, Optional(String)); is(args, Optional(String))
 				local ticket = nil --: is(ticket, Optional(String))
-				if name:sub(-#ACTION) == ACTION then id, ticket, args = rest:match("^(%Z+)%z(%Z*)%z(.*)$") end
+				if name:sub(-#ACTION) == ACTION then id, ticket, args = parts_of(rest) end
 				if not given and name:sub(-#ACTION) ~= ACTION then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
 				out[#out + 1] = { paths = paths, action = id and { id = id, args = args or "", ticket = ticket ~= "" and ticket or nil } or nil, given = given, token = token ~= "" and token or nil }
 			end
