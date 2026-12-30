@@ -66,6 +66,7 @@ local thing = require("pdog.thing")
 local placed = require("actions.places")
 local kinds = require("files.kinds")
 local packings = require("files.packing")
+local picture_formats = require("pdog.picture_formats")
 local pressing = require("ui.control")
 local timers = require("ui.timer")
 local toolbars = require("ui.toolbar")
@@ -262,6 +263,8 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   mount_image = Optional(Function({ String, Function({ String }, {}), Function({ Thing }, {}) }, {})),
 --:   pack = Optional(Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {})),
 --:   pack_formats = Optional(Function({}, { List(packings.Format) })),
+--:   convert_files = Optional(Function({ List(Thing), picture_formats.How, Own, doing.Done }, {})),
+--:   convert_formats = Optional(Function({}, { List(String) })),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
@@ -577,7 +580,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", convert = "Converted", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -1439,6 +1442,22 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				context.finish()
 			end }
 			needs_all.compress = true
+		end
+		-- Pictures, and folders that can have some. The view of an open picture has this for what it shows, which can be changed.
+		local convert, can_convert, are_jpeg = program.convert_files, #what > 0, true
+		for _, one in ipairs(what) do
+			local is_folder = thing.part(types, one, KIND) ~= nil
+			can_convert = can_convert and (is_folder or not is_self and thing.part(types, one, "files.file.File") ~= nil and kinds.of(one.name) == "image")
+			are_jpeg = are_jpeg and not is_folder and (kinds.ending(one.name) == "jpg" or kinds.ending(one.name) == "jpeg")
+		end
+		if convert and can_convert and own then
+			local by, others = own, program.convert_formats
+			out[#out + 1] = { id = "convert", needs = { picture_formats.need(not are_jpeg, true, others and others() or {}, nil) }, run = function(given, context)
+				local how = picture_formats.read(given.format)
+				if how then convert(what, how, by, did) else say("Not converted: unknown format.") end
+				context.finish()
+			end }
+			needs_all.convert = true
 		end
 		-- What is in the trash can't go there again; an item of it can be put back, and the trash itself emptied.
 		local trashing, by_own = program.trash, own

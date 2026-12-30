@@ -98,6 +98,14 @@ local function is_jpeg(bytes)
 	return bytes:sub(1, 3) == "\255\216\255"
 end
 
+-- Whoever wanted the file can have closed the picture between two parts of it.
+local function read_from(picture, wanted, told)
+	--: is(picture, pictures.Picture); is(wanted, pictures.Wanted); is(told, pictures.Shown)
+	--: returns()
+	if picture.is_closed then return told(nil, "the image is closed") end
+	picture:read(wanted, told)
+end
+
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Cropping)
@@ -135,7 +143,7 @@ function M.new(o)
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 			local wanted = { part = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.Wanted)
-			picture:read(wanted, function(image, why)
+			read_from(picture, wanted, function(image, why)
 				if not image then return told(why or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
 					if trouble then told(trouble) else band(y + high) end
@@ -333,7 +341,7 @@ function M.new(o)
 					if trouble then return done(trouble) end
 					if #list == 0 then return band(top + high) end
 					local request = { part = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.Wanted)
-					picture:read(request, function(image, why)
+					read_from(picture, request, function(image, why)
 						if not image then return done(why or "the image can't be read") end
 						local deep, px = image.deep, image.px
 						local from = deep and 65535 or 255
@@ -523,7 +531,7 @@ function M.new(o)
 				local high = min(rows, part.height - y)
 				local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 				local request = { number = number_, part = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.Wanted)
-				picture:read(request, function(got, trouble)
+				read_from(picture, request, function(got, trouble)
 					if not got then return fail(trouble) end
 					local px, drawn, at = got.px, over and over(its) or nil, y * part.width * 4
 					run(function(pause)

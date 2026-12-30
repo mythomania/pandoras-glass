@@ -268,6 +268,8 @@ return function(opts)
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
 		wait = turns.wait,
+		start_converter = nil,
+		room_for_work = nil,
 		build_page = function(to)
 			--: is(to, String)
 			return start("start=annotated_lua.page_companion", { to })

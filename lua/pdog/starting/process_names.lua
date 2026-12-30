@@ -28,6 +28,7 @@ local HELPERS = {
 	["pdf/work"] = "pdf",
 	["picture/work"] = "pic",
 	["picture/write_work"] = "enc",
+	["picture/converting_start"] = "conv",
 	["repositories/git_objects_work"] = "git",
 	["svg/work"] = "svg",
 	["writing/tree_colors_work"] = "code",

@@ -10,6 +10,7 @@
 --     move(things, folder_at, verb, told) -> a Running, with progress between file systems; copy(things, folder_at, told) -> a Running, folders with everything in them; remove(things, told)
 --     add(name, content, folder_at, told): told(change, "", at). content: a text, or a function that writes the file: content(folder_at, name, told); told(nil), or told(why). add_all(all, folder_at, told): the same for several, as one change; at: of the last one
 --       New: name, which gets a number if it's taken. write(name, told): writes it, with the name that it gets; told(nil), or told(why)
+--     note_files_written(text, all, told): the change for files that somebody else has just written there, in any folders. text: what it did, as in "convert 40 pictures"
 --     unpack(thing, told) -> a Running: copies what an archive contains to where the archive is (docs/archives.md). One top entry comes as itself, several in a folder named after the archive
 --     pack(things, folder_at, name, format, told) -> a Running: a new archive in that folder with these things in it (docs/archives.md). name gets a number if it's taken. format: a files.packing's id
 --     again(data): restores a change from its `kept` (way.Change), after a restart; nil: it isn't from here
@@ -68,7 +69,7 @@ local M = {}
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), pack = Function({ List(Thing), String, String, String, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), pack = Function({ List(Thing), String, String, String, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), note_files_written = Function({ String, List(way.Brought), Done }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
 -- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.
@@ -333,16 +334,29 @@ function M.new(o)
 		--: is(each, Function({ Number, Told }, {}))
 		--: is(told, Told)
 		--: returns()
-		local function go_on(i)
-			--: is(i, Number)
+		-- In a loop: what is told at once would otherwise need stack for each of them.
+		local i, is_going, is_told = 1, false, false
+		local function go_on()
 			--: returns()
-			if i > count then return told(nil) end
-			each(i, function(why)
-				if why then return told(why) end
-				go_on(i + 1)
-			end)
+			if is_going then return end
+			is_going = true
+			while is_told do
+				if i > count then
+					is_told = false
+					told(nil)
+					break
+				end
+				is_told = false
+				each(i, function(why)
+					if why then return told(why) end
+					i, is_told = i + 1, true
+					go_on()
+				end)
+			end
+			is_going = false
 		end
-		go_on(1)
+		is_told = true
+		go_on()
 	end
 
 	local function moves(text, steps)
@@ -614,14 +628,29 @@ function M.new(o)
 
 	-- Undo moves the added things to the trash.
 	-- gone: the change that did so. told_by: the version of each when it was added; "": unknown.
-	local function added(text, folder_at, names, told_by, gone)
+	-- folders: the folder of each; nil: all are in folder_at.
+	local function added(text, folder_at, names, told_by, gone, folders)
 		--: is(text, String); is(folder_at, String)
-		--: is(names, List(String)); is(told_by, List(String)); is(gone, Optional(Change))
+		--: is(names, List(String)); is(told_by, List(String)); is(gone, Optional(Change)); is(folders, Optional(List(String)))
 		--: returns(Change)
-		return { text = text, brought = function(is_forth) return is_forth and all_in(folder_at, names) or {} end, kept = function()
+		local function folder_of(i)
+			--: is(i, Number)
+			--: returns(String)
+			return folders and folders[i] or folder_at
+		end
+		return { text = text, brought = function(is_forth)
+			local out = {} --: is(out, List(way.Brought))
+			for i, name in ipairs(is_forth and names or {}) do out[i] = { folder_at = folder_of(i), name = name } end
+			return out
+		end, kept = function()
 			local items, last, marks = {}, gone and gone.kept, {} --: is(items, List(Json)); is(marks, List(Json))
 			for i, name in ipairs(names) do items[i], marks[i] = name, told_by[i] or "" end
 						local fields = { is = "added", text = text, at = folder_at, names = list(items), told_by = list(marks) } --: is(fields, Map(String, Json))
+			if folders then
+				local places = {} --: is(places, List(Json))
+				for i, one in ipairs(folders) do places[i] = one end
+				fields.folders = list(places)
+			end
 			if last then fields.gone = last() end
 			return object(fields)
 		end, back = function(told)
@@ -629,7 +658,7 @@ function M.new(o)
 			-- Check all of them first, so that either all or none are removed.
 			in_turn(#names, function(i, done)
 				local name = names[i] or ""
-				find_again(folder_at, name, told_by[i] ~= "" and told_by[i] or nil, true, name, function(seen, why)
+				find_again(folder_of(i), name, told_by[i] ~= "" and told_by[i] or nil, true, name, function(seen, why)
 					if not seen then return done(why) end
 					all[#all + 1] = { at = thing.place(seen), seen = seen, type = "", name = name, value = {}, can = {} }
 					done(nil)
@@ -645,6 +674,26 @@ function M.new(o)
 			if gone then return gone.back(told) end
 			told("It no longer exists.")
 		end }
+	end
+
+	local function note_files_written(text, all, told)
+		--: is(text, String); is(all, List(way.Brought)); is(told, Done)
+		--: returns()
+		local names, marks, places, changed = {}, {}, {}, {} --: is(names, List(String)); is(marks, List(String)); is(places, List(String)); is(changed, Set(String))
+		for i, one in ipairs(all) do
+			local place = thing.place(one.folder_at)
+			names[i], places[i] = one.name, place
+			if not changed[place] then
+				changed[place] = true
+				o.changed(place)
+			end
+		end
+		in_turn(#all, function(i, done)
+			look(thing.in_folder(reach, places[i] or "", names[i] or ""), function(there)
+				marks[#marks + 1] = there and thing.told_by(there) or ""
+				done(nil)
+			end)
+		end, function() told(#all > 0 and added(text, places[1] or "", names, marks, nil, places) or nil, "") end)
 	end
 
 	local function add_all(all, folder_at, told)
@@ -1026,8 +1075,14 @@ function M.new(o)
 			for i, name in ipairs(values.items(f.names)) do names[i] = values.text(name) end
 			local marks = {} --: is(marks, List(String))
 			for i, one in ipairs(values.is_list(f.told_by) and values.items(f.told_by) or {}) do marks[i] = told_by(one) or "" end
+			local folders = nil --: is(folders, Optional(List(String)))
+			if values.is_list(f.folders) then
+				local places = {} --: is(places, List(String))
+				for i, one in ipairs(values.items(f.folders)) do places[i] = values.text(one) end
+				folders = places
+			end
 						local gone = f.gone
-			return added(values.text(f.text), values.text(f.at), names, marks, gone ~= nil and again(gone) or nil)
+			return added(values.text(f.text), values.text(f.at), names, marks, gone ~= nil and again(gone) or nil, folders)
 		elseif kind == "linked" then
 			local links = {} --: is(links, List(NewLink))
 			for i, one in ipairs(values.items(f.links)) do
@@ -1120,7 +1175,7 @@ function M.new(o)
 		return out
 	end
 
-	return { link = link, unpack = unpack, pack = pack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
+	return { link = link, unpack = unpack, pack = pack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, note_files_written = note_files_written, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
 end
 
 return M

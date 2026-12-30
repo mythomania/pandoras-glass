@@ -1,6 +1,6 @@
 # Converting between formats
 
-A design, written December 27, 2026. Built so far: "Convert…" for a picture that is open, to PNG or JPEG (section 9). The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
+A design, written December 27, 2026. Built so far: "Convert…" for a picture that is open, and for many pictures at once (section 9). The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
 
 Everything below was concluded by an LLM. The questions that depend on what the user wants are in section 8, each with what would be taken meanwhile.
 
@@ -60,7 +60,7 @@ What is added:
 
 1. **The app's own writers become `PictureSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (`first_of`, as for painters). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
 2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { is = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
-3. **`pdog/converting.lua`,** which for each thing takes its value as shown, asks the saver, and adds the results through `Doing.add_all`, so they are one change. It returns a `Running` with progress. It knows nothing of pictures or films; it gets, per kind of value, how to get the value of a thing and the savers for it.
+3. **One change for all copies.** Many conversions don't go through `Doing.add_all`, as this page said before: it takes contents that are all in memory, and a thousand pictures must not be. Each copy is written where it's made, in another process, and `Doing.note_files_written` then makes one change of the names that were written. What is built is for pictures only (section 9).
 
 No "converter" type, no registry of pairs of formats: n readers and m writers give n × m conversions.
 
@@ -78,16 +78,23 @@ No "converter" type, no registry of pairs of formats: n readers and m writers gi
 
 **Names are functions, not templates.** The user, on batch naming: "keep in mind i'm not a fan of string formatting in general, as an underlying most general form". So the name of a result is a function of the thing, built from parts: one of the thing's properties (its name without the ending, a date from its metadata), a counter, a fixed piece. The name of a copy is such a function with three parts: the original's name, what was done to it ("cropped", "edited", or nothing), and the ending of the format. A pattern in text (`{name}_{n}`) is never the form that is stored or passed around; at most it could be one way to write such a function down. Renaming many things is not asked for and not built.
 
-**Many at once.** The same action on a selection, or on a folder (everything in it that has a saver). One choice applies to all of them; things of another kind (a film among pictures) are named and left out before starting. Each thing is converted for itself, several at a time as processor cores allow; one failing doesn't stop the others.
+**Many at once.** The same action on a selection, or on a folder. One choice applies to all of them. Before it starts, a window says how many are converted and where the copies go, how many get a number because their name is taken, what the format can't hold (once, not for each), and which are left out, by reason, with their names. A single picture asks nothing. Decided by the assistant:
+
+- **Of a folder, the pictures directly in it.** If folders below have some too, the window says how many, with a choice to include them, which is off. They are counted while the window is already there. Each copy goes beside its original. Links to folders aren't followed, as they can lead back, and hidden files are left out.
+- **What already has the format is left out** if nothing else was chosen, as a copy would only lose quality or be the same. With a quality it's converted like the others; with a limit in bytes only if the file is larger than that.
+- **Files that aren't pictures** are counted in a folder, as naming each document in it helps nobody, and named if they were selected themselves.
+- **A folder that can't be written to** is known before starting. If writing fails later (a full disk), the rest of that folder isn't tried: each one would fail in the same way, after its whole conversion.
+
+Several are converted at a time; one failing doesn't stop the others.
 
 **Progress, stopping, failing.**
 
-- Progress is that of the `Running` (interfaces.md): things done of all, and within a film its time. It is shown as other long changes are (store.md), and the window can be used meanwhile.
-- A file gets its name only when it's complete (as the `Recorder`'s segments do), so no partial file ever looks like a result, after a stop, a failure, a crash or a power cut.
+- Progress is things done of all, and within a film its time. It is shown as other long changes are (store.md), and the window can be used meanwhile.
+- A file gets its name only when it's complete (as the `Recorder`'s segments do), so no partial file ever looks like a result, after a stop, a failure, a crash or a power cut. After a crash or a power cut in the middle of writing, a hidden file whose name has `.part-` in it can remain.
 - Stop ends what is running. What was finished stays, and is one change.
-- At the end: how many were made, and a list of those that weren't, each with its reason, and of the losses. The list stays until dismissed, and its entries are the things, so they can be opened or tried again.
+- At the end: how many were made, and what they lack, by kind of loss with the number of pictures. If some failed, a window lists them by reason. It stays until it's closed, and from it they can be opened or tried again.
 
-**Undo** removes the copies (to the trash, as undoing an addition does). "Undo: convert 40 pictures to JPEG" says what is undone.
+**Undo** removes the copies (to the trash, as undoing an addition does). "Undone: convert 40 images to JPEG" says what is undone. It works for copies in several folders. As for other additions, nothing is removed if one of the copies was changed or is gone.
 
 **Seeing the result first.** Not a dialog of its own. For a picture, the choice shows the real size of the result as soon as it's encoded (some 10 ms to seconds), as Squoosh and Finder do. To compare closely, the copy and the original are two things, and comparing two things is being built anyway; a copy that isn't wanted is undone. (Section 8 asks whether a copy should instead open unsaved.)
 
@@ -170,7 +177,7 @@ Each with what would be taken if nothing is said.
 10. **H.264,** the film format that plays everywhere. The choices: (a) none of our own, AV1 or VP9 in MP4 or WebM, and H.264 only through an installed FFmpeg or the graphics card; (b) Cisco's OpenH264 binary, downloaded on first use with its notice; (c) x264, which makes the encoding library GPL. Taken: (a).
 11. **MP3 and AAC of our own,** given the patent pools for AAC. Taken: MP3 (LAME; its patents have run out) and FFmpeg's AAC, as most free programs ship them; say if AAC should wait.
 12. **A film to a GIF** needs a size and rate or the file is huge. Taken: at most 480 pixels wide and 15 pictures per second unless the film is smaller, both settings; the part of the film is what is selected in the film's window, otherwise all of it, with a warning above 30 s.
-13. **How many at a time.** Taken: as many as cores, fewer if memory is short, lowest priority, so that the computer stays usable; a setting.
+13. **How many at a time.** Taken and built: as many as cores, fewer if memory is short, lowest priority, so that the computer stays usable; the setting `most_conversions_at_once`.
 14. **JPEG XL,** which the app can't read either (6.7 MB). Taken: not now.
 
 ## 9. What is built
@@ -181,7 +188,15 @@ Each with what would be taken if nothing is said.
 - **The copy** is beside the original, named as above; a number is added if the name is taken. Undo removes it.
 - Tried in the app: PNG with transparency to JPEG (within 51 dB of ImageMagick's result over white), WebP to PNG and to JPEG, JPEG to PNG, JPEG to JPEG (blocks copied), GIF to JPEG (first image, said so). Not tried: the web page, 16-bit and HEIC sources, pictures with a profile, a crop or a drawing together with another format.
 - **Quality** is part of the same list (`pdog/picture_formats.lua`): typing "closest", "smaller", "smallest" or a size such as "500 kB" after or instead of the format adds rows like "JPEG, smaller" and "JPEG, at most 500 kB", for every format that isn't exact. The steps are words, and each encoder says which of its numbers they are (for our JPEG encoder 97, 75 and 50; the plain row is the file's own tables for a JPEG, and `edited_jpeg_quality` or 90 otherwise). A size limit gives the closest result that isn't larger: as it would be anyway if that fits, otherwise by halving the range, 7 encodes; if none is that small, nothing is saved and the message says how small it can be. The chosen value is data, `{ format, step }` or `{ format, most_bytes }`, and the action takes it without asking when it's given. Tried: 800×600 WebP to JPEG: plain 71 kB, closest 135 kB, smaller 38 kB, at most 30 kB gave 29.7 kB, at most 2 kB refused ("the smallest has 3516 bytes"); a 2400×1800 PNG at most 0.3 MB gave 298 kB in under 30 s. Quality by measured similarity (`alike` in media.saving) isn't built: it needs a measure and several encodes for every copy.
-- **Not built yet:** other formats, many things at once, losses said before starting beyond the note in the list, savers behind `media.saving`.
+- **Many at once** (section 4): "Convert…" for a selection of pictures and folders, and in a folder's window for the folder.
+  - `picture/converting.lua` hands out the pictures to several converters. Each is a process of its own at the lowest priority (`picture/converting_companion.lua`), because encoding is Lua and only decoding ran elsewhere; it reads, encodes and writes, so no picture passes through the program's own process. One that ends unexpectedly is replaced, and its picture is tried once more.
+  - Memory depends on how many are converted at a time, not on how many there are. A picture needs about 30 bytes per pixel meanwhile (measured with PNG files of 12 megapixels that became JPEG). All together get at most a quarter of the memory that is free when it starts, so very large ones are converted one after the other (`pdog/starting/converting.lua`).
+  - `pdog/converting.lua` has the windows, the progress and the end.
+  - Where the system can't start such processes, which is Windows so far, the program does it itself, one at a time. Not tried there.
+  - Things that aren't on this computer's disk are left out and named. A folder's window in the web page doesn't offer it.
+  - Measured on two processor cores of a desktop computer: 1000 PNG files of 800 × 600 (747 MB) to JPEG take 119.7 s one after the other and 57.6 s two at a time, with 67 and 117 MB for all converters together. More cores weren't tried.
+  - Tried: broken files, names that are taken, a folder that can't be written to, a full file system (5 of 10 copies fit; the others are named with the reason, and no unfinished file is left), stopping, undoing over several folders.
+- **Not built yet:** savers behind `media.saving`, other kinds of things than pictures.
 - **A typed number** is the format's own quality as its usual programs have it: "JPEG, quality 60/100" (1 to 100), and 0 to 100 for WebP and AVIF. Nothing is mapped between formats.
 - **WebP, AVIF and GIF, also animated:** written, checked by `lua/annotated_lua/all.lua`, and **not yet run in the app**.
   - `lua/built_from_source/pictures.lua` builds `libwrite.so` on the computer, as `lua/built_from_source/films.lua` does for films: `data/c/write/source/write.c` with libwebp 1.6.0, libavif 1.4.2 with libaom 3.15.3 as encoder only, and a GIF encoder of our own; 6.6 MB, all BSD-style (inside libaom also MIT and ISC parts), no threads. 52 s with downloads of about 170 MB. Its checksum is in `lua/picture/libraries.lua`. Only x86_64 Linux so far.

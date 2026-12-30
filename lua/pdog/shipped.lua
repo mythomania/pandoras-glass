@@ -201,7 +201,7 @@ M.people = {
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window then shows the new file, and the original stays as it was last saved.", asks = "Save as", is_here = true },
-	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
+	convert = { label = "Convert…", about = "New files in another format, beside the originals, which stay as they are.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”" },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", slot_group = "view", is_here = true },

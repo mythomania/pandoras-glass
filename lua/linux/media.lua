@@ -1,7 +1,9 @@
 -- Pictures and films. Both use the FFmpeg libraries that film.libraries finds.
 --
---   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, open_film, problem_with_films }, as in computer.abilities. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
+--   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.abilities. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
 --     shared: film.film's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
+local companions = require("companions")
+local converting_companion = require("picture.converting_companion")
 local films = require("film.film")
 local flattened_reading = require("picture.flattened_reading")
 local drawings = require("svg.drawings")
@@ -9,6 +11,7 @@ local letters = require("svg.letters")
 local libraries_of = require("film.libraries")
 local pictures = require("picture.picture")
 local picture_libraries = require("picture.libraries")
+local streams = require("net.streams")
 local writing = require("picture.writing")
 
 
@@ -27,7 +30,14 @@ return function(shared, architecture, folder, fonts, unix_time)
 	local picture = pictures(its)
 	local write_pictures = writing.new({ files = shared.files, memory = shared.memory, root = shared.root, start = shared.start,
 		library = picture_libraries.find({ files = shared.files, root = shared.root, architecture = architecture, folder = folder }) })
-	return { open_picture = picture.open, read_picture = picture.read, write_pictures = write_pictures, open_film = films(opts), problem_with_films = function()
+	-- names: of the variables that go into `how`, separated by spaces.
+	local function start_converter(start, quality, how, names, getenv)
+		--: is(start, companions.Start); is(quality, Optional(Number)); is(how, converting_companion.CompanionPlaces); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
+		--: returns(Optional(streams.Stream), Optional(String))
+		for name in names:gmatch("%S+") do how.font_variables[name] = getenv(name) end
+		return start("picture/converting_start.lua", converting_companion.words(quality, how))
+	end
+	return { open_picture = picture.open, read_picture = picture.read, write_pictures = write_pictures, start_converter = start_converter, open_film = films(opts), problem_with_films = function()
 		local _, missing = libraries.full()
 		return missing
 	end }
