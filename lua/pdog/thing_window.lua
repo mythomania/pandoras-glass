@@ -25,6 +25,7 @@ local arounds = require("pdog.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local described = require("web.described")
+local switches = require("pdog.switches")
 local doing = require("pdog.doing")
 local edits = require("text.edit")
 local arranging = require("pdog.arranging")
@@ -324,6 +325,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   log = Function({ String }, {}),
 --:   save = Function({}, {}),
 --:   open_with = Optional(OpenWith),
+--:   switches = List(switches.ActionSwitch),
 --:   open = Function({ Thing, Optional(neighbors.Stepping), Optional(String) }, {}),
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
@@ -1110,6 +1112,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			add(is_on and "not_open_with" or "open_with", function(context)
 				local ok, why = with.set(not is_on)
 				say(not ok and "Can't change the “Open with” menus: " .. (why or "") or is_on and "Removed from “Open with” menus" or "Added to “Open with” menus")
+				context.finish()
+			end)
+		end
+		for _, switch in ipairs(program.switches) do
+			local is_on = switch.is_turned_on()
+			add(is_on and switch.turns_off or switch.turns_on, function(context)
+				say(switch.change_to(not is_on))
 				context.finish()
 			end)
 		end

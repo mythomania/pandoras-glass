@@ -1953,3 +1953,54 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --: end
+
+--: function c.win_tray_show(bytes, length, side, title)
+--:   is_length_of(length, bytes)
+--:     documented("win 1", "data/c/win/win.h:348")
+--      int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+--:   takes_any(bytes)
+--:     documented("win 1", "data/c/win/win.h:348")
+--      int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+--:   keeps_nothing(bytes)
+--:     documented("win 1", "data/c/win/win.h:348")
+--      int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+--:   takes_any(side)
+--:     documented("win 1", "data/c/win/win.h:348")
+--      int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+--:   is_string(title)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(title)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(title)
+--:     documented("win 1", "data/c/win/win.h:348")
+--      int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+--:   is_failure_below(0)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--: end
+
+--: function c.win_tray_remove()
+--: end
+
+--: function c.win_tray_next()
+--:   never_fails()
+--:     documented("win 1", "data/c/win/win.h:350")
+--      What the person did with it since this was asked last, the oldest first; WIN_TRAY_NOTHING when that was all. What happens ends win_wait
+--: end
+
+--: function c.win_tray_menu(items)
+--:   is_string(items)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(items)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(items)
+--:     documented("win 1", "data/c/win/win.h:357")
+--      int win_tray_menu(const char *items);
+--:   is_failure_below(0)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--: end

@@ -1,4 +1,4 @@
--- Draws data/built_from_source/windows/pdog.ico, the program's icon: three cards of clear glass, fanned out, the right one in front. A card hides what is behind it, so that no two are seen through each other. Whatever else is
+-- Draws the program's icon, data/built_from_source/windows/pdog.ico for Windows and data/built_from_source/pdog.png for desktops on Linux: three cards of clear glass, fanned out, the right one in front (pdog.icon_shape). A card hides what is behind it, so that no two are seen through each other. Whatever else is
 -- put into that file is used as well, after lua/built_from_source/luajit.lua.
 --
 --   bin/luajit lua/windows/packaged/icon.lua
@@ -6,36 +6,22 @@ local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, log = print })
+local shape = modules.require("pdog.icon_shape")
 
 -- Lengths are in 64ths of the icon's width.
-local HALF_WIDTH, HALF_HEIGHT, ROUND, BEVEL = 12, 21, 5.5, 2.6
-local PIVOT_X, PIVOT_Y, PIVOT_BELOW = 32, 56, 27 -- the point the cards turn around, and how far it is below their centers
-local TURN = math.rad(23)
-local CARDS = { TURN, 0, -TURN } -- from the front to the back
+local HALF_HEIGHT, BEVEL = shape.HALF_HEIGHT, 2.6
 local DARKER = 0.07 -- each card than the one in front of it
 local OUTLINE = 0.4
 local DARK = { 34, 40, 52 }
 
 local exp, sqrt, max, min = math.exp, math.sqrt, math.max, math.min
-local COS, SIN = {}, {}
-for i, turn in ipairs(CARDS) do COS[i], SIN[i] = math.cos(turn), math.sin(turn) end
+local on_card, distance = shape.on_card, shape.distance
 
 local function part(value) return max(0, min(1, value)) end
 -- From 0 at `from` to 1 at `to`, which may be the smaller one.
 local function step(from, to, value)
 	value = part((value - from) / (to - from))
 	return value * value * (3 - 2 * value)
-end
--- A point as seen from the center of a card.
-local function on_card(i, x, y)
-	x, y = x - PIVOT_X, y - PIVOT_Y
-	return x * COS[i] + y * SIN[i], y * COS[i] - x * SIN[i] + PIVOT_BELOW
-end
--- How far a point is from the edge of a card, less than 0 inside.
-local function distance(i, x, y)
-	local across, down = on_card(i, x, y)
-	across, down = math.abs(across) - HALF_WIDTH + ROUND, math.abs(down) - HALF_HEIGHT + ROUND
-	return sqrt(max(across, 0) ^ 2 + max(down, 0) ^ 2) + min(max(across, down), 0) - ROUND
 end
 
 -- How much white light and how much dark there is on a point of a card, 0 to 1. `inside` is how far the point is from the card's edge, `front` how far from the nearest card in front of it.
@@ -63,13 +49,13 @@ local function glass(i, x, y, inside, front, outline_width)
 end
 local function shadow(x, y, outline_width)
 	local below, near = math.huge, math.huge
-	for i = 1, #CARDS do below, near = min(below, distance(i, x, y - 1.2)), min(near, distance(i, x, y)) end
+	for i = 1, shape.CARD_COUNT do below, near = min(below, distance(i, x, y - 1.2)), min(near, distance(i, x, y)) end
 	local dark = 0.22 * exp(-max(below, 0) / 1.1)
 	return 0, part(dark + (1 - dark) * OUTLINE * 0.75 * exp(-max(near, 0) / (0.45 * outline_width)))
 end
 local function light_and_dark(x, y, outline_width)
 	local front
-	for i = 1, #CARDS do
+	for i = 1, shape.CARD_COUNT do
 		local away = distance(i, x, y)
 		if away < 0 then return glass(i, x, y, -away, front, outline_width) end
 		front = min(front or away, away)
@@ -133,3 +119,6 @@ end
 local file = assert(io.open(root .. "/data/built_from_source/windows/pdog.ico", "wb"))
 file:write(table.concat(head), table.concat(bodies))
 file:close()
+local png = assert(io.open(root .. "/data/built_from_source/pdog.png", "wb"))
+png:write(picture(256))
+png:close()

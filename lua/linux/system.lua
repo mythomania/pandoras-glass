@@ -602,6 +602,9 @@ return function(opts)
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,
+		desktop_tray = function()
+			return require("tray.status_notifier")(function() return open_bus("session") end, opts.app_id, opts.c.getpid(), function(f) socket.wake(f, process.now_ms()) end)
+		end,
 		-- A desktop entry says it once for all users, and the desktop's settings choose.
 		open_with = nil,
 	} --: is_whole(computer, abilities.Computer)
