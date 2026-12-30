@@ -18,9 +18,9 @@ end
 local function shown(command, name)
 	local _, found = description.find_option(command, name)
 	if not found then return "none" end
-	local parts = { name, found.how }
+	local parts = { name, found.value_placement }
 	for _, value in ipairs(found.values) do
-		parts[#parts + 1] = (value.is_optional and "?" or "") .. value.name .. ":" .. value.kind .. (value.is_closed and "=" .. table.concat(value.choices, "/") or "")
+		parts[#parts + 1] = (value.is_optional and "?" or "") .. value.name .. ":" .. value.command_value_type .. (value.has_only_listed_choices and "=" .. table.concat(value.choices, "/") or "")
 	end
 	return table.concat(parts, " ")
 end
@@ -56,11 +56,11 @@ if serious trouble
 	eq(shown(command, "--color"), "--color equals ?WHEN:text")
 	eq(shown(command, "-w"), "-w next COLS:text")
 	eq(shown(command, "--width"), "--width equals COLS:text")
-	eq(#command.forms, 1)
-	eq(command.forms[1].operands[1].kind, "path")
-	eq(command.forms[1].operands[1].is_many, true)
-	eq(#command.statuses, 2)
-	eq(command.statuses[2].text, "if serious trouble")
+	eq(#command.synopsis_forms, 1)
+	eq(command.synopsis_forms[1].operands[1].command_value_type, "path")
+	eq(command.synopsis_forms[1].operands[1].is_repeatable, true)
+	eq(#command.exit_statuses, 2)
+	eq(command.exit_statuses[2].text, "if serious trouble")
 end
 
 function T.a_manual_page_of_bsd()
@@ -93,10 +93,10 @@ Make HEAD point there.
 ]])
 	eq(shown(command, "-h"), "-h next")
 	eq(shown(command, "-V"), "-V next")
-	eq(command.commands[1].name, "init")
+	eq(command.subcommands[1].name, "init")
 	eq(table.concat(all[2].command_path, " "), "got init")
 	eq(shown(all[2], "-b"), "-b next branch:text")
-	eq(all[2].forms[1].operands[1].name, "repository-path")
+	eq(all[2].synopsis_forms[1].operands[1].name, "repository-path")
 end
 
 function T.macros_and_conditions_of_a_page_are_carried_out()
@@ -206,12 +206,12 @@ function T.what_is_written_while_it_works()
 	reader.finish()
 	eq(#all, 4)
 	eq(all[1].percent, 45)
-	eq(all[1].done, 9)
-	eq(all[1].all, 20)
-	eq(all[1].is_passing, true)
-	eq(all[2].is_passing, false)
-	eq(all[3].level, "error")
-	eq(all[4].fields.time, "00:00:01")
+	eq(all[1].completed_item_count, 9)
+	eq(all[1].total_item_count, 20)
+	eq(all[1].is_transient, true)
+	eq(all[2].is_transient, false)
+	eq(all[3].line_severity, "error")
+	eq(all[4].key_value_pairs.time, "00:00:01")
 end
 
 -- What runs programs, and a directory for them, which `apart` takes away again.
@@ -219,9 +219,9 @@ local directories = {}
 
 function T.pipes_at_3_and_4()
 	local commands, place, done = programs(false)
-	local got, _, ending = done(open(commands, "sh", "SH"), words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
+	local got, _, ending = done(open(commands, "sh", "SH"), words.create_call("sh", {}, { words.create_raw_argument("-c"), words.create_raw_argument("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { process_working_directory = place, uses_separate_pipes = true }, "a line\n")
 	eq(got, "got a line\n")
-	eq(ending.code, 7)
+	eq(ending.process_exit_code, 7)
 end
 
 function T.a_program_that_is_missing_or_not_given()
@@ -230,25 +230,25 @@ function T.a_program_that_is_missing_or_not_given()
 	eq(refusal, "missing")
 	directory.write("plain", "text")
 	local program = assert(commands.open(place.path .. "/plain"))
-	local run, _, second = done(program, words.create_call("plain", {}, {}), { directory = place })
+	local run, _, second = done(program, words.create_call("plain", {}, {}), { process_working_directory = place })
 	eq(run, nil)
 	eq(second, "not_allowed")
 	-- Another one's place.
-	local stranger = require("commands.path_capabilities")().give("/etc", "read")
-	_, _, second = done(program, words.create_call("plain", {}, { { words = { "x" }, places = { stranger } } }), { directory = place })
+	local stranger = require("commands.path_capabilities")().issue_capability("/etc", "read")
+	_, _, second = done(program, words.create_call("plain", {}, { { words = { "x" }, required_path_capabilities = { stranger } } }), { process_working_directory = place })
 	eq(second, "not_allowed")
-	_, _, second = done(program, words.create_call("other", {}, {}), { directory = place })
+	_, _, second = done(program, words.create_call("other", {}, {}), { process_working_directory = place })
 	eq(second, "wrong")
-	eq(place:child("../up"), nil)
-	eq(place:child("/etc"), nil)
+	eq(place:create_child("../up"), nil)
+	eq(place:create_child("/etc"), nil)
 end
 
 function T.much_in_both_directions_and_nothing_waits()
 	local commands, place, done = programs()
 	local program = open(commands, "cat", "CAT")
 	local much = ("0123456789abcdef"):rep(65536 * 3)
-	local text, _, ending = done(program, words.create_call("cat", {}, {}), { directory = place }, much)
-	eq(ending.code, 0)
+	local text, _, ending = done(program, words.create_call("cat", {}, {}), { process_working_directory = place }, much)
+	eq(ending.process_exit_code, 0)
 	eq(#text, #much)
 	eq(text == much, true)
 end
@@ -257,19 +257,19 @@ function T.it_can_be_stopped()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "sleep", "SLEEP")
 	local ending
-	local run = assert(program:run(words.create_call("sleep", {}, { words.create_raw_argument("1000") }), { directory = place }, { on_exit = function(e) ending = e end }))
+	local run = assert(program:run(words.create_call("sleep", {}, { words.create_raw_argument("1000") }), { process_working_directory = place }, { on_exit = function(e) ending = e end }))
 	run:stop()
 	finish(function() return ending end)
-	eq(ending.stopped, true)
-	eq(ending.signal, support.libc.SIGTERM)
-	eq(ending.code, nil)
+	eq(ending.was_stopped, true)
+	eq(ending.termination_signal, support.libc.SIGTERM)
+	eq(ending.process_exit_code, nil)
 end
 
 function T.holding_makes_the_program_wait()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "yes", "YES")
 	local got, ending = 0, nil
-	local run = assert(program:run(words.create_call("yes", {}, {}), { directory = place }, { output = function(bytes) got = got + #bytes end, on_exit = function(e) ending = e end }))
+	local run = assert(program:run(words.create_call("yes", {}, {}), { process_working_directory = place }, { on_output = function(bytes) got = got + #bytes end, on_exit = function(e) ending = e end }))
 	finish(function() return got > 0 end)
 	run:pause_reading()
 	local before, from = got, support.now_ms()
@@ -279,7 +279,7 @@ function T.holding_makes_the_program_wait()
 	finish(function() return got > before end)
 	run:stop()
 	finish(function() return ending end)
-	eq(ending.stopped, true)
+	eq(ending.was_stopped, true)
 end
 
 function T.blocks_keep_text_and_fonts_together()

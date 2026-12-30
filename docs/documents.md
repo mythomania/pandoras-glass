@@ -802,7 +802,7 @@ the system's fixed-width letters. These are settings by type, thing and spot, as
 
 ## What programs can do besides
 
-Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.
+Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_sandboxed`, linux.commands): no network, and only the files that they are given.
 Whoever needs more hands it in: a place in the `call` of a language server. What LibreOffice does with links to elsewhere depends on its version: 26.8 follows none when it converts, whether shut in or not. pandoc is always run with
 `--sandbox`.
 

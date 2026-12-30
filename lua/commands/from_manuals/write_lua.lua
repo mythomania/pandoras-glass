@@ -22,11 +22,11 @@ local program = table.remove(arg, 1)
 local commands, source_names = {}, {}
 for subcommand_path, text in pairs((dofile(ROOT .. "/data/commands/known.lua")[program] or {}).says or {}) do
 	local command_name = subcommand_path == "" and program or program .. " " .. subcommand_path
-	for _, command in ipairs(description_reader.read(command_name .. ".help", text, function() end)) do commands[#commands + 1] = command end
+	for _, command in ipairs(description_reader.read_descriptions(command_name .. ".help", text, function() end)) do commands[#commands + 1] = command end
 end
 for _, path in ipairs(arg) do
 	source_names[#source_names + 1] = path:match("[^/]*$")
-	for _, command in ipairs(description_reader.read(path, assert(read_file(path), path), function(name) return read_file((path:match("^(.*)/") or ".") .. "/" .. name:match("[^/]*$")) end)) do
+	for _, command in ipairs(description_reader.read_descriptions(path, assert(read_file(path), path), function(name) return read_file((path:match("^(.*)/") or ".") .. "/" .. name:match("[^/]*$")) end)) do
 		if command.words[1] == program then commands[#commands + 1] = command end
 	end
 end

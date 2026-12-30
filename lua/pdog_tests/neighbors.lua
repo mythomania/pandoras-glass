@@ -170,7 +170,7 @@ function M.new(support)
 			local list = {}
 			for i, one in ipairs(arguments) do list[i] = words.create_raw_argument(one) end
 			local function hear(bytes) said = (said .. bytes):sub(-4000) end
-			run = assert(program:run(words.create_call(program.name, {}, list), { directory = place, environment = environment }, { output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
+			run = assert(program:run(words.create_call(program.name, {}, list), { process_working_directory = place, environment = environment }, { on_output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
 			local is_there, is_asking = false, false
 			world.run(function()
 				if ended then error(program.name .. " ended: " .. said) end

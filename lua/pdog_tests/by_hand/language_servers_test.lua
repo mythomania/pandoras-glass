@@ -25,7 +25,7 @@ local function app(world, programs)
 	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, pdog_lua = true, max_server_memory_mebibytes = 4096 } }
 	local shut_in, hear = world.shut_in_commands(), nil
 	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, schedule = world.tools.schedule, home_folder_path = world.home, cpu_architecture = support.architecture, get_max_watched_folders = function() return 8192 end,
-		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.find_file_type(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }
+		commands = function() return shut_in end, installed = { get_program_state = function(path) return support.files.find_file_type(path) and "runs" or "missing" end, list_search_path_folders = function() return { own.programs } end } }
 	local folder = world.directory()
 	own.programs = folder.path
 	for name, path in pairs(programs) do assert(support.run(10, "ln", "-s", path, folder.path .. "/" .. name)) end
@@ -114,7 +114,7 @@ for how, said in pairs(BAD) do
 		own.write("a.txt", "one two\n")
 		local program = assert(commands.open(ROOT .. LUAJIT[1]))
 		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.create_call(program.name, {}, { words.create_raw_argument(ROOT .. LUAJIT[2]), words.create_raw_argument(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.create_raw_argument(how),
-			{ words = {}, places = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
+			{ words = {}, required_path_capabilities = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
 		local heard = {}
 		local field = fields.new({ text = "one two\n", multiline = true, now_ms = world.tools.now_ms }, nil)
 		local help = text_help({ resource = { name = "a.txt" }, show_message = function(text) if text ~= "" and text ~= "Searching…" then heard[#heard + 1] = text end end, get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, world.tools, field, "text")

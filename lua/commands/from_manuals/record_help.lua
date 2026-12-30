@@ -39,13 +39,13 @@ local function record_help(command_path)
 	if #command_path == 1 and program_facts.also then help_text = help_text .. "\nCommands:\n  " .. table.concat(program_facts.also, "\n  ") .. "\n" end
 	if help_text == recorded_commands.last or #help_text < 20 then return end
 	recorded_commands.last = help_text
-	local commands = description_reader.read(command_name .. ".help", help_text, function() end)
+	local commands = description_reader.read_descriptions(command_name .. ".help", help_text, function() end)
 	local main_command = commands[1]
-	if #command_path > 1 and main_command and #main_command.options == 0 and #main_command.forms == 0 then return end
+	if #command_path > 1 and main_command and #main_command.options == 0 and #main_command.synopsis_forms == 0 then return end
 	local file = assert(io.open(output_directory .. "/" .. command_name .. ".help", "w"))
 	file:write(help_text)
 	file:close()
-	for _, command in ipairs(main_command and main_command.commands or {}) do
+	for _, command in ipairs(main_command and main_command.subcommands or {}) do
 		if command.name ~= "help" and not command.name:find("^%-") then
 			local subcommand_path = { unpack(command_path) }
 			subcommand_path[#subcommand_path + 1] = command.name

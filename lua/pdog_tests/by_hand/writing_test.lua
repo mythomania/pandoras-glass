@@ -11,7 +11,7 @@ local function language_server(world, path, arguments, languages, patience_ms, g
 	local own, work, commands = world.directory(), world.directory(), world.shut_in_commands()
 	local program, list = assert(commands.open(path)), {}
 	for i, one in ipairs(arguments(work.path)) do list[i] = words.create_raw_argument(one) end
-	if given then list[#list + 1] = { words = {}, places = { commands.create_path_capability(given, "read") } } end
+	if given then list[#list + 1] = { words = {}, required_path_capabilities = { commands.create_path_capability(given, "read") } } end
 	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = program, call = words.create_call(program.name, {}, list), folder = world.folder(own.path),
 		folder_capability = commands.create_path_capability(own.path, "read"), work = commands.create_path_capability(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
 end

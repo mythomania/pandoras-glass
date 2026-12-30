@@ -5,8 +5,8 @@
 --   lists: how it's asked for all of its commands, if its first page has only some
 --   also: commands that even that leaves out
 --   says: what its help should say, by command ("" for the program itself), written as help is. It counts more than what it does say
---   writes: forms for programs that commands can write and don't list as such (commands.output_reader's ways); command: "" for all
---   zero: what it writes a zero byte for in a format (commands.output_reader's format)
+--   writes: forms for programs that commands can write and don't list as such (find_machine_readable_outputs of commands.output_reader); command: "" for all
+--   zero: what it writes a zero byte for in a format (create_record_format of commands.output_reader)
 --   busy: Lua patterns of what it says when it could work later, as somebody else is using the same thing
 return {
 	brz = { help = "help", lists = "help commands" },

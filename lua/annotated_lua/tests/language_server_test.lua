@@ -487,13 +487,13 @@ local function through_lsp(files)
 		end }
 	end
 	local folder = folder_at("")
-	local program = { path = "", name = "checker", is_shut_in = true, run = function(_, _, _, on)
-		local say = serve(files, function(bytes) tools.schedule(function() on.output(bytes) end, now) end, function() on.on_exit({}) end)
+	local program = { path = "", name = "checker", is_sandboxed = true, run = function(_, _, _, on)
+		local say = serve(files, function(bytes) tools.schedule(function() on.on_output(bytes) end, now) end, function() on.on_exit({}) end)
 		return { write = function(_, bytes) tools.schedule(function() say(bytes) end, now) end, finish_input = function() end, get_buffered_byte_count = function() return 0 end, pause_reading = function() end,
 			resume_reading = function() end, stop = function() end }
 	end }
-	return lsp.helper({ event_loop = tools, program = program, call = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root = ROOT, access = "read" },
-		work = { path = "/work", root = "/work", access = "write" }, languages = { lua = "lua" }, patience_ms = 1000 })
+	return lsp.helper({ event_loop = tools, program = program, call = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root_path = ROOT, access = "read" },
+		work = { path = "/work", root_path = "/work", access = "write" }, languages = { lua = "lua" }, patience_ms = 1000 })
 end
 local function value_of(begin)
 	local answer
