@@ -1,11 +1,8 @@
--- Paths as text; nothing here looks at the file system.
+-- Operations on paths as text, without access to the file system.
 
--- What programs that are handed files tell of them.
---
--- Bytes; the time of the last change in seconds since the epoch, and the
--- nanoseconds after that.
+-- mtime: Time of the last change, in seconds since the epoch. mtime_ns: The nanoseconds after that.
 --: Stat = { size = Number, mtime = Number, mtime_ns = Number }
--- One of those in a directory. kind: "dir", "link" or "file" (anything else).
+-- file_type: "dir", "link" or "file" (anything else).
 --: DirectoryEntry = { name = String, file_type = String }
 
 local M = {}
@@ -25,7 +22,7 @@ local function append_part(path, part)
 	return path .. (path:sub(-1) == "/" and "" or "/") .. part
 end
 
--- Two to four parts joined with "/"; an absolute part starts over.
+-- Joins two to four parts with "/". An absolute part discards the parts before it.
 function M.join(first_part, second_part, third_part, fourth_part)
 	--: is(third_part, Optional(String))
 	--: is(fourth_part, Optional(String))
@@ -43,7 +40,7 @@ local function split_root_and_parts(path)
 	return M.is_absolute(path) and "/" or "", parts
 end
 
--- p with "." and ".." resolved as text, and separators collapsed.
+-- Resolves "." and ".." and collapses separators. Works on the text alone, so links are not followed.
 function M.normalize(path)
 	local root, parts = split_root_and_parts(path)
 	local normalized_parts = {}

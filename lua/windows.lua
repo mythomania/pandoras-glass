@@ -1,13 +1,13 @@
--- What linux.lua does, for Windows (platform.lua loads it): the one file that takes the FFI, files and the environment from LuaJIT's outside. It is outside (sandbox.lua) and
--- nothing checks it.
+-- Opens the platform implementation for Windows, as lua/linux.lua does for Linux. The only file there that takes the FFI, files and the
+-- environment from LuaJIT. Loaded by lua/platform.lua, outside the sandbox and unchecked.
 --
---   open(opts) -> as linux.lua's, with windows.system
+--   open(options) -> as in linux.lua, with windows.system
 local ffi = require("ffi")
 
 return function(options)
 	assert(jit.arch == "x64", "no native libraries for " .. jit.arch)
 	local platform = "windows-x86_64"
-	-- What each Windows has. As the libraries' own table of imports calls them, in lowercase.
+	-- The libraries that every Windows has, named as in import tables, in lowercase.
 	local provided = {}
 	for name in ("advapi32 bcrypt crypt32 dwmapi gdi32 imm32 kernel32 msvcrt mswsock ntdll ole32 shell32 shlwapi user32 userenv ws2_32"):gmatch("%S+") do provided[name .. ".dll"] = true end
 	local binder = require("bind.bind")({
@@ -20,13 +20,13 @@ return function(options)
 		end,
 	})
 	local libraries = require("bind.libraries")(options.root .. "/")
-	-- All of them before anything is called: bind.bind.
+	-- All libraries have to be opened before any function is called, see bind.bind.
 	local function open_library(name, path)
 		local library, problems = binder.all(libraries[name], path or options.root .. "/native/" .. platform .. "/" .. name .. ".dll")
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	-- A process that is shut in (windows.sandboxed_process_child) can't load what needs windows.
+	-- A sandboxed process (windows.sandboxed_process_child) can't load libraries that need windows.
 	if options.only_c then
 		local requested_libraries = {}
 		for _, library_argument in ipairs(options.libraries or {}) do

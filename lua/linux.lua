@@ -1,19 +1,16 @@
--- What the library needs of LuaJIT's outside, for Linux (platform.lua loads it): the one file that
--- takes the FFI, files and the environment from it. It hands the FFI and
--- compiling to bind.bind, and the C libraries which that opens to
--- linux.system, which makes everything else of them. It is outside
--- (sandbox.lua) and nothing checks it: the file that starts a program
--- installs the library's modules, loads this file with dofile, and hands the
--- program what it needs.
+-- Opens the platform implementation for Linux. The only file there that takes the FFI, files and the environment from LuaJIT: it gives the
+-- FFI and compiling to bind.bind, and the C libraries that it opens to linux.system, which makes everything else from them. Loaded by
+-- lua/platform.lua, outside the sandbox and unchecked.
 --
---   open(opts) -> a computer.platform_interface Computer, as linux.system makes it, untouched. opts: linux.system's without c,
---     hb, memory, getenv and architecture. opts.libraries: names of others in
---     native/ (bind.libraries) which the program uses itself, or nil; "sqlite" for sys.open_store;
---     with only_c and companion_of, sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
---     memory, architecture and libraries, for a process that needs no more
---     (sandboxed_process/child_start.lua). opts.companion_of: sys is an Inside of worker_process.lua, with libraries, or nil.
---     With the library "harfbuzz", sys then also has open_pictures: linux.worker_images'.
---     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (pdog.startup.process_names)
+--   open(options) -> a computer.platform_interface Computer, as linux.system returns it
+--
+-- options: those of linux.system except c, hb, memory, getenv and architecture, which are set here, and:
+--   libraries: names of further libraries of native/ (bind.libraries) to open, or nil. "sqlite" is needed for open_store. NAME=PATH opens
+--     that file instead of the one in native/. With only_c or companion_of, the result has them in `libraries`, by name.
+--   only_c: returns only c, memory, architecture and libraries, for a process that needs no more (sandboxed_process/child_start.lua)
+--   companion_of: returns a WorkerContext (worker_process.lua) with libraries, or nil. With the library "harfbuzz", it also has
+--     open_pictures, that of linux.worker_images.
+--   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 
 return function(options)
@@ -29,7 +26,7 @@ return function(options)
 		end,
 	})
 	local libraries = require("bind.libraries")(options.root .. "/")
-	-- All of them before anything is called: bind.bind.
+	-- All libraries have to be opened before any function is called, see bind.bind.
 	local function open_library(library_entry, path)
 		local library, problems = binder.all(library_entry, path)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
@@ -45,7 +42,7 @@ return function(options)
 		name = name or library_argument
 		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
-	-- The first call into C, after which no library is loaded any more.
+	-- The first call into C. No library may be opened after it.
 	if options.process_name then system_options.c.prctl_PR_SET_NAME(options.process_name) end
 	if options.only_c then return { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } end
 	if options.companion_of then

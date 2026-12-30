@@ -1,69 +1,69 @@
--- Results of asynchronous operations. A function that takes a ResultCallback returns at once and calls it exactly once, later, from the event loop.
--- docs/interfaces.md, "Results", has the rules for interfaces.
---
---   Result.discriminator:
---     "done": it happened; value is the result
---     "failed": it didn't happen, and retrying won't help. Interfaces say where it can have happened partly
---     "not now": it didn't happen, but can work later. again_in_ms: when to retry, or nil if unknown
---     "unclear": it's unknown whether it happened, so a retry could do it twice
---     "stopped": it didn't happen, because the caller stopped it in time
---   error_message: a reason for the user
---   Operation: cancel() requests an end. The ResultCallback is still called, usually with "stopped", but any result is possible. follow_progress(hear): reports progress from then on; nil if
---     none is known. total: nil if unknown
---   DataLoss: something that a successful operation couldn't keep or read. content: user-written text that identifies it; it must not be repeated in lost_item_description or reason, so that logs can omit it.
---     since_unix_seconds: only changes since then can be missing
---   ListPage: one part of a long list, in the order of the list. list_more: fetches the next part; nil in the last one. losses: items that exist or may exist but can't be read
---   Follower: started(gap) when listening begins, and again after each interruption; on_event(value) for each event; interrupted(why) when nothing can be received for now. It
---     resumes by itself. can_have_missed_events: events may have been missed since the interruption
---   Login: the answer to "needs login"
---
---   Marks for annotations. The type checker treats each as its argument; lua/watching_from_annotations and lua/web/codecs_from_annotations read them.
---     Content(String): written or made by a user. Watchers only get it on request. Names aren't content
---     Password(String): never given to watchers and never cached
---     Key(String): identifies an item among its siblings; stable and unique there
---     Unwatched(T): not reported to watchers, because it's too frequent or too private
---     ReadOnly(F): changes nothing observable. Implies Idempotent, excludes Destructive
---     ImmutableResult(F): ReadOnly, and the answer depends only on the arguments and the object, so it can be cached forever
---     Idempotent(F): repeating it has the same effect as doing it once, also if the repetition fails
---     Destructive(F): destroys something that the interface can't restore
---     Unmarked functions count as neither read-only nor idempotent
---
---   results.deliver_later(tools, told, result) -> an Operation that delivers the result after this call has returned
---   results.error_message_from_result(trouble) -> the reason, for any result but "done"
---   results.create_operation_sequence() -> several operations as one Operation. set_current_operation(running) sets the current one
---   results.steps_with_progress() -> the same, with report_progress(Progress)
---   results.steady(follower) -> a Follower that drops repeated started and interrupted events, and values that come while interrupted
---   results.list_all(list, told) -> all parts of a list as one, ignoring losses. list_all_with_losses(list, told): with all losses
+-- Results of asynchronous operations. A function that takes a ResultCallback returns at once and calls it exactly once, later, from the
+-- event loop. docs/interfaces.md, "Results", has the rules for interfaces.
 local M = {}
 
+-- Result.discriminator:
+--   "done": it happened; value is the result
+--   "failed": it didn't happen, and retrying won't help. Interfaces say where it can have happened partly
+--   "not now": it didn't happen, but can work later
+--   "unclear": it's unknown whether it happened, so a retry could do it twice
+--   "stopped": it didn't happen, because the caller canceled it in time
+-- error_message: a reason for the user
 --: function Success(T) return { discriminator = "done", value = T } end
 --: Failed = { discriminator = "failed", error_message = String }
+-- retry_after_ms: Delay before a retry, or nil if unknown.
 --: Unavailable = { discriminator = "not now", error_message = String, retry_after_ms = Optional(Number) }
 --: UnknownOutcome = { discriminator = "unclear", error_message = String }
 --: Canceled = { discriminator = "stopped" }
 --: ErrorResult = OneOf(Failed, Unavailable, UnknownOutcome, Canceled)
 --: function Result(T) return OneOf(Success(T), Failed, Unavailable, UnknownOutcome, Canceled) end
 --: function ResultCallback(T) return Function({ Result(T) }, {}) end
+-- total: nil if unknown.
 --: Progress = { completed_count = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
+-- cancel(): Requests an end. The ResultCallback is still called, usually with "stopped", but any result is possible.
+-- subscribe_to_progress(callback): Reports progress from then on. nil if no progress is known.
 --: Operation = { cancel = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
+-- Something that a successful operation couldn't keep or read.
+-- content: User-written text that identifies it. It must not be repeated in lost_item_description or reason, so that logs can omit it.
+-- since_unix_seconds: Only changes since then can be missing.
 --: DataLoss = { lost_item_description = String, content = Optional(Content(String)), reason = String, since_unix_seconds = Optional(Number) }
 --: function WithDataLosses(T) return { value = T, data_losses = List(DataLoss) } end
+-- The functions from Content to Unobserved mark types in annotations. The type checker treats each as its argument.
+-- lua/watching_from_annotations and lua/web/codecs_from_annotations read them.
+
+-- Written or made by a user. Watchers only get it on request. Names aren't content.
 --: function Content(T) return T end
+-- Never given to watchers and never cached.
 --: function Password(T) return T end
+-- Changes nothing observable. Implies Idempotent, excludes Destructive. Functions without a mark count as neither read-only nor idempotent.
 --: function ReadOnly(F) return F end
+-- ReadOnly, and the result depends only on the arguments and the object, so it can be cached forever.
 --: function ImmutableResult(F) return F end
+-- Repeating it has the same effect as doing it once, also if the repetition fails.
 --: function Idempotent(F) return F end
+-- Destroys something that the interface can't restore.
 --: function Destructive(F) return F end
+-- Identifies an item among its siblings; stable and unique there.
 --: function Key(T) return T end
+-- Not reported to watchers, because it's too frequent or too private.
 --: function Unobserved(T) return T end
+-- The answer to "needs login".
 --: Credentials = { user_name = String, password = Password(String) }
+-- One part of a long list, in the order of the list.
+-- data_losses: Items that exist or may exist but can't be read.
+-- list_more: Fetches the next part. nil in the last one.
 --: function ListPage(T) return { items = List(T), data_losses = List(DataLoss), list_more = Optional(Function({ ResultCallback(ListPage(T)) }, { Operation })) } end
 --: function ContentWriter(T) return { write = Function({ Content(String), ResultCallback(NoValue) }, { Operation }), finish = Function({ ResultCallback(T) }, { Operation }), cancel = Function({ ResultCallback(NoValue) }, { Operation }) } end
+-- can_have_missed_events: Whether events may have been missed since the interruption.
 --: SubscriptionStart = { can_have_missed_events = Boolean }
+-- on_started: Called when listening begins, and again after each interruption.
+-- on_interrupted: Called with the reason when nothing can be received for now. Listening resumes by itself.
 --: function EventListener(T) return { on_event = Function({ T }, {}), on_interrupted = Function({ String }, {}), on_started = Function({ SubscriptionStart }, {}) } end
--- The value of operations that return none.
+-- The value of an operation that succeeds without a result.
 --: NoValue = {}
 --: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+-- Several operations, one after another, as one Operation.
+-- set_current_operation(operation): Sets the one that cancel() reaches. Cancels it at once if the sequence was canceled before.
 --: OperationSequence = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_canceled = Function({}, { Boolean }) }
 --: OperationSequenceWithProgress = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_canceled = Function({}, { Boolean }), report_progress = Function({ Progress }, {}) }
 --: extends(OperationSequenceWithProgress, OperationSequence)
@@ -95,6 +95,7 @@ function M.failed(error_message)
 	return { discriminator = "failed", error_message = error_message }
 end
 
+-- Returns the reason for the user.
 function M.error_message_from_result(error_result)
 	--: is(error_result, ErrorResult)
 	--: returns(String)
@@ -102,6 +103,7 @@ function M.error_message_from_result(error_result)
 	return error_result.error_message
 end
 
+-- Returns an Operation that delivers the result after this call has returned. cancel() delivers the same result at once.
 function M.deliver_later(event_loop, callback, result)
 	--: is(event_loop, EventLoop)
 	--: is(callback, ResultCallback(T)); is(result, Result(T))
@@ -138,6 +140,7 @@ function M.create_operation_sequence_with_progress()
 		report_progress = function(progress) for _, callback in ipairs(progress_callbacks) do callback(progress) end end }
 end
 
+-- Fetches all parts of a list and delivers them as one, with all their data losses.
 function M.list_all_with_data_losses(list, callback)
 	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(callback, ResultCallback(WithDataLosses(List(T))))
 	--: returns(Operation)
@@ -155,12 +158,15 @@ function M.list_all_with_data_losses(list, callback)
 	operation_sequence.set_current_operation(list(on_list_page))
 	return operation_sequence.operation
 end
+-- Like list_all_with_data_losses, but ignores the data losses.
 function M.list_all(list, callback)
 	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(callback, ResultCallback(List(T)))
 	--: returns(Operation)
 	return M.list_all_with_data_losses(list, function(result) if result.discriminator == "done" then callback({ discriminator = "done", value = result.value.value }) else callback(result) end end)
 end
 
+-- Returns a listener that passes events on to the given one, but drops repeated on_started calls, repeated on_interrupted calls with the
+-- same message, and events that come while interrupted.
 function M.create_deduplicating_listener(listener)
 	--: is(listener, EventListener(T))
 	--: returns(EventListener(T))

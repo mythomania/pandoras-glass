@@ -1,38 +1,37 @@
--- Seeing all that is done with an interface, whoever is behind it and without either knowing. lua/watching_from_annotations/write_wrappers.lua makes a wrapper for each of them, such as
--- lua/folders/folder_observer.lua, with what is here. Nothing is made into text: whoever is told gets what really happened, with its type.
+-- Observes all calls to the functions of an interface, without the implementation or the caller noticing. The generated wrapper modules,
+-- such as lua/folders/folder_observer.lua, use the functions here. lua/watching_from_annotations/write_wrappers.lua generates them. A
+-- watcher receives the values themselves, with their types, and not a text about them.
 --
--- A wrapper module, here folder_observer of folders.folder, has:
---   Folder(folder, watcher) -> a Folder whose functions tell the watcher, and so do those of all that it gives out
---   Watcher: began(call) -> went_on(call). began: for each function that is called. went_on: the same call again, with its result once there is one, or with
---     what was heard. A watcher that takes the calls of several interfaces can be handed to each: OneOf(folder_observer.Call, chat_observer.Call)
---     keeps_content(where): whether the watcher gets this content. nil: none. where: such as "Message.text" for a field, or "File.read" for what a function is
---       given or tells
---   Call.does: "file.File.replace", which tells its type apart from all others
---     on: the File, as whoever called it has it: with it, everything can be done that a File can. given: what the function was given, or no such field
---     result: nil while it runs. Otherwise the Result, as it is. For a list: `part`: the first is 1, and has_more
---     heard: for those that follow: nil at the beginning, and then a SubscriptionEvent each time
---     answer: for those that return something at once instead of telling it: nil at the beginning, and then a ReturnValue. Those that return nothing tell only that they are called
---   Given functions are called from inside. Of a table in which each function takes a value and returns nothing, such as { picture = Function({ PictureNow }, {}) }, that is told, too: what is
---     heard there
---   Types with content in them, such as Message, are there once more under the same name: the same, but Content instead of the text. The functions are there, too.
---     A password isn't there at all
---   whole_Message(message) -> the chat.Message that this was, if the watcher got all of its content; else nil
---   visit(call, visitor): hands over all things that the call has in it, whether it was called on them, given them, or told them: { File = function(file) end }. If two of the
---     interfaces in it have a File, theirs are folder_File and page_File
---   to_text(call) -> a line for people. It has the beginnings of the content that was kept
+-- A wrapper module, here folder_observer for folders.folder, has:
+--   Folder(folder, watcher): Returns a Folder whose functions report to the watcher, and so do those of everything that it returns.
+--   Watcher:
+--     began(call): Called for each function call. Returns a function that is called with the same call again, once it has a result or an
+--       event. A watcher for several interfaces takes OneOf(folder_observer.Call, chat_observer.Call).
+--     keeps_content(place): Returns whether the watcher receives this content. place: such as "Message.text" for a field, or "File.read"
+--       for a parameter or result of a function. If the function is nil, the watcher receives no content.
+--   Call:
+--     does: the function, such as "file.File.replace". It tells the types of calls apart.
+--     on: the wrapped object that the function was called on, with all its functions
+--     given: the argument. Missing if there is none.
+--     result: nil while the call runs, then its Result. For a list, `part` is the number of the part, from 1, and the value has has_more.
+--     heard: for subscriptions: nil at first, then each SubscriptionEvent
+--     answer: for functions that return a value directly: nil at first, then the ReturnValue. Functions that return nothing only report the
+--       call.
+--   Types that contain content, such as Message, under the same name: the same type, but with ObservedContent instead of the content and
+--     without passwords.
+--   whole_Message(message): Returns the original chat.Message if the watcher received all of its content, otherwise nil.
+--   visit(call, visitor): Passes everything in the call to the visitor, whether the function was called on it, received it or returned it:
+--     { File = function(file) end }. If two of the interfaces have a File, they are folder_File and page_File.
+--   to_text(call): Returns a line for people. It contains the beginning of any content that was kept.
 --
---   Content: "left out": only how many bytes. In an interface, results.Content and results.Password say what is content
---   SubscriptionEvent.discriminator: "started", "heard", "interrupted", "stopped": what a Follower is told, and that it was stopped
---   watching.entries(tools, changed) -> what a Watcher has as `began`: changed(entry) at each beginning and each time it goes on: { number, began_at_ms, now_ms,
---     call }: with the number that this call had before
---
--- For the wrappers: a ValueWrapper says what to do with one type of value: wrap it, if it has functions; unwrap it, if it was wrapped before; and make of it what the watcher
--- gets (create_observed_value).
+-- The functions of a table in which each takes a value and returns nothing, such as { picture = Function({ PictureNow }, {}) }, are called
+-- by the implementation. These calls are reported, too, as events.
 local memories = require("bind.memory")
 local results = require("results")
 
 local M = {}
 
+-- Content that the watcher asked for, and content of which it only learns the size.
 --: RetainedContent = { discriminator = "kept", text = String }
 --: OmittedContent = { discriminator = "left out", size_bytes = Number }
 --: ObservedContent = OneOf(RetainedContent, OmittedContent)
@@ -44,10 +43,13 @@ local M = {}
 --: SubscriptionInterruptedEvent = { discriminator = "interrupted", error_message = String }
 --: SubscriptionCanceledEvent = { discriminator = "stopped" }
 --: function SubscriptionEvent(T) return OneOf(SubscriptionStartedEvent, ValueReceivedEvent(T), SubscriptionInterruptedEvent, SubscriptionCanceledEvent) end
--- value: nil if that is what it returned
+-- value: nil if the function returned nil.
 --: function ReturnValue(T) return { value = T } end
 --: function CallLogEntry(C) return { call_number = Number, started_at_ms = Number, updated_at_ms = Number, call = C } end
 --: function CallStartedCallback(C) return Function({ C }, { Function({ C }, {}) }) end
+-- What the wrappers do with values of one type.
+-- wrap(value): Wraps the functions in it. unwrap(value): Reverses that.
+-- create_observed_value(value): Returns what the watcher receives.
 --: function ValueWrapper(T, N) return { wrap = Function({ T }, { T }), unwrap = Function({ T }, { T }), create_observed_value = Function({ T }, { N }) } end
 
 local MAX_PREVIEW_BYTES = 60
@@ -75,7 +77,7 @@ function M.create_content_wrapper(is_retained)
 		return { discriminator = "left out", size_bytes = #text }
 	end }
 end
--- Content that isn't text, such as pixels: its bytes, as they are in memory.
+-- For content that isn't text, such as pixels. If it's retained, the watcher receives its bytes as they are in memory.
 function M.create_binary_content_wrapper(is_retained, get_bytes)
 	--: is(is_retained, Boolean)
 	--: is(get_bytes, Function({ T }, { memories.Bytes }))
@@ -133,7 +135,7 @@ end
 
 --: ObservedDataLoss = { lost_item_description = String, content = Optional(ObservedContent), reason = String }
 --: function ObservedWithDataLosses(T) return { value = T, data_losses = List(ObservedDataLoss) } end
--- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
+-- Always leaves out the content of data losses: keeps_content has no place name for it, so no watcher can ask for it.
 local function observe_data_losses(data_losses)
 	--: is(data_losses, List(results.DataLoss))
 	--: returns(List(ObservedDataLoss))
@@ -163,7 +165,7 @@ function M.wrap_async_function(start_operation, value_wrapper, on_call_started, 
 	return function(callback)
 		local on_call_updated = on_call_started(create_call(nil))
 		return start_operation(function(result)
-			-- Whoever watches first, as what is told can begin the next.
+			-- The watcher is called first, because the callback can start the next call.
 			if result.discriminator == "done" then
 				local wrapped_value = value_wrapper.wrap(result.value)
 				on_call_updated(create_call(results.success(value_wrapper.create_observed_value(wrapped_value))))
@@ -175,7 +177,7 @@ function M.wrap_async_function(start_operation, value_wrapper, on_call_started, 
 	end
 end
 
--- make(part, result). part: which one of the list
+-- create_call(page_number, result): page_number is that of this part of the list, from 1.
 function M.wrap_list_function(list_page, element_wrapper, on_call_started, create_call, page_number)
 	--: is(list_page, Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }))
 	--: is(element_wrapper, ValueWrapper(T, N))
@@ -191,7 +193,7 @@ function M.wrap_list_function(list_page, element_wrapper, on_call_started, creat
 	return M.wrap_async_function(list_page, page_wrapper, on_call_started, function(result) return create_call(page_number, result) end)
 end
 
--- is_watched: whether the watcher is told of a value.
+-- is_observed(value): Returns whether the event is reported to the watcher. The listener receives all events.
 function M.observe_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, is_observed)
 	--: is(subscribe, Function({ results.EventListener(T) }, { results.Operation }))
 	--: is(value_wrapper, ValueWrapper(T, N))
@@ -228,7 +230,7 @@ function M.observe_subscription(subscribe, value_wrapper, on_call_started, creat
 	return M.observe_subscription_selectively(subscribe, value_wrapper, on_call_started, create_call, function() return true end)
 end
 
--- Of a function that returns what it has at once.
+-- Wraps a function that returns its value directly.
 function M.wrap_sync_function(get_value, value_wrapper, on_call_started, create_call)
 	--: is(get_value, Function({}, { T }))
 	--: is(value_wrapper, ValueWrapper(T, N))
@@ -243,13 +245,15 @@ function M.wrap_sync_function(get_value, value_wrapper, on_call_started, create_
 	end
 end
 
--- Of a function that only compares, which nobody is told of.
+-- Wraps a function that only compares. These calls are not reported.
 function M.wrap_comparison(compare, value_wrapper)
 	--: is(compare, Function({ T }, { Boolean })); is(value_wrapper, ValueWrapper(T, N))
 	--: returns(Function({ T }, { Boolean }))
 	return function(other_value) return compare(value_wrapper.unwrap(other_value)) end
 end
 
+-- Returns a function for Watcher.began that calls on_entry_changed(entry) when a call starts and each time it changes. All entries of a
+-- call have the same call_number.
 function M.create_call_log_callback(event_loop, on_entry_changed)
 	--: is(event_loop, results.EventLoop)
 	--: is(on_entry_changed, Function({ CallLogEntry(C) }, {}))
@@ -263,7 +267,7 @@ function M.create_call_log_callback(event_loop, on_entry_changed)
 	end
 end
 
--- What visit is made of: hand over all things in a value.
+-- The walk functions implement `visit`: they pass everything in a value to the visitor.
 function M.walk_list(walk)
 	--: is(walk, Function({ N, V }, {}))
 	--: returns(Function({ List(N), V }, {}))
@@ -309,7 +313,7 @@ function M.walk_subscription_event(walk)
 	walk(value.value, visitor)
 end end
 
--- What to_text is made of.
+-- The functions from here on implement `to_text`.
 function M.quote_text(text)
 	--: is(text, String)
 	--: returns(String)
@@ -368,7 +372,7 @@ function M.create_map_formatter(to_text)
 	end
 	return "{ " .. table.concat(entry_texts, ", ") .. " }"
 end end
--- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
+-- Returns "" for nil and for an empty list. value_text: text of the value. "nil" stands only for nil, and "{  }" only for an empty list.
 function M.format_field(field_name, value_text)
 	--: is(field_name, String)
 	--: is(value_text, String)

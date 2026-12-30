@@ -1,18 +1,21 @@
--- Processes of our own that do something for this one, so that it never stands still for it: LuaJIT, started anew. linux.worker_process and windows.worker_process start them.
---
---   start(file, arguments) -> a Stream (net.streams) to it, or nil and why. file: what it runs, in lua/. It gets the directory above lua/, what platform.lua takes as
---     companion_of, and the arguments. Or "start=MODULE", which pdog/start.lua starts: that has the directory itself, and hands on the other two. It ends when the stream is closed, and it's ended if it hasn't soon after; and also if this process ends, however that happens
---   Inside: what platform.lua gives with companion_of, or nil if whoever started it is gone already. It ends once parent says "closed"
---     take_low_priority(): from here on, others go first at the processor and the disk. It can't be taken back. Nothing happens where the system can't do it
---     disk_folders(is_low): as linux.system's, without copy: it starts processes of its own for them, which end with this one
---   random(count): bytes that nobody can guess
+-- Worker processes, which do slow work so that this process never blocks. Each is a new LuaJIT process. Implemented by linux.worker_process
+-- and windows.worker_process.
 local folders = require("folders.folder")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
 local streams = require("net.streams")
 
+-- Starts a file of lua/ in a new process. Returns a stream to it, or nil and the error. The process has to end when the
+-- stream is closed, and is killed if it hasn't after 2 s. It also ends if this process ends, for whatever reason.
+-- The file receives the directory above lua/, the companion_of option for platform.lua, and the given arguments. For "start=MODULE" instead
+-- of a file, pdog/start.lua starts the module, handles the directory itself and passes on the other two.
 --: StartWorkerProcess = Function({ String, List(String) }, { Optional(streams.Stream), Optional(String) })
 --: DiskFolders = { get_folder = Function({ String }, { folders.Folder }), close = Function({}, {}) }
+-- What platform.lua returns for companion_of in a worker process, or nil if the process that started it has already ended.
+-- disk_folders(is_low_priority): As in linux.system, but without copy. Starts processes of its own, which end with this one.
+-- lower_priority(): Gives other processes precedence on the processor and the disk. Can't be undone. Does nothing where unsupported.
+-- random(count): Returns random bytes that can't be predicted.
+-- parent: Stream to the process that started this one. The worker process has to end once it is closed.
 --: WorkerContext = { disk_folders = Function({ Boolean }, { DiskFolders }), lower_priority = Function({}, {}), memory = memories.Memory, files = file_system.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
 
 return {}

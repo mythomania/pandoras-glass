@@ -1,13 +1,12 @@
--- Functions and the times at which they are to be called, for what implements event_loop.lua's Waiting. What it costs to change
--- one or to find the first grows with the logarithm of their number.
+-- Creates a set of functions with the times at which to call them, for implementations of WaitableEventLoop (lua/event_loop.lua). Changing
+-- a time takes logarithmic time in their number; finding the earliest takes constant time.
 --
---   wakes() -> { set, time_of, first, due }
---   set(handler, time): handler has this time, instead of the one before; nil: it has none
---   time_of(handler) -> its time, or nil
---   first() -> the earliest time, or nil if there is none
---   due(now) -> those whose time is now or earlier, in no order. They keep their times
+--   set_time(handler, time): Sets the time of a handler, replacing an earlier one. nil removes the handler.
+--   find_time(handler): Returns its time, or nil if it has none.
+--   get_earliest_time(): Returns the earliest time, or nil if there are no handlers.
+--   list_due_handlers(now_ms): Returns the handlers whose time has come, in no particular order. They keep their times.
 return function()
-	-- A binary heap: neither `2 * at` nor `2 * at + 1` has an earlier time than `at`.
+	-- A binary heap: the entries at 2 * index and 2 * index + 1 are not earlier than the one at index.
 	local handlers, times, indices_by_handler = {}, {}, {}
 	--: is(handlers, List(Function({}, {}))); is(times, List(Number)); is(indices_by_handler, Map(Function({}, {}), Number))
 
@@ -17,7 +16,7 @@ return function()
 		handlers[index], times[index], indices_by_handler[handler] = handler, time, index
 	end
 
-	-- at: a free place, from which others move until it's where it belongs.
+	-- Inserts an entry, starting at a free index and moving other entries until the order of the heap holds.
 	local function insert_from_index(index, handler, time)
 		--: is(index, Number); is(handler, Function({}, {})); is(time, Number)
 		--: returns()

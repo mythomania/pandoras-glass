@@ -1,5 +1,5 @@
--- Runs programs and changes files for the scripts that build, download, check and generate things. No shell is involved: a program receives its
--- arguments unchanged. Runs outside the sandbox (lua/sandbox.lua); sandboxed code can be given what it returns.
+-- Runs programs and changes files for the scripts that build, download, check and generate things. No shell is involved: a program receives
+-- its arguments unchanged. Runs outside the sandbox (lua/sandbox.lua); sandboxed code can be given what it returns.
 --
 --   dofile(root .. "/lua/script_host.lua")(root, modules) -> script_host. modules: sandbox.modules() of root's lua/, which this installs
 --
@@ -412,8 +412,8 @@ return function(native_root, modules)
 		return count
 	end
 
-	-- Waits until fewer than max_lock_count other processes of this user hold a lock of this name, then takes one. The lock is released when this
-	-- process and all that it starts from then on have ended. Does nothing on Windows.
+	-- Waits until fewer than max_lock_count other processes of this user hold a lock of this name, then takes one. The lock is released when
+	-- this process and all that it starts from then on have ended. Does nothing on Windows.
 	function script_host.acquire_user_lock(name, max_lock_count)
 		if is_windows then return end
 		local lock_descriptors = {}
