@@ -615,6 +615,7 @@ function Desktop.read(at)
 		keep_running_without_windows = setting(at, "keep_running_without_windows", SWITCH, false, "Keep running after the last window is closed."),
 		accept_drops_on_desktop = setting(at, "accept_drops_on_desktop", SWITCH, false, "Open files dropped on the desktop. Clicks on the desktop then don't reach other apps."),
 		global_search_shortcut = setting(at, "global_search_shortcut", SWITCH, false, "Ask the desktop for a global shortcut that opens the search window."),
+		tray_icon = setting(at, "tray_icon", SWITCH, true, "An icon in the tray while the app runs. Not every desktop has a tray: GNOME needs an extension for it."),
 
 		controls_beside_windows = setting(at, "controls_beside_windows", choice({ "by_desktop", "popups", "part_of_window" }), "by_desktop", "Controls beside a window. popups: popups; some desktops draw them above all windows. part_of_window: part of a floating window, stacked with it; needs a desktop that reports window positions. by_desktop: part_of_window on Sway, popups elsewhere."),
 		global_shortcuts = setting(at, "global_shortcuts", TEXTS, {}, "Actions that get a global shortcut from the desktop, such as [\"shelf\", \"capture_screen\"]. On a desktop without global shortcuts, bind a key to a command such as: pdog do shelf"),

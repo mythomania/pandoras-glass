@@ -100,9 +100,11 @@
 --     hold_ending(is_held): while it's held, a request to end the program waits
 --     open_address(address, told): has the desktop open a web address or the like with the program for it. told(nil), or told(why not)
 --     open_with(endings) -> what offers this program in the system's "Open with" for files with these endings, such as "txt md", or nil: is_on(), set(is_on) -> whether that worked, and why not
+--     desktop_tray() -> tray.tray's DesktopTray. Whether the desktop shows it isn't known
 --     take_screens(told): told(a picture of each screen by its name), or told(nil, why). pick_color(told): the person picks a color anywhere on the screen: told(0xAARRGGBB), or told(nil, why); why is nil if they gave up
 local answering = require("linux.answering")
 local applications = require("applications.application")
+local trays = require("tray.tray")
 local archives = require("files.libarchive")
 local capturing = require("screens.capturing")
 local card_drawer = require("model.card_drawer")
@@ -244,6 +246,7 @@ local windows = require("window.window")
 --:   open_address = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --:   applications = Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })),
 --:   open_with = Optional(Function({ String }, { Optional(OpenWith) })),
+--:   desktop_tray = Optional(Function({}, { trays.DesktopTray })),
 --:   installed = Optional(installed.Installed),
 --:   runs_on = Optional(String),
 --:   commands = Optional(Function({ Optional(String) }, { running.Commands })),

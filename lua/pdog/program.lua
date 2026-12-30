@@ -3,6 +3,7 @@
 --
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first one that supports a thing is used; windows: ui.window's; person; smalls: pdog.smalls
+--     action_switches: pdog.switches'
 --     open_with: nil: the system doesn't support it, or it isn't ready yet
 --     share(path, bindings): opens the window for sharing what is there with other devices -> nil, or why it can't
 --     shipped: the defaults: people, bindings, slots, layout. look: pdog.look's. settings: pdog.settings'. licenses: the folder with the licenses of what this program has from others. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its pdog.way description
@@ -21,6 +22,7 @@
 --     history: the record of what was done and can be undone (pdog.history), which the windows tell of their steps; nil: there is none
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
+--     follow_keys(): asks the desktop for the keys from anywhere once more. offered_without_window(ids) -> those of these actions that can be done now without a window, and "find", with their labels
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
 --     confirm(asked): as in pdog.confirm. small(at): the preview of a thing in the command palette, or nil until it's known
@@ -32,6 +34,7 @@ local offered = require("pdog.offered")
 local arranging = require("pdog.arranging")
 local asking = require("pdog.asks")
 local notifiers = require("notifications.notifier")
+local switches = require("pdog.switches")
 local arounds = require("pdog.around")
 local bindings = require("ui.bindings")
 local color_choosers = require("ui.color_chooser")
@@ -223,6 +226,7 @@ local M = {}
 --:   clock = Function({}, { arranging.Clock }),
 --:   written = Optional(arranging.Written),
 --:   open_with = Optional(thing_windows.OpenWith),
+--:   action_switches = List(switches.ActionSwitch),
 --:   present = Function({ bindings.Bound }, { presentations.Presentation }),
 --:   reach = reaching.Reach,
 --:   types = described.Types,
@@ -266,6 +270,8 @@ local M = {}
 --:   act = Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
 --:   show_waiting = Function({}, {}),
+--:   follow_keys = Function({}, {}),
+--:   offered_without_window = Function({ List(String) }, { List(OfferedAction) }),
 --:   dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}),
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
@@ -288,6 +294,7 @@ local M = {}
 --: }
 -- key: pdog.keeping's, of the file or folder.
 --: Recent = { key = String, is_folder = Boolean }
+--: OfferedAction = { offered_id = String, offered_label = String }
 
 local KIND = "folders.folder.Folder"
 -- The delay between a change and saving it (ms). Typed text is saved immediately.
@@ -1741,6 +1748,10 @@ function M.new(o)
 				say(not ok and "Can't change the “Open with” menus: " .. (why or "") or is_on and "Removed from “Open with” menus" or "Added to “Open with” menus")
 			end)
 		end
+		for _, switch in ipairs(o.action_switches) do
+			local is_on = switch.is_turned_on()
+			add(is_on and switch.turns_off or switch.turns_on, function() say(switch.change_to(not is_on)) end)
+		end
 		add("quit", quit)
 		return out
 	end
@@ -2444,7 +2455,7 @@ function M.new(o)
 		end, trash = trash_place and { at = trash_place.at, title = "Trash", is_in = trash_place.is_in, holds = trash_place.holds, put_back = trash_place.put_back, empty = trash_place.empty } or nil, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
-		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
+		end or nil, open_with = o.open_with, switches = o.action_switches, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end or nil, open_look = function(own)
@@ -2759,7 +2770,22 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, act = function(id, args, token, asker, done) act(id, args, token, asker, done) end, capture_screen = function() capture_screen(nothing, nil) end, show_waiting = function() show_waiting() end, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, token, asker, done) act(id, args, token, asker, done) end, capture_screen = function() capture_screen(nothing, nil) end, show_waiting = function() show_waiting() end, follow_keys = function() if is_started then follow_key(nil) end end, offered_without_window = function(ids)
+		local there, out = {}, {} --: is(there, Map(String, String)); is(out, List(OfferedAction))
+		local find_label = o.shipped.people.find
+		if find_label then there.find = find_label.label end
+		for _, one in ipairs(general_actions()) do
+			local person = o.shipped.people[one.id]
+			local label = one.label or person and person.label
+			-- Without a window there is nothing to hide.
+			if label and (one.id ~= "hide_all_windows" or is_hidden or #all > 0) then there[one.id] = label end
+		end
+		for _, id in ipairs(ids) do
+			local label = there[id]
+			if label then out[#out + 1] = { offered_id = id, offered_label = label } end
+		end
+		return out
+	end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)

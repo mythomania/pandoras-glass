@@ -92,7 +92,7 @@ It takes what git has, so what isn't added yet is missing. The same commit gives
 - **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
 - **Whoever publishes it** has to put the sources of FFmpeg beside it (`data/built_from_source/sources.txt`), as the LGPL wants. Nothing has been published.
 - There's no installer, and no entry in the Start menu.
-- **The icon** (`data/built_from_source/windows/pdog.ico`) is three cards of clear glass, fanned out, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `pdog.exe`.
+- **The icon** (`data/built_from_source/windows/pdog.ico`) is three cards of clear glass, fanned out, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `pdog.exe`. The icon in the notification area has darker edges, chosen by the user: the picture of 32 pixels in `data/built_from_source/tray.ico`, by the same program.
 
 ## What was seen
 
@@ -142,6 +142,7 @@ Run it again after a large update of Windows.
 | Screens | `SetDisplayConfig`; DDC/CI for their light | |
 | Screen readers | UI Automation: a provider for each window (COM), of what `ui/atspi.lua` tells | |
 | Keys from anywhere | `RegisterHotKey` | |
+| The icon in the notification area | `Shell_NotifyIcon`: written (`data/c/win/source/tray.c`, `lua/windows/notification_icon.lua`), but not connected | `win.dll` has to be built anew by the workflow "Build vendored binaries"; then `desktop_tray` in `lua/windows/system.lua` gets the line in its comment. Tried in Wine with a DLL built here and a made-up taskbar: a press, and “Quit” chosen from the menu. How it looks, and that it comes back when Explorer starts anew, was seen nowhere |
 | Drawing with the GPU | a DXGI swap chain with DirectComposition | in C, as it's COM |
 
 - Libraries of the system in a process of their own (`lua/apart`) stay on Linux: what they serve there (ALSA, GObject's descriptions, disks) doesn't exist on Windows.

@@ -163,11 +163,12 @@ might as well think carefully about it".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
   - **OSD and widgets,** as in the user's Quickshell configuration. Both show a value, and differ in when they are seen. What was wrong there: "no direct manip", and that one can't make a clock of one's own by changing its fields.
   - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal". A miss can't be taken back, so letters are only shown where it's known that the field isn't for a password.
-  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. Each key can have a sound of its own, which gives passwords away
-    as well. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
+  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. A pack opens as a page and
+    can be tried in its window ([key_sounds.md](key_sounds.md)); nothing sounds while other windows have the keyboard. If that is built: where each key has a sound of its own, somebody who hears them, also in a call or a
+    recording, can work out a password. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
   - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
-- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
-  The D-Bus types for it and its menu are there, unused.
+- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes, and it has one
+  ([screens.md](screens.md), "The tray icon").
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
   login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
 - **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". `lua/agent_sessions/`
@@ -355,6 +356,14 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - "pcall is fine no? error not fine": `attempt` goes, as it was only there because the checker couldn't say what `pcall` returns. Now it can: `returns(True, T)` and `returns(False, LuaErrorMessage)`,
     where `LuaErrorMessage = String` is a newtype ("neat"). Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
     Missing: a way to say several kinds of results for what has no body, such as `pcall` and `io.open`.
+- **Generating code,** talked through on December 30, not designed as a whole. "in general we should codegen whenever possible?" Today more than ten generators each put Lua together from pieces of text,
+  and most generated files aren't compared with what their generator makes. What isn't quoted is the assistant's:
+  - A generator only knows an interface that it hands syntax to, one function for each kind of syntax, generic in what an expression and a statement are. "doesnt DIP make tree vs streaming a non-choice":
+    behind it can be a tree, text that is written right away, or a comparison with the file that is there. Turning a finished tree into text is a walk that calls the same functions.
+  - Leaving a variable that doesn't exist to the checker afterwards is a "copout" (the user). So a variable is only had by declaring it, or from what a library or another file really has, and reading one takes that and
+    not a name. The writer refuses one that is used outside of its block, while generating ("yeah").
+  - To start with: PDF, from the Arlington PDF Model (tables of all objects and their keys, Apache 2.0, <https://github.com/pdf-association/arlington-pdf-model>), for the writer in pdf_pages.md; and one of the generators
+    that exist, to see what the two share. The user's `rescribe` has schemas for Office files and OpenDocument, lists of names for them, and example files.
 
 ## Not planned yet
 

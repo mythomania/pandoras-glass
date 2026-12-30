@@ -58,6 +58,9 @@ copied() {
 		for old in "$CACHE"/????????????????; do
 			[ "$old" = "$own" ] || [ ! -f "$old/source" ] || grep -qsF "$old/" /proc/[0-9]*/cmdline || rm -rf "$old"
 		done
+	elif [ "$(cat "$own/source")" != "$ROOT" ]; then
+		# The original was moved, or there is another one with the same files.
+		printf %s "$ROOT" > "$own/source.$$" && mv -f "$own/source.$$" "$own/source"
 	fi
 	printf %s "$own"
 }

@@ -331,6 +331,8 @@ return function(opts)
 				return ok ~= nil, not ok and why_of(code) or nil
 			end }
 		end,
+		-- TODO: function() return require("windows.notification_icon")(c, memory, turns, now_ms) end, once native/windows-x86_64/win.dll is built from the source with tray.c. With one that lacks win_tray_next the program ends at its first wait.
+		desktop_tray = nil,
 		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
 		launch_token = function() return "windows" end,
 		only_one = function(name, asked)
