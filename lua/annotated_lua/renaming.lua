@@ -3,14 +3,15 @@
 -- renaming(outside, provided) -> { edits_of }. outside: of starting.lua. provided: the globals of Lua by name, which must not be shadowed
 --   edits_of(file, new_names) -> { source, count, refusals }. file: of named_symbols.lua. new_names: { [symbol key] = new name }, for symbols of all files
 --     source: the new source text, the same as before if nothing was renamed. count: of occurrences renamed
---     refusals: a list of { key, name, new_name, from, reason, is_field }. A refused local keeps its name, and the others are renamed
+--     refusals: a list of { key, name, new_name, from, reason, is_field, other_key? }. other_key: the field that is in the way because it gets another name or none. A refused local keeps its name, and the others are renamed
 --       A refused field or type has to keep its name in all files, so the caller removes its key and starts again
 --   A local is refused if its scope overlaps with that of another local with the new name, unless both had the same name before.
---   Every result is verified: name resolution must be unchanged, and the bytecode must be identical except for renamed fields.
+--   Every result is verified: name resolution must be unchanged, and the bytecode must be identical except for renamed fields, or, for these, the syntax tree (form/same_tree.lua says why).
 local children = require("annotated_lua.syntax").children
 local new_names_checker = require("annotated_lua.names")
 local repository = require("pdog.conventions")
 local same_of = require("annotated_lua.form.same")
+local same_tree = require("annotated_lua.form.same_tree")
 local syntax = require("annotated_lua.syntax")
 
 local KEYWORDS = {}
@@ -88,7 +89,7 @@ return function(outside, provided)
 			if first[index] ~= second[index] then return false, "a name would resolve to another declaration" end
 		end
 		local verdict, detail = compare(before, after, renamed_fields)
-		if verdict == "identical" or renamed_fields and verdict == "renamed" then return true, nil end
+		if verdict == "identical" or renamed_fields and (verdict == "renamed" or verdict == "different" and same_tree(chunk_before, chunk_after, renamed_fields)) then return true, nil end
 		return false, detail or "the bytecode differs"
 	end
 
@@ -138,8 +139,8 @@ return function(outside, provided)
 		for _, symbol in ipairs(file.symbols) do
 			local new_name = new_names[symbol.key]
 			if new_name and new_name ~= symbol.name and (symbol.role == "field" or symbol.role == "type") then
-				if file.is_fixed then
-					refuse(symbol, new_name, symbol.occurrences[1].from, "it's used in a generated or third-party file", true)
+				if file.is_fixed and not file.is_derived then
+					refuse(symbol, new_name, symbol.occurrences[1].from, "it's used in a third-party file or one whose names others chose", true)
 				else
 					edits_by_symbol[#edits_by_symbol + 1], is_renamed = { symbol = symbol, new_name = new_name, occurrences = symbol.occurrences, is_field = true }, true
 				end
@@ -154,7 +155,13 @@ return function(outside, provided)
 			end
 			if is_mixed then
 				for _, key in ipairs(occurrence.keys) do
-					if new_names[key] then refuse({ key = key, name = occurrence.name }, new_names[key], occurrence.from, "a use of it can also refer to a field that isn't renamed", true) end
+					local new_name = new_names[key]
+					if new_name then
+						refuse({ key = key, name = occurrence.name }, new_name, occurrence.from, "a use of it can also refer to a field that isn't renamed", true)
+						for _, other_key in ipairs(occurrence.keys) do
+							if new_names[other_key] ~= new_name then refusals[#refusals].other_key = other_key break end
+						end
+					end
 				end
 			elseif wanted then
 				edits_by_symbol[#edits_by_symbol + 1], is_renamed = { symbol = { key = occurrence.keys[1], name = occurrence.name }, new_name = wanted, occurrences = { occurrence }, is_field = true }, true

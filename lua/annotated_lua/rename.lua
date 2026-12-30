@@ -7,10 +7,12 @@
 --   --settled: also prints every rename by a rule, as a line for --list
 --   --write: writes the files, and updates the lists in data/conventions. Without it, nothing is written
 -- The list takes precedence over the rules. A symbol is only renamed if name resolution stays the same (renaming.lua), and a field only if it can be renamed in all files.
--- Run all.lua --check after --write.
+-- Files that our programs make are renamed along. The ones made from annotations get the new names from there, so run their generators after --write (lua/watching_from_annotations/write.lua,
+--   lua/web/carried_from_annotations/write.lua). For the others it prints which names a generator has to write from now on: change them there, and run it. Then run all.lua --check.
 -- The standard input lists all Lua files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
 local outside = ...
 local declared = require("annotated_lua.declared")
+local derived_names = require("annotated_lua.derived_names")
 local named_symbols = require("annotated_lua.named_symbols")
 local new_names_checker = require("annotated_lua.names")
 local new_renaming = require("annotated_lua.renaming")
@@ -129,6 +131,16 @@ for _, request in pairs(requested) do
 	if not request.is_found then report("no such declaration: " .. request.line) end
 end
 
+local derived = derived_names(outside, files, new_names)
+local derived_keys = {}
+for key, copy in pairs(derived) do
+	new_names[key], names_by_key[key], exported_names[copy.name] = copy.new_name, { name = copy.name, path = copy.path, from = copy.from, use_count = 0, is_derived = true }, true
+	derived_keys[copy.original_key] = derived_keys[copy.original_key] or {}
+	table.insert(derived_keys[copy.original_key], key)
+end
+-- names_to_generate[program]["old new"]: what a program of ours has to write, other than those that read annotations
+local names_to_generate = {}
+
 -- Second pass: rename in all files that use the symbols. If a field is refused in one file, it must not be renamed in any, so the pass is repeated without it.
 local renaming = new_renaming(outside, repository.provided.globals)
 local changed, refusals, refused_keys
@@ -136,6 +148,7 @@ repeat
 	changed, refusals, refused_keys = {}, {}, {}
 	local used_paths, is_chosen = {}, {}
 	local unknown_places = {}
+	names_to_generate = {}
 	for key in pairs(new_names) do is_chosen[names_by_key[key].path] = true end
 	for _, path in ipairs(files) do
 		local is_wanted = is_chosen[path]
@@ -149,6 +162,10 @@ repeat
 		local result = renaming.edits_of(file, new_names)
 		for _, refusal in ipairs(result.refusals) do
 			refusal.path, refusal.line = file.path, line_of(file.source, refusal.from)
+			if refusal.other_key then
+				local other_path, other_from = refusal.other_key:match("^(.*):(%d+)$")
+				refusal.reason = ("%s: %s:%d"):format(refusal.reason, other_path, line_of(outside.read(other_path), tonumber(other_from)))
+			end
 			refusals[#refusals + 1] = refusal
 			if refusal.is_field then refused_keys[refusal.key] = refusal end
 		end
@@ -164,16 +181,33 @@ repeat
 				end
 			end
 		end
+		local program = result.count > 0 and file.is_derived and file.source:match("^[^\n]*by (lua/[%w_/]+%.lua)")
+		if program and not program:find("from_annotations/", 1, true) then
+			names_to_generate[program] = names_to_generate[program] or {}
+			for _, symbol in ipairs(file.symbols) do
+				if new_names[symbol.key] and new_names[symbol.key] ~= symbol.name then names_to_generate[program][symbol.name .. " " .. new_names[symbol.key]] = true end
+			end
+		end
 		if result.count > 0 then changed[#changed + 1] = { path = file.path, before = file.source, after = result.source, count = result.count } end
 	end)
 	for key, refusal in pairs(refused_keys) do
 		report(("%s:%d: '%s' stays in all files: %s"):format(refusal.path, refusal.line, refusal.name, refusal.reason))
 		new_names[key] = nil
+		-- A type and its copies in made files keep or change a name together.
+		local original_key = derived[key] and derived[key].original_key or key
+		new_names[original_key] = nil
+		for _, copy_key in ipairs(derived_keys[original_key] or {}) do new_names[copy_key] = nil end
 	end
 	if not next(refused_keys) then
 		for _, place in ipairs(unknown_places) do outside.print(("%s:%d: look at '%s': %s"):format(place.path, place.line, place.name, place.reason)) end
 	end
 until not next(refused_keys)
+for program, names in pairs(names_to_generate) do
+	local list = {}
+	for name in pairs(names) do list[#list + 1] = name end
+	table.sort(list)
+	for _, name in ipairs(list) do outside.print(("%s has to write: %s"):format(program, name)) end
+end
 
 local refused_by_rule = {}
 for _, refusal in ipairs(refusals) do
@@ -263,7 +297,7 @@ end
 for _, change in ipairs(changed) do total = total + change.count end
 outside.print(("rename: %d names in %d places of %d files%s"):format((function()
 	local count = 0
-	for _ in pairs(new_names) do count = count + 1 end
+	for key in pairs(new_names) do count = names_by_key[key].is_derived and count or count + 1 end
 	return count
 end)(), total, #changed, is_writing and failures == 0 and "" or ", nothing written"))
 return failures == 0

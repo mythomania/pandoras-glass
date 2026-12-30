@@ -35,7 +35,8 @@ use the general term. If two types have the same field with the same meaning, de
 | `continuation` | a function parameter that does the rest | `go_on`, `next_` |
 | `run_next_step`, `read_next_chunk`, … | a function that continues; named after what it does. `continue` is a keyword | `go_on`, `next_one`, `go` |
 | `schedule` | call a function later from the event loop | `wake` |
-| `dependencies` | the functions and objects passed to a constructor | `here`, `o`, `tools`, `outside` (undecided for lua/annotated_lua) |
+| `dependencies` | the functions and objects passed to a constructor | `here`, `o`, `tools` |
+| `host` | what the program that runs a script gives it: files, output, arguments, as in "host environment" of ECMAScript | `outside` in lua/annotated_lua |
 | `options` | optional settings of a call | `how`, `o`, `opts` |
 | `context` | what the surrounding component provides | `around` |
 
@@ -192,18 +193,26 @@ From reading their declarations. Other files use them, so everyone has to use th
 | pdog.thing.Thing | `Resource` | the value at an address |
 | ui.things.Thing | `PageElement` | an element of a page description |
 | ui.elements.Person | `UserPreferences` | font size, text direction, dark mode |
-| ui.elements.Arrange | `Layout` | measures and places child elements |
+| ui.elements.Arrange | `LayoutManager` | measures and places child elements, as GtkLayoutManager does |
 | ui.looks.Rule, Sheet | `StyleRule`, `StyleSheet` | |
 | pdog.seen.Seen | `Theme` | the style sheets and colors of the current appearance |
 | pdog.ways.also.Other | `AlternativeView` | another view of the same thing |
 | things.changes.Changes, Reader | `ChangeLog`, `ChangeReader` | |
-| web.carried.Carried(T) | `Codec(T)` | converts values of an interface to JSON and back |
+| web.carried.Carried(T) | `JsonCodec(T)` | converts values of an interface to JSON and back |
 | commands.running.On | `ProcessListener` | output, error output and end of a process |
+| web.carried.Side | `Endpoint` | what differs between the two ends of the connection: the computer registers objects, the page sends requests |
+| web.carried.Callable | `RemoteMethod` | a function that the other end can call, with whether it can be repeated or destroys something |
+| web.carried.Told, Heard | `EncodedResult`, `DecodedResult` | a Result whose value is JSON text, or JSON that was read |
+| web.carried.Holds, `holds` | `Sensitivity`, `sensitivity` | nothing private, content or a password |
+| folders.folder.InAnother | `SubfolderOnlyFields` | the fields that a Subfolder has besides those of a Folder |
+| `told_by` of folder entries | `entity_tag` | identifies one version of an entry, as HTTP's ETag does (RFC 9110, 8.8.3). WebDAV and S3 give exactly that; on a disk it's made of device, inode, size and time |
+| ui.control.Is | `ControlProperties` | role, name, state and event handlers of a control |
+| ui.tree.Hub | `TreeState` | state shared by all nodes of an element tree |
+| media.live.On | `LiveMediaListener` | `on_image`, `on_sound`, `on_samples_lost` |
+| agent_sessions.running.Live | `RunningSession` | a session whose program runs, for the implementation that feeds it |
 
 **Type names declared in many files** are vague in each: `Options`, `Found`, `Known`, `Shown`, `Seen`, `Held`, `Kept`, `Own`, `Said`, `Heard`, `Asked`, `Wanted`, `Drawn`, `Laid`, `Place`, `Spot`, `At`, `On`, `Look`, `How`, `What`, `One`, `Whole`,
 `Work`, `Waiting`. Name each for its content with the noun of its module: `Options` → `<Constructor>Options`; `Found` → `SearchResult` or the noun; `Place` → `Position`, `Rectangle` or `Location`; `Shown` → `RenderedElement` or the noun; `Wanted` → `<Noun>Request`.
-
-**Not decided**, because their declarations haven't been read closely enough: `web.carried.Side`, `Callable` and `Holds`; `folders.folder.InAnother`; `ui.control.Is`; `ui.tree.Hub`; `media.live.On`; `sessions.Live`; the field `told_by` of folder entries (`identity` was considered).
 
 ## Modules and files
 
@@ -215,7 +224,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `reach`, `reaching` | `<noun>_client`: terminals/reaching → `terminal_client` |
 | `serving` | `<noun>_server` |
 | `telling` | `<noun>_protocol`, `event_stream`: finding/telling → `indexer_protocol`; web/telling → `event_stream` |
-| `asking` | `authorization` in dbus. The others differ: read the file |
+| `asking` | a different thing in each: dbus → `interactive_authorization`, in_page → `resource_requests`, pages → `json_pipe`, ui → `item_queries`, pdog/starting → `question_dependencies` |
 | `apart`, `locked` | `<noun>_process`, `sandboxed_process` |
 | `companions`, `companion` | `worker_processes`, `worker` |
 | `own_<noun>` | `app_<noun>` if it's the app's: own_places → `app_folders`; `lua_<noun>` if it's the implementation in Lua: own_painter → `lua_renderer` |
@@ -304,7 +313,20 @@ bin/pdog start=annotated_lua.run rename.lua --write --rules --list names.txt lua
 A line in the list is `path:line old new`, with the line of the declaration. The rules are in `lua/pdog/naming_rules.lua`. The file list has to contain all Lua files, because fields and types are renamed everywhere.
 
 - **Refused:** a new name that would shadow or be shadowed by another local, hide a global, or is a keyword. The old name stays, and a more specific new name is needed.
-- **Verified for each file:** every name resolves to the same declaration as before, and the bytecode is identical except for renamed fields.
+- **Verified for each file:** every name resolves to the same declaration as before, and the bytecode is identical except for renamed fields. In a function with more than 256 constants LuaJIT can choose other instructions for the same program; there the syntax trees are compared.
 - **Not renamed, printed as "look at":** uses of a field whose type isn't known, mostly in tests and lua/annotated_lua, which have no types.
-- **Not supported:** files and modules, string literals such as `"not now"`, names in comments and docs, JavaScript in page/.
-- Afterwards run `all.lua --check`. It also reports a field name that is now declared twice.
+- **Not supported:** string literals such as `"not now"`, field and type names in comments and docs, and JavaScript in page/, which reads the fields of Lua values by name.
+- **Files that our programs make:** renamed along. Those made from annotations get the new names when their generator runs again. For the others `rename.lua` prints "has to write" with the generator: change the names there.
+- Afterwards run the generators and `all.lua --check`. It also reports a field name that is now declared twice.
+
+`lua/annotated_lua/move_files.lua` moves files and folders and rewrites what names them: `require`, paths, module names in strings, comments and docs, and file lists such as those in `lua/pdog/conventions.lua` and `.github`. A line in its list is `old_path new_path`.
+
+```
+git ls-files -z > files
+bin/pdog start=annotated_lua.run move_files.lua --list moves.txt < files
+```
+
+- **Verified:** every `require` leads to the same file as before. If one doesn't, nothing is written. It also refuses two files whose names differ only in case, which are one file on Windows.
+- **Printed as "look at":** a file name without its folder, and a module name in a comment of a file that has a local with the same first word.
+- **Not seen:** names that code puts together from parts, such as the endings `_carried`, `_types` and `_watched` in the generators. After `--write`, run the generators and `all.lua --check`.
+- A file in page/ that stands for a Lua module has the same path, so it needs a line of its own.

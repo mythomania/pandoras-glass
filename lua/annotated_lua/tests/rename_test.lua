@@ -5,6 +5,7 @@ local tests, failures = 0, 0
 -- No module can be loaded after `cache` was called.
 local program = outside.load(outside.directory .. "rename.lua")
 require("annotated_lua.declared")
+require("annotated_lua.derived_names")
 require("annotated_lua.named_symbols")
 require("annotated_lua.names")
 require("annotated_lua.renaming")
@@ -79,8 +80,32 @@ expect("a type and its field in all files", { ["lua/a.lua"] = DECLARING, ["lua/b
 	["lua/a.lua"] = "local M = {}\n--: Segment = { start_ms = Number }\nfunction M.new(begins)\n\t--: is(begins, Number)\n\t--: returns(Segment)\n\treturn { start_ms = begins }\nend\nreturn M\n",
 	["lua/b.lua"] = 'local spans = require("a")\nlocal function f(span)\n\t--: is(span, spans.Segment)\n\t--: returns(Number)\n\treturn span.start_ms\nend\nreturn f\n',
 })
+-- What uses the field `begins` of lua/a.lua, below a first line that says what made the file
+local function made_by(program, field)
+	return "-- From lua/a.lua. Made by " .. program .. ": don't change it here.\nlocal a = require(\"a\")\nlocal function f(span)\n\t--: is(span, a.Span)\n\t--: returns(Number)\n\treturn span." .. field .. "\nend\nreturn { f, a }\n"
+end
+local SPAN = "local M = {}\n--: Span = { begins = Number }\nreturn M\n"
+local ANNOTATION_WRITER, HEADER_WRITER = "lua/watching_from_annotations/write.lua", "lua/bind/from_headers/keep.lua"
+expect("a file made from our annotations", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
+	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "start_ms") })
+expect("a file that another program of ours makes", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(HEADER_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
+	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(HEADER_WRITER, "start_ms") }, HEADER_WRITER .. " has to write: begins start_ms")
+-- A made file with its own copy of the type, and a use that can mean either
+local COPY_HEAD = "-- From lua/a.lua. Made by " .. ANNOTATION_WRITER .. ": don't change it here.\nlocal M = {}\n"
+local EITHER = "local a = require(\"a\")\nlocal b = require(\"b\")\nlocal function f(one)\n\t--: is(one, OneOf(a.Span, b.Other))\n\t--: returns(Number)\n\treturn one.%s\nend\nreturn { f, a, b }\n"
+local TAGGED = "local M = {}\n--: Span = { is = \"span\", begins = Number }\n--: Other = { is = \"other\", begins = Number }\nreturn M\n"
+expect("the copy of a type in a made file", { ["lua/a.lua"] = TAGGED, ["lua/b.lua"] = COPY_HEAD .. TAGGED:sub(14), ["lua/c.lua"] = EITHER:format("begins") }, "lua/a.lua:2 begins start_ms\nlua/a.lua:3 begins start_ms", nil,
+	{ ["lua/a.lua"] = TAGGED:gsub("begins", "start_ms"), ["lua/b.lua"] = COPY_HEAD .. TAGGED:sub(14):gsub("begins", "start_ms"), ["lua/c.lua"] = EITHER:format("start_ms") })
+-- LuaJIT uses other instructions for constants after the first 256 of a function.
+local many = { "--: Span = { begins = Number }\nlocal function f(span, other)\n\t--: is(span, Span); is(other, Map(String, Number))\n\t--: returns(Number)\n\tlocal sum = span.begins\n" }
+for index = 1, 300 do many[#many + 1] = ("\tsum = sum + (other[\"k%d\"] or 0)\n"):format(index) end
+many[#many + 1] = "\treturn sum + (other[\"start_ms\"] or 0)\nend\nreturn f\n"
+local MANY = table.concat(many)
+expect("a function with more than 256 constants", { ["lua/a.lua"] = MANY }, "lua/a.lua:1 begins start_ms", nil, { ["lua/a.lua"] = MANY:gsub("begins", "start_ms") })
 expect("a field of the same name in another type", { ["lua/a.lua"] = "--: Span = { begins = Number }\n--: Line = { begins = Number }\nlocal function f(span, line)\n\t--: is(span, Span); is(line, Line)\n\t--: returns(Number)\n\treturn span.begins + line.begins\nend\nreturn f\n" },
 	"lua/a.lua:1 begins start_ms", nil, { ["lua/a.lua"] = "--: Span = { start_ms = Number }\n--: Line = { begins = Number }\nlocal function f(span, line)\n\t--: is(span, Span); is(line, Line)\n\t--: returns(Number)\n\treturn span.start_ms + line.begins\nend\nreturn f\n" })
+expect("the field in the way is named", { ["lua/a.lua"] = "--: Span = { is = \"span\", begins = Number }\n--: Line = { is = \"line\", begins = Number }\nlocal function f(one)\n\t--: is(one, OneOf(Span, Line))\n\t--: returns(Number)\n\treturn one.begins\nend\nreturn f\n" },
+	"lua/a.lua:1 begins start_ms", nil, {}, "isn't renamed: lua/a.lua:2")
 expect("a table without a declared type is reported, not changed", { ["lua/a.lua"] = "--: Span = { begins = Number }\nlocal span = { begins = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:1 begins start_ms", nil,
 	{ ["lua/a.lua"] = "--: Span = { start_ms = Number }\nlocal span = { start_ms = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:3: look at 'begins'")
 

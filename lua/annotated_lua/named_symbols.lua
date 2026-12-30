@@ -3,8 +3,9 @@
 -- named_symbols(outside, files) -> { each_file }, or nil and an error message. outside: of starting.lua. files: the paths of all Lua files, from the root of the repository
 --   Needs the cache of the checker: without one, the declarations of types and fields in other files aren't found.
 --   each_file(paths, visit): calls visit(file) for each path that can be parsed. `file` isn't used after `visit` returns.
---     file = { path, source, chunk, naming, is_typed, is_fixed, symbols, unresolved }
+--     file = { path, source, chunk, naming, is_typed, is_fixed, is_derived, symbols, unresolved }
 --       is_typed: whether the types of the file are known. is_fixed: whether its names can't be changed: generated, third-party, or in `named_by_others`
+--       is_derived: whether a program of ours makes it, so that it has the new names once that program writes them. Such a file is also is_fixed
 --       symbols: a list of { key, name, role, type?, from, to, is_exported, occurrences }, sorted by `from`
 --         key: "path:first byte" of the declaration, the same in each file that uses it. from, to: of the declaration, or nil if that is in another file
 --         role: "parameter", "local", "loop variable", "function" (a local one), "module" (a local that holds a required file), "type", "field"
@@ -31,6 +32,17 @@ local function is_fixed(path, source)
 		if source:find(pattern) then return true end
 	end
 	return repository.named_by_others[path] ~= nil
+end
+
+local function is_derived(path, source)
+	if repository.named_by_others[path] then return false end
+	for _, folder in ipairs(repository.foreign) do
+		if path:sub(1, #folder + 1) == folder .. "/" then return false end
+	end
+	for _, pattern in ipairs(repository.made) do
+		if source:find(pattern) then return true end
+	end
+	return false
 end
 
 -- roles[Id]: what each declared local is.
@@ -155,7 +167,7 @@ return function(outside, files)
 			symbol.is_exported = naming.parts.by_from[symbol.from] ~= nil
 		end
 		table.sort(symbols, function(a, b) return (a.from or a.occurrences[1].from) < (b.from or b.occurrences[1].from) end)
-		return { path = path, source = source, chunk = chunk, naming = naming, is_typed = facts ~= nil, is_fixed = is_fixed(path, source), symbols = symbols, unresolved = unresolved }
+		return { path = path, source = source, chunk = chunk, naming = naming, is_typed = facts ~= nil, is_fixed = is_fixed(path, source), is_derived = is_derived(path, source), symbols = symbols, unresolved = unresolved }
 	end
 
 	return { each_file = function(paths, visit)
