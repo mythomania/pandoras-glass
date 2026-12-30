@@ -41,7 +41,7 @@ for _, path in ipairs(arg) do
 		totals.problems = totals.problems + #command.problems
 		count.options, count.problems = count.options + #command.options, count.problems + #command.problems
 		if mode == "show" then
-			print("== " .. table.concat(command.words, " ") .. "  -- " .. command.summary)
+			print("== " .. table.concat(command.command_path, " ") .. "  -- " .. command.summary)
 			for _, form in ipairs(command.forms) do
 				local names = {}
 				for _, operand in ipairs(form.operands) do names[#names + 1] = show_value(operand) end

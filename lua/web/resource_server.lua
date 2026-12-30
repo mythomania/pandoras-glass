@@ -434,7 +434,7 @@ function Reached:close()
 	local all = self.writing
 	self.writing = {}
 	for _, given in pairs(all) do
-		local call = given.entry.calls.give_up
+		local call = given.entry.calls.cancel
 		if call then call.call(nil, "", function() end) end
 	end
 end

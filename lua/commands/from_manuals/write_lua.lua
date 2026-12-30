@@ -27,7 +27,7 @@ end
 for _, path in ipairs(arg) do
 	names[#names + 1] = path:match("[^/]*$")
 	for _, command in ipairs(sources.read(path, assert(read(path), path), function(name) return read((path:match("^(.*)/") or ".") .. "/" .. name:match("[^/]*$")) end)) do
-		if command.words[1] == program then commands[#commands + 1] = command end
+		if command.command_path[1] == program then commands[#commands + 1] = command end
 	end
 end
 io.write(formatted(typed(program, commands, #names <= 4 and table.concat(names, ", ") or #names .. " sources, " .. names[1] .. " to " .. names[#names])))
