@@ -140,7 +140,7 @@ return function(c)
 		local all = {}
 		if #lines + #letters > 0 then
 			for _, line in ipairs(lead or {}) do
-				all[#all + 1] = line:gsub("%*/", "* /")
+				all[#all + 1] = (line or ""):gsub("%*/", "* /")
 			end
 		end
 		if #letters > 0 then
