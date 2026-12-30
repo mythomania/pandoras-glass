@@ -114,7 +114,7 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "'direct manip' does not mean 'drag and drop and call it a day'".
 - Look and feel is decided with the user, using something they can try: "not ur place to design". Where an established pattern exists (ARIA, platform
   guidelines), use it.
-- Nothing about it is hardcoded: actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file
+- Nothing about it is hardcoded, which today's UI doesn't meet yet ([backlog.md](backlog.md), "The UI is Lua"): actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file
   association, a font) is a function, and its default can be changed in general, per type, per item or per place. "ideally everything eventually fully
   configurable but no hacky ad hoc config". Where a question sounds like one or the other: "the question is seldom a or b no?".
 - Where two readings of a gesture are possible, "it should depend on what users are actually doing".
@@ -233,8 +233,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
   failed. Trials of Windows run in a virtual machine.
 - **Write normally**, in docs, comments, reports and messages to other agents: standard technical terms, common words, ordinary sentences. Some older docs and
   comments avoid technical terms by paraphrasing them ("where the window takes the pointer" for input region, "whoever", "what is there", "can be had"). An
-  LLM's instructions caused that, and agents copied it from each other; the user calls it "poisoned context". Don't imitate it, and fix it in the text
-  you're changing anyway.
+  LLM's instructions caused that, and agents copied it from each other; the user calls it "poisoned context". Don't imitate it. It's being
+  fixed everywhere, in names too, before anything new is built: "standard program/programmer naming".
 
 ## Where it stands
 

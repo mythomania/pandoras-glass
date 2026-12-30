@@ -167,16 +167,34 @@ might as well think carefully about it".
     - Many splits: several dividers on one line; one split with a group for each value; splits that get a name. For a file one can see the splits that brought it where it is.
     - "recursive splits": a side is a group like any other, and one goes into it as into a folder. A folder that is grabbed counts with all that is in it, however deep.
     - A group is a function of a file. A split fills in an `if`, a drop is a call of what it's dropped on, and what comes out is a new group. A group is a place to drop too: dropping a later one on it is the loop.
-      It's kept as a structure, and Lua is made from that. Single files picked from a group aren't part of the program.
-    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the structure; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
+      The program is Lua, and the screen shows and changes that Lua; there is no second structure beside it. Single files picked from a group aren't part of the program.
+    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the program; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
       Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
     - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
       The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
       a program can also be started by a time or by a file that arrives, not only by hand.
-    - Order, proposed by the assistant: after names and prose are cleaned up; then separate types for images, sounds and file formats, and `ConvertFrom`; then a small first version: drag files onto a conversion, split by size
+    - Order, proposed by the assistant: after names and prose are cleaned up; then showing and changing Lua on the screen, which the UI needs as well, first for the controls of a picture; then separate types for images, sounds and file formats, and `ConvertFrom`; then a small first version: drag files onto a conversion, split by size
       with a line, see the results before Ctrl+S. The user tries it before loops, names for many files and schedules are added: "not sure/doubt it'll be 100% correct but feels somewhat correct".
     - Open: whether the interfaces are few enough to show all of them at first.
     - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
+  - **The UI is Lua that can be changed on the screen.** What is wrong today: "the fact that our ui is hardcoded at all". Talked through on December 30, nothing built. What isn't quoted is the assistant's.
+    - A UI file in a format of its own would be code too ("what's the difference between data and code"), and so would a structure that Lua is generated from ("whats the difference between the structure and the lua"). So the default UI is Lua, checked and
+      sandboxed like the user's own, and it can do nothing that the user's can't. Changing it on the screen changes the Lua. The app doesn't have to understand all code for that, and it's the same work as for automations, which need it anyway.
+    - **Controls of a window:** a function for each type gets the open items and returns the main row. By default that is what people do most with the type; for a picture: previous, next, zoom, Edit, Share, Delete. Edit and Share are groups:
+      a click shows their actions in the row. A group can contain one more level, and an action can be in several groups. An action says itself which groups it belongs to. Share, Delete, Search and Close are in every window, at the end and in the same order.
+    - **Recently used** actions of the type are on a secondary bar (the user's idea), so the main row never changes by itself. This replaces adding a button by hand. In the command palette, recently used is global.
+    - **Groups made by hand,** by dragging one button onto another. While dragging, it's visible whether the button will be moved or grouped. Without a name, a group shows the icons of its actions.
+    - **A selection** gets the row of the type that all items share. It says what is selected ("198 pictures, 2 texts"), and a click on one of these narrows the selection to it. An action that isn't possible for some says so before the click ("Rotate 195 of 198").
+    - **Shortcuts:** buttons show them while Ctrl is held. A click on a shortcut, wherever it's shown, changes it. The marking menu no longer adapts to use; it's changed by dragging entries, also from the row.
+    - **Settings** in a window with search: first what was changed, then groups by purpose, each setting with where it applies; shortcuts on a drawn keyboard. Also reachable from the tray menu.
+    - **Search** finds actions, groups and settings by aliases: "we should have a complete set of aliases". A check refuses an action without any. It also finds words with typos ("like 'trun' or 'rotte'"). Whether it does today wasn't checked.
+    - **Learning from wrong guesses:** "we want to approach zero". Somebody who opens Share, doesn't find Resize and then uses it from Edit gets it in Share too, from the first time on. Giving up counts as well. The app only adds, at the end of a group, and
+      removes only what it added itself and what was never used there. What the user moved or removed always wins.
+    - **Folders:** three functions, for the look of one file (by its type, the same in search results and on the shelf), for the arrangement, and for which files are shown in which order. An arrangement is a function like any other. Most need no code: a property of the
+      files gives their position or size (a timeline, a map, areas by size), or one arrangement contains another. It has to find the files in the visible part without going through all. Here changing the UI needs a mode of its own, as dragging moves files.
+    - **Rejected by the user:** a UI made from the interfaces, as that puts every action in a toolbar; adding a button by dragging it out of a menu, with pins, by a right-click on the row, or from a window with all actions
+      ("why is everything inside a menu", "listing them all out is clutter").
+    - **Open:** which changes on the screen turn into which changes of the Lua; what such a function is given; how the app knows that actions belong together; the player and the search window; updates of a default that the user has changed.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
     Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
@@ -259,7 +277,7 @@ might as well think carefully about it".
 - **A preview while a key is held,** and actions and information on hover, "kinda like a marking menu".
 - **Window arrangements:** saved, loaded, several at a time, with metadata. Snapping, for windows and for resizing, with "a way to specify what to
   snap to". One folder shown by several windows that stay in step ("a thought experiment for now").
-- **The menu with all actions** has to become something else; "what would games do".
+- **The menu with all actions** has to become something else; "what would games do". Groups in the row would replace it: "The UI is Lua" above.
 - **Interactive images:** links in areas, layers, "paperdoll dress up or scratch off one image to see another below". Areas, masks and scratch depth
   are fields too.
 - **An editor of our own,** with language support of our own "eventually", and keys as in Vim or Emacs "maybe". A color to show as transparent.
