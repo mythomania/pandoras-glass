@@ -228,6 +228,15 @@ might as well think carefully about it".
     - Not a mode of its own: what somebody keeps are the same things that the app shows already.
     - **All notes in one place.** That is what makes Notion, Obsidian, Evernote and the like similar, and what sticky notes, Notepad and Word don't have. It contains what the user wrote or kept, not every file on the disk. A note that sticks to a thing is there too.
     - **Where a note belongs** can be set before, while or after it's written, and changed at any time. Many people sort their notes as they write them. "or when youre jotting something down in a rush": then nothing is asked, and the note is in "unsorted notes" until it's put somewhere.
+    - **Links.** A link is words in a sentence that are connected to a thing; there is no syntax for it in the note ("i hate dsls"). Writing the link makes the thing, not the first click on it. Editing the words doesn't change what the link is connected to.
+      The rest of this point is the assistant's:
+      - Something that is only mentioned isn't stored as a note. It exists as long as something mentions it, so a corrected typo leaves nothing behind. As soon as it has text, a property or a sticky note, it is kept.
+      - A list "Not written yet" shows what is mentioned and has no text. While somebody types a link, existing things are suggested, and it shows when the link would make a new one. Two things that turn out to be the same can be joined.
+      - A thing that the user hasn't named is called what the links to it say, with several links what most of them say. Editing a link never changes a name that the user gave.
+    - **Typing Markdown, BBCode, wikitext and the like** ("dwim?", the user's idea, not decided): a way of typing, never what the note is. The rest is the assistant's:
+      - `**bold**` becomes bold and the marks disappear. One Ctrl+Z gives back exactly what was typed. Where languages disagree, Markdown's meaning is used, and that can be changed.
+      - Typing a closing mark at the end of something steps out of it, however it was started: `]]` after a link that was picked from the suggestions, `**` after Ctrl+B. No closing marks are added by themselves in notes.
+      - Ctrl+B at the end of bold text steps out as well, and pressed again goes back in. Whether the next letter will be bold is shown at the cursor.
     - **Grouping by properties,** not by tags: "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A property says how the two are related, and its value can be a thing. A folder is a property with one value; nobody has to use folders, and everybody can.
     - **A page** that shows a table, a checklist and a picture: "the page is a thing", "the table is a thing". The page only shows the table, so deleting the page doesn't delete it. What prevents this today is that views are hardcoded.
     - **Tens of thousands of notes** are normal, so a list by date isn't enough. The assistant's ideas: record what was open when a note was written, to find it by that, without showing the note there; show related notes while somebody writes a new one.
