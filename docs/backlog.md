@@ -287,6 +287,9 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     The user's form for a function that returns in several ways is a line for each: `returns(Song, Nil)` and `returns(Nil, String)`, "as long as they're compatible with each other".
     That is "probably": as many values on each line, and the values tell which line it was. So once `song` is checked, the checker knows what `why` is. `Nil` is "clearly a type"; it doesn't exist yet.
     Open: whether failures are returned like this, too, instead of as a `OneOf`. The user: "idk about having DUs but i guess this specifically is a decently standard pattern in lua".
+  - An error is never a string ("why would errors ever be strings"). What tells errors apart is a plain field; by the metatable is "so hacky". `is` as the name of that field isn't standard, and it's
+    the word for `is(x, T)` already. The assistant's choice, after an "idk?": `kind`. Our code has four names for it today, about 8,200 `is = "..."`, 1,700 `kind`, 440 `type` and 20 `tag`, and `type` often
+    holds something else, such as a `Type`. Renaming waits for the vocabulary. Open: whether what's in the field may be a string.
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
