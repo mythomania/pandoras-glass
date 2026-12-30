@@ -3,12 +3,12 @@
 -- the other end.
 --
 -- Messages of the page (JSON):
---   { discriminator = "follow", id, at, name }: Subscribe to the events of the method `name` of the object with the address `at`. The answers
---     are { discriminator = "started", id, can_have_missed_events }, { discriminator = "heard", id, value } and
+--   { discriminator = "follow", id, at, name }: Subscribe to the events of the method `name` of the object with the address `at`. The
+--     answers are { discriminator = "started", id, can_have_missed_events }, { discriminator = "heard", id, value } and
 --     { discriminator = "interrupted", id, why }.
 --   { discriminator = "leave", id }: End the subscription.
---   { discriminator = "wait", call }: Report the progress of a call as { discriminator = "progress", call, done, total, unit }, and its end once
---     as { discriminator = "ready", call }.
+--   { discriminator = "wait", call }: Report the progress of a call as { discriminator = "progress", call, done, total, unit }, and its end
+--     once as { discriminator = "ready", call }.
 --   { discriminator = "here" }: Keeps the connection alive. Each end sends it when the connection was quiet.
 local call_registry = require("web.call_registry")
 local codec = require("web.codec")

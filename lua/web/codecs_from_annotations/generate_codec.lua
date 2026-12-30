@@ -1,22 +1,25 @@
--- Makes what carries an interface to a page (lua/web/codec.lua) from its annotations, for the checker to check like all other code.
+-- Generates the codecs of an interface (lua/web/codec.lua) from its annotations. The type checker checks the generated module like other
+-- code.
 --
---   module.write(watched, parse, name, read) -> the text of the module. watched: lua/watching_from_annotations/generate_wrapper.lua, which knows what is in an interface; the rest as it takes it.
---     In it is, for each type of the interface, File(endpoint) -> a Carried(file.File). An error if the interface has something that can't be codec
---     hash(text) -> 8 characters: what is written says by one what the annotations of the interface and of all that it uses were
+-- A type is written as an object with an address if it has functions or if a find_one(key) of its interface returns it. The path
+-- "…/list/KEY" then leads to it. Every other type is plain data and is copied.
 --
--- A type is written as a thing with an address if it has functions, or if a `find_one(key)` of its interface tells it: the way "…/list/KEY" then leads to it, whether
--- or not anything can be done with it. Everything else is a value and is copied.
---
--- What is asked for from afar can't be there at once. So a function that gives something at once is only possible if it compares (results.Key says how).
+-- A page can't get a result from the computer immediately. So a function that returns its result instead of passing it to a callback can't
+-- be generated, except for a comparison, which works on addresses (see results.Key).
 local M = {}
 
--- Another one whenever something is written as JSON in another way, as pages keep what they got.
+-- Increase this when the JSON of the codecs changes, because pages cache responses.
 local FORMAT_VERSION = "3"
 
 local PRIMITIVE_CODECS = { String = "codec.text", Number = "codec.number", Boolean = "codec.boolean" }
 local RESULTS_CODECS = { NoValue = "codec.no_value", Credentials = "codec.login", DataLoss = "codec.data_loss", Content = "codec.content", Password = "codec.password" }
 local GENERIC_CODEC_FORMATS = { List = "codec.list(%s, endpoint)", Optional = "codec.optional(%s)", ["results.WithDataLosses"] = "codec.with_data_losses(%s, endpoint)" }
 
+-- Returns the source of the codec module. It has a function for each type of the interface, such as File(endpoint), which returns a
+-- JsonCodec. Raises an error if the interface contains something that can't be encoded.
+-- wrapper_generator: lua/watching_from_annotations/generate_wrapper.lua, which analyzes the interface. The next three parameters are passed
+--   to its analyze function.
+-- hash(text): Returns 8 characters. The hash of the annotations of the interface and of those it uses becomes the types_hash of the codecs.
 function M.write(wrapper_generator, parse, module_name, read_module, hash)
 	local interface = wrapper_generator.analyze(parse, module_name, read_module)
 	local types, module_alias, report_unsupported = interface.types, interface.declared.short, interface.fail
@@ -41,7 +44,7 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 		end
 		report_unsupported(node, "this type")
 	end
-	-- The function of the same thing that tells one of those that this one lists, by its key.
+	-- Sets item_method_name for a method that lists the items that find_one returns by key.
 	local function item_method_field_code(type_name, method, result_codec)
 		local methods_by_name = interface.by_field[type_name]
 		local find_one_method = methods_by_name.find_one
@@ -59,7 +62,6 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 	end
 	local function endpoint_parameter_name(body_code) return body_code:find("%f[%w_.]endpoint[,.)]") and "endpoint" or "_" end
 
-	-- What has an address (above).
 	local function has_functions(type_name) return interface.is_thing(types[type_name]) end
 	local types_found_by_key = {}
 	for _, type_name in ipairs(interface.declared.order) do
@@ -71,7 +73,6 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 		end
 	end
 	local function has_address(type_name) return has_functions(type_name) or types_found_by_key[type_name] == true end
-	-- What each part of the module is made of, so that what it needs is known before it's written.
 	local function record_codec_body(type_name, node)
 		local is_resource, body_lines = has_address(type_name), {}
 		local function add_body_line(line_format, ...) body_lines[#body_lines + 1] = select("#", ...) > 0 and line_format:format(...) or line_format end
@@ -249,10 +250,10 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 		for _, used_module in ipairs(used_modules) do add_annotations(used_module) end
 	end
 	add_annotations(interface.declared)
-	add_line("-- Another one if the types are others, so that nothing old is read as something new.")
+	add_line("-- Changes when the types change, so that cached responses of other types aren't decoded.")
 	add_line("local TYPES_HASH = %q", hash(FORMAT_VERSION .. table.concat(annotations, "\n")))
 	add_line("local M = {}")
-	add_line("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
+	add_line("-- On the computer, the object of each registered object. In the page, the address of each object.")
 	for _, type_name in ipairs(interface.declared.order) do
 		if has_address(type_name) then
 			add_line("local %s_by_registered_object = weak_maps.create() --: is(%s_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, %s.%s))", type_name, type_name, module_alias, type_name)

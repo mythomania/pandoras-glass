@@ -1,9 +1,9 @@
--- Makes what carries the interfaces to a page (lua/web/codec.lua), next to each: lua/folders/folder_codec.lua from lua/folders/folder.lua.
+-- Generates the codecs (lua/web/codec.lua) and type descriptions (lua/web/type_descriptions.lua) of interfaces. For lua/folders/folder.lua,
+-- writes lua/folders/folder_codec.lua and lua/folders/folder_types.lua.
 --
 --   bin/luajit lua/web/codecs_from_annotations/write_codecs.lua [folders.folder ...]
 --
--- And beside it what its types are as data (lua/web/type_descriptions.lua): lua/folders/folder_types.lua.
--- Without a name, all that are there already.
+-- Without arguments, updates all codecs that exist.
 local REPOSITORY_ROOT = arg[0]:match("^(.*)/lua/web/codecs_from_annotations/[^/]*$") or "."
 local format_source = loadfile(REPOSITORY_ROOT .. "/lua/pdog/formatted_text.lua")(REPOSITORY_ROOT)
 local modules = dofile(REPOSITORY_ROOT .. "/lua/sandbox.lua").modules(REPOSITORY_ROOT .. "/lua/")
