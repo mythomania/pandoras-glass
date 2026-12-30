@@ -133,7 +133,7 @@ A signature is written before the code, so that it's decided before the code:
 
 - `is(songs, List(Song))` for each parameter, and `is(..., Number)` for each further value of `...`. `self` needs none: it is what the method is defined on. Where parameters share a name, as with
   `_`, each `is(_, T)` is of the next one.
-- `returns(Song, Nil)` for what it returns. `returns()`: nothing that a caller can use; the body may still return something, as `return stop()` can. Without `returns`, the results are inferred.
+- `returns(Song, Nil)` for what it returns. `returns()`: nothing. `return stop()` is fine there if the type of `stop` states no results either, so a function can end in a call of itself without filling the stack; returning anything else is an error. Without `returns`, the results are inferred.
 - A function that returns in several ways has a `returns` line for each. All have as many types, and any two have a place where no value fits both, such as `Song` and `Nil`. After
   `local song, why = find(songs, name)`, a test of `song` then tells what `why` is, until one of them gets another value, which any loop around that does from its start. The same goes for `return find(songs, name)`
   and `return song, why` in a function with the same lines. Only a call of the function itself gives that, and not one through a field with a `Function(...)` type, which can't say several lines.

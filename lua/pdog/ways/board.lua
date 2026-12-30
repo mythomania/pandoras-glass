@@ -216,7 +216,10 @@ function M.new(o)
 				if one then json_of_one(one) end
 				late_at = late_at + 1
 			end
-			if late_at <= #all then return around.timers:after(0, write_late) end
+			if late_at <= #all then
+				around.timers:after(0, write_late)
+				return
+			end
 			late, kept_before = nil, nil
 			around.keep()
 		end
@@ -352,7 +355,10 @@ function M.new(o)
 			--: returns()
 			if is_closed then return end
 			local is_whole = painter.go_on()
-			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then return around.timers:after(0, go_on) end
+			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then
+				around.timers:after(0, go_on)
+				return
+			end
 			is_going_on = false
 			changed()
 		end

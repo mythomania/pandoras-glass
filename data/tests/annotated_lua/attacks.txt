@@ -975,7 +975,19 @@
 == 15 gsub gives two results
 1: 'f' returns 2 values, but it has to return 1
 == 15 a function without results as one with
-5: 'g' can give more values than the type of its function says
+10: 'g' can give more values than the type of its function says
+== 15 returns() on a function that returns something
+3: the function says that it returns nothing, but returns '"a"', a String
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that returns something on one path
+4: the function says that it returns nothing, but returns '1', a Number
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that hands on what a call gives
+7: the function says that it returns nothing, but returns 'count()', a Number
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that gives a second result
+3: the function says that it returns nothing, but returns '"a"', a String
+   help: say at the top of the function what it returns, on every path, or don't return it
 == 15 tonumber where it could get a base
 4: 'tonumber' takes an optional argument that its type here doesn't have
    help: write a function around it that leaves it out, as in |x| -> tonumber(x)

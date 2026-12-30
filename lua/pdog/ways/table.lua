@@ -572,7 +572,10 @@ return function(o)
 						--: is(next_, Function({ results.Result(Boolean) }, {}))
 						--: returns()
 						local draft = drafts.text()
-						if count() > 0 or not draft and not is_all then return changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.done(true)) else next_(result) end end) end
+						if count() > 0 or not draft and not is_all then
+							changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.done(true)) else next_(result) end end)
+							return
+						end
 						drafts.look(function(found)
 							if found.is ~= "done" then return next_(found) end
 							local replace = found.value.replace

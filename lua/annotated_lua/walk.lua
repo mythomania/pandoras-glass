@@ -1517,7 +1517,17 @@ return function(state, types, annotations, library)
 				local whole = { kind = "function", params = {}, results = wanted }
 				types.constrain({ kind = "function", params = {}, results = given, site = site("function", func) }, whole, site("is", name, { wanted = whole, gives = given }))
 			end
-			if not results.lines then
+			if #results == 0 and results.rest == types.UNKNOWN then
+				-- `returns()`. What a function gives whose own type states no results may be handed on, so that `return go_on()` can stay a tail call.
+				for _, pack in ipairs(packs) do
+					for index = 1, #pack do
+						types.constrain(pack[index], types.NONE, pack.sites[index] or site("value", pack.node))
+					end
+					if pack.rest then
+						types.constrain(pack.rest, types.NONE, pack.sites.rest or site("value", pack.node))
+					end
+				end
+			elseif not results.lines then
 				compare(inferred, results)
 			else
 				for _, pack in ipairs(packs) do

@@ -213,7 +213,8 @@ function M.open(options, told)
 							local add_file = options.folder.add_file
 							if not one then
 								if not add_file then return finish(results.failed(NOTHING_ADDED), name) end
-								return add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end)
+								add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end)
+								return
 							end
 							one.file.file.read(function(content)
 								if content.is ~= "done" then return finish(content, name) end
@@ -230,10 +231,13 @@ function M.open(options, told)
 							--: is(i, Number)
 							--: returns()
 							local one = pieces[i]
-							if not one then return writing.finish(function(result)
-								if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
-								finish(result, name)
-							end) end
+							if not one then
+								writing.finish(function(result)
+									if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
+									finish(result, name)
+								end)
+								return
+							end
 							one.file.file.read(function(content)
 								if content.is ~= "done" then return writing.give_up(function() finish(content, name) end) end
 								writing.write(content.value, function(written)

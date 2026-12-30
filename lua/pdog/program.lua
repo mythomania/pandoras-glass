@@ -1074,7 +1074,8 @@ function M.new(o)
 		local path = disk.path_of(at)
 		if kept.is_missing(entry.at) or path and o.kind(path) == nil then
 			save()
-			return notice("Can't reopen “" .. entry.name .. "”: the file no longer exists.", nil)
+			notice("Can't reopen “" .. entry.name .. "”: the file no longer exists.", nil)
+			return
 		end
 		if at == shelves.PLACE then for _, one in ipairs(all) do if one.thing.at == at then
 			one.come_forward()

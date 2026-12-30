@@ -317,6 +317,11 @@ function messages.other_count(gives, wanted, has_rest)
 		or "each 'returns' of a function has as many types, but this has " .. gives .. " and the first " .. wanted,
 		not has_rest and gives < wanted and "write Nil for what isn't there" or nil
 end
+-- what?: the source of the value
+function messages.returned(what, got)
+	return "the function says that it returns nothing, but returns " .. (what and quoted(what) .. ", " or "") .. a(got),
+		"say at the top of the function what it returns, on every path, or don't return it"
+end
 function messages.returns_at_top()
 	return "'returns' belongs to the top of the body of a function, above all code"
 end

@@ -428,6 +428,8 @@ local function errors(source_of, types)
 			return messages.any_use(what, lhs.name, site.wants or wanted)
 		elseif kind == "count" then
 			return messages.count_returned((site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
+		elseif kind == "returned" then
+			return messages.returned(what, got)
 		elseif kind == "counts" then
 			return messages.counts_returned(site.callee or what, key.given, key.wanted)
 		elseif kind == "untyped" and lhs.file ~= site.file then
@@ -654,7 +656,7 @@ local function errors(source_of, types)
 		is_inner = is_inner or site.kind == "set"
 		local is_here = kind == "closed" or DEMANDS[site.kind] and not (is_inner and DEMANDS[to.kind] and to.node ~= site.node
 			and to.file == site.file)
-		local at = (is_here or kind == "incomplete" or kind == "early") and site or DEMANDS[to.kind] and to.file == site.file and to
+		local at = (is_here or kind == "incomplete" or kind == "early" or kind == "returned") and site or DEMANDS[to.kind] and to.file == site.file and to
 			or DEMANDS[from.kind] and from.file == site.file and from or site
 		if kind == "untyped" and lhs.file == site.file and not (is_inner and whole_of(at, to, rhs) and is_place(at.node)) then
 			-- Its type is missing where it is made.

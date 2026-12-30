@@ -3248,19 +3248,69 @@ local f = function(s)
 end
 local l = { f("a") } --: is(l, List(String))]] },
 { "15 a function without results as one with", "refused", [[
+local function run(go)
+	--: is(go, Function({}, {}))
+	--: returns()
+	return go()
+end
 local f = function()
 	--: returns()
-	return "a"
+	return run(function() return "a" end)
 end
 local g = f --: is(g, Function({}, { Number }))
 local x = g() + 1]] },
 { "15 a function whose results nobody uses", "passes", [[
 local f = function()
-	--: returns()
+	--: returns(String)
 	return "a"
 end
 local g = f --: is(g, Function({}, {}))
 g()]] },
+{ "15 returns() on a function that returns something", "refused", [[
+local f = function()
+	--: returns()
+	return "a"
+end
+f()]] },
+{ "15 returns() on a function that returns something on one path", "refused", [[
+local f = function(is_late)
+	--: is(is_late, Boolean)
+	--: returns()
+	if is_late then return 1 end
+end
+f(true)]] },
+{ "15 returns() on a function that hands on what a call gives", "refused", [[
+local function count()
+	--: returns(Number)
+	return 1
+end
+local f = function()
+	--: returns()
+	return count()
+end
+f()]] },
+{ "15 returns() on a function that gives a second result", "refused", [[
+local f = function()
+	--: returns()
+	return nil, "a"
+end
+f()]] },
+{ "15 returns() on a function that returns nil", "passes", [[
+local f = function(is_late)
+	--: is(is_late, Boolean)
+	--: returns()
+	if is_late then return nil end
+	return
+end
+f(true)]] },
+{ "15 returns() on a function that ends in calls of such functions", "passes", [[
+local function go_on(count, done)
+	--: is(count, Number); is(done, Function({}, {}))
+	--: returns()
+	if count == 0 then return done() end
+	return go_on(count - 1, done)
+end
+go_on(100000, function() end)]] },
 { "15 tonumber where it could get a base", "refused", [[
 local function map(list, f) --: is(list, List(String)); is(f, Function({ String }, { Optional(Number) }))
 	for _, x in ipairs(list) do f(x) end

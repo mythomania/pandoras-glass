@@ -20,6 +20,7 @@
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
+--   none      in a demand: nil, or what a function gives whose type states no results
 --   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. is_loop:
 --             it is that of a `for`, which ends when the first result is nil. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
@@ -102,10 +103,11 @@ return function(state)
 	-- In a demand: nothing may arrive.
 	local NOTHING = { kind = "nothing" }
 	types.SOME = { kind = "some" }
+	types.NONE = { kind = "none" }
 	-- In a demand: whoever has the value may change it. What a method gets that changes what it is called on. readonly_by?: only if that gets changeable
 	types.CHANGED = { kind = "changed" }
 	types.ONCE = { types.CHANGED, types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
-		types.SOME }
+		types.SOME, types.NONE }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 	local IS_NIL = { kind = "nil" }
 
@@ -2071,6 +2073,10 @@ return function(state)
 			local entry = left == "table" and lhs.declared and lhs.fields[rhs.key]
 			if entry and entry.tag or rhs.is_impossible then
 				state.fail("unhandled", lhs, rhs, from, to)
+			end
+		elseif right == "none" then
+			if left ~= "nil" and not lhs.unstated then
+				state.fail("returned", lhs, rhs, from, to)
 			end
 		elseif right == "some" then
 			if not is_a(lhs, rhs) then

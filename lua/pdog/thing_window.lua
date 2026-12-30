@@ -2785,7 +2785,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local bytes, why = next_bytes()
 					if why then return give_up(results.failed(why)) end
 					if bytes then
-						return reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+						reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+						return
 					end
 					reach.call(writing, "finish", nil, function(got)
 						if got.is ~= "done" then return give_up(got) end
