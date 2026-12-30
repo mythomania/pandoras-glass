@@ -370,7 +370,7 @@ function M.listing(o)
 		end
 		if known then return results.deliver_later(tools, told, answer()) end
 		return after_reading(told, answer)
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		--: is(follower, results.EventListener(rows.Changes))
 		follower.on_started({ can_have_missed_events = false })
 		return { cancel = function() end }

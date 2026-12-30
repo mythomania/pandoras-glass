@@ -1,20 +1,20 @@
 -- From lua/pdog/text_helping.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local text_helping = require("pdog.text_helping")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "a8e21c04"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "a8e21c04"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local TextHelping_of = weak.create() --: is(TextHelping_of, weak.WeakTable(carried.RegisteredObject, text_helping.TextHelping))
-local TextHelping_at = weak.create() --: is(TextHelping_at, weak.WeakTable(text_helping.TextHelping, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local TextHelping_by_registered_object = weak_maps.create() --: is(TextHelping_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, text_helping.TextHelping))
+local TextHelping_addresses = weak_maps.create() --: is(TextHelping_addresses, weak_maps.WeakTable(text_helping.TextHelping, String))
 
 function M.Kind(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Kind))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Kind))
 	local function write(value)
 		--: is(value, text_helping.Kind)
 		--: returns(String)
@@ -23,297 +23,297 @@ function M.Kind(_)
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Kind)
-		local text = values.expect_text(value)
+		local text = json_validation.expect_text(value)
 		if text == "mistake" then return "mistake" end
 		if text == "doubt" then return "doubt" end
 		if text == "hint" then return "hint" end
-		return values.reject("Kind")
+		return json_validation.reject("Kind")
 	end
-	local function key(_)
+	local function key_from_value(_)
 		--: is(_, text_helping.Kind)
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.NewText(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.NewText))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.NewText))
+	local function write(value, path)
 		--: is(value, text_helping.NewText)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.NewText)
-		local f = values.expect_fields(value)
-		return { name = carried.text.read(f.name), text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Place(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Place))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Place))
+	local function write(value, path)
 		--: is(value, text_helping.Place)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("text", carried.content.write(value.text, way .. "/text")), carried.serialize_field("at_byte", carried.number.write(value.at_byte, way .. "/at_byte")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("at_byte", codec.number.write(value.at_byte, path .. "/at_byte")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Place)
-		local f = values.expect_fields(value)
-		return { name = carried.text.read(f.name), text = carried.content.read(f.text), at_byte = carried.number.read(f.at_byte) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), text = codec.content.read(fields.text), at_byte = codec.number.read(fields.at_byte) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Change(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Change))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Change))
+	local function write(value, path)
 		--: is(value, text_helping.Change)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("from_byte", carried.number.write(value.from_byte, way .. "/from_byte")), carried.serialize_field("to_byte", carried.number.write(value.to_byte, way .. "/to_byte")), carried.serialize_field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("to_byte", codec.number.write(value.to_byte, path .. "/to_byte")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Change)
-		local f = values.expect_fields(value)
-		return { from_byte = carried.number.read(f.from_byte), to_byte = carried.number.read(f.to_byte), text = carried.content.read(f.text) }
+		local fields = json_validation.expect_fields(value)
+		return { from_byte = codec.number.read(fields.from_byte), to_byte = codec.number.read(fields.to_byte), text = codec.content.read(fields.text) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Run(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Run))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Run))
+	local function write(value, path)
 		--: is(value, text_helping.Run)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("text", carried.content.write(value.text, way .. "/text")), carried.serialize_field("how", carried.text.write(value.how, way .. "/how")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("how", codec.text.write(value.how, path .. "/how")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Run)
-		local f = values.expect_fields(value)
-		return { text = carried.content.read(f.text), how = carried.text.read(f.how) }
+		local fields = json_validation.expect_fields(value)
+		return { text = codec.content.read(fields.text), how = codec.text.read(fields.how) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Part(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Part))
-	local function write(value, way)
+function M.Part(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Part))
+	local function write(value, path)
 		--: is(value, text_helping.Part)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("kind", carried.text.write(value.kind, way .. "/kind")), carried.serialize_field("depth", carried.number.write(value.depth, way .. "/depth")), carried.serialize_field("sign", carried.content.write(value.sign, way .. "/sign")), carried.serialize_field("runs", carried.list(M.Run(side), side).write(value.runs, way .. "/runs")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("kind", codec.text.write(value.kind, path .. "/kind")), codec.serialize_field("depth", codec.number.write(value.depth, path .. "/depth")), codec.serialize_field("sign", codec.content.write(value.sign, path .. "/sign")), codec.serialize_field("runs", codec.list(M.Run(endpoint), endpoint).write(value.runs, path .. "/runs")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Part)
-		local f = values.expect_fields(value)
-		return { kind = carried.text.read(f.kind), depth = carried.number.read(f.depth), sign = carried.content.read(f.sign), runs = carried.list(M.Run(side), side).read(f.runs) }
+		local fields = json_validation.expect_fields(value)
+		return { kind = codec.text.read(fields.kind), depth = codec.number.read(fields.depth), sign = codec.content.read(fields.sign), runs = codec.list(M.Run(endpoint), endpoint).read(fields.runs) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Choice(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Choice))
-	local function write(value, way)
+function M.Choice(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Choice))
+	local function write(value, path)
 		--: is(value, text_helping.Choice)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("label", carried.content.write(value.label, way .. "/label")), carried.serialize_field("about", carried.list(M.Part(side), side).write(value.about, way .. "/about")), carried.serialize_field("changes", carried.list(M.Change(side), side).write(value.changes, way .. "/changes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("label", codec.content.write(value.label, path .. "/label")), codec.serialize_field("about", codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about")), codec.serialize_field("changes", codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Choice)
-		local f = values.expect_fields(value)
-		return { label = carried.content.read(f.label), about = carried.list(M.Part(side), side).read(f.about), changes = carried.list(M.Change(side), side).read(f.changes) }
+		local fields = json_validation.expect_fields(value)
+		return { label = codec.content.read(fields.label), about = codec.list(M.Part(endpoint), endpoint).read(fields.about), changes = codec.list(M.Change(endpoint), endpoint).read(fields.changes) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Problem(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Problem))
-	local function write(value, way)
+function M.Problem(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Problem))
+	local function write(value, path)
 		--: is(value, text_helping.Problem)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("from_byte", carried.number.write(value.from_byte, way .. "/from_byte")), carried.serialize_field("to_byte", carried.number.write(value.to_byte, way .. "/to_byte")), carried.serialize_field("kind", M.Kind(side).write(value.kind, way .. "/kind")), carried.serialize_field("message", carried.content.write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("to_byte", codec.number.write(value.to_byte, path .. "/to_byte")), codec.serialize_field("kind", M.Kind(endpoint).write(value.kind, path .. "/kind")), codec.serialize_field("message", codec.content.write(value.message, path .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Problem)
-		local f = values.expect_fields(value)
-		return { from_byte = carried.number.read(f.from_byte), to_byte = carried.number.read(f.to_byte), kind = M.Kind(side).read(f.kind), message = carried.content.read(f.message) }
+		local fields = json_validation.expect_fields(value)
+		return { from_byte = codec.number.read(fields.from_byte), to_byte = codec.number.read(fields.to_byte), kind = M.Kind(endpoint).read(fields.kind), message = codec.content.read(fields.message) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Problems(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Problems))
-	local function write(value, way)
+function M.Problems(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Problems))
+	local function write(value, path)
 		--: is(value, text_helping.Problems)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("problems", carried.list(M.Problem(side), side).write(value.problems, way .. "/problems")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("problems", codec.list(M.Problem(endpoint), endpoint).write(value.problems, path .. "/problems")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Problems)
-		local f = values.expect_fields(value)
-		return { problems = carried.list(M.Problem(side), side).read(f.problems) }
+		local fields = json_validation.expect_fields(value)
+		return { problems = codec.list(M.Problem(endpoint), endpoint).read(fields.problems) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Choices(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Choices))
-	local function write(value, way)
+function M.Choices(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Choices))
+	local function write(value, path)
 		--: is(value, text_helping.Choices)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("choices", carried.list(M.Choice(side), side).write(value.choices, way .. "/choices")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("choices", codec.list(M.Choice(endpoint), endpoint).write(value.choices, path .. "/choices")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Choices)
-		local f = values.expect_fields(value)
-		return { choices = carried.list(M.Choice(side), side).read(f.choices) }
+		local fields = json_validation.expect_fields(value)
+		return { choices = codec.list(M.Choice(endpoint), endpoint).read(fields.choices) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Explanation(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.Explanation))
-	local function write(value, way)
+function M.Explanation(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.Explanation))
+	local function write(value, path)
 		--: is(value, text_helping.Explanation)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("about", carried.list(M.Part(side), side).write(value.about, way .. "/about")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("about", codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.Explanation)
-		local f = values.expect_fields(value)
-		return { about = carried.list(M.Part(side), side).read(f.about) }
+		local fields = json_validation.expect_fields(value)
+		return { about = codec.list(M.Part(endpoint), endpoint).read(fields.about) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.TextHelping(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(text_helping.TextHelping))
-	local function write(value, way)
+function M.TextHelping(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(text_helping.TextHelping))
+	local function write(value, path)
 		--: is(value, text_helping.TextHelping)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = TextHelping_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list_problems = value.list_problems
-		calls["list_problems"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.NewText(side).read(given)
-			return carried.serve_call(function(told) return own_list_problems(own_given, told) end, M.Problems(side), own_way, hear)
+		local address = TextHelping_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_problems_function = value.list_problems
+		remote_methods["list_problems"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.NewText(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return list_problems_function(argument, on_result) end, M.Problems(endpoint), result_path, callback)
 		end }
-		local own_list_fixes = value.list_fixes
-		calls["list_fixes"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Place(side).read(given)
-			return carried.serve_call(function(told) return own_list_fixes(own_given, told) end, M.Choices(side), own_way, hear)
+		local list_fixes_function = value.list_fixes
+		remote_methods["list_fixes"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Place(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return list_fixes_function(argument, on_result) end, M.Choices(endpoint), result_path, callback)
 		end }
-		local own_complete = value.complete
-		calls["complete"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Place(side).read(given)
-			return carried.serve_call(function(told) return own_complete(own_given, told) end, M.Choices(side), own_way, hear)
+		local complete_function = value.complete
+		remote_methods["complete"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Place(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return complete_function(argument, on_result) end, M.Choices(endpoint), result_path, callback)
 		end }
-		local own_explain = value.explain
-		calls["explain"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Place(side).read(given)
-			return carried.serve_call(function(told) return own_explain(own_given, told) end, M.Explanation(side), own_way, hear)
+		local explain_function = value.explain
+		remote_methods["explain"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Place(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return explain_function(argument, on_result) end, M.Explanation(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.text_helping.TextHelping", carried.join_fields({  }), calls)
-		TextHelping_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "pdog.text_helping.TextHelping", codec.join_fields({  }), remote_methods)
+		TextHelping_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(text_helping.TextHelping)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and TextHelping_of.get(entry) or values.reject("TextHelping")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and TextHelping_by_registered_object.get(registered_object) or json_validation.reject("TextHelping")
 		end
-		local own = {
-			list_problems = function(given, told) return carried.call_remote_method(side, at, "list_problems", "reads", M.NewText(side).write(given, ""), M.Problems(side), told) end,
-			list_fixes = function(given, told) return carried.call_remote_method(side, at, "list_fixes", "reads", M.Place(side).write(given, ""), M.Choices(side), told) end,
-			complete = function(given, told) return carried.call_remote_method(side, at, "complete", "reads", M.Place(side).write(given, ""), M.Choices(side), told) end,
-			explain = function(given, told) return carried.call_remote_method(side, at, "explain", "reads", M.Place(side).write(given, ""), M.Explanation(side), told) end,
-		} --: is(own, text_helping.TextHelping)
-		TextHelping_at.set(own, at)
-		return own
+		local remote_object = {
+			list_problems = function(argument, callback) return codec.call_remote_method(endpoint, address, "list_problems", "reads", M.NewText(endpoint).write(argument, ""), M.Problems(endpoint), callback) end,
+			list_fixes = function(argument, callback) return codec.call_remote_method(endpoint, address, "list_fixes", "reads", M.Place(endpoint).write(argument, ""), M.Choices(endpoint), callback) end,
+			complete = function(argument, callback) return codec.call_remote_method(endpoint, address, "complete", "reads", M.Place(endpoint).write(argument, ""), M.Choices(endpoint), callback) end,
+			explain = function(argument, callback) return codec.call_remote_method(endpoint, address, "explain", "reads", M.Place(endpoint).write(argument, ""), M.Explanation(endpoint), callback) end,
+		} --: is(remote_object, text_helping.TextHelping)
+		TextHelping_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

@@ -165,7 +165,7 @@ return function(of)
 				done()
 			end)
 		end
-		local following = reach.follow(list_at, "follow_changes", function(event)
+		local following = reach.follow(list_at, "subscribe_to_changes", function(event)
 			if is_closed then return end
 			if event.discriminator == "started" then
 				if event.can_have_missed_events and shown then look(show) end

@@ -170,7 +170,7 @@ function M.new(o)
 			end
 			if by_name[name] then look() else read(look) end
 		end, told)
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		local is_over = false
 		-- The folders that the files are in, by path.
 		local running = {} --: is(running, Map(String, results.Operation))
@@ -188,7 +188,7 @@ function M.new(o)
 			end
 			for place in pairs(wanted) do
 				if running[place] then continue end
-				local ask = o.folder_at(place == "" and "/" or place).follow_changes
+				local ask = o.folder_at(place == "" and "/" or place).subscribe_to_changes
 				running[place] = ask and ask({ on_started = function() end, on_interrupted = function() end, on_event = function(name)
 					for _, item in ipairs(items) do if not is_over and item.path == place .. "/" .. name then follower.on_event(item.name) end end
 				end }) or nil

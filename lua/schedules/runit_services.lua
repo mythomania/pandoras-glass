@@ -192,9 +192,9 @@ local function new(options)
 			steps.set_current_operation(own_folder.find_one(SUPERVISE, function(found)
 				if is_stopped then return end
 				local entry = found.discriminator == "done" and found.value or nil
-				local follow_changes = entry and entry.discriminator == "folder" and entry.follow_changes or nil
-				if not follow_changes then return steady.on_interrupted("runsv doesn't look after it") end
-				following = follow_changes({ on_started = function() ask() end, on_interrupted = function(why) steady.on_interrupted(why) end, on_event = function(changed)
+				local subscribe_to_changes = entry and entry.discriminator == "folder" and entry.subscribe_to_changes or nil
+				if not subscribe_to_changes then return steady.on_interrupted("runsv doesn't look after it") end
+				following = subscribe_to_changes({ on_started = function() ask() end, on_interrupted = function(why) steady.on_interrupted(why) end, on_event = function(changed)
 					-- Asking opens files there too, which must not make it ask again.
 					if changed == STATUS then ask() end
 				end })

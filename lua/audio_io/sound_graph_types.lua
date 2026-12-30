@@ -1,7 +1,7 @@
 -- From lua/audio_io/sound_graph.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 
-local own = {
+local own_types = {
 	["audio_io.sound_graph.Kind"] = { discriminator = "choice", allowed_values = { "program", "device", "monitor", "made here" } },
 	["audio_io.sound_graph.MadeBy"] = { discriminator = "choice", allowed_values = { "system", "person" } },
 	["audio_io.sound_graph.Thing"] = { discriminator = "record",
@@ -82,6 +82,6 @@ local own = {
 			{ name = "levels", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.sound_graph.Keys" }, result_type = { discriminator = "type", name = "audio_io.sound_graph.Levels" }, is_optional = true },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, {  })
+return type_descriptions.merge(own_types, {  })

@@ -1,8 +1,8 @@
 -- From lua/pdog/rendered_texts.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local file_types = require("files.file_types")
 
-local own = {
+local own_types = {
 	["pdog.rendered_texts.What"] = { discriminator = "record",
 		fields = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -55,6 +55,6 @@ local own = {
 			{ name = "allow_pictures", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { file_types })
+return type_descriptions.merge(own_types, { file_types })

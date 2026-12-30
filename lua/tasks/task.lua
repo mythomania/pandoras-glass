@@ -4,7 +4,7 @@
 --   TaskList:
 --     list_tasks(told): also those that are done, in no particular order. Lost is what can't be understood. What is part of another task is only in that one's `parts`
 --     find_one(key, told): also what is part of another one. nil if there is none with this key now
---     add_task(task, told). follow_changes(follower): from now on, wherever it was done
+--     add_task(task, told). subscribe_to_changes(follower): from now on, wherever it was done
 --   Task: as it was when it was told
 --     key: the same after a change, except where a task is nothing but its text
 --     due: until when, or nil. Due.discriminator: "day": all of it is left; "time"
@@ -44,7 +44,7 @@ local M = {}
 --: TaskChanged = { discriminator = "changed", task = Task }
 --: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
 
 -- What only has a title.
@@ -110,10 +110,10 @@ M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.IndexSource(Task)
 function M.source(tools, list, unix_of)
 	--: is(tools, results.EventLoop); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
 	--: returns(sources.IndexSource(Task))
-	local known, follow_changes, follow, is_heard = M.sources[list], list.follow_changes, nil, nil
+	local known, subscribe_to_changes, follow, is_heard = M.sources[list], list.subscribe_to_changes, nil, nil
 	--: is(follow, Optional(sources.SubscribeToChanges)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
-	if follow_changes then follow, is_heard = sources.create_change_subscription(follow_changes, function(happening) return happening.task.key end) end
+	if subscribe_to_changes then follow, is_heard = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.task.key end) end
 	return sources.create_source_from_list({ event_loop = tools, list_all_items = listing(list), get_key = function(task) return task.key end, find_one = list.find_one, properties_from_item = function(task) return M.properties_of(task, unix_of) end,
 		subscribe_to_item_changes = follow, is_notified_immediately = is_heard, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end

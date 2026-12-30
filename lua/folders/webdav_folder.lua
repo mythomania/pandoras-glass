@@ -1,4 +1,4 @@
--- A folder on a WebDAV server (net.dav). Links, the executable permission, follow_changes and add_file_in_chunks aren't supported. A PUT
+-- A folder on a WebDAV server (net.dav). Links, the executable permission, subscribe_to_changes and add_file_in_chunks aren't supported. A PUT
 -- contains the whole file, and most servers don't support partial ones.
 --
 -- Writes go to a temporary file ".NAME.part-…" in the same folder, which is then moved, because servers may keep incomplete uploads. It

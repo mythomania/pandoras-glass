@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property), pause = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), go_on = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), ask_to_end = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), end_now = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Row_pause = { does = "program_rows.Row.pause", on = Row, result = Optional(results.Result(results.NoValue)) }
@@ -14,8 +14,8 @@ local property_observer = require("search.property_observer")
 --: Row_end_now = { does = "program_rows.Row.end_now", on = Row, result = Optional(results.Result(results.NoValue)) }
 --: Listing_list = { does = "program_rows.Listing.list", on = program_rows.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
 --: Listing_find_one = { does = "program_rows.Listing.find_one", on = program_rows.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
---: Listing_follow_changes = { does = "program_rows.Listing.follow_changes", on = program_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
---: Call = OneOf(Row_pause, Row_go_on, Row_ask_to_end, Row_end_now, Listing_list, Listing_find_one, Listing_follow_changes, property_observer.Call)
+--: Listing_subscribe_to_changes = { does = "program_rows.Listing.subscribe_to_changes", on = program_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
+--: Call = OneOf(Row_pause, Row_go_on, Row_ask_to_end, Row_end_now, Listing_list, Listing_find_one, Listing_subscribe_to_changes, property_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Row = Optional(Function({ Row }, {})), Listing = Optional(Function({ program_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -56,7 +56,7 @@ function kinds.Row(watcher)
 		--: is(value, program_rows.Row)
 		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), pause = value.pause, go_on = value.go_on, ask_to_end = value.ask_to_end, end_now = value.end_now } --: is(own, Row)
-		if keeps(watcher, "Text.text") then Row_whole[own] = value end
+		if keeps(watcher, "TextProperty.text") then Row_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -162,7 +162,7 @@ function kinds.Listing(watcher)
 		--: returns(program_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local kept = {} --: is(kept, List(program_rows.Listing))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -177,8 +177,8 @@ function kinds.Listing(watcher)
 				return call
 			end)(told)
 		end,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
-				local call = { does = "program_rows.Listing.follow_changes", on = on(), heard = heard } --: is(call, Listing_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Changes(watcher), watcher.began, function(heard)
+				local call = { does = "program_rows.Listing.subscribe_to_changes", on = on(), heard = heard } --: is(call, Listing_subscribe_to_changes)
 				return call
 			end) or nil,
 		} --: is(wrapped, program_rows.Listing)
@@ -265,7 +265,7 @@ function M.to_text(call)
 	elseif call.does == "program_rows.Listing.find_one" then
 		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
 	else
-		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
+		return texts.Listing(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
 	end
 end
 

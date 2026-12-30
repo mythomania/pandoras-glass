@@ -304,9 +304,9 @@ function T.things_are_handed_out_without_a_window()
 	local said = {}
 	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) said[#said + 1] = message end })
-	local handing = assert(sys.web_server:hand_out({ name = "test", port = 0, get_shared_objects = function() return {} end, stamp = "1",
-		origins = function(port) return { "http://localhost:" .. port } end,
-		content = function(path) return path == "/" and { media_type = "text/plain", body = "Come in" } or nil end }))
+	local handing = assert(sys.web_server:host_site({ site_name = "test", port = 0, get_shared_objects = function() return {} end, page_build_id = "1",
+		get_base_urls = function(port) return { "http://localhost:" .. port } end,
+		get_content = function(path) return path == "/" and { media_type = "text/plain", body = "Come in" } or nil end }))
 	-- What the server answers.
 	local function answer(text)
 		local came, is_closed = {}, false
@@ -325,7 +325,7 @@ function T.things_are_handed_out_without_a_window()
 		socket:close()
 		return table.concat(came)
 	end
-	local first, second = handing:invite(), handing:invite()
+	local first, second = handing:create_invitation_link(), handing:create_invitation_link()
 	eq(#first:match("#(%x+)$"), 32) eq(first ~= second, true)
 	local own = "Host: localhost:" .. handing.port .. "\r\n"
 	local entered = answer("POST /enter HTTP/1.1\r\n" .. own .. "Origin: http://localhost:" .. handing.port .. "\r\nContent-Length: 32\r\n\r\n" .. second:match("#(%x+)$"))
@@ -333,7 +333,7 @@ function T.things_are_handed_out_without_a_window()
 	assert(key, entered)
 	eq(answer("GET " .. path .. " HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
 	-- Seconds since 1970, and later than when this was written.
-	local since = handing.devices:list()[1].since
+	local since = handing.device_registry:list_devices()[1].connected_at_unix_seconds
 	eq(since > 1766600000 and since < 2 ^ 33, true, since)
 	handing:stop()
 	eq(#said, 0, said[1])

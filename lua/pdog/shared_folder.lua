@@ -114,7 +114,7 @@ function M.new(o)
 				local one = result.value
 				told(results.success(one and entry_of and entry_of(one, path) or nil))
 			end)
-		end, follow_changes = folder.follow_changes } --: is(given, folders.Folder)
+		end, subscribe_to_changes = folder.subscribe_to_changes } --: is(given, folders.Folder)
 		local add_file, add_folder, add_in_pieces = folder.add_file, folder.add_folder, folder.add_file_in_chunks
 		local function added(result, told)
 			--: is(result, results.Result(folders.FileEntry)); is(told, results.ResultCallback(folders.FileEntry))

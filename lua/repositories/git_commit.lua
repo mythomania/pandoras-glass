@@ -98,7 +98,7 @@ return function(o)
 		if before and before.name == name then return end
 		if before then before.stop() end
 		repository.watches[key] = nil
-		local follow = folder.follow_changes
+		local follow = folder.subscribe_to_changes
 		if not follow then return end
 		local running = follow({ on_started = function()
 			-- It could have changed before that.

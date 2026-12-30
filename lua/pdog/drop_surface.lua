@@ -49,7 +49,7 @@ function M.new(o)
 				if now == is_over then return end
 				is_over = now
 				noted:record_change("over")
-			end, on_drop_or_paste = function(given, x, y) o.take(given, x and y and name ~= "" and { screen = name, x = x, y = y } or nil) end },
+			end, on_drop_or_paste = function(given, x, y) o.take(given, x and y and name ~= "" and { monitor_connector_name = name, x = x, y = y } or nil) end },
 			on_closed = function() all[name] = nil end }, where)
 		if not window then
 			is_open = false

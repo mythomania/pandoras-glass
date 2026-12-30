@@ -21,11 +21,11 @@ local days_observer = require("times.days_observer")
 --: TaskList_list_tasks = { does = "task.TaskList.list_tasks", on = task.TaskList, result = Optional(results.Result(call_observer.ObservedWithDataLosses(List(Task)))) }
 --: TaskList_find_one = { does = "task.TaskList.find_one", on = task.TaskList, given = String, result = Optional(results.Result(Optional(Task))) }
 --: TaskList_add_task = { does = "task.TaskList.add_task", on = task.TaskList, given = NewTask, result = Optional(results.Result(Task)) }
---: TaskList_follow_changes = { does = "task.TaskList.follow_changes", on = task.TaskList, heard = Optional(call_observer.SubscriptionEvent(TaskHappening)) }
+--: TaskList_subscribe_to_changes = { does = "task.TaskList.subscribe_to_changes", on = task.TaskList, heard = Optional(call_observer.SubscriptionEvent(TaskHappening)) }
 --: TaskList_remove_with_all_tasks = { does = "task.TaskList.remove_with_all_tasks", on = task.TaskList, result = Optional(results.Result(results.NoValue)) }
 --: TaskAccount_list_task_lists = { does = "task.TaskAccount.list_task_lists", on = task.TaskAccount, result = Optional(results.Result(List(task.TaskList))) }
 --: TaskAccount_add_task_list = { does = "task.TaskAccount.add_task_list", on = task.TaskAccount, given = String, result = Optional(results.Result(task.TaskList)) }
---: Call = OneOf(Task_finish, Task_reopen, Task_change, Task_add_part, Task_remove, TaskList_list_tasks, TaskList_find_one, TaskList_add_task, TaskList_follow_changes, TaskList_remove_with_all_tasks, TaskAccount_list_task_lists, TaskAccount_add_task_list)
+--: Call = OneOf(Task_finish, Task_reopen, Task_change, Task_add_part, Task_remove, TaskList_list_tasks, TaskList_find_one, TaskList_add_task, TaskList_subscribe_to_changes, TaskList_remove_with_all_tasks, TaskAccount_list_task_lists, TaskAccount_add_task_list)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Task = Optional(Function({ Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
@@ -403,7 +403,7 @@ function kinds.TaskList(watcher)
 		local own_list_tasks = value.list_tasks
 		local own_find_one = value.find_one
 		local own_add_task = value.add_task
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local own_remove_with_all_tasks = value.remove_with_all_tasks
 		local kept = {} --: is(kept, List(task.TaskList))
 		local function on() return kept[1] or value end
@@ -427,8 +427,8 @@ function kinds.TaskList(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.TaskHappening(watcher), watcher.began, function(heard)
-				local call = { does = "task.TaskList.follow_changes", on = on(), heard = heard } --: is(call, TaskList_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.TaskHappening(watcher), watcher.began, function(heard)
+				local call = { does = "task.TaskList.subscribe_to_changes", on = on(), heard = heard } --: is(call, TaskList_subscribe_to_changes)
 				return call
 			end) or nil,
 			remove_with_all_tasks = own_remove_with_all_tasks and call_observer.wrap_async_function(own_remove_with_all_tasks, call_observer.no_value_wrapper, watcher.began, function(result)
@@ -556,7 +556,7 @@ function M.visit(call, visitor)
 	elseif call.does == "task.TaskList.add_task" then
 		walks.TaskList(call.on, visitor)
 		call_observer.walk_result(walks.Task)(call.result, visitor)
-	elseif call.does == "task.TaskList.follow_changes" then
+	elseif call.does == "task.TaskList.subscribe_to_changes" then
 		walks.TaskList(call.on, visitor)
 		call_observer.walk_subscription_event(walks.TaskHappening)(call.heard, visitor)
 	elseif call.does == "task.TaskList.remove_with_all_tasks" then
@@ -589,8 +589,8 @@ function M.to_text(call)
 		return texts.TaskList(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Task))(call.result)
 	elseif call.does == "task.TaskList.add_task" then
 		return texts.TaskList(call.on) .. ": add_task(" .. texts.NewTask(call.given) .. ")" .. call_observer.create_result_formatter(texts.Task)(call.result)
-	elseif call.does == "task.TaskList.follow_changes" then
-		return texts.TaskList(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.TaskHappening)(call.heard)
+	elseif call.does == "task.TaskList.subscribe_to_changes" then
+		return texts.TaskList(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.TaskHappening)(call.heard)
 	elseif call.does == "task.TaskList.remove_with_all_tasks" then
 		return texts.TaskList(call.on) .. ": remove_with_all_tasks()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.TaskAccount.list_task_lists" then

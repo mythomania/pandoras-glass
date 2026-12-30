@@ -1,7 +1,7 @@
 -- From lua/repositories/repository.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 
-local own = {
+local own_types = {
 	["repositories.repository.Line"] = { discriminator = "record",
 		fields = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
@@ -186,6 +186,6 @@ local own = {
 			{ name = "list_names", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "repositories.repository.NamedVersion" } }, is_optional = true },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, {  })
+return type_descriptions.merge(own_types, {  })

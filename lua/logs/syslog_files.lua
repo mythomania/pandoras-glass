@@ -384,8 +384,8 @@ return function(options)
 				end)
 			end, fail)
 		end
-		local follow_changes = folder.follow_changes
-		local changes = follow_changes and follow_changes({ on_started = function() end, on_interrupted = function() end, on_event = function(changed)
+		local subscribe_to_changes = folder.subscribe_to_changes
+		local changes = subscribe_to_changes and subscribe_to_changes({ on_started = function() end, on_interrupted = function() end, on_event = function(changed)
 			if changed ~= name or is_stopped then return end
 			if is_looking then is_wanted = true else tools.schedule(look, tools.now_ms()) end
 		end })

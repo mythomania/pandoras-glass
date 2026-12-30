@@ -1,151 +1,151 @@
 -- From lua/pdog/remote_files.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local remote_files = require("pdog.remote_files")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local folder_codec = require("folders.folder_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "458da75b"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "0b2f8eb2"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local RemoteFiles_of = weak.create() --: is(RemoteFiles_of, weak.WeakTable(carried.RegisteredObject, remote_files.RemoteFiles))
-local RemoteFiles_at = weak.create() --: is(RemoteFiles_at, weak.WeakTable(remote_files.RemoteFiles, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local RemoteFiles_by_registered_object = weak_maps.create() --: is(RemoteFiles_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, remote_files.RemoteFiles))
+local RemoteFiles_addresses = weak_maps.create() --: is(RemoteFiles_addresses, weak_maps.WeakTable(remote_files.RemoteFiles, String))
 
-function M.What(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(remote_files.What))
-	local function write(value, way)
+function M.What(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(remote_files.What))
+	local function write(value, path)
 		--: is(value, remote_files.What)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("folder", folder_codec.Folder(endpoint).write(value.folder, path .. "/folder")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("entity_tag", codec.text.write(value.entity_tag, path .. "/entity_tag")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.What)
-		local f = values.expect_fields(value)
-		return { folder = folder_codec.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag) }
+		local fields = json_validation.expect_fields(value)
+		return { folder = folder_codec.Folder(endpoint).read(fields.folder), name = codec.text.read(fields.name), entity_tag = codec.text.read(fields.entity_tag) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Put(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(remote_files.Put))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(remote_files.Put))
+	local function write(value, path)
 		--: is(value, remote_files.Put)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.Put)
-		local f = values.expect_fields(value)
-		return { name = carried.text.read(f.name) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ToCopy(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(remote_files.ToCopy))
-	local function write(value, way)
+function M.ToCopy(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(remote_files.ToCopy))
+	local function write(value, path)
 		--: is(value, remote_files.ToCopy)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("folder", folder_codec.Folder(side).write(value.folder, way .. "/folder")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.serialize_field("to", folder_codec.Folder(side).write(value.to, way .. "/to")), carried.serialize_field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("folder", folder_codec.Folder(endpoint).write(value.folder, path .. "/folder")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("entity_tag", codec.text.write(value.entity_tag, path .. "/entity_tag")), codec.serialize_field("to", folder_codec.Folder(endpoint).write(value.to, path .. "/to")), codec.serialize_field("to_name", codec.text.write(value.to_name, path .. "/to_name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.ToCopy)
-		local f = values.expect_fields(value)
-		return { folder = folder_codec.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag), to = folder_codec.Folder(side).read(f.to), to_name = carried.text.read(f.to_name) }
+		local fields = json_validation.expect_fields(value)
+		return { folder = folder_codec.Folder(endpoint).read(fields.folder), name = codec.text.read(fields.name), entity_tag = codec.text.read(fields.entity_tag), to = folder_codec.Folder(endpoint).read(fields.to), to_name = codec.text.read(fields.to_name) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Copied(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(remote_files.Copied))
-	local function write(value, way)
+function M.Copied(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(remote_files.Copied))
+	local function write(value, path)
 		--: is(value, remote_files.Copied)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("losses", carried.list(carried.data_loss, side).write(value.losses, way .. "/losses")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("losses", codec.list(codec.data_loss, endpoint).write(value.losses, path .. "/losses")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.Copied)
-		local f = values.expect_fields(value)
-		return { losses = carried.list(carried.data_loss, side).read(f.losses) }
+		local fields = json_validation.expect_fields(value)
+		return { losses = codec.list(codec.data_loss, endpoint).read(fields.losses) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.RemoteFiles(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(remote_files.RemoteFiles))
-	local function write(value, way)
+function M.RemoteFiles(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(remote_files.RemoteFiles))
+	local function write(value, path)
 		--: is(value, remote_files.RemoteFiles)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = RemoteFiles_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_put_in_trash = value.put_in_trash
-		calls["put_in_trash"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = M.What(side).read(given)
-			return carried.serve_call(function(told) return own_put_in_trash(own_given, told) end, M.Put(side), own_way, hear)
+		local address = RemoteFiles_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local put_in_trash_function = value.put_in_trash
+		remote_methods["put_in_trash"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = M.What(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return put_in_trash_function(argument, on_result) end, M.Put(endpoint), result_path, callback)
 		end }
-		local own_copy = value.copy
-		calls["copy"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = M.ToCopy(side).read(given)
-			return carried.serve_call(function(told) return own_copy(own_given, told) end, M.Copied(side), own_way, hear)
+		local copy_function = value.copy
+		remote_methods["copy"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = M.ToCopy(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return copy_function(argument, on_result) end, M.Copied(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.remote_files.RemoteFiles", carried.join_fields({  }), calls)
-		RemoteFiles_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "pdog.remote_files.RemoteFiles", codec.join_fields({  }), remote_methods)
+		RemoteFiles_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.RemoteFiles)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and RemoteFiles_of.get(entry) or values.reject("RemoteFiles")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and RemoteFiles_by_registered_object.get(registered_object) or json_validation.reject("RemoteFiles")
 		end
-		local own = {
-			put_in_trash = function(given, told) return carried.call_remote_method(side, at, "put_in_trash", "changes", M.What(side).write(given, ""), M.Put(side), told) end,
-			copy = function(given, told) return carried.call_remote_method(side, at, "copy", "changes", M.ToCopy(side).write(given, ""), M.Copied(side), told) end,
-		} --: is(own, remote_files.RemoteFiles)
-		RemoteFiles_at.set(own, at)
-		return own
+		local remote_object = {
+			put_in_trash = function(argument, callback) return codec.call_remote_method(endpoint, address, "put_in_trash", "changes", M.What(endpoint).write(argument, ""), M.Put(endpoint), callback) end,
+			copy = function(argument, callback) return codec.call_remote_method(endpoint, address, "copy", "changes", M.ToCopy(endpoint).write(argument, ""), M.Copied(endpoint), callback) end,
+		} --: is(remote_object, remote_files.RemoteFiles)
+		RemoteFiles_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

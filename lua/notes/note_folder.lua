@@ -253,7 +253,7 @@ function M.create_notebook_backend(options)
 		return { key = path, is_note = options.is_note(path), version = version, read = placed.file.read }
 	end
 
-	local can_follow = outer.follow_changes ~= nil
+	local can_follow = outer.subscribe_to_changes ~= nil
 	return { find_one = function(path, told)
 		--: is(path, String); is(told, results.ResultCallback(Optional(keepings.Listed)))
 		local steps = results.create_operation_sequence()
@@ -339,8 +339,8 @@ function M.create_notebook_backend(options)
 						followed[path] = own
 					end
 				end
-				begin("", nil, outer.follow_changes)
-				for path, folder in pairs(all) do begin(path, folder, folder.follow_changes) end
+				begin("", nil, outer.subscribe_to_changes)
+				for path, folder in pairs(all) do begin(path, folder, folder.subscribe_to_changes) end
 				over()
 			end)
 		end

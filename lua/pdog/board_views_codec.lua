@@ -1,130 +1,130 @@
 -- From lua/pdog/board_views.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local board_views = require("pdog.board_views")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local board_codec = require("boards.board_codec")
 local file_codec = require("files.file_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "4c3a4058"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "c781ceb9"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local BoardViews_of = weak.create() --: is(BoardViews_of, weak.WeakTable(carried.RegisteredObject, board_views.BoardViews))
-local BoardViews_at = weak.create() --: is(BoardViews_at, weak.WeakTable(board_views.BoardViews, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local BoardViews_by_registered_object = weak_maps.create() --: is(BoardViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, board_views.BoardViews))
+local BoardViews_addresses = weak_maps.create() --: is(BoardViews_addresses, weak_maps.WeakTable(board_views.BoardViews, String))
 
-function M.What(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board_views.What))
-	local function write(value, way)
+function M.What(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board_views.What))
+	local function write(value, path)
 		--: is(value, board_views.What)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("file", file_codec.File(side).write(value.file, way .. "/file")), carried.serialize_field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.serialize_field("format", carried.text.write(value.format, way .. "/format")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")), codec.serialize_field("format", codec.text.write(value.format, path .. "/format")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board_views.What)
-		local f = values.expect_fields(value)
-		return { file = file_codec.File(side).read(f.file), text = carried.optional(carried.content).read(f.text), format = carried.text.read(f.format) }
+		local fields = json_validation.expect_fields(value)
+		return { file = file_codec.File(endpoint).read(fields.file), text = codec.optional(codec.content).read(fields.text), format = codec.text.read(fields.format) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.ToChange(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board_views.ToChange))
-	local function write(value, way)
+function M.ToChange(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board_views.ToChange))
+	local function write(value, path)
 		--: is(value, board_views.ToChange)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("file", file_codec.File(side).write(value.file, way .. "/file")), carried.serialize_field("format", carried.text.write(value.format, way .. "/format")), carried.serialize_field("edits", carried.list(board_codec.Edit(side), side).write(value.edits, way .. "/edits")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("edits", codec.list(board_codec.Edit(endpoint), endpoint).write(value.edits, path .. "/edits")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board_views.ToChange)
-		local f = values.expect_fields(value)
-		return { file = file_codec.File(side).read(f.file), format = carried.text.read(f.format), edits = carried.list(board_codec.Edit(side), side).read(f.edits) }
+		local fields = json_validation.expect_fields(value)
+		return { file = file_codec.File(endpoint).read(fields.file), format = codec.text.read(fields.format), edits = codec.list(board_codec.Edit(endpoint), endpoint).read(fields.edits) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Changed(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board_views.Changed))
-	local function write(value, way)
+function M.Changed(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board_views.Changed))
+	local function write(value, path)
 		--: is(value, board_views.Changed)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("content", carried.content.write(value.content, way .. "/content")), carried.serialize_field("unfit", carried.list(board_codec.Edit(side), side).write(value.unfit, way .. "/unfit")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("content", codec.content.write(value.content, path .. "/content")), codec.serialize_field("unfit", codec.list(board_codec.Edit(endpoint), endpoint).write(value.unfit, path .. "/unfit")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board_views.Changed)
-		local f = values.expect_fields(value)
-		return { content = carried.content.read(f.content), unfit = carried.list(board_codec.Edit(side), side).read(f.unfit) }
+		local fields = json_validation.expect_fields(value)
+		return { content = codec.content.read(fields.content), unfit = codec.list(board_codec.Edit(endpoint), endpoint).read(fields.unfit) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.BoardViews(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(board_views.BoardViews))
-	local function write(value, way)
+function M.BoardViews(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(board_views.BoardViews))
+	local function write(value, path)
 		--: is(value, board_views.BoardViews)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = BoardViews_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_change = value.change
-		calls["change"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.ToChange(side).read(given)
-			return carried.serve_call(function(told) return own_change(own_given, told) end, M.Changed(side), own_way, hear)
+		local address = BoardViews_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local change_function = value.change
+		remote_methods["change"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.ToChange(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return change_function(argument, on_result) end, M.Changed(endpoint), result_path, callback)
 		end }
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.What(side).read(given)
-			return carried.serve_call(function(told) return own_read(own_given, told) end, carried.content, own_way, hear)
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.What(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.board_views.BoardViews", carried.join_fields({  }), calls)
-		BoardViews_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "pdog.board_views.BoardViews", codec.join_fields({  }), remote_methods)
+		BoardViews_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board_views.BoardViews)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and BoardViews_of.get(entry) or values.reject("BoardViews")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and BoardViews_by_registered_object.get(registered_object) or json_validation.reject("BoardViews")
 		end
-		local own = {
-			change = function(given, told) return carried.call_remote_method(side, at, "change", "reads", M.ToChange(side).write(given, ""), M.Changed(side), told) end,
-			read = function(given, told) return carried.call_remote_method(side, at, "read", "reads", M.What(side).write(given, ""), carried.content, told) end,
-		} --: is(own, board_views.BoardViews)
-		BoardViews_at.set(own, at)
-		return own
+		local remote_object = {
+			change = function(argument, callback) return codec.call_remote_method(endpoint, address, "change", "reads", M.ToChange(endpoint).write(argument, ""), M.Changed(endpoint), callback) end,
+			read = function(argument, callback) return codec.call_remote_method(endpoint, address, "read", "reads", M.What(endpoint).write(argument, ""), codec.content, callback) end,
+		} --: is(remote_object, board_views.BoardViews)
+		BoardViews_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

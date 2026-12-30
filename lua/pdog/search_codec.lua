@@ -1,151 +1,151 @@
 -- From lua/pdog/search.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local search = require("pdog.search")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "4e347f77"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "4e347f77"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Search_of = weak.create() --: is(Search_of, weak.WeakTable(carried.RegisteredObject, search.Search))
-local Search_at = weak.create() --: is(Search_at, weak.WeakTable(search.Search, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local Search_by_registered_object = weak_maps.create() --: is(Search_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, search.Search))
+local Search_addresses = weak_maps.create() --: is(Search_addresses, weak_maps.WeakTable(search.Search, String))
 
-function M.Match(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(search.Match))
-	local function write(value, way)
+function M.Match(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(search.Match))
+	local function write(value, path)
 		--: is(value, search.Match)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("address", carried.text.write(value.address, way .. "/address")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("is_folder", carried.boolean.write(value.is_folder, way .. "/is_folder")), carried.serialize_field("parent_folder_names", carried.list(carried.text, side).write(value.parent_folder_names, way .. "/parent_folder_names")), carried.serialize_field("line", carried.optional(carried.text).write(value.line, way .. "/line")), carried.serialize_field("rank", carried.number.write(value.rank, way .. "/rank")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("address", codec.text.write(value.address, path .. "/address")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_folder", codec.boolean.write(value.is_folder, path .. "/is_folder")), codec.serialize_field("parent_folder_names", codec.list(codec.text, endpoint).write(value.parent_folder_names, path .. "/parent_folder_names")), codec.serialize_field("line", codec.optional(codec.text).write(value.line, path .. "/line")), codec.serialize_field("rank", codec.number.write(value.rank, path .. "/rank")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Match)
-		local f = values.expect_fields(value)
-		return { address = carried.text.read(f.address), name = carried.text.read(f.name), is_folder = carried.boolean.read(f.is_folder), parent_folder_names = carried.list(carried.text, side).read(f.parent_folder_names), line = carried.optional(carried.text).read(f.line), rank = carried.number.read(f.rank) }
+		local fields = json_validation.expect_fields(value)
+		return { address = codec.text.read(fields.address), name = codec.text.read(fields.name), is_folder = codec.boolean.read(fields.is_folder), parent_folder_names = codec.list(codec.text, endpoint).read(fields.parent_folder_names), line = codec.optional(codec.text).read(fields.line), rank = codec.number.read(fields.rank) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Wanted(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(search.Wanted))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(search.Wanted))
+	local function write(value, path)
 		--: is(value, search.Wanted)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("query", carried.text.write(value.query, way .. "/query")), carried.serialize_field("content_search_mode", carried.text.write(value.content_search_mode, way .. "/content_search_mode")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("query", codec.text.write(value.query, path .. "/query")), codec.serialize_field("content_search_mode", codec.text.write(value.content_search_mode, path .. "/content_search_mode")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Wanted)
-		local f = values.expect_fields(value)
-		return { query = carried.text.read(f.query), content_search_mode = carried.text.read(f.content_search_mode) }
+		local fields = json_validation.expect_fields(value)
+		return { query = codec.text.read(fields.query), content_search_mode = codec.text.read(fields.content_search_mode) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Asked(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(search.Asked))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(search.Asked))
+	local function write(value, path)
 		--: is(value, search.Asked)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("source", carried.text.write(value.source, way .. "/source")), carried.serialize_field("query", carried.text.write(value.query, way .. "/query")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("source", codec.text.write(value.source, path .. "/source")), codec.serialize_field("query", codec.text.write(value.query, path .. "/query")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Asked)
-		local f = values.expect_fields(value)
-		return { source = carried.text.read(f.source), query = carried.text.read(f.query) }
+		local fields = json_validation.expect_fields(value)
+		return { source = codec.text.read(fields.source), query = codec.text.read(fields.query) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Row(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(search.Row))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(search.Row))
+	local function write(value, path)
 		--: is(value, search.Row)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("key", carried.text.write(value.key, way .. "/key")), carried.serialize_field("label", carried.text.write(value.label, way .. "/label")), carried.serialize_field("secondary_text", carried.text.write(value.secondary_text, way .. "/secondary_text")), carried.serialize_field("is_first", carried.boolean.write(value.is_first, way .. "/is_first")), carried.serialize_field("fit", carried.optional(carried.number).write(value.fit, way .. "/fit")), carried.serialize_field("address_to_open", carried.optional(carried.text).write(value.address_to_open, way .. "/address_to_open")), carried.serialize_field("copies", carried.optional(carried.text).write(value.copies, way .. "/copies")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("label", codec.text.write(value.label, path .. "/label")), codec.serialize_field("secondary_text", codec.text.write(value.secondary_text, path .. "/secondary_text")), codec.serialize_field("is_first", codec.boolean.write(value.is_first, path .. "/is_first")), codec.serialize_field("fit", codec.optional(codec.number).write(value.fit, path .. "/fit")), codec.serialize_field("address_to_open", codec.optional(codec.text).write(value.address_to_open, path .. "/address_to_open")), codec.serialize_field("copies", codec.optional(codec.text).write(value.copies, path .. "/copies")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Row)
-		local f = values.expect_fields(value)
-		return { key = carried.text.read(f.key), label = carried.text.read(f.label), secondary_text = carried.text.read(f.secondary_text), is_first = carried.boolean.read(f.is_first), fit = carried.optional(carried.number).read(f.fit), address_to_open = carried.optional(carried.text).read(f.address_to_open), copies = carried.optional(carried.text).read(f.copies) }
+		local fields = json_validation.expect_fields(value)
+		return { key = codec.text.read(fields.key), label = codec.text.read(fields.label), secondary_text = codec.text.read(fields.secondary_text), is_first = codec.boolean.read(fields.is_first), fit = codec.optional(codec.number).read(fields.fit), address_to_open = codec.optional(codec.text).read(fields.address_to_open), copies = codec.optional(codec.text).read(fields.copies) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Search(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(search.Search))
-	local function write(value, way)
+function M.Search(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(search.Search))
+	local function write(value, path)
 		--: is(value, search.Search)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Search_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_ask = value.ask
-		calls["ask"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Asked(side).read(given)
-			return carried.serve_call(function(told) return own_ask(own_given, told) end, carried.list_page(M.Row(side), side), own_way, hear)
+		local address = Search_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local ask_function = value.ask
+		remote_methods["ask"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Asked(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return ask_function(argument, on_result) end, codec.list_page(M.Row(endpoint), endpoint), result_path, callback)
 		end }
-		local own_search_files = value.search_files
-		calls["search_files"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Wanted(side).read(given)
-			return carried.serve_call(function(told) return own_search_files(own_given, told) end, carried.list_page(M.Match(side), side), own_way, hear)
+		local search_files_function = value.search_files
+		remote_methods["search_files"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Wanted(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return search_files_function(argument, on_result) end, codec.list_page(M.Match(endpoint), endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "pdog.search.Search", carried.join_fields({ carried.serialize_field("sources", carried.list(carried.text, side).write(value.sources, way .. "/sources")) }), calls)
-		Search_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "pdog.search.Search", codec.join_fields({ codec.serialize_field("sources", codec.list(codec.text, endpoint).write(value.sources, path .. "/sources")) }), remote_methods)
+		Search_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Search)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Search_of.get(entry) or values.reject("Search")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Search_by_registered_object.get(registered_object) or json_validation.reject("Search")
 		end
-		local own = {
-			sources = carried.list(carried.text, side).read(f.sources),
-			ask = function(given, told) return carried.call_remote_method(side, at, "ask", "reads", M.Asked(side).write(given, ""), carried.list_page(M.Row(side), side), told) end,
-			search_files = function(given, told) return carried.call_remote_method(side, at, "search_files", "reads", M.Wanted(side).write(given, ""), carried.list_page(M.Match(side), side), told) end,
-		} --: is(own, search.Search)
-		Search_at.set(own, at)
-		return own
+		local remote_object = {
+			sources = codec.list(codec.text, endpoint).read(fields.sources),
+			ask = function(argument, callback) return codec.call_remote_method(endpoint, address, "ask", "reads", M.Asked(endpoint).write(argument, ""), codec.list_page(M.Row(endpoint), endpoint), callback) end,
+			search_files = function(argument, callback) return codec.call_remote_method(endpoint, address, "search_files", "reads", M.Wanted(endpoint).write(argument, ""), codec.list_page(M.Match(endpoint), endpoint), callback) end,
+		} --: is(remote_object, search.Search)
+		Search_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

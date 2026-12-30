@@ -16,7 +16,7 @@
 --   State: uses: as of a Tally. files, bytes: so far. is_done. why: it ended without measuring everything
 --   space_use.listing(begin) -> a search.item_list Listing of it: a row for each Use, with its key, and the properties parent_key, contained_bytes, file_count, unknown_folder_count,
 --     smaller_item_count, smaller_items_bytes, and kind "folder" for a folder. begin(hear) -> stop(): starts a pass, as `walk` with all but its last argument given
---     follow_changes: a pass starts, and the rows are told as they are known, then as they change. Its Running says how many files it has seen, with that as the total once it's done
+--     subscribe_to_changes: a pass starts, and the rows are told as they are known, then as they change. Its Running says how many files it has seen, with that as the total once it's done
 --     list: a pass, and all rows at its end. find_one: from the pass that ended last
 --   space_use.use_of(row) -> the Use that a row of such a listing says
 local listing = require("search.item_list")
@@ -330,7 +330,7 @@ function M.listing(begin)
 		for _, use in ipairs(last) do if use.key == key then found = row_of(use) end end
 		told(results.success(found))
 		return { cancel = function() end }
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		local steps, known = results.create_operation_sequence_with_progress(), {} --: is(known, Map(String, DiskUsageEntry))
 		follower.on_started({ can_have_missed_events = false })
 		local stop = begin(function(state)

@@ -12,9 +12,9 @@ local change_plan_observer = require("change_plans.change_plan_observer")
 --: ProgramSource_search = { does = "package_source.ProgramSource.search", on = package_source.ProgramSource, given = String, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(package_source.Available))) }
 --: ProgramSource_plan_updates = { does = "package_source.ProgramSource.plan_updates", on = package_source.ProgramSource, result = Optional(results.Result(change_plan.ChangePlan)) }
 --: ProgramSource_list_earlier = { does = "package_source.ProgramSource.list_earlier", on = package_source.ProgramSource, result = Optional(results.Result(List(change_plan.RestorableState))) }
---: Call = OneOf(Installed_plan_removal, Installed_plan_update, Available_plan_installation, ProgramSource_list_installed, ProgramSource_search, ProgramSource_plan_updates, ProgramSource_list_earlier, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return)
+--: Call = OneOf(Installed_plan_removal, Installed_plan_update, Available_plan_installation, ProgramSource_list_installed, ProgramSource_search, ProgramSource_plan_updates, ProgramSource_list_earlier, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore)
 --: Watcher = { began = call_observer.CallStartedCallback(Call) }
---: Visitor = { Installed = Optional(Function({ package_source.Installed }, {})), Available = Optional(Function({ package_source.Available }, {})), ProgramSource = Optional(Function({ package_source.ProgramSource }, {})), Plan = Optional(Function({ change_plan.ChangePlan }, {})), Snapshot = Optional(Function({ change_plan.RestorableState }, {})) }
+--: Visitor = { Installed = Optional(Function({ package_source.Installed }, {})), Available = Optional(Function({ package_source.Available }, {})), ProgramSource = Optional(Function({ package_source.ProgramSource }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -30,29 +30,29 @@ end
 local function change_plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(change_plan_observer.Visitor)
-	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
+	return { ChangePlan = visitor.ChangePlan, RestorableState = visitor.RestorableState }
 end
-local function walk_change_plan_Plan(value, visitor)
+local function walk_change_plan_ChangePlan(value, visitor)
 	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
-	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
+	change_plan_observer.walks.ChangePlan(value, change_plan_visitor(visitor))
 end
-local function kind_change_plan_Plan(watcher)
+local function kind_change_plan_ChangePlan(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
-	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
+	return change_plan_observer.kinds.ChangePlan(change_plan_watcher(watcher))
 end
-local function walk_change_plan_Snapshot(value, visitor)
+local function walk_change_plan_RestorableState(value, visitor)
 	--: is(value, change_plan.RestorableState)
 	--: is(visitor, Visitor)
 	--: returns()
-	change_plan_observer.walks.Snapshot(value, change_plan_visitor(visitor))
+	change_plan_observer.walks.RestorableState(value, change_plan_visitor(visitor))
 end
-local function kind_change_plan_Snapshot(watcher)
+local function kind_change_plan_RestorableState(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(change_plan.RestorableState, change_plan.RestorableState))
-	return change_plan_observer.kinds.Snapshot(change_plan_watcher(watcher))
+	return change_plan_observer.kinds.RestorableState(change_plan_watcher(watcher))
 end
 
 function kinds.Installed(watcher)
@@ -74,11 +74,11 @@ function kinds.Installed(watcher)
 			name = value.name,
 			version = value.version,
 			size_bytes = value.size_bytes,
-			plan_removal = call_observer.wrap_async_function(own_plan_removal, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			plan_removal = call_observer.wrap_async_function(own_plan_removal, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "package_source.Installed.plan_removal", on = on(), result = result } --: is(call, Installed_plan_removal)
 				return call
 			end),
-			plan_update = own_plan_update and call_observer.wrap_async_function(own_plan_update, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			plan_update = own_plan_update and call_observer.wrap_async_function(own_plan_update, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "package_source.Installed.plan_update", on = on(), result = result } --: is(call, Installed_plan_update)
 				return call
 			end) or nil,
@@ -121,7 +121,7 @@ function kinds.Available(watcher)
 			version = value.version,
 			about = value.about,
 			is_installed = value.is_installed,
-			plan_installation = call_observer.wrap_async_function(own_plan_installation, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			plan_installation = call_observer.wrap_async_function(own_plan_installation, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "package_source.Available.plan_installation", on = on(), result = result } --: is(call, Available_plan_installation)
 				return call
 			end),
@@ -174,11 +174,11 @@ function kinds.ProgramSource(watcher)
 				return call
 			end, 1)(told)
 		end,
-			plan_updates = call_observer.wrap_async_function(own_plan_updates, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			plan_updates = call_observer.wrap_async_function(own_plan_updates, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "package_source.ProgramSource.plan_updates", on = on(), result = result } --: is(call, ProgramSource_plan_updates)
 				return call
 			end),
-			list_earlier = own_list_earlier and call_observer.wrap_async_function(own_list_earlier, call_observer.create_list_wrapper(kind_change_plan_Snapshot(watcher)), watcher.began, function(result)
+			list_earlier = own_list_earlier and call_observer.wrap_async_function(own_list_earlier, call_observer.create_list_wrapper(kind_change_plan_RestorableState(watcher)), watcher.began, function(result)
 				local call = { does = "package_source.ProgramSource.list_earlier", on = on(), result = result } --: is(call, ProgramSource_list_earlier)
 				return call
 			end) or nil,
@@ -227,21 +227,21 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
 	elseif call.does == "package_source.Installed.plan_removal" then
 		walks.Installed(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "package_source.Installed.plan_update" then
 		walks.Installed(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "package_source.Available.plan_installation" then
 		walks.Available(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "package_source.ProgramSource.list_installed" then
 		walks.ProgramSource(call.on, visitor)
 		call_observer.walk_result(call_observer.walk_list(walks.Installed))(call.result, visitor)
@@ -250,36 +250,36 @@ function M.visit(call, visitor)
 		call_observer.walk_result(call_observer.walk_list_page(walks.Available))(call.result, visitor)
 	elseif call.does == "package_source.ProgramSource.plan_updates" then
 		walks.ProgramSource(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	else
 		walks.ProgramSource(call.on, visitor)
-		call_observer.walk_result(call_observer.walk_list(walk_change_plan_Snapshot))(call.result, visitor)
+		call_observer.walk_result(call_observer.walk_list(walk_change_plan_RestorableState))(call.result, visitor)
 	end
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		return change_plan_observer.to_text(call)
 	elseif call.does == "package_source.Installed.plan_removal" then
-		return texts.Installed(call.on) .. ": plan_removal()" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.Installed(call.on) .. ": plan_removal()" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "package_source.Installed.plan_update" then
-		return texts.Installed(call.on) .. ": plan_update()" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.Installed(call.on) .. ": plan_update()" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "package_source.Available.plan_installation" then
-		return texts.Available(call.on) .. ": plan_installation()" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.Available(call.on) .. ": plan_installation()" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "package_source.ProgramSource.list_installed" then
 		return texts.ProgramSource(call.on) .. ": list_installed()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Installed))(call.result)
 	elseif call.does == "package_source.ProgramSource.search" then
 		return texts.ProgramSource(call.on) .. ": search(" .. call_observer.quote_text(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Available))(call.result)
 	elseif call.does == "package_source.ProgramSource.plan_updates" then
-		return texts.ProgramSource(call.on) .. ": plan_updates()" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.ProgramSource(call.on) .. ": plan_updates()" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	else
-		return texts.ProgramSource(call.on) .. ": list_earlier()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(change_plan_observer.texts.Snapshot))(call.result)
+		return texts.ProgramSource(call.on) .. ": list_earlier()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(change_plan_observer.texts.RestorableState))(call.result)
 	end
 end
 

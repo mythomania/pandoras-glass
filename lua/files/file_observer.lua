@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
 --: Writing_write = { does = "file.Writing.write", on = file.Writing, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
 --: Writing_finish = { does = "file.Writing.finish", on = file.Writing, result = Optional(results.Result(file.File)) }
 --: Writing_cancel = { does = "file.Writing.cancel", on = file.Writing, result = Optional(results.Result(results.NoValue)) }

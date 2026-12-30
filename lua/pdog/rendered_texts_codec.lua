@@ -1,194 +1,194 @@
 -- From lua/pdog/rendered_texts.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local rendered_texts = require("pdog.rendered_texts")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "2a54713a"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "c82ccd07"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local RenderedTexts_of = weak.create() --: is(RenderedTexts_of, weak.WeakTable(carried.RegisteredObject, rendered_texts.RenderedTexts))
-local RenderedTexts_at = weak.create() --: is(RenderedTexts_at, weak.WeakTable(rendered_texts.RenderedTexts, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local RenderedTexts_by_registered_object = weak_maps.create() --: is(RenderedTexts_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, rendered_texts.RenderedTexts))
+local RenderedTexts_addresses = weak_maps.create() --: is(RenderedTexts_addresses, weak_maps.WeakTable(rendered_texts.RenderedTexts, String))
 
-function M.What(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.What))
-	local function write(value, way)
+function M.What(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.What))
+	local function write(value, path)
 		--: is(value, rendered_texts.What)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("format", carried.text.write(value.format, way .. "/format")), carried.serialize_field("text", carried.content.write(value.text, way .. "/text")), carried.serialize_field("file", carried.optional(file_codec.File(side)).write(value.file, way .. "/file")), carried.serialize_field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")), carried.serialize_field("from", carried.optional(carried.text).write(value.from, way .. "/from")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("file", codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file")), codec.serialize_field("is_once", codec.boolean.write(value.is_once, path .. "/is_once")), codec.serialize_field("from", codec.optional(codec.text).write(value.from, path .. "/from")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.What)
-		local f = values.expect_fields(value)
-		return { format = carried.text.read(f.format), text = carried.content.read(f.text), file = carried.optional(file_codec.File(side)).read(f.file), is_once = carried.boolean.read(f.is_once), from = carried.optional(carried.text).read(f.from) }
+		local fields = json_validation.expect_fields(value)
+		return { format = codec.text.read(fields.format), text = codec.content.read(fields.text), file = codec.optional(file_codec.File(endpoint)).read(fields.file), is_once = codec.boolean.read(fields.is_once), from = codec.optional(codec.text).read(fields.from) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Beginning(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.Beginning))
-	local function write(value, way)
+function M.Beginning(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.Beginning))
+	local function write(value, path)
 		--: is(value, rendered_texts.Beginning)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("format", carried.text.write(value.format, way .. "/format")), carried.serialize_field("file", file_codec.File(side).write(value.file, way .. "/file")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.Beginning)
-		local f = values.expect_fields(value)
-		return { format = carried.text.read(f.format), file = file_codec.File(side).read(f.file) }
+		local fields = json_validation.expect_fields(value)
+		return { format = codec.text.read(fields.format), file = file_codec.File(endpoint).read(fields.file) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Rendered(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.Rendered))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.Rendered))
+	local function write(value, path)
 		--: is(value, rendered_texts.Rendered)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("html", carried.content.write(value.html, way .. "/html")), carried.serialize_field("css", carried.text.write(value.css, way .. "/css")), carried.serialize_field("next", carried.optional(carried.text).write(value.next, way .. "/next")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("html", codec.content.write(value.html, path .. "/html")), codec.serialize_field("css", codec.text.write(value.css, path .. "/css")), codec.serialize_field("next", codec.optional(codec.text).write(value.next, path .. "/next")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.Rendered)
-		local f = values.expect_fields(value)
-		return { html = carried.content.read(f.html), css = carried.text.read(f.css), next = carried.optional(carried.text).read(f.next) }
+		local fields = json_validation.expect_fields(value)
+		return { html = codec.content.read(fields.html), css = codec.text.read(fields.css), next = codec.optional(codec.text).read(fields.next) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.Block(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.Block))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.Block))
+	local function write(value, path)
 		--: is(value, rendered_texts.Block)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("format", carried.text.write(value.format, way .. "/format")), carried.serialize_field("text", carried.content.write(value.text, way .. "/text")), carried.serialize_field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("number", codec.number.write(value.number, path .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.Block)
-		local f = values.expect_fields(value)
-		return { format = carried.text.read(f.format), text = carried.content.read(f.text), number = carried.number.read(f.number) }
+		local fields = json_validation.expect_fields(value)
+		return { format = codec.text.read(fields.format), text = codec.content.read(fields.text), number = codec.number.read(fields.number) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Picture(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.Picture))
-	local function write(value, way)
+function M.Picture(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.Picture))
+	local function write(value, path)
 		--: is(value, rendered_texts.Picture)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("format", carried.text.write(value.format, way .. "/format")), carried.serialize_field("file", carried.optional(file_codec.File(side)).write(value.file, way .. "/file")), carried.serialize_field("address", carried.content.write(value.address, way .. "/address")), carried.serialize_field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("format", codec.text.write(value.format, path .. "/format")), codec.serialize_field("file", codec.optional(file_codec.File(endpoint)).write(value.file, path .. "/file")), codec.serialize_field("address", codec.content.write(value.address, path .. "/address")), codec.serialize_field("is_once", codec.boolean.write(value.is_once, path .. "/is_once")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.Picture)
-		local f = values.expect_fields(value)
-		return { format = carried.text.read(f.format), file = carried.optional(file_codec.File(side)).read(f.file), address = carried.content.read(f.address), is_once = carried.boolean.read(f.is_once) }
+		local fields = json_validation.expect_fields(value)
+		return { format = codec.text.read(fields.format), file = codec.optional(file_codec.File(endpoint)).read(fields.file), address = codec.content.read(fields.address), is_once = codec.boolean.read(fields.is_once) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.RenderedTexts(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(rendered_texts.RenderedTexts))
-	local function write(value, way)
+function M.RenderedTexts(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(rendered_texts.RenderedTexts))
+	local function write(value, path)
 		--: is(value, rendered_texts.RenderedTexts)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = RenderedTexts_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.What(side).read(given)
-			return carried.serve_call(function(told) return own_read(own_given, told) end, M.Rendered(side), own_way, hear)
+		local address = RenderedTexts_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.What(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_function(argument, on_result) end, M.Rendered(endpoint), result_path, callback)
 		end }
-		local own_read_beginning = value.read_beginning
-		calls["read_beginning"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Beginning(side).read(given)
-			return carried.serve_call(function(told) return own_read_beginning(own_given, told) end, M.Rendered(side), own_way, hear)
+		local read_beginning_function = value.read_beginning
+		remote_methods["read_beginning"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Beginning(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return read_beginning_function(argument, on_result) end, M.Rendered(endpoint), result_path, callback)
 		end }
-		local own_find_block = value.find_block
-		calls["find_block"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Block(side).read(given)
-			return carried.serve_call(function(told) return own_find_block(own_given, told) end, carried.optional(carried.number), own_way, hear)
+		local find_block_function = value.find_block
+		remote_methods["find_block"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Block(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return find_block_function(argument, on_result) end, codec.optional(codec.number), result_path, callback)
 		end }
-		local own_load_picture = value.load_picture
-		calls["load_picture"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-			local own_given = M.Picture(side).read(given)
-			return carried.serve_call(function(told) return own_load_picture(own_given, told) end, file_codec.File(side), own_way, hear)
+		local load_picture_function = value.load_picture
+		remote_methods["load_picture"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
+			local argument = M.Picture(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return load_picture_function(argument, on_result) end, file_codec.File(endpoint), result_path, callback)
 		end }
-		local own_allow_pictures = value.allow_pictures
-		if own_allow_pictures then
-			calls["allow_pictures"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-				local own_given = file_codec.File(side).read(given)
-				return carried.serve_call(function(told) return own_allow_pictures(own_given, told) end, carried.no_value, own_way, hear)
+		local allow_pictures_function = value.allow_pictures
+		if allow_pictures_function then
+			remote_methods["allow_pictures"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+				local argument = file_codec.File(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return allow_pictures_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "pdog.rendered_texts.RenderedTexts", carried.join_fields({  }), calls)
-		RenderedTexts_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "pdog.rendered_texts.RenderedTexts", codec.join_fields({  }), remote_methods)
+		RenderedTexts_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(rendered_texts.RenderedTexts)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and RenderedTexts_of.get(entry) or values.reject("RenderedTexts")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and RenderedTexts_by_registered_object.get(registered_object) or json_validation.reject("RenderedTexts")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			read = function(given, told) return carried.call_remote_method(side, at, "read", "reads", M.What(side).write(given, ""), M.Rendered(side), told) end,
-			read_beginning = function(given, told) return carried.call_remote_method(side, at, "read_beginning", "reads", M.Beginning(side).write(given, ""), M.Rendered(side), told) end,
-			find_block = function(given, told) return carried.call_remote_method(side, at, "find_block", "reads", M.Block(side).write(given, ""), carried.optional(carried.number), told) end,
-			load_picture = function(given, told) return carried.call_remote_method(side, at, "load_picture", "reads", M.Picture(side).write(given, ""), file_codec.File(side), told) end,
-			allow_pictures = can["allow_pictures"] and function(given, told) return carried.call_remote_method(side, at, "allow_pictures", "can repeat", file_codec.File(side).write(given, ""), carried.no_value, told) end or nil,
-		} --: is(own, rendered_texts.RenderedTexts)
-		RenderedTexts_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			read = function(argument, callback) return codec.call_remote_method(endpoint, address, "read", "reads", M.What(endpoint).write(argument, ""), M.Rendered(endpoint), callback) end,
+			read_beginning = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_beginning", "reads", M.Beginning(endpoint).write(argument, ""), M.Rendered(endpoint), callback) end,
+			find_block = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_block", "reads", M.Block(endpoint).write(argument, ""), codec.optional(codec.number), callback) end,
+			load_picture = function(argument, callback) return codec.call_remote_method(endpoint, address, "load_picture", "reads", M.Picture(endpoint).write(argument, ""), file_codec.File(endpoint), callback) end,
+			allow_pictures = method_names["allow_pictures"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "allow_pictures", "can repeat", file_codec.File(endpoint).write(argument, ""), codec.no_value, callback) end or nil,
+		} --: is(remote_object, rendered_texts.RenderedTexts)
+		RenderedTexts_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

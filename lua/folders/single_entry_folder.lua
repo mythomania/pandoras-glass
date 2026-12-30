@@ -6,7 +6,7 @@ local results = require("results")
 local function create_single_entry_folder(folder, visible_name)
 	--: is(folder, folders.Folder); is(visible_name, String)
 	--: returns(folders.Folder)
-	local follow_folder_changes = folder.follow_changes
+	local follow_folder_changes = folder.subscribe_to_changes
 	return { list = function(callback)
 		return folder.find_one(visible_name, function(entry_result)
 			if entry_result.discriminator ~= "done" then return callback(entry_result) end
@@ -17,7 +17,7 @@ local function create_single_entry_folder(folder, visible_name)
 	end, find_one = function(requested_name, callback)
 		if requested_name ~= visible_name then return folder.find_one(visible_name, function(entry_result) callback(entry_result.discriminator == "done" and results.success(nil) or entry_result) end) end
 		return folder.find_one(visible_name, callback)
-	end, follow_changes = follow_folder_changes and function(listener)
+	end, subscribe_to_changes = follow_folder_changes and function(listener)
 		--: is(listener, results.EventListener(String))
 		-- The names of other entries stay private.
 		return follow_folder_changes({ on_started = listener.on_started, on_interrupted = listener.on_interrupted, on_event = function(changed_name)

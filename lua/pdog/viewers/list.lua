@@ -165,7 +165,7 @@ return function(o, of)
 			ask(at, "list")
 		end
 
-		local following = reach.follow(at, "follow_changes", function(event)
+		local following = reach.follow(at, "subscribe_to_changes", function(event)
 			if shown.is_closed() then return end
 			if event.discriminator == "started" then
 				if event.can_have_missed_events then read_all() end

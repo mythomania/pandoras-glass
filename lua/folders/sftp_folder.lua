@@ -1,4 +1,4 @@
--- A folder on another machine, over SFTP (net.sftp). follow_changes isn't supported.
+-- A folder on another machine, over SFTP (net.sftp). subscribe_to_changes isn't supported.
 --
 -- Writes go to a temporary file ".NAME.part-…" in the same folder, which remains if the connection is lost.
 --

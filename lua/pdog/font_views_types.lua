@@ -1,8 +1,8 @@
 -- From lua/pdog/font_views.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local file_types = require("files.file_types")
 
-local own = {
+local own_types = {
 	["pdog.font_views.Section"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -58,6 +58,6 @@ local own = {
 			{ name = "letters", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "pdog.font_views.Letters" }, is_optional = false },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { file_types })
+return type_descriptions.merge(own_types, { file_types })

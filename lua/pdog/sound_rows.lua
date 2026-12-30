@@ -33,7 +33,7 @@ local results = require("results")
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
 --:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
---:   follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
+--:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
 --: }
 
 return {}

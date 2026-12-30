@@ -197,7 +197,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.calendar.follow_changes({ on_started = function() is_started = true end, on_interrupted = function(why) heard[#heard + 1] = "interrupted" end,
+	local running = own.calendar.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function(why) heard[#heard + 1] = "interrupted" end,
 		on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.event.title end })
 	world.run(function() return is_started end)
 	local event = add(world, own, calendars.new("A", at(MONDAY)))

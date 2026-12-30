@@ -21,7 +21,7 @@ local videos_observer = require("media.videos_observer")
 local playing = require("media.playing")
 local playing_observer = require("media.playing_observer")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
 --: OpenedPicture = { picture = images_observer.Picture, icc_profile = Optional(call_observer.ObservedContent), exif = Optional(call_observer.ObservedContent), about = Optional(videos_observer.About), close = Function({  }, {  }) }
 --: OpenedFilm = { film = videos_observer.Film, list_problems = Function({ results.ResultCallback(results.ListPage(open_media.Problem)) }, { results.Operation }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
 --: OpenedPicture_close = { does = "open_media.OpenedPicture.close", on = OpenedPicture }

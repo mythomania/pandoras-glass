@@ -232,7 +232,7 @@ function M.new(o)
 		end
 		local one = entry and entry.rows[key]
 		return results.deliver_later(tools, told, results.success(one and one.row or nil))
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		--: is(follower, results.EventListener(Changes))
 		followers[#followers + 1] = follower
 		follower.on_started({ can_have_missed_events = false })

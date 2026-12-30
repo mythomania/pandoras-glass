@@ -110,7 +110,7 @@ function M.new(o)
 		end
 		for path in pairs(wanted) do
 			if watched[path] then continue end
-			local follow = o.get_folder(path).follow_changes
+			local follow = o.get_folder(path).subscribe_to_changes
 			is_other = true
 			watched[path] = follow and follow({ on_started = function() end, on_interrupted = function() end, on_event = function() ask() end }) or { cancel = function() end }
 		end
@@ -160,7 +160,7 @@ function M.new(o)
 			is_over = true
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		followers[#followers + 1] = follower
 		follower.on_started({ can_have_missed_events = false })
 		watch()

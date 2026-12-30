@@ -211,7 +211,7 @@ function M.new(o)
 			if not x then return told(nil) end
 			desktop.read_desktop_snapshot(function(standing)
 				for _, screen in ipairs(standing and standing.screens or {}) do
-					if x >= screen.x and y >= screen.y and x < screen.x + screen.w and y < screen.y + screen.h then return told({ screen = screen.name, x = x - screen.x, y = y - screen.y }) end
+					if x >= screen.x and y >= screen.y and x < screen.x + screen.w and y < screen.y + screen.h then return told({ monitor_connector_name = screen.name, x = x - screen.x, y = y - screen.y }) end
 				end
 				told(nil)
 			end)

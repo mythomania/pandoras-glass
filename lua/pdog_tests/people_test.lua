@@ -93,7 +93,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.book.follow_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.person.name end })
+	local running = own.book.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.person.name end })
 	world.run(function() return is_started end)
 	local person = add(world, own, people.new("A"))
 	world.run(function() return heard[1] end)

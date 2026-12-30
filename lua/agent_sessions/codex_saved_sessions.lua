@@ -289,7 +289,7 @@ return function(options)
 			return steps.operation
 		end
 
-		local folder_changes = source.folder.follow_changes
+		local folder_changes = source.folder.subscribe_to_changes
 		local function follow(changes, follower)
 			--: is(changes, Function({ results.EventListener(String) }, { Running }))
 			--: is(follower, results.EventListener(sessions.Happening))

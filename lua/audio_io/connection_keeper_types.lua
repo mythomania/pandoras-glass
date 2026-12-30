@@ -1,8 +1,8 @@
 -- From lua/audio_io/connection_keeper.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local sound_graph_types = require("audio_io.sound_graph_types")
 
-local own = {
+local own_types = {
 	["audio_io.connection_keeper.Identity"] = { discriminator = "record",
 		fields = {
 			{ name = "is_source", data_type = { discriminator = "yes or no" } },
@@ -60,6 +60,6 @@ local own = {
 			{ name = "forget", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.connection_keeper.SavedConnection" }, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { sound_graph_types })
+return type_descriptions.merge(own_types, { sound_graph_types })

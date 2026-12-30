@@ -1167,7 +1167,7 @@ return function(options)
 
 	local follow = keeping.follow
 	if follow then
-		own.follow_changes = function(follower)
+		own.subscribe_to_changes = function(follower)
 			--: is(follower, results.EventListener(notebooks.Happening))
 			--: returns(Running)
 			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
@@ -1250,11 +1250,11 @@ return function(options)
 		end
 	end
 
-	local heads_of, follow_changes = weak_map(), own.follow_changes
+	local heads_of, subscribe_to_changes = weak_map(), own.subscribe_to_changes
 	--: is(heads_of, Map(Note, Head))
 	local follow_all, is_hearing = nil, nil
 	--: is(follow_all, Optional(sources.SubscribeToChanges)); is(is_hearing, Optional(Function({}, { Boolean })))
-	if follow_changes then follow_all, is_hearing = sources.create_change_subscription(follow_changes, function(happening) return happening.note.key end) end
+	if subscribe_to_changes then follow_all, is_hearing = sources.create_change_subscription(subscribe_to_changes, function(happening) return happening.note.key end) end
 	local function whole(head)
 		--: is(head, Head)
 		--: returns(changes.ChangedItem(Note))

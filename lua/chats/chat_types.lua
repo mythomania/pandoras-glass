@@ -1,7 +1,7 @@
 -- From lua/chats/chat.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 
-local own = {
+local own_types = {
 	["chats.chat.Quoted"] = { discriminator = "record",
 		fields = {
 			{ name = "sender_name", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -123,6 +123,6 @@ local own = {
 		},
 		functions = {},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, {  })
+return type_descriptions.merge(own_types, {  })

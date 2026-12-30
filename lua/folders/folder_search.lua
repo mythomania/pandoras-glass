@@ -158,7 +158,7 @@ function M.source(options)
 	--: is(options, FolderSourceOptions)
 	--: returns(index_source.IndexSource(FolderSearchResult))
 	local event_loop, root_folder = options.event_loop, options.folder
-	local can_subscribe = root_folder.follow_changes ~= nil
+	local can_subscribe = root_folder.subscribe_to_changes ~= nil
 	local notify_listener, subscriptions_by_path, watched_folder_count, has_unwatched_folders, is_retry_scheduled, pending_changes_by_path = nil, {}, 0, false, false, {}
 	--: is(notify_listener, Optional(index_source.ChangeCallback)); is(subscriptions_by_path, Map(String, Operation)); is(has_unwatched_folders, Boolean); is(is_retry_scheduled, Boolean); is(pending_changes_by_path, Map(String, PendingChange))
 
@@ -247,15 +247,15 @@ function M.source(options)
 	subscribe_to_folder = function(path, folder)
 		--: is(path, String); is(folder, folders.Folder)
 		--: returns()
-		local follow_changes = folder.follow_changes
+		local subscribe_to_changes = folder.subscribe_to_changes
 		if not notify_listener or subscriptions_by_path[path] then return end
-		if not follow_changes or watched_folder_count >= max_subscribed_folders then
+		if not subscribe_to_changes or watched_folder_count >= max_subscribed_folders then
 			has_unwatched_folders = true
 			return
 		end
 		local is_first_start = true
 		watched_folder_count = watched_folder_count + 1
-		subscriptions_by_path[path] = follow_changes({ on_started = function(subscription_start)
+		subscriptions_by_path[path] = subscribe_to_changes({ on_started = function(subscription_start)
 			local report_keys = notify_listener
 			if report_keys and subscription_start.can_have_missed_events and not is_first_start then report_keys(nil, true) end
 			is_first_start = false

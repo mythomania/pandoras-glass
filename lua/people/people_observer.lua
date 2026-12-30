@@ -18,11 +18,11 @@ local call_observer = require("call_observer")
 --: AddressBook_list_people = { does = "people.AddressBook.list_people", on = people.AddressBook, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Person))) }
 --: AddressBook_find_one = { does = "people.AddressBook.find_one", on = people.AddressBook, given = String, result = Optional(results.Result(Optional(Person))) }
 --: AddressBook_add_person = { does = "people.AddressBook.add_person", on = people.AddressBook, given = NewPerson, result = Optional(results.Result(Person)) }
---: AddressBook_follow_changes = { does = "people.AddressBook.follow_changes", on = people.AddressBook, heard = Optional(call_observer.SubscriptionEvent(PersonHappening)) }
+--: AddressBook_subscribe_to_changes = { does = "people.AddressBook.subscribe_to_changes", on = people.AddressBook, heard = Optional(call_observer.SubscriptionEvent(PersonHappening)) }
 --: AddressBook_remove_with_all_people = { does = "people.AddressBook.remove_with_all_people", on = people.AddressBook, result = Optional(results.Result(results.NoValue)) }
 --: AddressBookAccount_list_address_books = { does = "people.AddressBookAccount.list_address_books", on = people.AddressBookAccount, result = Optional(results.Result(List(people.AddressBook))) }
 --: AddressBookAccount_add_address_book = { does = "people.AddressBookAccount.add_address_book", on = people.AddressBookAccount, given = String, result = Optional(results.Result(people.AddressBook)) }
---: Call = OneOf(Person_read_picture, Person_change, Person_remove, AddressBook_list_people, AddressBook_find_one, AddressBook_add_person, AddressBook_follow_changes, AddressBook_remove_with_all_people, AddressBookAccount_list_address_books, AddressBookAccount_add_address_book)
+--: Call = OneOf(Person_read_picture, Person_change, Person_remove, AddressBook_list_people, AddressBook_find_one, AddressBook_add_person, AddressBook_subscribe_to_changes, AddressBook_remove_with_all_people, AddressBookAccount_list_address_books, AddressBookAccount_add_address_book)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Person = Optional(Function({ Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
@@ -371,7 +371,7 @@ function kinds.AddressBook(watcher)
 		local own_list_people = value.list_people
 		local own_find_one = value.find_one
 		local own_add_person = value.add_person
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local own_remove_with_all_people = value.remove_with_all_people
 		local kept = {} --: is(kept, List(people.AddressBook))
 		local function on() return kept[1] or value end
@@ -395,8 +395,8 @@ function kinds.AddressBook(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
-				local call = { does = "people.AddressBook.follow_changes", on = on(), heard = heard } --: is(call, AddressBook_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
+				local call = { does = "people.AddressBook.subscribe_to_changes", on = on(), heard = heard } --: is(call, AddressBook_subscribe_to_changes)
 				return call
 			end) or nil,
 			remove_with_all_people = own_remove_with_all_people and call_observer.wrap_async_function(own_remove_with_all_people, call_observer.no_value_wrapper, watcher.began, function(result)
@@ -517,7 +517,7 @@ function M.visit(call, visitor)
 	elseif call.does == "people.AddressBook.add_person" then
 		walks.AddressBook(call.on, visitor)
 		call_observer.walk_result(walks.Person)(call.result, visitor)
-	elseif call.does == "people.AddressBook.follow_changes" then
+	elseif call.does == "people.AddressBook.subscribe_to_changes" then
 		walks.AddressBook(call.on, visitor)
 		call_observer.walk_subscription_event(walks.PersonHappening)(call.heard, visitor)
 	elseif call.does == "people.AddressBook.remove_with_all_people" then
@@ -546,8 +546,8 @@ function M.to_text(call)
 		return texts.AddressBook(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Person))(call.result)
 	elseif call.does == "people.AddressBook.add_person" then
 		return texts.AddressBook(call.on) .. ": add_person(" .. texts.NewPerson(call.given) .. ")" .. call_observer.create_result_formatter(texts.Person)(call.result)
-	elseif call.does == "people.AddressBook.follow_changes" then
-		return texts.AddressBook(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.PersonHappening)(call.heard)
+	elseif call.does == "people.AddressBook.subscribe_to_changes" then
+		return texts.AddressBook(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.PersonHappening)(call.heard)
 	elseif call.does == "people.AddressBook.remove_with_all_people" then
 		return texts.AddressBook(call.on) .. ": remove_with_all_people()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "people.AddressBookAccount.list_address_books" then

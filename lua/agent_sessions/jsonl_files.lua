@@ -5,7 +5,7 @@
 --     to ask with for those before, or nil if there are none. A line that isn't finished isn't there
 --   lines.beginning(source, count_bytes, told): the first whole lines
 --   lines.each(source, take, told): take(line) for all of them, the last first
---   lines.follow(folder_changes, source, follower): the lines that are added from now on. folder_changes: the folder's follow_changes
+--   lines.follow(folder_changes, source, follower): the lines that are added from now on. folder_changes: the folder's subscribe_to_changes
 --
 -- A File can't be read any more once it has changed (files.file). These files only grow, so the file is looked up again each time, and the places in it stay right.
 local folders = require("folders.folder")

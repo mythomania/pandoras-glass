@@ -12,9 +12,9 @@ local change_plan_observer = require("change_plans.change_plan_observer")
 --: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(task.History)) }
 --: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.NoValue)) }
 --: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
---: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return)
+--: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore)
 --: Watcher = { began = call_observer.CallStartedCallback(Call) }
---: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ change_plan.ChangePlan }, {})), Snapshot = Optional(Function({ change_plan.RestorableState }, {})) }
+--: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -31,18 +31,18 @@ end
 local function change_plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(change_plan_observer.Visitor)
-	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
+	return { ChangePlan = visitor.ChangePlan, RestorableState = visitor.RestorableState }
 end
-local function walk_change_plan_Plan(value, visitor)
+local function walk_change_plan_ChangePlan(value, visitor)
 	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
-	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
+	change_plan_observer.walks.ChangePlan(value, change_plan_visitor(visitor))
 end
-local function kind_change_plan_Plan(watcher)
+local function kind_change_plan_ChangePlan(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
-	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
+	return change_plan_observer.kinds.ChangePlan(change_plan_watcher(watcher))
 end
 
 function kinds.Outcome(_)
@@ -152,7 +152,7 @@ function kinds.NotingEnds(watcher)
 			is_noted = value.is_noted,
 			plan_change = function(given, told)
 			local given_noted = call_observer.boolean_wrapper.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_plan_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_plan_change(call_observer.boolean_wrapper.unwrap(given), own_told) end, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "task.NotingEnds.plan_change", on = on(), given = given_noted, result = result } --: is(call, NotingEnds_plan_change)
 				return call
 			end)(told)
@@ -400,11 +400,11 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
 	elseif call.does == "task.Holding.hold" then
 		walks.Holding(call.on, visitor)
@@ -412,7 +412,7 @@ function M.visit(call, visitor)
 		walks.Holding(call.on, visitor)
 	elseif call.does == "task.NotingEnds.plan_change" then
 		walks.NotingEnds(call.on, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "task.Task.list_due" then
 		walks.Task(call.on, visitor)
 	elseif call.does == "task.Task.list_runs" then
@@ -428,18 +428,18 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		return change_plan_observer.to_text(call)
 	elseif call.does == "task.Holding.hold" then
 		return texts.Holding(call.on) .. ": hold()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.Holding.let_go" then
 		return texts.Holding(call.on) .. ": let_go()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.NotingEnds.plan_change" then
-		return texts.NotingEnds(call.on) .. ": plan_change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.NotingEnds(call.on) .. ": plan_change(" .. call_observer.text_from_boolean(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "task.Task.list_due" then
 		return texts.Task(call.on) .. ": list_due(" .. texts.Span(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(call_observer.text_from_number))(call.result)
 	elseif call.does == "task.Task.list_runs" then

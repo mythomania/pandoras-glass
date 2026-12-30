@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Entry.text", "Field.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Place = OneOf("Entry.text", "Field.content", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Entry = { at_unix_seconds = Number, text = call_observer.ObservedContent, severity = Optional(log.Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = call_observer.ObservedContent }
 --: Log_find_entries = { does = "log.Log.find_entries", on = log.Log, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Entry))) }

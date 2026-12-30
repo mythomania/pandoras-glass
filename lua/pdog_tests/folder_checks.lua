@@ -399,7 +399,7 @@ end
 
 function CHECKS.hearing_of_changes(world, own, eq)
 	local folder = own.folder
-	local follow = folder.follow_changes
+	local follow = folder.subscribe_to_changes
 	if not follow then return end
 	local heard, is_started = {}, false
 	local running = follow({ on_started = function() is_started = true end, on_event = function(name) heard[name] = true end, on_interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.discriminator] = true end })

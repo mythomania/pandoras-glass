@@ -460,7 +460,7 @@ local function git_over_http(world)
 				is_answered = true
 				local method, path, query = head:match("^(%S+) ([^%s?]*)%??(%S*)")
 				local login = head:match("\r\nAuthorization: Basic (%S+)")
-				logins[#logins + 1] = login and require("web.hash").from_base64(login) or "none"
+				logins[#logins + 1] = login and require("web.hash").bytes_from_base64(login) or "none"
 				if logins[#logins] ~= "ann:made up" then sent = 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="r"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' else
 					local environment, output = { "GIT_PROJECT_ROOT=" .. there.path, "GIT_HTTP_EXPORT_ALL=1", "REMOTE_USER=ann", "PATH_INFO=" .. path, "QUERY_STRING=" .. query, "REQUEST_METHOD=" .. method, "CONTENT_LENGTH=" .. #received - stop + 1 }, ""
 					for name, variable in pairs({ ["Content%-Type"] = "CONTENT_TYPE", ["Content%-Encoding"] = "HTTP_CONTENT_ENCODING", ["Git%-Protocol"] = "HTTP_GIT_PROTOCOL" }) do

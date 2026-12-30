@@ -2,7 +2,7 @@
 --
 -- get_folder gives access to every file, so only pass DiskFolders to the part of a program that grants access. Pass Folders to all others.
 --
--- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of follow_changes blocks
+-- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of subscribe_to_changes blocks
 -- this process. A change that was already sent can't be canceled, so on an unreachable disk its result comes when the disk is available
 -- again.
 --
@@ -27,7 +27,7 @@ local disk_usage = require("disks.disk_usage")
 
 -- on_entry_found(path, status): Called for every entry that is listed or found.
 -- is_low_priority: For work in the background.
--- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, follow_changes isn't supported.
+-- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't supported.
 --: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Operation = results.Operation
 -- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
@@ -665,7 +665,7 @@ return function(options)
 						return { cancel = function() end }
 					end)
 				end,
-				follow_changes = create_change_subscriber(folder_reference),
+				subscribe_to_changes = create_change_subscriber(folder_reference),
 			} --: is(folder, folders.Folder)
 			references_by_folder[folder], compact_readers_by_folder[folder] = folder_reference, { list_compactly = list_compactly, summarize = summarize }
 			return folder

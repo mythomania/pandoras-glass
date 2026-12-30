@@ -1,903 +1,903 @@
 -- From lua/repositories/repository.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local repository = require("repositories.repository")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "a93d82aa"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "5b1b588b"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local FileThen_of = weak.create() --: is(FileThen_of, weak.WeakTable(carried.RegisteredObject, repository.FileThen))
-local FileThen_at = weak.create() --: is(FileThen_at, weak.WeakTable(repository.FileThen, String))
-local Version_of = weak.create() --: is(Version_of, weak.WeakTable(carried.RegisteredObject, repository.Version))
-local Version_at = weak.create() --: is(Version_at, weak.WeakTable(repository.Version, String))
-local NamedVersion_of = weak.create() --: is(NamedVersion_of, weak.WeakTable(carried.RegisteredObject, repository.NamedVersion))
-local NamedVersion_at = weak.create() --: is(NamedVersion_at, weak.WeakTable(repository.NamedVersion, String))
-local Conflict_of = weak.create() --: is(Conflict_of, weak.WeakTable(carried.RegisteredObject, repository.Conflict))
-local Conflict_at = weak.create() --: is(Conflict_at, weak.WeakTable(repository.Conflict, String))
-local Conflicted_of = weak.create() --: is(Conflicted_of, weak.WeakTable(carried.RegisteredObject, repository.Conflicted))
-local Conflicted_at = weak.create() --: is(Conflicted_at, weak.WeakTable(repository.Conflicted, String))
-local Branch_of = weak.create() --: is(Branch_of, weak.WeakTable(carried.RegisteredObject, repository.Branch))
-local Branch_at = weak.create() --: is(Branch_at, weak.WeakTable(repository.Branch, String))
-local Branches_of = weak.create() --: is(Branches_of, weak.WeakTable(carried.RegisteredObject, repository.Branches))
-local Branches_at = weak.create() --: is(Branches_at, weak.WeakTable(repository.Branches, String))
-local NeedsLogin_of = weak.create() --: is(NeedsLogin_of, weak.WeakTable(carried.RegisteredObject, repository.NeedsLogin))
-local NeedsLogin_at = weak.create() --: is(NeedsLogin_at, weak.WeakTable(repository.NeedsLogin, String))
-local Source_of = weak.create() --: is(Source_of, weak.WeakTable(carried.RegisteredObject, repository.Source))
-local Source_at = weak.create() --: is(Source_at, weak.WeakTable(repository.Source, String))
-local Sources_of = weak.create() --: is(Sources_of, weak.WeakTable(carried.RegisteredObject, repository.Sources))
-local Sources_at = weak.create() --: is(Sources_at, weak.WeakTable(repository.Sources, String))
-local Repository_of = weak.create() --: is(Repository_of, weak.WeakTable(carried.RegisteredObject, repository.Repository))
-local Repository_at = weak.create() --: is(Repository_at, weak.WeakTable(repository.Repository, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local FileThen_by_registered_object = weak_maps.create() --: is(FileThen_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.FileThen))
+local FileThen_addresses = weak_maps.create() --: is(FileThen_addresses, weak_maps.WeakTable(repository.FileThen, String))
+local Version_by_registered_object = weak_maps.create() --: is(Version_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Version))
+local Version_addresses = weak_maps.create() --: is(Version_addresses, weak_maps.WeakTable(repository.Version, String))
+local NamedVersion_by_registered_object = weak_maps.create() --: is(NamedVersion_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.NamedVersion))
+local NamedVersion_addresses = weak_maps.create() --: is(NamedVersion_addresses, weak_maps.WeakTable(repository.NamedVersion, String))
+local Conflict_by_registered_object = weak_maps.create() --: is(Conflict_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Conflict))
+local Conflict_addresses = weak_maps.create() --: is(Conflict_addresses, weak_maps.WeakTable(repository.Conflict, String))
+local Conflicted_by_registered_object = weak_maps.create() --: is(Conflicted_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Conflicted))
+local Conflicted_addresses = weak_maps.create() --: is(Conflicted_addresses, weak_maps.WeakTable(repository.Conflicted, String))
+local Branch_by_registered_object = weak_maps.create() --: is(Branch_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Branch))
+local Branch_addresses = weak_maps.create() --: is(Branch_addresses, weak_maps.WeakTable(repository.Branch, String))
+local Branches_by_registered_object = weak_maps.create() --: is(Branches_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Branches))
+local Branches_addresses = weak_maps.create() --: is(Branches_addresses, weak_maps.WeakTable(repository.Branches, String))
+local NeedsLogin_by_registered_object = weak_maps.create() --: is(NeedsLogin_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.NeedsLogin))
+local NeedsLogin_addresses = weak_maps.create() --: is(NeedsLogin_addresses, weak_maps.WeakTable(repository.NeedsLogin, String))
+local Source_by_registered_object = weak_maps.create() --: is(Source_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Source))
+local Source_addresses = weak_maps.create() --: is(Source_addresses, weak_maps.WeakTable(repository.Source, String))
+local Sources_by_registered_object = weak_maps.create() --: is(Sources_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Sources))
+local Sources_addresses = weak_maps.create() --: is(Sources_addresses, weak_maps.WeakTable(repository.Sources, String))
+local Repository_by_registered_object = weak_maps.create() --: is(Repository_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, repository.Repository))
+local Repository_addresses = weak_maps.create() --: is(Repository_addresses, weak_maps.WeakTable(repository.Repository, String))
 
 function M.Line(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Line))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Line))
+	local function write(value, path)
 		--: is(value, repository.Line)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("text", carried.content.write(value.text, way .. "/text")), carried.serialize_field("author_name", carried.text.write(value.author_name, way .. "/author_name")), carried.serialize_field("saved_at_unix_seconds", carried.number.write(value.saved_at_unix_seconds, way .. "/saved_at_unix_seconds")), carried.serialize_field("description", carried.content.write(value.description, way .. "/description")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("author_name", codec.text.write(value.author_name, path .. "/author_name")), codec.serialize_field("saved_at_unix_seconds", codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds")), codec.serialize_field("description", codec.content.write(value.description, path .. "/description")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Line)
-		local f = values.expect_fields(value)
-		return { text = carried.content.read(f.text), author_name = carried.text.read(f.author_name), saved_at_unix_seconds = carried.number.read(f.saved_at_unix_seconds), description = carried.content.read(f.description) }
+		local fields = json_validation.expect_fields(value)
+		return { text = codec.content.read(fields.text), author_name = codec.text.read(fields.author_name), saved_at_unix_seconds = codec.number.read(fields.saved_at_unix_seconds), description = codec.content.read(fields.description) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.FileThen(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.FileThen))
-	local function write(value, way)
+function M.FileThen(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.FileThen))
+	local function write(value, path)
 		--: is(value, repository.FileThen)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = FileThen_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_read = value.read
-		calls["read"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_read, carried.content, own_way, hear)
+		local address = FileThen_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local read_function = value.read
+		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(read_function, codec.content, result_path, callback)
 		end }
-		local own_list_lines = value.list_lines
-		if own_list_lines then
-			calls["list_lines"] = { side_effects = "reads", call = function(_, own_way, hear)
-				return carried.serve_call(own_list_lines, carried.list(M.Line(side), side), own_way, hear)
+		local list_lines_function = value.list_lines
+		if list_lines_function then
+			remote_methods["list_lines"] = { side_effects = "reads", call = function(_, result_path, callback)
+				return codec.serve_call(list_lines_function, codec.list(M.Line(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.FileThen", carried.join_fields({ carried.serialize_field("path", carried.text.write(value.path, way .. "/path")) }), calls)
-		FileThen_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.FileThen", codec.join_fields({ codec.serialize_field("path", codec.text.write(value.path, path .. "/path")) }), remote_methods)
+		FileThen_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.FileThen)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and FileThen_of.get(entry) or values.reject("FileThen")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and FileThen_by_registered_object.get(registered_object) or json_validation.reject("FileThen")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			path = carried.text.read(f.path),
-			read = function(told) return carried.call_remote_method(side, at, "read", "reads", nil, carried.content, told) end,
-			list_lines = can["list_lines"] and function(told) return carried.call_remote_method(side, at, "list_lines", "reads", nil, carried.list(M.Line(side), side), told) end or nil,
-		} --: is(own, repository.FileThen)
-		FileThen_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			path = codec.text.read(fields.path),
+			read = function(callback) return codec.call_remote_method(endpoint, address, "read", "reads", nil, codec.content, callback) end,
+			list_lines = method_names["list_lines"] and function(callback) return codec.call_remote_method(endpoint, address, "list_lines", "reads", nil, codec.list(M.Line(endpoint), endpoint), callback) end or nil,
+		} --: is(remote_object, repository.FileThen)
+		FileThen_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.FileThen)
 		--: returns(Optional(String))
 		return value.path
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Change(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Change))
-	local function write(value, way)
+function M.Change(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Change))
+	local function write(value, path)
 		--: is(value, repository.Change)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("path", carried.text.write(value.path, way .. "/path")), carried.serialize_field("before", carried.optional(M.FileThen(side)).write(value.before, way .. "/before")), carried.serialize_field("after", carried.optional(M.FileThen(side)).write(value.after, way .. "/after")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("path", codec.text.write(value.path, path .. "/path")), codec.serialize_field("before", codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before")), codec.serialize_field("after", codec.optional(M.FileThen(endpoint)).write(value.after, path .. "/after")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Change)
-		local f = values.expect_fields(value)
-		return { path = carried.text.read(f.path), before = carried.optional(M.FileThen(side)).read(f.before), after = carried.optional(M.FileThen(side)).read(f.after) }
+		local fields = json_validation.expect_fields(value)
+		return { path = codec.text.read(fields.path), before = codec.optional(M.FileThen(endpoint)).read(fields.before), after = codec.optional(M.FileThen(endpoint)).read(fields.after) }
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Change)
 		--: returns(Optional(String))
 		return value.path
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Version(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Version))
-	local function write(value, way)
+function M.Version(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Version))
+	local function write(value, path)
 		--: is(value, repository.Version)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Version_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_bring_back = value.bring_back
-		calls["bring_back"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.serve_call(function(told) return own_bring_back(own_given, told) end, M.Version(side), own_way, hear)
+		local address = Version_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local bring_back_function = value.bring_back
+		remote_methods["bring_back"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return bring_back_function(argument, on_result) end, M.Version(endpoint), result_path, callback)
 		end }
-		local own_list_files = value.list_files
-		calls["list_files"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list_files, carried.list_page(M.FileThen(side), side), own_way, hear)
+		local list_files_function = value.list_files
+		remote_methods["list_files"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_files_function, codec.list_page(M.FileThen(endpoint), endpoint), result_path, callback)
 		end }
-		local own_list_changes_since = value.list_changes_since
-		calls["list_changes_since"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = M.Version(side).read(given)
-			return carried.serve_call(function(told) return own_list_changes_since(own_given, told) end, carried.list(M.Change(side), side), own_way, hear)
+		local list_changes_since_function = value.list_changes_since
+		remote_methods["list_changes_since"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = M.Version(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return list_changes_since_function(argument, on_result) end, codec.list(M.Change(endpoint), endpoint), result_path, callback)
 		end }
-		local own_add_name = value.add_name
-		if own_add_name then
-			calls["add_name"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = carried.text.read(given)
-				return carried.serve_call(function(told) return own_add_name(own_given, told) end, carried.no_value, own_way, hear)
+		local add_name_function = value.add_name
+		if add_name_function then
+			remote_methods["add_name"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = codec.text.read(json_value)
+				return codec.serve_call(function(on_result) return add_name_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Version", carried.join_fields({ carried.serialize_field("key", carried.text.write(value.key, way .. "/key")), carried.serialize_field("description", carried.content.write(value.description, way .. "/description")), carried.serialize_field("author_name", carried.text.write(value.author_name, way .. "/author_name")), carried.serialize_field("saved_at_unix_seconds", carried.number.write(value.saved_at_unix_seconds, way .. "/saved_at_unix_seconds")) }), calls)
-		Version_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Version", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("description", codec.content.write(value.description, path .. "/description")), codec.serialize_field("author_name", codec.text.write(value.author_name, path .. "/author_name")), codec.serialize_field("saved_at_unix_seconds", codec.number.write(value.saved_at_unix_seconds, path .. "/saved_at_unix_seconds")) }), remote_methods)
+		Version_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Version)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Version_of.get(entry) or values.reject("Version")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Version_by_registered_object.get(registered_object) or json_validation.reject("Version")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			key = carried.text.read(f.key),
-			description = carried.content.read(f.description),
-			author_name = carried.text.read(f.author_name),
-			saved_at_unix_seconds = carried.number.read(f.saved_at_unix_seconds),
-			bring_back = function(given, told) return carried.call_remote_method(side, at, "bring_back", "changes", carried.content.write(given, ""), M.Version(side), told) end,
-			list_files = function(told) return carried.call_remote_method(side, at, "list_files", "reads", nil, carried.list_page(M.FileThen(side), side), told) end,
-			list_changes_since = function(given, told) return carried.call_remote_method(side, at, "list_changes_since", "reads", M.Version(side).write(given, ""), carried.list(M.Change(side), side), told) end,
-			add_name = can["add_name"] and function(given, told) return carried.call_remote_method(side, at, "add_name", "changes", carried.text.write(given, ""), carried.no_value, told) end or nil,
-		} --: is(own, repository.Version)
-		Version_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			key = codec.text.read(fields.key),
+			description = codec.content.read(fields.description),
+			author_name = codec.text.read(fields.author_name),
+			saved_at_unix_seconds = codec.number.read(fields.saved_at_unix_seconds),
+			bring_back = function(argument, callback) return codec.call_remote_method(endpoint, address, "bring_back", "changes", codec.content.write(argument, ""), M.Version(endpoint), callback) end,
+			list_files = function(callback) return codec.call_remote_method(endpoint, address, "list_files", "reads", nil, codec.list_page(M.FileThen(endpoint), endpoint), callback) end,
+			list_changes_since = function(argument, callback) return codec.call_remote_method(endpoint, address, "list_changes_since", "reads", M.Version(endpoint).write(argument, ""), codec.list(M.Change(endpoint), endpoint), callback) end,
+			add_name = method_names["add_name"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add_name", "changes", codec.text.write(argument, ""), codec.no_value, callback) end or nil,
+		} --: is(remote_object, repository.Version)
+		Version_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Version)
 		--: returns(Optional(String))
 		return value.key
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.NamedVersion(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.NamedVersion))
-	local function write(value, way)
+function M.NamedVersion(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.NamedVersion))
+	local function write(value, path)
 		--: is(value, repository.NamedVersion)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = NamedVersion_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_remove = value.remove
-		calls["remove"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-			return carried.serve_call(own_remove, carried.no_value, own_way, hear)
+		local address = NamedVersion_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local remove_function = value.remove
+		remote_methods["remove"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+			return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 		end }
-		local entry = side.register_object(way, "repositories.repository.NamedVersion", carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("version", M.Version(side).write(value.version, way .. "/version")) }), calls)
-		NamedVersion_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.NamedVersion", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("version", M.Version(endpoint).write(value.version, path .. "/version")) }), remote_methods)
+		NamedVersion_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.NamedVersion)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and NamedVersion_of.get(entry) or values.reject("NamedVersion")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and NamedVersion_by_registered_object.get(registered_object) or json_validation.reject("NamedVersion")
 		end
-		local own = {
-			name = carried.text.read(f.name),
-			version = M.Version(side).read(f.version),
-			remove = function(told) return carried.call_remote_method(side, at, "remove", "can repeat", nil, carried.no_value, told) end,
-		} --: is(own, repository.NamedVersion)
-		NamedVersion_at.set(own, at)
-		return own
+		local remote_object = {
+			name = codec.text.read(fields.name),
+			version = M.Version(endpoint).read(fields.version),
+			remove = function(callback) return codec.call_remote_method(endpoint, address, "remove", "can repeat", nil, codec.no_value, callback) end,
+		} --: is(remote_object, repository.NamedVersion)
+		NamedVersion_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.NamedVersion)
 		--: returns(Optional(String))
 		return value.name
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.SomeToSave(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.SomeToSave))
-	local function write(value, way)
+function M.SomeToSave(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.SomeToSave))
+	local function write(value, path)
 		--: is(value, repository.SomeToSave)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("description", carried.content.write(value.description, way .. "/description")), carried.serialize_field("changes", carried.list(M.Change(side), side).write(value.changes, way .. "/changes")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("description", codec.content.write(value.description, path .. "/description")), codec.serialize_field("changes", codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.SomeToSave)
-		local f = values.expect_fields(value)
-		return { description = carried.content.read(f.description), changes = carried.list(M.Change(side), side).read(f.changes) }
+		local fields = json_validation.expect_fields(value)
+		return { description = codec.content.read(fields.description), changes = codec.list(M.Change(endpoint), endpoint).read(fields.changes) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.PartToSave(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.PartToSave))
-	local function write(value, way)
+function M.PartToSave(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.PartToSave))
+	local function write(value, path)
 		--: is(value, repository.PartToSave)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("change", M.Change(side).write(value.change, way .. "/change")), carried.serialize_field("content", carried.optional(carried.content).write(value.content, way .. "/content")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("change", M.Change(endpoint).write(value.change, path .. "/change")), codec.serialize_field("content", codec.optional(codec.content).write(value.content, path .. "/content")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.PartToSave)
-		local f = values.expect_fields(value)
-		return { change = M.Change(side).read(f.change), content = carried.optional(carried.content).read(f.content) }
+		local fields = json_validation.expect_fields(value)
+		return { change = M.Change(endpoint).read(fields.change), content = codec.optional(codec.content).read(fields.content) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.PartsToSave(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.PartsToSave))
-	local function write(value, way)
+function M.PartsToSave(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.PartsToSave))
+	local function write(value, path)
 		--: is(value, repository.PartsToSave)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("description", carried.content.write(value.description, way .. "/description")), carried.serialize_field("parts", carried.list(M.PartToSave(side), side).write(value.parts, way .. "/parts")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("description", codec.content.write(value.description, path .. "/description")), codec.serialize_field("parts", codec.list(M.PartToSave(endpoint), endpoint).write(value.parts, path .. "/parts")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.PartsToSave)
-		local f = values.expect_fields(value)
-		return { description = carried.content.read(f.description), parts = carried.list(M.PartToSave(side), side).read(f.parts) }
+		local fields = json_validation.expect_fields(value)
+		return { description = codec.content.read(fields.description), parts = codec.list(M.PartToSave(endpoint), endpoint).read(fields.parts) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Conflict(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Conflict))
-	local function write(value, way)
+function M.Conflict(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Conflict))
+	local function write(value, path)
 		--: is(value, repository.Conflict)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Conflict_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_settle = value.settle
-		calls["settle"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.serve_call(function(told) return own_settle(own_given, told) end, carried.no_value, own_way, hear)
+		local address = Conflict_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local settle_function = value.settle
+		remote_methods["settle"] = { side_effects = "can repeat", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return settle_function(argument, on_result) end, codec.no_value, result_path, callback)
 		end }
-		local own_settle_by_removing = value.settle_by_removing
-		calls["settle_by_removing"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-			return carried.serve_call(own_settle_by_removing, carried.no_value, own_way, hear)
+		local settle_by_removing_function = value.settle_by_removing
+		remote_methods["settle_by_removing"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+			return codec.serve_call(settle_by_removing_function, codec.no_value, result_path, callback)
 		end }
-		local entry = side.register_object(way, "repositories.repository.Conflict", carried.join_fields({ carried.serialize_field("path", carried.text.write(value.path, way .. "/path")), carried.serialize_field("before", carried.optional(M.FileThen(side)).write(value.before, way .. "/before")), carried.serialize_field("ours", carried.optional(M.FileThen(side)).write(value.ours, way .. "/ours")), carried.serialize_field("theirs", carried.optional(M.FileThen(side)).write(value.theirs, way .. "/theirs")) }), calls)
-		Conflict_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Conflict", codec.join_fields({ codec.serialize_field("path", codec.text.write(value.path, path .. "/path")), codec.serialize_field("before", codec.optional(M.FileThen(endpoint)).write(value.before, path .. "/before")), codec.serialize_field("ours", codec.optional(M.FileThen(endpoint)).write(value.ours, path .. "/ours")), codec.serialize_field("theirs", codec.optional(M.FileThen(endpoint)).write(value.theirs, path .. "/theirs")) }), remote_methods)
+		Conflict_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Conflict)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Conflict_of.get(entry) or values.reject("Conflict")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Conflict_by_registered_object.get(registered_object) or json_validation.reject("Conflict")
 		end
-		local own = {
-			path = carried.text.read(f.path),
-			before = carried.optional(M.FileThen(side)).read(f.before),
-			ours = carried.optional(M.FileThen(side)).read(f.ours),
-			theirs = carried.optional(M.FileThen(side)).read(f.theirs),
-			settle = function(given, told) return carried.call_remote_method(side, at, "settle", "can repeat", carried.content.write(given, ""), carried.no_value, told) end,
-			settle_by_removing = function(told) return carried.call_remote_method(side, at, "settle_by_removing", "can repeat", nil, carried.no_value, told) end,
-		} --: is(own, repository.Conflict)
-		Conflict_at.set(own, at)
-		return own
+		local remote_object = {
+			path = codec.text.read(fields.path),
+			before = codec.optional(M.FileThen(endpoint)).read(fields.before),
+			ours = codec.optional(M.FileThen(endpoint)).read(fields.ours),
+			theirs = codec.optional(M.FileThen(endpoint)).read(fields.theirs),
+			settle = function(argument, callback) return codec.call_remote_method(endpoint, address, "settle", "can repeat", codec.content.write(argument, ""), codec.no_value, callback) end,
+			settle_by_removing = function(callback) return codec.call_remote_method(endpoint, address, "settle_by_removing", "can repeat", nil, codec.no_value, callback) end,
+		} --: is(remote_object, repository.Conflict)
+		Conflict_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Conflict)
 		--: returns(Optional(String))
 		return value.path
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Conflicted(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Conflicted))
-	local function write(value, way)
+function M.Conflicted(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Conflicted))
+	local function write(value, path)
 		--: is(value, repository.Conflicted)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Conflicted_at.get(value)
-		if at then return carried.serialize_reference(at, { carried.serialize_field("discriminator", "\"conflicted\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_finish = value.finish
-		calls["finish"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.serve_call(function(told) return own_finish(own_given, told) end, M.Version(side), own_way, hear)
+		local address = Conflicted_addresses.get(value)
+		if address then return codec.serialize_reference(address, { codec.serialize_field("discriminator", "\"conflicted\"") }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local finish_function = value.finish
+		remote_methods["finish"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return finish_function(argument, on_result) end, M.Version(endpoint), result_path, callback)
 		end }
-		local own_give_up = value.give_up
-		if own_give_up then
-			calls["give_up"] = { side_effects = "changes", can_destroy_data = true, call = function(_, own_way, hear)
-				return carried.serve_call(own_give_up, carried.no_value, own_way, hear)
+		local give_up_function = value.give_up
+		if give_up_function then
+			remote_methods["give_up"] = { side_effects = "changes", can_destroy_data = true, call = function(_, result_path, callback)
+				return codec.serve_call(give_up_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Conflicted", carried.join_fields({ carried.serialize_field("discriminator", "\"conflicted\""), carried.serialize_field("conflicts", carried.list(M.Conflict(side), side).write(value.conflicts, way .. "/conflicts")) }), calls)
-		Conflicted_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Conflicted", codec.join_fields({ codec.serialize_field("discriminator", "\"conflicted\""), codec.serialize_field("conflicts", codec.list(M.Conflict(endpoint), endpoint).write(value.conflicts, path .. "/conflicts")) }), remote_methods)
+		Conflicted_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Conflicted)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Conflicted_of.get(entry) or values.reject("Conflicted")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Conflicted_by_registered_object.get(registered_object) or json_validation.reject("Conflicted")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
 			discriminator = "conflicted",
-			conflicts = carried.list(M.Conflict(side), side).read(f.conflicts),
-			finish = function(given, told) return carried.call_remote_method(side, at, "finish", "changes", carried.content.write(given, ""), M.Version(side), told) end,
-			give_up = can["give_up"] and function(told) return carried.call_remote_method(side, at, "give_up", "changes", nil, carried.no_value, told) end or nil,
-		} --: is(own, repository.Conflicted)
-		Conflicted_at.set(own, at)
-		return own
+			conflicts = codec.list(M.Conflict(endpoint), endpoint).read(fields.conflicts),
+			finish = function(argument, callback) return codec.call_remote_method(endpoint, address, "finish", "changes", codec.content.write(argument, ""), M.Version(endpoint), callback) end,
+			give_up = method_names["give_up"] and function(callback) return codec.call_remote_method(endpoint, address, "give_up", "changes", nil, codec.no_value, callback) end or nil,
+		} --: is(remote_object, repository.Conflicted)
+		Conflicted_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.MergedVersion(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.MergedVersion))
-	local function write(value, way)
+function M.MergedVersion(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.MergedVersion))
+	local function write(value, path)
 		--: is(value, repository.MergedVersion)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("discriminator", "\"merged\""), carried.serialize_field("version", M.Version(side).write(value.version, way .. "/version")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"merged\""), codec.serialize_field("version", M.Version(endpoint).write(value.version, path .. "/version")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.MergedVersion)
-		local f = values.expect_fields(value)
-		return { discriminator = "merged", version = M.Version(side).read(f.version) }
+		local fields = json_validation.expect_fields(value)
+		return { discriminator = "merged", version = M.Version(endpoint).read(fields.version) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.NothingNew(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.NothingNew))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.NothingNew))
 	local function write(_, _)
 		--: is(_, repository.NothingNew); is(_, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("discriminator", "\"nothing new\"") }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"nothing new\"") }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.NothingNew)
-		values.expect_fields(value)
+		json_validation.expect_fields(value)
 		return { discriminator = "nothing new" }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Merged(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Merged))
-	local function write(value, way)
+function M.Merged(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Merged))
+	local function write(value, path)
 		--: is(value, repository.Merged)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "merged" then return M.MergedVersion(side).write(value, way) end
-		if value.discriminator == "nothing new" then return M.NothingNew(side).write(value, way) end
-		return M.Conflicted(side).write(value, way)
+		if value.discriminator == "merged" then return M.MergedVersion(endpoint).write(value, path) end
+		if value.discriminator == "nothing new" then return M.NothingNew(endpoint).write(value, path) end
+		return M.Conflicted(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Merged)
-		local which = values.expect_text(values.expect_fields(value).discriminator)
-		if which == "merged" then return M.MergedVersion(side).read(value) end
-		if which == "nothing new" then return M.NothingNew(side).read(value) end
-		if which == "conflicted" then return M.Conflicted(side).read(value) end
-		return values.reject("Merged")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "merged" then return M.MergedVersion(endpoint).read(value) end
+		if discriminator == "nothing new" then return M.NothingNew(endpoint).read(value) end
+		if discriminator == "conflicted" then return M.Conflicted(endpoint).read(value) end
+		return json_validation.reject("Merged")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Merged)
 		--: returns(Optional(String))
-		if value.discriminator == "merged" then return M.MergedVersion(side).key_from_value(value) end
-		if value.discriminator == "nothing new" then return M.NothingNew(side).key_from_value(value) end
-		return M.Conflicted(side).key_from_value(value)
+		if value.discriminator == "merged" then return M.MergedVersion(endpoint).key_from_value(value) end
+		if value.discriminator == "nothing new" then return M.NothingNew(endpoint).key_from_value(value) end
+		return M.Conflicted(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Branch(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Branch))
-	local function write(value, way)
+function M.Branch(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Branch))
+	local function write(value, path)
 		--: is(value, repository.Branch)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Branch_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list_versions = value.list_versions
-		calls["list_versions"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list_versions, carried.list_page(M.Version(side), side), own_way, hear)
+		local address = Branch_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_versions_function = value.list_versions
+		remote_methods["list_versions"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_versions_function, codec.list_page(M.Version(endpoint), endpoint), result_path, callback)
 		end }
-		local own_merge = value.merge
-		calls["merge"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.serve_call(function(told) return own_merge(own_given, told) end, M.Merged(side), own_way, hear)
+		local merge_function = value.merge
+		remote_methods["merge"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return merge_function(argument, on_result) end, M.Merged(endpoint), result_path, callback)
 		end }
-		local own_switch_to = value.switch_to
-		if own_switch_to then
-			calls["switch_to"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.serve_call(own_switch_to, carried.no_value, own_way, hear)
+		local switch_to_function = value.switch_to
+		if switch_to_function then
+			remote_methods["switch_to"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(switch_to_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_remove = value.remove
-		if own_remove then
-			calls["remove"] = { side_effects = "can repeat", can_destroy_data = true, call = function(_, own_way, hear)
-				return carried.serve_call(own_remove, carried.no_value, own_way, hear)
+		local remove_function = value.remove
+		if remove_function then
+			remote_methods["remove"] = { side_effects = "can repeat", can_destroy_data = true, call = function(_, result_path, callback)
+				return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Branch", carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("is_current", carried.boolean.write(value.is_current, way .. "/is_current")) }), calls)
-		Branch_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Branch", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_current", codec.boolean.write(value.is_current, path .. "/is_current")) }), remote_methods)
+		Branch_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Branch)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Branch_of.get(entry) or values.reject("Branch")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Branch_by_registered_object.get(registered_object) or json_validation.reject("Branch")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			name = carried.text.read(f.name),
-			is_current = carried.boolean.read(f.is_current),
-			list_versions = function(told) return carried.call_remote_method(side, at, "list_versions", "reads", nil, carried.list_page(M.Version(side), side), told) end,
-			merge = function(given, told) return carried.call_remote_method(side, at, "merge", "changes", carried.content.write(given, ""), M.Merged(side), told) end,
-			switch_to = can["switch_to"] and function(told) return carried.call_remote_method(side, at, "switch_to", "can repeat", nil, carried.no_value, told) end or nil,
-			remove = can["remove"] and function(told) return carried.call_remote_method(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
-		} --: is(own, repository.Branch)
-		Branch_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			name = codec.text.read(fields.name),
+			is_current = codec.boolean.read(fields.is_current),
+			list_versions = function(callback) return codec.call_remote_method(endpoint, address, "list_versions", "reads", nil, codec.list_page(M.Version(endpoint), endpoint), callback) end,
+			merge = function(argument, callback) return codec.call_remote_method(endpoint, address, "merge", "changes", codec.content.write(argument, ""), M.Merged(endpoint), callback) end,
+			switch_to = method_names["switch_to"] and function(callback) return codec.call_remote_method(endpoint, address, "switch_to", "can repeat", nil, codec.no_value, callback) end or nil,
+			remove = method_names["remove"] and function(callback) return codec.call_remote_method(endpoint, address, "remove", "can repeat", nil, codec.no_value, callback) end or nil,
+		} --: is(remote_object, repository.Branch)
+		Branch_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Branch)
 		--: returns(Optional(String))
 		return value.name
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Branches(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Branches))
-	local function write(value, way)
+function M.Branches(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Branches))
+	local function write(value, path)
 		--: is(value, repository.Branches)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Branches_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list = value.list
-		calls["list"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list, carried.list(M.Branch(side), side), own_way, hear)
+		local address = Branches_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_function = value.list
+		remote_methods["list"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_function, codec.list(M.Branch(endpoint), endpoint), result_path, callback)
 		end }
-		local own_add = value.add
-		calls["add"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.text.read(given)
-			return carried.serve_call(function(told) return own_add(own_given, told) end, M.Branch(side), own_way, hear)
+		local add_function = value.add
+		remote_methods["add"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.text.read(json_value)
+			return codec.serve_call(function(on_result) return add_function(argument, on_result) end, M.Branch(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "repositories.repository.Branches", carried.join_fields({  }), calls)
-		Branches_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Branches", codec.join_fields({  }), remote_methods)
+		Branches_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Branches)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Branches_of.get(entry) or values.reject("Branches")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Branches_by_registered_object.get(registered_object) or json_validation.reject("Branches")
 		end
-		local own = {
-			list = function(told) return carried.call_remote_method(side, at, "list", "reads", nil, carried.list(M.Branch(side), side), told) end,
-			add = function(given, told) return carried.call_remote_method(side, at, "add", "changes", carried.text.write(given, ""), M.Branch(side), told) end,
-		} --: is(own, repository.Branches)
-		Branches_at.set(own, at)
-		return own
+		local remote_object = {
+			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list(M.Branch(endpoint), endpoint), callback) end,
+			add = function(argument, callback) return codec.call_remote_method(endpoint, address, "add", "changes", codec.text.write(argument, ""), M.Branch(endpoint), callback) end,
+		} --: is(remote_object, repository.Branches)
+		Branches_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.GotAll(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.GotAll))
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.GotAll))
 	local function write(_, _)
 		--: is(_, repository.GotAll); is(_, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("discriminator", "\"done\"") }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"done\"") }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.GotAll)
-		values.expect_fields(value)
+		json_validation.expect_fields(value)
 		return { discriminator = "done" }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.NeedsLogin(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.NeedsLogin))
-	local function write(value, way)
+function M.NeedsLogin(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.NeedsLogin))
+	local function write(value, path)
 		--: is(value, repository.NeedsLogin)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = NeedsLogin_at.get(value)
-		if at then return carried.serialize_reference(at, { carried.serialize_field("discriminator", "\"needs login\"") }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_go_on = value.go_on
-		calls["go_on"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.login.read(given)
-			return carried.serve_call(function(told) return own_go_on(own_given, told) end, M.Got(side), own_way, hear)
+		local address = NeedsLogin_addresses.get(value)
+		if address then return codec.serialize_reference(address, { codec.serialize_field("discriminator", "\"needs login\"") }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local go_on_function = value.go_on
+		remote_methods["go_on"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.login.read(json_value)
+			return codec.serve_call(function(on_result) return go_on_function(argument, on_result) end, M.Got(endpoint), result_path, callback)
 		end }
-		local entry = side.register_object(way, "repositories.repository.NeedsLogin", carried.join_fields({ carried.serialize_field("discriminator", "\"needs login\""), carried.serialize_field("for_what", carried.text.write(value.for_what, way .. "/for_what")) }), calls)
-		NeedsLogin_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.NeedsLogin", codec.join_fields({ codec.serialize_field("discriminator", "\"needs login\""), codec.serialize_field("for_what", codec.text.write(value.for_what, path .. "/for_what")) }), remote_methods)
+		NeedsLogin_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.NeedsLogin)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and NeedsLogin_of.get(entry) or values.reject("NeedsLogin")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and NeedsLogin_by_registered_object.get(registered_object) or json_validation.reject("NeedsLogin")
 		end
-		local own = {
+		local remote_object = {
 			discriminator = "needs login",
-			for_what = carried.text.read(f.for_what),
-			go_on = function(given, told) return carried.call_remote_method(side, at, "go_on", "changes", carried.login.write(given, ""), M.Got(side), told) end,
-		} --: is(own, repository.NeedsLogin)
-		NeedsLogin_at.set(own, at)
-		return own
+			for_what = codec.text.read(fields.for_what),
+			go_on = function(argument, callback) return codec.call_remote_method(endpoint, address, "go_on", "changes", codec.login.write(argument, ""), M.Got(endpoint), callback) end,
+		} --: is(remote_object, repository.NeedsLogin)
+		NeedsLogin_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Got(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Got))
-	local function write(value, way)
+function M.Got(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Got))
+	local function write(value, path)
 		--: is(value, repository.Got)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		if value.discriminator == "done" then return M.GotAll(side).write(value, way) end
-		return M.NeedsLogin(side).write(value, way)
+		if value.discriminator == "done" then return M.GotAll(endpoint).write(value, path) end
+		return M.NeedsLogin(endpoint).write(value, path)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Got)
-		local which = values.expect_text(values.expect_fields(value).discriminator)
-		if which == "done" then return M.GotAll(side).read(value) end
-		if which == "needs login" then return M.NeedsLogin(side).read(value) end
-		return values.reject("Got")
+		local discriminator = json_validation.expect_text(json_validation.expect_fields(value).discriminator)
+		if discriminator == "done" then return M.GotAll(endpoint).read(value) end
+		if discriminator == "needs login" then return M.NeedsLogin(endpoint).read(value) end
+		return json_validation.reject("Got")
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Got)
 		--: returns(Optional(String))
-		if value.discriminator == "done" then return M.GotAll(side).key_from_value(value) end
-		return M.NeedsLogin(side).key_from_value(value)
+		if value.discriminator == "done" then return M.GotAll(endpoint).key_from_value(value) end
+		return M.NeedsLogin(endpoint).key_from_value(value)
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Source(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Source))
-	local function write(value, way)
+function M.Source(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Source))
+	local function write(value, path)
 		--: is(value, repository.Source)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Source_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_get_versions = value.get_versions
-		calls["get_versions"] = { side_effects = "changes", call = function(_, own_way, hear)
-			return carried.serve_call(own_get_versions, M.Got(side), own_way, hear)
+		local address = Source_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local get_versions_function = value.get_versions
+		remote_methods["get_versions"] = { side_effects = "changes", call = function(_, result_path, callback)
+			return codec.serve_call(get_versions_function, M.Got(endpoint), result_path, callback)
 		end }
-		local own_send_versions = value.send_versions
-		calls["send_versions"] = { side_effects = "changes", call = function(_, own_way, hear)
-			return carried.serve_call(own_send_versions, M.Got(side), own_way, hear)
+		local send_versions_function = value.send_versions
+		remote_methods["send_versions"] = { side_effects = "changes", call = function(_, result_path, callback)
+			return codec.serve_call(send_versions_function, M.Got(endpoint), result_path, callback)
 		end }
-		local own_remove = value.remove
-		if own_remove then
-			calls["remove"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.serve_call(own_remove, carried.no_value, own_way, hear)
+		local remove_function = value.remove
+		if remove_function then
+			remote_methods["remove"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(remove_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Source", carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("address", carried.text.write(value.address, way .. "/address")) }), calls)
-		Source_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Source", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("address", codec.text.write(value.address, path .. "/address")) }), remote_methods)
+		Source_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Source)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Source_of.get(entry) or values.reject("Source")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Source_by_registered_object.get(registered_object) or json_validation.reject("Source")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			name = carried.text.read(f.name),
-			address = carried.text.read(f.address),
-			get_versions = function(told) return carried.call_remote_method(side, at, "get_versions", "changes", nil, M.Got(side), told) end,
-			send_versions = function(told) return carried.call_remote_method(side, at, "send_versions", "changes", nil, M.Got(side), told) end,
-			remove = can["remove"] and function(told) return carried.call_remote_method(side, at, "remove", "can repeat", nil, carried.no_value, told) end or nil,
-		} --: is(own, repository.Source)
-		Source_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			name = codec.text.read(fields.name),
+			address = codec.text.read(fields.address),
+			get_versions = function(callback) return codec.call_remote_method(endpoint, address, "get_versions", "changes", nil, M.Got(endpoint), callback) end,
+			send_versions = function(callback) return codec.call_remote_method(endpoint, address, "send_versions", "changes", nil, M.Got(endpoint), callback) end,
+			remove = method_names["remove"] and function(callback) return codec.call_remote_method(endpoint, address, "remove", "can repeat", nil, codec.no_value, callback) end or nil,
+		} --: is(remote_object, repository.Source)
+		Source_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, repository.Source)
 		--: returns(Optional(String))
 		return value.name
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 function M.NewSource(_)
-	--: is(_, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.NewSource))
-	local function write(value, way)
+	--: is(_, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.NewSource))
+	local function write(value, path)
 		--: is(value, repository.NewSource)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("address", codec.text.write(value.address, path .. "/address")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.NewSource)
-		local f = values.expect_fields(value)
-		return { name = carried.text.read(f.name), address = carried.text.read(f.address) }
+		local fields = json_validation.expect_fields(value)
+		return { name = codec.text.read(fields.name), address = codec.text.read(fields.address) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Sources(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Sources))
-	local function write(value, way)
+function M.Sources(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Sources))
+	local function write(value, path)
 		--: is(value, repository.Sources)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Sources_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list = value.list
-		calls["list"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list, carried.list(M.Source(side), side), own_way, hear)
+		local address = Sources_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_function = value.list
+		remote_methods["list"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_function, codec.list(M.Source(endpoint), endpoint), result_path, callback)
 		end }
-		local own_add = value.add
-		if own_add then
-			calls["add"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = M.NewSource(side).read(given)
-				return carried.serve_call(function(told) return own_add(own_given, told) end, M.Source(side), own_way, hear)
+		local add_function = value.add
+		if add_function then
+			remote_methods["add"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = M.NewSource(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return add_function(argument, on_result) end, M.Source(endpoint), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Sources", carried.join_fields({  }), calls)
-		Sources_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Sources", codec.join_fields({  }), remote_methods)
+		Sources_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Sources)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Sources_of.get(entry) or values.reject("Sources")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Sources_by_registered_object.get(registered_object) or json_validation.reject("Sources")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			list = function(told) return carried.call_remote_method(side, at, "list", "reads", nil, carried.list(M.Source(side), side), told) end,
-			add = can["add"] and function(given, told) return carried.call_remote_method(side, at, "add", "changes", M.NewSource(side).write(given, ""), M.Source(side), told) end or nil,
-		} --: is(own, repository.Sources)
-		Sources_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list(M.Source(endpoint), endpoint), callback) end,
+			add = method_names["add"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "add", "changes", M.NewSource(endpoint).write(argument, ""), M.Source(endpoint), callback) end or nil,
+		} --: is(remote_object, repository.Sources)
+		Sources_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Repository(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(repository.Repository))
-	local function write(value, way)
+function M.Repository(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(repository.Repository))
+	local function write(value, path)
 		--: is(value, repository.Repository)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Repository_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list_versions = value.list_versions
-		calls["list_versions"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list_versions, carried.list_page(M.Version(side), side), own_way, hear)
+		local address = Repository_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_versions_function = value.list_versions
+		remote_methods["list_versions"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_versions_function, codec.list_page(M.Version(endpoint), endpoint), result_path, callback)
 		end }
-		local own_list_unsaved = value.list_unsaved
-		calls["list_unsaved"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list_unsaved, carried.list(M.Change(side), side), own_way, hear)
+		local list_unsaved_function = value.list_unsaved
+		remote_methods["list_unsaved"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_unsaved_function, codec.list(M.Change(endpoint), endpoint), result_path, callback)
 		end }
-		local own_list_open_merges = value.list_open_merges
-		calls["list_open_merges"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.serve_call(own_list_open_merges, carried.list(M.Conflicted(side), side), own_way, hear)
+		local list_open_merges_function = value.list_open_merges
+		remote_methods["list_open_merges"] = { side_effects = "reads", call = function(_, result_path, callback)
+			return codec.serve_call(list_open_merges_function, codec.list(M.Conflicted(endpoint), endpoint), result_path, callback)
 		end }
-		local own_save_version = value.save_version
-		calls["save_version"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = carried.content.read(given)
-			return carried.serve_call(function(told) return own_save_version(own_given, told) end, M.Version(side), own_way, hear)
+		local save_version_function = value.save_version
+		remote_methods["save_version"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = codec.content.read(json_value)
+			return codec.serve_call(function(on_result) return save_version_function(argument, on_result) end, M.Version(endpoint), result_path, callback)
 		end }
-		local own_save_some = value.save_some
-		calls["save_some"] = { side_effects = "changes", call = function(given, own_way, hear)
-			local own_given = M.SomeToSave(side).read(given)
-			return carried.serve_call(function(told) return own_save_some(own_given, told) end, M.Version(side), own_way, hear)
+		local save_some_function = value.save_some
+		remote_methods["save_some"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+			local argument = M.SomeToSave(endpoint).read(json_value)
+			return codec.serve_call(function(on_result) return save_some_function(argument, on_result) end, M.Version(endpoint), result_path, callback)
 		end }
-		local own_save_parts = value.save_parts
-		if own_save_parts then
-			calls["save_parts"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = M.PartsToSave(side).read(given)
-				return carried.serve_call(function(told) return own_save_parts(own_given, told) end, M.Version(side), own_way, hear)
+		local save_parts_function = value.save_parts
+		if save_parts_function then
+			remote_methods["save_parts"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = M.PartsToSave(endpoint).read(json_value)
+				return codec.serve_call(function(on_result) return save_parts_function(argument, on_result) end, M.Version(endpoint), result_path, callback)
 			end }
 		end
-		local own_take_in_what_others_saved = value.take_in_what_others_saved
-		if own_take_in_what_others_saved then
-			calls["take_in_what_others_saved"] = { side_effects = "changes", call = function(_, own_way, hear)
-				return carried.serve_call(own_take_in_what_others_saved, M.Merged(side), own_way, hear)
+		local take_in_what_others_saved_function = value.take_in_what_others_saved
+		if take_in_what_others_saved_function then
+			remote_methods["take_in_what_others_saved"] = { side_effects = "changes", call = function(_, result_path, callback)
+				return codec.serve_call(take_in_what_others_saved_function, M.Merged(endpoint), result_path, callback)
 			end }
 		end
-		local own_undo_last = value.undo_last
-		if own_undo_last then
-			calls["undo_last"] = { side_effects = "changes", can_destroy_data = true, call = function(_, own_way, hear)
-				return carried.serve_call(own_undo_last, carried.no_value, own_way, hear)
+		local undo_last_function = value.undo_last
+		if undo_last_function then
+			remote_methods["undo_last"] = { side_effects = "changes", can_destroy_data = true, call = function(_, result_path, callback)
+				return codec.serve_call(undo_last_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_list_names = value.list_names
-		if own_list_names then
-			calls["list_names"] = { side_effects = "reads", call = function(_, own_way, hear)
-				return carried.serve_call(own_list_names, carried.list(M.NamedVersion(side), side), own_way, hear)
+		local list_names_function = value.list_names
+		if list_names_function then
+			remote_methods["list_names"] = { side_effects = "reads", call = function(_, result_path, callback)
+				return codec.serve_call(list_names_function, codec.list(M.NamedVersion(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Repository", carried.join_fields({ carried.serialize_field("is_seen_by_others", carried.boolean.write(value.is_seen_by_others, way .. "/is_seen_by_others")), carried.serialize_field("branches", carried.optional(M.Branches(side)).write(value.branches, way .. "/branches")), carried.serialize_field("sources", carried.optional(M.Sources(side)).write(value.sources, way .. "/sources")) }), calls)
-		Repository_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "repositories.repository.Repository", codec.join_fields({ codec.serialize_field("is_seen_by_others", codec.boolean.write(value.is_seen_by_others, path .. "/is_seen_by_others")), codec.serialize_field("branches", codec.optional(M.Branches(endpoint)).write(value.branches, path .. "/branches")), codec.serialize_field("sources", codec.optional(M.Sources(endpoint)).write(value.sources, path .. "/sources")) }), remote_methods)
+		Repository_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Repository)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Repository_of.get(entry) or values.reject("Repository")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Repository_by_registered_object.get(registered_object) or json_validation.reject("Repository")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			is_seen_by_others = carried.boolean.read(f.is_seen_by_others),
-			list_versions = function(told) return carried.call_remote_method(side, at, "list_versions", "reads", nil, carried.list_page(M.Version(side), side), told) end,
-			list_unsaved = function(told) return carried.call_remote_method(side, at, "list_unsaved", "reads", nil, carried.list(M.Change(side), side), told) end,
-			list_open_merges = function(told) return carried.call_remote_method(side, at, "list_open_merges", "reads", nil, carried.list(M.Conflicted(side), side), told) end,
-			save_version = function(given, told) return carried.call_remote_method(side, at, "save_version", "changes", carried.content.write(given, ""), M.Version(side), told) end,
-			save_some = function(given, told) return carried.call_remote_method(side, at, "save_some", "changes", M.SomeToSave(side).write(given, ""), M.Version(side), told) end,
-			save_parts = can["save_parts"] and function(given, told) return carried.call_remote_method(side, at, "save_parts", "changes", M.PartsToSave(side).write(given, ""), M.Version(side), told) end or nil,
-			take_in_what_others_saved = can["take_in_what_others_saved"] and function(told) return carried.call_remote_method(side, at, "take_in_what_others_saved", "changes", nil, M.Merged(side), told) end or nil,
-			undo_last = can["undo_last"] and function(told) return carried.call_remote_method(side, at, "undo_last", "changes", nil, carried.no_value, told) end or nil,
-			list_names = can["list_names"] and function(told) return carried.call_remote_method(side, at, "list_names", "reads", nil, carried.list(M.NamedVersion(side), side), told) end or nil,
-			branches = carried.optional(M.Branches(side)).read(f.branches),
-			sources = carried.optional(M.Sources(side)).read(f.sources),
-		} --: is(own, repository.Repository)
-		Repository_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			is_seen_by_others = codec.boolean.read(fields.is_seen_by_others),
+			list_versions = function(callback) return codec.call_remote_method(endpoint, address, "list_versions", "reads", nil, codec.list_page(M.Version(endpoint), endpoint), callback) end,
+			list_unsaved = function(callback) return codec.call_remote_method(endpoint, address, "list_unsaved", "reads", nil, codec.list(M.Change(endpoint), endpoint), callback) end,
+			list_open_merges = function(callback) return codec.call_remote_method(endpoint, address, "list_open_merges", "reads", nil, codec.list(M.Conflicted(endpoint), endpoint), callback) end,
+			save_version = function(argument, callback) return codec.call_remote_method(endpoint, address, "save_version", "changes", codec.content.write(argument, ""), M.Version(endpoint), callback) end,
+			save_some = function(argument, callback) return codec.call_remote_method(endpoint, address, "save_some", "changes", M.SomeToSave(endpoint).write(argument, ""), M.Version(endpoint), callback) end,
+			save_parts = method_names["save_parts"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "save_parts", "changes", M.PartsToSave(endpoint).write(argument, ""), M.Version(endpoint), callback) end or nil,
+			take_in_what_others_saved = method_names["take_in_what_others_saved"] and function(callback) return codec.call_remote_method(endpoint, address, "take_in_what_others_saved", "changes", nil, M.Merged(endpoint), callback) end or nil,
+			undo_last = method_names["undo_last"] and function(callback) return codec.call_remote_method(endpoint, address, "undo_last", "changes", nil, codec.no_value, callback) end or nil,
+			list_names = method_names["list_names"] and function(callback) return codec.call_remote_method(endpoint, address, "list_names", "reads", nil, codec.list(M.NamedVersion(endpoint), endpoint), callback) end or nil,
+			branches = codec.optional(M.Branches(endpoint)).read(fields.branches),
+			sources = codec.optional(M.Sources(endpoint)).read(fields.sources),
+		} --: is(remote_object, repository.Repository)
+		Repository_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

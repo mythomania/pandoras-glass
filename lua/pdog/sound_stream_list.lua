@@ -260,7 +260,7 @@ function M.listing(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		--: is(follower, results.EventListener(Changes))
 		followers[#followers + 1] = follower
 		follower.on_started({ can_have_missed_events = false })

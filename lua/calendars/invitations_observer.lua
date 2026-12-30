@@ -4,8 +4,8 @@ local results = require("results")
 local call_observer = require("call_observer")
 local days = require("times.days")
 local days_observer = require("times.days_observer")
-local repeats = require("times.recurrence")
-local repeats_observer = require("times.recurrence_observer")
+local recurrence = require("times.recurrence")
+local recurrence_observer = require("times.recurrence_observer")
 local calendar = require("calendars.calendar")
 local calendar_observer = require("calendars.calendar_observer")
 local property = require("search.property")
@@ -13,7 +13,7 @@ local property_observer = require("search.property_observer")
 local mail = require("mail.mail")
 local mail_observer = require("mail.mail_observer")
 
---: Place = OneOf("Attachment.read", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewAttachment.content", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Place = OneOf("Attachment.read", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewAttachment.content", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Invited = { discriminator = "invited", event = calendar_observer.Event, answer = Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation }) }
 --: EventCancellation = { discriminator = "canceled", event = calendar_observer.Event, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
 --: Answered = { discriminator = "answered", event = calendar_observer.Event, guest = calendar.Guest, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
@@ -23,7 +23,7 @@ local mail_observer = require("mail.mail_observer")
 --: Answered_accept = { does = "invitations.Answered.accept", on = Answered, result = Optional(results.Result(calendar_observer.Event)) }
 --: Invitations_read = { does = "invitations.Invitations.read", on = invitations.Invitations, given = mail_observer.MailContent, result = Optional(results.Result(call_observer.ObservedWithDataLosses(List(Invitation)))) }
 --: Invitations_invite = { does = "invitations.Invitations.invite", on = invitations.Invitations, given = calendar_observer.Event, result = Optional(results.Result(List(mail.FailedRecipient))) }
---: Call = OneOf(Invited_answer, EventCancellation_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_observer.Series_change_all, calendar_observer.Series_change_from_here, calendar_observer.Series_repeat_differently, calendar_observer.Series_remove_all, calendar_observer.Series_remove_from_here, calendar_observer.Series_answer_all, calendar_observer.Event_change, calendar_observer.Event_remove, calendar_observer.Event_answer, calendar_observer.Calendar_list_events, calendar_observer.Calendar_find_one, calendar_observer.Calendar_add_event, calendar_observer.Calendar_follow_changes, calendar_observer.Calendar_remove_with_all_events, calendar_observer.CalendarAccount_list_calendars, calendar_observer.CalendarAccount_add_calendar, property_observer.Call, mail_observer.Attachment_read, mail_observer.Mail_read, mail_observer.Mail_mark_as_read, mail_observer.Mail_mark_as_unread, mail_observer.Mail_mark_as_flagged, mail_observer.Mail_mark_as_unflagged, mail_observer.Mail_set_labels, mail_observer.Mail_move_to, mail_observer.Mail_move_to_trash, mail_observer.Mail_remove_for_good, mail_observer.Draft_read, mail_observer.Draft_replace, mail_observer.Mailbox_list_mails, mail_observer.Mailbox_find_one, mail_observer.Mailbox_find_one_by_message_id, mail_observer.Mailbox_follow_new_mails, mail_observer.Mailbox_find_items, mail_observer.Mailbox_add_draft, mail_observer.Mailbox_add_sent_mail, mail_observer.Mailbox_rename, mail_observer.Mailbox_remove_with_all_mails, mail_observer.MailAccount_list_mailboxes, mail_observer.MailAccount_add_mailbox, mail_observer.MailSender_send_mail)
+--: Call = OneOf(Invited_answer, EventCancellation_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_observer.Series_change_all, calendar_observer.Series_change_from_here, calendar_observer.Series_repeat_differently, calendar_observer.Series_remove_all, calendar_observer.Series_remove_from_here, calendar_observer.Series_answer_all, calendar_observer.Event_change, calendar_observer.Event_remove, calendar_observer.Event_answer, calendar_observer.Calendar_list_events, calendar_observer.Calendar_find_one, calendar_observer.Calendar_add_event, calendar_observer.Calendar_subscribe_to_changes, calendar_observer.Calendar_remove_with_all_events, calendar_observer.CalendarAccount_list_calendars, calendar_observer.CalendarAccount_add_calendar, property_observer.Call, mail_observer.Attachment_read, mail_observer.Mail_read, mail_observer.Mail_mark_as_read, mail_observer.Mail_mark_as_unread, mail_observer.Mail_mark_as_flagged, mail_observer.Mail_mark_as_unflagged, mail_observer.Mail_set_labels, mail_observer.Mail_move_to, mail_observer.Mail_move_to_trash, mail_observer.Mail_remove_for_good, mail_observer.Draft_read, mail_observer.Draft_replace, mail_observer.Mailbox_list_mails, mail_observer.Mailbox_find_one, mail_observer.Mailbox_find_one_by_message_id, mail_observer.Mailbox_follow_new_mails, mail_observer.Mailbox_find_items, mail_observer.Mailbox_add_draft, mail_observer.Mailbox_add_sent_mail, mail_observer.Mailbox_rename, mail_observer.Mailbox_remove_with_all_mails, mail_observer.MailAccount_list_mailboxes, mail_observer.MailAccount_add_mailbox, mail_observer.MailSender_send_mail)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Invited = Optional(Function({ Invited }, {})), EventCancellation = Optional(Function({ EventCancellation }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_observer.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
@@ -51,9 +51,9 @@ local function days_watcher(watcher)
 	return {  }
 end
 
-local function repeats_watcher(watcher)
+local function recurrence_watcher(watcher)
 	--: is(watcher, Watcher)
-	--: returns(repeats_observer.Watcher)
+	--: returns(recurrence_observer.Watcher)
 	return {  }
 end
 
@@ -444,7 +444,7 @@ function M.visit(call, visitor)
 		calendar_observer.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Calendar.add_event" then
 		calendar_observer.visit(call, calendar_visitor(visitor))
-	elseif call.does == "calendar.Calendar.follow_changes" then
+	elseif call.does == "calendar.Calendar.subscribe_to_changes" then
 		calendar_observer.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Calendar.remove_with_all_events" then
 		calendar_observer.visit(call, calendar_visitor(visitor))
@@ -548,7 +548,7 @@ function M.to_text(call)
 		return calendar_observer.to_text(call)
 	elseif call.does == "calendar.Calendar.add_event" then
 		return calendar_observer.to_text(call)
-	elseif call.does == "calendar.Calendar.follow_changes" then
+	elseif call.does == "calendar.Calendar.subscribe_to_changes" then
 		return calendar_observer.to_text(call)
 	elseif call.does == "calendar.Calendar.remove_with_all_events" then
 		return calendar_observer.to_text(call)

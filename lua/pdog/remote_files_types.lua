@@ -1,8 +1,8 @@
 -- From lua/pdog/remote_files.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local folder_types = require("folders.folder_types")
 
-local own = {
+local own_types = {
 	["pdog.remote_files.What"] = { discriminator = "record",
 		fields = {
 			{ name = "folder", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
@@ -40,6 +40,6 @@ local own = {
 			{ name = "copy", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_files.ToCopy" }, result_type = { discriminator = "type", name = "pdog.remote_files.Copied" }, is_optional = false },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { folder_types })
+return type_descriptions.merge(own_types, { folder_types })

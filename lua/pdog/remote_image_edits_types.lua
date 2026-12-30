@@ -1,10 +1,10 @@
 -- From lua/pdog/remote_image_edits.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local board_types = require("boards.board_types")
 local file_types = require("files.file_types")
 local folder_types = require("folders.folder_types")
 
-local own = {
+local own_types = {
 	["pdog.remote_image_edits.Area"] = { discriminator = "record",
 		fields = {
 			{ name = "x", data_type = { discriminator = "number" } },
@@ -90,6 +90,6 @@ local own = {
 			{ name = "replace", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_image_edits.ToReplace" }, result_type = { discriminator = "type", name = "pdog.remote_image_edits.Before" }, is_optional = false },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { board_types, file_types, folder_types })
+return type_descriptions.merge(own_types, { board_types, file_types, folder_types })

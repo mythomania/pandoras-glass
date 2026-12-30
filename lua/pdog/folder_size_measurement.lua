@@ -102,7 +102,7 @@ function M.new(o)
 	local function begin(root)
 		--: is(root, String)
 		--: returns()
-		local running, stop_it = o.listing_of(root).follow_changes, function() end --: is_function(stop_it, {}, {})
+		local running, stop_it = o.listing_of(root).subscribe_to_changes, function() end --: is_function(stop_it, {}, {})
 		local pass = { root = root, uses = {}, state = running and "running" or "failed", why = not running and "it can't be measured" or nil, files = 0, stop = function() stop_it() end } --: is(pass, Pass)
 		passes[#passes + 1] = pass
 		if not running then return end

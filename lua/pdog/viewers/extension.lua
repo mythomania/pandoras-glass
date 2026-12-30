@@ -329,7 +329,7 @@ function M.new(here, document, list_at)
 						end)
 					end
 				end
-				local follow = known.rows_of_all.follow_changes
+				local follow = known.rows_of_all.subscribe_to_changes
 				if follow then stop_following = follow({ on_event = function() noted:record_change("installed") end, on_interrupted = function() end, on_started = function() end }) end
 				local page, close, actions = view.page, view.close, view.actions
 				view.page = function()

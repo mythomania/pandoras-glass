@@ -1,8 +1,8 @@
 -- From lua/mail/mail.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local described = require("web.type_descriptions")
+local type_descriptions = require("web.type_descriptions")
 local property_types = require("search.property_types")
 
-local own = {
+local own_types = {
 	["mail.mail.Person"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -144,6 +144,6 @@ local own = {
 			{ name = "send_mail", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "mail.mail.NewMail" }, result_type = { discriminator = "type", name = "mail.mail.SentMail" }, is_optional = false },
 		},
 		key = nil, extended_type_names = {  } },
-} --: is(own, described.TypeDescriptions)
+} --: is(own_types, type_descriptions.TypeDescriptions)
 
-return described.merge(own, { property_types })
+return type_descriptions.merge(own_types, { property_types })

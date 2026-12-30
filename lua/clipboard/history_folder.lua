@@ -71,7 +71,7 @@ function M.folder(history, tools)
 		end, told)
 	end, find_one = function(name, told)
 		return answer(function(tell) history.find_copy_by_name(name, function(copy) tell(results.success(copy and entry_of(copy) or nil)) end) end, told)
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		local is_over = false
 		local stop = history.follow(function(name)
 			if is_over then return end

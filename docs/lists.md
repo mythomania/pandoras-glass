@@ -14,7 +14,7 @@ So the piece is not a new kind of window or a "source" framework. It is: the fol
 
 ## The interface: `lua/search/item_list.lua`
 
-The read part of a Folder (`list`, `find_one`, `follow_changes`), for things of any type:
+The read part of a Folder (`list`, `find_one`, `subscribe_to_changes`), for things of any type:
 
 ```
 Row(T)     = { key = Key(String), properties = List(property.Property), thing = T }
@@ -22,7 +22,7 @@ Changes(T) = { rows = List(Row(T)), gone = List(String) }
 Listing(T) = {
   list           = ReadOnly(Function({ Told(Part(Row(T))) }, { Running })),
   find_one       = ReadOnly(Function({ String, Told(Optional(Row(T))) }, { Running })),
-  follow_changes = Optional(ReadOnly(Function({ Follower(Changes(T)) }, { Running }))),
+  subscribe_to_changes = Optional(ReadOnly(Function({ Follower(Changes(T)) }, { Running }))),
 }
 listing.of({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> Listing(T)
 ```
@@ -30,7 +30,7 @@ listing.of({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -
 - **`listing.of` takes the record that `sources.listed` takes.** One description per kind gives both: the window's rows, and the index source for the search. Nothing else is written per library.
 - **`properties`** are `search.property` values, the one format for saying things about anything (finding.md). The title is the property `title`. A number's unit is the end of its name (`memory_bytes`), which `pdog.display_text` already formats by. A row that belongs under another has the text property `parent_key`.
 - **`thing`** is the library's own object (a `RunningProgram`, a `Service`), with its functions. Over HTTP it gets an address and `can` like any object in an answer; a row is addressed by its key, as a folder's entry is.
-- **`follow_changes`** tells rows whose properties changed, new rows, and keys that are gone, in one batch. After `started` with `can_have_missed_events`, the window lists again. nil: the list can only be looked at again ("Reload", and `again_ms`).
+- **`subscribe_to_changes`** tells rows whose properties changed, new rows, and keys that are gone, in one batch. After `started` with `can_have_missed_events`, the window lists again. nil: the list can only be looked at again ("Reload", and `again_ms`).
 - **A listing only works while somebody follows it.** No window, no sampling.
 - **Why properties are in the row,** instead of the window calling `properties_of` on the thing: a page only has values; measured values (processor use) aren't fields of the thing; and it's the format that columns, sorting, the filter and the search all read.
 
@@ -162,7 +162,7 @@ A film's length, a picture's dimensions and a film's frame rate are parts of fol
 
 ## As built: disk usage and the squares
 
-- **`lua/disks/disk_usage.lua`** measures: a `Tally` that a depth-first pass feeds, `walk` over anything that lists, and `listing`, a `search.item_list` Listing of the result (rows with `parent_key`, `contained_bytes`, `file_count`, `unknown_folder_count`, `smaller_item_count`, `smaller_items_bytes`). `follow_changes` starts a pass and tells rows as they are known; its `Running` counts the files and stops it.
+- **`lua/disks/disk_usage.lua`** measures: a `Tally` that a depth-first pass feeds, `walk` over anything that lists, and `listing`, a `search.item_list` Listing of the result (rows with `parent_key`, `contained_bytes`, `file_count`, `unknown_folder_count`, `smaller_item_count`, `smaller_items_bytes`). `subscribe_to_changes` starts a pass and tells rows as they are known; its `Running` counts the files and stops it.
 - **Kept:** the measured folder, everything directly in it (so the column has a value for each row), and below that what isn't empty and has at least 1/4096 of all bytes, down to 24 folders. What isn't kept is counted in its folder as "smaller items". Measured on 455,750 files: 874 rows kept.
 - **On a disk of this computer** the pass runs in the disk's process (`begin_measure`, `go_on_measuring`, `stop_measuring` in `files/disk_worker_tasks.lua`; `measure` in `folders/disk_folder.lua`), and doesn't enter another file system. It goes on there between the program's requests (the second value of `disk_work.work`, called by `files/disk_worker.lua`), so it doesn't wait for the program; a request is answered once 100 ms of it have passed. A folder that can be neither listed nor asked about, such as one whose path is longer than the system takes, counts as unreadable. It reads each folder with `list_sized` of `files/file_system.lua` (Linux: `getdents64` for many names at once, then one `statx` per file by its name in the open folder; elsewhere one `list` and one `status` per name), in the order that the folder has. A file with less than the share of all bytes so far gets no node in the `Tally`, only a count in its folder. `pdog/startup/disk_usage.lua` hands it to views as `way.Around`'s `measure`. Anything else (an archive, a page) is walked through its lists by the folder Way.
 - **Cost, measured** on 450,191 files in 8,201 folders (btrfs on NVMe, everything in the kernel's cache; a cold cache wasn't measured): the pass alone 0.43 s, where `du -s --apparent-size` takes 0.31 s and `ncdu -o /dev/null` 0.31 s; before `list_sized` it was 4.5 s. In a window, from choosing "View as squares" by the search until the squares are complete, 0.8 to 1.2 s (4.4 to 5.6 s before): the search looks through the same folders at that time, and the pass then waited for the program between its steps. Since it goes on by itself, a made-up home of 864,320 files in 121,553 folders takes 2.0 s in a window (4.8 s before; the pass alone 1.8 s, `du` 1.0 s). A cold cache still wasn't measured.

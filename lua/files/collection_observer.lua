@@ -7,13 +7,13 @@ local property_observer = require("search.property_observer")
 local file = require("files.file")
 local file_observer = require("files.file_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
 --: NewFile = { content = call_observer.ObservedContent, properties = List(property_observer.Property) }
 --: Collection_find_items = { does = "collection.Collection.find_items", on = collection.Collection, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(file.File))) }
 --: Collection_add_file = { does = "collection.Collection.add_file", on = collection.Collection, given = NewFile, result = Optional(results.Result(file.File)) }
---: Collection_add_file_in_pieces = { does = "collection.Collection.add_file_in_pieces", on = collection.Collection, given = List(property_observer.Property), result = Optional(results.Result(file.Writing)) }
+--: Collection_add_file_in_chunks = { does = "collection.Collection.add_file_in_chunks", on = collection.Collection, given = List(property_observer.Property), result = Optional(results.Result(file.Writing)) }
 --: Collection_list_property_names = { does = "collection.Collection.list_property_names", on = collection.Collection, result = Optional(results.Result(List(String))) }
---: Call = OneOf(Collection_find_items, Collection_add_file, Collection_add_file_in_pieces, Collection_list_property_names, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
+--: Call = OneOf(Collection_find_items, Collection_add_file, Collection_add_file_in_chunks, Collection_list_property_names, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Collection = Optional(Function({ collection.Collection }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
@@ -113,7 +113,7 @@ function kinds.Collection(watcher)
 		--: returns(collection.Collection)
 		local own_find_items = value.find_items
 		local own_add_file = value.add_file
-		local own_add_file_in_pieces = value.add_file_in_chunks
+		local own_add_file_in_chunks = value.add_file_in_chunks
 		local own_list_property_names = value.list_property_names
 		local kept = {} --: is(kept, List(collection.Collection))
 		local function on() return kept[1] or value end
@@ -132,10 +132,10 @@ function kinds.Collection(watcher)
 				return call
 			end)(told)
 		end or nil,
-			add_file_in_chunks = own_add_file_in_pieces and function(given, told)
+			add_file_in_chunks = own_add_file_in_chunks and function(given, told)
 			local given_noted = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_pieces(call_observer.create_list_wrapper(kind_property_Property(watcher)).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
-				local call = { does = "collection.Collection.add_file_in_pieces", on = on(), given = given_noted, result = result } --: is(call, Collection_add_file_in_pieces)
+			return call_observer.wrap_async_function(function(own_told) return own_add_file_in_chunks(call_observer.create_list_wrapper(kind_property_Property(watcher)).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
+				local call = { does = "collection.Collection.add_file_in_chunks", on = on(), given = given_noted, result = result } --: is(call, Collection_add_file_in_chunks)
 				return call
 			end)(told)
 		end or nil,
@@ -210,7 +210,7 @@ function M.visit(call, visitor)
 	elseif call.does == "collection.Collection.add_file" then
 		walks.Collection(call.on, visitor)
 		call_observer.walk_result(walk_file_File)(call.result, visitor)
-	elseif call.does == "collection.Collection.add_file_in_pieces" then
+	elseif call.does == "collection.Collection.add_file_in_chunks" then
 		walks.Collection(call.on, visitor)
 		call_observer.walk_result(walk_file_Writing)(call.result, visitor)
 	else
@@ -255,8 +255,8 @@ function M.to_text(call)
 		return texts.Collection(call.on) .. ": find_items(" .. call_observer.create_list_formatter(property_observer.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(file_observer.texts.File))(call.result)
 	elseif call.does == "collection.Collection.add_file" then
 		return texts.Collection(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.File)(call.result)
-	elseif call.does == "collection.Collection.add_file_in_pieces" then
-		return texts.Collection(call.on) .. ": add_file_in_pieces(" .. call_observer.create_list_formatter(property_observer.texts.Property)(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
+	elseif call.does == "collection.Collection.add_file_in_chunks" then
+		return texts.Collection(call.on) .. ": add_file_in_chunks(" .. call_observer.create_list_formatter(property_observer.texts.Property)(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
 	else
 		return texts.Collection(call.on) .. ": list_property_names()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(call_observer.quote_text))(call.result)
 	end

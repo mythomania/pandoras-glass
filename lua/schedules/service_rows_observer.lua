@@ -5,7 +5,7 @@ local call_observer = require("call_observer")
 local property = require("search.property")
 local property_observer = require("search.property_observer")
 
---: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property), start_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), stop_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), restart_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), enable_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), disable_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Row_start_service = { does = "service_rows.Row.start_service", on = Row, result = Optional(results.Result(results.NoValue)) }
@@ -15,8 +15,8 @@ local property_observer = require("search.property_observer")
 --: Row_disable_service = { does = "service_rows.Row.disable_service", on = Row, result = Optional(results.Result(results.NoValue)) }
 --: Listing_list = { does = "service_rows.Listing.list", on = service_rows.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
 --: Listing_find_one = { does = "service_rows.Listing.find_one", on = service_rows.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
---: Listing_follow_changes = { does = "service_rows.Listing.follow_changes", on = service_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
---: Call = OneOf(Row_start_service, Row_stop_service, Row_restart_service, Row_enable_service, Row_disable_service, Listing_list, Listing_find_one, Listing_follow_changes, property_observer.Call)
+--: Listing_subscribe_to_changes = { does = "service_rows.Listing.subscribe_to_changes", on = service_rows.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
+--: Call = OneOf(Row_start_service, Row_stop_service, Row_restart_service, Row_enable_service, Row_disable_service, Listing_list, Listing_find_one, Listing_subscribe_to_changes, property_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Row = Optional(Function({ Row }, {})), Listing = Optional(Function({ service_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -57,7 +57,7 @@ function kinds.Row(watcher)
 		--: is(value, service_rows.Row)
 		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), start_service = value.start_service, stop_service = value.stop_service, restart_service = value.restart_service, enable_service = value.enable_service, disable_service = value.disable_service } --: is(own, Row)
-		if keeps(watcher, "Text.text") then Row_whole[own] = value end
+		if keeps(watcher, "TextProperty.text") then Row_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -168,7 +168,7 @@ function kinds.Listing(watcher)
 		--: returns(service_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local kept = {} --: is(kept, List(service_rows.Listing))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -183,8 +183,8 @@ function kinds.Listing(watcher)
 				return call
 			end)(told)
 		end,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
-				local call = { does = "service_rows.Listing.follow_changes", on = on(), heard = heard } --: is(call, Listing_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Changes(watcher), watcher.began, function(heard)
+				local call = { does = "service_rows.Listing.subscribe_to_changes", on = on(), heard = heard } --: is(call, Listing_subscribe_to_changes)
 				return call
 			end) or nil,
 		} --: is(wrapped, service_rows.Listing)
@@ -275,7 +275,7 @@ function M.to_text(call)
 	elseif call.does == "service_rows.Listing.find_one" then
 		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Row))(call.result)
 	else
-		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
+		return texts.Listing(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.Changes)(call.heard)
 	end
 end
 

@@ -323,7 +323,7 @@ function M.address_book(options)
 			postal_addresses = person.postal_addresses, links = person.links, birthday = person.birthday, notes = person.notes, labels = person.labels, picture = person.picture })
 		if why then return no(told, why) end
 		return add({ uid = uid, text = text_of(own) }, tell(told))
-	end or nil, follow_changes = function(follower)
+	end or nil, subscribe_to_changes = function(follower)
 		return card.subscribe_by_polling(tools, options.poll_ms, cards, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(changed)
 			local person = make(changed.card)
 			if not person then return end

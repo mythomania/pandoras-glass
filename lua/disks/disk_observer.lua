@@ -11,7 +11,7 @@ local file_observer = require("files.file_observer")
 local folder = require("folders.folder")
 local folder_observer = require("folders.folder_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
 --: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = call_observer.RedactedCredentials, result = Optional(results.Result(disk.Opened)) }
 --: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
 --: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
@@ -21,9 +21,9 @@ local folder_observer = require("folders.folder_observer")
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(call_observer.SubscriptionEvent(List(disk.Disk))) }
 --: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
---: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, change_plan_observer.Plan_carry_out, change_plan_observer.Plan_discard, change_plan_observer.Snapshot_plan_return, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, change_plan_observer.ChangePlan_apply_changes, change_plan_observer.ChangePlan_discard, change_plan_observer.RestorableState_plan_restore, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), Plan = Optional(Function({ change_plan.ChangePlan }, {})), Snapshot = Optional(Function({ change_plan.RestorableState }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriter }, {})), PlacedFile = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -48,18 +48,18 @@ end
 local function change_plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(change_plan_observer.Visitor)
-	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
+	return { ChangePlan = visitor.ChangePlan, RestorableState = visitor.RestorableState }
 end
-local function walk_change_plan_Plan(value, visitor)
+local function walk_change_plan_ChangePlan(value, visitor)
 	--: is(value, change_plan.ChangePlan)
 	--: is(visitor, Visitor)
 	--: returns()
-	change_plan_observer.walks.Plan(value, change_plan_visitor(visitor))
+	change_plan_observer.walks.ChangePlan(value, change_plan_visitor(visitor))
 end
-local function kind_change_plan_Plan(watcher)
+local function kind_change_plan_ChangePlan(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(change_plan.ChangePlan, change_plan.ChangePlan))
-	return change_plan_observer.kinds.Plan(change_plan_watcher(watcher))
+	return change_plan_observer.kinds.ChangePlan(change_plan_watcher(watcher))
 end
 
 local function property_watcher(watcher)
@@ -92,7 +92,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriter = visitor.NewFileWriter, FileEntry = visitor.FileEntry, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
@@ -348,7 +348,7 @@ function kinds.Disk(watcher)
 			volumes = call_observer.create_list_wrapper(kinds.Volume(watcher)).wrap(value.volumes),
 			plan_division = own_plan_division and function(given, told)
 			local given_noted = call_observer.create_list_wrapper(kinds.Wanted(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_plan_division(call_observer.create_list_wrapper(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_change_plan_Plan(watcher), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_plan_division(call_observer.create_list_wrapper(kinds.Wanted(watcher)).unwrap(given), own_told) end, kind_change_plan_ChangePlan(watcher), watcher.began, function(result)
 				local call = { does = "disk.Disk.plan_division", on = on(), given = given_noted, result = result } --: is(call, Disk_plan_division)
 				return call
 			end)(told)
@@ -462,11 +462,11 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		change_plan_observer.visit(call, change_plan_visitor(visitor))
 	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
@@ -498,19 +498,19 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.remove_property" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.write" then
+	elseif call.does == "folder.NewFileWriter.write" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.finish" then
+	elseif call.does == "folder.NewFileWriter.finish" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.cancel" then
+	elseif call.does == "folder.NewFileWriter.cancel" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.PlacedFile.remove" then
+	elseif call.does == "folder.FileEntry.remove" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.PlacedFile.rename" then
+	elseif call.does == "folder.FileEntry.rename" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.PlacedFile.move_to" then
+	elseif call.does == "folder.FileEntry.move_to" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.PlacedFile.make_separate" then
+	elseif call.does == "folder.FileEntry.break_hard_link" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.list" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -518,15 +518,15 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Folder.add_file_in_pieces" then
+	elseif call.does == "folder.Folder.add_file_in_chunks" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Folder.add_same_file" then
+	elseif call.does == "folder.Folder.add_hard_link" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_folder" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_link" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Folder.follow_changes" then
+	elseif call.does == "folder.Folder.subscribe_to_changes" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.remove_if_empty" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -540,15 +540,15 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Subfolder.add_file_in_pieces" then
+	elseif call.does == "folder.Subfolder.add_file_in_chunks" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Subfolder.add_same_file" then
+	elseif call.does == "folder.Subfolder.add_hard_link" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_folder" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_link" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Subfolder.follow_changes" then
+	elseif call.does == "folder.Subfolder.subscribe_to_changes" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Link.remove" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -573,7 +573,7 @@ function M.visit(call, visitor)
 	elseif call.does == "disk.Disk.plan_division" then
 		walks.Disk(call.on, visitor)
 		call_observer.walk_list(walks.Wanted)(call.given, visitor)
-		call_observer.walk_result(walk_change_plan_Plan)(call.result, visitor)
+		call_observer.walk_result(walk_change_plan_ChangePlan)(call.result, visitor)
 	elseif call.does == "disk.Disk.take_out" then
 		walks.Disk(call.on, visitor)
 	elseif call.does == "disk.Disks.list" then
@@ -590,11 +590,11 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "change_plan.Plan.carry_out" then
+	if call.does == "change_plan.ChangePlan.apply_changes" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Plan.discard" then
+	elseif call.does == "change_plan.ChangePlan.discard" then
 		return change_plan_observer.to_text(call)
-	elseif call.does == "change_plan.Snapshot.plan_return" then
+	elseif call.does == "change_plan.RestorableState.plan_restore" then
 		return change_plan_observer.to_text(call)
 	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
@@ -626,19 +626,19 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_observer.to_text(call)
-	elseif call.does == "folder.NewFileWriting.write" then
+	elseif call.does == "folder.NewFileWriter.write" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.NewFileWriting.finish" then
+	elseif call.does == "folder.NewFileWriter.finish" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.NewFileWriting.cancel" then
+	elseif call.does == "folder.NewFileWriter.cancel" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.PlacedFile.remove" then
+	elseif call.does == "folder.FileEntry.remove" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.PlacedFile.rename" then
+	elseif call.does == "folder.FileEntry.rename" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.PlacedFile.move_to" then
+	elseif call.does == "folder.FileEntry.move_to" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.PlacedFile.make_separate" then
+	elseif call.does == "folder.FileEntry.break_hard_link" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.list" then
 		return folder_observer.to_text(call)
@@ -646,15 +646,15 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.add_file" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Folder.add_file_in_pieces" then
+	elseif call.does == "folder.Folder.add_file_in_chunks" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Folder.add_same_file" then
+	elseif call.does == "folder.Folder.add_hard_link" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.add_folder" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.add_link" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Folder.follow_changes" then
+	elseif call.does == "folder.Folder.subscribe_to_changes" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.remove_if_empty" then
 		return folder_observer.to_text(call)
@@ -668,15 +668,15 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.add_file" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Subfolder.add_file_in_pieces" then
+	elseif call.does == "folder.Subfolder.add_file_in_chunks" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Subfolder.add_same_file" then
+	elseif call.does == "folder.Subfolder.add_hard_link" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.add_folder" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.add_link" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Subfolder.follow_changes" then
+	elseif call.does == "folder.Subfolder.subscribe_to_changes" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Link.remove" then
 		return folder_observer.to_text(call)
@@ -697,7 +697,7 @@ function M.to_text(call)
 	elseif call.does == "disk.Volume.close" then
 		return texts.Volume(call.on) .. ": close()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "disk.Disk.plan_division" then
-		return texts.Disk(call.on) .. ": plan_division(" .. call_observer.create_list_formatter(texts.Wanted)(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.Plan)(call.result)
+		return texts.Disk(call.on) .. ": plan_division(" .. call_observer.create_list_formatter(texts.Wanted)(call.given) .. ")" .. call_observer.create_result_formatter(change_plan_observer.texts.ChangePlan)(call.result)
 	elseif call.does == "disk.Disk.take_out" then
 		return texts.Disk(call.on) .. ": take_out()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "disk.Disks.list" then

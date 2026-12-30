@@ -335,7 +335,7 @@ function M.task_list(options)
 			for _, one in ipairs(all) do if not there[one.part_of] or one.part_of == one.uid then outer[#outer + 1] = make(one, parts, 0) end end
 			told(results.success_with_data_losses(outer, losses))
 		end)
-	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, follow_changes = function(follower)
+	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, subscribe_to_changes = function(follower)
 		return card.subscribe_by_polling(tools, options.poll_ms, cards, { on_started = follower.on_started, on_interrupted = follower.on_interrupted, on_event = function(changed)
 			local found = read(changed.card)
 			local task = found and make(found, {}, 0)

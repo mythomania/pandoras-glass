@@ -13,7 +13,7 @@ local property_observer = require("search.property_observer")
 local task = require("tasks.task")
 local task_observer = require("tasks.task_observer")
 
---: Place = OneOf("Address.address", "AttachedFile.read", "Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.subpath", "Formula.source", "Group.group_role", "Group.text", "Heading.text", "Insertion.by", "ItemMetadata.link", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.placeholder", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.description", "UnknownMark.description", "UnreadText.read", "Writer.write")
+--: Place = OneOf("Address.address", "AttachedFile.read", "Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.subpath", "Formula.source", "Group.group_role", "Group.text", "Heading.text", "Insertion.by", "ItemMetadata.link", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.placeholder", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "TextProperty.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.description", "UnknownMark.description", "UnreadText.read", "Writer.write")
 --: NewFile = { name = String, content = call_observer.ObservedContent }
 --: Note = { key = String, title = call_observer.ObservedContent, properties = List(property_observer.Property), day = Optional(days.Day), read = Function({ results.ResultCallback(notebook.Page) }, { results.Operation }), list_links_here = Function({ results.ResultCallback(List(notebook.Reference)) }, { results.Operation }) }
 --: Saying = { block = document_observer.Block, properties = List(property_observer.Property) }
@@ -59,8 +59,8 @@ local task_observer = require("tasks.task_observer")
 --: Notebook_write_down = { does = "notebook.Notebook.write_down", on = notebook.Notebook, given = call_observer.ObservedContent, result = Optional(results.Result(Note)) }
 --: Notebook_note_of_day = { does = "notebook.Notebook.note_of_day", on = notebook.Notebook, given = days.Day, result = Optional(results.Result(Note)) }
 --: Notebook_add_file = { does = "notebook.Notebook.add_file", on = notebook.Notebook, given = NewFile, result = Optional(results.Result(notebook.AttachedFile)) }
---: Notebook_follow_changes = { does = "notebook.Notebook.follow_changes", on = notebook.Notebook, heard = Optional(call_observer.SubscriptionEvent(Happening)) }
---: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find_items, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, document_observer.Document_change, document_observer.Document_suggest, document_observer.Document_read_picture, document_observer.Document_find_in_source, document_observer.DocumentReader_read, document_observer.Writer_write, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_follow_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list)
+--: Notebook_subscribe_to_changes = { does = "notebook.Notebook.subscribe_to_changes", on = notebook.Notebook, heard = Optional(call_observer.SubscriptionEvent(Happening)) }
+--: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find_items, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_subscribe_to_changes, document_observer.Document_change, document_observer.Document_suggest, document_observer.Document_read_picture, document_observer.Document_find_in_source, document_observer.DocumentReader_read, document_observer.Writer_write, property_observer.Call, task_observer.Task_finish, task_observer.Task_reopen, task_observer.Task_change, task_observer.Task_add_part, task_observer.Task_remove, task_observer.TaskList_list_tasks, task_observer.TaskList_find_one, task_observer.TaskList_add_task, task_observer.TaskList_subscribe_to_changes, task_observer.TaskList_remove_with_all_tasks, task_observer.TaskAccount_list_task_lists, task_observer.TaskAccount_add_task_list)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
@@ -245,7 +245,7 @@ function kinds.Note(watcher)
 		--: is(value, notebook.Note)
 		--: returns(Note)
 		local own = { key = value.key, title = call_observer.create_content_wrapper(keeps(watcher, "Note.title")).create_observed_value(value.title), properties = call_observer.create_list_wrapper(kind_property_Property(watcher)).create_observed_value(value.properties), day = value.day, read = value.read, list_links_here = value.list_links_here } --: is(own, Note)
-		if keeps(watcher, "Note.title") and keeps(watcher, "Text.text") then Note_whole[own] = value end
+		if keeps(watcher, "Note.title") and keeps(watcher, "TextProperty.text") then Note_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -1316,7 +1316,7 @@ function kinds.Changed(watcher)
 		--: is(value, notebook.Changed)
 		--: returns(Changed)
 		local own = { notes = call_observer.create_list_wrapper(kinds.Note(watcher)).create_observed_value(value.notes), count_others = value.count_others, losses = value.losses, undo = value.undo } --: is(own, Changed)
-		if keeps(watcher, "Note.title") and keeps(watcher, "Text.text") then Changed_whole[own] = value end
+		if keeps(watcher, "Note.title") and keeps(watcher, "TextProperty.text") then Changed_whole[own] = value end
 		return own
 	end
 	local function unwrap(value)
@@ -1564,7 +1564,7 @@ function kinds.Notebook(watcher)
 		local own_write_down = value.write_down
 		local own_note_of_day = value.note_of_day
 		local own_add_file = value.add_file
-		local own_follow_changes = value.follow_changes
+		local own_subscribe_to_changes = value.subscribe_to_changes
 		local kept = {} --: is(kept, List(notebook.Notebook))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -1618,8 +1618,8 @@ function kinds.Notebook(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.Happening(watcher), watcher.began, function(heard)
-				local call = { does = "notebook.Notebook.follow_changes", on = on(), heard = heard } --: is(call, Notebook_follow_changes)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.Happening(watcher), watcher.began, function(heard)
+				local call = { does = "notebook.Notebook.subscribe_to_changes", on = on(), heard = heard } --: is(call, Notebook_subscribe_to_changes)
 				return call
 			end) or nil,
 		} --: is(wrapped, notebook.Notebook)
@@ -1729,7 +1729,7 @@ function M.visit(call, visitor)
 		task_observer.visit(call, task_visitor(visitor))
 	elseif call.does == "task.TaskList.add_task" then
 		task_observer.visit(call, task_visitor(visitor))
-	elseif call.does == "task.TaskList.follow_changes" then
+	elseif call.does == "task.TaskList.subscribe_to_changes" then
 		task_observer.visit(call, task_visitor(visitor))
 	elseif call.does == "task.TaskList.remove_with_all_tasks" then
 		task_observer.visit(call, task_visitor(visitor))
@@ -1812,7 +1812,7 @@ function M.to_text(call)
 		return task_observer.to_text(call)
 	elseif call.does == "task.TaskList.add_task" then
 		return task_observer.to_text(call)
-	elseif call.does == "task.TaskList.follow_changes" then
+	elseif call.does == "task.TaskList.subscribe_to_changes" then
 		return task_observer.to_text(call)
 	elseif call.does == "task.TaskList.remove_with_all_tasks" then
 		return task_observer.to_text(call)
@@ -1845,7 +1845,7 @@ function M.to_text(call)
 	elseif call.does == "notebook.Notebook.add_file" then
 		return texts.Notebook(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. call_observer.create_result_formatter(texts.AttachedFile)(call.result)
 	else
-		return texts.Notebook(call.on) .. ": follow_changes()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
+		return texts.Notebook(call.on) .. ": subscribe_to_changes()" .. call_observer.create_subscription_event_formatter(texts.Happening)(call.heard)
 	end
 end
 

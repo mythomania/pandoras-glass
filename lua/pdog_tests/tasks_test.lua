@@ -104,9 +104,9 @@ function CHECKS.all_that_a_task_can_have(world, own)
 end
 
 function CHECKS.following(world, own)
-	if not own.tasks.follow_changes then return end
+	if not own.tasks.subscribe_to_changes then return end
 	local heard, is_started = {}, false
-	local running = own.tasks.follow_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.task.title end })
+	local running = own.tasks.subscribe_to_changes({ on_started = function() is_started = true end, on_interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.task.title end })
 	world.run(function() return is_started end)
 	local task = add(world, own, tasks.new("A"))
 	world.run(function() return heard[1] end)

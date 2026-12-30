@@ -310,7 +310,7 @@ return function(o, of)
 		local pacing = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:schedule_after(ms, run) end }, read_all)
 		pace = pacing
 
-		local following = reach.follow(at, "follow_changes", function(event)
+		local following = reach.follow(at, "subscribe_to_changes", function(event)
 			if shown.is_closed() then return end
 			if event.discriminator == "heard" then pacing.ask()
 			elseif event.discriminator == "started" then

@@ -160,7 +160,7 @@ function M.create_annotated_folder(options)
 				callback(results.list_page_result(entries, list_more, result.value.data_losses))
 			end
 		end
-		return { follow_changes = folder.follow_changes, list = function(callback)
+		return { subscribe_to_changes = folder.subscribe_to_changes, list = function(callback)
 			local operation_sequence = results.create_operation_sequence()
 			read_levels(operation_sequence, function(folder_levels) operation_sequence.set_current_operation(folder.list(filter_page(callback, folder_levels))) end)
 			return operation_sequence.operation

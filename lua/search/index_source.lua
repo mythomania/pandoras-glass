@@ -90,15 +90,15 @@ function M.create_find_by_keys(find_one, max_simultaneous_requests)
 	end
 end
 
--- Returns the subscribe_to_item_changes and the is_notified_immediately of an IndexSource, given the follow_changes of another interface.
+-- Returns the subscribe_to_item_changes and the is_notified_immediately of an IndexSource, given the subscribe_to_changes of another interface.
 -- get_key(event): Returns the key of the item that an event is about.
-function M.create_change_subscription(follow_changes, get_key)
-	--: is(follow_changes, Function({ results.EventListener(T) }, { Operation })); is(get_key, Function({ T }, { String }))
+function M.create_change_subscription(subscribe_to_changes, get_key)
+	--: is(subscribe_to_changes, Function({ results.EventListener(T) }, { Operation })); is(get_key, Function({ T }, { String }))
 	--: returns(SubscribeToChanges, Function({}, { Boolean }))
 	local is_subscribed = false
 	return function(callback)
 		local is_first = true
-		return follow_changes({ on_started = function(subscription_start)
+		return subscribe_to_changes({ on_started = function(subscription_start)
 			is_subscribed = true
 			if not is_first or subscription_start.can_have_missed_events then callback(nil, true) end
 			is_first = false

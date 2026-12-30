@@ -1,168 +1,168 @@
 -- From lua/disks/drive_rows.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
-local carried = require("web.codec")
+local codec = require("web.codec")
 local drive_rows = require("disks.drive_rows")
 local json = require("web.json")
-local values = require("web.json_validation")
-local weak = require("web.weak_map")
+local json_validation = require("web.json_validation")
+local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
--- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "8aef4689"
+-- Changes when the types change, so that cached responses of other types aren't decoded.
+local TYPES_HASH = "91413def"
 local M = {}
--- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Row_of = weak.create() --: is(Row_of, weak.WeakTable(carried.RegisteredObject, drive_rows.Row))
-local Row_at = weak.create() --: is(Row_at, weak.WeakTable(drive_rows.Row, String))
-local Listing_of = weak.create() --: is(Listing_of, weak.WeakTable(carried.RegisteredObject, drive_rows.Listing))
-local Listing_at = weak.create() --: is(Listing_at, weak.WeakTable(drive_rows.Listing, String))
+-- On the computer, the object of each registered object. In the page, the address of each object.
+local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, drive_rows.Row))
+local Row_addresses = weak_maps.create() --: is(Row_addresses, weak_maps.WeakTable(drive_rows.Row, String))
+local Listing_by_registered_object = weak_maps.create() --: is(Listing_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, drive_rows.Listing))
+local Listing_addresses = weak_maps.create() --: is(Listing_addresses, weak_maps.WeakTable(drive_rows.Listing, String))
 
-function M.Row(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(drive_rows.Row))
-	local function write(value, way)
+function M.Row(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(drive_rows.Row))
+	local function write(value, path)
 		--: is(value, drive_rows.Row)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Row_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_open_place = value.open_place
-		if own_open_place then
-			calls["open_place"] = { side_effects = "changes", call = function(_, own_way, hear)
-				return carried.serve_call(own_open_place, carried.text, own_way, hear)
+		local address = Row_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local open_place_function = value.open_place
+		if open_place_function then
+			remote_methods["open_place"] = { side_effects = "changes", call = function(_, result_path, callback)
+				return codec.serve_call(open_place_function, codec.text, result_path, callback)
 			end }
 		end
-		local own_unlock_place = value.unlock_place
-		if own_unlock_place then
-			calls["unlock_place"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = carried.password.read(given)
-				return carried.serve_call(function(told) return own_unlock_place(own_given, told) end, carried.no_value, own_way, hear)
+		local unlock_place_function = value.unlock_place
+		if unlock_place_function then
+			remote_methods["unlock_place"] = { side_effects = "changes", call = function(json_value, result_path, callback)
+				local argument = codec.password.read(json_value)
+				return codec.serve_call(function(on_result) return unlock_place_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_mount_drive = value.mount_drive
-		if own_mount_drive then
-			calls["mount_drive"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.serve_call(own_mount_drive, carried.no_value, own_way, hear)
+		local mount_drive_function = value.mount_drive
+		if mount_drive_function then
+			remote_methods["mount_drive"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(mount_drive_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_unmount_drive = value.unmount_drive
-		if own_unmount_drive then
-			calls["unmount_drive"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.serve_call(own_unmount_drive, carried.no_value, own_way, hear)
+		local unmount_drive_function = value.unmount_drive
+		if unmount_drive_function then
+			remote_methods["unmount_drive"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(unmount_drive_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local own_eject_drive = value.eject_drive
-		if own_eject_drive then
-			calls["eject_drive"] = { side_effects = "can repeat", call = function(_, own_way, hear)
-				return carried.serve_call(own_eject_drive, carried.no_value, own_way, hear)
+		local eject_drive_function = value.eject_drive
+		if eject_drive_function then
+			remote_methods["eject_drive"] = { side_effects = "can repeat", call = function(_, result_path, callback)
+				return codec.serve_call(eject_drive_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local entry = side.register_object(way, "disks.drive_rows.Row", carried.join_fields({ carried.serialize_field("key", carried.text.write(value.key, way .. "/key")), carried.serialize_field("name", carried.text.write(value.name, way .. "/name")), carried.serialize_field("properties", carried.list(property_codec.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
-		Row_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "disks.drive_rows.Row", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("properties", codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties")) }), remote_methods)
+		Row_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(drive_rows.Row)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Row_of.get(entry) or values.reject("Row")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Row_by_registered_object.get(registered_object) or json_validation.reject("Row")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			key = carried.text.read(f.key),
-			name = carried.text.read(f.name),
-			properties = carried.list(property_codec.Property(side), side).read(f.properties),
-			open_place = can["open_place"] and function(told) return carried.call_remote_method(side, at, "open_place", "changes", nil, carried.text, told) end or nil,
-			unlock_place = can["unlock_place"] and function(given, told) return carried.call_remote_method(side, at, "unlock_place", "changes", carried.password.write(given, ""), carried.no_value, told) end or nil,
-			mount_drive = can["mount_drive"] and function(told) return carried.call_remote_method(side, at, "mount_drive", "can repeat", nil, carried.no_value, told) end or nil,
-			unmount_drive = can["unmount_drive"] and function(told) return carried.call_remote_method(side, at, "unmount_drive", "can repeat", nil, carried.no_value, told) end or nil,
-			eject_drive = can["eject_drive"] and function(told) return carried.call_remote_method(side, at, "eject_drive", "can repeat", nil, carried.no_value, told) end or nil,
-		} --: is(own, drive_rows.Row)
-		Row_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			key = codec.text.read(fields.key),
+			name = codec.text.read(fields.name),
+			properties = codec.list(property_codec.Property(endpoint), endpoint).read(fields.properties),
+			open_place = method_names["open_place"] and function(callback) return codec.call_remote_method(endpoint, address, "open_place", "changes", nil, codec.text, callback) end or nil,
+			unlock_place = method_names["unlock_place"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "unlock_place", "changes", codec.password.write(argument, ""), codec.no_value, callback) end or nil,
+			mount_drive = method_names["mount_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "mount_drive", "can repeat", nil, codec.no_value, callback) end or nil,
+			unmount_drive = method_names["unmount_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "unmount_drive", "can repeat", nil, codec.no_value, callback) end or nil,
+			eject_drive = method_names["eject_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "eject_drive", "can repeat", nil, codec.no_value, callback) end or nil,
+		} --: is(remote_object, drive_rows.Row)
+		Row_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key(value)
+	local function key_from_value(value)
 		--: is(value, drive_rows.Row)
 		--: returns(Optional(String))
 		return value.key
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Changes(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(drive_rows.Changes))
-	local function write(value, way)
+function M.Changes(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(drive_rows.Changes))
+	local function write(value, path)
 		--: is(value, drive_rows.Changes)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		return "{" .. carried.join_fields({ carried.serialize_field("rows", carried.list(M.Row(side), side).write(value.rows, way .. "/rows")), carried.serialize_field("gone", carried.list(carried.text, side).write(value.gone, way .. "/gone")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("rows", codec.list(M.Row(endpoint), endpoint).write(value.rows, path .. "/rows")), codec.serialize_field("gone", codec.list(codec.text, endpoint).write(value.gone, path .. "/gone")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(drive_rows.Changes)
-		local f = values.expect_fields(value)
-		return { rows = carried.list(M.Row(side), side).read(f.rows), gone = carried.list(carried.text, side).read(f.gone) }
+		local fields = json_validation.expect_fields(value)
+		return { rows = codec.list(M.Row(endpoint), endpoint).read(fields.rows), gone = codec.list(codec.text, endpoint).read(fields.gone) }
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Listing(side)
-	--: is(side, carried.Endpoint)
-	--: returns(carried.JsonCodec(drive_rows.Listing))
-	local function write(value, way)
+function M.Listing(endpoint)
+	--: is(endpoint, codec.Endpoint)
+	--: returns(codec.JsonCodec(drive_rows.Listing))
+	local function write(value, path)
 		--: is(value, drive_rows.Listing)
-		--: is(way, String)
+		--: is(path, String)
 		--: returns(String)
-		local at = Listing_at.get(value)
-		if at then return carried.serialize_reference(at, {  }) end
-		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_list = value.list
-		calls["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, own_way, hear)
-			return carried.serve_call(own_list, carried.list_page(M.Row(side), side), own_way, hear)
+		local address = Listing_addresses.get(value)
+		if address then return codec.serialize_reference(address, {  }) end
+		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
+		local list_function = value.list
+		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+			return codec.serve_call(list_function, codec.list_page(M.Row(endpoint), endpoint), result_path, callback)
 		end }
-		local own_find_one = value.find_one
-		calls["find_one"] = { side_effects = "reads", call = function(given, own_way, hear)
-			local own_given = carried.text.read(given)
-			return carried.serve_call(function(told) return own_find_one(own_given, told) end, carried.optional(M.Row(side)), own_way, hear)
+		local find_one_function = value.find_one
+		remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+			local argument = codec.text.read(json_value)
+			return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Row(endpoint)), result_path, callback)
 		end }
-		local own_follow_changes = value.follow_changes
-		if own_follow_changes then
-			calls["follow_changes"] = { side_effects = "reads", call = carried.reject_subscription_only_call, subscribe_to_events = function(own_way, hear) return carried.serve_subscription(own_follow_changes, M.Changes(side), own_way, hear) end }
+		local subscribe_to_changes_function = value.subscribe_to_changes
+		if subscribe_to_changes_function then
+			remote_methods["subscribe_to_changes"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_changes_function, M.Changes(endpoint), result_path, callback) end }
 		end
-		local entry = side.register_object(way, "disks.drive_rows.Listing", carried.join_fields({  }), calls)
-		Listing_of.set(entry, value)
-		return entry.object_json
+		local registered_object = endpoint.register_object(path, "disks.drive_rows.Listing", codec.join_fields({  }), remote_methods)
+		Listing_by_registered_object.set(registered_object, value)
+		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(drive_rows.Listing)
-		local f = values.expect_fields(value)
-		local at = values.expect_text(f.at)
-		if values.is_null_or_missing(f.can) then
-			local entry = side.find_object(at)
-			return entry and Listing_of.get(entry) or values.reject("Listing")
+		local fields = json_validation.expect_fields(value)
+		local address = json_validation.expect_text(fields.at)
+		if json_validation.is_null_or_missing(fields.can) then
+			local registered_object = endpoint.find_object(address)
+			return registered_object and Listing_by_registered_object.get(registered_object) or json_validation.reject("Listing")
 		end
-		local can = carried.read_method_names(f.can)
-		local own = {
-			list = function(told) return carried.call_remote_method(side, at, "list", "reads", nil, carried.list_page(M.Row(side), side), told) end,
-			find_one = function(given, told) return carried.call_remote_method(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Row(side)), told) end,
-			follow_changes = can["follow_changes"] and side.subscribe_to_events and function(follower) return carried.subscribe_to_remote_events(side, at, "follow_changes", M.Changes(side), follower) end or nil,
-		} --: is(own, drive_rows.Listing)
-		Listing_at.set(own, at)
-		return own
+		local method_names = codec.read_method_names(fields.can)
+		local remote_object = {
+			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Row(endpoint), endpoint), callback) end,
+			find_one = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
+			subscribe_to_changes = method_names["subscribe_to_changes"] and endpoint.subscribe_to_events and function(listener) return codec.subscribe_to_remote_events(endpoint, address, "subscribe_to_changes", M.Changes(endpoint), listener) end or nil,
+		} --: is(remote_object, drive_rows.Listing)
+		Listing_addresses.set(remote_object, address)
+		return remote_object
 	end
-	local function key()
+	local function key_from_value()
 		--: returns(Optional(String))
 		return nil
 	end
-	return { write = write, read = read, key_from_value = key, types_hash = VERSION }
+	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
 return M

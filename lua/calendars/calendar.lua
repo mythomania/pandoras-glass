@@ -7,7 +7,7 @@
 --       understood, such as an event without a time
 --     find_one(key, told): nil if there is no event with this key now
 --     add_event(event, told): the Event as it is then; of what repeats, the first. nil where one can only read
---     follow_changes(follower): what was added, changed or removed from now on, wherever that was done. An event that repeats is told once, as its first time
+--     subscribe_to_changes(follower): what was added, changed or removed from now on, wherever that was done. An event that repeats is told once, as its first time
 --     remove_with_all_events(told): for good
 --   When.discriminator:
 --     "days": whole days, wherever one is. last_day: with it: the same as the first for a single one
@@ -71,7 +71,7 @@ local M = {}
 --: EventChanged = { discriminator = "changed", event = Event }
 --: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
---: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.ResultCallback(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })) }
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 

@@ -124,7 +124,7 @@ function M.new(options)
 		local own = self.asked
 		options.tools.schedule(function() if own == self.asked and not self.is_closed then read(self) end end, options.tools.now_ms() + QUIET_MS)
 	end
-	local follow = options.folder.follow_changes
+	local follow = options.folder.subscribe_to_changes
 	if follow then
 		self.following = follow({ on_started = function() soon() end, on_interrupted = function() end, on_event = function(name)
 			--: is(name, String)

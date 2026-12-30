@@ -9,7 +9,7 @@
 --   Folders are only identified by their name, so another folder with this name counts as the same.
 --   Tags can't be set conditionally, so they can be set for an object that has just replaced this one.
 --
--- S3 can't rename, so only folder.move_by_copying works. Links, the executable permission and follow_changes aren't supported.
+-- S3 can't rename, so only folder.move_by_copying works. Links, the executable permission and subscribe_to_changes aren't supported.
 -- If the program is killed during an upload in parts, the uploaded parts remain and cost money until they are removed.
 local folders = require("folders.folder")
 local results_from_responses = require("services.results_from_responses")

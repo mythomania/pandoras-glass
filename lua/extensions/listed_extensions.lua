@@ -147,7 +147,7 @@ return function(tools, programs)
 			told(results.success(found and row_of(found.in_program, found.there_extension) or nil))
 		end, false))
 		return steps.operation
-	end, follow_changes = function(follower)
+	end, subscribe_to_changes = function(follower)
 		followers[#followers + 1] = follower
 		tools.schedule(function() follower.on_started({ can_have_missed_events = false }) end, tools.now_ms())
 		return { cancel = function() for i, one in ipairs(followers) do if one == follower then table.remove(followers, i) break end end end }

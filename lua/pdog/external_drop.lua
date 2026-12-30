@@ -33,7 +33,7 @@ function M.read(text, later)
 	end
 	table.sort(types)
 	local spot, screen, x, y = nil, fields.screen, fields.x, fields.y --: is(spot, Optional(presentations.Spot))
-	if type(screen) == "string" and type(x) == "number" and type(y) == "number" then spot = { screen = screen, x = x, y = y } end
+	if type(screen) == "string" and type(x) == "number" and type(y) == "number" then spot = { monitor_connector_name = screen, x = x, y = y } end
 	return { given = selections.create_local_offer({ types = types, write = function(mime, give) give(known[mime]) end }, later), spot = spot }
 end
 
