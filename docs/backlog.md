@@ -141,6 +141,21 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   that; ours doesn't.
 - History must not be what makes something else work: "what if history is corrupted".
 
+## Next, in this order
+
+From December 30. Quotes are the user's, the rest is the assistant's.
+
+1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
+2. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
+   - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
+   - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
+   - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
+   - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
+3. **An icon for Edit:** a pencil.
+4. **The UI is Lua that can be changed on the screen,** and automations: below.
+
+**Vector instructions** don't depend on any of these and can be done at the same time as 2 to 4: "wouldn't be super low priority". See "Vectors" below.
+
 ## Wanted, in no order
 
 What there should be. What is in quotation marks is the user's; much of it was an idea and not an order. The user put what comes next from it "on hold, there's no rush so i
@@ -186,6 +201,7 @@ might as well think carefully about it".
     - **Groups made by hand,** by dragging one button onto another. While dragging, it's visible whether the button will be moved or grouped. Without a name, a group shows the icons of its actions.
     - **A selection** gets the row of the type that all items share. It says what is selected ("198 pictures, 2 texts"), and a click on one of these narrows the selection to it. An action that isn't possible for some says so before the click ("Rotate 195 of 198").
     - **Shortcuts:** buttons show them while Ctrl is held. A click on a shortcut, wherever it's shown, changes it. The marking menu no longer adapts to use; it's changed by dragging entries, also from the row.
+    - **Context menu:** "right click can show the context menu and seven directions". The menu takes the place of one of the marking menu's eight directions; the assistant would take the lower one, and its action moves into the menu.
     - **Settings** in a window with search: first what was changed, then groups by purpose, each setting with where it applies; shortcuts on a drawn keyboard. Also reachable from the tray menu.
     - **Search** finds actions, groups and settings by aliases: "we should have a complete set of aliases". A check refuses an action without any. It also finds words with typos ("like 'trun' or 'rotte'"). Whether it does today wasn't checked.
     - **Learning from wrong guesses:** "we want to approach zero". Somebody who opens Share, doesn't find Resize and then uses it from Edit gets it in Share too, from the first time on. Giving up counts as well. The app only adds, at the end of a group, and
@@ -197,7 +213,9 @@ might as well think carefully about it".
     - **Open:** which changes on the screen turn into which changes of the Lua; what such a function is given; how the app knows that actions belong together; the player and the search window; updates of a default that the user has changed.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
     Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
-  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
+  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29. "for all vector ops obviously we'd need vanilla as fallback": other processors, and web pages.
+    The assistant's: each operation is described once, and plain Lua and the vector versions are generated from that, with the same results. The app chooses at startup by what the processor supports.
+    Useful where many files are processed ("batch"): encoding and decoding images, resizing, checksums.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
