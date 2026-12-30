@@ -57,6 +57,29 @@ Formatting the repository waits for 3 and 4, as they change the layout again.
 
 ## Next, in this order
 
+From December 30. Quotes are the user's, the rest is the assistant's.
+
+1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
+2. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
+   - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
+   - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
+   - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
+   - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
+3. **An icon for Edit:** a pencil.
+4. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
+   - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
+   - Properties are statically typed, the same for every kind of thing, and a value can be a thing. Metadata on our own code is no different.
+   - Views, searches and filters are one thing. These two are described under "Notes", but aren't about notes only.
+   - It needs a design first, which begins with how the code does each of these today.
+5. **The UI is Lua that can be changed on the screen,** and automations: below.
+
+**Vector instructions** don't depend on any of these and can be done at the same time as 2 to 5: "wouldn't be super low priority". See "Vectors" below.
+
+
+## Older steps, from December 29
+
+What isn't finished here has no place in the order above yet, unless a step there names it.
+
 From December 29, the assistant's order: the few causes of most `Mutable`; then 3 below, only the move; then 1, also for what was moved; then readonly,
 immutable with lists, and what has to be closed ("What can't change, and who owns a value"); then the callbacks. The move comes before readonly, so that
 all code is gone through once. 2 waits for the rules of form ("Consistency").
@@ -102,7 +125,9 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
    it has no graphics card or sound.
 6. **Files that are one huge function,** divided once annotations are written by the tool.
 
-## Next, from December 28, evening
+## Older steps, from December 28, evening
+
+The same goes for these.
 
 What is in quotation marks is the user's; the rest is the assistant's summary.
 
@@ -140,21 +165,6 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **To settle later:** how an action gives out a token that leads to it again after a restart. What people say about actions waits for
   that; ours doesn't.
 - History must not be what makes something else work: "what if history is corrupted".
-
-## Next, in this order
-
-From December 30. Quotes are the user's, the rest is the assistant's.
-
-1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
-2. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
-   - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
-   - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
-   - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
-   - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
-3. **An icon for Edit:** a pencil.
-4. **The UI is Lua that can be changed on the screen,** and automations: below.
-
-**Vector instructions** don't depend on any of these and can be done at the same time as 2 to 4: "wouldn't be super low priority". See "Vectors" below.
 
 ## Wanted, in no order
 
