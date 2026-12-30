@@ -1,0 +1,198 @@
+-- How wide and high a picture gets (picture.resizing), and the pixels that it then has (picture.resized, through picture.crop_file).
+local crop_files = require("picture.crop_file")
+local flattened_reading = require("picture.flattened_reading")
+local pictures = require("picture.picture")
+local png_chunk = require("draw.png_chunk")
+local png_files = require("draw.png_file")
+local readings = require("picture.metadata.reading")
+local resizing = require("picture.resizing")
+local support = ...
+local eq, memory = support.eq, support.memory
+local T = {}
+
+local function exactly(n) return { at_least = n, at_most = n } end
+local function made(wanted, w, h)
+	local plan, why = resizing.plan(wanted, w, h)
+	return plan and ("%dx%d"):format(plan.result_width, plan.result_height) or why
+end
+
+function T.one_side_and_the_other_follows()
+	eq(made({ width_limits = exactly(1000) }, 4000, 3000), "1000x750")
+	eq(made({ height_limits = exactly(1500) }, 400, 300), "2000x1500")
+	eq(made({ longer_side_limits = { at_most = 2000 } }, 3000, 4000), "1500x2000")
+	eq(made({ shorter_side_limits = { at_least = 600 } }, 400, 300), "800x600")
+	eq(made({ scale_percent = 50 }, 401, 301), "201x151")
+	eq(made({ width_limits = { at_least = 800, at_most = 1600 } }, 1000, 10), "1000x10")
+	eq(made({ width_limits = { at_least = 800, at_most = 1600 } }, 3200, 20), "1600x10")
+	eq(made({ width_limits = { at_most = 10 } }, 10000, 1), "10x1")
+	eq(made({ scale_percent = 200, longer_side_limits = { at_most = 1000 } }, 700, 700), "1000x1000")
+end
+
+function T.what_does_not_fit_is_decided_by_nobody_else()
+	local both = { width_limits = exactly(800), height_limits = exactly(600) }
+	eq(made(both, 4000, 3000), "800x600")
+	-- Within half a pixel.
+	eq(made(both, 4000, 3001), "800x600")
+	eq(made(both, 3000, 3000), "It doesn't fit the width and height in its proportions.")
+	local function plan(misfit) return assert(resizing.plan({ width_limits = exactly(800), height_limits = exactly(600), when_misfit = misfit }, 3000, 3000)) end
+	local cut, border, stretch = plan("cut"), plan("border"), plan("stretch")
+	eq(cut.scaled_width, 800) eq(cut.scaled_height, 800)
+	eq(border.scaled_width, 600) eq(border.scaled_height, 600)
+	eq(stretch.scaled_width, 800) eq(stretch.scaled_height, 600)
+	for _, one in ipairs({ cut, border, stretch }) do eq(one.result_width .. "x" .. one.result_height, "800x600") end
+	eq(made({ width_limits = { at_least = 2000 }, longer_side_limits = { at_most = 1000 }, when_misfit = "cut" }, 40, 30), "The limits for its width and height contradict each other.")
+	assert(made({ scale_percent = 1e6 }, 4000, 3000):find("too large", 1, true))
+end
+
+-- Whatever is wanted: the result is within the limits, and in proportion where nothing had to give.
+function T.random_wishes_hold()
+	local seed = 1
+	local function random(n)
+		seed = (seed * 16807) % 2147483647
+		return seed % n + 1
+	end
+	local function limits()
+		if random(3) > 1 then return nil end
+		local a, b = random(900), random(900)
+		if random(3) == 1 then b = a end
+		local low, high = math.min(a, b), math.max(a, b)
+		return { at_least = random(3) > 1 and low or nil, at_most = random(3) > 1 and high or nil }
+	end
+	local planned = 0
+	for _ = 1, 20000 do
+		local w, h = random(1000), random(1000)
+		local wanted = { width_limits = limits(), height_limits = limits(), longer_side_limits = limits(), shorter_side_limits = limits(), when_misfit = ({ "cut", "border", "stretch" })[random(4)] }
+		local plan = resizing.plan(wanted, w, h)
+		if plan then
+			planned = planned + 1
+			local rw, rh = plan.result_width, plan.result_height
+			local function holds(limit, value) assert(not limit or value >= (limit.at_least or 0) and value <= (limit.at_most or value), "a limit doesn't hold") end
+			holds(wanted.width_limits, rw)
+			holds(wanted.height_limits, rh)
+			holds(wanted.longer_side_limits, w >= h and rw or rh)
+			holds(wanted.shorter_side_limits, w >= h and rh or rw)
+			if plan.used_misfit ~= "stretch" then
+				local by_w, by_h = plan.scaled_width / w, plan.scaled_height / h
+				assert(math.abs(by_w * h - by_h * h) <= 1 + 1e-6 or math.abs(by_w * w - by_h * w) <= 1 + 1e-6, "not in proportion")
+			end
+			if plan.used_misfit == "cut" then assert(plan.scaled_width >= rw and plan.scaled_height >= rh) end
+			if plan.used_misfit == "border" then assert(plan.scaled_width <= rw and plan.scaled_height <= rh) end
+			if plan.used_misfit then assert(resizing.can_misfit(wanted), "said to fit always") end
+		end
+	end
+	assert(planned > 10000, planned)
+end
+
+function T.read_and_written()
+	local wanted = { width_limits = exactly(800), shorter_side_limits = { at_most = 500 }, scale_percent = 150, when_misfit = "border" }
+	eq(resizing.label(wanted), "150%, width 800 px, shorter side at most 500 px, white border")
+	eq(resizing.label(assert(resizing.read(resizing.written(wanted)))), resizing.label(wanted))
+	eq(resizing.read({ is = "object", fields = { misfit = "cut" } }), nil)
+end
+
+-- Pixels ---------------------------------------------------------------------
+
+local function fail(why) error(why, 0) end
+local sockets, _, pair = support.connections(fail)
+local idle, other_end = pair()
+local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
+local chunk = png_chunk(memory)
+local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, wake = sockets.wake, unix_time = function() return 0 end, memory = memory }) })
+local cropping = crop_files.new({ memory = memory, reading = reading, now_ms = support.now_ms, wake = sockets.wake, quality = function() return 97 end, write = nil })
+local function wait(ask)
+	local value, why, is_done
+	ask(function(...)
+		value, why = ...
+		is_done = true
+	end)
+	local give_up = support.now_ms() + 60000
+	while not is_done do
+		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
+		idle:recv(16, 20)
+	end
+	return value, why
+end
+local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
+local function resized(bytes, dimensions, format, more)
+	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
+	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, is_bare = false, part_dimensions = dimensions }
+	for key, value in pairs(more or {}) do wanted[key] = value end
+	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
+	picture:close()
+	local again = assert(wait(function(done) its.open({ bytes = new.bytes }, done) end))
+	local image = assert(wait(function(done) again:read({ is_stored = true }, done) end))
+	return image, new, again
+end
+local function near(image, x, y, wanted, most)
+	local v = image.px:get(y * image.w + x)
+	local got = { math.floor(v / 2 ^ 24), math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256 }
+	for i = 1, 4 do if math.abs(got[i] - wanted[i]) > most then error(("%d, %d: %s, not %s"):format(x, y, table.concat(got, " "), table.concat(wanted, " ")), 2) end end
+end
+local R, G, B, W = { 255, 200, 30, 40 }, { 255, 30, 180, 60 }, { 255, 40, 60, 210 }, { 255, 240, 240, 230 }
+
+function T.a_jpeg_smaller_larger_cut_and_with_a_border()
+	-- 48 x 32: red, green, blue, light gray.
+	local four = test_file("four.jpg")
+	for _, format in ipairs({ "jpeg", "png" }) do
+		local image = resized(four, { width_limits = exactly(24) }, format)
+		eq(image.w .. "x" .. image.h, "24x16")
+		near(image, 5, 3, R, 12) near(image, 18, 3, G, 12) near(image, 5, 12, B, 12) near(image, 18, 12, W, 12)
+		image = resized(four, { scale_percent = 400 }, format)
+		eq(image.w .. "x" .. image.h, "192x128")
+		near(image, 40, 30, R, 12) near(image, 150, 30, G, 12) near(image, 40, 100, B, 12) near(image, 150, 100, W, 12)
+		image = resized(four, { width_limits = exactly(20), height_limits = exactly(40), when_misfit = "border" }, format)
+		eq(image.w .. "x" .. image.h, "20x40")
+		near(image, 10, 3, { 255, 255, 255, 255 }, 6) near(image, 10, 37, { 255, 255, 255, 255 }, 6)
+		near(image, 4, 16, R, 14) near(image, 15, 24, W, 14)
+		-- 60 x 40 of which 20 columns in the middle stay.
+		image = resized(four, { width_limits = exactly(20), height_limits = exactly(40), when_misfit = "cut" }, format)
+		eq(image.w .. "x" .. image.h, "20x40")
+		near(image, 2, 5, R, 14) near(image, 17, 5, G, 14) near(image, 2, 34, B, 14)
+	end
+end
+
+function T.the_same_dimensions_change_nothing()
+	local four = test_file("four.jpg")
+	local _, new = resized(four, { width_limits = { at_most = 48 } }, "jpeg")
+	local _, same = resized(four, nil, "jpeg")
+	eq(new.bytes == same.bytes, true)
+end
+
+local function png_of(w, h, color)
+	local px = memory.UInt32s(w * h)
+	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, color(x, y)) end end
+	return png_files(memory)({ px = px, w = w, h = h }, nil, nil, { chunks = {}, is_straight = true })
+end
+
+-- What is hidden under transparent pixels must not appear at the edges.
+function T.hidden_colors_stay_hidden()
+	local image = resized(png_of(64, 64, function(x) return x < 33 and 0xffffffff or 0x00000000 end), { width_limits = exactly(20) }, "png")
+	local has_edge = false
+	for i = 0, 399 do
+		local v = image.px:get(i)
+		local alpha = math.floor(v / 2 ^ 24)
+		if alpha > 0 then eq(v % 2 ^ 24, 0xffffff) end
+		has_edge = has_edge or alpha > 0 and alpha < 255
+	end
+	assert(has_edge)
+end
+
+function T.a_plain_color_stays_exactly()
+	for _, percent in ipairs({ 17, 50, 133, 730 }) do
+		local image = resized(png_of(30, 20, function() return 0xff3399cc end), { scale_percent = percent }, "png")
+		for i = 0, image.w * image.h - 1 do eq(image.px:get(i), 0xff3399cc) end
+	end
+end
+
+function T.what_is_drawn_over_it_is_resized_with_it()
+	local image = resized(png_of(40, 40, function() return 0xff000000 end), { scale_percent = 50 }, "png", { over = function(area)
+		local px = memory.UInt32s(area.width * area.height)
+		for y = 0, area.height - 1 do for x = 0, area.width - 1 do px:set(y * area.width + x, x + area.x < 20 and 0xffff0000 or 0) end end
+		return px
+	end })
+	eq(image.w, 20)
+	near(image, 4, 10, { 255, 255, 0, 0 }, 1)
+	near(image, 15, 10, { 255, 0, 0, 0 }, 1)
+end
+
+return T

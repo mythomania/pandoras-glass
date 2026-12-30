@@ -92,6 +92,7 @@ local listing = require("finding.listing")
 local stepping = require("pdog.stepping")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
+local picture_formats = require("pdog.picture_formats")
 local palettes = require("ui.palette")
 local planes = require("ui.plane")
 local reaching = require("pdog.reach")
@@ -215,7 +216,10 @@ M.STOPPED = "It was stopped."
 --:   is_now = Boolean,
 --:   set = Function({}, {}),
 --: }
+-- For a copy of an open picture: how it's saved, its width and height. Then how it's saved with the width and height that the person chose; not called if they gave it up.
+--: AskDimensions = Function({ picture_formats.How, Number, Number, Function({ picture_formats.How }, {}) }, {})
 --: Around = {
+--:   choose_dimensions = Optional(AskDimensions),
 --:   view_setting = Optional(Function({ String }, { Optional(ViewSetting) })),
 --:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),

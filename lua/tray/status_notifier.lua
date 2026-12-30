@@ -34,7 +34,7 @@ local function pixmap(picture)
 	--: is(picture, tray.TrayPicture)
 	--: returns(values.Value)
 	local parts, floor = {}, math.floor --: is(parts, List(String))
-	for i, pixel in ipairs(picture.argb_pixels) do parts[i] = string.char(floor(pixel / 2 ^ 24) % 256, floor(pixel / 65536) % 256, floor(pixel / 256) % 256, pixel % 256) end
+	for i, pixel in ipairs(picture.unmultiplied_argb_pixels) do parts[i] = string.char(floor(pixel / 2 ^ 24) % 256, floor(pixel / 65536) % 256, floor(pixel / 256) % 256, pixel % 256) end
 	return values.items({ values.number(picture.picture_side), values.number(picture.picture_side), values.bytes(table.concat(parts)) })
 end
 

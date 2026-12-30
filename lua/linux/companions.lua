@@ -1,7 +1,7 @@
 -- companions.lua, on Linux: the stream is a socket, 3 in the other process.
 --
 --   companions({ c, memory, architecture, root, socket, now_ms }) -> { start }; as linux.system has them
---   companions.inside(c, memory, parent, architecture, root) -> an Inside; parent: the id of the process that started this one
+--   companions.inside(c, memory, parent, architecture, root) -> an Inside, and its linux.sockets; parent: the id of the process that started this one
 local companions = require("companions")
 local connections = require("linux.connections")
 local libc = require("c.libc")
@@ -93,7 +93,7 @@ function M.inside(c, memory, parent, architecture, root)
 	end, take_low_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }
+	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }, socket
 end
 
 return M

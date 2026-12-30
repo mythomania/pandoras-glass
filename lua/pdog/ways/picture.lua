@@ -616,23 +616,30 @@ return function(o)
 							local ending = how and picture_formats.ending(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
 						end)
-						local function save_to(given, context, moves)
-							--: is(given, invoking.Args); is(context, invoking.Context); is(moves, Boolean)
+						-- As steps.enlarged makes the part that is encoded.
+						local function ask_how(how, hear)
+							--: is(how, picture_formats.How); is(hear, Function({ picture_formats.How }, {}))
+							--: returns()
+							local ask, by = around.choose_dimensions, enlargement()
+							if ask then ask(how, math.floor(part.width * by + 0.5), math.floor(part.height * by + 0.5), hear) end
+						end
+						local function save_to(given, finished, moves, resized)
+							--: is(given, invoking.Args); is(finished, Function({}, {})); is(moves, Boolean); is(resized, Optional(picture_formats.How))
 							--: returns()
 							local folder, written = places.read(given.to)
-							if not folder or not written then return context.finish() end
+							if not folder or not written then return finished() end
 							local name = written
-							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
+							local how = resized or picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
 							if not how then name, how = name .. ".png", picture_formats.read("png") end
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving…")
 							picture.crop(part, how, shapes, enlargement(), function(new, why)
 								if not new then
 									around.say("Not saved: " .. (why or "the image can't be read") .. ".")
-									return context.finish()
+									return finished()
 								end
-								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, context.finish) end
-								if add_to then add_to(name, new.content, folder, false, function() context.finish() end) else context.finish() end
+								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, finished) end
+								if add_to then add_to(name, new.content, folder, false, function() finished() end) else finished() end
 							end)
 						end
 						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.
@@ -643,25 +650,41 @@ return function(o)
 								context.finish()
 							end } end
 							if add_to and save_as then
-								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
-								only[#only + 1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place }, run = function(given, context) save_to(given, context, false) end }
+								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context.finish, true, nil) end }
+								local needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place } --: is(needs, List(invoking.Param))
+								only[#only + 1] = { id = "convert", needs = needs, run = function(given, context) save_to(given, context.finish, false, nil) end }
+								if around.choose_dimensions then only[#only + 1] = { id = "convert_resized", needs = needs, run = function(given, context)
+									local how = picture_formats.read(given.format)
+									if how then ask_how(how, function(resized) save_to(given, way.nothing, false, resized) end) else around.say("Not saved: unknown format.") end
+									context.finish()
+								end } end
 							end
 							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
+						local function save_copy(how, finished)
+							--: is(how, picture_formats.How); is(finished, Function({}, {}))
+							--: returns()
+							-- Encoding a large picture takes a few seconds, and more of them for a size.
+							around.say("Saving a copy…")
+							picture.crop(part, how, shapes, enlargement(), function(new, why)
+								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
+								finished()
+							end)
+						end
 						rest[1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
 								around.say("Not saved: unknown format.")
 								return context.finish()
 							end
-							-- Encoding a large picture takes a few seconds, and more of them for a size.
-							around.say("Saving a copy…")
-							picture.crop(part, how, shapes, enlargement(), function(new, why)
-								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
-								context.finish()
-							end)
+							save_copy(how, context.finish)
 						end }
+						if around.choose_dimensions then rest[#rest + 1] = { id = "convert_resized", needs = rest[1].needs, run = function(given, context)
+							local how = picture_formats.read(given.format)
+							if how then ask_how(how, function(resized) save_copy(resized, way.nothing) end) else around.say("Not saved: unknown format.") end
+							context.finish()
+						end } end
 						if without then rest[#rest + 1] = { id = "save_without_metadata", needs = {}, run = function(_, context)
 							without(is_cropped() and part or nil, shapes, function(new, is_png, said)
 								local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
@@ -669,7 +692,7 @@ return function(o)
 								context.finish()
 							end)
 						end } end
-						if save_as then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context, true) end } end
+						if save_as then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context.finish, true, nil) end } end
 						if not is_changed() then return with_sizes(rest) end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							discard()

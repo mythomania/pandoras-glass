@@ -768,7 +768,7 @@ return function(outside, start)
 			return nil
 		end, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 		open_place = function(address, told) return remote_places.place(address, told) end,
-		open_inside = opener.open_inside, packing = require("pdog.starting.packing")(sys), given_place = given.place, room = sys.room,
+		open_inside = opener.open_inside, packing = require("pdog.starting.packing")(sys), many_converting = require("pdog.starting.converting")(sys, settings, log), further_image_formats = ways.cropping.formats, given_place = given.place, room = sys.room,
 		folder = disk.at, copy = function(placed, place, told) return disk.copy(placed, place, told) end, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = function(path) return disk.at(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 	program = made_program

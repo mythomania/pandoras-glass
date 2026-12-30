@@ -24,7 +24,7 @@ return function(c, memory, turns, now_ms)
 			if not best then return end
 			local size = best.picture_side
 			local bytes = memory.Bytes(size * size * 4)
-			for i, pixel in ipairs(best.argb_pixels) do
+			for i, pixel in ipairs(best.unmultiplied_argb_pixels) do
 				local at = (i - 1) * 4
 				bytes:set(at, pixel % 256)
 				bytes:set(at + 1, math.floor(pixel / 256) % 256)

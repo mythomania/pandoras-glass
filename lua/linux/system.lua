@@ -176,8 +176,10 @@ return function(opts)
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
 
 	local cache = own_path("cache")
+	-- What fontconfig reads of the environment.
+	local font_variables = "FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS"
 	local fonts = fonts_of({ c = opts.c, hb = opts.hb, memory = memory, locale = locale, kept_in = cache and path.join(cache, "fonts") or nil, log = log,
-		getenv = variables("FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS") })
+		getenv = variables(font_variables) })
 
 	local random = file.random
 	local companion = companions.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms })
@@ -584,6 +586,12 @@ return function(opts)
 			name = opts.mixer_name or opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
 		drives = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
+		start_converter = function(quality)
+			--: is(quality, Optional(Number))
+			--: returns(Optional(streams.Stream), Optional(String))
+			return media.start_converter(companion.start, quality, { libraries_folder = own_data and own_data .. "/libraries", known_fonts_file = cache and path.join(cache, "fonts") or nil, system_locale = locale, font_variables = {} }, font_variables, opts.getenv)
+		end,
+		room_for_work = capacity.room_for_work,
 		build_page = function(to)
 			--: is(to, String)
 			return companion.start("start=annotated_lua.page_companion", { to })
