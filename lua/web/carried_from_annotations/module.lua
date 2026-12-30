@@ -14,8 +14,8 @@ local M = {}
 local FORMAT = "3"
 
 local GIVEN = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
-local OF_RESULTS = { Nothing = "carried.nothing", Login = "carried.login", Loss = "carried.loss", Content = "carried.content", Password = "carried.password" }
-local AROUND = { List = "carried.list(%s, side)", Optional = "carried.optional(%s)", ["results.WithLosses"] = "carried.with_losses(%s, side)" }
+local OF_RESULTS = { NoValue = "carried.no_value", Login = "carried.login", DataLoss = "carried.loss", Content = "carried.content", Password = "carried.password" }
+local AROUND = { List = "carried.list(%s, side)", Optional = "carried.optional(%s)", ["results.WithDataLosses"] = "carried.with_losses(%s, side)" }
 
 function M.write(watched, parse, name, read, hash)
 	local own = watched.analyze(parse, name, read)
@@ -50,7 +50,7 @@ function M.write(watched, parse, name, read, hash)
 		if around ~= "Optional" then return "" end
 		local one = kind(args[1])
 		local list = AROUND.List:format(one)
-		if call.way == "listed" and gives == one or gives == list or gives == AROUND["results.WithLosses"]:format(list) then return ' one = "find_one",' end
+		if call.way == "listed" and gives == one or gives == list or gives == AROUND["results.WithDataLosses"]:format(list) then return ' item_method_name = "find_one",' end
 		return ""
 	end
 	local function does(marks)
@@ -86,7 +86,7 @@ function M.write(watched, parse, name, read, hash)
 					local gives, how, tabs = kind(call.gives), does(called.marks), is_optional and "\t\t\t" or "\t\t"
 					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
 					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_%s, %s, own_way, hear) end }'):format(tabs, field, how, field, gives)
+					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_%s, %s, own_way, hear) end }'):format(tabs, field, how, field, gives)
 					if is_optional then lines[#lines + 1] = "\t\tend" end
 					calls[#calls + 1] = table.concat(lines, "\n")
 					local followed = ('function(follower) return carried.follow(side, at, "%s", %s, follower) end'):format(field, gives)
@@ -95,12 +95,12 @@ function M.write(watched, parse, name, read, hash)
 				else
 					local gives, how = kind(call.gives), does(called.marks)
 					local one = one_of(own_name, call, gives)
-					if call.way == "listed" then gives = ("carried.part(%s, side)"):format(gives) end
+					if call.way == "listed" then gives = ("carried.list_page(%s, side)"):format(gives) end
 					local tabs = is_optional and "\t\t\t" or "\t\t"
 					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
 					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "",
-						called.marks and called.marks.Lasting and " lasts = true," or "", call.given and "given" or "_")
+					lines[#lines + 1] = ('%scalls["%s"] = { side_effects = "%s",%s%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "",
+						called.marks and called.marks.ImmutableResult and " is_immutable = true," or "", call.given and "given" or "_")
 					if call.given then
 						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(tabs, kind(call.given))
 						lines[#lines + 1] = ("%s\treturn carried.give(function(told) return own_%s(own_given, told) end, %s, own_way, hear)"):format(tabs, field, gives)
@@ -134,9 +134,9 @@ function M.write(watched, parse, name, read, hash)
 		if thing then
 			add("\t\tlocal at = %s_at.get(value)", own_name)
 			add("\t\tif at then return carried.reference(at, { %s }) end", table.concat(literals, ", "))
-			add("\t\tlocal calls = {} --: is(calls, Map(String, carried.Callable))")
+			add("\t\tlocal calls = {} --: is(calls, Map(String, carried.RemoteMethod))")
 			for _, one in ipairs(calls) do add("%s", one) end
-			add("\t\tlocal entry = side.add(way, \"%s\", carried.join({ %s }), calls)", name .. "." .. own_name, table.concat(written, ", "))
+			add("\t\tlocal entry = side.register_object(way, \"%s\", carried.join({ %s }), calls)", name .. "." .. own_name, table.concat(written, ", "))
 			for _, one in ipairs({ own_name, unpack(own.declared.extended[own_name] or {}) }) do add("\t\t%s_of.set(entry, value)", one) end
 			add("\t\treturn entry.text")
 		else add('\t\treturn "{" .. carried.join({ %s }) .. "}"', table.concat(written, ", ")) end
@@ -148,7 +148,7 @@ function M.write(watched, parse, name, read, hash)
 		if thing then
 			add("\t\tlocal at = values.text(f.at)")
 			add("\t\tif values.is_nil(f.can) then")
-			add("\t\t\tlocal entry = side.find(at)")
+			add("\t\t\tlocal entry = side.find_object(at)")
 			add("\t\t\treturn entry and %s_of.get(entry) or values.wrong(\"%s\")", own_name, own_name)
 			add("\t\tend")
 			if table.concat(reads):find('can["', 1, true) then add("\t\tlocal can = carried.names(f.can)") end
@@ -255,16 +255,16 @@ function M.write(watched, parse, name, read, hash)
 	put("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
 	for _, own_name in ipairs(own.declared.order) do
 		if is_addressed(own_name) then
-			put("local %s_of = weak.create() --: is(%s_of, weak.Weak(carried.Entry, %s.%s))", own_name, own_name, short, own_name)
-			put("local %s_at = weak.create() --: is(%s_at, weak.Weak(%s.%s, String))", own_name, own_name, short, own_name)
+			put("local %s_of = weak.create() --: is(%s_of, weak.WeakTable(carried.Entry, %s.%s))", own_name, own_name, short, own_name)
+			put("local %s_at = weak.create() --: is(%s_at, weak.WeakTable(%s.%s, String))", own_name, own_name, short, own_name)
 		end
 	end
 	for i, own_name in ipairs(own.declared.order) do
 		local side = has_side(bodies[i])
 		put("")
 		put("function M.%s(%s)", own_name, side)
-		put("\t--: is(%s, carried.Side)", side)
-		put("\t--: returns(carried.Carried(%s.%s))", short, own_name)
+		put("\t--: is(%s, carried.Endpoint)", side)
+		put("\t--: returns(carried.JsonCodec(%s.%s))", short, own_name)
 		put("%s", bodies[i])
 		put("\treturn { write = write, read = read, key = key, version = VERSION }")
 		put("end")

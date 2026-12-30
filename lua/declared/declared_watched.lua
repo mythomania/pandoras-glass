@@ -7,9 +7,9 @@ local plan_watched = require("plans.plan_watched")
 
 --: Declared_plan = { does = "declared.Declared.plan", on = declared.Declared, result = Optional(results.Result(plan.Plan)) }
 --: Declared_list_earlier = { does = "declared.Declared.list_earlier", on = declared.Declared, result = Optional(results.Result(List(plan.Snapshot))) }
---: Call = OneOf(Declared_plan, Declared_list_earlier, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
+--: Call = OneOf(Declared_plan, Declared_list_earlier, plan_watched.Plan_carry_out, plan_watched.Plan_discard, plan_watched.Snapshot_plan_return)
 --: Watcher = { began = watching.CallStartedCallback(Call) }
---: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
+--: Visitor = { Declared = Optional(Function({ declared.Declared }, {})), Plan = Optional(Function({ plan.Plan }, {})), Snapshot = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -23,7 +23,7 @@ end
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(plan_watched.Visitor)
-	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
+	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
 end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
@@ -36,16 +36,16 @@ local function kind_plan_Plan(watcher)
 	--: returns(watching.ValueWrapper(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
-local function walk_plan_Earlier(value, visitor)
+local function walk_plan_Snapshot(value, visitor)
 	--: is(value, plan.Snapshot)
 	--: is(visitor, Visitor)
 	--: returns()
-	plan_watched.walks.Earlier(value, plan_visitor(visitor))
+	plan_watched.walks.Snapshot(value, plan_visitor(visitor))
 end
-local function kind_plan_Earlier(watcher)
+local function kind_plan_Snapshot(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(plan.Snapshot, plan.Snapshot))
-	return plan_watched.kinds.Earlier(plan_watcher(watcher))
+	return plan_watched.kinds.Snapshot(plan_watcher(watcher))
 end
 
 function kinds.Declared(watcher)
@@ -68,7 +68,7 @@ function kinds.Declared(watcher)
 				local call = { does = "declared.Declared.plan", on = on(), result = result } --: is(call, Declared_plan)
 				return call
 			end),
-			list_earlier = own_list_earlier and watching.wrap_async_function(own_list_earlier, watching.list(kind_plan_Earlier(watcher)), watcher.began, function(result)
+			list_earlier = own_list_earlier and watching.wrap_async_function(own_list_earlier, watching.list(kind_plan_Snapshot(watcher)), watcher.began, function(result)
 				local call = { does = "declared.Declared.list_earlier", on = on(), result = result } --: is(call, Declared_list_earlier)
 				return call
 			end) or nil,
@@ -105,16 +105,16 @@ function M.visit(call, visitor)
 	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "declared.Declared.plan" then
 		walks.Declared(call.on, visitor)
 		watching.walk_result(walk_plan_Plan)(call.result, visitor)
 	else
 		walks.Declared(call.on, visitor)
-		watching.walk_result(watching.walk_list(walk_plan_Earlier))(call.result, visitor)
+		watching.walk_result(watching.walk_list(walk_plan_Snapshot))(call.result, visitor)
 	end
 end
 
@@ -123,14 +123,14 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "plan.Plan.carry_out" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		return plan_watched.to_text(call)
 	elseif call.does == "declared.Declared.plan" then
 		return texts.Declared(call.on) .. ": plan()" .. watching.result_text(plan_watched.texts.Plan)(call.result)
 	else
-		return texts.Declared(call.on) .. ": list_earlier()" .. watching.result_text(watching.list_text(plan_watched.texts.Earlier))(call.result)
+		return texts.Declared(call.on) .. ": list_earlier()" .. watching.result_text(watching.list_text(plan_watched.texts.Snapshot))(call.result)
 	end
 end
 

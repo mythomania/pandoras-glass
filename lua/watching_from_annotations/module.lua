@@ -12,7 +12,7 @@
 -- Types that are `local` to the file belong to its own functions and not to the interface: they can have anything in them.
 local M = {}
 
--- "results.Told" of results.Told(T), and T.
+-- "results.ResultCallback" of results.ResultCallback(T), and T.
 local function call_of(node, aliases)
 	if node.type ~= "Call" then return nil end
 	local callee = node.callee
@@ -22,9 +22,9 @@ local function call_of(node, aliases)
 end
 
 -- A type with a parameter that is written out, as each use of it is a thing of its own.
-local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
+local WRITING = "{ write = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }), finish = Function({ results.ResultCallback(T) }, { results.Operation }), cancel = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }"
 
-local MARKS = { ReadOnly = true, Lasting = true, Idempotent = true, Destructive = true, Key = true }
+local MARKS = { ReadOnly = true, ImmutableResult = true, Idempotent = true, Destructive = true, Key = true }
 -- The same type without what results.ReadOnly and the others say, which is in `marks` of what they were around: { ReadOnly = true }
 local function unmarked(node)
 	if node.type == "Table" then for _, item in ipairs(node.items) do item.value = unmarked(item.value) end
@@ -35,7 +35,7 @@ local function unmarked(node)
 			local inner = node.args[1]
 			inner.marks = inner.marks or {}
 			inner.marks[callee.key.value] = true
-			if inner.marks.Lasting then inner.marks.ReadOnly = true end
+			if inner.marks.ImmutableResult then inner.marks.ReadOnly = true end
 			if inner.marks.ReadOnly and inner.marks.Destructive then error("both ReadOnly and Destructive", 0) end
 			return inner
 		end
@@ -162,7 +162,7 @@ function analyzed(own_declared)
 		return false
 	end
 	local function named(node) return node.type == "Name" and aliases[node.name] or node end
-	-- "Content" of results.Content(String), or "Nothing" of results.Nothing, or nil; and "Floats" of results.Content(memories.Floats)
+	-- "Content" of results.Content(String), or "Nothing" of results.NoValue, or nil; and "Floats" of results.Content(memories.Floats)
 	local function of_results(node)
 		node = named(node)
 		if node.type == "Call" then
@@ -233,7 +233,7 @@ function analyzed(own_declared)
 		local takes = args[1].items
 		local last, result = #takes > 0 and takes[#takes].value or nil, args[2].items[1]
 		local ends_with = last and call_of(last, aliases)
-		if #takes <= 1 and ends_with ~= "results.Told" and ends_with ~= "results.Follower" and not (last and result and result.value.type == "Name" and result.value.name == "Boolean") then
+		if #takes <= 1 and ends_with ~= "results.ResultCallback" and ends_with ~= "results.Follower" and not (last and result and result.value.type == "Name" and result.value.name == "Boolean") then
 			if #args[2].items > 1 then fail(node, "this function") end
 			return { does = own_declared.short .. "." .. own .. "." .. field, type = own .. "_" .. field, own = own, field = field, where = own .. "." .. field, given = last, gives = result and result.value or nil, way = result and "answered" or "begun" }
 		end
@@ -241,10 +241,10 @@ function analyzed(own_declared)
 		local called, inner = call_of(last, aliases)
 		local call = { does = own_declared.short .. "." .. own .. "." .. field, type = own .. "_" .. field, own = own, field = field, where = own .. "." .. field, given = #takes == 2 and takes[1].value or nil }
 		if called == "results.Follower" and #takes == 1 then call.way, call.gives = "followed", inner[1]
-		elseif called ~= "results.Told" or #takes > 2 then fail(node, "this function")
+		elseif called ~= "results.ResultCallback" or #takes > 2 then fail(node, "this function")
 		else
 			local part, of = call_of(inner[1], aliases)
-			if part == "results.Part" then call.way, call.gives = "listed", of[1] else call.way, call.gives = "called", inner[1] end
+			if part == "results.ListPage" then call.way, call.gives = "listed", of[1] else call.way, call.gives = "called", inner[1] end
 		end
 		return call
 	end
@@ -333,7 +333,7 @@ function M.write(parse, name, read)
 	-- And as a watcher gets it.
 	local function noted(node)
 		local special = of_results(node)
-		if special == "Content" then return "watching.Content" elseif special == "Login" then return "watching.SeenLogin" end
+		if special == "Content" then return "watching.Content" elseif special == "Login" then return "watching.RedactedCredentials" end
 		node = named(node)
 		local other, other_name = other_of(node)
 		if other and other.has_content(other_name) then return other.declared.short .. "_watched." .. other_name end
@@ -342,18 +342,18 @@ function M.write(parse, name, read)
 			local called, args = call_of(node, aliases)
 			local all = {}
 			for i, one in ipairs(args) do all[i] = noted(one) end
-			return (called == "results.WithLosses" and "watching.SeenWithLosses" or called) .. "(" .. table.concat(all, ", ") .. ")"
+			return (called == "results.WithDataLosses" and "watching.ObservedWithDataLosses" or called) .. "(" .. table.concat(all, ", ") .. ")"
 		end
 		return full(node)
 	end
 
 	-- For each kind of type what lua/watching.lua has for it: `by`: "kind", "text" or "walk"
 	local OWN = { kind = "kinds.%s(watcher)", text = "texts.%s", walk = "walks.%s" }
-	local GIVEN = { kind = { String = "watching.text", Number = "watching.number", Boolean = "watching.boolean", Nothing = "watching.nothing", Login = "watching.login", Loss = "watching.loss" },
-		text = { String = "watching.quoted", Number = "watching.number_text", Boolean = "watching.boolean_text", Nothing = "watching.nothing_text", Login = "watching.login_text", Content = "watching.content_text", Loss = "watching.loss_text" }, walk = {} }
-	local AROUND = { kind = { List = "watching.list", Map = "watching.map", Optional = "watching.optional", ["results.WithLosses"] = "watching.with_losses" },
-		text = { List = "watching.list_text", Map = "watching.map_text", Optional = "watching.optional_text", ["results.WithLosses"] = "watching.losses_text" },
-		walk = { List = "watching.walk_list", Map = "watching.walk_map", Optional = "watching.walk_optional", ["results.WithLosses"] = "watching.walk_losses" } }
+	local GIVEN = { kind = { String = "watching.text", Number = "watching.number", Boolean = "watching.boolean", NoValue = "watching.no_value", Login = "watching.login", DataLoss = "watching.loss" },
+		text = { String = "watching.quoted", Number = "watching.number_text", Boolean = "watching.boolean_text", NoValue = "watching.nothing_text", Login = "watching.login_text", Content = "watching.content_text", DataLoss = "watching.loss_text" }, walk = {} }
+	local AROUND = { kind = { List = "watching.list", Map = "watching.map", Optional = "watching.optional", ["results.WithDataLosses"] = "watching.with_losses" },
+		text = { List = "watching.list_text", Map = "watching.map_text", Optional = "watching.optional_text", ["results.WithDataLosses"] = "watching.losses_text" },
+		walk = { List = "watching.walk_list", Map = "watching.walk_map", Optional = "watching.walk_optional", ["results.WithDataLosses"] = "watching.walk_losses" } }
 	-- The locals that each module makes of another one.
 	local OF_OTHERS = { kind = "kind_%s_%s(watcher)", text = "%s_watched.texts.%s", walk = "walk_%s_%s" }
 	-- where: of content. For "walk", nil if there can be no thing in it.
@@ -431,7 +431,7 @@ function M.write(parse, name, read)
 		local own = has_content(call.own) and call.own or short .. "." .. call.own
 		local gives = call.gives and noted(call.gives) or ""
 		put("--: %s = { does = %q, on = %s%s%s }", call.type, call.does, own, call.given and ", given = " .. noted(call.given) or "",
-			call.way == "begun" and "" or call.way == "answered" and (", answer = Optional(watching.Answer(%s))"):format(gives) or call.way == "followed" and (", heard = Optional(watching.Heard(%s))"):format(gives) or call.way == "listed" and (", part = Number, result = Optional(results.Result(watching.SomeOf(%s)))"):format(gives)
+			call.way == "begun" and "" or call.way == "answered" and (", answer = Optional(watching.ReturnValue(%s))"):format(gives) or call.way == "followed" and (", heard = Optional(watching.SubscriptionEvent(%s))"):format(gives) or call.way == "listed" and (", part = Number, result = Optional(results.Result(watching.ObservedListPage(%s)))"):format(gives)
 				or (", result = Optional(results.Result(%s))"):format(gives))
 		union[i] = call.type
 	end
@@ -439,7 +439,7 @@ function M.write(parse, name, read)
 	-- Without anything to call, it only says what is content in what the calls of others are given.
 	local has_calls = #union > 0
 	if #union > 1 or has_calls and union[1] ~= "Call" then put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1]) end
-	put("--: Watcher = { %s%s }", has_calls and "began = watching.Began(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
+	put("--: Watcher = { %s%s }", has_calls and "began = watching.CallStartedCallback(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
 	local things = {}
 	for _, own in ipairs(order) do if is_thing(types[own]) then things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own, has_content(own) and own or short .. "." .. own) end end
 	local function things_of(other)
@@ -523,7 +523,7 @@ function M.write(parse, name, read)
 				end
 				put("local function kind_%s_%s(watcher)", own, name_there)
 				put("\t--: is(watcher, Watcher)")
-				put("\t--: returns(watching.Kind(%s.%s, %s))", own, name_there, noted_type)
+				put("\t--: returns(watching.ValueWrapper(%s.%s, %s))", own, name_there, noted_type)
 				put("\treturn %s_watched.kinds.%s(%s_watcher(watcher))", own, name_there, own)
 				put("end")
 			end
@@ -561,7 +561,7 @@ function M.write(parse, name, read)
 		if call.way == "begun" or call.way == "answered" then
 			local takes = call.given and what_for("kind", call.given, call.where)
 			add("function(%s)", takes and "given" or "")
-			if takes then add("\t\t\tlocal given_noted = %s.note(given)", takes) end
+			if takes then add("\t\t\tlocal given_noted = %s.create_observed_value(given)", takes) end
 			local handed = ("%s(%s)"):format(original, takes and takes .. ".unwrap(given)" or "")
 			local call_made = ("{ does = %q, on = on()%s%s }"):format(call.does, takes and ", given = given_noted" or "", gives and ", answer = answer" or "")
 			if not gives then
@@ -569,7 +569,7 @@ function M.write(parse, name, read)
 				add("\t\t\twatcher.began(call)")
 				add("\t\t\t%s", handed)
 			else
-				add("\t\t\treturn watching.answered(function() return %s end, %s, watcher.began, function(answer)", handed, gives)
+				add("\t\t\treturn watching.wrap_sync_function(function() return %s end, %s, watcher.began, function(answer)", handed, gives)
 				add("\t\t\t\tlocal call = %s --: is(call, %s)", call_made, call.type)
 				add("\t\t\t\treturn call")
 				add("\t\t\tend)()")
@@ -582,7 +582,7 @@ function M.write(parse, name, read)
 		local parameters = call.way == "followed" and "heard" or call.way == "listed" and "part, result" or "result"
 		local function finish(prefix, asked, suffix)
 			local only = call.way == "followed" and watched_ones(call.gives) or nil
-			add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, only and "followed_in_part" or call.way, asked, gives, parameters)
+			add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, only and "followed_in_part" or call.way == "called" and "wrap_async_function" or call.way == "listed" and "wrap_list_function" or "observe_subscription", asked, gives, parameters)
 			add("\t\t\t\tlocal call = %s --: is(call, %s)", made, call.type)
 			add("\t\t\t\treturn call")
 			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or only and ", " .. only or "", suffix)
@@ -590,7 +590,7 @@ function M.write(parse, name, read)
 		if call.given then
 			local takes = what_for("kind", call.given, call.where)
 			add("function(given, told)")
-			add("\t\t\tlocal given_noted = %s.note(given)", takes)
+			add("\t\t\tlocal given_noted = %s.create_observed_value(given)", takes)
 			finish("\t\t\treturn ", ("function(own_told) return %s(%s.unwrap(given), own_told) end"):format(original, takes), "(told)")
 			add("\t\tend")
 		else finish("", original, "") end
@@ -604,10 +604,10 @@ function M.write(parse, name, read)
 		put("")
 		put("function kinds.%s(%s)", own, (has or content) and "watcher" or "_")
 		put("\t--: is(%s, Watcher)", (has or content) and "watcher" or "_")
-		put("\t--: returns(watching.Kind(%s.%s, %s))", short, own, seen)
+		put("\t--: returns(watching.ValueWrapper(%s.%s, %s))", short, own, seen)
 		-- What each of the three does with a value.
 		local function begin(what) put("\tlocal function %s(value)", what) put("\t\t--: is(value, %s.%s)", short, own) end
-		local function returns(what) put("\t\t--: returns(%s)", what == "note" and seen or short .. "." .. own) end
+		local function returns(what) put("\t\t--: returns(%s)", what == "create_observed_value" and seen or short .. "." .. own) end
 		if node.type == "Table" then
 			local wraps, unwraps, notes, originals = {}, {}, {}, {}
 			for _, item in ipairs(node.items) do
@@ -628,12 +628,12 @@ function M.write(parse, name, read)
 					local how, inner = what_for("kind", value, own .. "." .. field), has_functions(value, {})
 					wraps[#wraps + 1] = inner and ("%s = %s.wrap(value.%s)"):format(field, how, field) or plain
 					unwraps[#unwraps + 1] = inner and ("%s = %s.unwrap(value.%s)"):format(field, how, field) or plain
-					notes[#notes + 1] = next(places_in(value, "", {}, {})) and ("%s = %s.note(value.%s)"):format(field, how, field) or plain
+					notes[#notes + 1] = next(places_in(value, "", {}, {})) and ("%s = %s.create_observed_value(value.%s)"):format(field, how, field) or plain
 				end
 			end
 			if content then
-				begin("note")
-				returns("note")
+				begin("create_observed_value")
+				returns("create_observed_value")
 				put("\t\tlocal own = { %s } --: is(own, %s)", table.concat(notes, ", "), own)
 				if thing then
 					local all = {}
@@ -657,7 +657,7 @@ function M.write(parse, name, read)
 				if thing then
 					for _, one in ipairs(originals) do put("\t\t%s", one) end
 					put("\t\tlocal kept = {} --: is(kept, List(%s.%s))", short, own)
-					put("\t\tlocal function on() return %s end", content and "note(kept[1] or value)" or "kept[1] or value")
+					put("\t\tlocal function on() return %s end", content and "create_observed_value(kept[1] or value)" or "kept[1] or value")
 				end
 				put(thing and "\t\tlocal wrapped = {" or "\t\treturn {")
 				for _, one in ipairs(wraps) do put("\t\t\t%s,", (one:gsub("%%", "%%%%"))) end
@@ -709,7 +709,7 @@ function M.write(parse, name, read)
 					if i == #args then put("\t\telse %s end", way(one, plain)) else put("\t\t%s %s then %s", i == 1 and "if" or "elseif", test, way(one, plain)) end
 				end
 			end
-			for _, what in ipairs({ content and "note" or "", has and "unwrap" or "", has and "wrap" or "" }) do
+			for _, what in ipairs({ content and "create_observed_value" or "", has and "unwrap" or "", has and "wrap" or "" }) do
 				if what ~= "" then
 					begin(what)
 					returns(what)
@@ -717,7 +717,7 @@ function M.write(parse, name, read)
 					put("\tend")
 				end
 			end
-			put("\treturn { wrap = %s, unwrap = %s, note = %s }", has and "wrap" or "function(value) return value end", has and "unwrap" or "function(value) return value end", content and "note" or "function(value) return value end")
+			put("\treturn { wrap = %s, unwrap = %s, create_observed_value = %s }", has and "wrap" or "function(value) return value end", has and "unwrap" or "function(value) return value end", content and "create_observed_value" or "function(value) return value end")
 			put("end")
 			put("function texts.%s(value)", own)
 			put("\t--: is(value, %s)", seen)
@@ -739,7 +739,7 @@ function M.write(parse, name, read)
 			end
 		end
 		if node.type == "Table" then
-			put("\treturn { wrap = %s, unwrap = %s, note = %s }", has and "wrap" or "function(value) return value end", is_listener(node) and "wrap" or has and "unwrap" or "function(value) return value end", content and "note" or "function(value) return value end")
+			put("\treturn { wrap = %s, unwrap = %s, create_observed_value = %s }", has and "wrap" or "function(value) return value end", is_listener(node) and "wrap" or has and "unwrap" or "function(value) return value end", content and "create_observed_value" or "function(value) return value end")
 			put("end")
 			local shown, walked = {}, {}
 			for _, item in ipairs(node.items) do

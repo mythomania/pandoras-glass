@@ -63,7 +63,7 @@ return function(o, of)
 				local own = type(one) == "table" and one.is == "object" and one.fields or nil
 				local called = own and own.name
 				if not own or type(called) ~= "string" then continue end
-				local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_so
+				local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
 				if own.is == "text" and type(text) == "string" then all[#all + 1], named[called] = { is = "text", name = called, text = text }, text
 				elseif own.is == "number" and type(number) == "number" then all[#all + 1], named[called] = { is = "number", name = called, number = number }, number
 				elseif own.is == "time" and type(time) == "number" then all[#all + 1], named[called] = { is = "time", name = called, unix_seconds = time }, time
@@ -179,7 +179,7 @@ return function(o, of)
 				local key, is_other = take(row)
 				if key and is_other then others[#others + 1] = key end
 			end
-			for _, key in ipairs(values.is_list(changes.fields.gone) and values.items(changes.fields.gone) or {}) do
+			for _, key in ipairs(values.is_list(changes.fields.deleted_keys) and values.items(changes.fields.deleted_keys) or {}) do
 				if type(key) == "string" and drop(key) then others[#others + 1] = key end
 			end
 			if #others > 0 then shown.changed(others) end

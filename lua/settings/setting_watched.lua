@@ -61,13 +61,13 @@ end
 function kinds.TextValue(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.TextValue, TextValue))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.TextValue)
 		--: returns(TextValue)
 		local own = { is = "text", text = watching.content(keeps(watcher, "TextValue.text")).create_observed_value(value.text) } --: is(own, TextValue)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.TextValue(value)
 	--: is(value, TextValue)
@@ -78,13 +78,13 @@ end
 function kinds.TextsValue(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.TextsValue, TextsValue))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.TextsValue)
 		--: returns(TextsValue)
 		local own = { is = "texts", texts = watching.list(watching.content(keeps(watcher, "TextsValue.texts"))).create_observed_value(value.texts) } --: is(own, TextsValue)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.TextsValue(value)
 	--: is(value, TextsValue)
@@ -95,13 +95,13 @@ end
 function kinds.OtherValue(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.OtherValue, OtherValue))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.OtherValue)
 		--: returns(OtherValue)
 		local own = { is = "other", written = watching.content(keeps(watcher, "OtherValue.written")).create_observed_value(value.written) } --: is(own, OtherValue)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.OtherValue(value)
 	--: is(value, OtherValue)
@@ -112,7 +112,7 @@ end
 function kinds.Value(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.Value, Value))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.Value)
 		--: returns(Value)
 		if value.is == "yes or no" then return kinds.YesOrNoValue(watcher).create_observed_value(value)
@@ -121,7 +121,7 @@ function kinds.Value(watcher)
 		elseif value.is == "texts" then return kinds.TextsValue(watcher).create_observed_value(value)
 		else return kinds.OtherValue(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Value(value)
 	--: is(value, Value)
@@ -240,7 +240,7 @@ end
 function kinds.Place(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.Place, Place))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.Place)
 		--: returns(Place)
 		local own = { name = value.name, value = watching.optional(kinds.Value(watcher)).create_observed_value(value.value), change = value.change, forget = value.forget } --: is(own, Place)
@@ -258,7 +258,7 @@ function kinds.Place(watcher)
 		local own_change = value.change
 		local own_forget = value.forget
 		local kept = {} --: is(kept, List(setting.Place))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			name = value.name,
 			value = value.value,
@@ -278,7 +278,7 @@ function kinds.Place(watcher)
 		Place_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Place(value)
 	--: is(value, Place)
@@ -296,7 +296,7 @@ end
 function kinds.State(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(setting.State, State))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, setting.State)
 		--: returns(State)
 		local own = { in_effect = watching.optional(kinds.Value(watcher)).create_observed_value(value.in_effect), default = watching.optional(kinds.Value(watcher)).create_observed_value(value.default), places = watching.list(kinds.Place(watcher)).create_observed_value(value.places), comes_from = watching.optional(kinds.Place(watcher)).create_observed_value(value.comes_from), waits_for = value.waits_for } --: is(own, State)
@@ -318,7 +318,7 @@ function kinds.State(watcher)
 			waits_for = value.waits_for,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.State(value)
 	--: is(value, State)

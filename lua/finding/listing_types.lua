@@ -11,10 +11,10 @@ local own = {
 		},
 		functions = {},
 		key = "key", counts_as = {  } },
-	["finding.listing.Changes"] = { is = "record",
+	["finding.listing.ListChanges"] = { is = "record",
 		fields = {
 			{ name = "rows", data_type = { is = "list", element_type = { is = "type", name = "finding.listing.Row" } } },
-			{ name = "gone", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
+			{ name = "deleted_keys", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -23,7 +23,7 @@ local own = {
 		functions = {
 			{ name = "list", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = nil, result_type = { is = "part", element_type = { is = "type", name = "finding.listing.Row" } }, is_optional = false },
 			{ name = "find_one", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "text", sensitivity = "nothing private" }, result_type = { is = "optional", value_type = { is = "type", name = "finding.listing.Row" } }, is_optional = false },
-			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { is = "type", name = "finding.listing.Changes" }, is_optional = true },
+			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { is = "type", name = "finding.listing.ListChanges" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

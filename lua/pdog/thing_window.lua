@@ -2806,7 +2806,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local function give_up(result)
 					--: is(result, results.Result(Boolean))
 					--: returns()
-					reach.call(writing, "give_up", nil, function() hear(result) end)
+					reach.call(writing, "cancel", nil, function() hear(result) end)
 				end
 				local function go_on()
 					--: returns()

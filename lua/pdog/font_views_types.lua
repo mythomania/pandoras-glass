@@ -18,7 +18,7 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.Described"] = { is = "record",
+	["pdog.font_views.FontDescription"] = { is = "record",
 		fields = {
 			{ name = "faces", data_type = { is = "number" } },
 			{ name = "names", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
@@ -53,7 +53,7 @@ local own = {
 	["pdog.font_views.FontViews"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "describe", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.font_views.ToDescribe" }, result_type = { is = "type", name = "pdog.font_views.Described" }, is_optional = false },
+			{ name = "describe", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.font_views.ToDescribe" }, result_type = { is = "type", name = "pdog.font_views.FontDescription" }, is_optional = false },
 			{ name = "names", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.font_views.Codes" }, result_type = { is = "type", name = "pdog.font_views.Named" }, is_optional = false },
 			{ name = "letters", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "pdog.font_views.Letters" }, is_optional = false },
 		},

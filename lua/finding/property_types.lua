@@ -18,7 +18,7 @@ local own = {
 			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { is = "optional", value_type = { is = "text", sensitivity = "content" } }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
-	["finding.property.OwnNumber"] = { is = "record",
+	["finding.property.NumberProperty"] = { is = "record",
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "number" } },
 			{ name = "name", data_type = { is = "text", sensitivity = "nothing private" } },
@@ -38,11 +38,11 @@ local own = {
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "yes or no" } },
 			{ name = "name", data_type = { is = "text", sensitivity = "nothing private" } },
-			{ name = "is_so", data_type = { is = "yes or no" } },
+			{ name = "is_true", data_type = { is = "yes or no" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["finding.property.Property"] = { is = "cases", field = "is", case_names = { "finding.property.Text", "finding.property.OwnNumber", "finding.property.Time", "finding.property.YesOrNo" } },
+	["finding.property.Property"] = { is = "cases", field = "is", case_names = { "finding.property.Text", "finding.property.NumberProperty", "finding.property.Time", "finding.property.YesOrNo" } },
 	["finding.property.Has"] = { is = "record",
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "has" } },
@@ -50,7 +50,7 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["finding.property.TextHas"] = { is = "record",
+	["finding.property.TextContains"] = { is = "record",
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "text has" } },
 			{ name = "name", data_type = { is = "optional", value_type = { is = "text", sensitivity = "nothing private" } } },
@@ -58,7 +58,7 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["finding.property.TextIs"] = { is = "record",
+	["finding.property.TextEquals"] = { is = "record",
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "text is" } },
 			{ name = "name", data_type = { is = "optional", value_type = { is = "text", sensitivity = "nothing private" } } },
@@ -70,8 +70,8 @@ local own = {
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "number from to" } },
 			{ name = "name", data_type = { is = "optional", value_type = { is = "text", sensitivity = "nothing private" } } },
-			{ name = "from", data_type = { is = "optional", value_type = { is = "number" } } },
-			{ name = "to", data_type = { is = "optional", value_type = { is = "number" } } },
+			{ name = "min_number", data_type = { is = "optional", value_type = { is = "number" } } },
+			{ name = "max_number", data_type = { is = "optional", value_type = { is = "number" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -88,7 +88,7 @@ local own = {
 		fields = {
 			{ name = "is", data_type = { is = "just", text = "is so" } },
 			{ name = "name", data_type = { is = "optional", value_type = { is = "text", sensitivity = "nothing private" } } },
-			{ name = "is_so", data_type = { is = "yes or no" } },
+			{ name = "is_true", data_type = { is = "yes or no" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -106,7 +106,7 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["finding.property.Condition"] = { is = "cases", field = "is", case_names = { "finding.property.Has", "finding.property.TextHas", "finding.property.TextIs", "finding.property.NumberFromTo", "finding.property.TimeFromBefore", "finding.property.IsSo", "finding.property.Not", "finding.property.AnyOf" } },
+	["finding.property.Condition"] = { is = "cases", field = "is", case_names = { "finding.property.Has", "finding.property.TextContains", "finding.property.TextEquals", "finding.property.NumberFromTo", "finding.property.TimeFromBefore", "finding.property.IsSo", "finding.property.Not", "finding.property.AnyOf" } },
 } --: is(own, described.Types)
 
 return described.merge(own, {  })

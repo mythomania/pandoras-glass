@@ -7,11 +7,11 @@ local weak = require("web.weak")
 local sound_graph_carried = require("sounds.sound_graph_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "abbbbc54"
+local VERSION = "e4677d9a"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
-local Keeper_of = weak.create() --: is(Keeper_of, weak.WeakTable(carried.Entry, connection_keeper.ConnectionStore))
-local Keeper_at = weak.create() --: is(Keeper_at, weak.WeakTable(connection_keeper.ConnectionStore, String))
+local ConnectionStore_of = weak.create() --: is(ConnectionStore_of, weak.WeakTable(carried.Entry, connection_keeper.ConnectionStore))
+local ConnectionStore_at = weak.create() --: is(ConnectionStore_at, weak.WeakTable(connection_keeper.ConnectionStore, String))
 
 function M.Identity(_)
 	--: is(_, carried.Endpoint)
@@ -20,13 +20,13 @@ function M.Identity(_)
 		--: is(value, connection_keeper.Identity)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("gives", carried.boolean.write(value.is_source, way .. "/gives")), carried.field("kind", carried.text.write(value.endpoint_type, way .. "/kind")), carried.field("application", carried.text.write(value.application, way .. "/application")), carried.field("about", carried.optional(carried.text).write(value.stream_description, way .. "/about")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("said", carried.optional(carried.text).write(value.last_stream_description, way .. "/said")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is_source", carried.boolean.write(value.is_source, way .. "/is_source")), carried.field("endpoint_type", carried.text.write(value.endpoint_type, way .. "/endpoint_type")), carried.field("application", carried.text.write(value.application, way .. "/application")), carried.field("stream_description", carried.optional(carried.text).write(value.stream_description, way .. "/stream_description")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("last_stream_description", carried.optional(carried.text).write(value.last_stream_description, way .. "/last_stream_description")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(connection_keeper.Identity)
 		local f = values.fields(value)
-		return { is_source = carried.boolean.read(f.gives), endpoint_type = carried.text.read(f.kind), application = carried.text.read(f.application), stream_description = carried.optional(carried.text).read(f.about), program_file = carried.optional(carried.text).read(f.program_file), icon_name = carried.optional(carried.text).read(f.icon_name), last_stream_description = carried.optional(carried.text).read(f.said) }
+		return { is_source = carried.boolean.read(f.is_source), endpoint_type = carried.text.read(f.endpoint_type), application = carried.text.read(f.application), stream_description = carried.optional(carried.text).read(f.stream_description), program_file = carried.optional(carried.text).read(f.program_file), icon_name = carried.optional(carried.text).read(f.icon_name), last_stream_description = carried.optional(carried.text).read(f.last_stream_description) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -35,20 +35,20 @@ function M.Identity(_)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Remembered(side)
+function M.SavedConnection(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(connection_keeper.SavedConnection))
 	local function write(value, way)
 		--: is(value, connection_keeper.SavedConnection)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("from", M.Identity(side).write(value.source, way .. "/from")), carried.field("to", M.Identity(side).write(value.destination, way .. "/to")) }) .. "}"
+		return "{" .. carried.join({ carried.field("source", M.Identity(side).write(value.source, way .. "/source")), carried.field("destination", M.Identity(side).write(value.destination, way .. "/destination")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(connection_keeper.SavedConnection)
 		local f = values.fields(value)
-		return { source = M.Identity(side).read(f.from), destination = M.Identity(side).read(f.to) }
+		return { source = M.Identity(side).read(f.source), destination = M.Identity(side).read(f.destination) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -57,20 +57,20 @@ function M.Remembered(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Fitting(side)
+function M.MatchedConnection(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(connection_keeper.MatchedConnection))
 	local function write(value, way)
 		--: is(value, connection_keeper.MatchedConnection)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("from", M.Identity(side).write(value.source, way .. "/from")), carried.field("to", M.Identity(side).write(value.destination, way .. "/to")), carried.field("from_keys", carried.list(carried.text, side).write(value.from_keys, way .. "/from_keys")), carried.field("to_keys", carried.list(carried.text, side).write(value.to_keys, way .. "/to_keys")) }) .. "}"
+		return "{" .. carried.join({ carried.field("source", M.Identity(side).write(value.source, way .. "/source")), carried.field("destination", M.Identity(side).write(value.destination, way .. "/destination")), carried.field("from_keys", carried.list(carried.text, side).write(value.from_keys, way .. "/from_keys")), carried.field("to_keys", carried.list(carried.text, side).write(value.to_keys, way .. "/to_keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(connection_keeper.MatchedConnection)
 		local f = values.fields(value)
-		return { source = M.Identity(side).read(f.from), destination = M.Identity(side).read(f.to), from_keys = carried.list(carried.text, side).read(f.from_keys), to_keys = carried.list(carried.text, side).read(f.to_keys) }
+		return { source = M.Identity(side).read(f.source), destination = M.Identity(side).read(f.destination), from_keys = carried.list(carried.text, side).read(f.from_keys), to_keys = carried.list(carried.text, side).read(f.to_keys) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -86,13 +86,13 @@ function M.Looked(side)
 		--: is(value, connection_keeper.Looked)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("remembered", carried.list(M.Fitting(side), side).write(value.remembered, way .. "/remembered")) }) .. "}"
+		return "{" .. carried.join({ carried.field("remembered", carried.list(M.MatchedConnection(side), side).write(value.remembered, way .. "/remembered")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(connection_keeper.Looked)
 		local f = values.fields(value)
-		return { remembered = carried.list(M.Fitting(side), side).read(f.remembered) }
+		return { remembered = carried.list(M.MatchedConnection(side), side).read(f.remembered) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -108,13 +108,13 @@ function M.Remembering(side)
 		--: is(value, connection_keeper.Remembering)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("kept", M.Remembered(side).write(value.kept, way .. "/kept")), carried.field("is_new", carried.boolean.write(value.is_new, way .. "/is_new")) }) .. "}"
+		return "{" .. carried.join({ carried.field("kept", M.SavedConnection(side).write(value.kept, way .. "/kept")), carried.field("is_new", carried.boolean.write(value.is_new, way .. "/is_new")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(connection_keeper.Remembering)
 		local f = values.fields(value)
-		return { kept = M.Remembered(side).read(f.kept), is_new = carried.boolean.read(f.is_new) }
+		return { kept = M.SavedConnection(side).read(f.kept), is_new = carried.boolean.read(f.is_new) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -144,19 +144,19 @@ function M.Changed(_)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Keeper(side)
+function M.ConnectionStore(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(connection_keeper.ConnectionStore))
 	local function write(value, way)
 		--: is(value, connection_keeper.ConnectionStore)
 		--: is(way, String)
 		--: returns(String)
-		local at = Keeper_at.get(value)
+		local at = ConnectionStore_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_look = value.read_connections
-		calls["look"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_look, M.Looked(side), own_way, hear)
+		local own_read_connections = value.read_connections
+		calls["read_connections"] = { side_effects = "reads", call = function(_, own_way, hear)
+			return carried.give(own_read_connections, M.Looked(side), own_way, hear)
 		end }
 		local own_follow = value.follow
 		calls["follow"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow, M.Changed(side), own_way, hear) end }
@@ -165,18 +165,18 @@ function M.Keeper(side)
 			local own_given = sound_graph_carried.Pair(side).read(given)
 			return carried.give(function(told) return own_remember(own_given, told) end, M.Remembering(side), own_way, hear)
 		end }
-		local own_add = value.add_connection
-		calls["add"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-			local own_given = M.Remembered(side).read(given)
-			return carried.give(function(told) return own_add(own_given, told) end, carried.no_value, own_way, hear)
+		local own_add_connection = value.add_connection
+		calls["add_connection"] = { side_effects = "can repeat", call = function(given, own_way, hear)
+			local own_given = M.SavedConnection(side).read(given)
+			return carried.give(function(told) return own_add_connection(own_given, told) end, carried.no_value, own_way, hear)
 		end }
 		local own_forget = value.forget
 		calls["forget"] = { side_effects = "can repeat", call = function(given, own_way, hear)
-			local own_given = M.Remembered(side).read(given)
+			local own_given = M.SavedConnection(side).read(given)
 			return carried.give(function(told) return own_forget(own_given, told) end, carried.no_value, own_way, hear)
 		end }
-		local entry = side.register_object(way, "sounds.connection_keeper.Keeper", carried.join({ carried.field("graph", sound_graph_carried.SoundGraph(side).write(value.graph, way .. "/graph")) }), calls)
-		Keeper_of.set(entry, value)
+		local entry = side.register_object(way, "sounds.connection_keeper.ConnectionStore", carried.join({ carried.field("graph", sound_graph_carried.SoundGraph(side).write(value.graph, way .. "/graph")) }), calls)
+		ConnectionStore_of.set(entry, value)
 		return entry.text
 	end
 	local function read(value)
@@ -186,17 +186,17 @@ function M.Keeper(side)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
 			local entry = side.find_object(at)
-			return entry and Keeper_of.get(entry) or values.wrong("Keeper")
+			return entry and ConnectionStore_of.get(entry) or values.wrong("ConnectionStore")
 		end
 		local own = {
 			graph = sound_graph_carried.SoundGraph(side).read(f.graph),
-			read_connections = function(told) return carried.ask(side, at, "look", "reads", nil, M.Looked(side), told) end,
+			read_connections = function(told) return carried.ask(side, at, "read_connections", "reads", nil, M.Looked(side), told) end,
 			follow = function(follower) return carried.follow(side, at, "follow", M.Changed(side), follower) end,
 			remember = function(given, told) return carried.ask(side, at, "remember", "can repeat", sound_graph_carried.Pair(side).write(given, ""), M.Remembering(side), told) end,
-			add_connection = function(given, told) return carried.ask(side, at, "add", "can repeat", M.Remembered(side).write(given, ""), carried.no_value, told) end,
-			forget = function(given, told) return carried.ask(side, at, "forget", "can repeat", M.Remembered(side).write(given, ""), carried.no_value, told) end,
+			add_connection = function(given, told) return carried.ask(side, at, "add_connection", "can repeat", M.SavedConnection(side).write(given, ""), carried.no_value, told) end,
+			forget = function(given, told) return carried.ask(side, at, "forget", "can repeat", M.SavedConnection(side).write(given, ""), carried.no_value, told) end,
 		} --: is(own, connection_keeper.ConnectionStore)
-		Keeper_at.set(own, at)
+		ConnectionStore_at.set(own, at)
 		return own
 	end
 	local function key()

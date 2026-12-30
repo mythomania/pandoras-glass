@@ -225,13 +225,13 @@ end
 function kinds.BorderSearch(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(finding.BorderSearch, BorderSearch))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, finding.BorderSearch)
 		--: returns(BorderSearch)
 		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), color = value.color, tolerance = value.tolerance } --: is(own, BorderSearch)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.BorderSearch(value)
 	--: is(value, BorderSearch)
@@ -253,13 +253,13 @@ end
 function kinds.Pair(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(finding.Pair, Pair))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, finding.Pair)
 		--: returns(Pair)
 		local own = { one = kind_images_Image(watcher).create_observed_value(value.one), other = kind_images_Image(watcher).create_observed_value(value.other) } --: is(own, Pair)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Pair(value)
 	--: is(value, Pair)

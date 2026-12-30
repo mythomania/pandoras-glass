@@ -37,30 +37,30 @@ end
 function kinds.Node(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(syntax.Node, Node))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, syntax.Node)
 		--: returns(Node)
 		local own = { node_type = value.node_type, called = value.called, from_byte = value.from_byte, to_byte = value.to_byte, name = watching.optional(watching.content(keeps(watcher, "Node.name"))).create_observed_value(value.name), is_wrong = value.is_wrong, nodes = watching.list(kinds.Node(watcher)).create_observed_value(value.nodes) } --: is(own, Node)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Node(value)
 	--: is(value, Node)
 	--: returns(String)
-	return watching.fields("Node", watching.field("what", texts.What(value.node_type)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
+	return watching.fields("Node", watching.field("node_type", texts.What(value.node_type)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
 end
 
 function kinds.Problem(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(syntax.Problem, Problem))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, syntax.Problem)
 		--: returns(Problem)
 		local own = { from_byte = value.from_byte, to_byte = value.to_byte, message = watching.content(keeps(watcher, "Problem.message")).create_observed_value(value.message) } --: is(own, Problem)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Problem(value)
 	--: is(value, Problem)
@@ -71,13 +71,13 @@ end
 function kinds.Syntax(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(syntax.Syntax, Syntax))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, syntax.Syntax)
 		--: returns(Syntax)
 		local own = { tree = kinds.Node(watcher).create_observed_value(value.tree), problems = watching.list(kinds.Problem(watcher)).create_observed_value(value.problems) } --: is(own, Syntax)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Syntax(value)
 	--: is(value, Syntax)

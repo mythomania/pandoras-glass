@@ -99,7 +99,7 @@ function M.new(o)
 				local function give_up(trouble)
 					--: is(trouble, Optional(String))
 					--: returns()
-					call(own_at, "give_up", nil, function() told(trouble) end)
+					call(own_at, "cancel", nil, function() told(trouble) end)
 				end
 				local function go(at_byte)
 					--: is(at_byte, Number)

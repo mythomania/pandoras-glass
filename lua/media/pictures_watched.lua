@@ -164,13 +164,13 @@ end
 function kinds.Font(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Font, Font))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Font)
 		--: returns(Font)
 		local own = { content = watching.content(keeps(watcher, "Font.content")).create_observed_value(value.content) } --: is(own, Font)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Font(value)
 	--: is(value, Font)
@@ -255,13 +255,13 @@ end
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Text, Text))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Text)
 		--: returns(Text)
 		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Text(value)
 	--: is(value, Text)
@@ -272,13 +272,13 @@ end
 function kinds.Svg(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Svg, Svg))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Svg)
 		--: returns(Svg)
 		local own = { is = "SVG", content = watching.content(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Svg(value)
 	--: is(value, Svg)
@@ -289,7 +289,7 @@ end
 function kinds.Framed(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Framed, Framed))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Framed)
 		--: returns(Framed)
 		local own = { is = "framed", picture = kinds.Picture(watcher).create_observed_value(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, Framed)
@@ -312,7 +312,7 @@ function kinds.Framed(watcher)
 			height_px = value.height_px,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Framed(value)
 	--: is(value, Framed)
@@ -329,7 +329,7 @@ end
 function kinds.Moved(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Moved, Moved))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Moved)
 		--: returns(Moved)
 		local own = { is = "moved", picture = kinds.Picture(watcher).create_observed_value(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, Moved)
@@ -351,7 +351,7 @@ function kinds.Moved(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Moved(value)
 	--: is(value, Moved)
@@ -368,7 +368,7 @@ end
 function kinds.Flipped(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Flipped, Flipped))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Flipped)
 		--: returns(Flipped)
 		local own = { is = "flipped", picture = kinds.Picture(watcher).create_observed_value(value.picture), exchanged = value.exchanged } --: is(own, Flipped)
@@ -388,7 +388,7 @@ function kinds.Flipped(watcher)
 			exchanged = value.exchanged,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Flipped(value)
 	--: is(value, Flipped)
@@ -405,7 +405,7 @@ end
 function kinds.Turned(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Turned, Turned))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Turned)
 		--: returns(Turned)
 		local own = { is = "turned", picture = kinds.Picture(watcher).create_observed_value(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing } --: is(own, Turned)
@@ -426,7 +426,7 @@ function kinds.Turned(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Turned(value)
 	--: is(value, Turned)
@@ -443,7 +443,7 @@ end
 function kinds.Resized(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Resized, Resized))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Resized)
 		--: returns(Resized)
 		local own = { is = "resized", picture = kinds.Picture(watcher).create_observed_value(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing } --: is(own, Resized)
@@ -466,7 +466,7 @@ function kinds.Resized(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Resized(value)
 	--: is(value, Resized)
@@ -483,7 +483,7 @@ end
 function kinds.Blurred(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Blurred, Blurred))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Blurred)
 		--: returns(Blurred)
 		local own = { is = "blurred", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing } --: is(own, Blurred)
@@ -505,7 +505,7 @@ function kinds.Blurred(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Blurred(value)
 	--: is(value, Blurred)
@@ -522,7 +522,7 @@ end
 function kinds.Sharpened(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Sharpened, Sharpened))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Sharpened)
 		--: returns(Sharpened)
 		local own = { is = "sharpened", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing } --: is(own, Sharpened)
@@ -544,7 +544,7 @@ function kinds.Sharpened(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Sharpened(value)
 	--: is(value, Sharpened)
@@ -561,7 +561,7 @@ end
 function kinds.Recolored(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Recolored, Recolored))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Recolored)
 		--: returns(Recolored)
 		local own = { is = "recolored", picture = kinds.Picture(watcher).create_observed_value(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing } --: is(own, Recolored)
@@ -584,7 +584,7 @@ function kinds.Recolored(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Recolored(value)
 	--: is(value, Recolored)
@@ -601,7 +601,7 @@ end
 function kinds.Faded(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Faded, Faded))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Faded)
 		--: returns(Faded)
 		local own = { is = "faded", picture = kinds.Picture(watcher).create_observed_value(value.picture), opacity = value.opacity } --: is(own, Faded)
@@ -621,7 +621,7 @@ function kinds.Faded(watcher)
 			opacity = value.opacity,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Faded(value)
 	--: is(value, Faded)
@@ -638,7 +638,7 @@ end
 function kinds.InTime(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.InTime, InTime))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.InTime)
 		--: returns(InTime)
 		local own = { is = "in time", picture = kinds.Picture(watcher).create_observed_value(value.picture), from_seconds = value.from_seconds, speed = value.speed } --: is(own, InTime)
@@ -659,7 +659,7 @@ function kinds.InTime(watcher)
 			speed = value.speed,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.InTime(value)
 	--: is(value, InTime)
@@ -676,7 +676,7 @@ end
 function kinds.Laid(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Laid, Laid))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Laid)
 		--: returns(Laid)
 		local own = { is = "laid", below = kinds.Picture(watcher).create_observed_value(value.below), above = kinds.Picture(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, Laid)
@@ -698,7 +698,7 @@ function kinds.Laid(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Laid(value)
 	--: is(value, Laid)
@@ -716,7 +716,7 @@ end
 function kinds.Mixed(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Mixed, Mixed))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Mixed)
 		--: returns(Mixed)
 		local own = { is = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
@@ -739,7 +739,7 @@ function kinds.Mixed(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Mixed(value)
 	--: is(value, Mixed)
@@ -758,7 +758,7 @@ end
 function kinds.Part(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Part, Part))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Part)
 		--: returns(Part)
 		local own = { picture = kinds.Picture(watcher).create_observed_value(value.picture), seconds = value.seconds } --: is(own, Part)
@@ -777,7 +777,7 @@ function kinds.Part(watcher)
 			seconds = value.seconds,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Part(value)
 	--: is(value, Part)
@@ -794,7 +794,7 @@ end
 function kinds.Sequence(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Sequence, Sequence))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Sequence)
 		--: returns(Sequence)
 		local own = { is = "sequence", parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
@@ -813,7 +813,7 @@ function kinds.Sequence(watcher)
 			parts = watching.list(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Sequence(value)
 	--: is(value, Sequence)
@@ -830,7 +830,7 @@ end
 function kinds.Calculated(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Calculated, Calculated))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Calculated)
 		--: returns(Calculated)
 		local own = { is = "calculated", pictures = watching.list(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
@@ -854,7 +854,7 @@ function kinds.Calculated(watcher)
 			mixing = value.mixing,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Calculated(value)
 	--: is(value, Calculated)
@@ -871,7 +871,7 @@ end
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(pictures.Picture, Picture))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, pictures.Picture)
 		--: returns(Picture)
 		if value.is == "given" then return kinds.Given(watcher).create_observed_value(value)
@@ -943,7 +943,7 @@ function kinds.Picture(watcher)
 		elseif value.is == "sequence" then return kinds.Sequence(watcher).wrap(value)
 		else return kinds.Calculated(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Picture(value)
 	--: is(value, Picture)

@@ -3,7 +3,7 @@ local described = require("web.described")
 local file_types = require("files.file_types")
 
 local own = {
-	["picture.tiles.Look"] = { is = "record",
+	["picture.tiles.TiledImageInfo"] = { is = "record",
 		fields = {
 			{ name = "width", data_type = { is = "number" } },
 			{ name = "height", data_type = { is = "number" } },
@@ -19,14 +19,14 @@ local own = {
 		key = nil, counts_as = {  } },
 	["picture.tiles.Tile"] = { is = "record",
 		fields = {
-			{ name = "step", data_type = { is = "number" } },
+			{ name = "mipmap_level", data_type = { is = "number" } },
 			{ name = "column", data_type = { is = "number" } },
 			{ name = "row", data_type = { is = "number" } },
 			{ name = "number", data_type = { is = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["picture.tiles.Wanted"] = { is = "record",
+	["picture.tiles.TileRequest"] = { is = "record",
 		fields = {
 			{ name = "file", data_type = { is = "type", name = "files.file.File" } },
 			{ name = "tile", data_type = { is = "type", name = "picture.tiles.Tile" } },
@@ -36,9 +36,9 @@ local own = {
 	["picture.tiles.Tiles"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "look", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "picture.tiles.Look" }, is_optional = false },
+			{ name = "read_info", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "picture.tiles.TiledImageInfo" }, is_optional = false },
 			{ name = "read_small", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "text", sensitivity = "content" }, is_optional = false },
-			{ name = "read_tile", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "picture.tiles.Wanted" }, result_type = { is = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "read_tile", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "picture.tiles.TileRequest" }, result_type = { is = "text", sensitivity = "content" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

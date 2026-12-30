@@ -77,12 +77,12 @@ function texts.DueTime(value)
 	return watching.fields("DueTime", watching.field("unix_seconds", watching.number_text(value.unix_seconds)) .. watching.field("zone_name", watching.optional_text(watching.quoted)(value.zone_name)))
 end
 
-function kinds.Due(_)
+function kinds.DueDateOrTime(_)
 	--: is(_, Watcher)
 	--: returns(watching.ValueWrapper(task.DueDateOrTime, task.DueDateOrTime))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Due(value)
+function texts.DueDateOrTime(value)
 	--: is(value, task.DueDateOrTime)
 	--: returns(String)
 		if value.is == "day" then return texts.DueDay(value)
@@ -103,7 +103,7 @@ end
 function kinds.Task(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.Task, Task))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.Task)
 		--: returns(Task)
 		local own = { key = value.key, title = watching.content(keeps(watcher, "Task.title")).create_observed_value(value.title), notes = watching.content(keeps(watcher, "Task.notes")).create_observed_value(value.notes), due = value.due, priority = value.priority, labels = value.labels, is_done = value.is_done, done_at_unix_seconds = value.done_at_unix_seconds, is_recurring = value.is_recurring, subtasks = watching.list(kinds.Task(watcher)).create_observed_value(value.subtasks), finish = value.finish, reopen = value.reopen, change = value.change, add_part = value.add_part, remove = value.remove } --: is(own, Task)
@@ -124,7 +124,7 @@ function kinds.Task(watcher)
 		local own_add_part = value.add_part
 		local own_remove = value.remove
 		local kept = {} --: is(kept, List(task.Task))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			title = value.title,
@@ -167,12 +167,12 @@ function kinds.Task(watcher)
 		Task_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Task(value)
 	--: is(value, Task)
 	--: returns(String)
-	return watching.fields("Task", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("comes_back", watching.boolean_text(value.is_recurring)) .. watching.field("parts", watching.list_text(texts.Task)(value.subtasks)))
+	return watching.fields("Task", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.DueDateOrTime)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("is_recurring", watching.boolean_text(value.is_recurring)) .. watching.field("subtasks", watching.list_text(texts.Task)(value.subtasks)))
 end
 function walks.Task(value, visitor)
 	--: is(value, Task)
@@ -186,35 +186,35 @@ end
 function kinds.TaskChanges(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.TaskChanges, TaskChanges))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.TaskChanges)
 		--: returns(TaskChanges)
 		local own = { title = watching.optional(watching.content(keeps(watcher, "TaskChanges.title"))).create_observed_value(value.title), notes = watching.optional(watching.content(keeps(watcher, "TaskChanges.notes"))).create_observed_value(value.notes), due = value.due, is_without_due = value.is_without_due, priority = value.priority, is_without_priority = value.is_without_priority, labels = value.labels } --: is(own, TaskChanges)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.TaskChanges(value)
 	--: is(value, TaskChanges)
 	--: returns(String)
-	return watching.fields("TaskChanges", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("is_without_due", watching.optional_text(watching.boolean_text)(value.is_without_due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("is_without_priority", watching.optional_text(watching.boolean_text)(value.is_without_priority)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)))
+	return watching.fields("TaskChanges", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("due", watching.optional_text(texts.DueDateOrTime)(value.due)) .. watching.field("is_without_due", watching.optional_text(watching.boolean_text)(value.is_without_due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("is_without_priority", watching.optional_text(watching.boolean_text)(value.is_without_priority)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)))
 end
 
 function kinds.NewTask(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.NewTask, NewTask))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.NewTask)
 		--: returns(NewTask)
 		local own = { title = watching.content(keeps(watcher, "NewTask.title")).create_observed_value(value.title), notes = watching.content(keeps(watcher, "NewTask.notes")).create_observed_value(value.notes), due = value.due, priority = value.priority, labels = value.labels, comes_back_after = value.comes_back_after } --: is(own, NewTask)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.NewTask(value)
 	--: is(value, NewTask)
 	--: returns(String)
-	return watching.fields("NewTask", watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("comes_back_after", watching.optional_text(texts.ComesBack)(value.comes_back_after)))
+	return watching.fields("NewTask", watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.DueDateOrTime)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("comes_back_after", watching.optional_text(texts.ComesBack)(value.comes_back_after)))
 end
 
 function kinds.TimeUnit(_)
@@ -242,7 +242,7 @@ end
 function kinds.TaskAdded(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.TaskAdded, TaskAdded))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.TaskAdded)
 		--: returns(TaskAdded)
 		local own = { is = "added", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskAdded)
@@ -261,7 +261,7 @@ function kinds.TaskAdded(watcher)
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TaskAdded(value)
 	--: is(value, TaskAdded)
@@ -278,7 +278,7 @@ end
 function kinds.TaskChanged(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.TaskChanged, TaskChanged))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.TaskChanged)
 		--: returns(TaskChanged)
 		local own = { is = "changed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskChanged)
@@ -297,7 +297,7 @@ function kinds.TaskChanged(watcher)
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TaskChanged(value)
 	--: is(value, TaskChanged)
@@ -314,7 +314,7 @@ end
 function kinds.TaskRemoved(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.TaskRemoved, TaskRemoved))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.TaskRemoved)
 		--: returns(TaskRemoved)
 		local own = { is = "removed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskRemoved)
@@ -333,7 +333,7 @@ function kinds.TaskRemoved(watcher)
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TaskRemoved(value)
 	--: is(value, TaskRemoved)
@@ -350,7 +350,7 @@ end
 function kinds.TaskHappening(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(task.TaskHappening, TaskHappening))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, task.TaskHappening)
 		--: returns(TaskHappening)
 		if value.is == "added" then return kinds.TaskAdded(watcher).create_observed_value(value)
@@ -371,7 +371,7 @@ function kinds.TaskHappening(watcher)
 		elseif value.is == "changed" then return kinds.TaskChanged(watcher).wrap(value)
 		else return kinds.TaskRemoved(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TaskHappening(value)
 	--: is(value, TaskHappening)

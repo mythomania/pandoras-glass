@@ -46,7 +46,7 @@ local function named_of(row)
 		local own = type(one) == "table" and one.is == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" then continue end
-		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_so
+		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
 		local before = named[called]
 		if own.is == "text" and type(text) == "string" then named[called] = type(before) == "string" and text .. ", " .. before or text
 		elseif own.is == "number" and type(number) == "number" then named[called] = number

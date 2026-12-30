@@ -19,7 +19,7 @@ local sounds_watched = require("media.sounds_watched")
 local films = require("media.films")
 local films_watched = require("media.films_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: PictureToSave = { image = images_watched.Image, format = saving.PictureFormat, quality = saving.Quality, about = films_watched.About, exif = Optional(watching.Content), icc_profile = Optional(watching.Content) }
 --: FilmToSave = { film = films_watched.Film, to = saving.NewFile, format = saving.FilmFormat, quality = saving.FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(watching.ObservedWithDataLosses(watching.Content))) }
@@ -27,7 +27,7 @@ local films_watched = require("media.films_watched")
 --: FilmSaver_save = { does = "saving.FilmSaver.save", on = saving.FilmSaver, given = FilmToSave, result = Optional(results.Result(watching.ObservedWithDataLosses(file.File))) }
 --: FilmCutter_cut = { does = "saving.FilmCutter.cut", on = saving.FilmCutter, given = saving.FileToCut, result = Optional(results.Result(watching.ObservedWithDataLosses(saving.Cut))) }
 --: FilmCutter_join = { does = "saving.FilmCutter.join", on = saving.FilmCutter, given = saving.FilesToJoin, result = Optional(results.Result(watching.ObservedWithDataLosses(file.File))) }
---: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
+--: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
 
@@ -67,10 +67,10 @@ local function file_visitor(visitor)
 	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
-local function kind_file_Coming(watcher)
+local function kind_file_ExpectedContentSize(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(file.ExpectedContentSize, file.ExpectedContentSize))
-	return file_watched.kinds.Coming(file_watcher(watcher))
+	return file_watched.kinds.ExpectedContentSize(file_watcher(watcher))
 end
 local function walk_file_Writing(value, visitor)
 	--: is(value, file.Writing)
@@ -227,13 +227,13 @@ end
 function kinds.PictureToSave(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(saving.PictureToSave, PictureToSave))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, saving.PictureToSave)
 		--: returns(PictureToSave)
 		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), format = value.format, quality = value.quality, about = kind_films_About(watcher).create_observed_value(value.about), exif = watching.optional(watching.content(keeps(watcher, "PictureToSave.exif"))).create_observed_value(value.exif), icc_profile = watching.optional(watching.content(keeps(watcher, "PictureToSave.icc_profile"))).create_observed_value(value.icc_profile) } --: is(own, PictureToSave)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.PictureToSave(value)
 	--: is(value, PictureToSave)
@@ -301,8 +301,8 @@ function kinds.NewFile(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			begin_writing = function(given, told)
-			local given_noted = kind_file_Coming(watcher).create_observed_value(given)
-			return watching.wrap_async_function(function(own_told) return own_begin_writing(kind_file_Coming(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
+			local given_noted = kind_file_ExpectedContentSize(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_begin_writing(kind_file_ExpectedContentSize(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
 				local call = { does = "saving.NewFile.begin_writing", on = on(), given = given_noted, result = result } --: is(call, NewFile_begin_writing)
 				return call
 			end)(told)
@@ -366,7 +366,7 @@ end
 function kinds.FilmToSave(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(saving.FilmToSave, FilmToSave))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, saving.FilmToSave)
 		--: returns(FilmToSave)
 		local own = { film = kind_films_Film(watcher).create_observed_value(value.film), to = value.to, format = value.format, quality = value.quality, pictures_per_second = value.pictures_per_second, samples_per_second = value.samples_per_second, channels = value.channels } --: is(own, FilmToSave)
@@ -390,7 +390,7 @@ function kinds.FilmToSave(watcher)
 			channels = value.channels,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.FilmToSave(value)
 	--: is(value, FilmToSave)
@@ -634,7 +634,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -693,7 +693,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -726,7 +726,7 @@ function M.to_text(call)
 	elseif call.does == "saving.PictureSaver.save" then
 		return texts.PictureSaver(call.on) .. ": save(" .. texts.PictureToSave(call.given) .. ")" .. watching.result_text(watching.losses_text(watching.content_text))(call.result)
 	elseif call.does == "saving.NewFile.begin_writing" then
-		return texts.NewFile(call.on) .. ": begin_writing(" .. file_watched.texts.Coming(call.given) .. ")" .. watching.result_text(file_watched.texts.Writing)(call.result)
+		return texts.NewFile(call.on) .. ": begin_writing(" .. file_watched.texts.ExpectedContentSize(call.given) .. ")" .. watching.result_text(file_watched.texts.Writing)(call.result)
 	elseif call.does == "saving.FilmSaver.save" then
 		return texts.FilmSaver(call.on) .. ": save(" .. texts.FilmToSave(call.given) .. ")" .. watching.result_text(watching.losses_text(file_watched.texts.File))(call.result)
 	elseif call.does == "saving.FilmCutter.cut" then

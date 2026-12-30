@@ -95,13 +95,13 @@ end
 function kinds.Pdf(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(printer.Pdf, Pdf))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, printer.Pdf)
 		--: returns(Pdf)
 		local own = { title = value.title, content = watching.content(keeps(watcher, "Pdf.content")).create_observed_value(value.content), copies = value.copies, sides = value.sides, paper = value.paper, tray = value.tray, pages = value.pages } --: is(own, Pdf)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Pdf(value)
 	--: is(value, Pdf)

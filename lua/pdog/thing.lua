@@ -55,11 +55,11 @@ function M.strip_version(at)
 	return at:match("^[^#]*") or ""
 end
 
--- folders.folder's told_by; nil: unknown. For a folder, it only identifies the folder; for a file, also its content.
+-- folders.folder's entity_tag; nil: unknown. For a folder, it only identifies the folder; for a file, also its content.
 function M.find_entity_tag(thing)
 	--: is(thing, Resource)
 	--: returns(Optional(String))
-	local own = thing.value.told_by
+	local own = thing.value.entity_tag
 	return type(own) == "string" and own ~= "" and own or nil
 end
 

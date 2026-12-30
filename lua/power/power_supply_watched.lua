@@ -32,7 +32,7 @@ end
 function texts.Battery(value)
 	--: is(value, power_supply.Battery)
 	--: returns(String)
-	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("now", texts.Charging(value.charging_state)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
+	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("charging_state", texts.Charging(value.charging_state)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
 end
 
 function kinds.PowerState(_)

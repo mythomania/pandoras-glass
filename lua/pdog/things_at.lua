@@ -42,7 +42,7 @@ local MOST_GONE = 2000
 function M.link(at, name)
 	--: is(at, String); is(name, String)
 	--: returns(Thing)
-	local own = { address = at, versioned_address = at, type_name = thing.LINK, name = name, value = { is = "link", told_by = "", name = name, leads_to = at }, can = {} } --: is(own, Thing)
+	local own = { address = at, versioned_address = at, type_name = thing.LINK, name = name, value = { is = "link", entity_tag = "", name = name, link_target = at }, can = {} } --: is(own, Thing)
 	return own
 end
 

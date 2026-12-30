@@ -89,13 +89,13 @@ end
 function kinds.LouderStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.LouderStep, LouderStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.LouderStep)
 		--: returns(LouderStep)
 		local own = { is = "louder", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), first = value.first, times = value.times } --: is(own, LouderStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.LouderStep(value)
 	--: is(value, LouderStep)
@@ -106,13 +106,13 @@ end
 function kinds.MixedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.MixedStep, MixedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.MixedStep)
 		--: returns(MixedStep)
 		local own = { is = "mixed", all = watching.list(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
@@ -123,13 +123,13 @@ end
 function kinds.FilteredStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.FilteredStep, FilteredStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.FilteredStep)
 		--: returns(FilteredStep)
 		local own = { is = "filtered", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), kept = value.kept, hz = value.hz } --: is(own, FilteredStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.FilteredStep(value)
 	--: is(value, FilteredStep)
@@ -140,13 +140,13 @@ end
 function kinds.RearrangedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.RearrangedStep, RearrangedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.RearrangedStep)
 		--: returns(RearrangedStep)
 		local own = { is = "rearranged", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), channels = value.channels } --: is(own, RearrangedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.RearrangedStep(value)
 	--: is(value, RearrangedStep)
@@ -157,13 +157,13 @@ end
 function kinds.ResampledStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.ResampledStep, ResampledStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.ResampledStep)
 		--: returns(ResampledStep)
 		local own = { is = "resampled", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), samples_per_second = value.samples_per_second, count = value.count, from = value.from, step = value.step } --: is(own, ResampledStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.ResampledStep(value)
 	--: is(value, ResampledStep)
@@ -174,13 +174,13 @@ end
 function kinds.StretchedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.StretchedStep, StretchedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.StretchedStep)
 		--: returns(StretchedStep)
 		local own = { is = "stretched", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), speed = value.speed, count = value.count } --: is(own, StretchedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.StretchedStep(value)
 	--: is(value, StretchedStep)
@@ -191,7 +191,7 @@ end
 function kinds.Step(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(mixing.Step, Step))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, mixing.Step)
 		--: returns(Step)
 		if value.is == "tone" then return kinds.ToneStep(watcher).create_observed_value(value)
@@ -203,7 +203,7 @@ function kinds.Step(watcher)
 		elseif value.is == "resampled" then return kinds.ResampledStep(watcher).create_observed_value(value)
 		else return kinds.StretchedStep(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Step(value)
 	--: is(value, Step)

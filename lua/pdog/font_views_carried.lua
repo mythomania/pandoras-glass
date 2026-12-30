@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "5d13563f"
+local VERSION = "b00e0b6b"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local FontViews_of = weak.create() --: is(FontViews_of, weak.WeakTable(carried.Entry, font_views.FontViews))
@@ -57,7 +57,7 @@ function M.ToDescribe(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Described(side)
+function M.FontDescription(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(font_views.FontDescription))
 	local function write(value, way)
@@ -158,7 +158,7 @@ function M.FontViews(side)
 		local own_describe = value.describe
 		calls["describe"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = M.ToDescribe(side).read(given)
-			return carried.give(function(told) return own_describe(own_given, told) end, M.Described(side), own_way, hear)
+			return carried.give(function(told) return own_describe(own_given, told) end, M.FontDescription(side), own_way, hear)
 		end }
 		local own_names = value.names
 		calls["names"] = { side_effects = "reads", call = function(given, own_way, hear)
@@ -184,7 +184,7 @@ function M.FontViews(side)
 			return entry and FontViews_of.get(entry) or values.wrong("FontViews")
 		end
 		local own = {
-			describe = function(given, told) return carried.ask(side, at, "describe", "reads", M.ToDescribe(side).write(given, ""), M.Described(side), told) end,
+			describe = function(given, told) return carried.ask(side, at, "describe", "reads", M.ToDescribe(side).write(given, ""), M.FontDescription(side), told) end,
 			names = function(given, told) return carried.ask(side, at, "names", "reads", M.Codes(side).write(given, ""), M.Named(side), told) end,
 			letters = function(given, told) return carried.ask(side, at, "letters", "reads", file_carried.File(side).write(given, ""), M.Letters(side), told) end,
 		} --: is(own, font_views.FontViews)

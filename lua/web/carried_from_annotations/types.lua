@@ -3,9 +3,9 @@
 --   types.write(watched, parse, name, read) -> the text of the module; as with lua/web/carried_from_annotations/module.lua, which refuses what can't be carried
 local M = {}
 
-local GIVEN = { String = '{ is = "text", holds = "nothing private" }', Number = '{ is = "number" }', Boolean = '{ is = "yes or no" }' }
-local OF_RESULTS = { Nothing = '{ is = "nothing" }', Login = '{ is = "login" }', Loss = '{ is = "loss" }', Content = '{ is = "text", holds = "content" }', Password = '{ is = "text", holds = "a password" }' }
-local AROUND = { List = '{ is = "list", of = %s }', Optional = '{ is = "optional", of = %s }', ["results.WithLosses"] = '{ is = "with losses", of = %s }' }
+local GIVEN = { String = '{ is = "text", sensitivity = "nothing private" }', Number = '{ is = "number" }', Boolean = '{ is = "yes or no" }' }
+local OF_RESULTS = { NoValue = '{ is = "nothing" }', Login = '{ is = "login" }', DataLoss = '{ is = "loss" }', Content = '{ is = "text", sensitivity = "content" }', Password = '{ is = "text", sensitivity = "a password" }' }
+local AROUND = { List = '{ is = "list", element_type = %s }', Optional = '{ is = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ is = "with losses", value_type = %s }' }
 
 function M.write(watched, parse, name, read)
 	local own = watched.analyze(parse, name, read)
@@ -40,15 +40,15 @@ function M.write(watched, parse, name, read)
 				local call, marks = own.by_field[own_name][field], called.marks or {}
 				if call.way ~= "compared" then
 					local gives = kind(call.gives)
-					if call.way == "listed" then gives = ('{ is = "part", of = %s }'):format(gives) end
-					functions[#functions + 1] = ('\t\t\t{ name = "%s", does = "%s", destroys = %s, way = "%s", takes = %s, gives = %s, is_optional = %s },'):format(field,
+					if call.way == "listed" then gives = ('{ is = "part", element_type = %s }'):format(gives) end
+					functions[#functions + 1] = ('\t\t\t{ name = "%s", side_effects = "%s", destroys = %s, response_type = "%s", parameter_type = %s, result_type = %s, is_optional = %s },'):format(field,
 						marks.ReadOnly and "reads" or marks.Idempotent and "can repeat" or "changes", tostring(marks.Destructive == true), call.way, call.given and kind(call.given) or "nil", gives, tostring(is_optional))
 				end
 			else
 				local around, inner = own.call_of(value)
 				local marks = value.marks or around == "Optional" and inner[1].marks
 				if marks and marks.Key then key = field end
-				fields[#fields + 1] = ('\t\t\t{ name = "%s", kind = %s },'):format(field, kind(value))
+				fields[#fields + 1] = ('\t\t\t{ name = "%s", data_type = %s },'):format(field, kind(value))
 			end
 		end
 		for _, one in ipairs({ { "fields", fields }, { "functions", functions } }) do
@@ -74,8 +74,8 @@ function M.write(watched, parse, name, read)
 					for _, item in ipairs(types[one.name].items) do if item.value.type == "String" then field = field or item.key.value end end
 				end
 			end
-			if field then put('\t["%s.%s"] = { is = "cases", field = "%s", of = { %s } },', name, own_name, field, table.concat(all, ", "))
-			else put('\t["%s.%s"] = { is = "choice", of = { %s } },', name, own_name, table.concat(all, ", ")) end
+			if field then put('\t["%s.%s"] = { is = "cases", field = "%s", case_names = { %s } },', name, own_name, field, table.concat(all, ", "))
+			else put('\t["%s.%s"] = { is = "choice", allowed_values = { %s } },', name, own_name, table.concat(all, ", ")) end
 		end
 	end
 	local others, requires = {}, {}
@@ -86,7 +86,7 @@ function M.write(watched, parse, name, read)
 		others[i], requires[i] = short, ('local %s = require("%s_types")\n'):format(short, other)
 	end
 	return ("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.\n"):format((name:gsub("%.", "/"))) .. 'local described = require("web.described")\n' .. table.concat(requires) .. '\nlocal own = {\n' .. table.concat(out, "\n")
-		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.with(own, { %s })\n"):format(table.concat(others, ", "))
+		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.merge(own, { %s })\n"):format(table.concat(others, ", "))
 end
 
 return M

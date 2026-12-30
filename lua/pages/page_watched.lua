@@ -9,9 +9,9 @@ local facts_watched = require("pages.facts_watched")
 --: Answer = { field = page.Field, values = List(watching.Content) }
 --: Page = { address = String, title = String, language = String, text = watching.Content, links = List(page.Link), forms = List(page.Form), feeds = List(page.Feed), facts = List(facts.StructuredDataItem) }
 --: Link_open = { does = "page.Link.open", on = page.Link, result = Optional(results.Result(Page)) }
---: Form_send = { does = "page.Form.send", on = page.Form, given = List(Answer), result = Optional(results.Result(Page)) }
+--: Form_submit = { does = "page.Form.submit", on = page.Form, given = List(Answer), result = Optional(results.Result(Page)) }
 --: Web_open = { does = "page.Web.open", on = page.Web, given = String, result = Optional(results.Result(Page)) }
---: Call = OneOf(Link_open, Form_send, Web_open)
+--: Call = OneOf(Link_open, Form_submit, Web_open)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
@@ -34,10 +34,10 @@ local function facts_watcher(watcher)
 	--: returns(facts_watched.Watcher)
 	return {  }
 end
-local function kind_facts_Fact(watcher)
+local function kind_facts_StructuredDataItem(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(facts.StructuredDataItem, facts.StructuredDataItem))
-	return facts_watched.kinds.Fact(facts_watcher(watcher))
+	return facts_watched.kinds.StructuredDataItem(facts_watcher(watcher))
 end
 
 function kinds.Link(watcher)
@@ -118,13 +118,13 @@ end
 function kinds.Answer(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(page.Answer, Answer))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, page.Answer)
 		--: returns(Answer)
 		local own = { field = value.field, values = watching.list(watching.content(keeps(watcher, "Answer.values"))).create_observed_value(value.values) } --: is(own, Answer)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Answer(value)
 	--: is(value, Answer)
@@ -143,7 +143,7 @@ function kinds.Form(watcher)
 	local function wrap(value)
 		--: is(value, page.Form)
 		--: returns(page.Form)
-		local own_send = value.submit
+		local own_submit = value.submit
 		local kept = {} --: is(kept, List(page.Form))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -152,8 +152,8 @@ function kinds.Form(watcher)
 			button = value.button,
 			submit = function(given, told)
 			local given_noted = watching.list(kinds.Answer(watcher)).create_observed_value(given)
-			return watching.wrap_async_function(function(own_told) return own_send(watching.list(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
-				local call = { does = "page.Form.send", on = on(), given = given_noted, result = result } --: is(call, Form_send)
+			return watching.wrap_async_function(function(own_told) return own_submit(watching.list(kinds.Answer(watcher)).unwrap(given), own_told) end, kinds.Page(watcher), watcher.began, function(result)
+				local call = { does = "page.Form.submit", on = on(), given = given_noted, result = result } --: is(call, Form_submit)
 				return call
 			end)(told)
 		end,
@@ -191,7 +191,7 @@ end
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(page.Page, Page))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, page.Page)
 		--: returns(Page)
 		local own = { address = value.address, title = value.title, language = value.language, text = watching.content(keeps(watcher, "Page.text")).create_observed_value(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
@@ -216,12 +216,12 @@ function kinds.Page(watcher)
 			facts = value.facts,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Page(value)
 	--: is(value, Page)
 	--: returns(String)
-	return watching.fields("Page", watching.field("address", watching.quoted(value.address)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("language", watching.quoted(value.language)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("forms", watching.list_text(texts.Form)(value.forms)) .. watching.field("feeds", watching.list_text(texts.Feed)(value.feeds)) .. watching.field("facts", watching.list_text(facts_watched.texts.Fact)(value.facts)))
+	return watching.fields("Page", watching.field("address", watching.quoted(value.address)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("language", watching.quoted(value.language)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("forms", watching.list_text(texts.Form)(value.forms)) .. watching.field("feeds", watching.list_text(texts.Feed)(value.feeds)) .. watching.field("facts", watching.list_text(facts_watched.texts.StructuredDataItem)(value.facts)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
@@ -301,7 +301,7 @@ function M.visit(call, visitor)
 	if call.does == "page.Link.open" then
 		walks.Link(call.on, visitor)
 		watching.walk_result(walks.Page)(call.result, visitor)
-	elseif call.does == "page.Form.send" then
+	elseif call.does == "page.Form.submit" then
 		walks.Form(call.on, visitor)
 		watching.walk_result(walks.Page)(call.result, visitor)
 	else
@@ -315,8 +315,8 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "page.Link.open" then
 		return texts.Link(call.on) .. ": open()" .. watching.result_text(texts.Page)(call.result)
-	elseif call.does == "page.Form.send" then
-		return texts.Form(call.on) .. ": send(" .. watching.list_text(texts.Answer)(call.given) .. ")" .. watching.result_text(texts.Page)(call.result)
+	elseif call.does == "page.Form.submit" then
+		return texts.Form(call.on) .. ": submit(" .. watching.list_text(texts.Answer)(call.given) .. ")" .. watching.result_text(texts.Page)(call.result)
 	else
 		return texts.Web(call.on) .. ": open(" .. watching.quoted(call.given) .. ")" .. watching.result_text(texts.Page)(call.result)
 	end

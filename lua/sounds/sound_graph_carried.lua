@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "a5a86ec9"
+local VERSION = "9fc2fd7f"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Levels_of = weak.create() --: is(Levels_of, weak.WeakTable(carried.Entry, sound_graph.Levels))
@@ -71,13 +71,13 @@ function M.Thing(side)
 		--: is(value, sound_graph.Thing)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("gives", carried.boolean.write(value.is_source, way .. "/gives")), carried.field("kind", M.Kind(side).write(value.endpoint_type, way .. "/kind")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("about", carried.optional(carried.text).write(value.stream_description, way .. "/about")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("application_id", carried.optional(carried.text).write(value.application_id, way .. "/application_id")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("other_side", carried.optional(carried.text).write(value.other_side, way .. "/other_side")), carried.field("is_busy", carried.boolean.write(value.is_active, way .. "/is_busy")) }) .. "}"
+		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("is_source", carried.boolean.write(value.is_source, way .. "/is_source")), carried.field("endpoint_type", M.Kind(side).write(value.endpoint_type, way .. "/endpoint_type")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("stream_description", carried.optional(carried.text).write(value.stream_description, way .. "/stream_description")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("application_id", carried.optional(carried.text).write(value.application_id, way .. "/application_id")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("other_side", carried.optional(carried.text).write(value.other_side, way .. "/other_side")), carried.field("is_active", carried.boolean.write(value.is_active, way .. "/is_active")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Thing)
 		local f = values.fields(value)
-		return { key = carried.text.read(f.key), is_source = carried.boolean.read(f.gives), endpoint_type = M.Kind(side).read(f.kind), name = carried.text.read(f.name), stream_description = carried.optional(carried.text).read(f.about), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), application_id = carried.optional(carried.text).read(f.application_id), program_file = carried.optional(carried.text).read(f.program_file), other_side = carried.optional(carried.text).read(f.other_side), is_active = carried.boolean.read(f.is_busy) }
+		return { key = carried.text.read(f.key), is_source = carried.boolean.read(f.is_source), endpoint_type = M.Kind(side).read(f.endpoint_type), name = carried.text.read(f.name), stream_description = carried.optional(carried.text).read(f.stream_description), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), application_id = carried.optional(carried.text).read(f.application_id), program_file = carried.optional(carried.text).read(f.program_file), other_side = carried.optional(carried.text).read(f.other_side), is_active = carried.boolean.read(f.is_active) }
 	end
 	local function key(value)
 		--: is(value, sound_graph.Thing)
@@ -94,13 +94,13 @@ function M.Line(side)
 		--: is(value, sound_graph.Line)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("from", carried.text.write(value.source_key, way .. "/from")), carried.field("to", carried.text.write(value.destination_key, way .. "/to")), carried.field("is_busy", carried.boolean.write(value.is_active, way .. "/is_busy")), carried.field("made_by", M.MadeBy(side).write(value.created_by, way .. "/made_by")) }) .. "}"
+		return "{" .. carried.join({ carried.field("source_key", carried.text.write(value.source_key, way .. "/source_key")), carried.field("destination_key", carried.text.write(value.destination_key, way .. "/destination_key")), carried.field("is_active", carried.boolean.write(value.is_active, way .. "/is_active")), carried.field("created_by", M.MadeBy(side).write(value.created_by, way .. "/created_by")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Line)
 		local f = values.fields(value)
-		return { source_key = carried.text.read(f.from), destination_key = carried.text.read(f.to), is_active = carried.boolean.read(f.is_busy), created_by = M.MadeBy(side).read(f.made_by) }
+		return { source_key = carried.text.read(f.source_key), destination_key = carried.text.read(f.destination_key), is_active = carried.boolean.read(f.is_active), created_by = M.MadeBy(side).read(f.created_by) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -116,13 +116,13 @@ function M.Graph(side)
 		--: is(value, sound_graph.Graph)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("things", carried.list(M.Thing(side), side).write(value.endpoints, way .. "/things")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")) }) .. "}"
+		return "{" .. carried.join({ carried.field("endpoints", carried.list(M.Thing(side), side).write(value.endpoints, way .. "/endpoints")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Graph)
 		local f = values.fields(value)
-		return { endpoints = carried.list(M.Thing(side), side).read(f.things), lines = carried.list(M.Line(side), side).read(f.lines) }
+		return { endpoints = carried.list(M.Thing(side), side).read(f.endpoints), lines = carried.list(M.Line(side), side).read(f.lines) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -203,13 +203,13 @@ function M.Pair(_)
 		--: is(value, sound_graph.Pair)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("from", carried.text.write(value.source_key, way .. "/from")), carried.field("to", carried.text.write(value.destination_key, way .. "/to")) }) .. "}"
+		return "{" .. carried.join({ carried.field("source_key", carried.text.write(value.source_key, way .. "/source_key")), carried.field("destination_key", carried.text.write(value.destination_key, way .. "/destination_key")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(sound_graph.Pair)
 		local f = values.fields(value)
-		return { source_key = carried.text.read(f.from), destination_key = carried.text.read(f.to) }
+		return { source_key = carried.text.read(f.source_key), destination_key = carried.text.read(f.destination_key) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -288,9 +288,9 @@ function M.SoundGraph(side)
 		local at = SoundGraph_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_look = value.read_graph
-		calls["look"] = { side_effects = "reads", call = function(_, own_way, hear)
-			return carried.give(own_look, M.Graph(side), own_way, hear)
+		local own_read_graph = value.read_graph
+		calls["read_graph"] = { side_effects = "reads", call = function(_, own_way, hear)
+			return carried.give(own_read_graph, M.Graph(side), own_way, hear)
 		end }
 		local own_follow = value.follow
 		calls["follow"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow, M.SomethingChanged(side), own_way, hear) end }
@@ -326,7 +326,7 @@ function M.SoundGraph(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			read_graph = function(told) return carried.ask(side, at, "look", "reads", nil, M.Graph(side), told) end,
+			read_graph = function(told) return carried.ask(side, at, "read_graph", "reads", nil, M.Graph(side), told) end,
 			follow = function(follower) return carried.follow(side, at, "follow", M.SomethingChanged(side), follower) end,
 			connect = function(given, told) return carried.ask(side, at, "connect", "can repeat", M.Pair(side).write(given, ""), carried.no_value, told) end,
 			disconnect = function(given, told) return carried.ask(side, at, "disconnect", "can repeat", M.Pair(side).write(given, ""), carried.no_value, told) end,

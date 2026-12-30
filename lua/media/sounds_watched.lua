@@ -42,13 +42,13 @@ end
 function kinds.Samples(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(sounds.Samples, Samples))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, sounds.Samples)
 		--: returns(Samples)
 		local own = { samples_per_second = value.samples_per_second, channels = value.channels, count = value.count, values = watching.content_in_memory(keeps(watcher, "Samples.values"), bytes_of_Floats).create_observed_value(value.values) } --: is(own, Samples)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Samples(value)
 	--: is(value, Samples)

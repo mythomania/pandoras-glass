@@ -58,7 +58,7 @@ local function file_of(reach, types, part)
 	end
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
-		unpacks_before_bytes = number_of(value.unpacks_before_bytes), data_losses_on_change = losses_of(value.loses_if_changed), read = function(told) return bytes("read", nil, told) end,
+		unpacks_before_bytes = number_of(value.unpacks_before_bytes), data_losses_on_change = losses_of(value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
 		read_part = function(range, told) return bytes("read_part", { is = "object", fields = { from_byte = range.from_byte, count_bytes = range.count_bytes } }, told) end,
 		replace = part.can.replace and function(content, told)
 			return reach.call(at, "replace", content, function(got)

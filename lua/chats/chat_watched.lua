@@ -49,13 +49,13 @@ end
 function kinds.Quoted(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Quoted, Quoted))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Quoted)
 		--: returns(Quoted)
 		local own = { sender_name = value.sender_name, text = watching.optional(watching.content(keeps(watcher, "Quoted.text"))).create_observed_value(value.text) } --: is(own, Quoted)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Quoted(value)
 	--: is(value, Quoted)
@@ -108,13 +108,13 @@ end
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.NewFile, NewFile))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.NewFile)
 		--: returns(NewFile)
 		local own = { name = value.name, content_type = value.content_type, content = watching.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content), text = watching.optional(watching.content(keeps(watcher, "NewFile.text"))).create_observed_value(value.text) } --: is(own, NewFile)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
@@ -167,7 +167,7 @@ end
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Message, Message))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Message)
 		--: returns(Message)
 		local own = { key = value.key, sender_name = value.sender_name, text = watching.content(keeps(watcher, "Message.text")).create_observed_value(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = watching.optional(kinds.Quoted(watcher)).create_observed_value(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
@@ -187,7 +187,7 @@ function kinds.Message(watcher)
 		local own_remove = value.remove
 		local own_react = value.react
 		local kept = {} --: is(kept, List(chat.Message))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			sender_name = value.sender_name,
@@ -227,7 +227,7 @@ function kinds.Message(watcher)
 		Message_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Message(value)
 	--: is(value, Message)
@@ -246,7 +246,7 @@ end
 function kinds.Said(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Said, Said))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Said)
 		--: returns(Said)
 		local own = { is = "said", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Said)
@@ -265,7 +265,7 @@ function kinds.Said(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Said(value)
 	--: is(value, Said)
@@ -282,7 +282,7 @@ end
 function kinds.Edited(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Edited, Edited))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Edited)
 		--: returns(Edited)
 		local own = { is = "edited", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Edited)
@@ -301,7 +301,7 @@ function kinds.Edited(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Edited(value)
 	--: is(value, Edited)
@@ -318,7 +318,7 @@ end
 function kinds.Removed(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Removed, Removed))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Removed)
 		--: returns(Removed)
 		local own = { is = "removed", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Removed)
@@ -337,7 +337,7 @@ function kinds.Removed(watcher)
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Removed(value)
 	--: is(value, Removed)
@@ -354,7 +354,7 @@ end
 function kinds.Reacted(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Reacted, Reacted))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Reacted)
 		--: returns(Reacted)
 		local own = { is = "reacted", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, Reacted)
@@ -374,7 +374,7 @@ function kinds.Reacted(watcher)
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Reacted(value)
 	--: is(value, Reacted)
@@ -392,7 +392,7 @@ end
 function kinds.TakenBack(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.TakenBack, TakenBack))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.TakenBack)
 		--: returns(TakenBack)
 		local own = { is = "reaction taken back", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, TakenBack)
@@ -412,7 +412,7 @@ function kinds.TakenBack(watcher)
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
@@ -430,7 +430,7 @@ end
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Happening, Happening))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Happening)
 		--: returns(Happening)
 		if value.is == "said" then return kinds.Said(watcher).create_observed_value(value)
@@ -457,7 +457,7 @@ function kinds.Happening(watcher)
 		elseif value.is == "reacted" then return kinds.Reacted(watcher).wrap(value)
 		else return kinds.TakenBack(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Happening(value)
 	--: is(value, Happening)
@@ -567,7 +567,7 @@ end
 function kinds.Several(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(chat.Several, Several))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, chat.Several)
 		--: returns(Several)
 		local own = { sent = watching.list(kinds.Message(watcher)).create_observed_value(value.sent), unclear = value.unclear, not_sent = value.not_sent, why = value.why } --: is(own, Several)
@@ -588,7 +588,7 @@ function kinds.Several(watcher)
 			why = value.why,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Several(value)
 	--: is(value, Several)

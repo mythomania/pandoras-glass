@@ -102,13 +102,13 @@ end
 function kinds.PictureNow(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(live.PictureNow, PictureNow))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, live.PictureNow)
 		--: returns(PictureNow)
 		local own = { image = kind_images_Image(watcher).create_observed_value(value.image), at_seconds = value.at_seconds } --: is(own, PictureNow)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.PictureNow(value)
 	--: is(value, PictureNow)
@@ -119,13 +119,13 @@ end
 function kinds.SoundNow(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(live.SoundNow, SoundNow))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, live.SoundNow)
 		--: returns(SoundNow)
 		local own = { samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), at_seconds = value.at_seconds } --: is(own, SoundNow)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.SoundNow(value)
 	--: is(value, SoundNow)

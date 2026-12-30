@@ -124,13 +124,13 @@ end
 function kinds.Seen(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(playing.Seen, Seen))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, playing.Seen)
 		--: returns(Seen)
 		local own = { image = watching.optional(kind_images_Image(watcher)).create_observed_value(value.image), lines = watching.list(kind_films_Line(watcher)).create_observed_value(value.lines), at_seconds = value.at_seconds, is_playing = value.is_playing, is_over = value.is_over, problem = value.problem } --: is(own, Seen)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Seen(value)
 	--: is(value, Seen)

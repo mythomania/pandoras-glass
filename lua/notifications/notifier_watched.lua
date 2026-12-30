@@ -5,10 +5,10 @@ local watching = require("watching")
 
 --: Place = OneOf("Notification.text", "Notification.title")
 --: Notification = { title = watching.Content, text = watching.Content, urgency = notifier.Urgency, answers = List(String), shown_ms = Optional(Number) }
---: HandedOn_take_back = { does = "notifier.HandedOn.take_back", on = notifier.HandedOn, result = Optional(results.Result(results.NoValue)) }
+--: HandedOn_withdraw_notification = { does = "notifier.HandedOn.withdraw_notification", on = notifier.HandedOn, result = Optional(results.Result(results.NoValue)) }
 --: Notifier_find_abilities = { does = "notifier.Notifier.find_abilities", on = notifier.Notifier, result = Optional(results.Result(notifier.Abilities)) }
---: Notifier_show = { does = "notifier.Notifier.show", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
---: Call = OneOf(HandedOn_take_back, Notifier_find_abilities, Notifier_show)
+--: Notifier_show_notification = { does = "notifier.Notifier.show_notification", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
+--: Call = OneOf(HandedOn_withdraw_notification, Notifier_find_abilities, Notifier_show_notification)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { HandedOn = Optional(Function({ notifier.HandedOn }, {})), Notifier = Optional(Function({ notifier.Notifier }, {})) }
 
@@ -39,13 +39,13 @@ end
 function kinds.Notification(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notifier.Notification, Notification))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notifier.Notification)
 		--: returns(Notification)
 		local own = { title = watching.content(keeps(watcher, "Notification.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notification.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Notification(value)
 	--: is(value, Notification)
@@ -61,7 +61,7 @@ end
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
 	--: returns(String)
-	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer_index)))
+	return watching.fields("Chosen", watching.field("answer_index", watching.number_text(value.answer_index)))
 end
 
 function kinds.Opened(_)
@@ -108,13 +108,13 @@ function kinds.HandedOn(watcher)
 	local function wrap(value)
 		--: is(value, notifier.HandedOn)
 		--: returns(notifier.HandedOn)
-		local own_take_back = value.withdraw_notification
+		local own_withdraw_notification = value.withdraw_notification
 		local kept = {} --: is(kept, List(notifier.HandedOn))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "handed on",
-			withdraw_notification = watching.wrap_async_function(own_take_back, watching.no_value, watcher.began, function(result)
-				local call = { does = "notifier.HandedOn.take_back", on = on(), result = result } --: is(call, HandedOn_take_back)
+			withdraw_notification = watching.wrap_async_function(own_withdraw_notification, watching.no_value, watcher.began, function(result)
+				local call = { does = "notifier.HandedOn.withdraw_notification", on = on(), result = result } --: is(call, HandedOn_withdraw_notification)
 				return call
 			end),
 		} --: is(wrapped, notifier.HandedOn)
@@ -203,7 +203,7 @@ function kinds.Notifier(watcher)
 		--: is(value, notifier.Notifier)
 		--: returns(notifier.Notifier)
 		local own_find_abilities = value.find_abilities
-		local own_show = value.show_notification
+		local own_show_notification = value.show_notification
 		local kept = {} --: is(kept, List(notifier.Notifier))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -213,8 +213,8 @@ function kinds.Notifier(watcher)
 			end),
 			show_notification = function(given, told)
 			local given_noted = kinds.Notification(watcher).create_observed_value(given)
-			return watching.wrap_async_function(function(own_told) return own_show(kinds.Notification(watcher).unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
-				local call = { does = "notifier.Notifier.show", on = on(), given = given_noted, result = result } --: is(call, Notifier_show)
+			return watching.wrap_async_function(function(own_told) return own_show_notification(kinds.Notification(watcher).unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
+				local call = { does = "notifier.Notifier.show_notification", on = on(), given = given_noted, result = result } --: is(call, Notifier_show_notification)
 				return call
 			end)(told)
 		end,
@@ -256,7 +256,7 @@ function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "notifier.HandedOn.take_back" then
+	if call.does == "notifier.HandedOn.withdraw_notification" then
 		walks.HandedOn(call.on, visitor)
 	elseif call.does == "notifier.Notifier.find_abilities" then
 		walks.Notifier(call.on, visitor)
@@ -269,12 +269,12 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "notifier.HandedOn.take_back" then
-		return texts.HandedOn(call.on) .. ": take_back()" .. watching.result_text(watching.nothing_text)(call.result)
+	if call.does == "notifier.HandedOn.withdraw_notification" then
+		return texts.HandedOn(call.on) .. ": withdraw_notification()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "notifier.Notifier.find_abilities" then
 		return texts.Notifier(call.on) .. ": find_abilities()" .. watching.result_text(texts.Abilities)(call.result)
 	else
-		return texts.Notifier(call.on) .. ": show(" .. texts.Notification(call.given) .. ")" .. watching.result_text(texts.Reaction)(call.result)
+		return texts.Notifier(call.on) .. ": show_notification(" .. texts.Notification(call.given) .. ")" .. watching.result_text(texts.Reaction)(call.result)
 	end
 end
 

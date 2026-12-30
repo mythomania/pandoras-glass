@@ -117,13 +117,13 @@ end
 function kinds.TextStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.TextStep, TextStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.TextStep)
 		--: returns(TextStep)
 		local own = { is = "text", frame = value.frame, text = watching.content(keeps(watcher, "TextStep.text")).create_observed_value(value.text), font = kind_pictures_Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.TextStep(value)
 	--: is(value, TextStep)
@@ -134,13 +134,13 @@ end
 function kinds.SvgStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.SvgStep, SvgStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.SvgStep)
 		--: returns(SvgStep)
 		local own = { is = "SVG", frame = value.frame, content = watching.content(keeps(watcher, "SvgStep.content")).create_observed_value(value.content) } --: is(own, SvgStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.SvgStep(value)
 	--: is(value, SvgStep)
@@ -151,13 +151,13 @@ end
 function kinds.BlurredStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.BlurredStep, BlurredStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.BlurredStep)
 		--: returns(BlurredStep)
 		local own = { is = "blurred", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), standard_deviation_px = value.standard_deviation_px, mixing = value.mixing } --: is(own, BlurredStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.BlurredStep(value)
 	--: is(value, BlurredStep)
@@ -179,13 +179,13 @@ end
 function kinds.ResizedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.ResizedStep, ResizedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.ResizedStep)
 		--: returns(ResizedStep)
 		local own = { is = "resized", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), kernel = value.kernel, mixing = value.mixing } --: is(own, ResizedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.ResizedStep(value)
 	--: is(value, ResizedStep)
@@ -196,13 +196,13 @@ end
 function kinds.MovedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.MovedStep, MovedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.MovedStep)
 		--: returns(MovedStep)
 		local own = { is = "moved", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), degrees_clockwise = value.degrees_clockwise, around_x_px = value.around_x_px, around_y_px = value.around_y_px, right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, MovedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.MovedStep(value)
 	--: is(value, MovedStep)
@@ -213,13 +213,13 @@ end
 function kinds.CalculatedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.CalculatedStep, CalculatedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.CalculatedStep)
 		--: returns(CalculatedStep)
 		local own = { is = "calculated", frame = value.frame, images = watching.list(kind_images_Image(watcher)).create_observed_value(value.images), px_per_unit = value.px_per_unit, red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, CalculatedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.CalculatedStep(value)
 	--: is(value, CalculatedStep)
@@ -230,13 +230,13 @@ end
 function kinds.MixedStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.MixedStep, MixedStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.MixedStep)
 		--: returns(MixedStep)
 		local own = { is = "mixed", frame = value.frame, from = kind_images_Image(watcher).create_observed_value(value.from), to = kind_images_Image(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kind_images_Image(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, MixedStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.MixedStep(value)
 	--: is(value, MixedStep)
@@ -247,13 +247,13 @@ end
 function kinds.LaidStep(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.LaidStep, LaidStep))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.LaidStep)
 		--: returns(LaidStep)
 		local own = { is = "laid", frame = value.frame, below = kind_images_Image(watcher).create_observed_value(value.below), above = kind_images_Image(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, LaidStep)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.LaidStep(value)
 	--: is(value, LaidStep)
@@ -264,7 +264,7 @@ end
 function kinds.Step(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(painting.Step, Step))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, painting.Step)
 		--: returns(Step)
 		if value.is == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
@@ -277,7 +277,7 @@ function kinds.Step(watcher)
 		elseif value.is == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
 		else return kinds.LaidStep(watcher).create_observed_value(value) end
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Step(value)
 	--: is(value, Step)

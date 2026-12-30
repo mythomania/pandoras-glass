@@ -37,13 +37,13 @@ end
 function kinds.KeptSecret(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(secrets.KeptSecret, KeptSecret))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, secrets.KeptSecret)
 		--: returns(KeptSecret)
 		local own = {  } --: is(own, KeptSecret)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.KeptSecret(_)
 	--: is(_, KeptSecret)
@@ -54,13 +54,13 @@ end
 function kinds.Note(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(secrets.Note, Note))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, secrets.Note)
 		--: returns(Note)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "Note.content")).create_observed_value(value.content) } --: is(own, Note)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Note(value)
 	--: is(value, Note)
@@ -129,13 +129,13 @@ end
 function kinds.NewSecret(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(secrets.NewSecret, NewSecret))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, secrets.NewSecret)
 		--: returns(NewSecret)
 		local own = { name = value.name, notes = watching.list(kinds.Note(watcher)).create_observed_value(value.notes) } --: is(own, NewSecret)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.NewSecret(value)
 	--: is(value, NewSecret)

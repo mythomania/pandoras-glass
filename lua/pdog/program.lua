@@ -791,7 +791,7 @@ function M.new(o)
 			if found.is ~= "done" then return told(nil, name .. ": " .. results.error_message_from_result(found)) end
 			local one = thing.read(o.types, found.value.type_name, found.value.value)
 			if not one then return told(nil, "Can't open “" .. name .. "”.") end
-			if one.type_name == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
+			if one.type_name == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.link_target) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { address = thing.strip_version(at), versioned_address = found.value.address, type_name = one.type_name, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
 			told(own, "")

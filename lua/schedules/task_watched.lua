@@ -12,9 +12,9 @@ local plan_watched = require("plans.plan_watched")
 --: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(task.History)) }
 --: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.NoValue)) }
 --: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
---: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
+--: Call = OneOf(Holding_hold, Holding_let_go, NotingEnds_plan_change, Task_list_due, Task_list_runs, Task_run_now, Tasks_list, plan_watched.Plan_carry_out, plan_watched.Plan_discard, plan_watched.Snapshot_plan_return)
 --: Watcher = { began = watching.CallStartedCallback(Call) }
---: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
+--: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), Plan = Optional(Function({ plan.Plan }, {})), Snapshot = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -31,7 +31,7 @@ end
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(plan_watched.Visitor)
-	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
+	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
 end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
@@ -402,9 +402,9 @@ function M.visit(call, visitor)
 	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "task.Holding.hold" then
 		walks.Holding(call.on, visitor)
@@ -430,9 +430,9 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "plan.Plan.carry_out" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		return plan_watched.to_text(call)
 	elseif call.does == "task.Holding.hold" then
 		return texts.Holding(call.on) .. ": hold()" .. watching.result_text(watching.nothing_text)(call.result)

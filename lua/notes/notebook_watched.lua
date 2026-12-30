@@ -13,7 +13,7 @@ local property_watched = require("finding.property_watched")
 local task = require("tasks.task")
 local task_watched = require("tasks.task_watched")
 
---: Place = OneOf("Address.address", "AttachedFile.read", "Belongs.link", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.part", "Formula.source", "Group.text", "Group.what", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.written", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHas.text", "TextIs.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "UnreadText.read", "Writer.write")
+--: Place = OneOf("Address.address", "AttachedFile.read", "Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.subpath", "Formula.source", "Group.group_role", "Group.text", "Heading.text", "Insertion.by", "ItemMetadata.link", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Substituted.placeholder", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextContains.text", "TextEquals.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.description", "UnknownMark.description", "UnreadText.read", "Writer.write")
 --: NewFile = { name = String, content = watching.Content }
 --: Note = { key = String, title = watching.Content, properties = List(property_watched.Property), day = Optional(days.Day), read = Function({ results.ResultCallback(notebook.Page) }, { results.Operation }), list_links_here = Function({ results.ResultCallback(List(notebook.Reference)) }, { results.Operation }) }
 --: Saying = { block = document_watched.Block, properties = List(property_watched.Property) }
@@ -53,16 +53,16 @@ local task_watched = require("tasks.task_watched")
 --: ToNote_open = { does = "notebook.ToNote.open", on = ToNote, result = Optional(results.Result(Spot)) }
 --: Changed_undo = { does = "notebook.Changed.undo", on = Changed, result = Optional(results.Result(results.NoValue)) }
 --: Notebook_find_one = { does = "notebook.Notebook.find_one", on = notebook.Notebook, given = String, result = Optional(results.Result(Optional(Note))) }
---: Notebook_find = { does = "notebook.Notebook.find", on = notebook.Notebook, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Note))) }
+--: Notebook_find_items = { does = "notebook.Notebook.find_items", on = notebook.Notebook, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Note))) }
 --: Notebook_change = { does = "notebook.Notebook.change", on = notebook.Notebook, given = List(Edit), result = Optional(results.Result(Changed)) }
 --: Notebook_foresee = { does = "notebook.Notebook.foresee", on = notebook.Notebook, given = List(Edit), result = Optional(results.Result(Foreseen)) }
 --: Notebook_write_down = { does = "notebook.Notebook.write_down", on = notebook.Notebook, given = watching.Content, result = Optional(results.Result(Note)) }
 --: Notebook_note_of_day = { does = "notebook.Notebook.note_of_day", on = notebook.Notebook, given = days.Day, result = Optional(results.Result(Note)) }
 --: Notebook_add_file = { does = "notebook.Notebook.add_file", on = notebook.Notebook, given = NewFile, result = Optional(results.Result(notebook.AttachedFile)) }
 --: Notebook_follow_changes = { does = "notebook.Notebook.follow_changes", on = notebook.Notebook, heard = Optional(watching.SubscriptionEvent(Happening)) }
---: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
+--: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find_items, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.DocumentReader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
+--: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_watched.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -113,7 +113,7 @@ end
 local function document_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(document_watched.Visitor)
-	return { Document = visitor.Document, Reader = visitor.Reader, Writer = visitor.Writer }
+	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, Writer = visitor.Writer }
 end
 local function kind_document_TextBlock(watcher)
 	--: is(watcher, Watcher)
@@ -224,13 +224,13 @@ end
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewFile, NewFile))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewFile)
 		--: returns(NewFile)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content) } --: is(own, NewFile)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
@@ -241,7 +241,7 @@ end
 function kinds.Note(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Note, Note))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Note)
 		--: returns(Note)
 		local own = { key = value.key, title = watching.content(keeps(watcher, "Note.title")).create_observed_value(value.title), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), day = value.day, read = value.read, list_links_here = value.list_links_here } --: is(own, Note)
@@ -259,7 +259,7 @@ function kinds.Note(watcher)
 		local own_read = value.read
 		local own_list_links_here = value.list_links_here
 		local kept = {} --: is(kept, List(notebook.Note))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			title = value.title,
@@ -278,7 +278,7 @@ function kinds.Note(watcher)
 		Note_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Note(value)
 	--: is(value, Note)
@@ -296,13 +296,13 @@ end
 function kinds.Saying(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Saying, Saying))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Saying)
 		--: returns(Saying)
 		local own = { block = kind_document_Block(watcher).create_observed_value(value.block), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Saying)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Saying(value)
 	--: is(value, Saying)
@@ -313,7 +313,7 @@ end
 function kinds.TaskThere(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.TaskThere, TaskThere))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.TaskThere)
 		--: returns(TaskThere)
 		local own = { block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block), task = kind_task_Task(watcher).create_observed_value(value.task) } --: is(own, TaskThere)
@@ -332,7 +332,7 @@ function kinds.TaskThere(watcher)
 			task = kind_task_Task(watcher).wrap(value.task),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TaskThere(value)
 	--: is(value, TaskThere)
@@ -349,7 +349,7 @@ end
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Page, Page))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Page)
 		--: returns(Page)
 		local own = { note = kinds.Note(watcher).create_observed_value(value.note), document = kind_document_Document(watcher).create_observed_value(value.document), links = watching.list(kinds.Link(watcher)).create_observed_value(value.links), sayings = watching.list(kinds.Saying(watcher)).create_observed_value(value.sayings), tasks = watching.list(kinds.TaskThere(watcher)).create_observed_value(value.tasks), board = watching.optional(kind_board_File(watcher)).create_observed_value(value.board) } --: is(own, Page)
@@ -372,7 +372,7 @@ function kinds.Page(watcher)
 			board = value.board,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Page(value)
 	--: is(value, Page)
@@ -392,7 +392,7 @@ end
 function kinds.ToNote(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.ToNote, ToNote))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.ToNote)
 		--: returns(ToNote)
 		local own = { is = "note", part = watching.optional(watching.content(keeps(watcher, "ToNote.part"))).create_observed_value(value.part), open = value.open } --: is(own, ToNote)
@@ -409,7 +409,7 @@ function kinds.ToNote(watcher)
 		--: returns(notebook.ToNote)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(notebook.ToNote))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			is = "note",
 			part = value.part,
@@ -422,7 +422,7 @@ function kinds.ToNote(watcher)
 		ToNote_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.ToNote(value)
 	--: is(value, ToNote)
@@ -470,13 +470,13 @@ end
 function kinds.ToAddress(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.ToAddress, ToAddress))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.ToAddress)
 		--: returns(ToAddress)
 		local own = { is = "address", address = watching.content(keeps(watcher, "ToAddress.address")).create_observed_value(value.address) } --: is(own, ToAddress)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.ToAddress(value)
 	--: is(value, ToAddress)
@@ -487,13 +487,13 @@ end
 function kinds.ToNothing(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.ToNothing, ToNothing))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.ToNothing)
 		--: returns(ToNothing)
 		local own = { is = "nothing yet", title = watching.content(keeps(watcher, "ToNothing.title")).create_observed_value(value.title) } --: is(own, ToNothing)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.ToNothing(value)
 	--: is(value, ToNothing)
@@ -515,7 +515,7 @@ end
 function kinds.Target(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Target, Target))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Target)
 		--: returns(Target)
 		if value.is == "note" then return kinds.ToNote(watcher).create_observed_value(value)
@@ -542,7 +542,7 @@ function kinds.Target(watcher)
 		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
 		else return kinds.ToUnknown(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Target(value)
 	--: is(value, Target)
@@ -567,7 +567,7 @@ end
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Link, Link))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Link)
 		--: returns(Link)
 		local own = { block = watching.optional(kind_document_TextBlock(watcher)).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, property_name = value.property_name, is_embedded = value.is_embedded, to = kinds.Target(watcher).create_observed_value(value.to) } --: is(own, Link)
@@ -590,7 +590,7 @@ function kinds.Link(watcher)
 			to = kinds.Target(watcher).wrap(value.to),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Link(value)
 	--: is(value, Link)
@@ -607,7 +607,7 @@ end
 function kinds.Spot(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Spot, Spot))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Spot)
 		--: returns(Spot)
 		local own = { page = kinds.Page(watcher).create_observed_value(value.page), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block), is_part_lost = value.is_part_lost } --: is(own, Spot)
@@ -627,7 +627,7 @@ function kinds.Spot(watcher)
 			is_part_lost = value.is_part_lost,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Spot(value)
 	--: is(value, Spot)
@@ -644,7 +644,7 @@ end
 function kinds.Reference(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Reference, Reference))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Reference)
 		--: returns(Reference)
 		local own = { page = kinds.Page(watcher).create_observed_value(value.page), link = kinds.Link(watcher).create_observed_value(value.link) } --: is(own, Reference)
@@ -663,7 +663,7 @@ function kinds.Reference(watcher)
 			link = kinds.Link(watcher).wrap(value.link),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Reference(value)
 	--: is(value, Reference)
@@ -681,7 +681,7 @@ end
 function kinds.GoalNote(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.GoalNote, GoalNote))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.GoalNote)
 		--: returns(GoalNote)
 		local own = { is = "note", page = kinds.Page(watcher).create_observed_value(value.page), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNote)
@@ -701,7 +701,7 @@ function kinds.GoalNote(watcher)
 			block = value.block,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.GoalNote(value)
 	--: is(value, GoalNote)
@@ -718,7 +718,7 @@ end
 function kinds.Goal(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Goal, Goal))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Goal)
 		--: returns(Goal)
 		if value.is == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
@@ -742,7 +742,7 @@ function kinds.Goal(watcher)
 		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
 		else return kinds.ToNothing(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Goal(value)
 	--: is(value, Goal)
@@ -765,7 +765,7 @@ end
 function kinds.NewNote(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewNote, NewNote))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewNote)
 		--: returns(NewNote)
 		local own = { is = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).create_observed_value(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).create_observed_value(value.blocks), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), board = watching.optional(kind_board_File(watcher)).create_observed_value(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).create_observed_value(value.links) } --: is(own, NewNote)
@@ -789,7 +789,7 @@ function kinds.NewNote(watcher)
 			links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).wrap(value.links),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewNote(value)
 	--: is(value, NewNote)
@@ -806,7 +806,7 @@ end
 function kinds.GoalNew(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.GoalNew, GoalNew))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.GoalNew)
 		--: returns(GoalNew)
 		local own = { is = "new note", note = kinds.NewNote(watcher).create_observed_value(value.note), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNew)
@@ -826,7 +826,7 @@ function kinds.GoalNew(watcher)
 			block = value.block,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.GoalNew(value)
 	--: is(value, GoalNew)
@@ -843,7 +843,7 @@ end
 function kinds.GoalOfNew(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.GoalOfNew, GoalOfNew))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.GoalOfNew)
 		--: returns(GoalOfNew)
 		if value.is == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
@@ -870,7 +870,7 @@ function kinds.GoalOfNew(watcher)
 		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
 		else return kinds.GoalNew(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.GoalOfNew(value)
 	--: is(value, GoalOfNew)
@@ -895,7 +895,7 @@ end
 function kinds.NewNoteLink(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewNoteLink, NewNoteLink))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewNoteLink)
 		--: returns(NewNoteLink)
 		local own = { block = kind_document_TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.GoalOfNew(watcher).create_observed_value(value.to) } --: is(own, NewNoteLink)
@@ -917,7 +917,7 @@ function kinds.NewNoteLink(watcher)
 			to = kinds.GoalOfNew(watcher).wrap(value.to),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewNoteLink(value)
 	--: is(value, NewNoteLink)
@@ -934,7 +934,7 @@ end
 function kinds.NewBoard(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewBoard, NewBoard))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewBoard)
 		--: returns(NewBoard)
 		local own = { is = "new board", page = kinds.Page(watcher).create_observed_value(value.page), board = kind_board_File(watcher).create_observed_value(value.board) } --: is(own, NewBoard)
@@ -954,7 +954,7 @@ function kinds.NewBoard(watcher)
 			board = value.board,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewBoard(value)
 	--: is(value, NewBoard)
@@ -971,7 +971,7 @@ end
 function kinds.NewContent(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewContent, NewContent))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewContent)
 		--: returns(NewContent)
 		local own = { is = "new content", page = kinds.Page(watcher).create_observed_value(value.page), document = kind_document_Document(watcher).create_observed_value(value.document), should_merge = value.should_merge } --: is(own, NewContent)
@@ -992,12 +992,12 @@ function kinds.NewContent(watcher)
 			should_merge = value.should_merge,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewContent(value)
 	--: is(value, NewContent)
 	--: returns(String)
-	return watching.fields("NewContent", watching.field("page", texts.Page(value.page)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("joins", watching.optional_text(watching.boolean_text)(value.should_merge)))
+	return watching.fields("NewContent", watching.field("page", texts.Page(value.page)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("should_merge", watching.optional_text(watching.boolean_text)(value.should_merge)))
 end
 function walks.NewContent(value, visitor)
 	--: is(value, NewContent)
@@ -1010,7 +1010,7 @@ end
 function kinds.NewTitle(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewTitle, NewTitle))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewTitle)
 		--: returns(NewTitle)
 		local own = { is = "new title", note = kinds.Note(watcher).create_observed_value(value.note), title = watching.content(keeps(watcher, "NewTitle.title")).create_observed_value(value.title) } --: is(own, NewTitle)
@@ -1030,7 +1030,7 @@ function kinds.NewTitle(watcher)
 			title = value.title,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewTitle(value)
 	--: is(value, NewTitle)
@@ -1047,7 +1047,7 @@ end
 function kinds.NewProperties(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewProperties, NewProperties))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewProperties)
 		--: returns(NewProperties)
 		local own = { is = "new properties", note = kinds.Note(watcher).create_observed_value(value.note), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewProperties)
@@ -1068,7 +1068,7 @@ function kinds.NewProperties(watcher)
 			put = value.put,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewProperties(value)
 	--: is(value, NewProperties)
@@ -1085,7 +1085,7 @@ end
 function kinds.NewHeading(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewHeading, NewHeading))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewHeading)
 		--: returns(NewHeading)
 		local own = { is = "new heading", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), text = watching.content(keeps(watcher, "NewHeading.text")).create_observed_value(value.text) } --: is(own, NewHeading)
@@ -1106,7 +1106,7 @@ function kinds.NewHeading(watcher)
 			text = value.text,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewHeading(value)
 	--: is(value, NewHeading)
@@ -1123,7 +1123,7 @@ end
 function kinds.NewSayings(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewSayings, NewSayings))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewSayings)
 		--: returns(NewSayings)
 		local own = { is = "new sayings", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_Block(watcher).create_observed_value(value.block), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewSayings)
@@ -1145,7 +1145,7 @@ function kinds.NewSayings(watcher)
 			put = value.put,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewSayings(value)
 	--: is(value, NewSayings)
@@ -1162,7 +1162,7 @@ end
 function kinds.NewLink(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NewLink, NewLink))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NewLink)
 		--: returns(NewLink)
 		local own = { is = "new link", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).create_observed_value(value.to) } --: is(own, NewLink)
@@ -1186,7 +1186,7 @@ function kinds.NewLink(watcher)
 			to = kinds.Goal(watcher).wrap(value.to),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewLink(value)
 	--: is(value, NewLink)
@@ -1204,7 +1204,7 @@ end
 function kinds.Removal(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Removal, Removal))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Removal)
 		--: returns(Removal)
 		local own = { is = "removal", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, Removal)
@@ -1223,7 +1223,7 @@ function kinds.Removal(watcher)
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Removal(value)
 	--: is(value, Removal)
@@ -1240,7 +1240,7 @@ end
 function kinds.Edit(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Edit, Edit))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Edit)
 		--: returns(Edit)
 		if value.is == "new note" then return kinds.NewNote(watcher).create_observed_value(value)
@@ -1279,7 +1279,7 @@ function kinds.Edit(watcher)
 		elseif value.is == "new link" then return kinds.NewLink(watcher).wrap(value)
 		else return kinds.Removal(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Edit(value)
 	--: is(value, Edit)
@@ -1312,7 +1312,7 @@ end
 function kinds.Changed(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Changed, Changed))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Changed)
 		--: returns(Changed)
 		local own = { notes = watching.list(kinds.Note(watcher)).create_observed_value(value.notes), count_others = value.count_others, losses = value.losses, undo = value.undo } --: is(own, Changed)
@@ -1329,7 +1329,7 @@ function kinds.Changed(watcher)
 		--: returns(notebook.Changed)
 		local own_undo = value.undo
 		local kept = {} --: is(kept, List(notebook.Changed))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			notes = watching.list(kinds.Note(watcher)).wrap(value.notes),
 			count_others = value.count_others,
@@ -1343,7 +1343,7 @@ function kinds.Changed(watcher)
 		Changed_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Changed(value)
 	--: is(value, Changed)
@@ -1362,7 +1362,7 @@ end
 function kinds.Foreseen(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Foreseen, Foreseen))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Foreseen)
 		--: returns(Foreseen)
 		local own = { pages = watching.list(kinds.Page(watcher)).create_observed_value(value.pages), count_others = value.count_others, losses = value.losses } --: is(own, Foreseen)
@@ -1382,7 +1382,7 @@ function kinds.Foreseen(watcher)
 			losses = value.losses,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Foreseen(value)
 	--: is(value, Foreseen)
@@ -1399,7 +1399,7 @@ end
 function kinds.NoteAdded(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NoteAdded, NoteAdded))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NoteAdded)
 		--: returns(NoteAdded)
 		local own = { is = "added", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteAdded)
@@ -1418,7 +1418,7 @@ function kinds.NoteAdded(watcher)
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NoteAdded(value)
 	--: is(value, NoteAdded)
@@ -1435,7 +1435,7 @@ end
 function kinds.NoteChanged(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NoteChanged, NoteChanged))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NoteChanged)
 		--: returns(NoteChanged)
 		local own = { is = "changed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteChanged)
@@ -1454,7 +1454,7 @@ function kinds.NoteChanged(watcher)
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NoteChanged(value)
 	--: is(value, NoteChanged)
@@ -1471,7 +1471,7 @@ end
 function kinds.NoteRemoved(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.NoteRemoved, NoteRemoved))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.NoteRemoved)
 		--: returns(NoteRemoved)
 		local own = { is = "removed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteRemoved)
@@ -1490,7 +1490,7 @@ function kinds.NoteRemoved(watcher)
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NoteRemoved(value)
 	--: is(value, NoteRemoved)
@@ -1507,7 +1507,7 @@ end
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notebook.Happening, Happening))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notebook.Happening)
 		--: returns(Happening)
 		if value.is == "added" then return kinds.NoteAdded(watcher).create_observed_value(value)
@@ -1528,7 +1528,7 @@ function kinds.Happening(watcher)
 		elseif value.is == "changed" then return kinds.NoteChanged(watcher).wrap(value)
 		else return kinds.NoteRemoved(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Happening(value)
 	--: is(value, Happening)
@@ -1558,7 +1558,7 @@ function kinds.Notebook(watcher)
 		--: is(value, notebook.Notebook)
 		--: returns(notebook.Notebook)
 		local own_find_one = value.find_one
-		local own_find = value.find_items
+		local own_find_items = value.find_items
 		local own_change = value.change
 		local own_foresee = value.foresee
 		local own_write_down = value.write_down
@@ -1578,8 +1578,8 @@ function kinds.Notebook(watcher)
 			name = value.name,
 			find_items = function(given, told)
 			local given_noted = watching.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return watching.wrap_list_function(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Note(watcher), watcher.began, function(part, result)
-				local call = { does = "notebook.Notebook.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Notebook_find)
+			return watching.wrap_list_function(function(own_told) return own_find_items(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Note(watcher), watcher.began, function(part, result)
+				local call = { does = "notebook.Notebook.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Notebook_find_items)
 				return call
 			end, 1)(told)
 		end,
@@ -1707,7 +1707,7 @@ function M.visit(call, visitor)
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Document.find_in_source" then
 		document_watched.visit(call, document_visitor(visitor))
-	elseif call.does == "document.Reader.read" then
+	elseif call.does == "document.DocumentReader.read" then
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Writer.write" then
 		document_watched.visit(call, document_visitor(visitor))
@@ -1753,7 +1753,7 @@ function M.visit(call, visitor)
 	elseif call.does == "notebook.Notebook.find_one" then
 		walks.Notebook(call.on, visitor)
 		watching.walk_result(watching.walk_optional(walks.Note))(call.result, visitor)
-	elseif call.does == "notebook.Notebook.find" then
+	elseif call.does == "notebook.Notebook.find_items" then
 		walks.Notebook(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Note))(call.result, visitor)
 	elseif call.does == "notebook.Notebook.change" then
@@ -1790,7 +1790,7 @@ function M.to_text(call)
 		return document_watched.to_text(call)
 	elseif call.does == "document.Document.find_in_source" then
 		return document_watched.to_text(call)
-	elseif call.does == "document.Reader.read" then
+	elseif call.does == "document.DocumentReader.read" then
 		return document_watched.to_text(call)
 	elseif call.does == "document.Writer.write" then
 		return document_watched.to_text(call)
@@ -1832,8 +1832,8 @@ function M.to_text(call)
 		return texts.Changed(call.on) .. ": undo()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "notebook.Notebook.find_one" then
 		return texts.Notebook(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Note))(call.result)
-	elseif call.does == "notebook.Notebook.find" then
-		return texts.Notebook(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Note))(call.result)
+	elseif call.does == "notebook.Notebook.find_items" then
+		return texts.Notebook(call.on) .. ": find_items(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Note))(call.result)
 	elseif call.does == "notebook.Notebook.change" then
 		return texts.Notebook(call.on) .. ": change(" .. watching.list_text(texts.Edit)(call.given) .. ")" .. watching.result_text(texts.Changed)(call.result)
 	elseif call.does == "notebook.Notebook.foresee" then

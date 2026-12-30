@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "c4a748b7"
+local VERSION = "ec0416f6"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local UnreadText_of = weak.create() --: is(UnreadText_of, weak.WeakTable(carried.Entry, property.UnreadText))
@@ -75,7 +75,7 @@ function M.UnreadText(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.OwnNumber(_)
+function M.NumberProperty(_)
 	--: is(_, carried.Endpoint)
 	--: returns(carried.JsonCodec(property.NumberProperty))
 	local function write(value, way)
@@ -126,13 +126,13 @@ function M.YesOrNo(_)
 		--: is(value, property.YesOrNo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_true, way .. "/is_so")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.YesOrNo)
 		local f = values.fields(value)
-		return { is = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_so) }
+		return { is = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_true) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -149,7 +149,7 @@ function M.Property(side)
 		--: is(way, String)
 		--: returns(String)
 		if value.is == "text" then return M.Text(side).write(value, way) end
-		if value.is == "number" then return M.OwnNumber(side).write(value, way) end
+		if value.is == "number" then return M.NumberProperty(side).write(value, way) end
 		if value.is == "time" then return M.Time(side).write(value, way) end
 		return M.YesOrNo(side).write(value, way)
 	end
@@ -158,7 +158,7 @@ function M.Property(side)
 		--: returns(property.Property)
 		local which = values.text(values.fields(value).is)
 		if which == "text" then return M.Text(side).read(value) end
-		if which == "number" then return M.OwnNumber(side).read(value) end
+		if which == "number" then return M.NumberProperty(side).read(value) end
 		if which == "time" then return M.Time(side).read(value) end
 		if which == "yes or no" then return M.YesOrNo(side).read(value) end
 		return values.wrong("Property")
@@ -167,7 +167,7 @@ function M.Property(side)
 		--: is(value, property.Property)
 		--: returns(Optional(String))
 		if value.is == "text" then return M.Text(side).key(value) end
-		if value.is == "number" then return M.OwnNumber(side).key(value) end
+		if value.is == "number" then return M.NumberProperty(side).key(value) end
 		if value.is == "time" then return M.Time(side).key(value) end
 		return M.YesOrNo(side).key(value)
 	end
@@ -196,7 +196,7 @@ function M.Has(_)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.TextHas(_)
+function M.TextContains(_)
 	--: is(_, carried.Endpoint)
 	--: returns(carried.JsonCodec(property.TextContains))
 	local function write(value, way)
@@ -218,7 +218,7 @@ function M.TextHas(_)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.TextIs(_)
+function M.TextEquals(_)
 	--: is(_, carried.Endpoint)
 	--: returns(carried.JsonCodec(property.TextEquals))
 	local function write(value, way)
@@ -247,13 +247,13 @@ function M.NumberFromTo(_)
 		--: is(value, property.NumberFromTo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from", carried.optional(carried.number).write(value.min_number, way .. "/from")), carried.field("to", carried.optional(carried.number).write(value.max_number, way .. "/to")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("min_number", carried.optional(carried.number).write(value.min_number, way .. "/min_number")), carried.field("max_number", carried.optional(carried.number).write(value.max_number, way .. "/max_number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.NumberFromTo)
 		local f = values.fields(value)
-		return { is = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.from), max_number = carried.optional(carried.number).read(f.to) }
+		return { is = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.min_number), max_number = carried.optional(carried.number).read(f.max_number) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -291,13 +291,13 @@ function M.IsSo(_)
 		--: is(value, property.IsSo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_so", carried.boolean.write(value.is_true, way .. "/is_so")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.IsSo)
 		local f = values.fields(value)
-		return { is = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_so) }
+		return { is = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_true) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -358,8 +358,8 @@ function M.Condition(side)
 		--: is(way, String)
 		--: returns(String)
 		if value.is == "has" then return M.Has(side).write(value, way) end
-		if value.is == "text has" then return M.TextHas(side).write(value, way) end
-		if value.is == "text is" then return M.TextIs(side).write(value, way) end
+		if value.is == "text has" then return M.TextContains(side).write(value, way) end
+		if value.is == "text is" then return M.TextEquals(side).write(value, way) end
 		if value.is == "number from to" then return M.NumberFromTo(side).write(value, way) end
 		if value.is == "time from before" then return M.TimeFromBefore(side).write(value, way) end
 		if value.is == "is so" then return M.IsSo(side).write(value, way) end
@@ -371,8 +371,8 @@ function M.Condition(side)
 		--: returns(property.Condition)
 		local which = values.text(values.fields(value).is)
 		if which == "has" then return M.Has(side).read(value) end
-		if which == "text has" then return M.TextHas(side).read(value) end
-		if which == "text is" then return M.TextIs(side).read(value) end
+		if which == "text has" then return M.TextContains(side).read(value) end
+		if which == "text is" then return M.TextEquals(side).read(value) end
 		if which == "number from to" then return M.NumberFromTo(side).read(value) end
 		if which == "time from before" then return M.TimeFromBefore(side).read(value) end
 		if which == "is so" then return M.IsSo(side).read(value) end
@@ -384,8 +384,8 @@ function M.Condition(side)
 		--: is(value, property.Condition)
 		--: returns(Optional(String))
 		if value.is == "has" then return M.Has(side).key(value) end
-		if value.is == "text has" then return M.TextHas(side).key(value) end
-		if value.is == "text is" then return M.TextIs(side).key(value) end
+		if value.is == "text has" then return M.TextContains(side).key(value) end
+		if value.is == "text is" then return M.TextEquals(side).key(value) end
 		if value.is == "number from to" then return M.NumberFromTo(side).key(value) end
 		if value.is == "time from before" then return M.TimeFromBefore(side).key(value) end
 		if value.is == "is so" then return M.IsSo(side).key(value) end

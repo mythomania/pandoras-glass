@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "a6f57c63"
+local VERSION = "02706e0f"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Attachment_of = weak.create() --: is(Attachment_of, weak.WeakTable(carried.Entry, mail.Attachment))
@@ -390,10 +390,10 @@ function M.Mailbox(side)
 		end }
 		local own_follow_new_mails = value.follow_new_mails
 		calls["follow_new_mails"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_new_mails, M.Mail(side), own_way, hear) end }
-		local own_find = value.find_items
-		calls["find"] = { side_effects = "reads", item_method_name = "find_one", call = function(given, own_way, hear)
+		local own_find_items = value.find_items
+		calls["find_items"] = { side_effects = "reads", item_method_name = "find_one", call = function(given, own_way, hear)
 			local own_given = carried.list(property_carried.Condition(side), side).read(given)
-			return carried.give(function(told) return own_find(own_given, told) end, carried.list_page(M.Mail(side), side), own_way, hear)
+			return carried.give(function(told) return own_find_items(own_given, told) end, carried.list_page(M.Mail(side), side), own_way, hear)
 		end }
 		local own_add_draft = value.add_draft
 		if own_add_draft then
@@ -443,7 +443,7 @@ function M.Mailbox(side)
 			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Mail(side)), told) end,
 			find_one_by_message_id = function(given, told) return carried.ask(side, at, "find_one_by_message_id", "reads", carried.text.write(given, ""), carried.optional(M.Mail(side)), told) end,
 			follow_new_mails = function(follower) return carried.follow(side, at, "follow_new_mails", M.Mail(side), follower) end,
-			find_items = function(given, told) return carried.ask(side, at, "find", "reads", carried.list(property_carried.Condition(side), side).write(given, ""), carried.list_page(M.Mail(side), side), told) end,
+			find_items = function(given, told) return carried.ask(side, at, "find_items", "reads", carried.list(property_carried.Condition(side), side).write(given, ""), carried.list_page(M.Mail(side), side), told) end,
 			add_draft = can["add_draft"] and function(given, told) return carried.ask(side, at, "add_draft", "changes", M.NewMail(side).write(given, ""), M.Mail(side), told) end or nil,
 			add_sent_mail = can["add_sent_mail"] and function(given, told) return carried.ask(side, at, "add_sent_mail", "changes", M.SentCopy(side).write(given, ""), M.Mail(side), told) end or nil,
 			rename = can["rename"] and function(given, told) return carried.ask(side, at, "rename", "changes", carried.text.write(given, ""), M.Mailbox(side), told) end or nil,
@@ -509,20 +509,20 @@ function M.MailAccount(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Unreached(side)
+function M.FailedRecipient(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(mail.FailedRecipient))
 	local function write(value, way)
 		--: is(value, mail.FailedRecipient)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("person", M.Person(side).write(value.person, way .. "/person")), carried.field("why", carried.text.write(value.error_message, way .. "/why")) }) .. "}"
+		return "{" .. carried.join({ carried.field("person", M.Person(side).write(value.person, way .. "/person")), carried.field("error_message", carried.text.write(value.error_message, way .. "/error_message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(mail.FailedRecipient)
 		local f = values.fields(value)
-		return { person = M.Person(side).read(f.person), error_message = carried.text.read(f.why) }
+		return { person = M.Person(side).read(f.person), error_message = carried.text.read(f.error_message) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -538,13 +538,13 @@ function M.SentMail(side)
 		--: is(value, mail.SentMail)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("not_sent_to", carried.list(M.Unreached(side), side).write(value.not_sent_to, way .. "/not_sent_to")), carried.field("reference", carried.optional(M.Reference(side)).write(value.reference, way .. "/reference")), carried.field("sent_at_unix_seconds", carried.number.write(value.sent_at_unix_seconds, way .. "/sent_at_unix_seconds")) }) .. "}"
+		return "{" .. carried.join({ carried.field("not_sent_to", carried.list(M.FailedRecipient(side), side).write(value.not_sent_to, way .. "/not_sent_to")), carried.field("reference", carried.optional(M.Reference(side)).write(value.reference, way .. "/reference")), carried.field("sent_at_unix_seconds", carried.number.write(value.sent_at_unix_seconds, way .. "/sent_at_unix_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(mail.SentMail)
 		local f = values.fields(value)
-		return { not_sent_to = carried.list(M.Unreached(side), side).read(f.not_sent_to), reference = carried.optional(M.Reference(side)).read(f.reference), sent_at_unix_seconds = carried.number.read(f.sent_at_unix_seconds) }
+		return { not_sent_to = carried.list(M.FailedRecipient(side), side).read(f.not_sent_to), reference = carried.optional(M.Reference(side)).read(f.reference), sent_at_unix_seconds = carried.number.read(f.sent_at_unix_seconds) }
 	end
 	local function key()
 		--: returns(Optional(String))

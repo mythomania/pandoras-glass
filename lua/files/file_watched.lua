@@ -5,10 +5,10 @@ local watching = require("watching")
 local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: Writing_write = { does = "file.Writing.write", on = file.Writing, given = watching.Content, result = Optional(results.Result(results.NoValue)) }
 --: Writing_finish = { does = "file.Writing.finish", on = file.Writing, result = Optional(results.Result(file.File)) }
---: Writing_give_up = { does = "file.Writing.give_up", on = file.Writing, result = Optional(results.Result(results.NoValue)) }
+--: Writing_cancel = { does = "file.Writing.cancel", on = file.Writing, result = Optional(results.Result(results.NoValue)) }
 --: File_read = { does = "file.File.read", on = file.File, result = Optional(results.Result(watching.Content)) }
 --: File_read_part = { does = "file.File.read_part", on = file.File, given = file.Range, result = Optional(results.Result(watching.Content)) }
 --: File_replace = { does = "file.File.replace", on = file.File, given = watching.Content, result = Optional(results.Result(file.File)) }
@@ -20,7 +20,7 @@ local property_watched = require("finding.property_watched")
 --: File_set_property = { does = "file.File.set_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
 --: File_add_another_property = { does = "file.File.add_another_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
 --: File_remove_property = { does = "file.File.remove_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.NoValue)) }
---: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_set_changed_at, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property, property_watched.Call)
+--: Call = OneOf(Writing_write, Writing_finish, Writing_cancel, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_set_changed_at, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property, property_watched.Call)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -53,15 +53,15 @@ local function kind_property_Property(watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
-function kinds.Coming(_)
+function kinds.ExpectedContentSize(_)
 	--: is(_, Watcher)
 	--: returns(watching.ValueWrapper(file.ExpectedContentSize, file.ExpectedContentSize))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Coming(value)
+function texts.ExpectedContentSize(value)
 	--: is(value, file.ExpectedContentSize)
 	--: returns(String)
-	return watching.fields("Coming", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
+	return watching.fields("ExpectedContentSize", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
 function kinds.Range(_)
@@ -88,7 +88,7 @@ function kinds.Writing(watcher)
 		--: returns(file.Writing)
 		local own_write = value.write
 		local own_finish = value.finish
-		local own_give_up = value.cancel
+		local own_cancel = value.cancel
 		local kept = {} --: is(kept, List(file.Writing))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -103,8 +103,8 @@ function kinds.Writing(watcher)
 				local call = { does = "file.Writing.finish", on = on(), result = result } --: is(call, Writing_finish)
 				return call
 			end),
-			cancel = watching.wrap_async_function(own_give_up, watching.no_value, watcher.began, function(result)
-				local call = { does = "file.Writing.give_up", on = on(), result = result } --: is(call, Writing_give_up)
+			cancel = watching.wrap_async_function(own_cancel, watching.no_value, watcher.began, function(result)
+				local call = { does = "file.Writing.cancel", on = on(), result = result } --: is(call, Writing_cancel)
 				return call
 			end),
 		} --: is(wrapped, file.Writing)
@@ -178,8 +178,8 @@ function kinds.File(watcher)
 			end)(told)
 		end or nil,
 			replace_in_pieces = own_replace_in_pieces and function(given, told)
-			local given_noted = kinds.Coming(watcher).create_observed_value(given)
-			return watching.wrap_async_function(function(own_told) return own_replace_in_pieces(kinds.Coming(watcher).unwrap(given), own_told) end, kinds.Writing(watcher), watcher.began, function(result)
+			local given_noted = kinds.ExpectedContentSize(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_replace_in_pieces(kinds.ExpectedContentSize(watcher).unwrap(given), own_told) end, kinds.Writing(watcher), watcher.began, function(result)
 				local call = { does = "file.File.replace_in_pieces", on = on(), given = given_noted, result = result } --: is(call, File_replace_in_pieces)
 				return call
 			end)(told)
@@ -238,7 +238,7 @@ end
 function texts.File(value)
 	--: is(value, file.File)
 	--: returns(String)
-	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.data_losses_on_change)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
+	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("data_losses_on_change", watching.list_text(watching.loss_text)(value.data_losses_on_change)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
 end
 function walks.File(value, visitor)
 	--: is(value, file.File)
@@ -273,7 +273,7 @@ function M.visit(call, visitor)
 	elseif call.does == "file.Writing.finish" then
 		walks.Writing(call.on, visitor)
 		watching.walk_result(walks.File)(call.result, visitor)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		walks.Writing(call.on, visitor)
 	elseif call.does == "file.File.read" then
 		walks.File(call.on, visitor)
@@ -313,8 +313,8 @@ function M.to_text(call)
 		return texts.Writing(call.on) .. ": write(" .. watching.content_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "file.Writing.finish" then
 		return texts.Writing(call.on) .. ": finish()" .. watching.result_text(texts.File)(call.result)
-	elseif call.does == "file.Writing.give_up" then
-		return texts.Writing(call.on) .. ": give_up()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.Writing.cancel" then
+		return texts.Writing(call.on) .. ": cancel()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "file.File.read" then
 		return texts.File(call.on) .. ": read()" .. watching.result_text(watching.content_text)(call.result)
 	elseif call.does == "file.File.read_part" then
@@ -322,7 +322,7 @@ function M.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return texts.File(call.on) .. ": replace(" .. watching.content_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
 	elseif call.does == "file.File.replace_in_pieces" then
-		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.Coming(call.given) .. ")" .. watching.result_text(texts.Writing)(call.result)
+		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.ExpectedContentSize(call.given) .. ")" .. watching.result_text(texts.Writing)(call.result)
 	elseif call.does == "file.File.set_is_program" then
 		return texts.File(call.on) .. ": set_is_program(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
 	elseif call.does == "file.File.set_changed_at" then

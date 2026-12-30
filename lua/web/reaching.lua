@@ -33,7 +33,7 @@ local M = {}
 -- so more of it is kept, and long lists don't push it out. With a file goes about 5 KB.
 local MOST, MOST_OF_CALLS = 1500, 20000
 -- What results.Writing has: it holds something until one of the last two.
-local WRITING = { "write", "finish", "give_up" }
+local WRITING = { "write", "finish", "cancel" }
 -- Of the hash (hex digits).
 local DIGITS = 12
 
@@ -304,7 +304,7 @@ local function ask(self, at, name, given, change_way, hear)
 		local ok, why = pcall(function()
 			local thing = entry.address:match("^[^#]*") or ""
 			local running = call.call(given, own_way, function(told)
-				local is_over = told.is == "done" and (name == "finish" or name == "give_up")
+				local is_over = told.is == "done" and (name == "finish" or name == "cancel")
 				if is_over then self.writing[thing] = nil end
 				hear(told, call.is_immutable == true and is_dated)
 			end)

@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "c78bac8a"
+local VERSION = "2de61127"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Row_of = weak.create() --: is(Row_of, weak.WeakTable(carried.Entry, listing.Row))
@@ -54,20 +54,20 @@ function M.Row(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Changes(side)
+function M.ListChanges(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(listing.ListChanges))
 	local function write(value, way)
 		--: is(value, listing.ListChanges)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("rows", carried.list(M.Row(side), side).write(value.rows, way .. "/rows")), carried.field("gone", carried.list(carried.text, side).write(value.deleted_keys, way .. "/gone")) }) .. "}"
+		return "{" .. carried.join({ carried.field("rows", carried.list(M.Row(side), side).write(value.rows, way .. "/rows")), carried.field("deleted_keys", carried.list(carried.text, side).write(value.deleted_keys, way .. "/deleted_keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(listing.ListChanges)
 		local f = values.fields(value)
-		return { rows = carried.list(M.Row(side), side).read(f.rows), deleted_keys = carried.list(carried.text, side).read(f.gone) }
+		return { rows = carried.list(M.Row(side), side).read(f.rows), deleted_keys = carried.list(carried.text, side).read(f.deleted_keys) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -97,7 +97,7 @@ function M.Listing(side)
 		end }
 		local own_follow_changes = value.follow_changes
 		if own_follow_changes then
-			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, M.Changes(side), own_way, hear) end }
+			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, M.ListChanges(side), own_way, hear) end }
 		end
 		local entry = side.register_object(way, "finding.listing.Listing", carried.join({  }), calls)
 		Listing_of.set(entry, value)
@@ -116,7 +116,7 @@ function M.Listing(side)
 		local own = {
 			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.list_page(M.Row(side), side), told) end,
 			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Row(side)), told) end,
-			follow_changes = can["follow_changes"] and side.follow and function(follower) return carried.follow(side, at, "follow_changes", M.Changes(side), follower) end or nil,
+			follow_changes = can["follow_changes"] and side.follow and function(follower) return carried.follow(side, at, "follow_changes", M.ListChanges(side), follower) end or nil,
 		} --: is(own, listing.Listing)
 		Listing_at.set(own, at)
 		return own

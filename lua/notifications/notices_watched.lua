@@ -45,7 +45,7 @@ end
 function kinds.Notice(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.Notice, Notice))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.Notice)
 		--: returns(Notice)
 		local own = { sender_name = value.sender_name, title = watching.content(keeps(watcher, "Notice.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), urgency = value.urgency, answers = value.answers, sent_at_unix_seconds = value.sent_at_unix_seconds, choose = value.choose, dismiss = value.dismiss, is_same_as = value.is_same_as } --: is(own, Notice)
@@ -63,7 +63,7 @@ function kinds.Notice(watcher)
 		local own_choose = value.choose
 		local own_dismiss = value.dismiss
 		local kept = {} --: is(kept, List(notices.Notice))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			sender_name = value.sender_name,
 			title = value.title,
@@ -88,7 +88,7 @@ function kinds.Notice(watcher)
 		Notice_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Notice(value)
 	--: is(value, Notice)
@@ -106,7 +106,7 @@ end
 function kinds.Came(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.Came, Came))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.Came)
 		--: returns(Came)
 		local own = { is = "came", notice = kinds.Notice(watcher).create_observed_value(value.notice) } --: is(own, Came)
@@ -125,7 +125,7 @@ function kinds.Came(watcher)
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Came(value)
 	--: is(value, Came)
@@ -142,7 +142,7 @@ end
 function kinds.ChangedNotice(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.ChangedNotice, ChangedNotice))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.ChangedNotice)
 		--: returns(ChangedNotice)
 		local own = { is = "changed", notice = kinds.Notice(watcher).create_observed_value(value.notice) } --: is(own, ChangedNotice)
@@ -161,7 +161,7 @@ function kinds.ChangedNotice(watcher)
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.ChangedNotice(value)
 	--: is(value, ChangedNotice)
@@ -178,7 +178,7 @@ end
 function kinds.TakenBack(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.TakenBack, TakenBack))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.TakenBack)
 		--: returns(TakenBack)
 		local own = { is = "taken back", notice = kinds.Notice(watcher).create_observed_value(value.notice) } --: is(own, TakenBack)
@@ -197,7 +197,7 @@ function kinds.TakenBack(watcher)
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
@@ -214,7 +214,7 @@ end
 function kinds.SeenElsewhere(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.SeenElsewhere, SeenElsewhere))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.SeenElsewhere)
 		--: returns(SeenElsewhere)
 		local own = { is = "seen elsewhere", notice = kinds.Notice(watcher).create_observed_value(value.notice) } --: is(own, SeenElsewhere)
@@ -233,7 +233,7 @@ function kinds.SeenElsewhere(watcher)
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.SeenElsewhere(value)
 	--: is(value, SeenElsewhere)
@@ -250,7 +250,7 @@ end
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(notices.Happening, Happening))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, notices.Happening)
 		--: returns(Happening)
 		if value.is == "came" then return kinds.Came(watcher).create_observed_value(value)
@@ -274,7 +274,7 @@ function kinds.Happening(watcher)
 		elseif value.is == "taken back" then return kinds.TakenBack(watcher).wrap(value)
 		else return kinds.SeenElsewhere(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Happening(value)
 	--: is(value, Happening)

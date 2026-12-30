@@ -11,7 +11,7 @@ local folder_watched = require("folders.folder_watched")
 local plan = require("plans.plan")
 local plan_watched = require("plans.plan_watched")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = watching.RedactedCredentials, result = Optional(results.Result(disk.Opened)) }
 --: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
 --: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
@@ -21,9 +21,9 @@ local plan_watched = require("plans.plan_watched")
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.SubscriptionEvent(List(disk.Disk))) }
 --: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
---: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_cancel, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.OtherEntry_remove, folder_watched.SubfolderOnlyFields_remove_if_empty, folder_watched.SubfolderOnlyFields_rename, folder_watched.SubfolderOnlyFields_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_discard, plan_watched.Snapshot_plan_return)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Snapshot }, {})) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Plan = Optional(Function({ plan.Plan }, {})), Snapshot = Optional(Function({ plan.Snapshot }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -70,7 +70,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_watched.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
@@ -92,7 +92,7 @@ end
 local function plan_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(plan_watched.Visitor)
-	return { Plan = visitor.Plan, Earlier = visitor.Earlier }
+	return { Plan = visitor.Plan, Snapshot = visitor.Snapshot }
 end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
@@ -468,7 +468,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -496,7 +496,7 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.finish" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.PlacedFile.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -546,19 +546,19 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Link.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "plan.Plan.carry_out" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		plan_watched.visit(call, plan_visitor(visitor))
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		plan_watched.visit(call, plan_visitor(visitor))
 	elseif call.does == "disk.NeedsPassword.go_on" then
 		walks.NeedsPassword(call.on, visitor)
@@ -596,7 +596,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -624,7 +624,7 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.finish" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.PlacedFile.remove" then
 		return folder_watched.to_text(call)
@@ -674,19 +674,19 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Link.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_watched.to_text(call)
 	elseif call.does == "plan.Plan.carry_out" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Plan.give_up" then
+	elseif call.does == "plan.Plan.discard" then
 		return plan_watched.to_text(call)
-	elseif call.does == "plan.Earlier.plan_return" then
+	elseif call.does == "plan.Snapshot.plan_return" then
 		return plan_watched.to_text(call)
 	elseif call.does == "disk.NeedsPassword.go_on" then
 		return texts.NeedsPassword(call.on) .. ": go_on(" .. watching.login_text(call.given) .. ")" .. watching.result_text(texts.Opened)(call.result)

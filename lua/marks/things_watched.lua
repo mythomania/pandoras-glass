@@ -21,7 +21,7 @@ local facts_watched = require("pages.facts_watched")
 local page = require("pages.page")
 local page_watched = require("pages.page_watched")
 
---: Place = OneOf("Answer.values", "Attachment.read", "Chat.send_text", "File.read", "File.read_part", "File.replace", "Mail.subject", "MailContent.html", "MailContent.text", "Message.edit", "Message.reply", "Message.text", "NewAttachment.content", "NewFile.content", "NewFile.text", "NewFileWriting.write", "NewMail.html", "NewMail.subject", "NewMail.text", "NewPerson.notes", "Page.text", "Person.notes", "PersonChanges.notes", "Picture.content", "Quoted.text", "SentFile.read", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("Answer.values", "Attachment.read", "Chat.send_text", "File.read", "File.read_part", "File.replace", "Mail.subject", "MailContent.html", "MailContent.text", "Message.edit", "Message.reply", "Message.text", "NewAttachment.content", "NewFile.content", "NewFile.text", "NewFileWriting.write", "NewMail.html", "NewMail.subject", "NewMail.text", "NewPerson.notes", "Page.text", "Person.notes", "PersonChanges.notes", "Picture.content", "Quoted.text", "SentFile.read", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: Page = { is = "page", page = page_watched.Page }
 --: Mail = { is = "mail", mail = mail_watched.Mail }
 --: Message = { is = "message", chat_name = String, message = chat_watched.Message }
@@ -33,10 +33,10 @@ local page_watched = require("pages.page_watched")
 --: Mark_take_out = { does = "things.Mark.take_out", on = Mark, result = Optional(results.Result(results.NoValue)) }
 --: Shelf_put_on = { does = "things.Shelf.put_on", on = things.Shelf, given = NewMark, result = Optional(results.Result(Mark)) }
 --: Shelf_list_marks_of = { does = "things.Shelf.list_marks_of", on = things.Shelf, given = Thing, result = Optional(results.Result(watching.ObservedWithDataLosses(List(Mark)))) }
---: Shelf_find = { does = "things.Shelf.find", on = things.Shelf, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Mark))) }
---: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find, chat_watched.SentFile_read, chat_watched.Reaction_take_back, chat_watched.Message_reply, chat_watched.Message_edit, chat_watched.Message_remove, chat_watched.Message_react, chat_watched.Chat_send_text, chat_watched.Chat_send_file, chat_watched.Chat_list_people, chat_watched.Chat_follow_messages, chat_watched.Chat_list_messages, chat_watched.Chat_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book, game_watched.Play_wait_for_end, game_watched.Play_quit, game_watched.Game_launch, game_watched.Game_list_plays, game_watched.About_read_cover, game_watched.Mod_turn_on, game_watched.Mod_turn_off, game_watched.Language_choose, game_watched.Way_choose, game_watched.Entry_install, game_watched.Entry_uninstall, game_watched.Entry_list_mods, game_watched.Library_list_games, game_watched.Library_find_one, mail_watched.Attachment_read, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_find_one, mail_watched.Mailbox_find_one_by_message_id, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail, page_watched.Link_open, page_watched.Form_send, page_watched.Web_open)
+--: Shelf_find_items = { does = "things.Shelf.find_items", on = things.Shelf, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(Mark))) }
+--: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find_items, chat_watched.SentFile_read, chat_watched.Reaction_take_back, chat_watched.Message_reply, chat_watched.Message_edit, chat_watched.Message_remove, chat_watched.Message_react, chat_watched.Chat_send_text, chat_watched.Chat_send_file, chat_watched.Chat_list_people, chat_watched.Chat_follow_messages, chat_watched.Chat_list_messages, chat_watched.Chat_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_cancel, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.OtherEntry_remove, folder_watched.SubfolderOnlyFields_remove_if_empty, folder_watched.SubfolderOnlyFields_rename, folder_watched.SubfolderOnlyFields_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book, game_watched.Play_wait_for_end, game_watched.Play_quit, game_watched.Game_launch, game_watched.Game_list_plays, game_watched.GameMetadata_read_cover, game_watched.Mod_turn_on, game_watched.Mod_turn_off, game_watched.Language_choose, game_watched.LaunchOption_choose, game_watched.Entry_install, game_watched.Entry_uninstall, game_watched.Entry_list_mods, game_watched.Library_list_games, game_watched.Library_find_one, mail_watched.Attachment_read, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_find_one, mail_watched.Mailbox_find_one_by_message_id, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find_items, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail, page_watched.Link_open, page_watched.Form_submit, page_watched.Web_open)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ things.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_watched.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
+--: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ things.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_watched.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -114,7 +114,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_watched.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, Other = visitor.Other, InAnother = visitor.InAnother }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
@@ -147,7 +147,7 @@ end
 local function game_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(game_watched.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, Other = visitor.Other, InAnother = visitor.InAnother, Person = visitor.Person, AddressBook = visitor.AddressBook, AddressBookAccount = visitor.AddressBookAccount, Play = visitor.Play, Game = visitor.Game, About = visitor.About, Mod = visitor.Mod, Language = visitor.Language, Way = visitor.Way, Entry = visitor.Entry, Library = visitor.Library }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields, Person = visitor.Person, AddressBook = visitor.AddressBook, AddressBookAccount = visitor.AddressBookAccount, Play = visitor.Play, Game = visitor.Game, GameMetadata = visitor.GameMetadata, Mod = visitor.Mod, Language = visitor.Language, LaunchOption = visitor.LaunchOption, Entry = visitor.Entry, Library = visitor.Library }
 end
 local function walk_game_Entry(value, visitor)
 	--: is(value, game.Entry)
@@ -214,7 +214,7 @@ end
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.Page, Page))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.Page)
 		--: returns(Page)
 		local own = { is = "page", page = kind_page_Page(watcher).create_observed_value(value.page) } --: is(own, Page)
@@ -233,7 +233,7 @@ function kinds.Page(watcher)
 			page = kind_page_Page(watcher).wrap(value.page),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Page(value)
 	--: is(value, Page)
@@ -281,7 +281,7 @@ end
 function kinds.Mail(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.Mail, Mail))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.Mail)
 		--: returns(Mail)
 		local own = { is = "mail", mail = kind_mail_Mail(watcher).create_observed_value(value.mail) } --: is(own, Mail)
@@ -300,7 +300,7 @@ function kinds.Mail(watcher)
 			mail = kind_mail_Mail(watcher).wrap(value.mail),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Mail(value)
 	--: is(value, Mail)
@@ -317,7 +317,7 @@ end
 function kinds.Message(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.Message, Message))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.Message)
 		--: returns(Message)
 		local own = { is = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).create_observed_value(value.message) } --: is(own, Message)
@@ -337,7 +337,7 @@ function kinds.Message(watcher)
 			message = kind_chat_Message(watcher).wrap(value.message),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Message(value)
 	--: is(value, Message)
@@ -385,7 +385,7 @@ end
 function kinds.Thing(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.Thing, Thing))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.Thing)
 		--: returns(Thing)
 		if value.is == "page" then return kinds.Page(watcher).create_observed_value(value)
@@ -412,7 +412,7 @@ function kinds.Thing(watcher)
 		elseif value.is == "message" then return kinds.Message(watcher).wrap(value)
 		else return kinds.File(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Thing(value)
 	--: is(value, Thing)
@@ -437,7 +437,7 @@ end
 function kinds.NewMark(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.NewMark, NewMark))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.NewMark)
 		--: returns(NewMark)
 		local own = { thing = kinds.Thing(watcher).create_observed_value(value.thing), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewMark)
@@ -456,7 +456,7 @@ function kinds.NewMark(watcher)
 			properties = value.properties,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NewMark(value)
 	--: is(value, NewMark)
@@ -473,7 +473,7 @@ end
 function kinds.Mark(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(things.Mark, Mark))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, things.Mark)
 		--: returns(Mark)
 		local own = { properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), open = value.open, change = value.change, take_out = value.take_out } --: is(own, Mark)
@@ -492,7 +492,7 @@ function kinds.Mark(watcher)
 		local own_change = value.change
 		local own_take_out = value.take_out
 		local kept = {} --: is(kept, List(things.Mark))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			properties = value.properties,
 			open = watching.wrap_async_function(own_open, kinds.Thing(watcher), watcher.began, function(result)
@@ -515,7 +515,7 @@ function kinds.Mark(watcher)
 		Mark_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Mark(value)
 	--: is(value, Mark)
@@ -543,7 +543,7 @@ function kinds.Shelf(watcher)
 		--: returns(things.Shelf)
 		local own_put_on = value.put_on
 		local own_list_marks_of = value.list_marks_of
-		local own_find = value.find_items
+		local own_find_items = value.find_items
 		local kept = {} --: is(kept, List(things.Shelf))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -564,8 +564,8 @@ function kinds.Shelf(watcher)
 		end,
 			find_items = function(given, told)
 			local given_noted = watching.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return watching.wrap_list_function(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
-				local call = { does = "things.Shelf.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Shelf_find)
+			return watching.wrap_list_function(function(own_told) return own_find_items(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mark(watcher), watcher.began, function(part, result)
+				local call = { does = "things.Shelf.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Shelf_find_items)
 				return call
 			end, 1)(told)
 		end,
@@ -643,7 +643,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -671,7 +671,7 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.finish" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.PlacedFile.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -721,13 +721,13 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Link.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "people.Person.read_picture" then
 		people_watched.visit(call, people_visitor(visitor))
@@ -757,7 +757,7 @@ function M.visit(call, visitor)
 		game_watched.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Game.list_plays" then
 		game_watched.visit(call, game_visitor(visitor))
-	elseif call.does == "game.About.read_cover" then
+	elseif call.does == "game.GameMetadata.read_cover" then
 		game_watched.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Mod.turn_on" then
 		game_watched.visit(call, game_visitor(visitor))
@@ -765,7 +765,7 @@ function M.visit(call, visitor)
 		game_watched.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Language.choose" then
 		game_watched.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Way.choose" then
+	elseif call.does == "game.LaunchOption.choose" then
 		game_watched.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Entry.install" then
 		game_watched.visit(call, game_visitor(visitor))
@@ -809,7 +809,7 @@ function M.visit(call, visitor)
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		mail_watched.visit(call, mail_visitor(visitor))
-	elseif call.does == "mail.Mailbox.find" then
+	elseif call.does == "mail.Mailbox.find_items" then
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "mail.Mailbox.add_draft" then
 		mail_watched.visit(call, mail_visitor(visitor))
@@ -827,7 +827,7 @@ function M.visit(call, visitor)
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "page.Link.open" then
 		page_watched.visit(call, page_visitor(visitor))
-	elseif call.does == "page.Form.send" then
+	elseif call.does == "page.Form.submit" then
 		page_watched.visit(call, page_visitor(visitor))
 	elseif call.does == "page.Web.open" then
 		page_watched.visit(call, page_visitor(visitor))
@@ -886,7 +886,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -914,7 +914,7 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.finish" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.PlacedFile.remove" then
 		return folder_watched.to_text(call)
@@ -964,13 +964,13 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Link.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_watched.to_text(call)
 	elseif call.does == "people.Person.read_picture" then
 		return people_watched.to_text(call)
@@ -1000,7 +1000,7 @@ function M.to_text(call)
 		return game_watched.to_text(call)
 	elseif call.does == "game.Game.list_plays" then
 		return game_watched.to_text(call)
-	elseif call.does == "game.About.read_cover" then
+	elseif call.does == "game.GameMetadata.read_cover" then
 		return game_watched.to_text(call)
 	elseif call.does == "game.Mod.turn_on" then
 		return game_watched.to_text(call)
@@ -1008,7 +1008,7 @@ function M.to_text(call)
 		return game_watched.to_text(call)
 	elseif call.does == "game.Language.choose" then
 		return game_watched.to_text(call)
-	elseif call.does == "game.Way.choose" then
+	elseif call.does == "game.LaunchOption.choose" then
 		return game_watched.to_text(call)
 	elseif call.does == "game.Entry.install" then
 		return game_watched.to_text(call)
@@ -1052,7 +1052,7 @@ function M.to_text(call)
 		return mail_watched.to_text(call)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		return mail_watched.to_text(call)
-	elseif call.does == "mail.Mailbox.find" then
+	elseif call.does == "mail.Mailbox.find_items" then
 		return mail_watched.to_text(call)
 	elseif call.does == "mail.Mailbox.add_draft" then
 		return mail_watched.to_text(call)
@@ -1070,7 +1070,7 @@ function M.to_text(call)
 		return mail_watched.to_text(call)
 	elseif call.does == "page.Link.open" then
 		return page_watched.to_text(call)
-	elseif call.does == "page.Form.send" then
+	elseif call.does == "page.Form.submit" then
 		return page_watched.to_text(call)
 	elseif call.does == "page.Web.open" then
 		return page_watched.to_text(call)
@@ -1085,7 +1085,7 @@ function M.to_text(call)
 	elseif call.does == "things.Shelf.list_marks_of" then
 		return texts.Shelf(call.on) .. ": list_marks_of(" .. texts.Thing(call.given) .. ")" .. watching.result_text(watching.losses_text(watching.list_text(texts.Mark)))(call.result)
 	else
-		return texts.Shelf(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mark))(call.result)
+		return texts.Shelf(call.on) .. ": find_items(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mark))(call.result)
 	end
 end
 

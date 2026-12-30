@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "f693c612"
+local VERSION = "4e347f77"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Search_of = weak.create() --: is(Search_of, weak.WeakTable(carried.Entry, search.Search))
@@ -19,13 +19,13 @@ function M.Match(side)
 		--: is(value, search.Match)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("at", carried.text.write(value.address, way .. "/at")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_folder", carried.boolean.write(value.is_folder, way .. "/is_folder")), carried.field("places", carried.list(carried.text, side).write(value.parent_folder_names, way .. "/places")), carried.field("line", carried.optional(carried.text).write(value.line, way .. "/line")), carried.field("rank", carried.number.write(value.rank, way .. "/rank")) }) .. "}"
+		return "{" .. carried.join({ carried.field("address", carried.text.write(value.address, way .. "/address")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_folder", carried.boolean.write(value.is_folder, way .. "/is_folder")), carried.field("parent_folder_names", carried.list(carried.text, side).write(value.parent_folder_names, way .. "/parent_folder_names")), carried.field("line", carried.optional(carried.text).write(value.line, way .. "/line")), carried.field("rank", carried.number.write(value.rank, way .. "/rank")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Match)
 		local f = values.fields(value)
-		return { address = carried.text.read(f.at), name = carried.text.read(f.name), is_folder = carried.boolean.read(f.is_folder), parent_folder_names = carried.list(carried.text, side).read(f.places), line = carried.optional(carried.text).read(f.line), rank = carried.number.read(f.rank) }
+		return { address = carried.text.read(f.address), name = carried.text.read(f.name), is_folder = carried.boolean.read(f.is_folder), parent_folder_names = carried.list(carried.text, side).read(f.parent_folder_names), line = carried.optional(carried.text).read(f.line), rank = carried.number.read(f.rank) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -41,13 +41,13 @@ function M.Wanted(_)
 		--: is(value, search.Wanted)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("words", carried.text.write(value.query, way .. "/words")), carried.field("reads", carried.text.write(value.content_search_mode, way .. "/reads")) }) .. "}"
+		return "{" .. carried.join({ carried.field("query", carried.text.write(value.query, way .. "/query")), carried.field("content_search_mode", carried.text.write(value.content_search_mode, way .. "/content_search_mode")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Wanted)
 		local f = values.fields(value)
-		return { query = carried.text.read(f.words), content_search_mode = carried.text.read(f.reads) }
+		return { query = carried.text.read(f.query), content_search_mode = carried.text.read(f.content_search_mode) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -63,13 +63,13 @@ function M.Asked(_)
 		--: is(value, search.Asked)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("source", carried.text.write(value.source, way .. "/source")), carried.field("words", carried.text.write(value.query, way .. "/words")) }) .. "}"
+		return "{" .. carried.join({ carried.field("source", carried.text.write(value.source, way .. "/source")), carried.field("query", carried.text.write(value.query, way .. "/query")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Asked)
 		local f = values.fields(value)
-		return { source = carried.text.read(f.source), query = carried.text.read(f.words) }
+		return { source = carried.text.read(f.source), query = carried.text.read(f.query) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -85,13 +85,13 @@ function M.Row(_)
 		--: is(value, search.Row)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("label", carried.text.write(value.label, way .. "/label")), carried.field("note", carried.text.write(value.secondary_text, way .. "/note")), carried.field("is_first", carried.boolean.write(value.is_first, way .. "/is_first")), carried.field("fit", carried.optional(carried.number).write(value.fit, way .. "/fit")), carried.field("opens", carried.optional(carried.text).write(value.address_to_open, way .. "/opens")), carried.field("copies", carried.optional(carried.text).write(value.copies, way .. "/copies")) }) .. "}"
+		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("label", carried.text.write(value.label, way .. "/label")), carried.field("secondary_text", carried.text.write(value.secondary_text, way .. "/secondary_text")), carried.field("is_first", carried.boolean.write(value.is_first, way .. "/is_first")), carried.field("fit", carried.optional(carried.number).write(value.fit, way .. "/fit")), carried.field("address_to_open", carried.optional(carried.text).write(value.address_to_open, way .. "/address_to_open")), carried.field("copies", carried.optional(carried.text).write(value.copies, way .. "/copies")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search.Row)
 		local f = values.fields(value)
-		return { key = carried.text.read(f.key), label = carried.text.read(f.label), secondary_text = carried.text.read(f.note), is_first = carried.boolean.read(f.is_first), fit = carried.optional(carried.number).read(f.fit), address_to_open = carried.optional(carried.text).read(f.opens), copies = carried.optional(carried.text).read(f.copies) }
+		return { key = carried.text.read(f.key), label = carried.text.read(f.label), secondary_text = carried.text.read(f.secondary_text), is_first = carried.boolean.read(f.is_first), fit = carried.optional(carried.number).read(f.fit), address_to_open = carried.optional(carried.text).read(f.address_to_open), copies = carried.optional(carried.text).read(f.copies) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -115,10 +115,10 @@ function M.Search(side)
 			local own_given = M.Asked(side).read(given)
 			return carried.give(function(told) return own_ask(own_given, told) end, carried.list_page(M.Row(side), side), own_way, hear)
 		end }
-		local own_find = value.search_files
-		calls["find"] = { side_effects = "reads", call = function(given, own_way, hear)
+		local own_search_files = value.search_files
+		calls["search_files"] = { side_effects = "reads", call = function(given, own_way, hear)
 			local own_given = M.Wanted(side).read(given)
-			return carried.give(function(told) return own_find(own_given, told) end, carried.list_page(M.Match(side), side), own_way, hear)
+			return carried.give(function(told) return own_search_files(own_given, told) end, carried.list_page(M.Match(side), side), own_way, hear)
 		end }
 		local entry = side.register_object(way, "pdog.search.Search", carried.join({ carried.field("sources", carried.list(carried.text, side).write(value.sources, way .. "/sources")) }), calls)
 		Search_of.set(entry, value)
@@ -136,7 +136,7 @@ function M.Search(side)
 		local own = {
 			sources = carried.list(carried.text, side).read(f.sources),
 			ask = function(given, told) return carried.ask(side, at, "ask", "reads", M.Asked(side).write(given, ""), carried.list_page(M.Row(side), side), told) end,
-			search_files = function(given, told) return carried.ask(side, at, "find", "reads", M.Wanted(side).write(given, ""), carried.list_page(M.Match(side), side), told) end,
+			search_files = function(given, told) return carried.ask(side, at, "search_files", "reads", M.Wanted(side).write(given, ""), carried.list_page(M.Match(side), side), told) end,
 		} --: is(own, search.Search)
 		Search_at.set(own, at)
 		return own

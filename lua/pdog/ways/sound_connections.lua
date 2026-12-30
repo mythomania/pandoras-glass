@@ -173,9 +173,9 @@ local function read_identity(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(connection_keeper.Identity))
 	local f = type(value) == "table" and value.is == "object" and value.fields or nil
-	local gives, kind, application = f and f.gives, f and f.kind, f and f.application
+	local gives, kind, application = f and f.is_source, f and f.endpoint_type, f and f.application
 	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
-	local about, file, icon, said = f.about, f.program_file, f.icon_name, f.said
+	local about, file, icon, said = f.stream_description, f.program_file, f.icon_name, f.last_stream_description
 	local identity = { is_source = gives, endpoint_type = kind, application = application, stream_description = type(about) == "string" and about or nil, program_file = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, last_stream_description = type(said) == "string" and said or nil } --: is(identity, connection_keeper.Identity)
 	return identity
 end
@@ -191,8 +191,8 @@ end
 local function write_identity(one)
 	--: is(one, connection_keeper.Identity)
 	--: returns(Json)
-	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
-	fields.about, fields.program_file, fields.icon_name, fields.said = one.stream_description, one.program_file, one.icon_name, one.last_stream_description
+	local fields = { is_source = one.is_source, endpoint_type = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
+	fields.stream_description, fields.program_file, fields.icon_name, fields.last_stream_description = one.stream_description, one.program_file, one.icon_name, one.last_stream_description
 	local out = { is = "object", fields = fields } --: is(out, Json)
 	return out
 end
@@ -201,7 +201,7 @@ local function read_kept(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(connection_keeper.SavedConnection))
 	local f = type(value) == "table" and value.is == "object" and value.fields or nil
-	local from, to = f and read_identity(f.from), f and read_identity(f.to)
+	local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 	if not from or not to then return nil end
 	local kept = { source = from, destination = to } --: is(kept, connection_keeper.SavedConnection)
 	return kept
@@ -213,11 +213,11 @@ local function read_graph(value, kept)
 	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
 	if type(value) ~= "table" or value.is ~= "object" then return graph end
-	for _, one in ipairs(values.is_list(value.fields.things) and values.items(value.fields.things) or {}) do
+	for _, one in ipairs(values.is_list(value.fields.endpoints) and values.items(value.fields.endpoints) or {}) do
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
-		local key, gives, kind, name, is_busy = f and f.key, f and f.gives, f and f.kind, f and f.name, f and f.is_busy
+		local key, gives, kind, name, is_busy = f and f.key, f and f.is_source, f and f.endpoint_type, f and f.name, f and f.is_active
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
-			local about, icon, process, id, file, other = f.about, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
+			local about, icon, process, id, file, other = f.stream_description, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
 			graph.things[#graph.things + 1] = { key = key, gives = gives, kind = kind, name = name, about = type(about) == "string" and about or nil, icon_name = type(icon) == "string" and icon or nil,
 				process_number = type(process) == "number" and process or nil, application_id = type(id) == "string" and id or nil, program_file = type(file) == "string" and file or nil,
 				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
@@ -225,7 +225,7 @@ local function read_graph(value, kept)
 	end
 	for _, one in ipairs(values.is_list(value.fields.lines) and values.items(value.fields.lines) or {}) do
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
-		local from, to, is_busy, made_by = f and f.from, f and f.to, f and f.is_busy, f and f.made_by
+		local from, to, is_busy, made_by = f and f.source_key, f and f.destination_key, f and f.is_active, f and f.created_by
 		if type(from) == "string" and type(to) == "string" and type(is_busy) == "boolean" and type(made_by) == "string" then
 			graph.lines[#graph.lines + 1] = { from = from, to = to, is_busy = is_busy, made_by = made_by }
 		end
@@ -233,7 +233,7 @@ local function read_graph(value, kept)
 	local remembered = type(kept) == "table" and kept.is == "object" and kept.fields.remembered or nil
 	for _, one in ipairs(values.is_list(remembered) and values.items(remembered) or {}) do
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
-		local from, to = f and read_identity(f.from), f and read_identity(f.to)
+		local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
 	end
 	return graph
@@ -423,7 +423,7 @@ return function(o, of)
 		local function look_kept(looked)
 			--: is(looked, Json)
 			--: returns()
-			reach.call(at, "look", nil, function(kept_now)
+			reach.call(at, "read_connections", nil, function(kept_now)
 				if is_closed then return end
 				took(read_graph(looked, kept_now.is == "done" and kept_now.value.value or nil))
 				tell()
@@ -431,7 +431,7 @@ return function(o, of)
 		end
 		local function look()
 			--: returns()
-			reach.call(graph_at, "look", nil, function(result)
+			reach.call(graph_at, "read_graph", nil, function(result)
 				if is_closed then return end
 				local chosen = first
 				if chosen and not is_told then
@@ -496,17 +496,17 @@ return function(o, of)
 				--: returns()
 				calls[#calls + 1] = function(go)
 					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
-					ask(verb, { is = "object", fields = { from = ends.from, to = ends.to } }, function(why)
+					ask(verb, { is = "object", fields = { source_key = ends.from, destination_key = ends.to } }, function(why)
 						go(why and ("Can't %s “%s” %s “%s”: %s."):format(verb, ends.from_name, verb == "connect" and "to" or "from", ends.to_name, why) or nil)
 					end)
 				end
 			end
-			-- name: "forget" or "add".
+			-- name: "forget" or "add_connection".
 			local function keep(kept, name)
 				--: is(kept, connection_keeper.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
-					ask(name, { is = "object", fields = { from = write_identity(kept.source), to = write_identity(kept.destination) } }, function(why)
+					ask(name, { is = "object", fields = { source = write_identity(kept.source), destination = write_identity(kept.destination) } }, function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
 					end)
 				end
@@ -518,7 +518,7 @@ return function(o, of)
 					change(one, "connect")
 					if is_first then
 						calls[#calls + 1] = function(go)
-							ask("remember", { is = "object", fields = { from = one.from, to = one.to } }, function(why, value)
+							ask("remember", { is = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
 								if why then return go(("Can't remember the connection: %s."):format(why)) end
 								local f = type(value) == "table" and value.is == "object" and value.fields or nil
 								local kept = f and read_kept(f.kept)
@@ -528,11 +528,11 @@ return function(o, of)
 						end
 					end
 				end
-				if not is_first then for _, one in ipairs(step.remembered) do keep(one, "add") end end
+				if not is_first then for _, one in ipairs(step.remembered) do keep(one, "add_connection") end end
 			else
 				for _, one in ipairs(step.made) do change(one, "disconnect") end
 				for _, one in ipairs(step.remembered) do keep(one, "forget") end
-				for _, one in ipairs(step.forgotten) do keep(one, "add") end
+				for _, one in ipairs(step.forgotten) do keep(one, "add_connection") end
 				for _, one in ipairs(step.cut) do change(one, "connect") end
 			end
 			local at_call = 0

@@ -50,13 +50,13 @@ end
 function kinds.Details(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(store.Details, Details))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, store.Details)
 		--: returns(Details)
 		local own = { text = watching.content(keeps(watcher, "Details.text")).create_observed_value(value.text), tags = value.tags, released = value.released } --: is(own, Details)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Details(value)
 	--: is(value, Details)

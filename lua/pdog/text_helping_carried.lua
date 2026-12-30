@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "fae3bfe5"
+local VERSION = "a8e21c04"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local TextHelping_of = weak.create() --: is(TextHelping_of, weak.WeakTable(carried.Entry, text_helping.TextHelping))

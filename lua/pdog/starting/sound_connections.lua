@@ -117,7 +117,7 @@ local function create_sound_connection_roots(o)
 	end } or nil --: is(listed, Optional(Sounds))
 	local kept_by = keeper
 	local tool = { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } --: is(tool, programs.General)
-	return { listed = listed, begins = { [AT] = function(side) return require("sounds.connection_keeper_carried").Keeper(side).write(kept_by, AT) end },
+	return { listed = listed, begins = { [AT] = function(side) return require("sounds.connection_keeper_carried").ConnectionStore(side).write(kept_by, AT) end },
 		tools = { tool } }
 end
 

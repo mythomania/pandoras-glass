@@ -7,13 +7,13 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "0784f1c6"
+local VERSION = "6ebd0932"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Tiles_of = weak.create() --: is(Tiles_of, weak.WeakTable(carried.Entry, tiles.Tiles))
 local Tiles_at = weak.create() --: is(Tiles_at, weak.WeakTable(tiles.Tiles, String))
 
-function M.Look(_)
+function M.TiledImageInfo(_)
 	--: is(_, carried.Endpoint)
 	--: returns(carried.JsonCodec(tiles.TiledImageInfo))
 	local function write(value, way)
@@ -42,13 +42,13 @@ function M.Tile(_)
 		--: is(value, tiles.Tile)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("step", carried.number.write(value.mipmap_level, way .. "/step")), carried.field("column", carried.number.write(value.column, way .. "/column")), carried.field("row", carried.number.write(value.row, way .. "/row")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
+		return "{" .. carried.join({ carried.field("mipmap_level", carried.number.write(value.mipmap_level, way .. "/mipmap_level")), carried.field("column", carried.number.write(value.column, way .. "/column")), carried.field("row", carried.number.write(value.row, way .. "/row")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(tiles.Tile)
 		local f = values.fields(value)
-		return { mipmap_level = carried.number.read(f.step), column = carried.number.read(f.column), row = carried.number.read(f.row), number = carried.number.read(f.number) }
+		return { mipmap_level = carried.number.read(f.mipmap_level), column = carried.number.read(f.column), row = carried.number.read(f.row), number = carried.number.read(f.number) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -57,7 +57,7 @@ function M.Tile(_)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 
-function M.Wanted(side)
+function M.TileRequest(side)
 	--: is(side, carried.Endpoint)
 	--: returns(carried.JsonCodec(tiles.TileRequest))
 	local function write(value, way)
@@ -89,10 +89,10 @@ function M.Tiles(side)
 		local at = Tiles_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
-		local own_look = value.read_info
-		calls["look"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
+		local own_read_info = value.read_info
+		calls["read_info"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
 			local own_given = file_carried.File(side).read(given)
-			return carried.give(function(told) return own_look(own_given, told) end, M.Look(side), own_way, hear)
+			return carried.give(function(told) return own_read_info(own_given, told) end, M.TiledImageInfo(side), own_way, hear)
 		end }
 		local own_read_small = value.read_small
 		calls["read_small"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
@@ -101,7 +101,7 @@ function M.Tiles(side)
 		end }
 		local own_read_tile = value.read_tile
 		calls["read_tile"] = { side_effects = "reads", is_immutable = true, call = function(given, own_way, hear)
-			local own_given = M.Wanted(side).read(given)
+			local own_given = M.TileRequest(side).read(given)
 			return carried.give(function(told) return own_read_tile(own_given, told) end, carried.content, own_way, hear)
 		end }
 		local entry = side.register_object(way, "picture.tiles.Tiles", carried.join({  }), calls)
@@ -118,9 +118,9 @@ function M.Tiles(side)
 			return entry and Tiles_of.get(entry) or values.wrong("Tiles")
 		end
 		local own = {
-			read_info = function(given, told) return carried.ask(side, at, "look", "reads", file_carried.File(side).write(given, ""), M.Look(side), told) end,
+			read_info = function(given, told) return carried.ask(side, at, "read_info", "reads", file_carried.File(side).write(given, ""), M.TiledImageInfo(side), told) end,
 			read_small = function(given, told) return carried.ask(side, at, "read_small", "reads", file_carried.File(side).write(given, ""), carried.content, told) end,
-			read_tile = function(given, told) return carried.ask(side, at, "read_tile", "reads", M.Wanted(side).write(given, ""), carried.content, told) end,
+			read_tile = function(given, told) return carried.ask(side, at, "read_tile", "reads", M.TileRequest(side).write(given, ""), carried.content, told) end,
 		} --: is(own, tiles.Tiles)
 		Tiles_at.set(own, at)
 		return own

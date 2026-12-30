@@ -7,9 +7,11 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "bb93680e"
+local VERSION = "1d34124e"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
+local Row_of = weak.create() --: is(Row_of, weak.WeakTable(carried.Entry, search_rows.Row))
+local Row_at = weak.create() --: is(Row_at, weak.WeakTable(search_rows.Row, String))
 local Listing_of = weak.create() --: is(Listing_of, weak.WeakTable(carried.Entry, search_rows.Listing))
 local Listing_at = weak.create() --: is(Listing_at, weak.WeakTable(search_rows.Listing, String))
 
@@ -20,13 +22,29 @@ function M.Row(side)
 		--: is(value, search_rows.Row)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }) .. "}"
+		local at = Row_at.get(value)
+		if at then return carried.reference(at, {  }) end
+		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
+		local entry = side.register_object(way, "pdog.search_rows.Row", carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
+		Row_of.set(entry, value)
+		return entry.text
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(search_rows.Row)
 		local f = values.fields(value)
-		return { key = carried.text.read(f.key), name = carried.text.read(f.name), properties = carried.list(property_carried.Property(side), side).read(f.properties) }
+		local at = values.text(f.at)
+		if values.is_nil(f.can) then
+			local entry = side.find_object(at)
+			return entry and Row_of.get(entry) or values.wrong("Row")
+		end
+		local own = {
+			key = carried.text.read(f.key),
+			name = carried.text.read(f.name),
+			properties = carried.list(property_carried.Property(side), side).read(f.properties),
+		} --: is(own, search_rows.Row)
+		Row_at.set(own, at)
+		return own
 	end
 	local function key(value)
 		--: is(value, search_rows.Row)

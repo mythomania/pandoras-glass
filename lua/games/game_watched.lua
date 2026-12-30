@@ -11,33 +11,33 @@ local folder_watched = require("folders.folder_watched")
 local people = require("people.people")
 local people_watched = require("people.people_watched")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: Play_wait_for_end = { does = "game.Play.wait_for_end", on = game.Play, result = Optional(results.Result(results.NoValue)) }
 --: Play_quit = { does = "game.Play.quit", on = game.Play, result = Optional(results.Result(results.NoValue)) }
 --: Game_launch = { does = "game.Game.launch", on = game.Game, result = Optional(results.Result(game.Play)) }
 --: Game_list_plays = { does = "game.Game.list_plays", on = game.Game, result = Optional(results.Result(List(game.Play))) }
---: About_read_cover = { does = "game.About.read_cover", on = game.GameMetadata, result = Optional(results.Result(people_watched.Picture)) }
+--: GameMetadata_read_cover = { does = "game.GameMetadata.read_cover", on = game.GameMetadata, result = Optional(results.Result(people_watched.Picture)) }
 --: Mod_turn_on = { does = "game.Mod.turn_on", on = game.Mod, result = Optional(results.Result(game.Mod)) }
 --: Mod_turn_off = { does = "game.Mod.turn_off", on = game.Mod, result = Optional(results.Result(game.Mod)) }
 --: Language_choose = { does = "game.Language.choose", on = game.Language, given = Optional(String), result = Optional(results.Result(results.NoValue)) }
---: Way_choose = { does = "game.Way.choose", on = game.LaunchOption, result = Optional(results.Result(results.NoValue)) }
+--: LaunchOption_choose = { does = "game.LaunchOption.choose", on = game.LaunchOption, result = Optional(results.Result(results.NoValue)) }
 --: Entry_install = { does = "game.Entry.install", on = game.Entry, result = Optional(results.Result(results.NoValue)) }
 --: Entry_uninstall = { does = "game.Entry.uninstall", on = game.Entry, result = Optional(results.Result(results.NoValue)) }
 --: Entry_list_mods = { does = "game.Entry.list_mods", on = game.Entry, result = Optional(results.Result(List(game.Mod))) }
 --: Library_list_games = { does = "game.Library.list_games", on = game.Library, result = Optional(results.Result(watching.ObservedWithDataLosses(List(game.Entry)))) }
 --: Library_find_one = { does = "game.Library.find_one", on = game.Library, given = String, result = Optional(results.Result(Optional(game.Entry))) }
---: Call = OneOf(Play_wait_for_end, Play_quit, Game_launch, Game_list_plays, About_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, Way_choose, Entry_install, Entry_uninstall, Entry_list_mods, Library_list_games, Library_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book)
+--: Call = OneOf(Play_wait_for_end, Play_quit, Game_launch, Game_list_plays, GameMetadata_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, LaunchOption_choose, Entry_install, Entry_uninstall, Entry_list_mods, Library_list_games, Library_find_one, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_cancel, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.OtherEntry_remove, folder_watched.SubfolderOnlyFields_remove_if_empty, folder_watched.SubfolderOnlyFields_rename, folder_watched.SubfolderOnlyFields_move_to, people_watched.Person_read_picture, people_watched.Person_change, people_watched.Person_remove, people_watched.AddressBook_list_people, people_watched.AddressBook_find_one, people_watched.AddressBook_add_person, people_watched.AddressBook_follow_changes, people_watched.AddressBook_remove_with_all_people, people_watched.AddressBookAccount_list_address_books, people_watched.AddressBookAccount_add_address_book)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), About = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), Way = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
+--: Visitor = { Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_watched.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 local Play_originals = weak_map() --: is(Play_originals, Map(game.Play, game.Play))
 local Game_originals = weak_map() --: is(Game_originals, Map(game.Game, game.Game))
-local About_originals = weak_map() --: is(About_originals, Map(game.GameMetadata, game.GameMetadata))
+local GameMetadata_originals = weak_map() --: is(GameMetadata_originals, Map(game.GameMetadata, game.GameMetadata))
 local Mod_originals = weak_map() --: is(Mod_originals, Map(game.Mod, game.Mod))
 local Language_originals = weak_map() --: is(Language_originals, Map(game.Language, game.Language))
-local Way_originals = weak_map() --: is(Way_originals, Map(game.LaunchOption, game.LaunchOption))
+local LaunchOption_originals = weak_map() --: is(LaunchOption_originals, Map(game.LaunchOption, game.LaunchOption))
 local Entry_originals = weak_map() --: is(Entry_originals, Map(game.Entry, game.Entry))
 local Library_originals = weak_map() --: is(Library_originals, Map(game.Library, game.Library))
 
@@ -79,7 +79,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_watched.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
@@ -197,13 +197,13 @@ function walks.Game(value, visitor)
 	if take then take(value) end
 end
 
-function kinds.About(watcher)
+function kinds.GameMetadata(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(game.GameMetadata, game.GameMetadata))
 	local function unwrap(value)
 		--: is(value, game.GameMetadata)
 		--: returns(game.GameMetadata)
-		return About_originals[value] or value
+		return GameMetadata_originals[value] or value
 	end
 	local function wrap(value)
 		--: is(value, game.GameMetadata)
@@ -219,26 +219,26 @@ function kinds.About(watcher)
 			last_played_unix_seconds = value.last_played_unix_seconds,
 			size_bytes = value.size_bytes,
 			read_cover = own_read_cover and watching.wrap_async_function(own_read_cover, kind_people_Picture(watcher), watcher.began, function(result)
-				local call = { does = "game.About.read_cover", on = on(), result = result } --: is(call, About_read_cover)
+				local call = { does = "game.GameMetadata.read_cover", on = on(), result = result } --: is(call, GameMetadata_read_cover)
 				return call
 			end) or nil,
 		} --: is(wrapped, game.GameMetadata)
 		kept[1] = wrapped
-		About_originals[wrapped] = value
+		GameMetadata_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.About(value)
+function texts.GameMetadata(value)
 	--: is(value, game.GameMetadata)
 	--: returns(String)
-	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("played_seconds", watching.optional_text(watching.number_text)(value.played_seconds)) .. watching.field("last_played_unix_seconds", watching.optional_text(watching.number_text)(value.last_played_unix_seconds)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
+	return watching.fields("GameMetadata", watching.field("title", watching.quoted(value.title)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("played_seconds", watching.optional_text(watching.number_text)(value.played_seconds)) .. watching.field("last_played_unix_seconds", watching.optional_text(watching.number_text)(value.last_played_unix_seconds)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
-function walks.About(value, visitor)
+function walks.GameMetadata(value, visitor)
 	--: is(value, game.GameMetadata)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.About
+	local take = visitor.GameMetadata
 	if take then take(value) end
 end
 
@@ -332,13 +332,13 @@ function walks.Language(value, visitor)
 	if take then take(value) end
 end
 
-function kinds.Way(watcher)
+function kinds.LaunchOption(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(game.LaunchOption, game.LaunchOption))
 	local function unwrap(value)
 		--: is(value, game.LaunchOption)
 		--: returns(game.LaunchOption)
-		return Way_originals[value] or value
+		return LaunchOption_originals[value] or value
 	end
 	local function wrap(value)
 		--: is(value, game.LaunchOption)
@@ -350,26 +350,26 @@ function kinds.Way(watcher)
 			name = value.name,
 			is_chosen = value.is_chosen,
 			choose = watching.wrap_async_function(own_choose, watching.no_value, watcher.began, function(result)
-				local call = { does = "game.Way.choose", on = on(), result = result } --: is(call, Way_choose)
+				local call = { does = "game.LaunchOption.choose", on = on(), result = result } --: is(call, LaunchOption_choose)
 				return call
 			end),
 		} --: is(wrapped, game.LaunchOption)
 		kept[1] = wrapped
-		Way_originals[wrapped] = value
+		LaunchOption_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Way(value)
+function texts.LaunchOption(value)
 	--: is(value, game.LaunchOption)
 	--: returns(String)
-	return watching.fields("Way", watching.field("name", watching.quoted(value.name)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
+	return watching.fields("LaunchOption", watching.field("name", watching.quoted(value.name)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
 end
-function walks.Way(value, visitor)
+function walks.LaunchOption(value, visitor)
 	--: is(value, game.LaunchOption)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.Way
+	local take = visitor.LaunchOption
 	if take then take(value) end
 end
 
@@ -391,7 +391,7 @@ function kinds.Entry(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			key = value.key,
-			about = kinds.About(watcher).wrap(value.about),
+			about = kinds.GameMetadata(watcher).wrap(value.about),
 			game = watching.optional(kinds.Game(watcher)).wrap(value.game),
 			install = own_install and watching.wrap_async_function(own_install, watching.no_value, watcher.began, function(result)
 				local call = { does = "game.Entry.install", on = on(), result = result } --: is(call, Entry_install)
@@ -407,7 +407,7 @@ function kinds.Entry(watcher)
 				return call
 			end) or nil,
 			language = watching.optional(kinds.Language(watcher)).wrap(value.language),
-			ways = watching.list(kinds.Way(watcher)).wrap(value.ways),
+			ways = watching.list(kinds.LaunchOption(watcher)).wrap(value.ways),
 		} --: is(wrapped, game.Entry)
 		kept[1] = wrapped
 		Entry_originals[wrapped] = value
@@ -418,7 +418,7 @@ end
 function texts.Entry(value)
 	--: is(value, game.Entry)
 	--: returns(String)
-	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.About(value.about)) .. watching.field("game", watching.optional_text(texts.Game)(value.game)) .. watching.field("saves", watching.optional_text(folder_watched.texts.Folder)(value.saves)) .. watching.field("language", watching.optional_text(texts.Language)(value.language)) .. watching.field("ways", watching.list_text(texts.Way)(value.ways)))
+	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.GameMetadata(value.about)) .. watching.field("game", watching.optional_text(texts.Game)(value.game)) .. watching.field("saves", watching.optional_text(folder_watched.texts.Folder)(value.saves)) .. watching.field("language", watching.optional_text(texts.Language)(value.language)) .. watching.field("ways", watching.list_text(texts.LaunchOption)(value.ways)))
 end
 function walks.Entry(value, visitor)
 	--: is(value, game.Entry)
@@ -426,11 +426,11 @@ function walks.Entry(value, visitor)
 	--: returns()
 	local take = visitor.Entry
 	if take then take(value) end
-	walks.About(value.about, visitor)
+	walks.GameMetadata(value.about, visitor)
 	watching.walk_optional(walks.Game)(value.game, visitor)
 	watching.walk_optional(walk_folder_Folder)(value.saves, visitor)
 	watching.walk_optional(walks.Language)(value.language, visitor)
-	watching.walk_list(walks.Way)(value.ways, visitor)
+	watching.walk_list(walks.LaunchOption)(value.ways, visitor)
 end
 
 function kinds.Library(watcher)
@@ -495,11 +495,11 @@ function M.Game(value, watcher)
 	return kinds.Game(watcher).wrap(value)
 end
 
-function M.About(value, watcher)
+function M.GameMetadata(value, watcher)
 	--: is(value, game.GameMetadata)
 	--: is(watcher, Watcher)
 	--: returns(game.GameMetadata)
-	return kinds.About(watcher).wrap(value)
+	return kinds.GameMetadata(watcher).wrap(value)
 end
 
 function M.Mod(value, watcher)
@@ -516,11 +516,11 @@ function M.Language(value, watcher)
 	return kinds.Language(watcher).wrap(value)
 end
 
-function M.Way(value, watcher)
+function M.LaunchOption(value, watcher)
 	--: is(value, game.LaunchOption)
 	--: is(watcher, Watcher)
 	--: returns(game.LaunchOption)
-	return kinds.Way(watcher).wrap(value)
+	return kinds.LaunchOption(watcher).wrap(value)
 end
 
 function M.Entry(value, watcher)
@@ -547,7 +547,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -575,7 +575,7 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.finish" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.PlacedFile.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -625,13 +625,13 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Link.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "people.Person.read_picture" then
 		people_watched.visit(call, people_visitor(visitor))
@@ -663,8 +663,8 @@ function M.visit(call, visitor)
 	elseif call.does == "game.Game.list_plays" then
 		walks.Game(call.on, visitor)
 		watching.walk_result(watching.walk_list(walks.Play))(call.result, visitor)
-	elseif call.does == "game.About.read_cover" then
-		walks.About(call.on, visitor)
+	elseif call.does == "game.GameMetadata.read_cover" then
+		walks.GameMetadata(call.on, visitor)
 	elseif call.does == "game.Mod.turn_on" then
 		walks.Mod(call.on, visitor)
 		watching.walk_result(walks.Mod)(call.result, visitor)
@@ -673,8 +673,8 @@ function M.visit(call, visitor)
 		watching.walk_result(walks.Mod)(call.result, visitor)
 	elseif call.does == "game.Language.choose" then
 		walks.Language(call.on, visitor)
-	elseif call.does == "game.Way.choose" then
-		walks.Way(call.on, visitor)
+	elseif call.does == "game.LaunchOption.choose" then
+		walks.LaunchOption(call.on, visitor)
 	elseif call.does == "game.Entry.install" then
 		walks.Entry(call.on, visitor)
 	elseif call.does == "game.Entry.uninstall" then
@@ -700,7 +700,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -728,7 +728,7 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.finish" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.PlacedFile.remove" then
 		return folder_watched.to_text(call)
@@ -778,13 +778,13 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Link.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_watched.to_text(call)
 	elseif call.does == "people.Person.read_picture" then
 		return people_watched.to_text(call)
@@ -814,16 +814,16 @@ function M.to_text(call)
 		return texts.Game(call.on) .. ": launch()" .. watching.result_text(texts.Play)(call.result)
 	elseif call.does == "game.Game.list_plays" then
 		return texts.Game(call.on) .. ": list_plays()" .. watching.result_text(watching.list_text(texts.Play))(call.result)
-	elseif call.does == "game.About.read_cover" then
-		return texts.About(call.on) .. ": read_cover()" .. watching.result_text(people_watched.texts.Picture)(call.result)
+	elseif call.does == "game.GameMetadata.read_cover" then
+		return texts.GameMetadata(call.on) .. ": read_cover()" .. watching.result_text(people_watched.texts.Picture)(call.result)
 	elseif call.does == "game.Mod.turn_on" then
 		return texts.Mod(call.on) .. ": turn_on()" .. watching.result_text(texts.Mod)(call.result)
 	elseif call.does == "game.Mod.turn_off" then
 		return texts.Mod(call.on) .. ": turn_off()" .. watching.result_text(texts.Mod)(call.result)
 	elseif call.does == "game.Language.choose" then
 		return texts.Language(call.on) .. ": choose(" .. watching.optional_text(watching.quoted)(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
-	elseif call.does == "game.Way.choose" then
-		return texts.Way(call.on) .. ": choose()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "game.LaunchOption.choose" then
+		return texts.LaunchOption(call.on) .. ": choose()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "game.Entry.install" then
 		return texts.Entry(call.on) .. ": install()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "game.Entry.uninstall" then

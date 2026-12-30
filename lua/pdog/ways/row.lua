@@ -61,7 +61,7 @@ local function write(kind, written, row, left_out, last)
 		local own = type(one) == "table" and one.is == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" or left_out[called] then continue end
-		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_so
+		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
 		if own.is == "text" and type(text) == "string" then named[called] = text
 		elseif own.is == "number" and type(number) == "number" then named[called] = number
 		elseif own.is == "time" and type(time) == "number" then named[called], is_time[called] = time, true
@@ -178,7 +178,7 @@ return function(of)
 				local fields = type(row) == "table" and row.is == "object" and row.fields or nil
 				if fields and fields.key == key then take(row) end
 			end
-			for _, one in ipairs(values.is_list(changes.fields.gone) and values.items(changes.fields.gone) or {}) do
+			for _, one in ipairs(values.is_list(changes.fields.deleted_keys) and values.items(changes.fields.deleted_keys) or {}) do
 				if one == key then miss() end
 			end
 			show()

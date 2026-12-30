@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "df77a560"
+local VERSION = "32246d0e"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local SentFile_of = weak.create() --: is(SentFile_of, weak.WeakTable(carried.Entry, chat.SentFile))

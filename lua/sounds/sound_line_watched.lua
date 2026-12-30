@@ -16,15 +16,15 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 local Line_originals = weak_map() --: is(Line_originals, Map(sound_line.Line, sound_line.Line))
 local SoundLines_originals = weak_map() --: is(SoundLines_originals, Map(sound_line.SoundLines, sound_line.SoundLines))
 
-function kinds.Wanted(_)
+function kinds.SoundLineOptions(_)
 	--: is(_, Watcher)
 	--: returns(watching.ValueWrapper(sound_line.SoundLineOptions, sound_line.SoundLineOptions))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Wanted(value)
+function texts.SoundLineOptions(value)
 	--: is(value, sound_line.SoundLineOptions)
 	--: returns(String)
-	return watching.fields("Wanted", watching.field("channels", watching.number_text(value.channels)) .. watching.field("delay_ms", watching.number_text(value.delay_ms)))
+	return watching.fields("SoundLineOptions", watching.field("channels", watching.number_text(value.channels)) .. watching.field("delay_ms", watching.number_text(value.delay_ms)))
 end
 
 function kinds.Room(_)
@@ -60,12 +60,12 @@ function texts.Recorded(value)
 	return watching.fields("Recorded", watching.field("count", watching.number_text(value.count)))
 end
 
-function kinds.Happening(_)
+function kinds.SoundLineEvent(_)
 	--: is(_, Watcher)
 	--: returns(watching.ValueWrapper(sound_line.SoundLineEvent, sound_line.SoundLineEvent))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Happening(value)
+function texts.SoundLineEvent(value)
 	--: is(value, sound_line.SoundLineEvent)
 	--: returns(String)
 		if value.is == "room" then return texts.Room(value)
@@ -93,7 +93,7 @@ function kinds.Line(watcher)
 			samples_per_second = value.samples_per_second,
 			channels = value.channels,
 			has_exclusive_access = value.has_exclusive_access,
-			follow = watching.followed_in_part(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = watching.followed_in_part(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
 				local call = { does = "sound_line.Line.follow", on = on(), heard = heard } --: is(call, Line_follow)
 				return call
 			end, function(value) return value.is ~= "room" and value.is ~= "samples" end),
@@ -123,7 +123,7 @@ end
 function texts.Line(value)
 	--: is(value, sound_line.Line)
 	--: returns(String)
-	return watching.fields("Line", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("is_alone", watching.boolean_text(value.has_exclusive_access)))
+	return watching.fields("Line", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("has_exclusive_access", watching.boolean_text(value.has_exclusive_access)))
 end
 function walks.Line(value, visitor)
 	--: is(value, sound_line.Line)
@@ -150,8 +150,8 @@ function kinds.SoundLines(watcher)
 		local wrapped = {
 			name = value.name,
 			open = function(given, told)
-			local given_noted = kinds.Wanted(watcher).create_observed_value(given)
-			return watching.wrap_async_function(function(own_told) return own_open(kinds.Wanted(watcher).unwrap(given), own_told) end, kinds.Line(watcher), watcher.began, function(result)
+			local given_noted = kinds.SoundLineOptions(watcher).create_observed_value(given)
+			return watching.wrap_async_function(function(own_told) return own_open(kinds.SoundLineOptions(watcher).unwrap(given), own_told) end, kinds.Line(watcher), watcher.began, function(result)
 				local call = { does = "sound_line.SoundLines.open", on = on(), given = given_noted, result = result } --: is(call, SoundLines_open)
 				return call
 			end)(told)
@@ -210,13 +210,13 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "sound_line.Line.follow" then
-		return texts.Line(call.on) .. ": follow()" .. watching.heard_text(texts.Happening)(call.heard)
+		return texts.Line(call.on) .. ": follow()" .. watching.heard_text(texts.SoundLineEvent)(call.heard)
 	elseif call.does == "sound_line.Line.choose_delay" then
 		return texts.Line(call.on) .. ": choose_delay(" .. watching.number_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "sound_line.Line.close" then
 		return texts.Line(call.on) .. ": close" .. "()"
 	else
-		return texts.SoundLines(call.on) .. ": open(" .. texts.Wanted(call.given) .. ")" .. watching.result_text(texts.Line)(call.result)
+		return texts.SoundLines(call.on) .. ": open(" .. texts.SoundLineOptions(call.given) .. ")" .. watching.result_text(texts.Line)(call.result)
 	end
 end
 

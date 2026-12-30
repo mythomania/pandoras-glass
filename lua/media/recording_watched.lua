@@ -25,11 +25,11 @@ local films_watched = require("media.films_watched")
 local saving = require("media.saving")
 local saving_watched = require("media.saving_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "NewFile.content", "NewFileWriting.write", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "NewFile.content", "NewFileWriting.write", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: Recorder_record = { does = "recording.Recorder.record", on = recording.Recorder, given = recording.Recording, result = Optional(results.Result(watching.ObservedWithDataLosses(recording.Recorded))) }
---: Call = OneOf(Recorder_record, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, sounds_watched.Call, live_watched.On_picture, live_watched.On_sound, live_watched.On_missed, live_watched.Live_follow, pictures_watched.Call, films_watched.GivenTexts_read, saving_watched.PictureSaver_save, saving_watched.NewFile_begin_writing, saving_watched.FilmSaver_save, saving_watched.FilmCutter_cut, saving_watched.FilmCutter_join)
+--: Call = OneOf(Recorder_record, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_cancel, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.OtherEntry_remove, folder_watched.SubfolderOnlyFields_remove_if_empty, folder_watched.SubfolderOnlyFields_rename, folder_watched.SubfolderOnlyFields_move_to, sounds_watched.Call, live_watched.On_picture, live_watched.On_sound, live_watched.On_missed, live_watched.Live_follow, pictures_watched.Call, films_watched.GivenTexts_read, saving_watched.PictureSaver_save, saving_watched.NewFile_begin_writing, saving_watched.FilmSaver_save, saving_watched.FilmCutter_cut, saving_watched.FilmCutter_join)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.OtherEntry }, {})), InAnother = Optional(Function({ folder.SubfolderOnlyFields }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live.On }, {})), Live = Optional(Function({ live.Live }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
+--: Visitor = { Recorder = Optional(Function({ recording.Recorder }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), On = Optional(Function({ live.On }, {})), Live = Optional(Function({ live.Live }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -73,7 +73,7 @@ end
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(folder_watched.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields }
 end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
@@ -305,7 +305,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -333,7 +333,7 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.finish" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.PlacedFile.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -383,13 +383,13 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Link.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		folder_watched.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "sounds.SoundSource.read" then
 		sounds_watched.visit(call, sounds_visitor(visitor))
@@ -430,7 +430,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -458,7 +458,7 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.finish" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.NewFileWriting.give_up" then
+	elseif call.does == "folder.NewFileWriting.cancel" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.PlacedFile.remove" then
 		return folder_watched.to_text(call)
@@ -508,13 +508,13 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Link.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.Other.remove" then
+	elseif call.does == "folder.OtherEntry.remove" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.remove_if_empty" then
+	elseif call.does == "folder.SubfolderOnlyFields.remove_if_empty" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.rename" then
+	elseif call.does == "folder.SubfolderOnlyFields.rename" then
 		return folder_watched.to_text(call)
-	elseif call.does == "folder.InAnother.move_to" then
+	elseif call.does == "folder.SubfolderOnlyFields.move_to" then
 		return folder_watched.to_text(call)
 	elseif call.does == "sounds.SoundSource.read" then
 		return sounds_watched.to_text(call)

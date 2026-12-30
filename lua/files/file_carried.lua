@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "09a960d0"
+local VERSION = "699eded2"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.WeakTable(carried.Entry, file.Writing))
@@ -15,7 +15,7 @@ local Writing_at = weak.create() --: is(Writing_at, weak.WeakTable(file.Writing,
 local File_of = weak.create() --: is(File_of, weak.WeakTable(carried.Entry, file.File))
 local File_at = weak.create() --: is(File_at, weak.WeakTable(file.File, String))
 
-function M.Coming(_)
+function M.ExpectedContentSize(_)
 	--: is(_, carried.Endpoint)
 	--: returns(carried.JsonCodec(file.ExpectedContentSize))
 	local function write(value, way)
@@ -78,9 +78,9 @@ function M.Writing(side)
 		calls["finish"] = { side_effects = "changes", call = function(_, own_way, hear)
 			return carried.give(own_finish, M.File(side), own_way, hear)
 		end }
-		local own_give_up = value.cancel
-		calls["give_up"] = { side_effects = "changes", call = function(_, own_way, hear)
-			return carried.give(own_give_up, carried.no_value, own_way, hear)
+		local own_cancel = value.cancel
+		calls["cancel"] = { side_effects = "changes", call = function(_, own_way, hear)
+			return carried.give(own_cancel, carried.no_value, own_way, hear)
 		end }
 		local entry = side.register_object(way, "files.file.Writing", carried.join({  }), calls)
 		Writing_of.set(entry, value)
@@ -98,7 +98,7 @@ function M.Writing(side)
 		local own = {
 			write = function(given, told) return carried.ask(side, at, "write", "changes", carried.content.write(given, ""), carried.no_value, told) end,
 			finish = function(told) return carried.ask(side, at, "finish", "changes", nil, M.File(side), told) end,
-			cancel = function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.no_value, told) end,
+			cancel = function(told) return carried.ask(side, at, "cancel", "changes", nil, carried.no_value, told) end,
 		} --: is(own, file.Writing)
 		Writing_at.set(own, at)
 		return own
@@ -139,7 +139,7 @@ function M.File(side)
 		local own_replace_in_pieces = value.replace_in_pieces
 		if own_replace_in_pieces then
 			calls["replace_in_pieces"] = { side_effects = "changes", call = function(given, own_way, hear)
-				local own_given = M.Coming(side).read(given)
+				local own_given = M.ExpectedContentSize(side).read(given)
 				return carried.give(function(told) return own_replace_in_pieces(own_given, told) end, M.Writing(side), own_way, hear)
 			end }
 		end
@@ -190,7 +190,7 @@ function M.File(side)
 				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.register_object(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.data_losses_on_change, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
+		local entry = side.register_object(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("data_losses_on_change", carried.list(carried.loss, side).write(value.data_losses_on_change, way .. "/data_losses_on_change")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
 		File_of.set(entry, value)
 		return entry.text
 	end
@@ -211,11 +211,11 @@ function M.File(side)
 			version = carried.optional(carried.text).read(f.version),
 			is_program = carried.optional(carried.boolean).read(f.is_program),
 			unpacks_before_bytes = carried.optional(carried.number).read(f.unpacks_before_bytes),
-			data_losses_on_change = carried.list(carried.loss, side).read(f.loses_if_changed),
+			data_losses_on_change = carried.list(carried.loss, side).read(f.data_losses_on_change),
 			read = function(told) return carried.ask(side, at, "read", "reads", nil, carried.content, told) end,
 			read_part = function(given, told) return carried.ask(side, at, "read_part", "reads", M.Range(side).write(given, ""), carried.content, told) end,
 			replace = can["replace"] and function(given, told) return carried.ask(side, at, "replace", "can repeat", carried.content.write(given, ""), M.File(side), told) end or nil,
-			replace_in_pieces = can["replace_in_pieces"] and function(given, told) return carried.ask(side, at, "replace_in_pieces", "changes", M.Coming(side).write(given, ""), M.Writing(side), told) end or nil,
+			replace_in_pieces = can["replace_in_pieces"] and function(given, told) return carried.ask(side, at, "replace_in_pieces", "changes", M.ExpectedContentSize(side).write(given, ""), M.Writing(side), told) end or nil,
 			is_size_needed_first = carried.optional(carried.boolean).read(f.is_size_needed_first),
 			set_is_program = can["set_is_program"] and function(given, told) return carried.ask(side, at, "set_is_program", "can repeat", carried.boolean.write(given, ""), M.File(side), told) end or nil,
 			set_changed_at = can["set_changed_at"] and function(given, told) return carried.ask(side, at, "set_changed_at", "can repeat", carried.number.write(given, ""), M.File(side), told) end or nil,

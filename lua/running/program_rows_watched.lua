@@ -5,7 +5,7 @@ local watching = require("watching")
 local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
---: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
+--: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_watched.Property), pause = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), go_on = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), ask_to_end = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }), end_now = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Row_pause = { does = "program_rows.Row.pause", on = Row, result = Optional(results.Result(results.NoValue)) }
@@ -52,7 +52,7 @@ end
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(program_rows.Row, Row))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, program_rows.Row)
 		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), pause = value.pause, go_on = value.go_on, ask_to_end = value.ask_to_end, end_now = value.end_now } --: is(own, Row)
@@ -72,7 +72,7 @@ function kinds.Row(watcher)
 		local own_ask_to_end = value.ask_to_end
 		local own_end_now = value.end_now
 		local kept = {} --: is(kept, List(program_rows.Row))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			name = value.name,
@@ -98,7 +98,7 @@ function kinds.Row(watcher)
 		Row_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Row(value)
 	--: is(value, Row)
@@ -116,7 +116,7 @@ end
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(program_rows.Changes, Changes))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, program_rows.Changes)
 		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
@@ -135,7 +135,7 @@ function kinds.Changes(watcher)
 			gone = value.gone,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Changes(value)
 	--: is(value, Changes)

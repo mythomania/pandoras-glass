@@ -5,7 +5,7 @@ local watching = require("watching")
 local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
---: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
+--: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_watched.Property) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Listing_list = { does = "software_rows.Listing.list", on = software_rows.Listing, part = Number, result = Optional(results.Result(watching.ObservedListPage(Row))) }
@@ -46,13 +46,13 @@ end
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(software_rows.Row, Row))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, software_rows.Row)
 		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Row)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Row(value)
 	--: is(value, Row)
@@ -63,13 +63,13 @@ end
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(software_rows.Changes, Changes))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, software_rows.Changes)
 		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Changes(value)
 	--: is(value, Changes)

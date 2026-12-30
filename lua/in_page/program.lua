@@ -774,7 +774,7 @@ return function(browser, parts)
 			local one = thing.read(types, found.value.type_name, found.value.value)
 			if not one then return fail("unsupported type.") end
 			if one.type_name == thing.LINK then
-				local leads_to = one.value.leads_to
+				local leads_to = one.value.link_target
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
 				if not to then return fail("the link's target isn't shared with this device.") end
 				if links >= MOST_LINKS then return fail("too many levels of links.") end

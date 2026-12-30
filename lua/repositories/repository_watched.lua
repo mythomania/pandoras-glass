@@ -75,13 +75,13 @@ end
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.Line, Line))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.Line)
 		--: returns(Line)
 		local own = { text = watching.content(keeps(watcher, "Line.text")).create_observed_value(value.text), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, description = watching.content(keeps(watcher, "Line.description")).create_observed_value(value.description) } --: is(own, Line)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Line(value)
 	--: is(value, Line)
@@ -169,7 +169,7 @@ end
 function kinds.Version(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.Version, Version))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.Version)
 		--: returns(Version)
 		local own = { key = value.key, description = watching.content(keeps(watcher, "Version.description")).create_observed_value(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
@@ -189,7 +189,7 @@ function kinds.Version(watcher)
 		local own_list_changes_since = value.list_changes_since
 		local own_add_name = value.add_name
 		local kept = {} --: is(kept, List(repository.Version))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			description = value.description,
@@ -225,7 +225,7 @@ function kinds.Version(watcher)
 		Version_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Version(value)
 	--: is(value, Version)
@@ -243,7 +243,7 @@ end
 function kinds.NamedVersion(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.NamedVersion, NamedVersion))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.NamedVersion)
 		--: returns(NamedVersion)
 		local own = { name = value.name, version = kinds.Version(watcher).create_observed_value(value.version), remove = value.remove } --: is(own, NamedVersion)
@@ -260,7 +260,7 @@ function kinds.NamedVersion(watcher)
 		--: returns(repository.NamedVersion)
 		local own_remove = value.remove
 		local kept = {} --: is(kept, List(repository.NamedVersion))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			name = value.name,
 			version = kinds.Version(watcher).wrap(value.version),
@@ -273,7 +273,7 @@ function kinds.NamedVersion(watcher)
 		NamedVersion_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.NamedVersion(value)
 	--: is(value, NamedVersion)
@@ -292,7 +292,7 @@ end
 function kinds.SomeToSave(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.SomeToSave, SomeToSave))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.SomeToSave)
 		--: returns(SomeToSave)
 		local own = { description = watching.content(keeps(watcher, "SomeToSave.description")).create_observed_value(value.description), changes = value.changes } --: is(own, SomeToSave)
@@ -311,7 +311,7 @@ function kinds.SomeToSave(watcher)
 			changes = watching.list(kinds.Change(watcher)).wrap(value.changes),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.SomeToSave(value)
 	--: is(value, SomeToSave)
@@ -328,7 +328,7 @@ end
 function kinds.PartToSave(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.PartToSave, PartToSave))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.PartToSave)
 		--: returns(PartToSave)
 		local own = { change = value.change, content = watching.optional(watching.content(keeps(watcher, "PartToSave.content"))).create_observed_value(value.content) } --: is(own, PartToSave)
@@ -347,7 +347,7 @@ function kinds.PartToSave(watcher)
 			content = value.content,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.PartToSave(value)
 	--: is(value, PartToSave)
@@ -364,7 +364,7 @@ end
 function kinds.PartsToSave(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.PartsToSave, PartsToSave))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.PartsToSave)
 		--: returns(PartsToSave)
 		local own = { description = watching.content(keeps(watcher, "PartsToSave.description")).create_observed_value(value.description), parts = watching.list(kinds.PartToSave(watcher)).create_observed_value(value.parts) } --: is(own, PartsToSave)
@@ -383,7 +383,7 @@ function kinds.PartsToSave(watcher)
 			parts = watching.list(kinds.PartToSave(watcher)).wrap(value.parts),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.PartsToSave(value)
 	--: is(value, PartsToSave)
@@ -504,7 +504,7 @@ end
 function kinds.MergedVersion(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.MergedVersion, MergedVersion))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.MergedVersion)
 		--: returns(MergedVersion)
 		local own = { is = "merged", version = kinds.Version(watcher).create_observed_value(value.version) } --: is(own, MergedVersion)
@@ -523,7 +523,7 @@ function kinds.MergedVersion(watcher)
 			version = kinds.Version(watcher).wrap(value.version),
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.MergedVersion(value)
 	--: is(value, MergedVersion)
@@ -551,7 +551,7 @@ end
 function kinds.Merged(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(repository.Merged, Merged))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, repository.Merged)
 		--: returns(Merged)
 		if value.is == "merged" then return kinds.MergedVersion(watcher).create_observed_value(value)
@@ -572,7 +572,7 @@ function kinds.Merged(watcher)
 		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).wrap(value)
 		else return kinds.Conflicted(watcher).wrap(value) end
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Merged(value)
 	--: is(value, Merged)

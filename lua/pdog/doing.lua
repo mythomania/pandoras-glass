@@ -960,7 +960,7 @@ function M.new(o)
 		--: is(folder_at, String); is(name, String); is(leads_to, String)
 		--: is(told, Function({ Optional(NewLink), Optional(String) }, {}))
 		--: returns()
-		reach.call(folder_at, "add_link", object({ name = name, leads_to = leads_to }), function(result)
+		reach.call(folder_at, "add_link", object({ name = name, link_target = leads_to }), function(result)
 			if result.is ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
 			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, told_by = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)

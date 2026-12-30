@@ -27,7 +27,7 @@ end
 function texts.SaidThing(value)
 	--: is(value, facts.SaidThing)
 	--: returns(String)
-	return watching.fields("SaidThing", watching.field("name", watching.quoted(value.name)) .. watching.field("thing", texts.Fact(value.nested_item)))
+	return watching.fields("SaidThing", watching.field("name", watching.quoted(value.name)) .. watching.field("nested_item", texts.StructuredDataItem(value.nested_item)))
 end
 
 function kinds.Said(_)
@@ -42,15 +42,15 @@ function texts.Said(value)
 		else return texts.SaidThing(value) end
 end
 
-function kinds.Fact(_)
+function kinds.StructuredDataItem(_)
 	--: is(_, Watcher)
 	--: returns(watching.ValueWrapper(facts.StructuredDataItem, facts.StructuredDataItem))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Fact(value)
+function texts.StructuredDataItem(value)
 	--: is(value, facts.StructuredDataItem)
 	--: returns(String)
-	return watching.fields("Fact", watching.field("kinds", watching.list_text(watching.quoted)(value.kinds)) .. watching.field("properties", watching.list_text(texts.Said)(value.properties)))
+	return watching.fields("StructuredDataItem", watching.field("kinds", watching.list_text(watching.quoted)(value.kinds)) .. watching.field("properties", watching.list_text(texts.Said)(value.properties)))
 end
 
 -- For the wrappers of interfaces that have these types in them.

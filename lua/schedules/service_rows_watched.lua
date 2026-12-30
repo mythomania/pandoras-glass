@@ -5,7 +5,7 @@ local watching = require("watching")
 local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
---: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
+--: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_watched.Property), start_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), stop_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), restart_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), enable_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), disable_service = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: Changes = { rows = List(Row), gone = List(String) }
 --: Row_start_service = { does = "service_rows.Row.start_service", on = Row, result = Optional(results.Result(results.NoValue)) }
@@ -53,7 +53,7 @@ end
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(service_rows.Row, Row))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, service_rows.Row)
 		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), start_service = value.start_service, stop_service = value.stop_service, restart_service = value.restart_service, enable_service = value.enable_service, disable_service = value.disable_service } --: is(own, Row)
@@ -74,7 +74,7 @@ function kinds.Row(watcher)
 		local own_enable_service = value.enable_service
 		local own_disable_service = value.disable_service
 		local kept = {} --: is(kept, List(service_rows.Row))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			key = value.key,
 			name = value.name,
@@ -104,7 +104,7 @@ function kinds.Row(watcher)
 		Row_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Row(value)
 	--: is(value, Row)
@@ -122,7 +122,7 @@ end
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(service_rows.Changes, Changes))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, service_rows.Changes)
 		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
@@ -141,7 +141,7 @@ function kinds.Changes(watcher)
 			gone = value.gone,
 		}
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.Changes(value)
 	--: is(value, Changes)

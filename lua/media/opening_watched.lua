@@ -21,7 +21,7 @@ local films_watched = require("media.films_watched")
 local playing = require("media.playing")
 local playing_watched = require("media.playing_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: OpenedPicture = { picture = pictures_watched.Picture, icc_profile = Optional(watching.Content), exif = Optional(watching.Content), about = Optional(films_watched.About), close = Function({  }, {  }) }
 --: OpenedFilm = { film = films_watched.Film, list_problems = Function({ results.ResultCallback(results.ListPage(opening.Problem)) }, { results.Operation }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
 --: OpenedPicture_close = { does = "opening.OpenedPicture.close", on = OpenedPicture }
@@ -30,7 +30,7 @@ local playing_watched = require("media.playing_watched")
 --: OpenedFilm_start_player = { does = "opening.OpenedFilm.start_player", on = OpenedFilm, answer = Optional(watching.ReturnValue(playing.Player)) }
 --: OpenedFilm_close = { does = "opening.OpenedFilm.close", on = OpenedFilm }
 --: FilmOpener_open = { does = "opening.FilmOpener.open", on = opening.FilmOpener, given = file.File, result = Optional(results.Result(watching.ObservedWithDataLosses(OpenedFilm))) }
---: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read, playing_watched.Player_look, playing_watched.Player_play, playing_watched.Player_pause, playing_watched.Player_go_to, playing_watched.Player_drag_to, playing_watched.Player_step, playing_watched.Player_set_speed, playing_watched.Player_set_volume, playing_watched.Player_choose_sound, playing_watched.Player_choose_subtitles, playing_watched.Player_close)
+--: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read, playing_watched.Player_look, playing_watched.Player_play, playing_watched.Player_pause, playing_watched.Player_go_to, playing_watched.Player_drag_to, playing_watched.Player_step, playing_watched.Player_set_speed, playing_watched.Player_set_volume, playing_watched.Player_choose_sound, playing_watched.Player_choose_subtitles, playing_watched.Player_close)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ opening.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ opening.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
 
@@ -187,7 +187,7 @@ end
 function kinds.OpenedPicture(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(opening.OpenedPicture, OpenedPicture))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, opening.OpenedPicture)
 		--: returns(OpenedPicture)
 		local own = { picture = kind_pictures_Picture(watcher).create_observed_value(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).create_observed_value(value.icc_profile), exif = watching.optional(watching.content(keeps(watcher, "OpenedPicture.exif"))).create_observed_value(value.exif), about = watching.optional(kind_films_About(watcher)).create_observed_value(value.about), close = value.close } --: is(own, OpenedPicture)
@@ -204,7 +204,7 @@ function kinds.OpenedPicture(watcher)
 		--: returns(opening.OpenedPicture)
 		local own_close = value.close
 		local kept = {} --: is(kept, List(opening.OpenedPicture))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			picture = kind_pictures_Picture(watcher).wrap(value.picture),
 			icc_profile = value.icc_profile,
@@ -220,7 +220,7 @@ function kinds.OpenedPicture(watcher)
 		OpenedPicture_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
@@ -292,7 +292,7 @@ end
 function kinds.OpenedFilm(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(opening.OpenedFilm, OpenedFilm))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, opening.OpenedFilm)
 		--: returns(OpenedFilm)
 		local own = { film = kind_films_Film(watcher).create_observed_value(value.film), list_problems = value.list_problems, start_player = value.start_player, close = value.close } --: is(own, OpenedFilm)
@@ -311,7 +311,7 @@ function kinds.OpenedFilm(watcher)
 		local own_start_player = value.start_player
 		local own_close = value.close
 		local kept = {} --: is(kept, List(opening.OpenedFilm))
-		local function on() return note(kept[1] or value) end
+		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
 			film = kind_films_Film(watcher).wrap(value.film),
 			list_problems = watching.wrap_list_function(own_list_problems, kinds.Problem(watcher), watcher.began, function(part, result)
@@ -334,7 +334,7 @@ function kinds.OpenedFilm(watcher)
 		OpenedFilm_originals[wrapped] = value
 		return wrapped
 	end
-	return { wrap = wrap, unwrap = unwrap, create_observed_value = note }
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
 function texts.OpenedFilm(value)
 	--: is(value, OpenedFilm)
@@ -442,7 +442,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -523,7 +523,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)

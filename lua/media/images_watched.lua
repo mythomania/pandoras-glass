@@ -37,13 +37,13 @@ end
 function kinds.Image(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(images.Image, Image))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, images.Image)
 		--: returns(Image)
 		local own = { frame = value.frame, values = watching.content_in_memory(keeps(watcher, "Image.values"), bytes_of_UInt16s).create_observed_value(value.values) } --: is(own, Image)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.Image(value)
 	--: is(value, Image)

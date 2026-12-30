@@ -7,13 +7,13 @@ local property_watched = require("finding.property_watched")
 local file = require("files.file")
 local file_watched = require("files.file_watched")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
 --: NewFile = { content = watching.Content, properties = List(property_watched.Property) }
---: Collection_find = { does = "collection.Collection.find", on = collection.Collection, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(file.File))) }
+--: Collection_find_items = { does = "collection.Collection.find_items", on = collection.Collection, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.ObservedListPage(file.File))) }
 --: Collection_add_file = { does = "collection.Collection.add_file", on = collection.Collection, given = NewFile, result = Optional(results.Result(file.File)) }
 --: Collection_add_file_in_pieces = { does = "collection.Collection.add_file_in_pieces", on = collection.Collection, given = List(property_watched.Property), result = Optional(results.Result(file.Writing)) }
 --: Collection_list_property_names = { does = "collection.Collection.list_property_names", on = collection.Collection, result = Optional(results.Result(List(String))) }
---: Call = OneOf(Collection_find, Collection_add_file, Collection_add_file_in_pieces, Collection_list_property_names, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
+--: Call = OneOf(Collection_find_items, Collection_add_file, Collection_add_file_in_pieces, Collection_list_property_names, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_cancel, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Collection = Optional(Function({ collection.Collection }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
@@ -86,13 +86,13 @@ end
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
 	--: returns(watching.ValueWrapper(collection.NewFile, NewFile))
-	local function note(value)
+	local function create_observed_value(value)
 		--: is(value, collection.NewFile)
 		--: returns(NewFile)
 		local own = { content = watching.content(keeps(watcher, "NewFile.content")).create_observed_value(value.content), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, NewFile)
 		return own
 	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
 function texts.NewFile(value)
 	--: is(value, NewFile)
@@ -111,7 +111,7 @@ function kinds.Collection(watcher)
 	local function wrap(value)
 		--: is(value, collection.Collection)
 		--: returns(collection.Collection)
-		local own_find = value.find_items
+		local own_find_items = value.find_items
 		local own_add_file = value.add_file
 		local own_add_file_in_pieces = value.add_file_in_pieces
 		local own_list_property_names = value.list_property_names
@@ -120,8 +120,8 @@ function kinds.Collection(watcher)
 		local wrapped = {
 			find_items = function(given, told)
 			local given_noted = watching.list(kind_property_Condition(watcher)).create_observed_value(given)
-			return watching.wrap_list_function(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kind_file_File(watcher), watcher.began, function(part, result)
-				local call = { does = "collection.Collection.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Collection_find)
+			return watching.wrap_list_function(function(own_told) return own_find_items(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kind_file_File(watcher), watcher.began, function(part, result)
+				local call = { does = "collection.Collection.find_items", on = on(), given = given_noted, part = part, result = result } --: is(call, Collection_find_items)
 				return call
 			end, 1)(told)
 		end,
@@ -180,7 +180,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -204,7 +204,7 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.remove_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "collection.Collection.find" then
+	elseif call.does == "collection.Collection.find_items" then
 		walks.Collection(call.on, visitor)
 		watching.walk_result(watching.walk_some(walk_file_File))(call.result, visitor)
 	elseif call.does == "collection.Collection.add_file" then
@@ -227,7 +227,7 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.Writing.give_up" then
+	elseif call.does == "file.Writing.cancel" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_watched.to_text(call)
@@ -251,8 +251,8 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.remove_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "collection.Collection.find" then
-		return texts.Collection(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(file_watched.texts.File))(call.result)
+	elseif call.does == "collection.Collection.find_items" then
+		return texts.Collection(call.on) .. ": find_items(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(file_watched.texts.File))(call.result)
 	elseif call.does == "collection.Collection.add_file" then
 		return texts.Collection(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. watching.result_text(file_watched.texts.File)(call.result)
 	elseif call.does == "collection.Collection.add_file_in_pieces" then
