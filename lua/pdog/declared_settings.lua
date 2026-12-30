@@ -643,7 +643,7 @@ function Settings.read(at)
 		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
-		most_conversions_at_once = optional(at, "most_conversions_at_once", whole(1, 64), "How many images are converted at a time when several are. More use more processor cores and memory.", { unset = "by free processor cores and memory" }),
+		most_conversions_at_once = optional(at, "most_conversions_at_once", whole(1, 64), "How many images are converted at a time when several are. Nothing in the app converts several yet, so this has no effect.", { unset = "by free processor cores and memory" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type. In each, unfocused and over_window hold the same settings for windows in that state, and override all of the others.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
