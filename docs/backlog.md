@@ -157,8 +157,20 @@ might as well think carefully about it".
   - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
     "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
     <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
-    On the window that was made by hand for converting many pictures (in `next`, December 30): "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It takes one format for everything:
-    "what if they want to convert images to webp and audio to ogg". And "it has to beat every single app out there in terms of intuitiveness". What that looks like is open.
+    On a window that was made by hand for converting many pictures, and taken out again on December 30: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It takes one format for everything:
+    "what if they want to convert images to webp and audio to ogg". And "it has to beat every single app out there in terms of intuitiveness".
+  - **Putting programs together with the hands.** "*direct manip* is the right idea", not typing ("almost a century of ux design"). It "IS" programming, for anything that takes files; conditions don't belong to converting.
+    Talked through on December 30, nothing built. What isn't quoted is the assistant's, and the user said "sure" to how it runs:
+    - One works on the files themselves, in groups. Sorting a group by something and pulling a line, say at 5 MB, splits it ("webp if over 5mb else png"). What gives yes or no, or a kind, splits without a line. Where several fit, the first counts.
+    - While files are held, what takes them appears as places to drop them, found by types: first the interfaces, such as converting, which open when files are held over them. Files that a place can't take stay in the hand.
+    - With too many files for one line, it shows how many there are at each size, and only those next to the divider as files. What is drawn is bounded by the screen, whatever the number of files.
+    - Many splits: several dividers on one line; one split with a group for each value; splits that get a name. For a file one can see the splits that brought it where it is.
+    - "recursive splits": a side is a group like any other, and one goes into it as into a folder. A folder that is grabbed counts with all that is in it, however deep.
+    - A group is a function of a file. A split fills in an `if`, a drop is a call of what it's dropped on, and what comes out is a new group. A group is a place to drop too: dropping a later one on it is the loop.
+      It's kept as a structure, and Lua is made from that. Single files picked from a group aren't part of the program.
+    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the structure; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
+      Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
+    - Open: whether the interfaces are few enough to show all of them at first.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
     Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
