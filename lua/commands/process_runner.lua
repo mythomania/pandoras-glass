@@ -1,4 +1,4 @@
--- The interface for running programs, implemented by linux.commands and windows.commands. No function blocks. Output and exit are
+-- The interface for running programs, implemented by linux.commands and windows.commands. No function waits. Output and exit are
 -- reported to the ProcessListener from the event loop.
 --
 -- ProgramOpener.open(path): Returns a Program, which can only run this file, or nil, an error message and a StartErrorCode. path: absolute.

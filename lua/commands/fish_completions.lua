@@ -1,6 +1,6 @@
 -- Reads the completion scripts of the shell fish, which exist for many programs. They contain the options, whether an option has a value,
--- and whether the value is a file. Only the `complete` and `set` commands are read. Nothing is executed, so values that a script computes are
--- missing.
+-- and whether the value is a file. Only the `complete` and `set` commands are read. Nothing is executed, so values that a script computes
+-- are missing.
 --
 -- read(text, source_name): Returns a list of commands: the programs and their subcommands.
 local command_description = require("commands.command_description")
