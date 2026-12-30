@@ -1,68 +1,104 @@
--- Things on a plane, and lines between them: a board, a canvas, a drawing. A value, as is each change of it, and all of both is plain data. docs/boards.md has the reasons.
+-- The data model of a board (also called a canvas or whiteboard): items on a plane, and lines between them. docs/boards.md has the
+-- reasons for this design.
 --
---   Board: items: what is behind first. All lengths are pixels at the usual size; x goes to the right, y goes down, and both can be negative
---     holds: what this kind of board can have: the names of What; "turned"; "free ends": lines that don't hold on to something; "shape text", "frames", "groups", "links", "locked", "order"
---     background: the color behind everything, as the board says it; nil: nothing is said about it. No edit changes it yet
---       And of a Look: "color", "fill", "line_width", "opacity", "text_size", "dash", "align", "is_rounded"
---   Item: id: unique on its board. place: turned_radians: around its middle, clockwise. For a "line" and a "stroke" it's the box around the points
---   Look: nil: nothing is said about it. color: of lines and letters; fill: "red" or "#rrggbb", as it's said there. opacity: 0 to 1. text_size: height of the letters
---   Belongs: groups: the innermost first; what has the same one is moved together. frame: the "group" that it's in; where "frames" isn't in holds, what lies in the place of a group belongs to it
---     link: where a click on it leads
---   What, by `discriminator`:
---     "text": is_markdown: whether signs in it mean something. is_wrapped: its width stays, and lines are broken to fit. "shape": text: nil if there is none in it
---     "file": address: as the board has it; part: a heading or a paragraph in it, as those who keep the file call it. "address": a page of the web
---     "group": text: its name, or "". "picture": address: a data: URL, or nil if the board doesn't have it. crop: the part of it that is seen, of a picture with of_width and of_height pixels
---     "stroke": points: from the left upper corner of its place on. is_free: drawn by hand, so that it's smoothed
---     "line": points: the same; at least two. from, to: End: thing: the id of what it holds on to, so that it goes along with that; nil: nothing
---       is_aimed: it ends where the line to the middle of the thing crosses its edge. is_square: all its parts are level or upright
---     "unknown": something that is there, name: as those who made the board call it
---   File: a board as it's kept: content: what it was read from, or is to be written
+-- Boards, items and edits are plain data that can be converted to JSON. Don't modify a board: change() returns a new one that shares
+-- items with the old one, and numbers() caches its result for each board.
 --
---   Edit, by `discriminator`. Each only says what is the case afterwards; what else has to change with it, such as lines that go along, is up to boards.dependent_edits
---     "add": above: the id of the item right below it, "" for behind all, nil for in front of all. "remove"
---     "place", "what", "look", "belongs": another one for the item with this id. "order": puts it above another one, as for "add"
---   board.change(board, edits) -> Changed: board: after them. back: the edits that undo them. unfit: those that were left out, as what they are about isn't there (any more) or is there already
---   board.merged(edits) -> fewer edits that come to the same: only the last place, look and so on of each item
---   board.can_have(board, name) -> whether it's in holds
---   board.numbers(board) -> where each item is in `items`, by id
---   board.ends(from, to) -> two points: where a straight line between the middles of two places crosses their edges
+-- Lengths are in pixels at 100 % zoom. x increases to the right and y downwards. Both can be negative.
 local results = require("results")
 local weak = require("web.weak_map")
 
 local M = {}
 
+-- x, y, width, height: The rectangle before it's rotated; x and y are its top left corner.
+-- turned_radians: Clockwise rotation around its center.
 --: RotatedRectangle = { x = Number, y = Number, width = Number, height = Number, turned_radians = Number }
 --: Point = { x = Number, y = Number }
 --: Dash = OneOf("dashed", "dotted")
 --: Align = OneOf("left", "center", "right")
+-- nil means unspecified, so the renderer uses its default. For fill that is no fill, and for dash a solid line.
+-- color: Of lines and text. color and fill are "#rrggbb" or a name such as "red". Values from a file aren't validated.
+-- opacity: From 0 to 1.
+-- text_size: Font size.
 --: ItemStyle = { color = Optional(String), fill = Optional(String), line_width = Optional(Number), opacity = Optional(Number), text_size = Optional(Number), dash = Optional(Dash), align = Optional(Align), is_rounded = Boolean }
+-- groups: Ids of the groups that contain the item, innermost first. Items in the same group are selected and moved together.
+-- frame: Id of the "group" item that contains this item. If the board doesn't support "frames", this is nil, and a "group" item
+--   contains the items that lie completely inside its rectangle, except lines.
+-- link: Address that is opened by double-clicking the item. Files and web pages open their own address instead.
 --: ItemMetadata = { groups = List(String), frame = Optional(String), link = Optional(results.Content(String)), is_locked = Boolean }
 --: ShapeKind = OneOf("rectangle", "ellipse", "diamond")
+-- is_markdown: The text is Markdown instead of plain text.
+-- is_wrapped: The width is fixed and lines are wrapped to fit.
 --: Text = { discriminator = "text", text = results.Content(String), is_markdown = Boolean, is_wrapped = Boolean }
+-- text: Text inside the shape, or nil if it has none.
 --: Shape = { discriminator = "shape", shape = ShapeKind, text = Optional(results.Content(String)) }
+-- A file that is shown on the board.
+-- address: Path of the file as written in the board's file.
+-- subpath: Heading or block within the file, in the notation of the app that wrote it, without the leading "#". nil: the whole file.
 --: FileThere = { discriminator = "file", address = results.Content(String), subpath = Optional(results.Content(String)) }
+-- A web page. address: Its URL.
 --: Address = { discriminator = "address", address = results.Content(String) }
+-- A frame around other items; see ItemMetadata.frame. text: Its name, or "" if it has none.
 --: Group = { discriminator = "group", text = results.Content(String) }
+-- The visible part of an image, in pixels of the image.
+-- of_width, of_height: Size of the whole image.
 --: Crop = { x = Number, y = Number, width = Number, height = Number, of_width = Number, of_height = Number }
+-- address: The image as a data: URL, or nil if the board's file doesn't contain it.
+-- crop: nil if the whole image is visible.
+-- is_mirrored_across: Mirrored horizontally. is_mirrored_down: Mirrored vertically.
 --: Picture = { discriminator = "picture", address = Optional(results.Content(String)), crop = Optional(Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
+-- relative_points: Relative to the top left corner of the item's rectangle, which is the bounding box of the points.
+-- is_free: Whether this is what Excalidraw calls "freedraw", which is drawn wider than ItemStyle.line_width, instead of "line".
 --: Stroke = { discriminator = "stroke", relative_points = List(Point), is_free = Boolean }
+-- connected_item_id: The item that this end is attached to. The end follows when that item moves (boards.dependent_edits).
+--   nil if it isn't attached.
+-- is_aimed: Whether this end is placed where the line between the centers of the two connected items crosses the edge of its item
+--   (get_line_endpoints). This only applies to lines with two points.
 --: LineEnd = { connected_item_id = Optional(String), has_arrow = Boolean, is_aimed = Boolean }
+-- A line or arrow between two ends. Its rectangle is never rotated.
+-- relative_points: As in Stroke, from the source to the target.
+-- is_square: All segments are horizontal or vertical.
 --: Line = { discriminator = "line", relative_points = List(Point), source_end = LineEnd, target_end = LineEnd, text = Optional(results.Content(String)), is_square = Boolean }
+-- An item of a type that isn't supported. name: Its type in the board's file.
 --: Unknown = { discriminator = "unknown", name = String }
 --: ItemContent = OneOf(Text, Shape, FileThere, Address, Group, Picture, Stroke, Line, Unknown)
+-- id: Unique on the board.
 --: Item = { id = String, rectangle = RotatedRectangle, style = ItemStyle, metadata = ItemMetadata, content = ItemContent }
+-- Edits. Each one contains the complete new value, not a difference. An edit changes only its own item: boards.dependent_edits
+-- creates the edits for other items that have to change too, such as connected lines.
+
+-- above_item_id: The item is inserted directly in front of the item with this id. "": behind all items. nil, or an id that isn't on
+--   the board: in front of all items.
 --: Add = { discriminator = "add", item = Item, above_item_id = Optional(String) }
 --: Remove = { discriminator = "remove", id = String }
 --: RectangleEdit = { discriminator = "place", id = String, rectangle = RotatedRectangle }
 --: ContentEdit = { discriminator = "what", id = String, content = ItemContent }
 --: StyleEdit = { discriminator = "look", id = String, style = ItemStyle }
 --: MetadataEdit = { discriminator = "belongs", id = String, metadata = ItemMetadata }
+-- Moves an item in the stacking order. above_item_id: As in Add.
 --: OrderEdit = { discriminator = "order", id = String, above_item_id = Optional(String) }
 --: Edit = OneOf(Add, Remove, RectangleEdit, ContentEdit, StyleEdit, MetadataEdit, OrderEdit)
+-- items: Ordered from back to front.
+-- supported_features: What the board's file format can store:
+--   each supported discriminator of ItemContent;
+--   each supported field of ItemStyle;
+--   "turned": rotated items;
+--   "free ends": lines whose ends aren't attached to an item;
+--   "shape text": text inside shapes;
+--   "frames", "groups", "links", "locked": the fields frame, groups, link and is_locked of ItemMetadata;
+--   "order": the stacking order.
+-- background: Background color, in the same format as ItemStyle.color. nil if unspecified. No edit can change it yet.
 --: Board = { items = List(Item), supported_features = List(String), background = Optional(String) }
+-- The result of change().
+-- inverse_edits: Edits that undo the change when they are applied to the new board in this order.
+-- unfit: Edits that weren't applied, because their item doesn't exist, or, for "add", because the id is already used or empty.
 --: Changed = { board = Board, inverse_edits = List(Edit), unfit = List(Edit) }
+-- format: Name of the file format, such as "excalidraw".
+-- content: The text of the file that the board was read from or will be saved as.
 --: File = { format = String, content = results.Content(String), board = Board }
 
+-- Returns the two points where the straight line between the centers of two rectangles crosses their edges, first the one on `from`.
+-- Ignores their rotation. If a rectangle contains the center of the other one, its point is that center.
 function M.get_line_endpoints(from, to)
 	--: is(from, RotatedRectangle); is(to, RotatedRectangle)
 	--: returns(Point, Point)
@@ -79,6 +115,7 @@ function M.get_line_endpoints(from, to)
 	return out_of(from, 1), out_of(to, -1)
 end
 
+-- Returns whether the board's file format can store a feature. name: One of Board.supported_features.
 function M.supports_feature(board, name)
 	--: is(board, Board); is(name, String)
 	--: returns(Boolean)
@@ -87,6 +124,7 @@ function M.supports_feature(board, name)
 end
 
 local known = weak.create() --: is(known, weak.WeakTable(Board, Map(String, Number)))
+-- Returns a map from the id of each item to its index in board.items. The map is cached for each board.
 function M.numbers(board)
 	--: is(board, Board)
 	--: returns(Map(String, Number))
@@ -99,7 +137,7 @@ function M.numbers(board)
 	return all
 end
 
--- Only one part of an item is another one after any of these edits.
+-- Returns a copy of the item with one field replaced by the edit, and the edit that undoes this.
 local function with(item, edit)
 	--: is(item, Item); is(edit, OneOf(RectangleEdit, ContentEdit, StyleEdit, MetadataEdit))
 	--: returns(Item, Edit)
@@ -118,10 +156,12 @@ local function with(item, edit)
 	return new, { discriminator = "belongs", id = item.id, metadata = item.metadata }
 end
 
+-- Applies edits in order and returns the new board. It shares all unchanged items with the old board.
 function M.change(board, edits)
 	--: is(board, Board); is(edits, List(Edit))
 	--: returns(Changed)
-	-- What is above and below each, by id, where "" is behind and in front of all.
+	-- The stacking order as a doubly linked list of ids, so that items can be moved without shifting the others. above[id] is the
+	-- next item in front, below[id] the next one behind. "" marks both ends: above[""] is the backmost item, below[""] the frontmost.
 	local all, above, below, last = {}, {}, {}, ""
 	--: is(all, Map(String, Item)); is(above, Map(String, String)); is(below, Map(String, String))
 	for _, one in ipairs(board.items) do
@@ -176,6 +216,8 @@ function M.change(board, edits)
 	return { board = { items = items, supported_features = board.supported_features, background = board.background }, inverse_edits = back, unfit = unfit }
 end
 
+-- Returns a shorter list of edits with the same result. For each item, only the last "place", "what", "look" and "belongs" edit is
+-- kept. All other edits are kept.
 function M.merged(edits)
 	--: is(edits, List(Edit))
 	--: returns(List(Edit))

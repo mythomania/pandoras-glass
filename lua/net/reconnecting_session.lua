@@ -1,24 +1,43 @@
--- Something that has to be opened before it can be used, can end at any time, and is opened again: a session with a server, or a
--- program that is spoken with.
+-- Keeps a session with a server or another program open, and reopens it when it closes.
 --
---   keeping.keep(tools, open) -> { with, follow, happened, close }; tools: { now_ms, wake }
---     open(done, lost) -> cancel(): begins to open one. done(session) once it can be used, or done(nil, why, outcome), with an
---       Outcome (net.service) if trying again is no use, such as a wrong password: it isn't by itself, then. lost(why): it has ended by
---       itself; only after done(session)
---     with(use, fail): use(session) as soon as there is one, which opens it if need be, or fail(why, again_ms, outcome). Neither is
---       called before this returns. After a failure, those that ask before it's worth another try are told so at once
---     follow(hear) -> stop(): hear(Happening) (net.service): "there" and "away", and whatever happened(happening) tells. As long as
---       somebody follows, it's opened again by itself
---     close(session's close): ends it for good, with what is handed: a function that gets the session, if there is one
+-- The session is first opened when it's needed. After it closes, it's reopened automatically only while there are subscribers;
+-- otherwise the next call of with() or follow() reopens it.
 local services = require("net.service")
 
 local M = {}
 
 --: EventLoop = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 
--- Until the next try (ms). Each failure in a row doubles it.
+-- Delay before the next attempt to open a session, after an attempt failed or a session closed by itself (ms).
+-- FIRST_MS: The initial delay. It applies again once a session has been opened.
+-- MOST_MS: The maximum. Each further failure in a row doubles the delay up to this.
 local FIRST_MS, MOST_MS = 1000, 60000
 
+-- create_reconnecting_session(tools, open): Returns an object with the functions with, follow, happened and close. Doesn't open a
+-- session yet.
+--
+-- tools.schedule(callback, time_ms): Calls callback from the event loop at that time, which replaces an earlier time for the same
+--   function. nil cancels the call.
+-- open(on_opened, on_lost): Starts to open a session and returns a function that cancels the attempt. It must call on_opened once,
+--   unless the attempt is canceled:
+--   on_opened(session): The session can be used.
+--   on_opened(nil, error_message, outcome): The attempt failed. outcome: Pass a CallOutcome (net.service) to prevent automatic
+--     retries, for example if the password was refused; new calls of with() and follow() still cause another attempt. Otherwise nil.
+--   on_lost(error_message): The open session has closed by itself. Call it at most once, and only after on_opened(session).
+--
+-- The returned functions:
+-- with(use, fail): Calls use(session) once a session is open, and opens one if necessary. If that fails, calls
+--   fail(error_message, again_ms, outcome). Neither is called before with() has returned.
+--   During the delay after a failure, it calls fail without another attempt. again_ms: The time until another attempt is possible.
+--   After close(), it always calls fail. Calls that are still waiting for a session when close() is called get neither callback.
+-- follow(hear): Subscribes to events and returns a function that unsubscribes. Opens a session if none is open, after the delay if
+--   there is one. Calls hear(event) with a ServiceEvent (net.service):
+--   "there": A session was opened, or was already open when subscribing.
+--   "away": An attempt failed or the session closed by itself. again_ms is nil if there is no automatic retry. close() doesn't
+--     cause this event.
+--   Also every event that is passed to happened().
+-- happened(event): Notifies all subscribers of a ServiceEvent, such as one that the server sent.
+-- close(close_session): Closes the session permanently: cancels a running attempt, or calls close_session(session) if one is open.
 function M.create_reconnecting_session(tools, open)
 	--: is(tools, EventLoop)
 	local session, cancel, is_opening, is_closed = nil, nil, false, false
@@ -80,7 +99,7 @@ function M.create_reconnecting_session(tools, open)
 			--: is(fail, Function({ String, Number, Optional(services.CallOutcome) }, {}))
 			local own = session
 			if own then return tools.schedule(function()
-				-- It may have ended since.
+				-- The session may have closed since with() was called.
 				if session == own then use(own) else fail(last_why, math.max(0, next_try - tools.now_ms()), last_outcome) end
 			end, tools.now_ms()) end
 			local left = next_try - tools.now_ms()
