@@ -32,6 +32,7 @@ function call.GetNetworkTime(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetNetworkTimeAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetNetworkTime", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
@@ -44,6 +45,7 @@ end
 function hear.NetworkTimeChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(NetworkTimeChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "NetworkTimeChanged", "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { time = from:s() }
@@ -56,6 +58,7 @@ function read.NetworkTimezone(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NetworkTimezone", "a{sv}", reading.aDsvE, options, done)
 end
 
@@ -90,6 +93,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

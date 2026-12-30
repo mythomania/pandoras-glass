@@ -126,6 +126,7 @@ end
 -- One declaration as those that it stands for.
 local function add_said(out, name, words, is_important)
 	--: is(out, List(Said)); is(name, String); is(words, List(css.Word)); is(is_important, Boolean)
+	--: returns()
 	if name == "marker" then
 		for _, one in ipairs({ "marker-start", "marker-mid", "marker-end" }) do out[#out + 1] = { name = one, value = css.written(words), is_important = is_important } end
 	elseif name == "font" then
@@ -227,12 +228,14 @@ function M.of(sheets, element, parent)
 	local important = {} --: is(important, List(Said))
 	local function say(all)
 		--: is(all, List(Said))
+		--: returns()
 		for _, one in ipairs(all) do if one.is_important then important[#important + 1] = one else put(one.name, one.value) end end
 	end
 	if sheets.has_any then
 		local found = {} --: is(found, List(Rule))
 		local function look(key)
 			--: is(key, String)
+			--: returns()
 			for _, one in ipairs(sheets.rules[key] or {}) do if selectors.match(one.selector, element, false) == "yes" then found[#found + 1] = one end end
 		end
 		look("any ")

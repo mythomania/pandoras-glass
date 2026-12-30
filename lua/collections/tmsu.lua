@@ -88,6 +88,7 @@ return function(options)
 			local below = {} --: is(below, List(folders.Subfolder))
 			local function take(one)
 				--: is(one, folders.Entry)
+				--: returns()
 				if one.is == "file" then
 					found[prefix .. one.name] = one
 					return
@@ -117,6 +118,7 @@ return function(options)
 		--: is(name, Optional(String)); is(tag, Optional(String))
 		local function look(one)
 			--: is(one, property.Condition)
+			--: returns()
 			if one.is == "not" then return end
 			if one.is == "any of" then return end
 			if one.is == "text is" and one.name == TAG then

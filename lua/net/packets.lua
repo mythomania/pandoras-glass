@@ -62,6 +62,7 @@ end
 local function number(value, size)
 	--: is(value, Number)
 	--: is(size, Number)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for i = size - 1, 0, -1 do parts[#parts + 1] = string.char(math.floor(value / 256 ^ i) % 256) end

@@ -44,16 +44,19 @@ end
 local function in_directory(self, name)
 	--: is(self, Contents)
 	--: is(name, String)
+	--: returns(String)
 	return self.directory .. "/" .. name
 end
 
 function Contents:path(named)
 	--: is(named, String)
+	--: returns(String)
 	return in_directory(self, hash.hex(named))
 end
 
 function Contents:is_there(named)
 	--: is(named, String)
+	--: returns(Boolean)
 	return self.files.stat(self:path(named)) ~= nil
 end
 

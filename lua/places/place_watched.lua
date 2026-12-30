@@ -24,6 +24,7 @@ function kinds.Position(_)
 end
 function texts.Position(value)
 	--: is(value, place.Position)
+	--: returns(String)
 	return watching.fields("Position", watching.field("latitude", watching.number_text(value.latitude)) .. watching.field("longitude", watching.number_text(value.longitude)))
 end
 
@@ -34,6 +35,7 @@ function kinds.Place(_)
 end
 function texts.Place(value)
 	--: is(value, place.Place)
+	--: returns(String)
 	return watching.fields("Place", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("position", texts.Position(value.position)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)))
 end
 
@@ -44,6 +46,7 @@ function kinds.PlaceSearch(_)
 end
 function texts.PlaceSearch(value)
 	--: is(value, place.PlaceSearch)
+	--: returns(String)
 	return watching.fields("PlaceSearch", watching.field("words", watching.quoted(value.words)) .. watching.field("near", watching.optional_text(texts.Position)(value.near)))
 end
 
@@ -86,11 +89,13 @@ function kinds.Places(watcher)
 end
 function texts.Places(_)
 	--: is(_, place.Places)
+	--: returns(String)
 	return "Places"
 end
 function walks.Places(value, visitor)
 	--: is(value, place.Places)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Places
 	if take then take(value) end
 end
@@ -102,6 +107,7 @@ function kinds.Trip(_)
 end
 function texts.Trip(value)
 	--: is(value, place.Trip)
+	--: returns(String)
 	return watching.fields("Trip", watching.field("from", texts.Position(value.from)) .. watching.field("to", texts.Position(value.to)))
 end
 
@@ -112,6 +118,7 @@ function kinds.Step(_)
 end
 function texts.Step(value)
 	--: is(value, place.Step)
+	--: returns(String)
 	return watching.fields("Step", watching.field("road", watching.quoted(value.road)) .. watching.field("meters", watching.number_text(value.meters)) .. watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("from", texts.Position(value.from)))
 end
 
@@ -122,6 +129,7 @@ function kinds.Way(_)
 end
 function texts.Way(value)
 	--: is(value, place.Way)
+	--: returns(String)
 	return watching.fields("Way", watching.field("meters", watching.number_text(value.meters)) .. watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("line", watching.list_text(texts.Position)(value.line)) .. watching.field("steps", watching.list_text(texts.Step)(value.steps)))
 end
 
@@ -132,6 +140,7 @@ function kinds.By(_)
 end
 function texts.By(value)
 	--: is(value, place.By)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -167,11 +176,13 @@ function kinds.Ways(watcher)
 end
 function texts.Ways(value)
 	--: is(value, place.Ways)
+	--: returns(String)
 	return watching.fields("Ways", watching.field("by", texts.By(value.by)))
 end
 function walks.Ways(value, visitor)
 	--: is(value, place.Ways)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Ways
 	if take then take(value) end
 end
@@ -183,6 +194,7 @@ function kinds.Sky(_)
 end
 function texts.Sky(value)
 	--: is(value, place.Sky)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -193,6 +205,7 @@ function kinds.Hour(_)
 end
 function texts.Hour(value)
 	--: is(value, place.Hour)
+	--: returns(String)
 	return watching.fields("Hour", watching.field("at_unix_seconds", watching.number_text(value.at_unix_seconds)) .. watching.field("celsius", watching.number_text(value.celsius)) .. watching.field("rain_millimeters", watching.optional_text(watching.number_text)(value.rain_millimeters)) .. watching.field("wind_meters_per_second", watching.optional_text(watching.number_text)(value.wind_meters_per_second)) .. watching.field("sky", texts.Sky(value.sky)))
 end
 
@@ -203,6 +216,7 @@ function kinds.Forecast(_)
 end
 function texts.Forecast(value)
 	--: is(value, place.Forecast)
+	--: returns(String)
 	return watching.fields("Forecast", watching.field("made_by", watching.quoted(value.made_by)) .. watching.field("hours", watching.list_text(texts.Hour)(value.hours)))
 end
 
@@ -237,11 +251,13 @@ function kinds.Weather(watcher)
 end
 function texts.Weather(_)
 	--: is(_, place.Weather)
+	--: returns(String)
 	return "Weather"
 end
 function walks.Weather(value, visitor)
 	--: is(value, place.Weather)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Weather
 	if take then take(value) end
 end
@@ -270,6 +286,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "place.Places.find" then
 		walks.Places(call.on, visitor)
 	elseif call.does == "place.Places.find_at" then

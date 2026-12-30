@@ -28,6 +28,7 @@ local GENERAL, FIXED, FORMULAS = "sans-serif", "monospace", "math"
 
 local function css(color)
 	--: is(color, Number)
+	--: returns(String)
 	return ("#%06x%02x"):format(color % 2 ^ 24, math.floor(color / 2 ^ 24) % 256)
 end
 

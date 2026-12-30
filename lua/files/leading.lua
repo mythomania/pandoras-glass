@@ -19,6 +19,7 @@ function M.places(files, path)
 	-- The names still to go, the next one at the end.
 	local function add(names)
 		--: is(names, String)
+		--: returns()
 		local all = {} --: is(all, List(String))
 		for one in names:gmatch("[^/]+") do all[#all + 1] = one end
 		for i = #all, 1, -1 do rest[#rest + 1] = all[i] or "" end

@@ -33,11 +33,13 @@ local MOST_VALUES = 2 ^ 21
 
 local function length(n)
 	--: is(n, Number)
+	--: returns(String)
 	return string.char(math.floor(n / 2 ^ 24) % 256, math.floor(n / 2 ^ 16) % 256, math.floor(n / 2 ^ 8) % 256, n % 256)
 end
 
 local function put_text(out, text)
 	--: is(out, List(String)); is(text, String)
+	--: returns()
 	out[#out + 1] = length(#text)
 	out[#out + 1] = text
 end
@@ -82,6 +84,7 @@ end
 
 function values.write(message)
 	--: is(message, Message)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	put_text(out, message.word)
@@ -164,6 +167,7 @@ end
 
 local function read_message(text)
 	--: is(text, String)
+	--: returns(Message)
 	local reader = setmetatable({ bytes = text, at = 1, count = 0 }, Reader)
 	local message = { word = reader:text(), id = reader:number(), name = reader:text(), values = {} }
 	--: is(message, Message)
@@ -175,10 +179,12 @@ end
 -- For values that wait inside another message, unread, where they need a tenth of the memory.
 function values.packed(all)
 	--: is(all, List(Value))
+	--: returns(String)
 	return values.write({ word = "", id = 0, name = "", values = all })
 end
 function values.unpacked(text)
 	--: is(text, String)
+	--: returns(List(Value))
 	return read_message(text:sub(5)).values
 end
 
@@ -204,8 +210,9 @@ function values.reader()
 				if size > MOST then return nil, "it sent nonsense" end
 				need = 4 + size
 				if #all - at + 1 < need then break end
-				local message, why = attempt(function() return read_message(all:sub(at + 4, at + 3 + size)) end)
-				if not message then return nil, why end
+				local worked, message_or_why = pcall(function() return read_message(all:sub(at + 4, at + 3 + size)) end)
+				if not worked then return nil, message_or_why end
+				local message = message_or_why
 				messages[#messages + 1] = message
 				at = at + need
 				need = 4

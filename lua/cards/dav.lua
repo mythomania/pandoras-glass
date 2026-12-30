@@ -30,15 +30,18 @@ local AT_ONCE = 100
 
 local function href(path)
 	--: is(path, String)
+	--: returns(String)
 	return http.escape(path, "/")
 end
 local function path_of(own)
 	--: is(own, String)
+	--: returns(String)
 	return http.unescape((own:gsub("^%a[%w+.-]*://[^/]*", "")))
 end
 
 local function utc(unix_seconds)
 	--: is(unix_seconds, Number)
+	--: returns(String)
 	local day, hour, minute, second = days.parts(math.floor(unix_seconds))
 	return ("%04d%02d%02dT%02d%02d%02dZ"):format(day.year, day.month, day.day, hour, minute, second)
 end
@@ -112,6 +115,7 @@ function M.cards(options)
 	end
 	local function hearing(told)
 		--: is(told, results.Told(List(Card)))
+		--: returns(Function({ Optional(dav.DAV_multistatus), services.Outcome }, {}))
 		return hearing_tags(told, function(tagged)
 			local all = {}
 			--: is(all, List(Card))
@@ -327,6 +331,7 @@ function M.add_collection(new, told)
 	local path = new.path .. new.folder_name .. "/"
 	local function hear(_, outcome)
 		--: is(outcome, services.Outcome)
+		--: returns()
 		if outcome.is == "answer" then return told(results.done(path)) end
 		told(outcomes.trouble(outcome, true))
 	end

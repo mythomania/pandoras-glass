@@ -60,6 +60,7 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -68,6 +69,7 @@ function call.SetRuntimeNTPServers(object, runtime_servers, options, done)
 	--: is(runtime_servers, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetRuntimeNTPServers", signature = "as", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -79,6 +81,7 @@ function read.LinkNTPServers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LinkNTPServers", "as", reading.as, options, done)
 end
 
@@ -86,6 +89,7 @@ function read.SystemNTPServers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SystemNTPServers", "as", reading.as, options, done)
 end
 
@@ -93,6 +97,7 @@ function read.RuntimeNTPServers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RuntimeNTPServers", "as", reading.as, options, done)
 end
 
@@ -100,6 +105,7 @@ function read.FallbackNTPServers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FallbackNTPServers", "as", reading.as, options, done)
 end
 
@@ -107,6 +113,7 @@ function read.ServerName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ServerName", "s", calls.reading.s, options, done)
 end
 
@@ -114,6 +121,7 @@ function read.ServerAddress(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_iay), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ServerAddress", "(iay)", reading.SiayE, options, done)
 end
 
@@ -121,6 +129,7 @@ function read.RootDistanceMaxUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RootDistanceMaxUSec", "t", calls.reading.t, options, done)
 end
 
@@ -128,6 +137,7 @@ function read.PollIntervalMinUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PollIntervalMinUSec", "t", calls.reading.t, options, done)
 end
 
@@ -135,6 +145,7 @@ function read.PollIntervalMaxUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PollIntervalMaxUSec", "t", calls.reading.t, options, done)
 end
 
@@ -142,6 +153,7 @@ function read.PollIntervalUSec(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PollIntervalUSec", "t", calls.reading.t, options, done)
 end
 
@@ -149,6 +161,7 @@ function read.NTPMessage(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_uuuuittayttttbtt), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NTPMessage", "(uuuuittayttttbtt)", reading.SuuuuittayttttbttE, options, done)
 end
 
@@ -156,6 +169,7 @@ function read.Frequency(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Frequency", "x", calls.reading.x, options, done)
 end
 
@@ -256,6 +270,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

@@ -145,6 +145,7 @@ M.DRAFT = { name = "draft", ring = M.color("draft-line", 0xff000000), shadows = 
 local function put(rule, w)
 	--: is(rule, Rule)
 	--: is(w, When)
+	--: returns()
 	rule.lay, rule.across, rule.down = w.lay or rule.lay, w.across or rule.across, w.down or rule.down
 	-- One side was said for itself; both sides, said later, win over it.
 	if w.across then rule.before, rule.after = nil, nil end
@@ -212,6 +213,7 @@ local TAKES = { link = true, button = true, field = true, box = true, one_of = t
 -- Whether it says anything that can be seen.
 local function says(w)
 	--: is(w, When)
+	--: returns(Boolean)
 	return (w.size or w.weight or w.color or w.halo or w.fill or w.line or w.ring or w.behind or w.front or w.shadows or w.solid or w.turned or w.scaled
 		or w.blend or w.cut or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.least_h) ~= nil
 end
@@ -219,6 +221,7 @@ end
 -- Whether it says what is different when it is active, and nothing else has to be so.
 local function shows(rule)
 	--: is(rule, Optional(Rule))
+	--: returns(Boolean)
 	for _, w in ipairs(rule and rule.when or {}) do
 		if w.active and not (w.within or w.hovered or w.pressed or w.chosen or w.open or w.off or w.state or w.below or w.above or w.dark or w.still or w.no_hover) then
 			if says(w) then return true end
@@ -257,6 +260,7 @@ local BARE = { page = true, top = true, field = true, box = true, one_of = true,
 
 local function is_frame(layer)
 	--: is(layer, Layer)
+	--: returns(Boolean)
 	return layer.kind == "picture" and filling.is_nine(layer.mode)
 end
 M.is_frame = is_frame
@@ -265,6 +269,7 @@ M.is_frame = is_frame
 function M.check(kind, rule)
 	--: is(kind, String)
 	--: is(rule, Rule)
+	--: returns()
 	local all, name = { words(rule) }, rule.name or kind
 	--: is(all, List(When))
 	for _, w in ipairs(rule.when or {}) do all[#all + 1] = w end

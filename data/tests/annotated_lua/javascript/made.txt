@@ -2029,21 +2029,21 @@ const each = (l, f) => {
 };
 each(["a"], (v) => [v, 1]);
 == Lua
-local function f() error("x", 0) end local a, why = attempt(f) call(why or "none")
+local function f() error("x", 0) end local worked, why = pcall(f) call(worked and "none" or why)
 == JavaScript
 const f = () => {
 	throw new Error("x");
 };
-const [, why] = attempt(f);
-call(why ?? "none");
+const [worked, why] = pcall(f);
+call(worked ? "none" : why);
 == Lua
-local function f() return end local a, why = attempt(f) if a == nil and why == nil then call("nothing") end
+local function f() return end local worked, a = pcall(f) if worked and a == nil then call("nothing") end
 == JavaScript
 const f = () => {
 	return;
 };
-const [a, why] = attempt(f);
-if (a === undefined && why === undefined) call("nothing");
+const [worked, a] = pcall(f);
+if (worked && a === undefined) call("nothing");
 == Lua
 local function f(x) if x > 0 then return f(x - 1) end return "c", "d" end local a, b = f(2) call(a) call(b)
 == JavaScript
@@ -2092,21 +2092,20 @@ a.v = "x";
 call(a.v ?? "none");
 call(b.v ?? "none");
 == Lua
-local function one() return "a" end local function go(f) return attempt(f) end local k = go call(k(one) or "none") local a, b = go(one) call(a or "none") call(b or "none")
+local function one() return "a" end local function go(f) return pcall(f) end local k = go call(tostring((k(one)))) local a, b = go(one) call(tostring(a)) call(b)
 == JavaScript
 const one = () => "a";
 /**
  * @template T
  * @param {() => T} f
- * @returns {[T | undefined, string | undefined]}
+ * @returns {[boolean, string | T]}
  */
-const go = (f) => attempt(f);
+const go = (f) => pcall(f);
 const k = go;
-const value = k(one)[0];
-call(value !== undefined && value !== false ? value : "none");
+call(String(k(one)[0]));
 const [a, b] = go(one);
-call(a !== undefined && a !== false ? a : "none");
-call(b ?? "none");
+call(String(a));
+call(b);
 == Lua
 local function opt(x) if x == nil then return "nil" elseif x == false then return "false" end return "some" end call(opt(nil)) call(opt(false)) call(opt("s"))
 == JavaScript
@@ -3152,21 +3151,22 @@ export class A {
 == Module
 local M = {}
 function M.reading(f)
-	local result, why = attempt(f)
-	return result, why
+	local worked, result_or_why = pcall(f)
+	if not worked then return nil, result_or_why end
+	return result_or_why, nil
 end
 function M.other(f)
 	--: is(f, Function({}, { Number }))
 	return f()
 end
 function M.third(f)
-	local result, why = attempt(f)
-	if result == nil then error(why or "", 0) end
-	return result
+	local worked, result_or_why = pcall(f)
+	if not worked then error(result_or_why, 0) end
+	return result_or_why
 end
 return M
 == JavaScript
-import { attempt } from "./lua.js";
+import { pcall } from "./lua.js";
 
 /**
  * @template T
@@ -3174,8 +3174,9 @@ import { attempt } from "./lua.js";
  * @returns {[T | undefined, string | undefined]}
  */
 export function reading(f) {
-	const [result, why] = attempt(f);
-	return [result, why];
+	const [worked, result_or_why] = pcall(f);
+	if (!worked) return [undefined, result_or_why];
+	return [result_or_why, undefined];
 }
 
 /** @param {() => number} f */
@@ -3189,9 +3190,9 @@ export function other(f) {
  * @returns {T}
  */
 export function third(f) {
-	const [result, why] = attempt(f);
-	if (result === undefined) throw new Error(why ?? "");
-	return result;
+	const [worked, result_or_why] = pcall(f);
+	if (!worked) throw new Error(result_or_why);
+	return result_or_why;
 }
 == Lua
 local function sizes(of) --: is(of, Shape)

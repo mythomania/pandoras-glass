@@ -305,6 +305,7 @@ end
 local function clash(a, b)
 	--: is(a, looks.When)
 	--: is(b, looks.When)
+	--: returns(Boolean)
 	local other = about(b)
 	for what, said in pairs(about(a)) do
 		if said and other[what] then return true end
@@ -331,6 +332,7 @@ end
 -- weak; which can be the reason for another.
 local function settle(conditions)
 	--: is(conditions, List(Condition))
+	--: returns()
 	local changed = true
 	while changed do
 		changed = false
@@ -362,6 +364,7 @@ local ONE = { check = ':has([type="radio"])', box = '[type="radio"]' }
 local function state_of(w, kind)
 	--: is(w, looks.When)
 	--: is(kind, String)
+	--: returns(String)
 	local state = w.state
 	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.off and (OFF[kind] or ':is(:disabled, [aria-disabled="true"])') or "")
 		.. (w.open and (OPEN[kind] or NEVER) or "") .. (w.chosen and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
@@ -370,6 +373,7 @@ end
 
 local function media_of(w)
 	--: is(w, looks.When)
+	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	if w.above then all[#all + 1] = ("(width >= %s)"):format(rem(w.above)) end
@@ -391,6 +395,7 @@ end
 local function selector_of(on, name)
 	--: is(on, Sheet)
 	--: is(name, String)
+	--: returns(String)
 	return on.elements[name] or "." .. name
 end
 
@@ -399,6 +404,7 @@ local function inner_of(on, kind, name)
 	--: is(on, Sheet)
 	--: is(kind, String)
 	--: is(name, String)
+	--: returns(String)
 	local parts = PARTS[kind]
 	return parts and parts[name] or selector_of(on, name)
 end
@@ -406,6 +412,7 @@ end
 local function color(on, c)
 	--: is(on, Sheet)
 	--: is(c, looks.Color)
+	--: returns(String)
 	if c == looks.INK then return "currentcolor" elseif c == looks.NONE then return "transparent" end
 	local known = on.known[c.name]
 	if known and known ~= c.value then error("two colors are called " .. c.name, 0) end
@@ -420,6 +427,7 @@ local function both(name, a, b)
 	--: is(name, String)
 	--: is(a, String)
 	--: is(b, String)
+	--: returns(String)
 	return name .. ": " .. (a == b and a or a .. " " .. b)
 end
 
@@ -898,6 +906,7 @@ local function uses_of(page)
 	local function use(look, kind)
 		--: is(look, Optional(looks.Rule))
 		--: is(kind, String)
+		--: returns()
 		local name = look and look.name
 		if not name or ELEMENTS[name] then return end
 		local known = by[name]
@@ -925,6 +934,7 @@ local function uses_of(page)
 			local source = el.source
 			local function use_cells(cells)
 				--: is(cells, List(things.Cell))
+				--: returns()
 				for _, cell in ipairs(cells) do
 					use(cell.look, "cell")
 					local inside = cell.thing
@@ -958,6 +968,7 @@ end
 
 local function says_ring(rule)
 	--: is(rule, Optional(looks.Rule))
+	--: returns(Boolean)
 	if not rule then return false end
 	if rule.ring then return true end
 	for _, w in ipairs(rule.when or {}) do
@@ -1018,6 +1029,7 @@ end
 
 local function has_frame(layers)
 	--: is(layers, Optional(List(looks.Layer)))
+	--: returns(Boolean)
 	local last = layers and layers[#layers]
 	return last ~= nil and looks.is_frame(last)
 end
@@ -1025,6 +1037,7 @@ end
 -- Whether the page can be seen beside the top, or at its corners.
 local function leaves_room(top)
 	--: is(top, Optional(looks.Rule))
+	--: returns(Boolean)
 	if not top then return false end
 	if top.most_w or top.round then return true end
 	for _, w in ipairs(top.when or {}) do

@@ -125,6 +125,7 @@ function M.new(o)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local found = format_of(around.thing.name)
 		if not found then return told(nil) end
 		local format = found
@@ -140,7 +141,8 @@ function M.new(o)
 		local pending, base, is_saving, kept = {}, nil, false, nil --: is(pending, List(List(Edit))); is(base, Optional(boards.Board)); is(is_saving, Boolean); is(kept, Optional(json.Json))
 		-- late: the edits that are being written down in slices, from late_at on; nil: none. kept_before: what out() gives meanwhile. is_closing: nothing may be late any more.
 		local late, late_at, kept_before, is_closing = nil, 1, nil, false --: is(late, Optional(List(Edit))); is(kept_before, Optional(json.Json)); is(is_closing, Boolean)
-		local from_before = attempt(function() return edits_of(before.edits) end)
+		local worked, from_before = pcall(function() return edits_of(before.edits) end)
+		if not worked then from_before = nil end
 		if before.edits and from_before then pending[#pending + 1] = from_before end
 		local function unsaved()
 			--: returns(List(Edit))
@@ -216,7 +218,10 @@ function M.new(o)
 				if one then json_of_one(one) end
 				late_at = late_at + 1
 			end
-			if late_at <= #all then return around.timers:after(0, write_late) end
+			if late_at <= #all then
+				around.timers:after(0, write_late)
+				return
+			end
 			late, kept_before = nil, nil
 			around.keep()
 		end
@@ -352,7 +357,10 @@ function M.new(o)
 			--: returns()
 			if is_closed then return end
 			local is_whole = painter.go_on()
-			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then return around.timers:after(0, go_on) end
+			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then
+				around.timers:after(0, go_on)
+				return
+			end
 			is_going_on = false
 			changed()
 		end

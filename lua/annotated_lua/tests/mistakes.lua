@@ -1,6 +1,7 @@
 -- Mistakes to plant in the checker, made by rule from its own source, so that they aren't only those that somebody
 -- thought of. mistakes(source, file) -> list of { line, what, from, to, text }: `text` in place of the bytes from..to
 local syntax = require("annotated_lua.syntax")
+local read_declared = require("annotated_lua.declared_library")
 
 -- What decides something, each with what it is worth to swap: the two sides of a demand.
 local SWAPPED = { constrain = true, extends = true, hand = true }
@@ -14,8 +15,9 @@ local TYPES = {
 	{ "%f[%w]Ordered%f[%W]", "Top", "Top for Ordered" },
 	{ "%f[%w]Items%f[%W]", "Reads", "Reads for Items" },
 	{ "%f[%w]List%f[%W]", "Items", "Items for List" },
-	{ "%f[%w]b%f[%W]", "a", "a for b" },
-	{ "%f[%w]a%f[%W]", "Optional(a)", "Optional(a) for a" },
+	{ "%f[%w]V%f[%W]", "K", "K for V" },
+	{ "%f[%w]U%f[%W]", "T", "T for U" },
+	{ "%f[%w]([TKV])%f[%W]", function(letter) return "Optional(" .. letter .. ")" end, "Optional of a letter" },
 }
 
 return function(source, file)
@@ -93,27 +95,41 @@ return function(source, file)
 				end
 			end
 		end,
-		String = function(node)
-			if file == "library.lua" and node.value:find("Function(", 1, true) then
-				local shown, from = text(node), 1
-				for _, rule in ipairs(TYPES) do
-					from = 1
-					while true do
-						local first, last, inner = shown:find(rule[1], from)
-						if not first then
-							break
-						end
-						local made = type(rule[2]) == "string" and rule[2] or rule[2](inner)
-						-- Once more is no more.
-						if made ~= "Optional(a)" or shown:sub(first - 9, first - 1) ~= "Optional(" then
-							add(node, rule[3] .. " at " .. first .. ": " .. shown, made, node.from + first - 1, node.from + last - 1)
-						end
-						from = first + 1
-					end
+	}
+	local function change_type(path, node)
+		local shown = text(node)
+		for _, rule in ipairs(TYPES) do
+			local from = 1
+			while true do
+				local first, last, inner = shown:find(rule[1], from)
+				if not first then
+					break
+				end
+				local made = type(rule[2]) == "string" and rule[2] or rule[2](inner)
+				-- Once more is no more.
+				if rule[3] ~= "Optional of a letter" or shown:sub(first - 9, first - 1) ~= "Optional(" then
+					add(node, rule[3] .. " at " .. first .. ": " .. path .. " " .. shown, made, node.from + first - 1, node.from + last - 1)
+				end
+				from = first + 1
+			end
+		end
+	end
+	if file == "lua_library.lua" then
+		for _, one in ipairs(read_declared(source)) do
+			for _, param in ipairs(one.params or {}) do
+				change_type(one.path, param.type)
+			end
+			for index = 2, one.func and #one.type.args or 0 do
+				for _, item in ipairs(one.type.args[index].items) do
+					change_type(one.path, item.value)
 				end
 			end
-		end,
-	}
+			if not one.func then
+				change_type(one.path, one.type)
+			end
+		end
+		return list
+	end
 	function walk(node)
 		if visit[node.type] then
 			visit[node.type](node)

@@ -34,6 +34,7 @@ function Held:size() return self.view:size(), nil end
 function Held:close() end
 local function held(view)
 	--: is(view, memories.View)
+	--: returns(Held)
 	return setmetatable({ view = view }, Held)
 end
 --: extends(Held, font_file.File)

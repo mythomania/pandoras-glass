@@ -89,6 +89,7 @@ local function nothing() end
 
 local function say(self, said)
 	--: is(self, Part); is(said, Said)
+	--: returns()
 	self.options.said(said)
 end
 
@@ -115,6 +116,7 @@ end
 
 local function unselect(self)
 	--: is(self, Part)
+	--: returns()
 	if not self.selection then return end
 	self.selection = nil
 	self.changes:wrote("")
@@ -133,6 +135,7 @@ end
 -- How many rows are above the ones that are seen.
 local function tell_bar(self)
 	--: is(self, Part)
+	--: returns()
 	local first, screen = first_live(self), self.shown
 	local all = #self.above + (screen and #screen.rows or 0)
 	local from = #self.above + first - 1 - self.up
@@ -141,6 +144,7 @@ end
 
 local function show(self, screen)
 	--: is(self, Part); is(screen, Screen)
+	--: returns()
 	local selection, before = self.selection, self.shown
 	self.shown = screen
 	if selection and before ~= screen then
@@ -155,6 +159,7 @@ end
 -- Whether what is seen is kept from changing under somebody.
 local function is_still(self)
 	--: is(self, Part)
+	--: returns(Boolean)
 	return self.up > 0 or self.finding ~= nil
 end
 
@@ -261,6 +266,7 @@ end
 
 local function ask_size(self)
 	--: is(self, Part)
+	--: returns()
 	local w, h, drawn, screen, resize = self.w, self.h, self.drawn, self.latest, self.terminal.resize
 	if self.grows or not resize or not screen or screen.ending or w <= 0 or h <= 0 then return end
 	local columns, high = max(2, floor(w / drawn.cell_width + 0.001)), max(1, floor(h / drawn.cell_height + 0.001))
@@ -272,6 +278,7 @@ end
 
 local function has_room(self, w, h)
 	--: is(self, Part); is(w, Number); is(h, Number)
+	--: returns()
 	if w == self.w and h == self.h then return end
 	local is_first = self.w == 0
 	self.w, self.h = w, h
@@ -379,6 +386,7 @@ end
 
 local function select(self, from, to)
 	--: is(self, Part); is(from, Place); is(to, Place)
+	--: returns()
 	local selection = { from = from, to = to }
 	--: is(selection, Selection)
 	self.selection = selection
@@ -414,6 +422,7 @@ end
 
 local function stop_drag(self)
 	--: is(self, Part)
+	--: returns()
 	local timer = self.dragging
 	if timer then self.options.kept:timers():stop(timer) end
 	self.dragging = nil
@@ -455,6 +464,7 @@ local function hits_in(self, first, last)
 			line_last = 0
 			local function add(text, from, to)
 				--: is(text, String); is(from, Number); is(to, Number)
+				--: returns()
 				local folded = folding(text)
 				if folded == "" then return end
 				parts[#parts + 1], begins[#begins + 1], cells[#cells + 1] = folded, size + 1, { row = own, from = from, last_row = own, to = to }
@@ -488,6 +498,7 @@ end
 
 local function bring(self, number)
 	--: is(self, Part); is(number, Number)
+	--: returns()
 	local hit = self.hits[number]
 	if not hit then return end
 	self.at = number
@@ -528,6 +539,7 @@ end
 
 local function find(self, text)
 	--: is(self, Part); is(text, String)
+	--: returns()
 	self.hits, self.sought, self.version, self.at = {}, 0, self.version + 1, nil
 	if text == "" then
 		self.finding, self.origin, self.began, self.wanted_up = nil, nil, nil, self.up
@@ -554,6 +566,7 @@ end
 -- The program goes on being seen. What was looked for is looked for again if somebody goes on with it.
 local function stop_finding(self)
 	--: is(self, Part)
+	--: returns()
 	local text = self.finding
 	if not text then return end
 	find(self, "")
@@ -772,6 +785,7 @@ end
 
 local function paste(self, text)
 	--: is(self, Part); is(text, String)
+	--: returns()
 	local screen = self.shown
 	if not screen or screen.ending then return end
 	stop_finding(self)
@@ -779,6 +793,7 @@ local function paste(self, text)
 	scroll_to(self, 0)
 	local function hand_over(may_run_lines)
 		--: is(may_run_lines, Boolean)
+		--: returns()
 		local pasted = { text = text, may_run_lines = may_run_lines }
 		--: is(pasted, terminals.Paste)
 		self.terminal.paste(pasted, sent(self))
@@ -804,6 +819,7 @@ end
 function M.new(terminal, options)
 	--: is(terminal, Terminal)
 	--: is(options, Options)
+	--: returns(Part)
 	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
 		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
@@ -895,6 +911,7 @@ end
 -- The pictures over the text, or under it, as one drawing for each.
 local function add_pictures(self, children, is_below)
 	--: is(self, Part); is(children, List(elements.Element)); is(is_below, Boolean)
+	--: returns()
 	local drawn, own, args = self.drawn, is_below and self.below or self.over, {}
 	--: is(args, List(Number))
 	own.boxes = {}

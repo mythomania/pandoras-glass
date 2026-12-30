@@ -60,6 +60,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	if not options.is_recording then
 		write = function(samples, count)
 			--: is(samples, Floats); is(count, Number)
+			--: returns(Number)
 			local taken = state.is_over and 0 or max(min(count, state.room), 0)
 			if taken == 0 then return 0 end
 			state.delay, state.at_ms = find_delay() + taken, tools.now_ms()
@@ -74,6 +75,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 	end
 	local function choose_delay(ms, told)
 		--: is(ms, Number); is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		if not (ms > 0) then return results.later(tools, told, results.failed("a delay is more than 0 ms")) end
 		return alsa.ask("set_delay", { number, ms }, true, function(result)
 			if result.is == "done" then told(results.nothing) else told(result) end
@@ -142,17 +144,20 @@ return function(options)
 
 	local function tell(state, happening)
 		--: is(state, State); is(happening, sound_lines.Happening)
+		--: returns()
 		local all = {} --: is(all, List(Hearing))
 		for i, one in ipairs(state.hearing) do all[i] = one end
 		for _, one in ipairs(all) do one.follower.heard(happening) end
 	end
 	local function forget(state)
 		--: is(state, State)
+		--: returns()
 		open[state] = nil
 		if options.is_server and not next(open) then tools.wake(end_process, tools.now_ms()) end
 	end
 	local function finish(state, why)
 		--: is(state, State); is(why, String)
+		--: returns()
 		if state.is_over then return end
 		local all = state.hearing
 		state.is_over, state.why, state.hearing = true, why, {}

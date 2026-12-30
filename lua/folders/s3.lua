@@ -36,6 +36,7 @@ return function(options)
 		--: is(but, Optional(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Boolean }, {}))
+		--: returns()
 		steps.now(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = prefix, MaxKeys = 2 }, outcomes.expect(false, fail, function(answer)
 			--: is(answer, s3.ListObjectsV2_gives)
 			local is_any = false

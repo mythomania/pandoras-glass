@@ -87,6 +87,7 @@ function M.service(texts, methods)
 	local function add(space, name)
 		--: is(space, String)
 		--: is(name, String)
+		--: returns()
 		if spaces[name] then return end
 		spaces[name] = space
 		known[#known + 1] = name

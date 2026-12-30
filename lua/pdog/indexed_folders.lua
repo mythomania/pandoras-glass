@@ -142,6 +142,7 @@ function M.new(o)
 	local count = nil --: is(count, Optional(Function({ Open }, {})))
 	local function count_soon(one)
 		--: is(one, Open)
+		--: returns()
 		if one.is_counting then
 			one.is_due = true
 			return
@@ -187,6 +188,7 @@ function M.new(o)
 	end
 	local function drop(path)
 		--: is(path, String)
+		--: returns()
 		local one = open[path]
 		if not one then return end
 		open[path], one.stopped = nil, true

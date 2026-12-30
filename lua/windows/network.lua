@@ -111,6 +111,7 @@ return function(opts)
 	end
 	function Program:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {}))); is(mode, Optional(String))
+		--: returns()
 		self.program.from:watch(mode ~= "write" and handler or nil, "read")
 		self.program.to:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
@@ -178,13 +179,12 @@ return function(opts)
 			came = nil
 			if not new then return end
 			local one = stream(new)
-			local ok, trouble = attempt(function()
+			local ok, trouble = pcall(function()
 				on_connection(one)
-				return true
 			end)
 			if not ok then
 				one:close()
-				opts.log(trouble or "")
+				opts.log(trouble)
 			end
 		end)
 		return self, nil

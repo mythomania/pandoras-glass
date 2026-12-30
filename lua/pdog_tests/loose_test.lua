@@ -102,7 +102,7 @@ function T.pictures_that_are_written_are_the_same_when_read()
 			a = math.min(a, 255)
 			px:set(i, a * 0x1000000 + math.floor(a * (i % 7) / 7) * 65536 + math.floor(a * (i % 3) / 3) * 256 + a)
 		end
-		local read = assert(support.png.decode(write({ px = px, w = w, h = h })))
+		local read = assert((support.png.decode(write({ px = px, w = w, h = h }))))
 		eq(read.w, w) eq(read.h, h)
 		for i = 0, w * h - 1 do
 			for shift = 0, 24, 8 do

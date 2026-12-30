@@ -92,6 +92,7 @@ end
 
 function Writer:need(count)
 	--: is(count, Number)
+	--: returns()
 	if self.at + count <= self.room then return end
 	local room = math.max(self.room * 2, self.at + count)
 	if room > 2 * MOST then fail() end
@@ -102,16 +103,19 @@ end
 -- `need` comes before the others.
 function Writer:byte(value)
 	--: is(value, Number)
+	--: returns()
 	self.bytes:set(self.at, value)
 	self.at = self.at + 1
 end
 function Writer:short(value)
 	--: is(value, Number)
+	--: returns()
 	self:byte(band(rshift(value, 8), 255))
 	self:byte(band(value, 255))
 end
 function Writer:text(text)
 	--: is(text, String)
+	--: returns()
 	self.bytes:put(self.at, text)
 	self.at = self.at + #text
 end
@@ -297,7 +301,7 @@ end
 function M.read(bytes, brotli, memory)
 	--: is(bytes, View); is(brotli, brotli_of.brotli); is(memory, memories.Memory)
 	--: returns(Optional(String), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local all = reader(bytes, 0, bytes:size())
 		all:long()
 		local flavor = all:text(4)
@@ -383,6 +387,8 @@ function M.read(bytes, brotli, memory)
 		if flavor == "ttcf" or not first then return font_file.collect(fonts) end
 		return font_file.join(first)
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

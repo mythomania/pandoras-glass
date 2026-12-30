@@ -57,6 +57,7 @@ function M.properties_of(person)
 	--: is(all, List(property.Property))
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
+		--: returns()
 		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
 	end
 	add("organization", person.organization)

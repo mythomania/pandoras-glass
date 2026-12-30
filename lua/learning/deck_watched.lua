@@ -39,6 +39,7 @@ local Card_whole = weak_map() --: is(Card_whole, Map(Card, deck.Card))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -55,6 +56,7 @@ local function document_visitor(visitor)
 end
 local function kind_document_Block(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(document.Block, document_watched.Block))
 	return document_watched.kinds.Block(document_watcher(watcher))
 end
 
@@ -82,10 +84,12 @@ local function property_visitor(visitor)
 end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, property_watched.Property))
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, property_watched.Condition))
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
@@ -113,10 +117,12 @@ end
 local function walk_notebook_Page(value, visitor)
 	--: is(value, notebook_watched.Page)
 	--: is(visitor, Visitor)
+	--: returns()
 	notebook_watched.walks.Page(value, notebook_visitor(visitor))
 end
 local function kind_notebook_Page(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notebook.Page, notebook_watched.Page))
 	return notebook_watched.kinds.Page(notebook_watcher(watcher))
 end
 
@@ -127,6 +133,7 @@ function kinds.Grade(_)
 end
 function texts.Grade(value)
 	--: is(value, deck.Grade)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -143,6 +150,7 @@ function kinds.NewText(watcher)
 end
 function texts.NewText(value)
 	--: is(value, NewText)
+	--: returns(String)
 	return watching.fields("NewText", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)))
 end
 
@@ -208,11 +216,13 @@ function kinds.Card(watcher)
 end
 function texts.Card(value)
 	--: is(value, Card)
+	--: returns(String)
 	return watching.fields("Card", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("comes_back_at_unix_seconds", watching.optional_text(watching.number_text)(value.comes_back_at_unix_seconds)) .. watching.field("is_due", watching.boolean_text(value.is_due)))
 end
 function walks.Card(value, visitor)
 	--: is(value, Card)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Card
 	if take then take(value) end
 end
@@ -230,6 +240,7 @@ function kinds.NewCard(watcher)
 end
 function texts.NewCard(value)
 	--: is(value, NewCard)
+	--: returns(String)
 	return watching.fields("NewCard", watching.field("question", watching.list_text(document_watched.texts.Block)(value.question)) .. watching.field("answer", watching.list_text(document_watched.texts.Block)(value.answer)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
 end
 
@@ -278,11 +289,13 @@ function kinds.Deck(watcher)
 end
 function texts.Deck(value)
 	--: is(value, deck.Deck)
+	--: returns(String)
 	return watching.fields("Deck", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Deck(value, visitor)
 	--: is(value, deck.Deck)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Deck
 	if take then take(value) end
 end
@@ -310,6 +323,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "document.Document.change" then
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Document.suggest" then

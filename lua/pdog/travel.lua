@@ -79,6 +79,7 @@ function M.new(o)
 	end
 	local function arrived(from, now)
 		--: is(from, Own); is(now, Own)
+		--: returns()
 		local queue = waiting[from.id] or {}
 		waiting[from.id] = nil
 		for _, ask in ipairs(queue) do in_turn(now, ask) end

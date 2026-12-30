@@ -54,6 +54,7 @@ return function(opts)
 		local made, reason, wrong = nil, nil, nil --: is(made, Optional(win.win_program)); is(reason, Optional(Number)); is(wrong, Optional(String))
 		local function begin(film)
 			--: is(film, Optional(win.win_file))
+			--: returns()
 			made, reason = c.win_start_locked(opts.root .. "/bin/luajit.exe", line("luajit.exe", words), opts.root, container, film, work.limits.memory, work.limits.file)
 		end
 		if work.film then

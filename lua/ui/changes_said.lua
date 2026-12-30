@@ -39,6 +39,7 @@ function M.of(ed, width)
 	local content, regions, next_region = comparison.after, comparison.regions, 1
 	local function add_regions(upto)
 		--: is(upto, Number)
+		--: returns()
 		local one = regions[next_region]
 		while one and one.from_after < upto do
 			local line = parts:line_number(one.from_after)

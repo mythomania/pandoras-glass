@@ -14,6 +14,7 @@ local hear = {}
 function hear.Disconnected(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DisconnectedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Disconnected", "ss", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s(), message = from:s() }

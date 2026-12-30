@@ -122,6 +122,7 @@ function M.new(browser, native)
 
 	matcher.match = function(node, piece)
 		--: is(node, Element); is(piece, Wanted)
+		--: returns()
 		local before = made.get(node)
 		made.set(node, piece)
 		set_attributes(node, piece, before)
@@ -143,6 +144,7 @@ function M.new(browser, native)
 
 	matcher.match_all = function(parent, pieces, before)
 		--: is(parent, Element); is(pieces, List(Piece)); is(before, Optional(Element))
+		--: returns()
 		local next_one = own(parent.firstElementChild)
 		for _, piece in ipairs(pieces) do
 			if piece.kind == "words" then error("a text stands beside elements", 0) end

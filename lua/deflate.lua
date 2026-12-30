@@ -33,6 +33,7 @@ return function(memory)
 	local far_symbols, far_base, far_extra = integers(257 + WINDOW / 128), integers(FAR_SYMBOLS), integers(FAR_SYMBOLS)
 	local function far_symbol(distance)
 		--: is(distance, Number)
+		--: returns(Number)
 		return far_symbols:get(distance <= 256 and distance or 257 + floor((distance - 1) / 128))
 	end
 	do
@@ -114,6 +115,7 @@ return function(memory)
 	-- The codes that belong to these sizes, the first bit lowest, as they are written (section 3.2.2).
 	local function codes_of(sizes, size)
 		--: is(sizes, Integers); is(size, Number)
+		--: returns(Integers)
 		local codes, code = integers(size), 0
 		for length = 1, LONGEST_CODE do
 			code = code * 2
@@ -134,6 +136,7 @@ return function(memory)
 
 	local function used(sizes, size)
 		--: is(sizes, Integers); is(size, Number)
+		--: returns(Number)
 		for symbol = size - 1, 0, -1 do
 			if sizes:get(symbol) > 0 then return symbol + 1 end
 		end
@@ -151,14 +154,17 @@ return function(memory)
 		local newest, before = integers(WINDOW), integers(size + 1)
 		local function count(all, symbol)
 			--: is(all, Integers); is(symbol, Number)
+			--: returns()
 			all:set(symbol, all:get(symbol) + 1)
 		end
 		local function byte(at)
 			--: is(at, Number)
+			--: returns(Number)
 			return data:byte(at) or 0
 		end
 		local function remember(at)
 			--: is(at, Number)
+			--: returns()
 			if at > size - 2 then return end
 			local key = (byte(at) * 1024 + byte(at + 1) * 32 + byte(at + 2)) % WINDOW
 			before:set(at, newest:get(key))
@@ -166,6 +172,7 @@ return function(memory)
 		end
 		local function longest_at(at)
 			--: is(at, Number)
+			--: returns(Number, Number)
 			local most, best, distance = min(LONGEST, size - at + 1), 0, 0
 			if most < SHORTEST then return 0, 0 end
 			local other = before:get(at)
@@ -218,6 +225,7 @@ return function(memory)
 		for symbol = 0, last_far - 1 do all[#all + 1] = far_sizes:get(symbol) end
 		local function say(symbol, more)
 			--: is(symbol, Number); is(more, Number)
+			--: returns()
 			said[#said + 1], repeats[#repeats + 1] = symbol, more
 			count(said_counts, symbol)
 		end
@@ -248,6 +256,7 @@ return function(memory)
 		--: is(out, List(String))
 		local function put(value, width)
 			--: is(value, Number); is(width, Number)
+			--: returns()
 			held, bits = held + value * 2 ^ bits, bits + width
 			while bits >= 8 do
 				out[#out + 1] = string.char(held % 256)
@@ -291,6 +300,7 @@ return function(memory)
 		--: returns(String)
 		local function four(value)
 			--: is(value, Number)
+			--: returns(String)
 			return string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 16777216) % 256)
 		end
 		return "\31\139\8\0\0\0\0\0\0\255" .. pack(data, true) .. four(crc32(0, data)) .. four(#data)

@@ -367,7 +367,7 @@ function M.new(o)
 
 	local text = o.read()
 	local read = text and json.read_any(text)
-	if text and not attempt(function()
+	if text and not pcall(function()
 		maker = values.text(values.fields(read).maker)
 		for _, item in ipairs(values.items(values.fields(read).records)) do
 			local f = values.fields(item)
@@ -376,7 +376,6 @@ function M.new(o)
 			for i, path in ipairs(f.was ~= nil and values.items(f.was) or {}) do was[i] = values.text(path) end
 			if not by_id[id] and (state == "there" or state == "gone" or state == "lost") then add(id, values.text(f.path), values.text(f.token), state, values.number(f.used), was) end
 		end
-		return true
 	end) then o.log("What is kept of files can't be read; they're known by their paths from here on.") end
 	local function hex(bytes)
 		--: is(bytes, String)

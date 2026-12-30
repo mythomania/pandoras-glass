@@ -190,6 +190,7 @@ return function(opts)
 	end
 	local function lose(why)
 		--: is(why, String)
+		--: returns()
 		conn, is_ready, trouble, generation = nil, false, why, generation + 1
 		seen = { nodes = {}, ports = {}, links = {}, clients = {} }
 		tools.wake(tell, nil)
@@ -266,6 +267,7 @@ return function(opts)
 
 	local function look(told)
 		--: is(told, results.Told(sound_graph.Graph))
+		--: returns(results.Running)
 		return ready(told, function()
 			local graph = { things = {}, lines = {} } --: is(graph, sound_graph.Graph)
 			local sides = {} --: is(sides, Map(Number, Map(String, Boolean)))
@@ -284,6 +286,7 @@ return function(opts)
 				local is_relayed = properties["client.api"] == "pipewire-pulse"
 				local function add(which, kind, other)
 					--: is(which, String); is(kind, Optional(Kind)); is(other, Optional(String))
+					--: returns()
 					if not kind then return end
 					local name = kind == "program" and properties["application.name"] or properties["node.description"] or properties["node.nick"] or properties["application.name"] or properties["node.name"] or ""
 					local about = properties["media.name"]

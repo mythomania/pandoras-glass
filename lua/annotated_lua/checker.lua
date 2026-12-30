@@ -4,7 +4,8 @@
 -- check.find_kept(paths) -> left, first: finds the kept results of files and of all that they require without walking
 --   any. left: those of `paths` that it has no result for. first: the files that have to be walked before more can be
 --   known. It is nil without a cache. check.is_done(path): whether it has a result. check.resolve: of names.lua
--- checker(repository, inside, files, read, has_facts, cache, staying) -> check. The first three as names.lua wants them; read(path) -> its
+-- checker(repository, inside, files, read, has_facts, cache, staying) -> check. The first three as names.lua wants them, and inside.library = { path, source }, that of
+-- lua_library.lua; read(path) -> its
 -- source, and with a cache the SHA-256 of that; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and
 -- otherwise all but what interface.lua keeps. cache?: a store of cache.lua, for what earlier runs found, see kept.lua. A file with
 -- an error is never in it
@@ -32,7 +33,8 @@ local new_kept = require("annotated_lua.kept")
 local messages = require("annotated_lua.messages")
 local new_annotations = require("annotated_lua.annotations")
 local new_walker = require("annotated_lua.walk")
-local signatures = require("annotated_lua.library")
+local library_facts = require("annotated_lua.library")
+local read_declared = require("annotated_lua.declared_library")
 local in_order = require("annotated_lua.in_order")
 local readonly = require("annotated_lua.readonly")
 local scan = require("annotated_lua.scan")
@@ -41,13 +43,15 @@ local syntax = require("annotated_lua.syntax")
 local find_uses = require("annotated_lua.uses")
 local signatures_below = require("annotated_lua.signatures_below")
 
--- The library as types: globals = { [name] = type }, with a table for each library.
-local function read_library(state, types, annotations)
-	local variables, own = nil, { Iteration = state.iteration, Written = state.written }
+-- The library as types: globals = { [name] = type }, with a table for each library. Its declared types go into types.provided.
+-- declared: of declared_library.lua
+local function read_library(state, types, annotations, declared)
+	local letters, own = nil, { Iteration = state.iteration, Written = state.written }
 	local function named(node, is_constructor)
 		local name = node.name
+		local is_letter = name:find("^%u%d?$")
 		if is_constructor then
-			return not name:find("^%l$") and not own[name] and name ~= "Ordered"
+			return not is_letter and not own[name] and name ~= "Ordered"
 		elseif own[name] then
 			return own[name]
 		elseif name == "Ordered" then
@@ -56,22 +60,43 @@ local function read_library(state, types, annotations)
 			types.constrain(type, { kind = "ordered", level = 1 }, {})
 			return type
 		end
-		variables[name] = variables[name] or types.var(1)
-		return variables[name]
+		assert(is_letter, "in lua_library.lua: there is no type " .. name)
+		letters[name] = letters[name] or types.var(1)
+		return letters[name]
 	end
 	local resolve = annotations(named, function(node, message)
-		error("in library.lua: " .. message)
+		error("in lua_library.lua: " .. message)
 	end)
-	local globals = {}
 
-	local function read(path, text)
-		variables = {}
-		local chunk = assert(syntax.parse("return " .. text))
-		local type = resolve(chunk.body[1].values[1])
+	-- Each way to return but one gives only nil: then all results are there, or none is.
+	local function are_together(results)
+		local lines = results.lines
+		local is_nothing = lines ~= nil and #lines == 2
+		for _, type in ipairs(is_nothing and lines[2] or {}) do
+			is_nothing = is_nothing and type == types.NIL
+		end
+		return is_nothing or nil
+	end
+	-- What is known of the functions of a path besides their types. first: the declaration of the one that comes first
+	local function facts_of(path, first)
+		local facts = {}
+		for key, value in pairs(library_facts.facts[path] or {}) do
+			facts[key] = value
+		end
+		for index, param in ipairs(first.params or {}) do
+			-- These take nil or any type, so that nothing is there wouldn't be noticed by the type.
+			if not param.is_rest and param.type.type == "Name" and (param.type.name == "Top" or param.type.name:find("^%u%d?$")) then
+				facts.counts = index
+			end
+		end
+		return next(facts) and facts or nil
+	end
+	local function read(declaration, facts)
+		letters = {}
+		local type = resolve(declaration.type)
 		if type.kind == "function" then
-			type.facts, type.is_library = signatures.facts[path], true
-			local facts = type.facts or {}
-			type.results.sure, type.results.are_together = facts.gives or #type.results, facts.are_together
+			type.facts, type.is_library = facts, true
+			type.results.sure, type.results.are_together = facts and facts.gives or #type.results, are_together(type.results)
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
 				-- One that is made of a function of ours can run that, as what in_pieces returns does.
@@ -83,35 +108,41 @@ local function read_library(state, types, annotations)
 		end
 		return types.generalize({ type }, 0)[1]
 	end
-	local function add(path, text)
-		local found
-		if type(text) == "table" then
-			local forms = {}
-			for index, form in ipairs(text) do
-				local one = read(path, form)
-				forms[index] = { type = one, count = #(one.body or one).params }
-			end
+
+	local paths, forms_of = {}, {}
+	for _, declaration in ipairs(declared) do
+		local path = declaration.path
+		if declaration.is_type then
+			local type = resolve(declaration.type)
+			assert(type.kind == "prim" and declaration.parent, "in lua_library.lua: " .. path .. " isn't a plain type that extends another")
+			types.provided[path] = { kind = "prim", name = path, plain = type.plain, declared = true, file = "" }
+			types.extend(types.provided[path], resolve(declaration.parent), "")
+		elseif not forms_of[path] then
+			forms_of[path], paths[#paths + 1] = {}, path
+		end
+		if not declaration.is_type then
+			table.insert(forms_of[path], declaration)
+		end
+	end
+	local globals = {}
+	for _, path in ipairs(paths) do
+		local facts, forms = facts_of(path, forms_of[path][1]), {}
+		for index, declaration in ipairs(forms_of[path]) do
+			local one = read(declaration, facts)
+			forms[index] = { type = one, count = #((one.body or one).params or {}) }
+		end
+		local found = forms[1].type
+		if #forms > 1 then
 			-- As a value, it is the first one.
-			local first = types.instantiate(forms[1].type)
-			found = { kind = "function", params = first.params, results = first.results, forms = forms, is_library = true,
-				facts = signatures.facts[path] }
-		else
-			found = read(path, text)
+			local first = types.instantiate(found)
+			found = { kind = "function", params = first.params, results = first.results, forms = forms, is_library = true, facts = facts }
 		end
 		local library, name = path:match("^(%w+)%.(%w+)$")
-		if not library then
+		if library then
+			globals[library] = globals[library] or { kind = "table", declared = true, name = library, library = library, fields = {}, order = {} }
+			globals[library].fields[name] = { get = found }
+		else
 			globals[path] = found
-			return
-		end
-		globals[library] = globals[library] or { kind = "table", declared = true, name = library, fields = {}, order = {} }
-		globals[library].fields[name] = { get = found }
-	end
-	for path, text in pairs(signatures.types) do
-		add(path, text)
-	end
-	for text, paths in pairs(signatures.groups) do
-		for path in paths:gmatch("%S+") do
-			add(path, text)
 		end
 	end
 	return globals
@@ -125,8 +156,8 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	state.iteration = { kind = "prim", name = "Iteration" }
 	state.written = { kind = "prim", name = "literal that is written there" }
 	local annotations = new_annotations(types)
-	local library = { globals = read_library(state, types, annotations), instead = signatures.instead }
-	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,
+	local library = { globals = read_library(state, types, annotations, read_declared(inside.library.source)), instead = library_facts.instead }
+	state.string_library = { kind = "table", declared = true, name = "String", library = "string", fields = library.globals.string.fields,
 		order = {} }
 	types.string_library = state.string_library
 

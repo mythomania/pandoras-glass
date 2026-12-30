@@ -15,6 +15,7 @@ function kinds.Unit(_)
 end
 function texts.Unit(value)
 	--: is(value, repeats.Unit)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -25,6 +26,7 @@ function kinds.RepeatedDay(_)
 end
 function texts.RepeatedDay(value)
 	--: is(value, repeats.RepeatedDay)
+	--: returns(String)
 	return watching.fields("RepeatedDay", watching.field("weekday", watching.number_text(value.weekday)) .. watching.field("nth", watching.optional_text(watching.number_text)(value.nth)))
 end
 
@@ -35,6 +37,7 @@ function kinds.Repeats(_)
 end
 function texts.Repeats(value)
 	--: is(value, repeats.Repeats)
+	--: returns(String)
 	return watching.fields("Repeats", watching.field("unit", texts.Unit(value.unit)) .. watching.field("every", watching.number_text(value.every)) .. watching.field("times", watching.optional_text(watching.number_text)(value.times)) .. watching.field("last_clock", watching.optional_text(watching.number_text)(value.last_clock)) .. watching.field("months", watching.list_text(watching.number_text)(value.months)) .. watching.field("weeks_of_year", watching.list_text(watching.number_text)(value.weeks_of_year)) .. watching.field("days_of_year", watching.list_text(watching.number_text)(value.days_of_year)) .. watching.field("days_of_month", watching.list_text(watching.number_text)(value.days_of_month)) .. watching.field("weekdays", watching.list_text(texts.RepeatedDay)(value.weekdays)) .. watching.field("hours", watching.list_text(watching.number_text)(value.hours)) .. watching.field("minutes", watching.list_text(watching.number_text)(value.minutes)) .. watching.field("seconds", watching.list_text(watching.number_text)(value.seconds)) .. watching.field("positions", watching.list_text(watching.number_text)(value.positions)) .. watching.field("week_starts_on", watching.number_text(value.week_starts_on)))
 end
 

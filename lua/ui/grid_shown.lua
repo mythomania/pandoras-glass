@@ -617,6 +617,7 @@ end
 
 function M.new(grid, options)
 	--: is(grid, grids.Grid); is(options, Options)
+	--: returns(Shown)
 	local own, laid = measures(options.person, options.small and options.small.size or options.size or SIZE, options.small ~= nil), { by = {}, count = 0 }
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()

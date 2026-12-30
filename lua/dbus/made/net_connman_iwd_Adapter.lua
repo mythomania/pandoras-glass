@@ -32,6 +32,7 @@ function read.Powered(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Powered", "b", calls.reading.b, options, done)
 end
 
@@ -40,6 +41,7 @@ function write.Powered(object, value, options, done)
 	--: is(value, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "Powered", "b", function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
@@ -50,6 +52,7 @@ function read.Model(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Model", "s", calls.reading.s, options, done)
 end
 
@@ -57,6 +60,7 @@ function read.Vendor(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Vendor", "s", calls.reading.s, options, done)
 end
 
@@ -64,6 +68,7 @@ function read.Name(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Name", "s", calls.reading.s, options, done)
 end
 
@@ -71,6 +76,7 @@ function read.SupportedModes(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupportedModes", "as", reading.as, options, done)
 end
 
@@ -129,6 +135,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

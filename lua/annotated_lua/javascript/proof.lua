@@ -21,8 +21,8 @@ local shapes = require("annotated_lua.javascript.shapes")
 local tree = require("annotated_lua.javascript.tree")
 local strip, each = tree.strip, tree.each
 
-local NIL, NUMBER = { kind = "nil" }, { kind = "prim", name = "Number" }
-local STRING, BOOLEAN = { kind = "prim", name = "String" }, { kind = "prim", name = "Boolean" }
+local NIL, NUMBER = { kind = "nil" }, { kind = "prim", name = "Number", plain = "Number" }
+local STRING, BOOLEAN = { kind = "prim", name = "String", plain = "String" }, { kind = "prim", name = "Boolean", plain = "Boolean" }
 local TRUE, FALSE = { kind = "literal", value = true, base = BOOLEAN }, { kind = "literal", value = false, base = BOOLEAN }
 -- What functions of the library give, whatever they are given.
 local TEXT, COUNT = { STRING }, { NUMBER }
@@ -38,7 +38,7 @@ local function add(list, more)
 		local is_there = false
 		for _, other in ipairs(list) do
 			is_there = is_there or other == one or one.kind == "nil" and other.kind == "nil"
-				or one.kind == "prim" and other.kind == "prim" and one.name == other.name
+				or one.kind == "prim" and other.kind == "prim" and one.plain == other.plain
 		end
 		if not is_there then
 			list[#list + 1] = one
@@ -147,7 +147,7 @@ return function(c)
 	end
 	-- Both are true, so only what is in both can be there. source: found out from where the value comes.
 	local function name_of(one)
-		return one.kind == "prim" and one.name or one.kind == "literal" and one.base.name or one.kind
+		return one.kind == "prim" and one.plain or one.kind == "literal" and one.base.name or one.kind
 	end
 	local function better(list, source)
 		if not list or not source then
@@ -214,7 +214,7 @@ return function(c)
 	local function part(list, wants_something)
 		local result = {}
 		for _, one in ipairs(list) do
-			local is_boolean = one.kind == "prim" and one.name == "Boolean"
+			local is_boolean = one.kind == "prim" and one.plain == "Boolean"
 			local is_nothing = one.kind == "nil" or one.kind == "literal" and one.value == false
 			if is_boolean then
 				result[#result + 1] = wants_something and TRUE or FALSE

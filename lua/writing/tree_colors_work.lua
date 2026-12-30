@@ -82,6 +82,7 @@ return function(sys)
 		end
 		local function write(bytes, where)
 			--: is(bytes, memories.Bytes); is(where, Number)
+			--: returns()
 			if not sys.place.write(where, bytes) then error("cannot write", 0) end
 		end
 		local found, missing = memory.Bytes(MOST * 12), memory.Bytes(MOST_MISSING)

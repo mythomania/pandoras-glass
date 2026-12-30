@@ -23,6 +23,7 @@ function call.RequestRelease(object, priority, options, done)
 	--: is(priority, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(RequestReleaseAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RequestRelease", signature = "i", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -39,6 +40,7 @@ function read.Priority(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Priority", "i", calls.reading.i, options, done)
 end
 
@@ -46,6 +48,7 @@ function read.ApplicationName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ApplicationName", "s", calls.reading.s, options, done)
 end
 
@@ -53,6 +56,7 @@ function read.ApplicationDeviceName(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ApplicationDeviceName", "s", calls.reading.s, options, done)
 end
 
@@ -99,6 +103,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

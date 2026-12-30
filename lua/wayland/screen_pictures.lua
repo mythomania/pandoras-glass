@@ -186,6 +186,7 @@ function M.capturing(connect, shared_memory, memory)
 	--: returns(capturing.Capturing)
 	local function describe(told)
 		--: is(told, Function({ capturing.Can }, {}))
+		--: returns()
 		local conn = connect()
 		if not conn then return told({ screens = nil, pointer = nil }) end
 		local is_known = false

@@ -39,6 +39,7 @@ end
 
 function M.forget(reader)
 	--: is(reader, Reader)
+	--: returns()
 	for _, noted in ipairs(reader.reads) do
 		if noted.by[reader] then
 			noted.by[reader], noted.count = nil, noted.count - 1
@@ -55,23 +56,26 @@ function M.reading(reader, f)
 	reader.changed = false
 	local before = current
 	current = reader
-	local result, why = attempt(f)
+	local worked, result_or_why = pcall(f)
 	current = before
-	return result, why
+	if not worked then return nil, result_or_why end
+	return result_or_why, nil
 end
 
 -- Runs f so that nobody depends on what it reads.
 function M.aside(f)
 	local before = current
 	current = nil
-	local result, why = attempt(f)
+	local worked, result_or_why = pcall(f)
 	current = before
-	if result == nil then error(why or "nothing was returned", 0) end
-	return result
+	if not worked then error(result_or_why, 0) end
+	if result_or_why == nil then error("nothing was returned", 0) end
+	return result_or_why
 end
 
 function Changes:read(key)
 	--: is(key, String)
+	--: returns()
 	local reader = current
 	if not reader then return end
 	local known = self.readers[key]
@@ -88,6 +92,7 @@ end
 function Changes:tell(key)
 	--: is(self, Changes)
 	--: is(key, String)
+	--: returns()
 	local noted = self.readers[key]
 	if not noted then return end
 	-- Whoever runs again notes itself anew, so the old note goes, and no key keeps a place that nobody reads.
@@ -102,6 +107,7 @@ end
 
 function Changes:wrote(key)
 	--: is(key, String)
+	--: returns()
 	self.version = self.version + 1
 	self.log[self.version] = key
 	self.log[self.version - REMEMBERED] = nil
@@ -121,6 +127,7 @@ end
 
 function Changes:since(version)
 	--: is(version, Number)
+	--: returns(Optional(List(String)))
 	if version < self.version - REMEMBERED then return nil end
 	local keys = {}
 	--: is(keys, List(String))

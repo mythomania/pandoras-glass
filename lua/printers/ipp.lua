@@ -52,6 +52,7 @@ local function paper_of(keyword)
 	if keyword:find("^custom_") or not name or not width or not height then return nil end
 	local function to_mm(text)
 		--: is(text, String)
+		--: returns(Number)
 		return math.floor((tonumber(text) or 0) * (unit == "in" and 25.4 or 1) * PER_MM + 0.5) / PER_MM
 	end
 	return { name = name:gsub("%-", " "):gsub("^a(%d)", "A%1"), width_mm = to_mm(width), height_mm = to_mm(height), is_there = nil }
@@ -75,6 +76,7 @@ return function(tools, connection)
 		--: is(is_change, Boolean)
 		--: is(fail, Function({ services.Outcome }, {}))
 		--: is(next_, Function({ Fields }, {}))
+		--: returns()
 		steps.now(connection.call(name, arguments, { ended = function(outcome)
 			if outcome.is ~= "answer" then return fail(outcome) end
 			local answer = schema.fields(outcome.value)
@@ -85,6 +87,7 @@ return function(tools, connection)
 
 	local function id_of(paper)
 		--: is(paper, printers.Paper)
+		--: returns(String)
 		return ("%s %s %s"):format(paper.name, paper.width_mm, paper.height_mm)
 	end
 	-- What can be chosen, and how the printer calls it.
@@ -92,6 +95,7 @@ return function(tools, connection)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Known }, {}))
+		--: returns()
 		ask(steps, "Get-Printer-Attributes", { ["requested-attributes"] = text_list({ "copies-supported", "sides-supported", "media-supported", "media-ready", "media-source-supported", "page-ranges-supported" }) }, "printer-attributes", false,
 			function(outcome) fail(outcomes.trouble(outcome, false)) end, function(about)
 				local copies, ready, is_known = schema.fields(about["copies-supported"]), {}, false
@@ -179,9 +183,11 @@ return function(tools, connection)
 		--: is(cancel, Optional(Function({}, {})))
 		local function watch(id)
 			--: is(id, Number)
+			--: returns()
 			local is_over, is_canceling, last_heard, looking = false, false, tools.now_ms(), results.steps()
 			local function tell(result)
 				--: is(result, results.Result(results.Nothing))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(result)

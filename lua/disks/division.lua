@@ -32,6 +32,7 @@ local function describe(label, format, size_bytes)
 	--: is(label, Optional(String))
 	--: is(format, Optional(String))
 	--: is(size_bytes, Number)
+	--: returns(String)
 	return ("%s, %s, %s"):format(label or "without a name", format or "without a format", M.size_text(size_bytes))
 end
 

@@ -7,6 +7,7 @@ local values_watched = require("media.values_watched")
 local memories = require("bind.memory")
 local function bytes_of_Floats(values)
 	--: is(values, memories.Floats)
+	--: returns(memories.Bytes)
 	return values:bytes()
 end
 
@@ -22,6 +23,7 @@ local SoundSource_originals = weak_map() --: is(SoundSource_originals, Map(sound
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Samples.values")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -33,6 +35,7 @@ local function values_watcher(watcher)
 end
 local function kind_values_Value(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(values.Value, values.Value))
 	return values_watched.kinds.Value(values_watcher(watcher))
 end
 
@@ -49,6 +52,7 @@ function kinds.Samples(watcher)
 end
 function texts.Samples(value)
 	--: is(value, Samples)
+	--: returns(String)
 	return watching.fields("Samples", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("count", watching.number_text(value.count)) .. watching.field("values", watching.content_text(value.values)))
 end
 
@@ -59,6 +63,7 @@ function kinds.Stretch(_)
 end
 function texts.Stretch(value)
 	--: is(value, sounds.Stretch)
+	--: returns(String)
 	return watching.fields("Stretch", watching.field("first", watching.number_text(value.first)) .. watching.field("count", watching.number_text(value.count)))
 end
 
@@ -96,11 +101,13 @@ function kinds.SoundSource(watcher)
 end
 function texts.SoundSource(value)
 	--: is(value, sounds.SoundSource)
+	--: returns(String)
 	return watching.fields("SoundSource", watching.field("channels", watching.number_text(value.channels)) .. watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
 end
 function walks.SoundSource(value, visitor)
 	--: is(value, sounds.SoundSource)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SoundSource
 	if take then take(value) end
 end
@@ -125,11 +132,13 @@ function kinds.Given(watcher)
 end
 function texts.Given(value)
 	--: is(value, sounds.Given)
+	--: returns(String)
 	return watching.fields("Given", watching.field("source", texts.SoundSource(value.source)))
 end
 function walks.Given(value, visitor)
 	--: is(value, sounds.Given)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.SoundSource(value.source, visitor)
 end
 
@@ -140,6 +149,7 @@ function kinds.Silence(_)
 end
 function texts.Silence(_)
 	--: is(_, sounds.Silence)
+	--: returns(String)
 	return "Silence"
 end
 
@@ -150,6 +160,7 @@ function kinds.Tone(_)
 end
 function texts.Tone(value)
 	--: is(value, sounds.Tone)
+	--: returns(String)
 	return watching.fields("Tone", watching.field("hz", watching.number_text(value.hz)))
 end
 
@@ -160,6 +171,7 @@ function kinds.Noise(_)
 end
 function texts.Noise(value)
 	--: is(value, sounds.Noise)
+	--: returns(String)
 	return watching.fields("Noise", watching.field("seed", watching.number_text(value.seed)) .. watching.field("standard_deviation", watching.number_text(value.standard_deviation)))
 end
 
@@ -184,11 +196,13 @@ function kinds.Louder(watcher)
 end
 function texts.Louder(value)
 	--: is(value, sounds.Louder)
+	--: returns(String)
 	return watching.fields("Louder", watching.field("sound", texts.Sound(value.sound)) .. watching.field("times", values_watched.texts.Value(value.times)))
 end
 function walks.Louder(value, visitor)
 	--: is(value, sounds.Louder)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -212,11 +226,13 @@ function kinds.Mixed(watcher)
 end
 function texts.Mixed(value)
 	--: is(value, sounds.Mixed)
+	--: returns(String)
 	return watching.fields("Mixed", watching.field("sounds", watching.list_text(texts.Sound)(value.sounds)))
 end
 function walks.Mixed(value, visitor)
 	--: is(value, sounds.Mixed)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Sound)(value.sounds, visitor)
 end
 
@@ -227,6 +243,7 @@ function kinds.Kept(_)
 end
 function texts.Kept(value)
 	--: is(value, sounds.Kept)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -252,11 +269,13 @@ function kinds.Filtered(watcher)
 end
 function texts.Filtered(value)
 	--: is(value, sounds.Filtered)
+	--: returns(String)
 	return watching.fields("Filtered", watching.field("sound", texts.Sound(value.sound)) .. watching.field("kept", texts.Kept(value.kept)) .. watching.field("hz", watching.number_text(value.hz)))
 end
 function walks.Filtered(value, visitor)
 	--: is(value, sounds.Filtered)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -282,11 +301,13 @@ function kinds.InTime(watcher)
 end
 function texts.InTime(value)
 	--: is(value, sounds.InTime)
+	--: returns(String)
 	return watching.fields("InTime", watching.field("sound", texts.Sound(value.sound)) .. watching.field("from_seconds", watching.number_text(value.from_seconds)) .. watching.field("speed", watching.optional_text(watching.number_text)(value.speed)))
 end
 function walks.InTime(value, visitor)
 	--: is(value, sounds.InTime)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -311,11 +332,13 @@ function kinds.Stretched(watcher)
 end
 function texts.Stretched(value)
 	--: is(value, sounds.Stretched)
+	--: returns(String)
 	return watching.fields("Stretched", watching.field("sound", texts.Sound(value.sound)) .. watching.field("speed", watching.number_text(value.speed)))
 end
 function walks.Stretched(value, visitor)
 	--: is(value, sounds.Stretched)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -339,11 +362,13 @@ function kinds.Part(watcher)
 end
 function texts.Part(value)
 	--: is(value, sounds.Part)
+	--: returns(String)
 	return watching.fields("Part", watching.field("sound", texts.Sound(value.sound)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)))
 end
 function walks.Part(value, visitor)
 	--: is(value, sounds.Part)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -367,11 +392,13 @@ function kinds.Sequence(watcher)
 end
 function texts.Sequence(value)
 	--: is(value, sounds.Sequence)
+	--: returns(String)
 	return watching.fields("Sequence", watching.field("parts", watching.list_text(texts.Part)(value.parts)))
 end
 function walks.Sequence(value, visitor)
 	--: is(value, sounds.Sequence)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Part)(value.parts, visitor)
 end
 
@@ -396,11 +423,13 @@ function kinds.Rearranged(watcher)
 end
 function texts.Rearranged(value)
 	--: is(value, sounds.Rearranged)
+	--: returns(String)
 	return watching.fields("Rearranged", watching.field("sound", texts.Sound(value.sound)) .. watching.field("channels", watching.list_text(watching.list_text(watching.number_text))(value.channels)))
 end
 function walks.Rearranged(value, visitor)
 	--: is(value, sounds.Rearranged)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Sound(value.sound, visitor)
 end
 
@@ -409,6 +438,7 @@ function kinds.Sound(watcher)
 	--: returns(watching.Kind(sounds.Sound, sounds.Sound))
 	local function unwrap(value)
 		--: is(value, sounds.Sound)
+		--: returns(sounds.Sound)
 		if value.is == "given" then return kinds.Given(watcher).unwrap(value)
 		elseif value.is == "silence" then return kinds.Silence(watcher).unwrap(value)
 		elseif value.is == "tone" then return kinds.Tone(watcher).unwrap(value)
@@ -423,6 +453,7 @@ function kinds.Sound(watcher)
 	end
 	local function wrap(value)
 		--: is(value, sounds.Sound)
+		--: returns(sounds.Sound)
 		if value.is == "given" then return kinds.Given(watcher).wrap(value)
 		elseif value.is == "silence" then return kinds.Silence(watcher).wrap(value)
 		elseif value.is == "tone" then return kinds.Tone(watcher).wrap(value)
@@ -439,6 +470,7 @@ function kinds.Sound(watcher)
 end
 function texts.Sound(value)
 	--: is(value, sounds.Sound)
+	--: returns(String)
 		if value.is == "given" then return texts.Given(value)
 		elseif value.is == "silence" then return texts.Silence(value)
 		elseif value.is == "tone" then return texts.Tone(value)
@@ -454,6 +486,7 @@ end
 function walks.Sound(value, visitor)
 	--: is(value, sounds.Sound)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "given" then walks.Given(value, visitor)
 		elseif value.is == "silence" then return
 		elseif value.is == "tone" then return
@@ -477,6 +510,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.SoundSource(call.on, visitor)
 end
 

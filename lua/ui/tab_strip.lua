@@ -5,6 +5,7 @@
 --   Tab: label. is_shown: it's the selected one. is_unsaved: it has changes that aren't saved, marked with a dot before its label
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
+local control_height = require("ui.control_height")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
 local arranges = require("ui.arrange")
@@ -27,7 +28,7 @@ local max = math.max
 --: }
 
 -- Logical pixels: the size of the letters and the space around them, the size of the close button, and the space between two tabs. LONGEST: bytes of a label that are shown.
-local LETTERS, ACROSS, DOWN, CLOSE, GAP, LONGEST = 14, 10, 5, 16, 3, 40
+local LETTERS, ACROSS, CLOSE, GAP, LONGEST = 14, 10, 16, 3, 40
 
 -- args: the fill, the line, the roundness, the line under the pointer, the color of the focus. Only the selected tab has the other fill, so the pointer changes the line.
 local function plate(list, w, h, args, status)
@@ -58,14 +59,15 @@ end, place = function(children)
 	local text = children.at(2)
 	local _, wide = text:widths()
 	local _, h = text:measure(wide, nil)
-	text:put(ACROSS, DOWN)
+	local high, top = control_height.around(h)
+	text:put(ACROSS, top)
 	if children.count > 2 then
 		children.at(3):measure(CLOSE, CLOSE)
-		children.at(3):put(ACROSS + wide + ACROSS / 2, DOWN + (h - CLOSE) / 2)
+		children.at(3):put(ACROSS + wide + ACROSS / 2, (high - CLOSE) / 2)
 	end
-	children.at(1):measure(wide + 2 * ACROSS + CLOSE, h + 2 * DOWN)
+	children.at(1):measure(wide + 2 * ACROSS + CLOSE, high)
 	children.at(1):put(0, 0)
-	return wide + 2 * ACROSS + CLOSE, h + 2 * DOWN
+	return wide + 2 * ACROSS + CLOSE, high
 end } --: is(TAB, elements.Arrange)
 local ROW = arranges.row(GAP)
 

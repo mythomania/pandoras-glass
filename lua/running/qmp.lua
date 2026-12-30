@@ -29,6 +29,7 @@ return function(tools, reach)
 	local expire = function() end
 	local function lose(why)
 		--: is(why, String)
+		--: returns()
 		local own, all = link, waiting
 		link, is_open, is_opening, waiting, queue = nil, false, false, {}, {}
 		tools.wake(expire, nil)
@@ -43,6 +44,7 @@ return function(tools, reach)
 
 	local function take(line)
 		--: is(line, String)
+		--: returns()
 		local fields = schema.fields((json.read(line)))
 		if not fields then return lose("this isn't QMP") end
 		if fields.QMP then
@@ -109,6 +111,7 @@ return function(tools, reach)
 		end
 		local function lost(why)
 			--: is(why, String)
+			--: returns()
 			if is_over then return end
 			finish()
 			if is_change then fail({ is = "unclear", why = why }) else fail({ is = "not now", why = why, again_in_ms = nil }) end

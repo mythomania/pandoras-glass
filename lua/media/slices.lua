@@ -20,11 +20,10 @@ function M.run(tools, calculate, told)
 		--: returns()
 		if is_stopped then return told({ is = "stopped" }) end
 		local until_ms, is_done = tools.now_ms() + SLICE_MS, false
-		local ran, why = attempt(function()
+		local ran, why = pcall(function()
 			repeat is_done = go_on() until is_done or tools.now_ms() >= until_ms
-			return true
 		end)
-		if not ran then return told(results.failed(why or "it can't be calculated")) end
+		if not ran then return told(results.failed(why)) end
 		if not is_done then return tools.wake(slice, tools.now_ms()) end
 		told(made or results.failed("nothing was made"))
 	end

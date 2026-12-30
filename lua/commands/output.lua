@@ -20,6 +20,7 @@ function M.pieces(mark, on)
 	local parts = {} --: is(parts, List(String))
 	local function push(bytes)
 		--: is(bytes, String)
+		--: returns()
 		local from = 1
 		while true do
 			local at = bytes:find(mark, from, true)
@@ -78,6 +79,7 @@ function M.progress(on)
 	local kept = ""
 	local function push(bytes)
 		--: is(bytes, String)
+		--: returns()
 		kept = kept .. bytes
 		while true do
 			local at = kept:find("[\r\n]")
@@ -109,6 +111,7 @@ local FORMS = { json = "json", jsonl = "json", ndjson = "json", json5 = "json", 
 function M.ways(command, added)
 	--: is(command, description.Command)
 	--: is(added, Optional(List(Added)))
+	--: returns(List(Way))
 	local found = {} --: is(found, List(Way))
 	local below = table.concat(command.words, " ", 2)
 	for _, one in ipairs(added or {}) do
@@ -120,6 +123,7 @@ function M.ways(command, added)
 		--: is(words, List(String))
 		--: is(needs, Optional(String))
 		--: is(from, String)
+		--: returns()
 		for _, way in ipairs(found) do
 			if way.form == form then return end
 		end
@@ -165,6 +169,7 @@ end
 function M.is_busy(text, busy)
 	--: is(text, String)
 	--: is(busy, List(String))
+	--: returns(Boolean)
 	for _, pattern in ipairs(busy) do
 		if text:find(pattern) then return true end
 	end
@@ -184,6 +189,7 @@ function M.format(fields, mark)
 	local text = table.concat(parts, mark)
 	local function read(piece)
 		--: is(piece, String)
+		--: returns(Optional(Map(String, String)))
 		local values = {} --: is(values, Map(String, String))
 		local at = 1
 		for index, field in ipairs(fields) do

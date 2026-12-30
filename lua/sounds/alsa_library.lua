@@ -44,6 +44,7 @@ function M.open(options)
 	--: is(library, Optional(libraries.Library))
 	local function exists(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		return files.stat(path) ~= nil
 	end
 
@@ -99,6 +100,7 @@ function M.open(options)
 		local is_over = false
 		local function tell(result)
 			--: is(result, results.Result(List(Value)))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			told(result)
@@ -123,10 +125,12 @@ function M.open(options)
 	end
 	local function forget(one)
 		--: is(one, values.Hearer)
+		--: returns()
 		hearers[one.id] = nil
 	end
 	local function on_gone(f)
 		--: is(f, Function({ String }, {}))
+		--: returns()
 		gone[#gone + 1] = f
 	end
 	local function close()

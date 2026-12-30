@@ -176,6 +176,7 @@ end
 
 local function is_within(a, b)
 	--: is(a, List(String)); is(b, List(String))
+	--: returns(Boolean)
 	for i = 1, math.min(#a, #b) do if a[i] ~= b[i] then return false end end
 	return true
 end

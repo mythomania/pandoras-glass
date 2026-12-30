@@ -48,16 +48,19 @@ local TOO_SOON = 5000
 -- opts for opening the window again with its current size, title and session.
 local function remembering(opts, w, h, title, named)
 	--: is(opts, Options); is(w, Number); is(h, Number); is(title, String); is(named, Named)
+	--: returns(Options)
 	local session = opts.session
 	local like = nil --: is(like, Optional(windows.Session))
 	if session then
 		local began = function(name)
 			--: is(name, String)
+			--: returns()
 			named.name = name
 			session.began(name)
 		end
 		local moved = function(place)
 			--: is(place, placed.Place)
+			--: returns()
 			named.place = place
 			session.moved(place)
 		end
@@ -84,6 +87,7 @@ end
 -- A protocol error is a bug on our side and would only happen again.
 local function is_lost(why)
 	--: is(why, Optional(String))
+	--: returns(Boolean)
 	return why ~= nil and not why:find("^Wayland error")
 end
 
@@ -179,6 +183,7 @@ function Lasting:ready() return not self.lost_at and self.inner:ready() end
 
 function Lasting:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: returns()
 	if not self.lost_at then self.inner:show(list, changed) end
 end
 
@@ -192,12 +197,14 @@ end
 
 function Lasting:set_title(title)
 	--: is(title, String)
+	--: returns()
 	self.title = title
 	if not self.lost_at then self.inner:set_title(title) end
 end
 
 function Lasting:set_cursor(shape)
 	--: is(shape, String)
+	--: returns()
 	self.shape = shape
 	if not self.lost_at then self.inner:set_cursor(shape) end
 end
@@ -209,18 +216,21 @@ end
 
 function Lasting:takes(rects)
 	--: is(rects, Optional(List(popups.Rect)))
+	--: returns()
 	self.taking = rects
 	if not self.lost_at then self.inner:takes(rects) end
 end
 
 function Lasting:edgeless(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	self.is_edgeless = whether
 	if not self.lost_at then self.inner:edgeless(whether) end
 end
 
 function Lasting:keep_shape(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	self.keeps_shape = whether
 	if not self.lost_at then self.inner:keep_shape(whether) end
 end
@@ -247,6 +257,7 @@ end
 
 function Lasting:resize(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	if self.lost_at then return false end
 	local did = self.inner:resize(w, h)
 	self:mirror()
@@ -268,11 +279,13 @@ end
 
 function Lasting:blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
+	--: returns(Boolean)
 	return not self.lost_at and self.inner:blur(w, h, round)
 end
 
 function Lasting:shift(left, top)
 	--: is(left, Number); is(top, Number)
+	--: returns()
 	if not self.lost_at then self.inner:shift(left, top) end
 end
 function Lasting:popups_shown()
@@ -285,6 +298,7 @@ function Lasting:begin_move() return not self.lost_at and self.inner:begin_move(
 
 function Lasting:drag(offered, icon, popup)
 	--: is(offered, selections.Offered); is(icon, Optional(windows.Icon)); is(popup, Optional(popups.Popup))
+	--: returns(Boolean)
 	return not self.lost_at and self.inner:drag(offered, icon, popup)
 end
 
@@ -297,22 +311,26 @@ end
 
 function Lasting:get_clipboard(which, fn)
 	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
+	--: returns()
 	if self.lost_at then return fn(nil) end
 	self.inner:get_clipboard(which, fn)
 end
 
 function Lasting:set_text_input(state)
 	--: is(state, Optional(windows.Field))
+	--: returns()
 	if not self.lost_at then self.inner:set_text_input(state) end
 end
 
 function Lasting:set_clipboard(which, text)
 	--: is(which, String); is(text, Optional(String))
+	--: returns()
 	if not self.lost_at then self.inner:set_clipboard(which, text) end
 end
 
 function Lasting:offer(which, offered)
 	--: is(which, String); is(offered, Optional(selections.Offered))
+	--: returns()
 	if not self.lost_at then self.inner:offer(which, offered) end
 end
 
@@ -334,6 +352,7 @@ function Lasting:tell_place()
 end
 function Lasting:reshape(within, cannot)
 	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	--: returns()
 	if self.lost_at then return cannot() end
 	self.inner:reshape(within, cannot)
 end
@@ -342,18 +361,22 @@ function Lasting:go_to()
 end
 function Lasting:come_forward(token)
 	--: is(token, String)
+	--: returns()
 	if not self.lost_at then self.inner:come_forward(token) end
 end
 function Lasting:maximize(whether)
 	--: is(whether, Optional(Boolean))
+	--: returns()
 	self.inner:maximize(whether)
 end
 function Lasting:show_menu(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	self.inner:show_menu(x, y)
 end
 function Lasting:begin_resize(edge, shape)
 	--: is(edge, String); is(shape, Optional(Number))
+	--: returns()
 	self.inner:begin_resize(edge, shape)
 end
 --: extends(Lasting, windows.Window)

@@ -271,6 +271,7 @@ function M.open(options)
 			rewrite(steps, there, there.document.content:sub(1, now.from_source) .. text .. there.document.content:sub(now.to_source + 1), told, function(note)
 				local function lost(trouble)
 					--: is(trouble, results.Trouble)
+					--: returns()
 					told({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) })
 				end
 				steps.now(note.read(function(read)

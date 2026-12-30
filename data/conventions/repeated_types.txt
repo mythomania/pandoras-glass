@@ -233,7 +233,7 @@ lua/pdog/encoded_file.lua: Options
 lua/pdog/eyedropper.lua: Pictures Got Told Options Snapshot Read View Point
 lua/pdog/file_at.lua: Options Look At
 lua/pdog/file_properties.lua: Parts
-lua/pdog/file_search.lua: Wanted Found Options Place Search Told
+lua/pdog/file_search.lua: Wanted Found Options Place Search
 lua/pdog/files_between.lua: Options Side
 lua/pdog/files_here.lua: Options
 lua/pdog/finder.lua: Known Listed Keys Options
@@ -488,14 +488,14 @@ lua/finding/listing.lua: Row Changes Listing
 lua/finding/property.lua: Text Property Has Condition
 lua/finding/property_kind.lua: Kind Bounds
 lua/finding/ranges.lua: Node
-lua/finding/settable.lua: List_ Change
+lua/finding/settable.lua: Change
 lua/finding/settable_in_store.lua: Options Held Move
 lua/finding/sorted_texts.lua: Sorted
 lua/finding/sources.lua: Found Follow Source Listed
 lua/folders/finding.lua: Found Tools ToFind Recent List_ Left
 lua/folders/folder.lua: NewFile NewLink NewPlace Folder Link Other Entry
 lua/folders/indexed.lua: Counts Options Index ToFind
-lua/folders/left_out.lua: Level Levels Rules Noted ToNote Told
+lua/folders/left_out.lua: Level Levels Rules Noted ToNote
 lua/folders/on_disk.lua: Options Outline Glance Outlined Known Latest Where DiskFolders
 lua/folders/places.lua: Place Places
 lua/folders/remote.lua: Tools Options State Server Remote
@@ -589,7 +589,7 @@ lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
 lua/keys/keys.lua: Wish Pressed Heard Keys
 lua/language_models/anthropic.lua: Options
-lua/language_models/events.lua: Options Heard Told
+lua/language_models/events.lua: Options Heard
 lua/language_models/model.lua: Text Picture Speaker Message Question End Piece Model Models Answer
 lua/language_models/openai.lua: Options
 lua/learning/anki.lua: Options Entry

@@ -20,6 +20,7 @@ local DEEPEST = 20
 
 local function kind_of(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("^https?://schema%.org/", ""):gsub("^schema:", ""))
 end
 

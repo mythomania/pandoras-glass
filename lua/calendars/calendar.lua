@@ -103,6 +103,7 @@ function M.properties_of(event, unix_of)
 	--: is(all, List(property.Property))
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
+		--: returns()
 		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
 	end
 	add("place", event.place)
@@ -159,6 +160,7 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 		--: is(free, List(Free))
 		local function add(to)
 			--: is(to, Number)
+			--: returns()
 			if to - at >= at_least_seconds and to > at then free[#free + 1] = { from_unix_seconds = at, to_unix_seconds = to } end
 		end
 		for _, one in ipairs(busy) do

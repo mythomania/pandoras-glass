@@ -20,6 +20,7 @@ local hear = {}
 function hear.VpnStateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(VpnStateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "VpnStateChanged", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:u(), reason = from:u() }
@@ -32,6 +33,7 @@ function read.VpnState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "VpnState", "u", calls.reading.u, options, done)
 end
 
@@ -39,6 +41,7 @@ function read.Banner(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Banner", "s", calls.reading.s, options, done)
 end
 
@@ -79,6 +82,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

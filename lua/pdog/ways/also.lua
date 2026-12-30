@@ -68,6 +68,7 @@ function M.new(inner, o)
 	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local function made(first, offered)
 			--: is(first, way.View); is(offered, List(Other))
 			--: returns()
@@ -233,6 +234,7 @@ function M.new(inner, o)
 			take_tools = function() view.tools = now.tools end
 			local function put(new)
 				--: is(new, way.View)
+				--: returns()
 				now = new
 				view.about, view.zoom, view.says, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.says, new.notes, new.choosers, new.shape, new.given, new.behind
 				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
@@ -242,6 +244,7 @@ function M.new(inner, o)
 			end
 			local function switch(new, other)
 				--: is(new, way.View); is(other, Optional(Other))
+				--: returns()
 				local of_window = around.window_size
 				if of_window then
 					local w, h = of_window()

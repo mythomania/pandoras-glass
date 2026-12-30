@@ -33,6 +33,7 @@ Menu.__index = Menu
 
 local function new(o)
 	--: is(o, Options)
+	--: returns(Menu)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
 	return setmetatable({ o = o, items = o.items, changes = changes.new(), open = false, x = nil, y = nil, active = nil, asks = false,
@@ -47,6 +48,7 @@ end
 
 local function stop(self)
 	--: is(self, Menu)
+	--: returns()
 	if self.timer then self.o.timers:stop(self.timer) end
 	self.timer = nil
 end
@@ -55,6 +57,7 @@ end
 local function go(self, key)
 	--: is(self, Menu)
 	--: is(key, Optional(String))
+	--: returns()
 	stop(self)
 	for of, sub in pairs(self.subs) do
 		if of ~= key then sub:hide() end
@@ -76,6 +79,7 @@ end
 -- last: whether the last item becomes active instead of the first.
 function Menu:show(last)
 	--: is(last, Optional(Boolean))
+	--: returns()
 	local items = self.items()
 	local first = items[last and #items or 1]
 	self.x, self.y, self.open = nil, nil, true
@@ -86,6 +90,7 @@ end
 function Menu:show_at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self:show()
 	self.x, self.y = x, y
 end
@@ -104,6 +109,7 @@ end
 
 local function hide_all(self)
 	--: is(self, Menu)
+	--: returns()
 	local top = self
 	while top.above do top = top.above or top end
 	top:hide()
@@ -112,6 +118,7 @@ end
 -- Opens it without an active item, because the pointer determines that.
 local function show_quietly(self)
 	--: is(self, Menu)
+	--: returns()
 	if self.open then return end
 	self.x, self.y, self.open, self.active, self.asks = nil, nil, true, nil, false
 	self.changes:wrote("open")
@@ -121,6 +128,7 @@ local function sub_pressed(self, item, device)
 	--: is(self, Menu)
 	--: is(item, Item)
 	--: is(device, String)
+	--: returns()
 	local sub, by_pointer = self:sub(item), device == "mouse" or device == "pen"
 	stop(self)
 	-- With a pointer, a click never closes the submenu, because hovering has often opened it just before the click. Touch users have no
@@ -138,6 +146,7 @@ local function choose(self, item, stays, device)
 	--: is(item, Item)
 	--: is(stays, Boolean)
 	--: is(device, String)
+	--: returns()
 	if item.disabled then return end
 	if item.items then return sub_pressed(self, item, device) end
 	if not stays then hide_all(self) end
@@ -164,6 +173,7 @@ end
 local function rest(self, item)
 	--: is(self, Menu)
 	--: is(item, Item)
+	--: returns()
 	stop(self)
 	self.rested = item.key
 	self.timer = self.o.timers:after(REST_MS, function()
@@ -176,6 +186,7 @@ end
 -- Called for activity in a submenu: the pointer has arrived there, so the timers of its parents are stopped.
 local function stop_above(self)
 	--: is(self, Menu)
+	--: returns()
 	local above = self.above
 	while above do
 		stop(above)
@@ -188,6 +199,7 @@ local function pointed(self, item, at)
 	--: is(self, Menu)
 	--: is(item, Item)
 	--: is(at, controls.Pointer)
+	--: returns()
 	local key, from, opened, on_way = item.key, self.from, nil, false
 	--: is(opened, Optional(String))
 	stop_above(self)

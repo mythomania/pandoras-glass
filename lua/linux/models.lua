@@ -56,6 +56,7 @@ function M.new(o)
 		end
 		opts.new_writer = function(costs)
 			--: is(costs, solid.Costs)
+			--: returns(card_writers.Writer)
 			local new = card_writers.new(memory, costs)
 			writer = new
 			return new

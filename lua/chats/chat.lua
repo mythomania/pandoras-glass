@@ -60,6 +60,7 @@ function M.send_in_several(chat, text, told)
 	local function tell(unclear, why)
 		--: is(unclear, Optional(String))
 		--: is(why, Optional(String))
+		--: returns()
 		local several = { sent = sent, unclear = unclear, not_sent = left, why = why } --: is(several, Several)
 		told(results.done(several))
 	end

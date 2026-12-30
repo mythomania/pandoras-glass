@@ -129,6 +129,7 @@ return function(opts)
 		--: is(program, String)
 		--: is(call, Call)
 		--: is(how, How)
+		--: returns(List(String))
 		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
 		local function add(...)
 			for _, word in ipairs({ ... }) do list[#list + 1] = word end
@@ -187,6 +188,7 @@ return function(opts)
 
 	function Run:write(bytes)
 		--: is(bytes, String)
+		--: returns()
 		if self.is_input_done or bytes == "" then return end
 		self.queue[#self.queue + 1] = bytes
 		self.queued = self.queued + #bytes

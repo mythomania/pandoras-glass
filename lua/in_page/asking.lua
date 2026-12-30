@@ -75,6 +75,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	-- hear(heard), or hear(nil, call) if something is under way, by this key. failed(): the connection broke.
 	local function heard_in(answer, content, hear, failed)
 		--: is(answer, browsers.Response); is(content, Content); is(hear, Function({ Optional(Heard), Optional(String) }, {})); is(failed, Function({}, {}))
+		--: returns()
 		local kind = answer.headers.get("Content-Type")
 		if answer.status == 202 or kind == "application/json" then
 			answer.text()["then"](function(text)
@@ -103,6 +104,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 	-- What became of a change whose answer didn't come, or comes later. sent: when (now_ms).
 	local function ending_of(key, progress, sent, content, hear)
 		--: is(key, String); is(progress, Follow); is(sent, Number); is(content, Content); is(hear, Hear)
+		--: returns()
 		local clock, wait = browser.performance, AGAIN_MS
 		local ends = clock.now() + LONGEST_MS
 		local go = function() end --: is(go, Function({}, {}))
@@ -135,6 +137,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 
 	local function change(address, given, key, progress, content, hear)
 		--: is(address, String); is(given, Optional(String)); is(key, String); is(progress, Follow); is(content, Content); is(hear, Hear)
+		--: returns()
 		local value = given and json.read(given)
 		-- A text that is all of it goes as its bytes, like one that comes.
 		local is_text = type(value) == "string"
@@ -161,14 +164,17 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local hearing = {} --: is(hearing, List(Follow))
 		local function tell_progress(progress)
 			--: is(progress, results.Progress)
+			--: returns()
 			for _, one in ipairs(hearing) do one(progress) end
 		end
 		local function follow_progress(one)
 			--: is(one, Follow)
+			--: returns()
 			hearing[#hearing + 1] = one
 		end
 		local function stop(key)
 			--: is(key, String)
+			--: returns()
 			browser.fetch("calls/" .. key .. "/stop", { method = "POST" })["then"](nothing, nothing)
 		end
 		if asked.does ~= "reads" then

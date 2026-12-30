@@ -163,6 +163,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local function wrong(why)
 		--: is(why, Optional(String))
+		--: returns()
 		s.trouble, s.is_unwritable = why, false
 		noted:wrote("trouble")
 	end
@@ -360,6 +361,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		on:color(coloring.colorer.open(name, function(most) return fields.text_within(on:version(), most) end, around_it))
 		colors_of = function(content)
 			--: is(content, Version)
+			--: returns(Optional(colorers.Colored))
 			return coloring.colorer.open(name, function(most) return fields.text_within(content, most) end, around_it)
 		end
 	end
@@ -526,6 +528,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		--: is(out, List(invoking.Action))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns()
 			out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 				run()
 				context.finish()
@@ -535,6 +538,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			-- What isn't chosen is one step back.
 			local function choose(is_mine)
 				--: is(is_mine, Boolean)
+				--: returns()
 				local mine = on:version()
 				s.theirs = nil
 				on:become(other)

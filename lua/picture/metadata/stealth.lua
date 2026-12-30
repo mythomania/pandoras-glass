@@ -75,6 +75,7 @@ function M.read(picture, inflate, told)
 	end
 	local function read(columns, done)
 		--: is(columns, Number); is(done, Function({ pictures.Image }, {}))
+		--: returns()
 		local part = part_of(picture, columns)
 		local wanted = { part = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.Wanted)
 		picture:read(wanted, function(image, why)
@@ -97,11 +98,12 @@ function M.read(picture, inflate, told)
 		local all = HEAD_BITS + bits
 		if bits % 8 ~= 0 or bits / 8 > founds.MOST_TEXT or all > w * h * (is_alpha and 1 or 3) then return told(nil, "its length is invalid") end
 		read(max(1, columns_for(all, is_alpha)), function(whole)
-			local text, why = attempt(function()
+			local worked, text_or_why = pcall(function()
 				local content = bytes_at(whole, stored, columns_for(all, is_alpha), h, is_alpha, HEAD_BITS, bits / 8)
 				return bytes.text(packed and inflate(content, founds.MOST_TEXT) or content)
 			end)
-			told(text and { text = text, is_alpha = is_alpha, bits = all } or nil, why)
+			if not worked then return told(nil, text_or_why) end
+			told({ text = text_or_why, is_alpha = is_alpha, bits = all }, nil)
 		end)
 	end)
 end

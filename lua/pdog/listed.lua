@@ -109,6 +109,7 @@ end
 function M.list(reach, types, folder_at, told, with_hidden)
 	--: is(with_hidden, Optional(Boolean))
 	--: is(reach, reaching.Reach); is(types, described.Types); is(folder_at, String); is(told, Function({ Optional(Listed), String }, {}))
+	--: returns()
 	thing.list(reach, types, folder_at, function(all, why) told(all and M.of(all, with_hidden) or nil, why) end)
 end
 

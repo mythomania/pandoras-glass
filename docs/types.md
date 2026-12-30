@@ -93,6 +93,7 @@ return song and play(song, 0.5) or why
 | `Set(K)` | a table whose values are all `true`; remove an item with `set[key] = nil` |
 | `{ name = String }` | a table with these fields |
 | `Function({ A, B }, { R })` | parameters and results |
+| `Function({ A }, { R, Nil }, { Nil, S })` | the same with several ways to return, as with several `returns` lines; also in `Method` and `is_function` |
 | `Method({ A }, { R })` | a field of a declared type that is called as `x:name(a)` |
 | `Rest(T)` | last in a parameter or result list: any number of further values |
 | `OneOf(A, B)` | a union |
@@ -103,7 +104,8 @@ becomes whichever it's first used as.
 ### Declared types are nominal
 
 Two declared types with the same fields or signature are different types unless `extends` relates them, because equal structure rarely means equal
-meaning. A `OneOf` is the exception: its name is only an alias for its cases.
+meaning. So is a `String`, `Number` or `Boolean` that gets a name, see below. For now, a `OneOf`, `List`, `Map`, `Set` or `Optional` is
+the exception, and what another module's type with parameters makes, such as `Told = results.Told(Song)`: the name is only an alias for it.
 
 ```lua
 --: Animal = { name = String }
@@ -127,16 +129,41 @@ A literal written where a type is expected gets that type, so callbacks need no 
 literals, functions annotated with `is(f, Blur)`, and subtypes. The reverse is allowed: a `Blur` can be used as a plain `Function(...)` with the same
 signature. To accept any callback, use `Function({}, {})`.
 
+A named `String`, `Number` or `Boolean` costs nothing when the program runs:
+
+```lua
+--: SongName = String; AlbumName = String
+--: extends(SongName, String)
+
+local function play(name)
+	--: is(name, SongName)
+	--: returns(String)
+	return "playing " .. name
+end
+local name = "One" --: is(name, SongName)
+return play(name)
+```
+
+- A `String` isn't a `SongName`, not even one that is written there: `play("One")` is an error. `is` on a local makes one of a `String`.
+- With `extends(SongName, String)`, a `SongName` can be used as a `String`. Without it, as with `AlbumName`, `..`, `<`, `#` and the methods of strings refuse it.
+- A `OneOf` can't have two cases that are the same when the program runs, such as `SongName` and `AlbumName`.
+
+`--: local Song = songs.Song` declares nothing. It's a short name in this file for the type of the other module.
+
 ### Functions and results
 
 A signature is written before the code, so that it's decided before the code:
 
 - `is(songs, List(Song))` for each parameter, and `is(..., Number)` for each further value of `...`. `self` needs none: it is what the method is defined on. Where parameters share a name, as with
   `_`, each `is(_, T)` is of the next one.
-- `returns(Song, Nil)` for what it returns. `returns()`: nothing that a caller can use; the body may still return something, as `return stop()` can. Without `returns`, the results are inferred.
+- `returns(Song, Nil)` for what it returns. `returns()`: nothing. `return stop()` is fine there if the type of `stop` states no results either, so a function can end in a call of itself without filling the stack; returning anything else is an error. Without `returns`, the results are inferred.
 - A function that returns in several ways has a `returns` line for each. All have as many types, and any two have a place where no value fits both, such as `Song` and `Nil`. After
   `local song, why = find(songs, name)`, a test of `song` then tells what `why` is, until one of them gets another value, which any loop around that does from its start. The same goes for `return find(songs, name)`
-  and `return song, why` in a function with the same lines. Only a call of the function itself gives that, and not one through a field with a `Function(...)` type, which can't say several lines.
+  and `return song, why` in a function with the same lines.
+- In a type, each way is a list of its own: `read = Function({ String }, { Content, Nil }, { Nil, ReadError })`. The same rules hold, and a call through `folder.read` tells as much. Of a parameter without a
+  type, nothing is known when it's called, so its results tell nothing of each other.
+- Where a type with several lists is asked for, each way in which the function returns has to be one of them. So a function with one list fits if that is one of them, as `{ Content, Nil }`, but not
+  `{ Optional(Content), Optional(ReadError) }`. Where one list is asked for, a function with several fits if each of them does.
 - A function that is handed over directly, as in `on_click(function(event) ... end)`, gets its type from there and needs no signature. One that has a named type gets it by `--: is(f, Blur)` below its `end`.
 
 What follows goes for all functions:
@@ -389,13 +416,39 @@ Both read the list of files from the standard input, as `check.lua` does: `git l
 How it works: each place has a label, and "if all of these can be changed, that one has to be" is kept as a clause between labels (`readonly.lua`). What a changeable table needs in addition, that its items are of
 exactly one type, is compared under the condition that it gets changeable.
 
+## Lua's library
+
+What Lua and `lua/sandbox.lua` provide is declared in `lua/annotated_lua/lua_library.lua`, as our own functions are, with empty bodies. Only the checker reads that file, nobody runs it.
+Hover and "go to definition" lead there.
+
+```
+function string.rep(text, count, separator)
+	--: is(text, String); is(count, Number); is(separator, Optional(String))
+	--: returns(String)
+end
+```
+
+A function with several signatures is declared several times, each with another number of parameters. What no signature can say, such as that `error` never returns or that the pattern
+in a call decides what `string.match` gives, is in `lua/annotated_lua/library.lua` with the reason. `tests/library_test.lua` calls LuaJIT's own functions and compares what they take and give with the declarations.
+
+`pcall(f)` takes a function without parameters and gives its first result. Its two ways to return are linked as those of any function:
+
+```lua
+local worked, number_or_why = pcall(function() return 5 end)
+if not worked then error(number_or_why, 0) end
+return number_or_why + 1
+```
+
+Its declaration says `returns(True, T); returns(False, LuaErrorMessage)`. `True` and `False` are the types of `true` and `false`. A `LuaErrorMessage` can be used as a `String`.
+So that it is always a text, `error` only takes a `String`, and the message of `assert` has to be a `String` or a `Number`, neither of them `nil`.
+
 ## Unsupported Lua
 
 | | Instead |
 |---|---|
 | `goto` | `break`, `continue`, a function with `return` |
 | metamethods, except `__index = C` in a class | a named function |
-| `pcall`, `xpcall` | `attempt(f)`, which returns the first result of `f`, or `nil` and the message |
+| `xpcall` | `pcall(f)` |
 | `rawget`, `rawset`, `rawequal` | `t[k]`, `t[k] = v`, `==` |
 | `select` | a list |
 | coroutines | `in_pieces(f)` |
@@ -404,7 +457,7 @@ exactly one type, is compared under the condition that it gets changeable.
 | generic classes | a function that returns a table of functions, annotated with a generic type |
 | `ffi` | not available in checked files |
 
-`attempt`, `in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
+`in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
 has a gap and tolerates an inconsistent comparison function.
 
 ## Known limitations
@@ -586,6 +639,9 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 `write_types.lua` writes the types that the checker infers for the parameters and results of functions with a name into a file that has none for them, so that from then on each check compares
 them. Locals and what is written already stay as they are. `inferred.lua` says how a type is found: from what the function does with a parameter, from what it is called with if it is a local
 that is only ever called, and from what it returns.
+
+With `--results` it only writes `returns`, and only for functions that state a parameter. Results of which more than one can be nil are left out, as `inferred.lua` doesn't tell which of them are there together:
+that takes several `returns`, written by hand.
 
 It only names types that the file or one that it requires declares, and never adds a `OneOf`. Where several fit or none does, it writes nothing and says why. A type that one declared type extends,
 or a few fixed texts, are left to a person too, as either could be meant. What it wrote is checked, and taken out again if that finds an error, and a file is only written if the checker then accepts all of it.

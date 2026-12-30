@@ -120,6 +120,7 @@ return function(options)
 				local device, profile = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
 				local function set(state)
 					--: is(state, State)
+					--: returns()
 					local fields, most, channels = schema.fields((schema.items(node.params.Props) or {})[1]) or NONE, 0, {}
 					--: is(channels, List(String))
 					local before = schema.items(fields.channelVolumes) or {}

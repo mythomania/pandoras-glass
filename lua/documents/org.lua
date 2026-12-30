@@ -481,6 +481,7 @@ local function inline(own, lose)
 end
 local function indented(text, first, others)
 	--: is(text, String); is(first, String); is(others, String)
+	--: returns(String)
 	return first .. text:gsub("\n([^\n])", "\n" .. others .. "%1")
 end
 

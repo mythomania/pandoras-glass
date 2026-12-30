@@ -95,7 +95,7 @@ function M.new(o)
 	--: returns(Tools)
 	local plane, noted = o.plane, changes.new()
 	local stroke, fill, size = o.color, 0, o.size
-	attempt(function()
+	pcall(function()
 		local f = values.fields(o.saved)
 		stroke, fill, size = values.number(f.stroke), values.number(f.fill), values.number(f.size)
 	end)

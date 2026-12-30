@@ -78,10 +78,10 @@ function shapes.kinds(type)
 	kinds["nil"] = kinds.any and not (any and (any.kind == "some" or any.kind == "ordered" or any.of and any.kind == "param"))
 		or nil
 	for _, one in ipairs(list) do
-		if one.kind == "prim" and one.name == "Boolean" then
+		if one.kind == "prim" and one.plain == "Boolean" then
 			kinds["true"], kinds["false"] = true, true
 		elseif one.kind == "prim" then
-			kinds[one.name:lower()] = true
+			kinds[(one.plain or one.name):lower()] = true
 		elseif one.kind == "literal" then
 			kinds[one.base.name == "String" and "string" or tostring(one.value)] = true
 		else

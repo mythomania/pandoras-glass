@@ -77,7 +77,7 @@ return function(outside, start)
 		--: is(which, own_places.OwnFolder)
 		--: returns(own_places.OwnPlace)
 		local own = sys.own_places
-		return own and own.own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
+		return own and own.own_place(which) or own_places.here(sys.files, assert((sys.own_path(which))))
 	end
 	local function place_named(path)
 		--: is(path, String)
@@ -89,6 +89,7 @@ return function(outside, start)
 	local state = state_place.place_path
 	local function prepare(path)
 		--: is(path, String)
+		--: returns()
 		local ok, why = sys.files.make_private(path)
 		if not ok then log("Can't create " .. path .. ": " .. tostring(why)) end
 	end
@@ -96,6 +97,7 @@ return function(outside, start)
 
 	local function asks_in(folder)
 		--: is(folder, String)
+		--: returns(asks.Asking)
 		return asks.new({ files = sys.files, directory = folder .. "/asked", unix_time = sys.unix_time, random = sys.random })
 	end
 	local asked = asks_in(state)
@@ -305,7 +307,7 @@ return function(outside, start)
 		if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 		return path
 	end
-	local function own() return made(assert(sys.own_path("data")) .. "/things") end
+	local function own() return made(assert((sys.own_path("data"))) .. "/things") end
 
 	local function clock_now()
 		local now = sys.unix_time()
@@ -350,7 +352,7 @@ return function(outside, start)
 	--
 	-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
 	local own_settings, declared_settings = require("pdog.settings"), require("pdog.declared_settings")
-	local settings_at = assert(sys.own_path("settings"))
+	local settings_at = assert((sys.own_path("settings")))
 	local settings_path = settings_at .. "/" .. own_settings.NAME
 	-- early: what was wrong with the file before there were windows to say it in.
 	local early = nil --: is(early, Optional(String))
@@ -371,6 +373,7 @@ return function(outside, start)
 	local known_commands, known_types, known_cards = {}, {}, {} --: is(known_commands, List(declared.Known)); is(known_types, List(declared.Known)); is(known_cards, List(declared.Known))
 	local function add_known(all, name)
 		--: is(all, List(declared.Known)); is(name, String)
+		--: returns()
 		all[#all + 1] = { name = name }
 	end
 	for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then add_known(known_cards, card.id) end end
@@ -491,6 +494,7 @@ return function(outside, start)
 	end
 	local function picture_of(list, w, h, scale)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
+		--: returns(drawing.Surface)
 		local surface = drawing.new(sys.memory, w, h)
 		list:replay(surface, 0, 0, scale, sys.glyphs)
 		return surface
@@ -787,7 +791,7 @@ return function(outside, start)
 			return nil
 		end, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 		open_place = function(address, told) return remote_places.place(address, told) end,
-		open_inside = opener.open_inside, packing = require("pdog.starting.packing")(sys), many_converting = require("pdog.starting.converting")(sys, settings, log), further_image_formats = ways.cropping.formats, given_place = given.place, room = sys.room,
+		open_inside = opener.open_inside, packing = require("pdog.starting.packing")(sys), given_place = given.place, room = sys.room,
 		folder = disk.at, copy = function(placed, place, told) return disk.copy(placed, place, told) end, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = function(path) return disk.at(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 	program = made_program

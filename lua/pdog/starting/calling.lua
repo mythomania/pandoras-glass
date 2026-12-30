@@ -16,6 +16,7 @@ local STARTS_WITHIN_MS, ENDS_WITHIN_MS, AGAIN_MS = 20000, 1000, 50
 -- Whether what a link in /proc/self/fd leads to is something that a person types into.
 local function is_terminal(target)
 	--: is(target, String)
+	--: returns(Boolean)
 	return target:find("^/dev/pts/") ~= nil or target:find("^/dev/tty") ~= nil or target == "/dev/console"
 end
 
@@ -105,6 +106,7 @@ return function(o)
 		local await, answer, is_started, left = require("linux.answering").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
 		local function quoted(text)
 			--: is(text, String)
+			--: returns(String)
 			return "'" .. text:gsub("'", "'\\''") .. "'"
 		end
 		-- The result that the app left before it ended (pdog.starting.answers).

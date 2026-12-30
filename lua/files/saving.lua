@@ -43,6 +43,7 @@ return function(o)
 
 	local function answered(why)
 		--: is(why, String)
+		--: returns()
 		local order = orders[first]
 		if not order then return end
 		orders[first], first, waiting = nil, first + 1, waiting - order.bytes
@@ -63,6 +64,7 @@ return function(o)
 	end
 	local function send(order)
 		--: is(order, Order)
+		--: returns()
 		local own = link
 		if own then own:send(telling.packed({ telling.packed(order.words) })) end
 	end

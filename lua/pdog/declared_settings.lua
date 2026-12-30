@@ -34,6 +34,7 @@ local Font = {}
 Font.__index = Font
 function Font.read(at, format)
 	--: is(at, At); is(format, String)
+	--: returns(Font)
 	local face = declared.text({ is = "text", format = format }, function(text) return text ~= "" end, "the name of a font or the path of its file")
 	local faces = list(face) --: is(faces, declared.Kind(List(String)))
 	return setmetatable({
@@ -60,6 +61,7 @@ local Opacity = {}
 Opacity.__index = Opacity
 function Opacity.read(at)
 	--: is(at, At)
+	--: returns(Opacity)
 	return setmetatable({
 		default = optional(at, "default", PART, "Everything below that isn't set."),
 		window = setting(at, "window", PART, 0.75, "Windows."),
@@ -77,6 +79,7 @@ local BackdropEffects = {}
 BackdropEffects.__index = BackdropEffects
 function BackdropEffects.read(at)
 	--: is(at, At)
+	--: returns(BackdropEffects)
 	return setmetatable({
 		default = optional(at, "default", EFFECTS, "Everything below that isn't set. [{ kind = \"blur\" }]: blurred. []: none."),
 		window = optional(at, "window", EFFECTS, "Windows. Default: blurred, unless fully transparent."),
@@ -119,6 +122,7 @@ local ListSettings = {}
 ListSettings.__index = ListSettings
 function ListSettings.read(at, kind)
 	--: is(at, At); is(kind, arranging.Kind)
+	--: returns(ListSettings)
 	local ids = {} --: is(ids, List(String))
 	for i, one in ipairs(kind.parts) do ids[i] = one.id end
 	-- A property that people set is a part as well (pdog.set_parts), under a name that only the store knows.
@@ -164,6 +168,7 @@ local TypingHelp = {}
 TypingHelp.__index = TypingHelp
 function TypingHelp.read(at)
 	--: is(at, At)
+	--: returns(TypingHelp)
 	return setmetatable({
 		default = optional(at, "default", SWITCH, "Everything below that isn't set."),
 		problem_markers = setting(at, "problem_markers", SWITCH, true, "Mark errors in the text."),
@@ -187,6 +192,7 @@ local TextChecking = {}
 TextChecking.__index = TextChecking
 function TextChecking.read(at)
 	--: is(at, At)
+	--: returns(TextChecking)
 	return setmetatable({
 		confine_checkers = setting(at, "confine_checkers", SWITCH, true, "Run checkers in bubblewrap: read-only access to the file's folder, no network. Off: they run with your full access. Without bubblewrap, checkers only run when this is off."),
 		max_check_seconds = setting(at, "max_check_seconds", number(1, 600), 10, "Time limit for one check."),
@@ -199,6 +205,7 @@ local CodeHelp = {}
 CodeHelp.__index = CodeHelp
 function CodeHelp.read(at)
 	--: is(at, At)
+	--: returns(CodeHelp)
 	-- One line for each entry of pdog.starting.code_help.
 	return setmetatable({
 		enabled = setting(at, "enabled", SWITCH, true, "Use the programs below: errors, completion, definitions and uses. Each runs in bubblewrap, with read-only access to the project's folder and no network, from when a file is edited or a definition is looked up until its files are closed."),
@@ -216,6 +223,7 @@ local TextEditor = {}
 TextEditor.__index = TextEditor
 function TextEditor.read(at)
 	--: is(at, At)
+	--: returns(TextEditor)
 	return setmetatable({
 		line_numbers = optional(at, "line_numbers", SWITCH, "Default: on in code."),
 		wrap_lines = setting(at, "wrap_lines", SWITCH, true, "Wrap long lines at the edge of the window."),
@@ -232,6 +240,7 @@ local WindowControls = {}
 WindowControls.__index = WindowControls
 function WindowControls.read(at)
 	--: is(at, At)
+	--: returns(WindowControls)
 	return setmetatable({
 		default = optional(at, "default", SWITCH, "Everything below that isn't set."),
 		title = setting(at, "title", SWITCH, true, "The file's name. Notices and prompts are always shown."),
@@ -262,6 +271,7 @@ local Picture = {}
 Picture.__index = Picture
 function Picture.read(at)
 	--: is(at, At)
+	--: returns(Picture)
 	return setmetatable({
 		scaling_mode = setting(at, "scaling_mode", MODE, "fit", MODES),
 		nine_patch_edges_pixels = optional(at, "nine_patch_edges_pixels", FOUR_EDGES, EDGES),
@@ -272,6 +282,7 @@ local BackgroundPicture = {}
 BackgroundPicture.__index = BackgroundPicture
 function BackgroundPicture.read(at)
 	--: is(at, At)
+	--: returns(BackgroundPicture)
 	return setmetatable({
 		path = optional(at, "path", TEXT, "Path of the image, absolute or starting with ~/."),
 		scaling_mode = setting(at, "scaling_mode", MODE, "cover", MODES),
@@ -284,6 +295,7 @@ local CropTool = {}
 CropTool.__index = CropTool
 function CropTool.read(at)
 	--: is(at, At)
+	--: returns(CropTool)
 	return setmetatable({
 		shade_opacity = setting(at, "shade_opacity", PART, 0.7, "Opacity of the crop_shade color over the cropped-off area. 0: none."),
 		outline_scale = setting(at, "outline_scale", number(0, 4), 0, "Width of the outline around the kept area, relative to normal. 0: none."),
@@ -295,6 +307,7 @@ local Model = {}
 Model.__index = Model
 function Model.read(at)
 	--: is(at, At)
+	--: returns(Model)
 	return setmetatable({
 		directional_light_intensity = setting(at, "directional_light_intensity", number(0, 10), 1, "Intensity of the directional light. 0: off."),
 		ambient_light_intensity = setting(at, "ambient_light_intensity", number(0, 10), 1, "Intensity of the ambient light."),
@@ -311,6 +324,7 @@ local Colors = {}
 Colors.__index = Colors
 function Colors.read(at)
 	--: is(at, At)
+	--: returns(Colors)
 	return setmetatable({
 		background = setting(at, "background", COLOR, 0xffffffff, "Background."),
 		text = setting(at, "text", COLOR, 0xff1d2127, "Text."),
@@ -328,6 +342,7 @@ local MinimumTextContrast = {}
 MinimumTextContrast.__index = MinimumTextContrast
 function MinimumTextContrast.read(at)
 	--: is(at, At)
+	--: returns(MinimumTextContrast)
 	return setmetatable({
 		default = optional(at, "default", CONTRAST, "Everything below that isn't set."),
 		unblurred_backdrop = setting(at, "unblurred_backdrop", CONTRAST, 4.5, "Where the background isn't blurred."),
@@ -337,10 +352,12 @@ end
 
 local function read_font(at)
 	--: is(at, At)
+	--: returns(Font)
 	return Font.read(at, "font")
 end
 local function read_code_font(at)
 	--: is(at, At)
+	--: returns(Font)
 	return Font.read(at, "code font")
 end
 
@@ -348,6 +365,7 @@ local Stacking = {}
 Stacking.__index = Stacking
 function Stacking.read(at)
 	--: is(at, At)
+	--: returns(Stacking)
 	return setmetatable({
 		needs_readable_background = optional(at, "needs_readable_background", SWITCH, "Whether the window shows text that has to stay readable over other windows. Default: on for folders, text, tables and documents, off for images, videos and 3D models.", { unset = "by view" }),
 		opacity_gain = setting(at, "opacity_gain", PART, 0.5, "How much more opaque a window that needs a readable background is while it's over another window. 0: unchanged. 1: opaque."),
@@ -365,6 +383,7 @@ Layer.__index = Layer
 -- is_state: it's the table of a state, which has no states itself.
 local function read_layer(at, is_state)
 	--: is(at, At); is(is_state, Boolean)
+	--: returns(Layer)
 	-- The same settings again for each state. Only declared here: they're read where the layers are put together, with the state's table as one more layer.
 	if not is_state then for _, state in ipairs(STATES) do read_layer(section(at, state, STATES_ABOUT[state] or ""), true) end end
 	return setmetatable({
@@ -395,6 +414,7 @@ local function read_layer(at, is_state)
 end
 function Layer.read(at)
 	--: is(at, At)
+	--: returns(Layer)
 	return read_layer(at, false)
 end
 M.read_layer = Layer.read
@@ -405,6 +425,7 @@ local Appearance = {}
 Appearance.__index = Appearance
 function Appearance.read(at)
 	--: is(at, At)
+	--: returns(Appearance)
 	local kinds = {} --: is(kinds, List(Known))
 	for i, one in ipairs(at.known.types or {}) do kinds[i] = one end
 	kinds[#kinds + 1] = INTERFACE
@@ -425,6 +446,7 @@ local ModelLimits = {}
 ModelLimits.__index = ModelLimits
 function ModelLimits.read(at)
 	--: is(at, At)
+	--: returns(ModelLimits)
 	return setmetatable({
 		max_reader_memory_mebibytes = setting(at, "max_reader_memory_mebibytes", number(16, 16384), 512, "Memory limit of the process that reads a 3D model."),
 		max_read_seconds = setting(at, "max_read_seconds", number(1, 3600), 20, "Time limit for reading a 3D model."),
@@ -471,6 +493,7 @@ local JsonSchemas = {}
 JsonSchemas.__index = JsonSchemas
 function JsonSchemas.read(at)
 	--: is(at, At)
+	--: returns(JsonSchemas)
 	return setmetatable({
 		enabled_by_format = read_formats(cascade(at, "enabled_by_format", "Whether data files are validated against JSON Schemas, by format.")),
 		by_file_name = entries(at, "by_file_name", TEXT, {}, "File name or pattern such as *.app.json, and the URL or path of its schema, or none."),
@@ -481,6 +504,7 @@ local WebAccess = {}
 WebAccess.__index = WebAccess
 function WebAccess.read(at)
 	--: is(at, At)
+	--: returns(WebAccess)
 	local block = setting(at, "block", web_rules.BLOCKED, {}, "Never loaded, even if “allow” matches. An error in it blocks everything until it's fixed.")
 	local allow = setting(at, "allow", web_rules.ALLOWED, {}, "Loaded from the web without asking, such as images in a document. An empty entry, {}: everything.")
 	-- What isn't known may be a misspelled `block`.
@@ -492,6 +516,7 @@ local ClipboardHistory = {}
 ClipboardHistory.__index = ClipboardHistory
 function ClipboardHistory.read(at)
 	--: is(at, At)
+	--: returns(ClipboardHistory)
 	return setmetatable({
 		enabled = setting(at, "enabled", SWITCH, true, "Remember what is copied."),
 		record_other_programs = setting(at, "record_other_programs", SWITCH, true, "Also what is copied in other apps."),
@@ -507,6 +532,7 @@ local Sharing = {}
 Sharing.__index = Sharing
 function Sharing.read(at)
 	--: is(at, At)
+	--: returns(Sharing)
 	return setmetatable({
 		enabled = setting(at, "enabled", SWITCH, false, "Share files and folders with browsers on other devices."),
 		listen_addresses = setting(at, "listen_addresses", TEXTS, { "localhost" }, "Addresses to listen on: localhost, 0.0.0.0 for all networks, an IP address, or the path of a socket."),
@@ -522,6 +548,7 @@ local IndexedFolder = {}
 IndexedFolder.__index = IndexedFolder
 function IndexedFolder.read(at)
 	--: is(at, At)
+	--: returns(IndexedFolder)
 	return setmetatable({
 		allow_readable_copy = setting(at, "allow_readable_copy", SWITCH, false, "Index the folder although it's encrypted, removable or on another computer. The index holds a readable copy of its text."),
 		paused = setting(at, "paused", SWITCH, false, ""),
@@ -535,6 +562,7 @@ local SearchIndex = {}
 SearchIndex.__index = SearchIndex
 function SearchIndex.read(at)
 	--: is(at, At)
+	--: returns(SearchIndex)
 	return setmetatable({
 		index_after_first_search = setting(at, "index_after_first_search", SWITCH, false, "Index a folder after the first search in it, unless it's encrypted, removable or on another computer."),
 		excluded_file_names = setting(at, "excluded_file_names", TEXTS, PRIVATE, "Names and patterns of files that are never indexed. Default: files that usually hold passwords or keys."),
@@ -546,6 +574,7 @@ local Notebook = {}
 Notebook.__index = Notebook
 function Notebook.read(at)
 	--: is(at, At)
+	--: returns(Notebook)
 	return setmetatable({
 		format = setting(at, "format", choice({ "obsidian", "logseq", "org" }), "obsidian", "obsidian: Markdown files."),
 		journal_title_format = optional(at, "journal_title_format", TEXT, "Logseq: format of a journal page's title."),
@@ -558,6 +587,7 @@ local SavedServer = {}
 SavedServer.__index = SavedServer
 function SavedServer.read(at)
 	--: is(at, At)
+	--: returns(SavedServer)
 	return setmetatable({
 		address = setting(at, "address", TEXT, "", "Address of the folder, such as sftp://user@host/path. Passwords are never kept here."),
 	}, SavedServer)
@@ -567,6 +597,7 @@ local Magnifier = {}
 Magnifier.__index = Magnifier
 function Magnifier.read(at)
 	--: is(at, At)
+	--: returns(Magnifier)
 	return setmetatable({
 		initial_magnification = setting(at, "initial_magnification", number(1, 64), 2, "Magnification when it's opened, relative to the content around it."),
 		max_magnification = setting(at, "max_magnification", number(1, 64), 16, "Largest magnification, relative to the content around it. The smallest is 1."),
@@ -578,6 +609,7 @@ local Sound = {}
 Sound.__index = Sound
 function Sound.read(at)
 	--: is(at, At)
+	--: returns(Sound)
 	return setmetatable({
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
@@ -600,6 +632,7 @@ local Tabs = {}
 Tabs.__index = Tabs
 function Tabs.read(at)
 	--: is(at, At)
+	--: returns(Tabs)
 	return setmetatable({
 		open_folder_in = setting(at, "open_folder_in", choice(OPENS_IN), "same_tab", "Where a folder opens from another window. same_tab: in its place, with Back leading there again."),
 		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "new_window", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
@@ -611,6 +644,7 @@ local Desktop = {}
 Desktop.__index = Desktop
 function Desktop.read(at)
 	--: is(at, At)
+	--: returns(Desktop)
 	return setmetatable({
 		keep_running_without_windows = setting(at, "keep_running_without_windows", SWITCH, false, "Keep running after the last window is closed."),
 		accept_drops_on_desktop = setting(at, "accept_drops_on_desktop", SWITCH, false, "Open files dropped on the desktop. Clicks on the desktop then don't reach other apps."),
@@ -629,6 +663,7 @@ local Settings = {}
 Settings.__index = Settings
 function Settings.read(at)
 	--: is(at, At)
+	--: returns(Settings)
 	local cards = { "none", "auto" } --: is(cards, List(String))
 	for _, one in ipairs(at.known.graphics_cards or {}) do cards[#cards + 1] = one.name end
 	local card = declared.text({ is = "text", choices = cards }, function(text) return text == "none" or text == "auto" or text:find("^%x%x%x%x:%x%x%x%x$") ~= nil end, "\"none\", \"auto\" or a PCI ID such as \"1002:744c\"")
@@ -643,7 +678,7 @@ function Settings.read(at)
 		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
-		most_conversions_at_once = optional(at, "most_conversions_at_once", whole(1, 64), "How many images are converted at a time when several are. More use more processor cores and memory.", { unset = "by free processor cores and memory" }),
+		most_conversions_at_once = optional(at, "most_conversions_at_once", whole(1, 64), "How many images are converted at a time when several are. Nothing in the app converts several yet, so this has no effect.", { unset = "by free processor cores and memory" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type. In each, unfocused and over_window hold the same settings for windows in that state, and override all of the others.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),

@@ -39,6 +39,7 @@ return function(memory)
 		local begins = "\120\1"
 		local function flush(is_last)
 			--: is(is_last, Boolean)
+			--: returns()
 			for i = 0, size - 1 do
 				a = a + bytes:get(i)
 				b = b + a
@@ -49,6 +50,7 @@ return function(memory)
 		end
 		local function put(value)
 			--: is(value, Number)
+			--: returns()
 			if size == PART then flush(false) end
 			bytes:set(size, value)
 			size = size + 1

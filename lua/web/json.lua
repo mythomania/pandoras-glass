@@ -31,6 +31,7 @@ local HUGE = math.huge
 
 function M.is_utf8(s)
 	--: is(s, String)
+	--: returns(Boolean)
 	local i, n = s:find("[\128-\255]") or #s + 1, #s
 	while i <= n do
 		local b = byte(s, i) or 0
@@ -61,12 +62,14 @@ local ESCAPES = { ['"'] = '"', ["\\"] = "\\", ["/"] = "/", b = "\b", f = "\f", n
 local function skip(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Number)
 	return text:find("[^ \t\r\n]", at) or #text + 1
 end
 
 local function hex(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local digits = text:match("^%x%x%x%x", at)
 	return digits and tonumber(digits, 16) or error("a \\u without its four digits", 0)
 end
@@ -207,12 +210,13 @@ local function read(text, deepest, how)
 	--: is(deepest, Optional(Number))
 	--: is(how, How)
 	--: returns(Optional(Json), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), how)
 		if skip(text, after) <= #text then error("more after the value", 0) end
-		-- attempt takes false for a result like any other.
 		return value
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 function M.read(text, deepest, pause)
 	--: is(text, String); is(deepest, Optional(Number)); is(pause, Optional(Function({}, {})))
@@ -223,13 +227,13 @@ function M.read_at(text, at, deepest)
 	--: is(text, String); is(at, Number); is(deepest, Optional(Number))
 	--: returns(Optional(Json), Number, Optional(String))
 	local after = at
-	local value, why = attempt(function()
+	local worked, value_or_why = pcall(function()
 		local own, stop = read_value(text, at, DEEPEST - (deepest or DEEPEST), USUAL)
 		after = stop
 		return own
 	end)
-	if value == nil then return nil, after, why end
-	return value, after, nil
+	if not worked then return nil, after, value_or_why end
+	return value_or_why, after, nil
 end
 function M.read_any(text)
 	--: is(text, String)
@@ -278,6 +282,7 @@ end
 
 function M.number(n)
 	--: is(n, Number)
+	--: returns(String)
 	if n ~= n or n == HUGE or n == -HUGE then error("a number that isn't finite", 0) end
 	if n == floor(n) and n > -2 ^ 53 and n < 2 ^ 53 then return ("%d"):format(n) end
 	-- As few digits as give the same number again, so that 50.12 doesn't become 50.119999999999997.

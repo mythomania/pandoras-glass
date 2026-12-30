@@ -98,6 +98,7 @@ Viewing.__index = Viewing
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Viewing)
 	local page = { root = tree.element("html", {}, -1), quirks = "no" }
 	--: is(page, tree.Page)
 	local texts, pieces, held, former, sheets_held, opened, waiting, old, found, found_in = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
@@ -113,6 +114,7 @@ end
 
 local function wrote(self)
 	--: is(self, Viewing)
+	--: returns()
 	self.version = self.version + 1
 	self.changes:wrote("")
 end
@@ -177,6 +179,7 @@ local function image_of(self, element)
 	self.held[address] = own
 	local function shows(image)
 		--: is(image, paints.Image)
+		--: returns()
 		if self.held[address] ~= own then return end
 		own.image = image
 		self.laid, self.pieces = nil, {}
@@ -210,6 +213,7 @@ local function setting_of(self)
 	local room, own = self.room, self.options.fonts
 	local function zero(families)
 		--: is(families, List(String))
+		--: returns(Number)
 		return own.of(families, 400, false).metrics(1000).zero / 1000
 	end
 	local setting = { w = room.w, h = room.h, screen_w = room.screen_w, screen_h = room.screen_h, density = room.density, is_dark = self.options.is_dark(), text_px = 16, zero = zero }
@@ -219,6 +223,7 @@ end
 
 local function reopen(self)
 	--: is(self, Viewing)
+	--: returns()
 	local own = { self.sheet }
 	--: is(own, List(String))
 	self.sheets = styles.open(self.page, { sheets = self.sheet ~= "" and own or nil, found = function(address)
@@ -230,6 +235,7 @@ end
 -- A number for what a piece says, as its name must not be as long as itself.
 local function sum_of(text)
 	--: is(text, String)
+	--: returns(String)
 	local a, b = 5381, 52711
 	for i = 1, #text do
 		local one = text:byte(i) or 0
@@ -322,6 +328,7 @@ end
 
 function Viewing:fit(w, h, screen_w, screen_h, density)
 	--: is(w, Number); is(h, Number); is(screen_w, Number); is(screen_h, Number); is(density, Number)
+	--: returns()
 	local room = self.room
 	if w == room.w and h == room.h and density == room.density and screen_w == room.screen_w and screen_h == room.screen_h then return end
 	local new = { w = w, h = h, screen_w = screen_w, screen_h = screen_h, density = density }
@@ -350,6 +357,7 @@ end
 
 function Viewing:show(source, is_newer)
 	--: is(source, Source); is(is_newer, Optional(Boolean))
+	--: returns()
 	local before, from, to = self.laid, self.from, self.to
 	-- Where the ends of what is selected were, by what they are in.
 	--: Kept = { key = String, nth = Number, byte = Number, text = String }
@@ -554,6 +562,7 @@ function Viewing:piece(key)
 	end)
 	local function add(element, rect)
 		--: is(element, Optional(Element)); is(rect, inline.Rect)
+		--: returns()
 		local around = lead_of(element)
 		if not around then return end
 		local known = by_element[around]
@@ -669,6 +678,7 @@ end
 
 function Viewing:draw(key, list, is_behind, is_body)
 	--: is(key, String); is(list, lists.DisplayList); is(is_behind, Boolean); is(is_body, Boolean)
+	--: returns()
 	local one, own, formula = self:piece(key), lay(self), self.formula
 	if not one or not formula then return end
 	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.halo and self.options.halo() or nil, bare = own.bare }
@@ -735,6 +745,7 @@ end
 
 function Viewing:select(from, to)
 	--: is(from, Optional(Point)); is(to, Optional(Point))
+	--: returns()
 	self.from, self.to = from, to
 	self.changes:wrote("selection")
 end
@@ -743,6 +754,7 @@ function Viewing:unselect() if self.from then self:select(nil, nil) end end
 
 function Viewing:select_word(point)
 	--: is(point, Point)
+	--: returns()
 	local text = text_of(self, point.text)
 	local cps, offsets = utf8.decode(text)
 	local ends, from = segment.word_breaks(cps), 0
@@ -757,6 +769,7 @@ end
 
 function Viewing:select_block(point)
 	--: is(point, Point)
+	--: returns()
 	self:select({ text = point.text, byte = 0 }, { text = point.text, byte = #text_of(self, point.text) })
 end
 
@@ -808,6 +821,7 @@ local TEXTS = 64
 
 function Viewing:find(wanted, ignores_case)
 	--: is(wanted, String); is(ignores_case, Boolean)
+	--: returns()
 	local by_text = {}
 	--: is(by_text, Map(Number, List(Found)))
 	self.wanted, self.ignores_case, self.found, self.found_in, self.looked = wanted, ignores_case, {}, by_text, 0
@@ -859,6 +873,7 @@ end
 -- Whether one is known that begins there or after it.
 function Viewing:has_found_from(point)
 	--: is(point, Point)
+	--: returns(Boolean)
 	local last = self.found[#self.found]
 	return last ~= nil and (last.text > point.text or last.text == point.text and last.from >= point.byte)
 end
@@ -866,6 +881,7 @@ end
 -- The first that begins there or after it, which can be one more than there are.
 local function first_from(self, point)
 	--: is(self, Viewing); is(point, Point)
+	--: returns(Number)
 	local low, high = 1, #self.found + 1
 	while low < high do
 		local middle = floor((low + high) / 2)
@@ -918,6 +934,7 @@ end
 
 function Viewing:has_text(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	local own = lay(self)
 	local leaf = own.flow.leaves[own.index[key] or 0]
 	return leaf ~= nil and leaf.to >= leaf.from

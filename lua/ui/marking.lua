@@ -37,6 +37,7 @@ Menu.__index = Menu
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Menu)
 	local menu = setmetatable({ o = o, shown = nil, near = nil, changes = changes.new() }, Menu)
 	--: is(menu.shown, Optional(Shown)); is(menu.near, Optional(nears.Near))
 	return menu
@@ -47,6 +48,7 @@ local function angle_of(slot) return (slot - 1) / SLOTS * 2 * pi end
 local function slot_toward(dx, dy)
 	--: is(dx, Number)
 	--: is(dy, Number)
+	--: returns(Number)
 	return floor(atan2(dx, -dy) / (2 * pi) * SLOTS + 0.5) % SLOTS + 1
 end
 
@@ -172,6 +174,7 @@ end
 
 local function show(self)
 	--: is(self, Menu)
+	--: returns()
 	local shown = self.shown
 	if not shown or self.near then return end
 	self.near = self.o.open(function() return element(self) end, shown.x, shown.y, function(what, x, y)
@@ -186,6 +189,7 @@ function Menu:open(x, y, is_held, slots, chosen)
 	--: is(is_held, Boolean)
 	--: is(slots, Map(Number, Item))
 	--: is(chosen, Chosen)
+	--: returns()
 	self:close()
 	local shown = { x = x, y = y, is_held = is_held, slots = slots, chosen = chosen, active = nil, since = self.o.now_ms(), boxes = {}, w = 0, h = 0, from = nil } --: is(shown, Shown)
 	self.shown = shown
@@ -231,6 +235,7 @@ end
 function Menu:move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	local slot = under(self, x, y)
@@ -253,6 +258,7 @@ end
 function Menu:press(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	local slot = under(self, x, y)
@@ -264,6 +270,7 @@ end
 function Menu:release(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	local from, slot = shown.from, under(self, x, y)
@@ -303,6 +310,7 @@ end
 local function toward(self, slot)
 	--: is(self, Menu)
 	--: is(slot, Number)
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	for far = 0, SLOTS / 2 do
@@ -315,6 +323,7 @@ end
 local function go(self, by)
 	--: is(self, Menu)
 	--: is(by, Number)
+	--: returns()
 	local shown = self.shown
 	if not shown then return end
 	local at = shown.active or by > 0 and 0 or 1

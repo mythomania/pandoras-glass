@@ -41,8 +41,8 @@ return function(options)
 		--: is(output, List(String))
 		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said = (said .. bytes):sub(-2000) end, ended = function(ending)
 			if is_stopped then return told({ is = "stopped" }) end
-			local value = ending.code == 0 and attempt(function() return json.read(table.concat(output)) end) or nil
-			if value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
+			local worked, value = pcall(function() return json.read(table.concat(output)) end)
+			if ending.code ~= 0 or not worked or value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
 			told(results.done(value))
 		end })
 		if not started then return results.later(options.tools, told, results.failed(why or "")) end
@@ -89,8 +89,9 @@ return function(options)
 	return { list_accounts = function(told)
 		return run(hledger.print.call({ hledger.print.raw("--no-conf"), hledger.print.file(options.file_name), hledger.print.output_format("json") }), function(result)
 			if result.is ~= "done" then return told(result) end
-			local known, why = attempt(function() return read(result.value) end)
-			if not known then return told(results.failed(why or "")) end
+			local worked, known_or_why = pcall(function() return read(result.value) end)
+			if not worked then return told(results.failed(known_or_why)) end
+			local known = known_or_why
 			local all = {}
 			--: is(all, List(accounts.Account))
 			for i, one in ipairs(known) do

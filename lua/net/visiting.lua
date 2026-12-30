@@ -40,6 +40,7 @@ return function(options)
 	local function is_below(host, outer)
 		--: is(host, String)
 		--: is(outer, String)
+		--: returns(Boolean)
 		return host == outer or host:sub(-#outer - 1) == "." .. outer
 	end
 	-- RFC 6265. Joined values are split again where a name with "=" follows a comma.
@@ -103,6 +104,7 @@ return function(options)
 		end
 		local function later(why)
 			--: is(why, String)
+			--: returns()
 			tools.wake(function() finish(results.failed(why)) end, tools.now_ms())
 		end
 		local function go(method, address, body, step)

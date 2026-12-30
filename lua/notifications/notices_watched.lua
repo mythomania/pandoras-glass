@@ -26,6 +26,7 @@ local Notice_whole = weak_map() --: is(Notice_whole, Map(Notice, notices.Notice)
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -37,6 +38,7 @@ function kinds.Urgency(_)
 end
 function texts.Urgency(value)
 	--: is(value, notices.Urgency)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -90,11 +92,13 @@ function kinds.Notice(watcher)
 end
 function texts.Notice(value)
 	--: is(value, Notice)
+	--: returns(String)
 	return watching.fields("Notice", watching.field("sender_name", watching.optional_text(watching.quoted)(value.sender_name)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
 end
 function walks.Notice(value, visitor)
 	--: is(value, Notice)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Notice
 	if take then take(value) end
 end
@@ -125,11 +129,13 @@ function kinds.Came(watcher)
 end
 function texts.Came(value)
 	--: is(value, Came)
+	--: returns(String)
 	return watching.fields("Came", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.Came(value, visitor)
 	--: is(value, Came)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Notice(value.notice, visitor)
 end
 
@@ -159,11 +165,13 @@ function kinds.ChangedNotice(watcher)
 end
 function texts.ChangedNotice(value)
 	--: is(value, ChangedNotice)
+	--: returns(String)
 	return watching.fields("ChangedNotice", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.ChangedNotice(value, visitor)
 	--: is(value, ChangedNotice)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Notice(value.notice, visitor)
 end
 
@@ -193,11 +201,13 @@ function kinds.TakenBack(watcher)
 end
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
+	--: returns(String)
 	return watching.fields("TakenBack", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Notice(value.notice, visitor)
 end
 
@@ -227,11 +237,13 @@ function kinds.SeenElsewhere(watcher)
 end
 function texts.SeenElsewhere(value)
 	--: is(value, SeenElsewhere)
+	--: returns(String)
 	return watching.fields("SeenElsewhere", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.SeenElsewhere(value, visitor)
 	--: is(value, SeenElsewhere)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.Notice(value.notice, visitor)
 end
 
@@ -240,6 +252,7 @@ function kinds.Happening(watcher)
 	--: returns(watching.Kind(notices.Happening, Happening))
 	local function note(value)
 		--: is(value, notices.Happening)
+		--: returns(Happening)
 		if value.is == "came" then return kinds.Came(watcher).note(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).note(value)
 		elseif value.is == "taken back" then return kinds.TakenBack(watcher).note(value)
@@ -247,6 +260,7 @@ function kinds.Happening(watcher)
 	end
 	local function unwrap(value)
 		--: is(value, notices.Happening)
+		--: returns(notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).unwrap(value)
 		elseif value.is == "taken back" then return kinds.TakenBack(watcher).unwrap(value)
@@ -254,6 +268,7 @@ function kinds.Happening(watcher)
 	end
 	local function wrap(value)
 		--: is(value, notices.Happening)
+		--: returns(notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).wrap(value)
 		elseif value.is == "taken back" then return kinds.TakenBack(watcher).wrap(value)
@@ -263,6 +278,7 @@ function kinds.Happening(watcher)
 end
 function texts.Happening(value)
 	--: is(value, Happening)
+	--: returns(String)
 		if value.is == "came" then return texts.Came(value)
 		elseif value.is == "changed" then return texts.ChangedNotice(value)
 		elseif value.is == "taken back" then return texts.TakenBack(value)
@@ -271,6 +287,7 @@ end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "came" then walks.Came(value, visitor)
 		elseif value.is == "changed" then walks.ChangedNotice(value, visitor)
 		elseif value.is == "taken back" then walks.TakenBack(value, visitor)
@@ -305,11 +322,13 @@ function kinds.Notices(watcher)
 end
 function texts.Notices(_)
 	--: is(_, notices.Notices)
+	--: returns(String)
 	return "Notices"
 end
 function walks.Notices(value, visitor)
 	--: is(value, notices.Notices)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Notices
 	if take then take(value) end
 end
@@ -337,6 +356,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "notices.Notice.choose" then
 		walks.Notice(call.on, visitor)
 	elseif call.does == "notices.Notice.dismiss" then

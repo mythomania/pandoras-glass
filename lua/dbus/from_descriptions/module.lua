@@ -144,7 +144,7 @@ local function module(interface, from)
 		if not writers[name] then
 			writers[name] = true
 			local lines = { "function writing." .. name .. "(to, value)", "\t--: is(to, wire.Writer)",
-				"\t--: is(value, " .. (one.code == "{" and declare(one) or lua_type(one)) .. ")" }
+				"\t--: is(value, " .. (one.code == "{" and declare(one) or lua_type(one)) .. ")", "\t--: returns()" }
 			if one.code == "a" and one.of[1].code == "{" and has_simple_keys(one) then
 				lines[#lines + 1] = "\twire.write_map(to, value, " .. write_function(one.of[1].of[1]) .. ", " .. write_function(one.of[1].of[2]) .. ")"
 			elseif one.code == "a" then
@@ -207,7 +207,7 @@ local function module(interface, from)
 			local read, result = record(method.outputs, method.name .. "Answer")
 			local fields = method.is_silent and ", silent = true" or ""
 			add((method.is_old and "-- Only for programs that still use it.\n" or "") .. "function call." .. method.name .. "(object" .. table.concat(names) .. ", options, done)\n\t--: is(object, services.Object)"
-				.. table.concat(told) .. "\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n"
+				.. table.concat(told) .. "\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
 				.. '\treturn calls.call(object, { interface = NAME, member = "' .. method.name .. '", signature = "' .. signature_of(method.inputs) .. '", within = options.within, no_start = options.no_start,\n'
 				.. "\t\tmay_ask = options.may_ask" .. fields .. ", write = " .. (#statements == 0 and "calls.write_nothing" or "function(to)\n\t\t--: is(to, wire.Writer)" .. table.concat(statements) .. "\n\tend")
 				.. ' }, "' .. (method.is_silent and "" or signature_of(method.outputs)) .. '", ' .. (method.is_silent and "calls.nothing" or read) .. ", done)\nend")
@@ -217,7 +217,7 @@ local function module(interface, from)
 		if is_new("hear ", signal.name) then
 			tables.hear = true
 			local read, result = record(signal.args, signal.name .. "Signal")
-			add("function hear." .. signal.name .. "(object, heard)\n\t--: is(object, services.Object)\n\t--: is(heard, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n"
+			add("function hear." .. signal.name .. "(object, heard)\n\t--: is(object, services.Object)\n\t--: is(heard, Function({ Optional(" .. result .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
 				.. '\treturn calls.hear(object, NAME, "' .. signal.name .. '", "' .. signature_of(signal.args) .. '", ' .. read .. ", heard)\nend")
 		end
 	end
@@ -234,13 +234,13 @@ local function module(interface, from)
 				rows[#rows + 1] = '\t["' .. property.name .. '"] = { signature = "' .. property.signature .. '", read = function(from, all)\n\t\t--: is(from, wire.Reader)\n\t\t--: is(all, Properties)\n\t\tall.'
 					.. property.name:gsub("[^%w_]", "_") .. " = " .. read_expression(one) .. "\n\tend },"
 				if property.tells == "never" then seldom[#seldom + 1] = property.name end
-				add("function read." .. property.name:gsub("[^%w_]", "_") .. "(" .. options .. "\t--: is(done, Function({ Optional(" .. kind .. "), Optional(problems.Problem) }, {}))\n"
+				add("function read." .. property.name:gsub("[^%w_]", "_") .. "(" .. options .. "\t--: is(done, Function({ Optional(" .. kind .. "), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
 					.. '\treturn calls.read(object, NAME, "' .. property.name .. '", "' .. property.signature .. '", ' .. read_function(one) .. ", options, done)\nend")
 			end
 			if property.can_write then
 				tables.write = true
 				add("function write." .. property.name:gsub("[^%w_]", "_") .. "(object, value, options, done)\n\t--: is(object, services.Object)\n\t--: is(value, " .. kind
-					.. ")\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))\n"
+					.. ")\n\t--: is(options, services.Options)\n\t--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))\n\t--: returns(Function({}, {}))\n"
 					.. '\treturn calls.write(object, NAME, "' .. property.name .. '", "' .. property.signature .. '", function(to)\n\t\t--: is(to, wire.Writer)\n\t\t' .. write_statement(one, "value") .. "\n\tend, options, done)\nend")
 			end
 		end
@@ -293,6 +293,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

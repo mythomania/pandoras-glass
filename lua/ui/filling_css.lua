@@ -24,6 +24,7 @@ end
 local function address_of(pictures, name)
 	--: is(pictures, Pictures)
 	--: is(name, String)
+	--: returns(String)
 	local address = picture_of(pictures, name).address:gsub('"', "%%22"):gsub("\\", "%%5C"):gsub("\n", "")
 	return 'url("' .. address .. '")'
 end

@@ -80,6 +80,7 @@ local by_ending, by_name = {}, {}
 --: is(by_ending, Map(String, Format)); is(by_name, Map(String, Format))
 local function add(id, most_bytes, language_, endings, names)
 	--: is(id, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
+	--: returns(Format)
 	local label = id
 	for _, one in ipairs(format_names.all) do if one.id == id then label = one.label end end
 	local own = { id = id, label = label, language = language_, is_large = function(content)

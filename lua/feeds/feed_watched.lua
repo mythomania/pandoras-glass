@@ -32,6 +32,7 @@ local Entry_whole = weak_map() --: is(Entry_whole, Map(Entry, feed.Entry))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -71,19 +72,23 @@ end
 local function walk_folder_NewPlace(value, visitor)
 	--: is(value, folder.NewPlace)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.NewPlace(value, folder_visitor(visitor))
 end
 local function kind_folder_NewPlace(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.NewPlace, folder.NewPlace))
 	return folder_watched.kinds.NewPlace(folder_watcher(watcher))
 end
 local function walk_folder_PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.PlacedFile(value, folder_visitor(visitor))
 end
 local function kind_folder_PlacedFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
 	return folder_watched.kinds.PlacedFile(folder_watcher(watcher))
 end
 
@@ -100,6 +105,7 @@ function kinds.About(watcher)
 end
 function texts.About(value)
 	--: is(value, About)
+	--: returns(String)
 	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)))
 end
 
@@ -110,6 +116,7 @@ function kinds.MediumType(_)
 end
 function texts.MediumType(value)
 	--: is(value, feed.MediumType)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -150,11 +157,13 @@ function kinds.Medium(watcher)
 end
 function texts.Medium(value)
 	--: is(value, feed.Medium)
+	--: returns(String)
 	return watching.fields("Medium", watching.field("is", texts.MediumType(value.is)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)) .. watching.field("height_pixels", watching.optional_text(watching.number_text)(value.height_pixels)))
 end
 function walks.Medium(value, visitor)
 	--: is(value, feed.Medium)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Medium
 	if take then take(value) end
 end
@@ -201,11 +210,13 @@ function kinds.Entry(watcher)
 end
 function texts.Entry(value)
 	--: is(value, Entry)
+	--: returns(String)
 	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)) .. watching.field("authors", watching.list_text(watching.quoted)(value.authors)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("published_at_unix_seconds", watching.optional_text(watching.number_text)(value.published_at_unix_seconds)))
 end
 function walks.Entry(value, visitor)
 	--: is(value, Entry)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Entry
 	if take then take(value) end
 end
@@ -256,11 +267,13 @@ function kinds.Feed(watcher)
 end
 function texts.Feed(_)
 	--: is(_, feed.Feed)
+	--: returns(String)
 	return "Feed"
 end
 function walks.Feed(value, visitor)
 	--: is(value, feed.Feed)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Feed
 	if take then take(value) end
 end
@@ -295,6 +308,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

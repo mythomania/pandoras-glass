@@ -84,6 +84,7 @@ function M.new(tools, service)
 		--: is(pattern, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Listed) }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(loaded)
 			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(files)
 				local all, by_name = {}, {}
@@ -111,6 +112,7 @@ function M.new(tools, service)
 		--: is(patterns, List(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(manager.Struct_ssssssouso) }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, patterns, OPTIONS, done) end, fail, function(loaded) next_(loaded.units) end)
 	end
 
@@ -120,6 +122,7 @@ function M.new(tools, service)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ services.Object }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.LoadUnit(object, name, OPTIONS, done) end, fail, function(answer) next_(service.object(answer.unit)) end)
 	end
 	function own.look(steps, name, fail, next_)
@@ -127,6 +130,7 @@ function M.new(tools, service)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ unit_made.Properties }, {}))
+		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return unit_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_scope(steps, name, fail, next_)
@@ -134,6 +138,7 @@ function M.new(tools, service)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ scope_made.Properties }, {}))
+		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return scope_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_timer(steps, name, fail, next_)
@@ -141,6 +146,7 @@ function M.new(tools, service)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ timer_made.Properties }, {}))
+		--: returns()
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return timer_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_service(steps, name, fail, next_)
@@ -148,6 +154,7 @@ function M.new(tools, service)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Both }, {}))
+		--: returns()
 		find(steps, name, fail, function(unit)
 			M.once(steps, function(tell) return service_made.follow(unit, OPTIONS, tell) end, fail, function(about)
 				M.once(steps, function(tell) return unit_made.follow(unit, OPTIONS, tell) end, fail, function(all) next_({ unit = all, service = about }) end)
@@ -179,6 +186,7 @@ function M.new(tools, service)
 		local stop = function() end
 		local function finish(result)
 			--: is(result, String)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			stop()
@@ -195,12 +203,14 @@ function M.new(tools, service)
 		end)
 		local function lost(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			is_over = true
 			stop()
 			fail(trouble)
 		end
 		local function took(path)
 			--: is(path, String)
+			--: returns()
 			job = path
 			local result = ended[path]
 			if begun then begun() end
@@ -221,6 +231,7 @@ function M.new(tools, service)
 		local begin = function() end
 		local function fail(why)
 			--: is(why, String)
+			--: returns()
 			if is_stopped then return end
 			for _, one in ipairs(stops) do one() end
 			stops = {}

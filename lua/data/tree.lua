@@ -50,15 +50,18 @@ end
 
 function M.add_spot(node, span)
 	--: is(node, Node); is(span, Span)
+	--: returns()
 	if node.spots == NO_SPANS then node.spots = { span } else node.spots[#node.spots + 1] = span end
 end
 function M.add_span(node, span)
 	--: is(node, Node); is(span, Span)
+	--: returns()
 	if node.spans == NO_SPANS then node.spans = { span } else node.spans[#node.spans + 1] = span end
 end
 
 function M.is_holder(node)
 	--: is(node, Node)
+	--: returns(Boolean)
 	return node.kind == "record" or node.kind == "list" or node.kind == "file"
 end
 local is_holder = M.is_holder
@@ -70,6 +73,7 @@ function M.finish(text, root, comments, twice, pause)
 	--: is(starts, List(Entry)); is(mistakes, List(language.Mistake))
 	local function start(entry)
 		--: is(entry, Entry)
+		--: returns()
 		if entry.from < last_at then is_sorted = false end
 		last_at = entry.from
 		starts[#starts + 1] = entry
@@ -167,6 +171,7 @@ local function said_of(node, changed)
 	--: is(out, List(String))
 	local function put(name, said)
 		--: is(name, String); is(said, String)
+		--: returns()
 		out[#out + 1], out[#out + 2], out[#out + 3], out[#out + 4] = #name .. ":", name, "=", said
 	end
 	if wanted then for _, one in ipairs(wanted) do put(one.name, one.node and said_of(one.node, changed) or one.said) end
@@ -216,6 +221,7 @@ local function glimpse_of(node)
 	--: is(out, List(String))
 	local function put(text)
 		--: is(text, String)
+		--: returns()
 		out[#out + 1], long = text, long + #text
 	end
 	local function look(one, is_inner)

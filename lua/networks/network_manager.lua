@@ -56,6 +56,7 @@ local DEVICE_NO_SECRETS = 7
 local function has(flags, bit)
 	--: is(flags, Number)
 	--: is(bit, Number)
+	--: returns(Boolean)
 	return math.floor(flags / bit) % 2 == 1
 end
 local function text(value)
@@ -81,6 +82,7 @@ local function secured(settings, key, login)
 	--: is(settings, Settings)
 	--: is(key, String)
 	--: is(login, results.Login)
+	--: returns()
 	local own = {} --: is(own, Map(String, values.Variant))
 	for name, value in pairs(settings[SECURITY] or {}) do own[name] = value end
 	if key == "account" then
@@ -141,6 +143,7 @@ return function(tools, bus)
 		end
 		local function need(is_first)
 			--: is(is_first, Boolean)
+			--: returns()
 			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return join(way, own, tell) end }
 			--: is(needs, networks.NeedsPassword)
 			finish(results.done(needs))
@@ -187,6 +190,7 @@ return function(tools, bus)
 		end)
 		local function begun(own)
 			--: is(own, String)
+			--: returns()
 			path = own
 			check()
 			if is_over then return end
@@ -254,6 +258,7 @@ return function(tools, bus)
 		--: is(objects, bus_objects.Objects)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Profile) }, {}))
+		--: returns()
 		local left, all = bus_objects.each(objects, connection_made.NAME), {}
 		--: is(all, List(Profile))
 		local function next_one()
@@ -360,6 +365,7 @@ return function(tools, bus)
 
 	local function look_around(told)
 		--: is(told, results.Told(Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_objects.find(steps, root, told, function(objects)
 			local left = bus_objects.each(objects, wireless_made.NAME)
@@ -376,6 +382,7 @@ return function(tools, bus)
 						local function tell(now, problem)
 							--: is(now, Optional(wireless_made.Properties))
 							--: is(problem, Optional(problems.Problem))
+							--: returns()
 							if is_told then return end
 							is_told = true
 							own.stop()

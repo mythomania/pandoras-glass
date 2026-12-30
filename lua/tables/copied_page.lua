@@ -14,6 +14,7 @@ local MOST_BYTES, MOST_CELLS, WIDEST = 2 ^ 24, 100000, 1000
 
 local function set(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {} --: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
 	return all

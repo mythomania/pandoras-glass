@@ -38,6 +38,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 	--: is(open, Map(Number, Done))
 	local function write(fields)
 		--: is(fields, Fields)
+		--: returns()
 		fields.jsonrpc = "2.0"
 		send(json.write({ is = "object", fields = fields }))
 	end
@@ -51,6 +52,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 			if id == nil then return on_note(method, params) end
 			local function refuse(code, why)
 				--: is(code, Number); is(why, String)
+				--: returns()
 				local failure = { is = "object", fields = { code = code, message = why } }
 				--: is(failure, Json)
 				write({ id = id, error = failure })
@@ -111,6 +113,7 @@ end
 
 function M.lines(emit)
 	--: is(emit, Function({ String }, {}))
+	--: returns(Function({ String }, {}))
 	local parts = {}
 	--: is(parts, List(String))
 	return function(data)

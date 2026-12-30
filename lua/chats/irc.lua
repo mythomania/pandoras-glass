@@ -34,6 +34,7 @@ return function(options)
 	--: is(followers, Set(Hearer))
 	local function each(tell)
 		--: is(tell, Function({ Hearer }, {}))
+		--: returns()
 		local all = {}
 		--: is(all, List(Hearer))
 		for one in pairs(followers) do all[#all + 1] = one end
@@ -43,6 +44,7 @@ return function(options)
 	local function say(sender, text)
 		--: is(sender, String)
 		--: is(text, String)
+		--: returns(Message)
 		local own = nil
 		--: is(own, Optional(Message))
 		local message = { key = nil, sender_name = sender, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = sender == nick, answers = nil, file = nil,
@@ -54,6 +56,7 @@ return function(options)
 	end
 	local function away(why)
 		--: is(why, String)
+		--: returns()
 		is_in = false
 		each(function(one)
 			one.has_missed = one.has_begun
@@ -62,6 +65,7 @@ return function(options)
 	end
 	local function begin(one)
 		--: is(one, Hearer)
+		--: returns()
 		local has_missed = one.has_missed
 		one.has_begun, one.has_missed = true, false
 		one.follower.started({ can_have_missed_some = has_missed })
@@ -69,6 +73,7 @@ return function(options)
 	local join
 	local function heard(happening)
 		--: is(happening, services.Happening)
+		--: returns()
 		if happening.is == "away" then return away(happening.why) end
 		if happening.is == "there" then
 			is_in, nick = false, options.nick

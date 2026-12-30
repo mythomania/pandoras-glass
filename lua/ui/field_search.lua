@@ -55,6 +55,7 @@ function M.new(field, timers)
 
 	local function choose(at)
 		--: is(at, Number)
+		--: returns()
 		local one = all[at]
 		if not one then return end
 		on:select(one.from, one.to)
@@ -115,6 +116,7 @@ function M.new(field, timers)
 
 	local function search_for(text)
 		--: is(text, String)
+		--: returns()
 		sought = text
 		with, wrong = nil, nil
 		if text ~= "" then
@@ -145,6 +147,7 @@ function M.new(field, timers)
 
 	local function find(text)
 		--: is(text, String)
+		--: returns()
 		local worn = field.worn
 		if worn then worn.editor.found = text ~= "" and mark or nil end
 		if text ~= sought then goes = text ~= "" end
@@ -155,6 +158,7 @@ function M.new(field, timers)
 
 	local function check(name, so)
 		--: is(name, String); is(so, Boolean)
+		--: returns()
 		options[name] = so
 		goes = sought ~= ""
 		search_for(sought)
@@ -164,6 +168,7 @@ function M.new(field, timers)
 
 	local function go(by)
 		--: is(by, Number)
+		--: returns()
 		up_to_date()
 		if #all == 0 then return end
 		local from, to = on:selection()
@@ -189,6 +194,7 @@ function M.new(field, timers)
 
 	local function replace(by)
 		--: is(by, String)
+		--: returns()
 		up_to_date()
 		local at = current()
 		local one, matcher = all[at or 0], with

@@ -365,6 +365,7 @@ local function read(parts)
 	-- list: the style of the list that this is in, and how deep that is.
 	blocks_in = function(element, out, list, depth)
 		--: is(element, Element); is(out, List(Block)); is(list, Optional(String)); is(depth, Number)
+		--: returns()
 		local go = blocks_in
 		if not go then return end
 		-- Each line of code is a paragraph of its own. The one that is still open:
@@ -514,12 +515,13 @@ function M.reader(tools)
 					local folder = path:match("^(.+)/content%.xml$")
 					if folder then objects[folder] = text end
 				end
-				local ok, reading, why = attempt(function()
+				local worked, read_or_why = pcall(function()
 					local own, trouble = read({ content = found["content.xml"] or "", styles = found["styles.xml"], about = found["meta.xml"], objects = objects })
 					return { reading = own, why = trouble }
 				end)
-				local got = ok and ok.reading
-				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (ok and ok.why or reading or why or ""))) end
+				if not worked then return told(results.failed("it isn't a readable OpenDocument text: " .. read_or_why)) end
+				local got = read_or_why.reading
+				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (read_or_why.why or ""))) end
 				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, change = nil, suggest = nil, read_picture = function(picture, heard)
 					return archive.read(percent.decoded(picture.address), heard)
 				end, find_in_source = nil, leads_to = source.leads_to(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)

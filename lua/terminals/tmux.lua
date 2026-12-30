@@ -42,6 +42,7 @@ local BYTES_AT_ONCE = 400
 -- As one word of tmux's own language: what could mean something there is written as a number.
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return '"' .. text:gsub("[^%w _./:=,@+-]", function(one) return ("\\%03o"):format(one:byte(1) or 0) end) .. '"'
 end
 M.quoted = quoted
@@ -78,6 +79,7 @@ function M.list_sessions(options, told)
 	--: is(names, List(String)); is(link, Optional(streams.Link))
 	local function tell(result)
 		--: is(result, results.Result(List(String)))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if link then link:close() end
@@ -99,11 +101,13 @@ end
 -- What tmux says if there is no such session, or no session at all.
 function M.is_nobody_there(why)
 	--: is(why, String)
+	--: returns(Boolean)
 	return why:find("can't find session", 1, true) ~= nil or why:find("no server running", 1, true) ~= nil or why:find("error connecting to", 1, true) ~= nil or why:find("no sessions", 1, true) ~= nil
 end
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(terminal.Terminals, Function({}, {}))
 	local tools, session = options.tools, options.session
 	local link, is_opening, is_closed, is_absent, is_ready, pause = nil, false, false, false, false, FIRST_MS
 	--: is(link, Optional(streams.Link)); is(is_opening, Boolean); is(is_closed, Boolean); is(is_absent, Boolean); is(is_ready, Boolean)
@@ -142,6 +146,7 @@ function M.new(options)
 	local function load(pane, then_do)
 		--: is(pane, Pane)
 		--: is(then_do, Optional(Function({}, {})))
+		--: returns()
 		local formats = { "#{alternate_on}", "#{cursor_x}", "#{cursor_y}", "#{keypad_flag}", "#{pane_width}", "#{pane_height}", "#{scroll_region_upper}", "#{scroll_region_lower}", "#{history_size}", "#{?#{==:#{alternate_saved_x},},0,#{alternate_saved_x}}",
 			"#{?#{==:#{alternate_saved_y},},0,#{alternate_saved_y}}", "#{pane_dead}" }
 		for _, mode in ipairs(MODES) do formats[#formats + 1] = "#{" .. (mode[1] or "") .. "}" end
@@ -162,6 +167,7 @@ function M.new(options)
 			local shown_rows = (numbers[12] == 1 and history > 0) and rows - 1 or rows
 			local function add(lines)
 				--: is(lines, List(String))
+				--: returns()
 				for i = 1, shown_rows do out[#out + 1] = (lines[i] or "") .. "\27[m" .. (i < shown_rows and "\r\n" or "") end
 			end
 			if is_other then
@@ -290,6 +296,7 @@ function M.new(options)
 	-- why: nil if the session isn't there any more, or never was.
 	local function broke(why)
 		--: is(why, Optional(String))
+		--: returns()
 		if link then link:close() end
 		local all, asking = asked, waiting
 		link, is_opening, asked, waiting, block, is_ready = nil, false, {}, {}, nil, false
@@ -331,6 +338,7 @@ function M.new(options)
 	local last_error = nil --: is(last_error, Optional(String))
 	local function notified(line)
 		--: is(line, String)
+		--: returns()
 		local id, bytes = line:match("^%%output (%%%d+) (.*)$")
 		local pane = id and panes[id]
 		if pane and bytes then
@@ -341,6 +349,7 @@ function M.new(options)
 
 	local function heard(line)
 		--: is(line, String)
+		--: returns()
 		local number, flags = line:match("^%%begin %d+ (%d+) (%d+)$")
 		local own = block
 		if not own then
@@ -408,6 +417,7 @@ function M.new(options)
 	-- Once it's known what there is: act(nil), or act(why).
 	local function when_ready(act)
 		--: is(act, Function({ Optional(String) }, {}))
+		--: returns()
 		if is_ready then return act(nil) end
 		waiting[#waiting + 1] = act
 		open()
@@ -416,6 +426,7 @@ function M.new(options)
 	local function start_now(new, told)
 		--: is(new, terminal.NewTerminal)
 		--: is(told, results.Told(Terminal))
+		--: returns()
 		local size = new.size
 		local parts = { 'new-window -d -a -t ":{end}" -P -F "#{pane_id}" -n ', quoted((new.name:gsub("#", "##"))), " -c ", quoted((new.directory:gsub("#", "##"))) }
 		for _, one in ipairs(new.environment) do parts[#parts + 1] = " -e " .. quoted(one.name .. "=" .. one.value) end
@@ -438,6 +449,7 @@ function M.new(options)
 			local is_over = false
 			local function tell(result)
 				--: is(result, results.Result(List(Terminal)))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(result)

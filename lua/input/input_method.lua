@@ -77,12 +77,14 @@ local DBUS_DEST, DBUS_PATH, DBUS_IFACE = "org.freedesktop.DBus", "/org/freedeskt
 
 local function is_cont(s, i)
 	--: is(s, String)
+	--: returns(Boolean)
 	return s:find("^[\128-\191]", i) ~= nil
 end
 
 -- Code points in bytes [0, n) of s.
 local function chars_before(s, n)
 	--: is(s, String)
+	--: returns(Number)
 	local count = 0
 	for i = 1, math.min(n, #s) do
 		if not is_cont(s, i) then count = count + 1 end
@@ -93,6 +95,7 @@ end
 -- Byte offset of the code point n code points after byte offset o.
 local function advance(s, o, n)
 	--: is(s, String)
+	--: returns(Number)
 	while n > 0 and o < #s do
 		o = o + 1
 		while is_cont(s, o + 1) do o = o + 1 end
@@ -145,6 +148,7 @@ end
 -- points; no text for anything else.
 local function ibus_unwrap(v)
 	--: is(v, Optional(value.Value))
+	--: returns(String, List(Attribute))
 	local attrs = {}
 	--: Attribute = { type = Number, value = Number, start = Number, finish = Number }
 	--: is(attrs, List(Attribute))
@@ -171,6 +175,7 @@ end
 function M.new(system, callbacks)
 	--: is(system, System)
 	--: is(callbacks, Callbacks)
+	--: returns(IM)
 	local queue = {}
 	--: is(queue, List(Waiting))
 	return setmetatable({ system = system, callbacks = callbacks, queue = queue, focused = false, state = nil,
@@ -184,6 +189,7 @@ end
 
 function IM:watch(conn)
 	--: is(conn, Bus)
+	--: returns()
 	conn:watch(function()
 		conn:pump(0)
 		self:send_pending()
@@ -195,6 +201,7 @@ end
 -- count as not handled, and the next focused text field looks again.
 function IM:lost(conn)
 	--: is(conn, Optional(Bus))
+	--: returns()
 	if conn then
 		conn:close()
 		if conn == self.session then self.session = nil end
@@ -282,6 +289,7 @@ function IM:attach(ic, owner, listeners)
 	--: is(ic, Context)
 	--: is(owner, Optional(String))
 	--: is(listeners, Map(String, Listener))
+	--: returns()
 	self.ic, self.searching, self.sent = ic, false, nothing_told()
 	for member, fn in pairs(listeners) do
 		ic.stops[#ic.stops + 1] = ic.conn:subscribe({ sender = owner, path = ic.path, interface = ic.iface, member = member },
@@ -291,6 +299,7 @@ end
 
 function IM:attach_fcitx(conn, owner, path)
 	--: is(conn, Bus)
+	--: returns()
 	local ic = { kind = "fcitx", conn = conn, dest = owner, iface = FCITX_IC_IFACE, path = path, stops = {}, no_v2 = false }
 	--: is(ic, Context)
 	self:attach(ic, owner, {
@@ -313,6 +322,7 @@ end
 function IM:attach_ibus(conn, owner, path)
 	--: is(conn, Bus)
 	--: is(owner, Optional(String))
+	--: returns()
 	local ic = { kind = "ibus", conn = conn, dest = IBUS_NAME, iface = IBUS_IC_IFACE, path = path, stops = {}, no_v2 = false }
 	--: is(ic, Context)
 	local function preedit(b)
@@ -351,6 +361,7 @@ end
 function IM:ic_call(member, sig, args, on_reply)
 	--: is(args, List(value.Value))
 	--: is(on_reply, Optional(OnReply))
+	--: returns()
 	local ic = self.ic
 	if ic then ic.conn:call(ic.dest, ic.path, ic.iface, member, sig, args, on_reply) end
 end
@@ -395,6 +406,7 @@ end
 function IM:send_rect(ic, r, scale)
 	--: is(ic, Context)
 	--: is(r, Rect)
+	--: returns()
 	local rect = { number(math.floor(r.x)), number(math.floor(r.y)), number(math.ceil(r.w)), number(math.ceil(r.h)) }
 	--: is(rect, List(value.Value))
 	if ic.kind == "ibus" then
@@ -415,6 +427,7 @@ end
 
 function IM:set_state(state)
 	--: is(state, Optional(Field))
+	--: returns()
 	local was = self.state
 	self.state = state
 	if state and not was then
@@ -446,6 +459,7 @@ end
 
 function IM:commit(text)
 	--: is(text, Optional(String))
+	--: returns()
 	if not text then return end
 	local p = self:next_event()
 	if p then p.commit = (p.commit or "") .. text end
@@ -462,6 +476,7 @@ end
 
 local function preedit_key(p)
 	--: is(p, Optional(Preedit))
+	--: returns(String)
 	if not p then return "" end
 	local parts = { p.text, tostring(p.cursor_begin), tostring(p.cursor_end) }
 	for _, seg in ipairs(p.segments or {}) do parts[#parts + 1] = seg.start .. ":" .. seg.finish .. seg.style end
@@ -471,6 +486,7 @@ end
 -- Takes a new preedit; an event follows when it differs from the shown one.
 function IM:set_preedit(p)
 	--: is(p, Optional(Preedit))
+	--: returns()
 	if preedit_key(p) == preedit_key(self.preedit) then return end
 	self.preedit = p
 	self:next_event()
@@ -490,6 +506,7 @@ end
 -- fcitx: segments (text, format flags) and the caret as a byte offset.
 function IM:fcitx_preedit(segments, cursor)
 	--: is(segments, List(value.Value))
+	--: returns()
 	local text, styled = "", {}
 	--: is(styled, List(Segment))
 	for _, seg in ipairs(segments) do
@@ -507,6 +524,7 @@ end
 -- highlight wins over underline.
 local function flatten(ranges)
 	--: is(ranges, List(Segment))
+	--: returns(List(Segment))
 	local cuts, seen = {}, {}
 	for _, r in ipairs(ranges) do
 		for _, o in ipairs({ r.start, r.finish }) do
@@ -540,6 +558,7 @@ end
 -- IBus: an IBusText, the caret in code points, and whether it is shown.
 function IM:ibus_preedit(v, cursor, visible)
 	--: is(v, Optional(value.Value))
+	--: returns()
 	local text, attrs = ibus_unwrap(v)
 	local styled = {}
 	--: is(styled, List(Segment))
@@ -566,6 +585,7 @@ end
 function IM:delete_chars(offset, size)
 	--: is(offset, Optional(Number))
 	--: is(size, Optional(Number))
+	--: returns()
 	local st = self.state
 	if not st or not offset or not size then return end
 	-- What is deleted ends at or after the caret, and starts at or before it.
@@ -598,6 +618,7 @@ end
 
 function IM:key(k, deliver)
 	--: is(k, Key)
+	--: returns()
 	local ic = self.ic
 	local waits = ic ~= nil and self:active()
 	local e = { deliver = deliver, answered = not waits, handled = false, deadline = self.system.now_ms() + KEY_ANSWER_MS }

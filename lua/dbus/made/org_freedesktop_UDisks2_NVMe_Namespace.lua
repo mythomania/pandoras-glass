@@ -49,6 +49,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -57,6 +58,7 @@ function call.FormatNamespace(object, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "FormatNamespace", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -68,6 +70,7 @@ function read.NSID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NSID", "u", calls.reading.u, options, done)
 end
 
@@ -75,6 +78,7 @@ function read.NGUID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NGUID", "s", calls.reading.s, options, done)
 end
 
@@ -82,6 +86,7 @@ function read.EUI64(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EUI64", "s", calls.reading.s, options, done)
 end
 
@@ -89,6 +94,7 @@ function read.UUID(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UUID", "s", calls.reading.s, options, done)
 end
 
@@ -96,6 +102,7 @@ function read.WWN(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "WWN", "s", calls.reading.s, options, done)
 end
 
@@ -103,6 +110,7 @@ function read.LBAFormats(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_qqy)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LBAFormats", "a(qqy)", reading.aSqqyE, options, done)
 end
 
@@ -110,6 +118,7 @@ function read.FormattedLBASize(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Struct_qqy), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FormattedLBASize", "(qqy)", reading.SqqyE, options, done)
 end
 
@@ -117,6 +126,7 @@ function read.NamespaceSize(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NamespaceSize", "t", calls.reading.t, options, done)
 end
 
@@ -124,6 +134,7 @@ function read.NamespaceCapacity(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NamespaceCapacity", "t", calls.reading.t, options, done)
 end
 
@@ -131,6 +142,7 @@ function read.NamespaceUtilization(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NamespaceUtilization", "t", calls.reading.t, options, done)
 end
 
@@ -138,6 +150,7 @@ function read.FormatPercentRemaining(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FormatPercentRemaining", "i", calls.reading.i, options, done)
 end
 
@@ -232,6 +245,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

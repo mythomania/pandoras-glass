@@ -34,6 +34,7 @@ local ROUNDS, BACK, BACK_BY, MOST_BACK = 8, 4096, 8, 2 ^ 18
 
 local function number_bytes(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 16777216) % 256)
 end
 
@@ -54,6 +55,7 @@ return function(o)
 		--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean))
 		local function take(names)
 			--: is(names, List(String))
+			--: returns()
 			for _, name in ipairs(names) do
 				local inner = languages.called(all, name)
 				if inner and not taken[inner.name] and can_be_used(inner) then taken[inner.name], wanted[#wanted + 1] = true, inner end

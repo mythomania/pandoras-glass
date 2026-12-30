@@ -86,13 +86,13 @@ local floor = math.floor
 --   starts: the functions that have to be called before all others, and weren't yet. forever: keeps what C never lets go of
 -- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: values to keep
 -- alive
---: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
+--: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(String) }
 --: Shown = { given = List(Cell), list = List(ShownCell) }
 --: Region = { memory = Memory, is_written = Boolean, reads = Map(String, Boolean) }
 --: File = { digest = String, bytes = Function({}, { String }), close = Function({}, {}), load = Function({}, { Address }) }
 --: Functions = { begin = Function({ Loaded, Address, List(Cell), List(Handle), List(Memory) }, { Running }),
 --:     finish = Function({ Running }, {}), enter = Function({}, { Optional(Running), Optional(Shown) }),
---:     leave = Function({ Running, Shown, Boolean, Address }, {}), separate = Function({ String, List(Region) }, {}),
+--:     leave = Function({ Running, Shown, Boolean, String }, {}), separate = Function({ String, List(Region) }, {}),
 --:     put_handle = Function({ String, Memory, Number, Link, Optional(Handle), Loaded }, {}),
 --:     put_memory = Function({ String, Memory, Number, Link, Optional(Memory), Loaded }, {}),
 --:     put_text = Function({ String, Memory, Number, Link, Optional(String) }, {}),
@@ -163,6 +163,7 @@ end
 -- Reads a little-endian integer of `size` bytes after the byte `at`.
 local function number_in(text, at, size)
 	--: is(text, String); is(at, Number); is(size, Number)
+	--: returns(Number)
 	local value, scale = 0, 1
 	for _, byte in ipairs({ text:byte(at + 1, at + size) }) do
 		value, scale = value + byte * scale, scale * 256
@@ -172,6 +173,7 @@ end
 
 local function hexadecimal(text)
 	--: is(text, String)
+	--: returns(String)
 	local digits = {}
 	for index, byte in ipairs({ text:byte(1, -1) }) do
 		digits[index] = ("%02x"):format(byte)
@@ -196,12 +198,14 @@ return function(outside)
 	-- Errors are raised at the code that used the memory.
 	function tools.out_of_range(memory, index)
 		--: is(memory, Memory)
+		--: returns()
 		error("index " .. (type(index) == "number" and ("%.17g"):format(index) or type(index)) .. " in a "
 			.. memory.layout.name .. " with a size of " .. ("%d"):format(memory.length), 4)
 	end
 
 	function tools.index(memory, index)
 		--: is(memory, Memory)
+		--: returns()
 		if not (index >= 0 and index < memory.length) then
 			tools.out_of_range(memory, index)
 		end
@@ -216,6 +220,7 @@ return function(outside)
 
 	function tools.writable(memory)
 		--: is(memory, Memory)
+		--: returns()
 		if memory.store.count ~= 0 then
 			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", because C is using it"), 3)
 		end
@@ -224,6 +229,7 @@ return function(outside)
 	-- What was checked in shared memory can be something else by the time it's used.
 	function tools.unshared(memory)
 		--: is(memory, Memory)
+		--: returns()
 		if memory.store.is_shared then
 			error("this " .. memory.layout.name .. " is shared with other processes, so it can only be read and written as numbers", 3)
 		end
@@ -232,6 +238,7 @@ return function(outside)
 	-- Makes content written by the library permanently read-only, so that it can be passed back. If it didn't fit, nothing is sealed.
 	function tools.seal(memory, name, length)
 		--: is(memory, Memory); is(name, String); is(length, Number)
+		--: returns()
 		if length > 0 and length <= memory.length then
 			memory.store.count = memory.store.count + 1
 			memory.store.made = { name = name, address = memory.p, length = length }
@@ -240,6 +247,7 @@ return function(outside)
 
 	function tools.from(label, memory, name)
 		--: is(label, String); is(memory, Memory); is(name, String)
+		--: returns()
 		local made = memory.store.made
 		if not made or made.name ~= name or made.address ~= memory.p or made.length ~= memory.length then
 			error(label .. " has to be exactly what " .. name .. " wrote", 3)
@@ -249,6 +257,7 @@ return function(outside)
 	-- Returns both rounded down to whole numbers.
 	function tools.range(memory, from, count)
 		--: is(memory, Memory)
+		--: returns(Number, Number)
 		if not (from >= 0 and count >= 0 and from + count <= memory.length) then
 			error(("%.17g elements from %.17g in a %s with a size of %d"):format(count, from, memory.layout.name, memory.length), 3)
 		end
@@ -257,6 +266,7 @@ return function(outside)
 
 	local function allocate(layout, size)
 		--: is(layout, Layout); is(size, Number)
+		--: returns(Memory)
 		if type(size) ~= "number" or not (size >= 0 and size < 2 ^ 31 / layout.size - 1) then
 			error("a " .. layout.name .. " can't have a size of " .. tostring(size), 3)
 		end
@@ -271,6 +281,7 @@ return function(outside)
 	-- The product of two lengths from C. Two negative ones would result in a positive product.
 	function tools.product(one, other, less)
 		--: is(less, Number)
+		--: returns(Number)
 		local rows, columns = tonumber(one), tonumber(other)
 		if not rows or not columns or rows < less or columns < less then
 			error("C returned a length of " .. tostring(one) .. " times " .. tostring(other), 3)
@@ -281,6 +292,7 @@ return function(outside)
 	-- A copy of C's memory.
 	function tools.copied(layout, address, size)
 		--: is(layout, Layout); is(address, Address); is(size, Number)
+		--: returns(Memory)
 		local memory = allocate(layout, size)
 		if memory.length > 0 then
 			raw.copy(memory, address, memory.length * layout.size)
@@ -291,16 +303,19 @@ return function(outside)
 	-- Memory for a callback to fill, and what puts it where C expects it after that.
 	function tools.room(layout, size)
 		--: is(layout, Layout); is(size, Number)
+		--: returns(Memory)
 		return allocate(layout, size)
 	end
 	function tools.fill(address, memory)
 		--: is(address, Address); is(memory, Memory)
+		--: returns()
 		raw.copy_out(address, memory, memory.length * memory.layout.size)
 	end
 
 	-- Like `copied`, for one struct that states its own size in bytes, which can differ from its declaration.
 	function tools.copied_whole(layout, address, size_field)
 		--: is(layout, Layout); is(address, Address); is(size_field, String)
+		--: returns(Memory)
 		local extent = raw.field(layout, address, size_field)
 		if extent < layout.smallest then
 			error("C says that its " .. layout.name .. " has " .. extent .. " bytes, which is less than its fields need", 3)
@@ -314,6 +329,7 @@ return function(outside)
 	-- C's own memory, read-only, valid while its owners live.
 	function tools.window(layout, address, size, owners)
 		--: is(layout, Layout); is(address, Address); is(size, Number); is(owners, List(Cell))
+		--: returns(Memory)
 		local store = cells.new(address)
 		for _, owner in ipairs(owners) do
 			if owner.is_shown then
@@ -333,6 +349,7 @@ return function(outside)
 	-- C's own memory that Lua may also write to.
 	function tools.mapping(layout, address, size, owner)
 		--: is(layout, Layout); is(address, Address); is(size, Number); is(owner, Cell)
+		--: returns(Memory)
 		local store = cells.new(address)
 		cells.keep(store, owner)
 		return raw.memory_at(layout, address, size, raw.guard(function()
@@ -345,6 +362,7 @@ return function(outside)
 	-- Checks that a parameter is a memory of this layout with at least `least` elements.
 	function tools.memory(label, layout, value, least)
 		--: is(label, String); is(layout, Layout); is(value, Memory); is(least, Number)
+		--: returns()
 		if type(value) ~= "table" or value.layout ~= layout then
 			checks.refuse(label, "a " .. layout.name, value)
 		elseif value.length < least then
@@ -358,6 +376,7 @@ return function(outside)
 	local function add_regions(list, memory, is_written, reads, prefix)
 		--: is(list, List(Taken)); is(memory, Memory); is(is_written, Boolean); is(reads, Map(String, Boolean))
 		--: is(prefix, String)
+		--: returns()
 		local layout = memory.layout
 		list[#list + 1] = { from = raw.number_of(memory.p), is_written = is_written,
 			size = layout.carrier and layout.carrier.room(memory) or memory.length * layout.size }
@@ -374,6 +393,7 @@ return function(outside)
 	-- Checks that no two memories overlap if C writes to one of them.
 	local function separate(label, given)
 		--: is(label, String); is(given, List(Region))
+		--: returns()
 		local list = {}
 		--: is(list, List(Taken))
 		for _, one in ipairs(given) do
@@ -392,6 +412,7 @@ return function(outside)
 	-- A cell for a String that C keeps.
 	function tools.kept_text(text)
 		--: is(text, String)
+		--: returns(Cell)
 		local cell = cells.new()
 		raw.anchor(cell, text)
 		return cell
@@ -402,6 +423,7 @@ return function(outside)
 	-- count bytes of a struct, at an offset; is_text: only up to a zero.
 	function tools.bytes_at(memory, index, offset, count, is_text)
 		--: is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number); is(is_text, Boolean)
+		--: returns(String)
 		local most = memory.extent and math.max(memory.extent - offset, 0) or count
 		local whole = raw.string_of(raw.place(memory, index, offset), most)
 		return is_text and whole:match("^[^%z]*") or whole
@@ -411,6 +433,7 @@ return function(outside)
 	function tools.put_bytes(label, memory, index, offset, count, text, is_text)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number)
 		--: is(text, String); is(is_text, Boolean)
+		--: returns()
 		-- C needs a terminating zero.
 		local most = is_text and count - 1 or count
 		if type(text) ~= "string" or #text > most then
@@ -424,6 +447,7 @@ return function(outside)
 	-- Checks that a text in a field is zero-terminated.
 	function tools.ends(label, memory, index, offset, count)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number)
+		--: returns()
 		if not raw.string_of(raw.place(memory, index, offset), count):find("%z") then
 			error(label .. ": C wrote a string without a zero byte at the end", 3)
 		end
@@ -432,6 +456,7 @@ return function(outside)
 	-- Looks up names used by generated wrappers, which must exist.
 	local function layout_of(library, name)
 		--: is(library, Loaded)
+		--: returns(Layout)
 		local layout = library.layouts[name]
 		if not layout then
 			error("the description of the library lacks the struct " .. name, 0)
@@ -440,6 +465,7 @@ return function(outside)
 	end
 	local function kind_of(library, name)
 		--: is(library, Loaded); is(name, String)
+		--: returns(Kind)
 		local kind = library.kinds[name]
 		if not kind then
 			error("the description of the library lacks the kind " .. name, 0)
@@ -450,6 +476,7 @@ return function(outside)
 	-- The values assigned to fields with addresses or handles. `connect` writes them into C's memory.
 	local function links_of(memory, index)
 		--: is(memory, Memory); is(index, Number)
+		--: returns(Links)
 		index = floor(index)
 		local own = memory.links[index]
 		if not own then
@@ -463,6 +490,7 @@ return function(outside)
 	local function put_handle(label, memory, index, link, value, library)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Handle))
 		--: is(library, Loaded)
+		--: returns()
 		if value ~= nil then
 			cells.handle(label, kind_of(library, link.kind), value)
 		end
@@ -471,6 +499,7 @@ return function(outside)
 	local function put_memory(label, memory, index, link, value, library)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Memory))
 		--: is(library, Loaded)
+		--: returns()
 		if value ~= nil then
 			tools.memory(label, layout_of(library, link.memory), value, 0)
 		end
@@ -479,6 +508,7 @@ return function(outside)
 
 	local function put_text(label, memory, index, link, value)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(String))
+		--: returns()
 		if value ~= nil then
 			checks.text(label, value)
 		end
@@ -486,6 +516,7 @@ return function(outside)
 	end
 	local function put_function(label, memory, index, link, value)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Function({}, {})))
+		--: returns()
 		if value ~= nil and type(value) ~= "function" then
 			checks.refuse(label, "a function", value)
 		end
@@ -495,6 +526,7 @@ return function(outside)
 	-- Copies what a returned struct points to, because it may not stay valid.
 	local function fetch(memory, library)
 		--: is(memory, Memory); is(library, Loaded)
+		--: returns()
 		for index = 0, memory.length - 1 do
 			for _, link in ipairs(memory.layout.links or {}) do
 				local address, length = link.read(memory.p, index), link.length
@@ -520,6 +552,7 @@ return function(outside)
 	local function lend(label, memory, index, link, f, library)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(f, Function({}, {}))
 		--: is(library, Loaded)
+		--: returns()
 		local convert = link.convert
 		if convert then
 			local cell = tools.callback(library, label, link.type, f, convert, link.answer, link.is_through, link.has_threads)
@@ -531,6 +564,7 @@ return function(outside)
 	-- Restores all callback fields that were replaced since `lent` had `count` entries.
 	local function give_back(count)
 		--: is(count, Number)
+		--: returns()
 		while #lent > count do
 			local one = table.remove(lent)
 			if one then
@@ -543,6 +577,7 @@ return function(outside)
 	-- Instead of give_back, if the object `keeper` keeps the callbacks.
 	function tools.keep_lent(label, count, keeper)
 		--: is(label, String); is(count, Number); is(keeper, Cell)
+		--: returns()
 		while #lent > count do
 			local one = table.remove(lent)
 			if one then
@@ -556,6 +591,7 @@ return function(outside)
 	-- The same if C never lets go of them, nor of the memory that they are in, which keeps their addresses.
 	function tools.keep_lent_forever(library, count, store)
 		--: is(library, Loaded); is(count, Number); is(store, Cell)
+		--: returns()
 		cells.keep(library.forever, store)
 		while #lent > count do
 			local one = table.remove(lent)
@@ -571,6 +607,7 @@ return function(outside)
 	local function connect(label, memory, is_read, reads, library, before)
 		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
 		--: is(library, Loaded); is(before, String)
+		--: returns()
 		local layout, p, check = memory.layout, memory.p, memory.layout.check
 		if is_read and check then
 			check(label, memory)
@@ -634,12 +671,14 @@ return function(outside)
 	function tools.connect(label, memory, is_read, reads, library)
 		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
 		--: is(library, Loaded)
+		--: returns()
 		return connect(label, memory, is_read, reads, library, "")
 	end
 	-- Like `connect`, for a struct with callbacks, which stay until give_back. Returns the count for give_back.
 	function tools.lend(label, memory, is_read, reads, library)
 		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
 		--: is(library, Loaded)
+		--: returns(Number)
 		local count = #lent
 		raw.attempt(function()
 			connect(label, memory, is_read, reads, library, "")
@@ -653,6 +692,7 @@ return function(outside)
 	-- Reads the handles that C wrote after a struct. has_worked: whether the call succeeded, so that C wrote something
 	local function settle(memory, reads, has_worked, before)
 		--: is(memory, Memory); is(reads, Map(String, Boolean)); is(has_worked, Boolean); is(before, String)
+		--: returns()
 		for index, own in pairs(memory.links) do
 			for _, link in ipairs(memory.layout.links or {}) do
 				local value, path = own.memories[link.name], before .. link.name
@@ -669,6 +709,7 @@ return function(outside)
 	end
 	function tools.settle(memory, reads, has_worked)
 		--: is(memory, Optional(Memory)); is(reads, Map(String, Boolean)); is(has_worked, Boolean)
+		--: returns()
 		-- nil if NULL was passed.
 		if memory then settle(memory, reads, has_worked, "") end
 	end
@@ -688,12 +729,13 @@ return function(outside)
 		local call = failed
 		failed = nil
 		if call then
-			error(call.message, 0)
+			error(call.message or "", 0)
 		end
 	end
 
 	local function new_running(given, anchors, library)
 		--: is(given, List(Cell)); is(anchors, Optional(Address)); is(library, Optional(Loaded))
+		--: returns(Running)
 		local call = { given = given, anchors = anchors, failed = false, library = library }
 		--: is(call, Running)
 		return call
@@ -702,10 +744,12 @@ return function(outside)
 	-- Collects the cells of a call's arguments: handles, memories and their content.
 	local function add_handle(list, handle)
 		--: is(list, List(Cell)); is(handle, Handle)
+		--: returns()
 		list[#list + 1] = handle.cell
 	end
 	local function add_memory(list, memory)
 		--: is(list, List(Cell)); is(memory, Memory)
+		--: returns()
 		list[#list + 1] = memory.store
 		for _, own in pairs(memory.links) do
 			for _, inner in pairs(own.memories) do
@@ -724,6 +768,7 @@ return function(outside)
 	local function begin(library, given, used, handles, memories_)
 		--: is(library, Loaded); is(given, Address); is(used, List(Cell)); is(handles, List(Handle))
 		--: is(memories_, List(Memory))
+		--: returns(Running)
 		if #running >= DEEPEST then
 			error("too many calls of C inside of callbacks", 4)
 		end
@@ -751,6 +796,7 @@ return function(outside)
 	end
 	local function finish(call)
 		--: is(call, Running)
+		--: returns()
 		running[#running] = nil
 		local library = call.library
 		if library then
@@ -775,7 +821,8 @@ return function(outside)
 		return call, shown
 	end
 	local function leave(call, shown, has_failed, message)
-		--: is(call, Running); is(shown, Shown); is(has_failed, Boolean); is(message, Address)
+		--: is(call, Running); is(shown, Shown); is(has_failed, Boolean); is(message, String)
+		--: returns()
 		cells.hide(shown.list)
 		if has_failed then
 			call.failed, call.message = true, message
@@ -789,6 +836,7 @@ return function(outside)
 	function tools.callback(library, label, type_, f, convert, answer, is_through, has_threads)
 		--: is(library, Loaded); is(label, String); is(type_, String); is(f, Function({}, {})); is(convert, Address)
 		--: is(answer, Optional(Address)); is(is_through, Boolean); is(has_threads, Boolean)
+		--: returns(Cell)
 		if type(f) ~= "function" then
 			checks.refuse(label, "a function", f)
 		elseif has_threads and library.has_threads then
@@ -822,6 +870,7 @@ return function(outside)
 	-- Records that a library may start threads, if this number exceeds `most`.
 	function tools.threads(label, value, most, library)
 		--: is(label, String); is(value, Number); is(most, Number); is(library, Loaded)
+		--: returns()
 		if value > most then
 			if library.calls_from_threads then
 				error(label .. (": at most %d, as a callback was set that the library's threads would call, and Lua can't be called from those")
@@ -834,11 +883,13 @@ return function(outside)
 	-- Keeps a callback for one call alive during the call.
 	function tools.lend_callback(cell)
 		--: is(cell, Cell)
+		--: returns()
 		cell.count = cell.count + 1
 	end
 	-- How often each function was called for an id. The id is kept as long as it's valid, so that it stays the same object.
 	local function calls_for(library, id)
 		--: is(library, Loaded); is(id, IdValue)
+		--: returns(Map(String, Number))
 		local called = id.called
 		if not called then
 			called = {}
@@ -849,27 +900,32 @@ return function(outside)
 	end
 	function tools.remember(library, id, name)
 		--: is(library, Loaded); is(id, IdValue); is(name, String)
+		--: returns()
 		local called = calls_for(library, id)
 		called[name] = (called[name] or 0) + 1
 	end
 	function tools.was_called(id, name)
 		--: is(id, IdValue); is(name, String)
+		--: returns(Boolean)
 		return id.called ~= nil and id.called[name] ~= nil
 	end
 	-- Marks something as unfinished until the function is called for the id again.
 	function tools.leave_unfinished(library, cell, id, name)
 		--: is(library, Loaded); is(cell, Cell); is(id, IdValue); is(name, String)
+		--: returns()
 		local called = calls_for(library, id)
 		cell.waits = { called = called, name = name, count = called[name] or 0 }
 	end
 	function tools.is_finished(cell)
 		--: is(cell, Cell)
+		--: returns(Boolean)
 		local waits = cell.waits
 		return not waits or (waits.called[waits.name] or 0) > waits.count
 	end
 	-- Keeps a cell until the id is no longer valid.
 	function tools.keep_for(library, id, cell)
 		--: is(library, Loaded); is(id, Optional(IdValue)); is(cell, Cell)
+		--: returns()
 		if id then
 			cell.count = cell.count + 1
 			ids.keep(library, id, cell)
@@ -879,6 +935,7 @@ return function(outside)
 	-- Raises an error unless a condition checked by the wrapper is true.
 	function tools.right(is_right, label, message)
 		--: is(is_right, Boolean); is(label, String); is(message, String)
+		--: returns()
 		if not is_right then
 			error(label .. ": " .. message, 3)
 		end
@@ -886,6 +943,7 @@ return function(outside)
 	-- Whether the total length of the memories in these fields is between low and high.
 	function tools.is_sum_between(memory, fields, low, high)
 		--: is(memory, Memory); is(fields, List(String)); is(low, Number); is(high, Number)
+		--: returns(Boolean)
 		local own, sum = memory.links[0], 0
 		for _, field in ipairs(fields) do
 			local value = own and own.memories[field]
@@ -896,6 +954,7 @@ return function(outside)
 	-- Whether all numbers in the memory `field` are valid indexes into the memory `other`.
 	function tools.are_below(memory, field, other)
 		--: is(memory, Memory); is(field, String); is(other, String)
+		--: returns(Boolean)
 		local own = memory.links[0]
 		local value, limit = own and own.memories[field], own and own.memories[other]
 		if not value or not limit then
@@ -914,6 +973,7 @@ return function(outside)
 	-- memory that the first struct points to, or "" for the memory itself
 	function tools.are_apart(memory, field, names, least)
 		--: is(memory, Memory); is(field, String); is(names, List(String)); is(least, Number)
+		--: returns(Boolean)
 		if field ~= "" then
 			local own = memory.links[0]
 			local value = own and own.memories[field]
@@ -941,6 +1001,7 @@ return function(outside)
 	-- The handle of an object that C passed to a callback.
 	function tools.shown(shown, kind, pointer, is_new)
 		--: is(shown, Shown); is(kind, Kind); is(pointer, Optional(Address)); is(is_new, Boolean)
+		--: returns(Optional(Handle))
 		if pointer ~= nil then
 			return cells.show(kind, pointer, is_new, shown.given, shown.list)
 		end
@@ -952,6 +1013,7 @@ return function(outside)
 	--: is(is_channel, Optional(Function({ Number }, { Boolean })))
 	function tools.channel(label, handle)
 		--: is(label, String); is(handle, Handle)
+		--: returns()
 		local cell = handle.cell
 		if cell and not cell.is_writable then
 			if not is_channel or not is_channel(cell.key) then
@@ -967,13 +1029,16 @@ return function(outside)
 	-- One struct followed by handles.
 	local function carrier_of(tail, kind, ending)
 		--: is(tail, Tail); is(kind, Kind); is(ending, Optional(Ending))
+		--: returns(Carrier)
 		local records = make_records(tail)
 		local function room(memory)
 			--: is(memory, Memory)
+			--: returns(Number)
 			return records.room(memory.length)
 		end
 		local function words_of(memory)
 			--: is(memory, Memory)
+			--: returns(Words)
 			return raw.words(memory, room(memory) / 4, cells.new())
 		end
 		local carrier = { room = room, prepare = function(memory, is_sent, label)
@@ -1004,6 +1069,7 @@ return function(outside)
 	-- Checks that all descriptions of a name are the same. Returns whether it was known.
 	local function is_known(texts, name, text)
 		--: is(texts, Map(String, String)); is(name, String); is(text, String)
+		--: returns(Boolean)
 		local known = texts[name]
 		if known and known ~= text then
 			error("two descriptions of " .. name, 0)
@@ -1014,6 +1080,7 @@ return function(outside)
 
 	local function add_layout(library, name, text)
 		--: is(library, Loaded); is(name, String); is(text, String)
+		--: returns()
 		if is_known(library.texts, "layout " .. name, text) then
 			return
 		end
@@ -1060,6 +1127,7 @@ return function(outside)
 	local function load(description, file, name, channel)
 		--: is(description, Description); is(file, Optional(File)); is(name, String)
 		--: is(channel, Optional(Function({ Number }, { Boolean })))
+		--: returns(Loaded_)
 		is_channel = is_channel or channel
 		local library = in_process
 		if file then
@@ -1161,6 +1229,7 @@ return function(outside)
 
 	local function view(text)
 		--: is(text, String)
+		--: returns(Memory)
 		if type(text) ~= "string" then
 			checks.refuse("view", "a String", text)
 		end

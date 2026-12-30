@@ -102,6 +102,7 @@ local SAFE_DATA = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Res
 -- prefix: what comes before all of our paths.
 local function entry_page(prefix)
 	--: is(prefix, String)
+	--: returns(String)
 	return [[<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
@@ -140,6 +141,7 @@ else if (kept && here.startsWith(kept)) keep(null);
 
 local function is_here(link)
 	--: is(link, String)
+	--: returns(Boolean)
 	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
 	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
 end
@@ -165,6 +167,7 @@ end
 local function close(self, is_cut)
 	--: is(self, Visitor)
 	--: is(is_cut, Optional(Boolean))
+	--: returns()
 	local line, leave = self.line, self.leave
 	self.out, self.unsent, self.giving = {}, 0, nil
 	self.state = "over"
@@ -188,6 +191,7 @@ end
 
 local function watch(self)
 	--: is(self, Visitor)
+	--: returns()
 	if self.state == "over" then return end
 	local mode = mode_of(self)
 	if mode == self.mode then return end
@@ -198,6 +202,7 @@ end
 -- Sends what there's room for.
 local function push(self)
 	--: is(self, Visitor)
+	--: returns()
 	while true do
 		local first = self.out[1]
 		if not first then break end
@@ -216,6 +221,7 @@ end
 local function send(self, text)
 	--: is(self, Visitor)
 	--: is(text, String)
+	--: returns()
 	if #self.out == 0 then self.moved = self.now_ms() end
 	self.out[#self.out + 1] = text
 	self.unsent = self.unsent + #text
@@ -224,6 +230,7 @@ end
 
 local function finish(self)
 	--: is(self, Visitor)
+	--: returns()
 	if self.state == "over" then return end
 	self.state, self.is_full, self.ends = "ending", false, self.now_ms() + CLOSE_MS
 	watch(self)
@@ -234,6 +241,7 @@ end
 local function hang_up(self, code)
 	--: is(self, Visitor)
 	--: is(code, Number)
+	--: returns()
 	if self.state ~= "line" then return end
 	if self.at > 0 then return close(self) end
 	self.out, self.unsent, self.line = {}, 0, nil
@@ -252,6 +260,7 @@ local function answer(self, status, more, body, without_body, keep, own, safe)
 	--: is(keep, Optional(OneOf(Boolean, String)))
 	--: is(own, Optional(Map(String, String)))
 	--: is(safe, Optional(List(Header)))
+	--: returns()
 	local headers = { { "Cache-Control", type(keep) == "string" and keep or keep and "private, max-age=31536000, immutable" or "no-store" } }
 	--: is(headers, List(Header))
 	for _, header in ipairs(safe or SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
@@ -265,6 +274,7 @@ local function plain(self, status, text)
 	--: is(self, Visitor)
 	--: is(status, Number)
 	--: is(text, String)
+	--: returns()
 	local headers = { { "Content-Type", "text/plain; charset=utf-8" } }
 	--: is(headers, List(Header))
 	answer(self, status, headers, text)
@@ -278,12 +288,11 @@ local function next_message(self)
 	--: is(pong, Optional(String))
 	while self.state == "line" do
 		local got, why = nil, nil
-		local ok, reason = attempt(function()
+		local ok, reason = pcall(function()
 			got = reader:next()
-			return true
 		end)
 		--: is(got, Optional(frames.Got))
-		if not ok then why = reason or "nonsense" end
+		if not ok then why = reason end
 		if why then
 			self.log("a page was refused: " .. why)
 			local line = self.line
@@ -321,6 +330,7 @@ local function open_line(self, request, device, connect)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
 	--: is(device, Optional(String))
+	--: returns()
 	local headers, handing = request.headers, self.handing
 	local key = headers["sec-websocket-key"] or ""
 	if request.method ~= "GET" or (headers.upgrade or ""):lower() ~= "websocket" or not (headers.connection or ""):lower():find("upgrade", 1, true)
@@ -372,6 +382,7 @@ end
 -- Reads the next piece of a content once the one before has left. Called at most once in a turn of the program, so that a large file doesn't keep everything else waiting.
 local function pour(self)
 	--: is(self, Visitor)
+	--: returns()
 	local giving = self.giving
 	if not giving or giving.is_reading or #self.out > 0 then return end
 	local to = giving.to
@@ -472,6 +483,7 @@ local function give_reached(self, request, heard, may_keep)
 	--: is(request, http.Request)
 	--: is(heard, reaching.Answer)
 	--: is(may_keep, Boolean)
+	--: returns()
 	local headers, body = { { "Content-Type", heard.type } }, heard.body
 	--: is(headers, List(Header))
 	if heard.again_in_seconds then headers[2] = { "Retry-After", ("%d"):format(heard.again_in_seconds) } end
@@ -518,6 +530,7 @@ local function reach(self, request, device, path)
 	--: is(request, http.Request)
 	--: is(device, String)
 	--: is(path, String)
+	--: returns()
 	local headers, is_change = request.headers, request.method == "POST"
 	local calls = calls_of(self.handing, device)
 	if not calls then return plain(self, 404, "Not found.") end
@@ -556,6 +569,7 @@ end
 -- What is at "content/{at}". It's found again for each request, by the same way as all that the device asks for.
 local function reach_content(self, request, device, path)
 	--: is(self, Visitor); is(request, http.Request); is(device, String); is(path, String)
+	--: returns()
 	local calls, at = calls_of(self.handing, device), path:match("^/content/([^/]+)$")
 	if not calls or not at then return plain(self, 404, "Not found.") end
 	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
@@ -592,6 +606,7 @@ end
 local function respond(self, request)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
+	--: returns()
 	local handing, headers = self.handing, request.headers
 	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
 	local address = address_of(handing, request)
@@ -634,6 +649,7 @@ local function respond(self, request)
 		--: is(body, String)
 		--: is(keep, Optional(Boolean))
 		--: is(own, Optional(Map(String, String)))
+		--: returns()
 		local about = { { "Content-Type", kind } }
 		--: is(about, List(Header))
 		if (kind:find("^text/") or kind == "application/json") and #body >= PACKED_FROM then
@@ -668,13 +684,13 @@ end
 local function take(self, request)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
+	--: returns()
 	self.text, self.coming = "", nil
-	local done, mistake = attempt(function()
+	local done, mistake = pcall(function()
 		respond(self, request)
-		return true
 	end)
 	if not done then
-		self.log("a request failed: " .. (mistake or "unknown error"))
+		self.log("a request failed: " .. mistake)
 		close(self)
 	end
 end
@@ -714,16 +730,15 @@ function Visitor:ready()
 		self.text = self.text .. got
 		local request, missing, reason = nil, nil, nil
 		--: is(missing, Optional(Number))
-		local ok, problem = attempt(function()
+		local ok, problem = pcall(function()
 			-- Nobody else can make us keep that much.
 			request, missing = http.read(self.text, function(asked)
 				local device, _, path = device_of(self, asked)
 				return device and asked.method == "POST" and path:find("^/to/") and MOST_SENT or 0
 			end)
-			return true
 		end)
 		--: is(request, Optional(http.Request))
-		if not ok then reason = problem or "nonsense" end
+		if not ok then reason = problem end
 		if reason then return plain(self, 400, "Invalid request.") end
 		local whole = request
 		if whole and missing and missing > 0 then
@@ -743,6 +758,7 @@ end
 local function accept(self, connection)
 	--: is(self, Handing)
 	--: is(connection, Connection)
+	--: returns()
 	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
 	local now, out = self.now_ms(), {}
 	--: is(out, List(String))
@@ -761,6 +777,7 @@ end
 
 local function visitors_of(self)
 	--: is(self, Handing)
+	--: returns(List(Visitor))
 	local some = {}
 	--: is(some, List(Visitor))
 	for i, one in ipairs(self.visitors) do some[i] = one end
@@ -769,6 +786,7 @@ end
 
 local function turn(self)
 	--: is(self, Handing)
+	--: returns()
 	if self.is_over then return end
 	self.is_soon = false
 	local wait = self.line:turn()
@@ -828,6 +846,7 @@ Server.__index = Server
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Server)
 	return setmetatable({ o = o }, Server)
 end
 
@@ -909,6 +928,7 @@ end
 
 function Handing:finish(id)
 	--: is(id, String)
+	--: returns()
 	self.devices:finish(id)
 	self.line:forget(id)
 	self.telling:forget(id)

@@ -239,7 +239,7 @@ table.sort(xs, function(a, b) return a.n <= b.n end)]] },
 { "1/08b", "passes", [[
 local xs = { 3, 1 } --: is(xs, List(Number))
 xs[4] = 2
-local done, why = attempt(function() table.sort(xs, function(a, b) return a < b end) return true end)
+local done, why = pcall(function() table.sort(xs, function(a, b) return a < b end) end)
 return done, why]] },
 { "1/08d", "passes", [[
 local xs = { 1, 1, 1 } --: is(xs, List(Number))
@@ -290,7 +290,7 @@ local t = { name = "a" } --: is(t, Song)
 local f = function() return t.name:upper() end
 t = {}
 return f()]] },
-{ "1/16", "refused", [[return pcall(function() return 1 end)]] },
+{ "1/16", "passes", [[return pcall(function() return 1 end)]] },
 { "1/17 removed while looping", "passes", [[
 local xs = { 1, 2, 3, 4, 5, 6 } --: is(xs, List(Number))
 local seen = 0
@@ -647,7 +647,7 @@ end
 return f(true)]] },
 { "`assert` gives as many as it gets", "passes", [[
 local function pair(x) --: is(x, Boolean)
-	if x then return 1 end
+	if x then return 1, "all" end
 	return nil, "none"
 end
 local function both() return assert(pair(true)) end

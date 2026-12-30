@@ -43,6 +43,7 @@ function M.questions(grammar, choices)
 	local known, at = {}, {} --: is(known, List(styles.Known)); is(at, Map(String, styles.Known))
 	local function add(inside, after, before, allowed)
 		--: is(inside, String); is(after, String); is(before, String); is(allowed, String)
+		--: returns()
 		local name = inside .. "\t" .. after .. "\t" .. before
 		local own = at[name]
 		if own then

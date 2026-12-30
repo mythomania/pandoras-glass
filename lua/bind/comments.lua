@@ -17,6 +17,7 @@ local comments = {}
 -- The annotations at the start of a text: { ["array"] = "length=n", ["out"] = "" }
 local function notes(text)
 	--: is(text, String)
+	--: returns(Map(String, String))
 	local found = {}
 	--: is(found, Map(String, String))
 	local at = 1
@@ -34,11 +35,13 @@ end
 
 function comments.name(comment)
 	--: is(comment, String)
+	--: returns(Optional(String))
 	return (comment:match("^[%s*]*([%a_][%w_]*):"))
 end
 
 function comments.read(comment, params, lists)
 	--: is(comment, String); is(params, List(String)); is(lists, Map(String, Boolean))
+	--: returns(List(String))
 	local list = {}
 	--: is(list, List(String))
 	local known = {}

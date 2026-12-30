@@ -28,14 +28,17 @@ local PATH, INTERFACE, MEMBER, ERROR_NAME, REPLY_SERIAL, DESTINATION, SENDER, SI
 
 function M.is_interface(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return #text <= 255 and ("." .. text):gsub("%.[%a_][%w_]*", "") == "" and text:find(".", 1, true) ~= nil
 end
 function M.is_member(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return #text <= 255 and text:find("^[%a_][%w_]*$") ~= nil
 end
 function M.is_name(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	if #text > 255 or not text:find(".", 1, true) then return false end
 	if text:sub(1, 1) == ":" then return ("." .. text:sub(2)):gsub("%.[%w_%-]+", "") == "" end
 	return ("." .. text):gsub("%.[%a_%-][%w_%-]*", "") == ""
@@ -45,6 +48,7 @@ end
 local function start(memory, data)
 	--: is(memory, memories.Memory)
 	--: is(data, String)
+	--: returns(wire.Reader)
 	local order = data:sub(1, 1)
 	if order ~= "l" and order ~= "B" then error("not a message of D-Bus", 0) end
 	return wire.reader(memory, data, order == "l", { list = {}, taken = {} })
@@ -97,6 +101,7 @@ local function check(what, text, is_allowed)
 	--: is(what, String)
 	--: is(text, Optional(String))
 	--: is(is_allowed, Function({ String }, { Boolean }))
+	--: returns()
 	if text and not is_allowed(text) then error(("%q isn't the name of %s"):format(text, what), 0) end
 end
 
@@ -105,6 +110,7 @@ local function write(memory, message, body, serial)
 	--: is(message, Message)
 	--: is(body, wire.Writer)
 	--: is(serial, Number)
+	--: returns(String)
 	check("a program on the bus", message.to, M.is_name)
 	check("an interface", message.interface, M.is_interface)
 	check("a member", message.member, M.is_member)
@@ -121,6 +127,7 @@ local function write(memory, message, body, serial)
 			--: is(code, Number)
 			--: is(signature, String)
 			--: is(value, Optional(values.Value))
+			--: returns()
 			if not value then return end
 			to:struct()
 			to:y(code)
@@ -128,6 +135,7 @@ local function write(memory, message, body, serial)
 		end
 		local function text(code, signature, value)
 			--: is(value, Optional(String))
+			--: returns()
 			if value then field(code, signature, values.text(value)) end
 		end
 		text(PATH, "o", message.path)

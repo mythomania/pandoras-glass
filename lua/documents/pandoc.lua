@@ -85,6 +85,7 @@ end
 
 local function runner_of(options)
 	--: is(options, Options)
+	--: returns(running.Runner)
 	return running.new({ tools = options.tools, program = options.program, place = options.work.place, environment = {}, is_busy = function() return false end })
 end
 
@@ -253,6 +254,7 @@ end
 -- Without the citations, when they were asked to be written out.
 local function without_citations(blocks)
 	--: is(blocks, List(documents.Block))
+	--: returns()
 	for _, block in ipairs(documents.texts(blocks)) do
 		local marks = {}
 		--: is(marks, List(documents.Mark))
@@ -343,6 +345,7 @@ function M.converter(options)
 						end
 						local function give_up(trouble)
 							--: is(trouble, results.Trouble)
+							--: returns()
 							if trouble.is == "stopped" then return finish(trouble) end
 							finish(results.with_losses(converted, losses))
 						end
@@ -360,6 +363,7 @@ function M.converter(options)
 					end
 					local function convert(input)
 						--: is(input, String)
+						--: returns()
 						running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = input }, without_text(finish), function(content, said)
 							warnings(citing and said or said_before .. said, losses)
 							if pdf_place then

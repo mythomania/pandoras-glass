@@ -66,6 +66,7 @@ function M.read(document)
 	local function gap(place, what)
 		--: is(place, String)
 		--: is(what, String)
+		--: returns()
 		gaps[#gaps + 1] = { place = place, what = what }
 	end
 	local components = fields_of(top.components) or NONE
@@ -167,6 +168,7 @@ function M.read(document)
 			local function free_name(wanted, kind)
 				--: is(wanted, String)
 				--: is(kind, String)
+				--: returns(String)
 				if used[wanted] then wanted = wanted .. " (" .. kind .. ")" end
 				used[wanted] = true
 				return wanted
@@ -254,6 +256,7 @@ function M.read(document)
 				local function add(media, type_)
 					--: is(media, String)
 					--: is(type_, types.Type)
+					--: returns()
 					answers[#answers + 1] = { status = status, media = media, type = type_, headers = {} }
 					if is_good and (not gives or gives.is == "null") then gives = type_ end
 					local is_bytes = type_.is == "bytes"

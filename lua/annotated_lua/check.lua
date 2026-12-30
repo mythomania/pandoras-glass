@@ -73,7 +73,7 @@ if is_worker then
 	local answer = outside.writer(paths[2])
 	for path in outside.line do
 		-- A file that can't be checked here fails for whoever started this, and says why there.
-		attempt(function()
+		pcall(function()
 			check(path)
 		end)
 		answer(paths[3] .. " " .. path)
@@ -105,9 +105,10 @@ if started then
 	start_workers(started, worker_count, left, function(path)
 		-- All that a source names so, also in a comment.
 		local found = {}
-		local source = attempt(function()
+		local worked, source = pcall(function()
 			return outside.read(path)
 		end)
+		if not worked then source = nil end
 		for name in (source or ""):gmatch("require%s*%(?%s*[\"']([^\"'\n]+)[\"']") do
 			local other = check.resolve(path, name)
 			if other and not check.is_done(other) then

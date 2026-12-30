@@ -31,6 +31,7 @@ return function(system, watch_process, keeps, place)
 	-- heard(why): nil once it's there.
 	local function start(heard)
 		--: is(heard, Function({ Optional(String) }, {}))
+		--: returns()
 		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 		if not ours or not theirs then return heard("cannot make sockets: " .. (reason and c.strerror(reason) or "")) end
 		local arguments = { system.root .. "/lua/linux/keeper_start.lua", system.root, keeps, place.private_directory, ("%d"):format(place.stays_ms) }
@@ -60,6 +61,7 @@ return function(system, watch_process, keeps, place)
 		local try
 		local function again(has_started)
 			--: is(has_started, Boolean)
+			--: returns()
 			socket.wake(function() try(has_started) end, system.now_ms() + (has_started and AGAIN_MS or 0))
 		end
 		function try(has_started)

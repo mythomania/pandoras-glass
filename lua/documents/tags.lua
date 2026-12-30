@@ -21,6 +21,7 @@ local M = {}
 local DEEPEST = 200
 local function set(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
@@ -90,6 +91,7 @@ end
 
 local function said(text, is_html)
 	--: is(text, String); is(is_html, Boolean)
+	--: returns(String)
 	if not text:find("&", 1, true) then return text end
 	local parts = {}
 	--: is(parts, List(String))
@@ -144,16 +146,19 @@ function M.read(text, is_html, is_xhtml)
 	local at = 1
 	local function add(node)
 		--: is(node, Node)
+		--: returns()
 		local parent = open[#open] or top
 		parent.nodes[#parent.nodes + 1] = node
 	end
 	local function say(from, to)
 		--: is(from, Number); is(to, Number)
+		--: returns()
 		if to > from then add({ is = "text", from = from, to = to }) end
 	end
 	-- Ends all that is open down to this one, whose end tag reaches from `from` to `to`.
 	local function close(depth, from, to)
 		--: is(depth, Number); is(from, Number); is(to, Number)
+		--: returns()
 		while #open >= depth do
 			local own = table.remove(open)
 			if own then own.inner_to, own.to = from, #open + 1 == depth and to or from end
@@ -288,6 +293,7 @@ local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quo
 --: is(ESCAPES, Map(String, String))
 function M.escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub('[<>&"]', ESCAPES))
 end
 M.said = said

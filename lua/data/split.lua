@@ -894,6 +894,7 @@ end
 
 function M.is_cut(spoken, text)
 	--: is(spoken, language.Language); is(text, String)
+	--: returns(Boolean)
 	local o = asked[spoken.read]
 	return o ~= nil and o.cut(text, nil) ~= nil
 end

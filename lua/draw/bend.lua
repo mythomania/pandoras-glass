@@ -42,6 +42,7 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 	local boxes = {} --: is(boxes, Map(Number, List(Number)))
 	local function add(k, a, b, c, d, e, f, g, h)
 		--: is(k, Number); is(a, Number); is(b, Number); is(c, Number); is(d, Number); is(e, Number); is(f, Number); is(g, Number); is(h, Number)
+		--: returns()
 		local box = boxes[k]
 		if not box then
 			boxes[k] = { a, b, c, d, e, f, g, h }

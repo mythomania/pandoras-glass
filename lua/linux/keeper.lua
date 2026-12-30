@@ -47,6 +47,7 @@ return function(c, memory, place, say, begin)
 
 	local function take(from)
 		--: is(from, libc.Descriptor)
+		--: returns(Boolean)
 		local is_any = false
 		for _ = 1, WAITING do
 			local new = c.accept4(from, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)

@@ -52,6 +52,7 @@ end
 
 function Layers:free(layer)
 	--: is(layer, Layer)
+	--: returns()
 	self.used = self.used - layer.px:size() * 4
 	-- A few are enough, as what is drawn next to each other needs layers of about the same size.
 	if #self.free_ones >= 6 then table.remove(self.free_ones, 1) end

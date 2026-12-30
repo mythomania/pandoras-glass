@@ -76,6 +76,7 @@ local searched
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(View)
 	local spots, drawn, lettered, waiting, draws, arranges, texts, found = {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(spots, Map(Number, Spot)); is(drawn, Map(Number, Drawn)); is(lettered, Map(Number, Lettered)); is(waiting, Map(Number, List(Function({}, {})))); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, elements.Arrange)); is(texts, List(String)); is(found, List(Match))
 	local self = setmetatable({ options = options, document = options.document, bar = bars.new(), is_still = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
@@ -189,11 +190,13 @@ end
 
 function View:zoom(by)
 	--: is(by, Optional(Number))
+	--: returns()
 	if by then return zoom_at(self, by, self.w / 2, self.h / 2) end
 	self:set_scale(nil)
 end
 function View:set_scale(scale)
 	--: is(scale, Optional(Number))
+	--: returns()
 	local page = self:page()
 	local spot, before = self.spots[page], self:scale()
 	self.own_scale = scale and max(LEAST_SCALE, min(MOST_SCALE, scale))
@@ -212,10 +215,12 @@ local function show(self, page, y, lead)
 end
 function View:go(page, y)
 	--: is(page, Number); is(y, Number)
+	--: returns()
 	show(self, page, y, MARGIN)
 end
 function View:follow_target(target)
 	--: is(target, pdfs.Target)
+	--: returns()
 	self.document.target(target, function(page, y) if page then self:go(page, y or 0) end end)
 end
 
@@ -831,11 +836,13 @@ function Row:least() return self.child:least() end
 function Row:content() return nil end
 function Row:measure(w, _)
 	--: is(w, Number); is(_, Optional(Number))
+	--: returns(Number, Number)
 	self.child:measure(self.spot.w, nil)
 	return w, self.spot.h + GAP
 end
 function Row:put(_, y)
 	--: is(_, Number); is(y, Number)
+	--: returns()
 	self.spot.y = y
 	self.child:put(self.spot.x, y)
 end
@@ -904,6 +911,7 @@ function View:element(key)
 	end
 	is.key = function(e)
 		--: is(e, controls.Key)
+		--: returns(Boolean)
 		if e.alt or e.super then return false end
 		if e.ctrl and e.key == "a" and not e.shift then
 			self:select_all()

@@ -60,6 +60,7 @@ end
 
 local function digits(number)
 	--: is(number, Number)
+	--: returns(String)
 	return ("%.17g"):format(number)
 end
 

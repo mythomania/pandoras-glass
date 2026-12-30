@@ -51,6 +51,7 @@ end
 function writing.SuuE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_uu)
+	--: returns()
 	to:struct()
 	to:u(value.item1)
 	to:u(value.item2)
@@ -59,6 +60,7 @@ end
 function writing.aSuuE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_uu))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SuuE)
 end
 
@@ -66,6 +68,7 @@ function call.List(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "List", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
@@ -80,6 +83,7 @@ function call.Delete(object, path, options, done)
 	--: is(path, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Delete", signature = "o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -92,6 +96,7 @@ function call.SetChannels(object, channels, options, done)
 	--: is(channels, List(Struct_uu))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetChannels", signature = "a(uu)", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -102,6 +107,7 @@ end
 function hear.Added(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(AddedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Added", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { path = from:o() }
@@ -113,6 +119,7 @@ end
 function hear.Deleted(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(DeletedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Deleted", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { path = from:o() }
@@ -125,6 +132,7 @@ function read.CellBroadcasts(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CellBroadcasts", "ao", reading.ao, options, done)
 end
 
@@ -132,6 +140,7 @@ function read.Channels(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_uu)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Channels", "a(uu)", reading.aSuuE, options, done)
 end
 
@@ -172,6 +181,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

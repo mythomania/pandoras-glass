@@ -40,6 +40,7 @@ end
 
 local function invert(m)
 	--: is(m, Affine)
+	--: returns(Optional(Affine))
 	local det = m.a * m.d - m.b * m.c
 	if det == 0 then return nil end
 	local a, b, c, d = m.d / det, -m.b / det, -m.c / det, m.a / det
@@ -70,6 +71,7 @@ local porter_duff = {
 local function composite(dst, src, n, factors)
 	--: is(dst, Floats)
 	--: is(src, Floats)
+	--: returns()
 	for o = 0, 4 * n - 4, 4 do
 		local fa, fb = factors(src:get(o + 3), dst:get(o + 3))
 		for i = o, o + 3 do dst:set(i, min(1, src:get(i) * fa + dst:get(i) * fb)) end
@@ -80,6 +82,7 @@ end
 local function composite_blended(dst, src, n, blend)
 	--: is(dst, Floats)
 	--: is(src, Floats)
+	--: returns()
 	for o = 0, 4 * n - 4, 4 do
 		local sr, sg, sb, sa = src:get(o), src:get(o + 1), src:get(o + 2), src:get(o + 3)
 		if sa > 0 then
@@ -99,6 +102,7 @@ end
 
 local function composite_as(dst, src, n, mode)
 	--: is(mode, String)
+	--: returns()
 	local factors, one, blend = porter_duff[mode], blending.separable[mode], blending.whole[(mode:gsub("^hsl_", ""))]
 	if factors then return composite(dst, src, n, factors) end
 	if one then
@@ -159,6 +163,7 @@ end
 -- The color of a line at t.
 local function stop_color(line, t)
 	--: is(line, Line)
+	--: returns(Number, Number, Number, Number)
 	local at, last = line.at, 5 * (line.count - 1)
 	if last < 0 then return 0, 0, 0, 0 end
 	t = extend_t(t, line.first, line.last, line.extend)
@@ -176,6 +181,7 @@ end
 -- transparent outside: premultiplied r, g, b, a in 0..1.
 local function sample(img, u, v)
 	--: is(img, Picture)
+	--: returns(Number, Number, Number, Number)
 	u, v = u - 0.5, v - 0.5
 	local x0, y0 = floor(u), floor(v)
 	local fx, fy = u - x0, v - y0
@@ -257,6 +263,7 @@ return function(memory, outline, png)
 
 	function Canvas:push_clip(contours)
 		--: is(contours, List(harfbuzz.Contour))
+		--: returns()
 		local cover, clip = outline.coverage(contours, self.w, self.h, self.transform.by), self.clip
 		--: is(clip, Clip)
 		for i = 0, self.w * self.h - 1 do cover:set(i, cover:get(i) * clip.cover:get(i)) end
@@ -267,6 +274,7 @@ return function(memory, outline, png)
 	-- center under the current transform) masked by the clip.
 	function Canvas:fill(color)
 		--: is(color, Function({ Number, Number }, { Number, Number, Number, Number }))
+		--: returns()
 		local by = invert(self.transform.by)
 		if not by then return end
 		local cover, dst = self.clip.cover, self.group.px
@@ -293,6 +301,7 @@ return function(memory, outline, png)
 	function Canvas:linear(op, line)
 		--: is(op, harfbuzz.Linear)
 		--: is(line, Line)
+		--: returns()
 		-- p1 moved along p0p2 until p0p1 is perpendicular to it
 		-- (COLRv1 PaintLinearGradient).
 		local x0, y0 = op.x0, op.y0
@@ -310,6 +319,7 @@ return function(memory, outline, png)
 	function Canvas:radial(op, line)
 		--: is(op, harfbuzz.Radial)
 		--: is(line, Line)
+		--: returns()
 		local x0, y0, r0 = op.x0, op.y0, op.r0
 		local cdx, cdy, dr = op.x1 - x0, op.y1 - y0, op.r1 - r0
 		local a = cdx * cdx + cdy * cdy - dr * dr
@@ -345,6 +355,7 @@ return function(memory, outline, png)
 	function Canvas:sweep(op, line)
 		--: is(op, harfbuzz.Sweep)
 		--: is(line, Line)
+		--: returns()
 		local cx, cy, start, finish = op.x, op.y, op.start, op.finish
 		if finish == start then return end
 		self:fill(function(x, y)
@@ -356,6 +367,7 @@ return function(memory, outline, png)
 
 	function Canvas:image(op)
 		--: is(op, harfbuzz.Picture)
+		--: returns()
 		local ext = op.extents
 		if not ext or ext.width == 0 or ext.height == 0 then return end
 		local whole = decode_image(op)
@@ -375,6 +387,7 @@ return function(memory, outline, png)
 
 	function Canvas:paint(op)
 		--: is(op, harfbuzz.Paint)
+		--: returns()
 		if op.kind == "push_transform" then
 			self.transform = { by = compose(self.transform.by, op.by), below = self.transform }
 		elseif op.kind == "pop_transform" then
@@ -415,6 +428,7 @@ return function(memory, outline, png)
 
 	function Canvas:line(stops)
 		--: is(stops, harfbuzz.Stops)
+		--: returns(Line)
 		for _, stop in ipairs(stops.list) do
 			if stop.color.fg then self.used_fg = true end
 		end

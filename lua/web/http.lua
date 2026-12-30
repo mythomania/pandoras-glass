@@ -82,6 +82,7 @@ function M.answer(status, headers, body, without_body)
 	--: is(headers, List(Header))
 	--: is(body, String)
 	--: is(without_body, Optional(Boolean))
+	--: returns(String)
 	local last = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body)
 	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
 	if status == 204 or status == 304 then last = "Connection: close\r\n" elseif status == 101 then last = "" end

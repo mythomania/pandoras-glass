@@ -20,6 +20,7 @@ local function send_draft(given, told)
 			local sent = result.value
 			local function over(losses)
 				--: is(losses, List(results.Loss))
+				--: returns()
 				told(results.with_losses(sent, losses))
 			end
 			local function clear()
@@ -33,6 +34,7 @@ local function send_draft(given, told)
 			local add = copies.add_sent_mail
 			local function fail(why)
 				--: is(why, String)
+				--: returns()
 				over({ { what = "the copy of the sent mail", why = why }, { what = "the removal of the draft", why = "it's the only copy" } })
 			end
 			if not add then return fail(copies.name .. " can't store sent mails") end

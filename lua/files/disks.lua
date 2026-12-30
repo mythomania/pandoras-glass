@@ -85,6 +85,7 @@ return function(opts)
 	end
 	local function send(process, name, given, done)
 		--: is(process, Process); is(name, String); is(given, List(Value)); is(done, Done)
+		--: returns()
 		local own = process.link
 		if not own then return done(nil, nil) end
 		process.last, process.count = process.last + 1, process.count + 1

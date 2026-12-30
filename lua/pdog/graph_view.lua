@@ -109,6 +109,7 @@ function M.new(o)
 	local linked = {} --: is(linked, Map(graphs.Node, Map(String, List(graphs.Link))))
 	local function link_at(node, port, link)
 		--: is(node, graphs.Node); is(port, String); is(link, graphs.Link)
+		--: returns()
 		local ports = linked[node] or {}
 		local all = ports[port] or {}
 		all[#all + 1], ports[port], linked[node] = link, all, ports
@@ -127,6 +128,7 @@ function M.new(o)
 		lines, index_of = {}, {}
 		local function add(node, part, index)
 			--: is(node, graphs.Node); is(part, Optional(OneOf("input", "output", "value"))); is(index, Number)
+			--: returns()
 			local key = "n" .. node.index .. (part and "/" .. part .. index or "")
 			local line = { key = key, node = node, part = part, index = index } --: is(line, Line)
 			lines[#lines + 1] = line
@@ -159,18 +161,21 @@ function M.new(o)
 	end
 	local function toggle(node, is_open)
 		--: is(node, graphs.Node); is(is_open, Boolean)
+		--: returns()
 		if (open[node] == true) == is_open then return end
 		open[node] = is_open or nil
 		update()
 	end
 	local function go_to(node, key)
 		--: is(node, graphs.Node); is(key, Optional(String))
+		--: returns()
 		choice:only({ key or "n" .. node.index })
 		plane:bring({ x = node.x, y = node.y, w = node.w, h = node.h })
 	end
 	-- Opens it so that as much as possible of what is in it is visible: a view scrolls to its active line, so first the last one is that, and then the node.
 	local function open_whole(node)
 		--: is(node, graphs.Node)
+		--: returns()
 		if open[node] then return end
 		toggle(node, true)
 		local key = "n" .. node.index
@@ -283,6 +288,7 @@ function M.new(o)
 	-- The next line after the active one that contains this, also in nodes that are closed.
 	local function find(wanted)
 		--: is(wanted, String)
+		--: returns()
 		wanted = wanted:lower()
 		if wanted == "" then return end
 		local now = line_of(choice.active)

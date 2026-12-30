@@ -88,6 +88,7 @@ return function(o)
 	if icon and picture_of then
 		small = function(begins, _, side, told, of)
 			--: is(begins, String); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+			--: returns()
 			if not reading.matches(begins) then return told(nil) end
 			file_at.new({ reach = of.reach, types = of.types, shows = "files.file.File", at = function() return of.at end }).look(function(looked)
 				if looked.is ~= "done" then return told(nil) end

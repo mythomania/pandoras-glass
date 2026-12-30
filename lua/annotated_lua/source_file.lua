@@ -23,6 +23,7 @@ local last_source, last_starts = nil, {} --: is(last_source, Optional(String)); 
 
 local function line_starts(source)
 	--: is(source, String)
+	--: returns(List(Number))
 	if source ~= last_source then
 		local starts, start = { 1 }, 1
 		while true do

@@ -22,6 +22,7 @@ local children, attribute = tags.children, tags.attribute
 
 local function number(element, name)
 	--: is(element, tags.Element); is(name, String)
+	--: returns(Number)
 	return tonumber(attribute(element, name) or "") or 0
 end
 
@@ -42,6 +43,7 @@ function M.reader(options)
 				--: is(blocks, List(documents.Block)); is(names, List(String)); is(title, Optional(String))
 				local function page(element)
 					--: is(element, tags.Element)
+					--: returns()
 					local inner = {}
 					--: is(inner, List(documents.Block))
 					for _, flow in ipairs(children(element, "flow")) do

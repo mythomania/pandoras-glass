@@ -177,6 +177,7 @@ local function lines(items, room, index, offset, lead, tail)
 	index = max(1, min(index, count))
 	local function height_of(i)
 		--: is(i, Number)
+		--: returns(Number)
 		local _, h = items.at(i):measure(room.w, nil)
 		return h
 	end
@@ -250,6 +251,7 @@ end
 function Line:put(_, y)
 	--: is(_, Number)
 	--: is(y, Number)
+	--: returns()
 	for i = self.first, self.last do
 		local column = i - self.first
 		-- Items narrower than the column are aligned to the side where reading starts.
@@ -281,6 +283,7 @@ function M.grid(least, gap, lead, tail)
 	local before, after = lead or 0, tail or 0
 	local function columns(room)
 		--: is(room, elements.Room)
+		--: returns(Number)
 		return least and max(1, floor((room.w + gap) / (least + gap) + 1e-6)) or 1
 	end
 	return { by = by_columns(columns), lead = before, tail = after, fill = function(items, room, index, offset)
@@ -387,6 +390,7 @@ local function put_at(child, w, h, x, y, room)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(room, elements.Room)
+	--: returns()
 	child:put(max(0, min(x, room.w - w)), max(0, min(y, (room.h or 0) - h)))
 end
 
@@ -407,6 +411,7 @@ function M.below(child, around, room)
 	--: is(child, elements.Child)
 	--: is(around, controls.Box)
 	--: is(room, elements.Room)
+	--: returns()
 	local w, h = size(child, around.w, room)
 	local y, high = around.y + around.h, room.h or 0
 	if y + h > high and around.y - h >= 0 then y = around.y - h end
@@ -418,6 +423,7 @@ function M.beside(child, around, room)
 	--: is(child, elements.Child)
 	--: is(around, controls.Box)
 	--: is(room, elements.Room)
+	--: returns()
 	local w, h = size(child, 0, room)
 	local left, right = around.x - w, around.x + around.w
 	local x = right
@@ -439,6 +445,7 @@ end
 function M.middle(child, _, room)
 	--: is(child, elements.Child)
 	--: is(room, elements.Room)
+	--: returns()
 	local w, h = size(child, 0, room)
 	put_at(child, w, h, (room.w - w) / 2, ((room.h or 0) - h) / 2, room)
 end

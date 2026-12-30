@@ -138,6 +138,7 @@ function M.read_facts(texts)
 		if across and down and across > 0 and down > 0 then
 			local function round(value)
 				--: is(value, Number)
+				--: returns(String, Number)
 				return ("%.2f"):format(value):gsub("%.?0+$", "")
 			end
 			entries.add(about_image, "Resolution", (across == down and round(across) or round(across) .. " × " .. round(down)) .. " ppi")

@@ -140,6 +140,7 @@ local TOKENS = words("mi mn mo mtext ms")
 
 function M.is_known(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return ELEMENTS[name] ~= nil
 end
 function M.is_token(name)
@@ -256,6 +257,7 @@ function M.outside(element)
 	--: is(out, List(Outside))
 	local function say(what, one)
 		--: is(what, String); is(one, Element)
+		--: returns()
 		out[#out + 1] = { what = what, element = one }
 	end
 	local look

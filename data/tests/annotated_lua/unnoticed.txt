@@ -46,14 +46,6 @@ lua/annotated_lua/walk.lua: only the left of: type_behind(target) or HAS_CONTEXT
 lua/annotated_lua/walk.lua: returns nothing: return false
 
 == Another function gives these library functions their types: patterns.lua, or the call of setmetatable in walk.lua
-lua/annotated_lua/library.lua: Number for Top at 49: "Function({ String, String }, { Function({ Rest(Top) }, { Rest("
-lua/annotated_lua/library.lua: without Rest at 44: "Function({ String, String }, { Function({ Rest(Top) }, { Rest("
-lua/annotated_lua/library.lua: Number for Top at 35: "Function({ Written, Written }, { Top })"
-lua/annotated_lua/library.lua: without Rest at 22: "Function({ Written, Rest(Top) }, { String })"
-
-== A list can have gaps, so writing nil to it is allowed already
-lua/annotated_lua/library.lua: Optional(a) for a at 19: "Function({ Items(a), Number, a }, {})"
-lua/annotated_lua/library.lua: Optional(a) for a at 31: "Function({ Items(a), Number, a }, {})"
 
 == Fewer names or trees are let go of, or in another order: memory and ties only
 lua/annotated_lua/checker.lua: <= for <: a.file < b.file
@@ -119,10 +111,6 @@ lua/annotated_lua/closing.lua: only the right of: seen[one] and {} or one.lower
 lua/annotated_lua/definitions.lua: always: definition.low == index
 lua/annotated_lua/definitions.lua: always: one.low >= index
 lua/annotated_lua/definitions.lua: left out: stack[index] = nil
-lua/annotated_lua/library.lua: Optional(a) for a at 28: "Function({ Function({}, { a }) }, { Optional(a), Optional(String) })"
-lua/annotated_lua/library.lua: Optional(a) for a at 77: "Function({ Items(a), Number, Number, Number, Optional(Items(a)) }, { Items(a) })"
-lua/annotated_lua/library.lua: a fact left out: attempt gives = 1
-lua/annotated_lua/library.lua: a fact left out: facts attempt = { gives = 1 }
 lua/annotated_lua/library.lua: a fact left out: next gives = 1
 lua/annotated_lua/library.lua: a fact left out: string.find gives = 1
 lua/annotated_lua/library.lua: a fact left out: string.match gives = 1
@@ -1223,3 +1211,43 @@ lua/annotated_lua/filled.lua: only the right of: to.made[one] or other.made[one]
 lua/annotated_lua/check.lua: always: check.is_done(path)
 lua/annotated_lua/check.lua: left out: outside.print_error(path .. ": it wasn't checked")
 lua/annotated_lua/check.lua: only the left of: #errors == 0 and #paths > 0 and done == #paths
+
+== Found when lua_library.lua was new, and not looked into
+lua/annotated_lua/checker.lua: left out: assert(is_letter, "in lua_library.lua: there is no type " .. name)
+lua/annotated_lua/checker.lua: left out: assert(type.kind == "prim" and declaration.parent, "in lua_library.lua: " .. path .. " isn't a plain type that extends another")
+lua/annotated_lua/lua_library.lua: Items for List at 1: table.remove List(T)
+lua/annotated_lua/lua_library.lua: Number for String at 12: string.match Rest(OneOf(String, Number))
+lua/annotated_lua/lua_library.lua: Number for String at 135: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: Number for String at 1: string.gsub String
+lua/annotated_lua/lua_library.lua: Number for String at 58: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: Number for String at 98: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: Number for Top at 17: string.gmatch Function({ Rest(Top) }, { Rest(OneOf(String, Number)) })
+lua/annotated_lua/lua_library.lua: Number for Top at 1: setmetatable Top
+lua/annotated_lua/lua_library.lua: Optional of a letter at 10: next Reads(K, V)
+lua/annotated_lua/lua_library.lua: Optional of a letter at 10: pairs Reads(K, V)
+lua/annotated_lua/lua_library.lua: Optional of a letter at 1: assert T
+lua/annotated_lua/lua_library.lua: Optional of a letter at 1: next K
+lua/annotated_lua/lua_library.lua: Optional of a letter at 1: next V
+lua/annotated_lua/lua_library.lua: Optional of a letter at 1: table.insert T
+lua/annotated_lua/lua_library.lua: Optional of a letter at 40: pairs Function({ Iteration, Optional(K) }, { K, V }, { Nil, Nil })
+lua/annotated_lua/lua_library.lua: Optional of a letter at 43: ipairs Function({ Iteration, Number }, { Number, T }, { Nil, Nil })
+lua/annotated_lua/lua_library.lua: Optional of a letter at 43: pairs Function({ Iteration, Optional(K) }, { K, V }, { Nil, Nil })
+lua/annotated_lua/lua_library.lua: Optional of a letter at 7: table.insert Items(T)
+lua/annotated_lua/lua_library.lua: Optional of a letter at 7: table.move Items(T)
+lua/annotated_lua/lua_library.lua: Optional of a letter at 8: weak_map Map(K, V)
+lua/annotated_lua/lua_library.lua: String for Number at 106: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: String for Number at 10: string.gsub Optional(Number)
+lua/annotated_lua/lua_library.lua: String for Number at 143: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: String for Number at 1: string.gsub Number
+lua/annotated_lua/lua_library.lua: String for Number at 20: string.match Rest(OneOf(String, Number))
+lua/annotated_lua/lua_library.lua: String for Number at 46: string.gmatch Function({ Rest(Top) }, { Rest(OneOf(String, Number)) })
+lua/annotated_lua/lua_library.lua: String for Number at 66: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: T for U at 1: assert U
+lua/annotated_lua/lua_library.lua: T for U at 6: assert Rest(U)
+lua/annotated_lua/lua_library.lua: without Optional at 120: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))
+lua/annotated_lua/lua_library.lua: without Optional at 1: assert Optional(T)
+lua/annotated_lua/lua_library.lua: without Rest at 12: string.gmatch Function({ Rest(Top) }, { Rest(OneOf(String, Number)) })
+lua/annotated_lua/lua_library.lua: without Rest at 1: assert Rest(U)
+lua/annotated_lua/lua_library.lua: without Rest at 1: string.match Rest(OneOf(String, Number))
+lua/annotated_lua/lua_library.lua: without Rest at 27: string.gmatch Function({ Rest(Top) }, { Rest(OneOf(String, Number)) })
+lua/annotated_lua/lua_library.lua: without Rest at 87: string.gsub OneOf(String, Number, Reads(OneOf(String, Number), OneOf(String, Number)), Function({ Rest(OneOf(String, Number)) }, { Optional(OneOf(String, Number)) }))

@@ -42,6 +42,7 @@ local SIZES = { u8 = 1, s8 = 1, u16 = 2, s16 = 2, u32 = 4, s32 = 4, u64 = 8, s64
 
 local function word(node, key)
 	--: is(node, Optional(Node)); is(key, String)
+	--: returns(String)
 	local own = node and node.fields[key]
 	return own and own.text or ""
 end
@@ -59,12 +60,14 @@ local fields_of, items_of = M.fields_of, M.items_of
 
 local function number_in(node, key)
 	--: is(node, Optional(Node)); is(key, String)
+	--: returns(Optional(Number))
 	return tonumber(word(node, key))
 end
 
 -- Numbers of up to 8 bytes, in this machine's order, which is little-endian for all that this runs on, or the network's.
 local function pack(number, size, is_big)
 	--: is(number, Number); is(size, Number); is(is_big, Boolean)
+	--: returns(String)
 	local bytes = {}
 	if number < 0 then number = number + 2 ^ (8 * size) end
 	for index = 1, size do
@@ -98,6 +101,7 @@ end
 -- Each byte in two digits, or as people write numbers, with something between them.
 local function each_byte(bytes, is_hexadecimal, between)
 	--: is(bytes, String); is(is_hexadecimal, Boolean); is(between, String)
+	--: returns(String)
 	local out = {}
 	for index = 1, #bytes do
 		local byte = bytes:byte(index) or 0
@@ -108,6 +112,7 @@ end
 
 local function shown(bytes, hint)
 	--: is(bytes, String); is(hint, String)
+	--: returns(String)
 	if hint == "mac" then return each_byte(bytes, true, ":") end
 	if (hint == "ipv4" or hint == "ipv4-or-v6") and #bytes == 4 then return each_byte(bytes, false, ".") end
 	if (hint == "ipv6" or hint == "ipv4-or-v6") and #bytes == 16 then
@@ -128,6 +133,7 @@ local function shown(bytes, hint)
 end
 local function hidden(text, hint)
 	--: is(text, String); is(hint, String)
+	--: returns(String)
 	if hint == "mac" and text:find("^%x%x:") or hint == "hex" and text:find("^%x+$") and #text % 2 == 0 then
 		return (text:gsub(":", ""):gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end))
 	elseif hint:find("^ipv4") and text:find("^%d+%.%d+%.%d+%.%d+$") then
@@ -136,6 +142,7 @@ local function hidden(text, hint)
 		local before, behind = text:match("^(.-)::(.*)$")
 		local function groups(part)
 			--: is(part, String)
+			--: returns(String)
 			local out = {}
 			for one in part:gmatch("%x+") do out[#out + 1] = pack(tonumber(one, 16) or 0, 2, true) end
 			return table.concat(out)
@@ -155,6 +162,7 @@ Family.__index = Family
 -- by_number: of an enum or of flags, whose entries are bits.
 local function entries_of(self, name)
 	--: is(self, Family); is(name, String)
+	--: returns(Map(Number, String), Map(String, Number), Boolean)
 	local definition = self.definitions[name]
 	local by_number, by_name = {}, {}
 	--: is(by_number, Map(Number, String)); is(by_name, Map(String, Number))
@@ -284,6 +292,7 @@ end
 
 local function attributes_in(bytes, visit)
 	--: is(bytes, String); is(visit, Function({ Number, String }, {}))
+	--: returns()
 	local at = 1
 	while at + 3 <= #bytes do
 		local length = (bytes:byte(at) or 0) + (bytes:byte(at + 1) or 0) * 256
@@ -383,6 +392,7 @@ end
 
 local function attribute_bytes(number, bytes)
 	--: is(number, Number); is(bytes, String)
+	--: returns(String)
 	return pack(4 + #bytes, 2, false) .. pack(number, 2, false) .. bytes .. ("\0"):rep(-#bytes % 4)
 end
 
@@ -513,11 +523,13 @@ end
 
 function M.split(bytes)
 	--: is(bytes, String)
+	--: returns(List(Message))
 	local out, at = {}, 1
 	--: is(out, List(Message))
 	while at + 15 <= #bytes do
 		local function whole(from, size)
 			--: is(from, Number); is(size, Number)
+			--: returns(Number)
 			local value = 0
 			for index = size, 1, -1 do value = value * 256 + (bytes:byte(at + from + index - 1) or 0) end
 			return value
@@ -532,6 +544,7 @@ end
 
 local function read_sets(self, list)
 	--: is(self, Family); is(list, List(Node))
+	--: returns()
 	-- Those that are part of another one take their numbers from there.
 	for _, pass in ipairs({ false, true }) do
 		for _, node in ipairs(list) do
@@ -565,6 +578,7 @@ end
 
 local function read_operations(self, node)
 	--: is(self, Family); is(node, Node)
+	--: returns()
 	local request, reply = 1, 1
 	local is_directional = word(node, "enum-model") == "directional"
 	for _, one in ipairs(node.fields.list and node.fields.list.items or {}) do

@@ -30,6 +30,7 @@ local STEP = 2
 
 local function is_plain(text, in_brackets)
 	--: is(text, String); is(in_brackets, Boolean)
+	--: returns(Boolean)
 	if reader.kind_of(text) ~= "text" or reader.doubt(text) or reader.is_date(text) then return false end
 	if find(text, "[%z\1-\31\127]") or find(text, "^[%s,%[%]{}#&*!|>'\"%%@`=]") or find(text, "%s$") or find(text, "^[-?:]$") or find(text, "^[-?:]%s") or find(text, "^%-%-%-") or find(text, "^%.%.%.") or text == "<<" then return false end
 	if find(text, ":%s") or find(text, ":$") or find(text, "%s#") then return false end
@@ -68,6 +69,7 @@ local function name_as(name, like, in_brackets)
 end
 function M.name_source(name)
 	--: is(name, String)
+	--: returns(String)
 	return name_as(name, "", false)
 end
 
@@ -160,12 +162,14 @@ end
 
 local function is_in_brackets(node)
 	--: is(node, Optional(Node))
+	--: returns(Boolean)
 	return node ~= nil and (node.style == "flow" or node.style == "pair")
 end
 
 -- Whether days are written there without quotes, which nearly everybody wants to be read as days.
 local function has_date(node)
 	--: is(node, Optional(Node))
+	--: returns(Boolean)
 	if not node then return false end
 	if node.style == "plain" and reader.is_date(node.value) then return true end
 	for _, one in ipairs(node.items) do if one.style == "plain" and reader.is_date(one.value) then return true end end
@@ -213,11 +217,13 @@ end
 -- How much further in what is below a name begins, as the first time in the file: lists, for which that can be 0, and records.
 local function dash_in(text)
 	--: is(text, String)
+	--: returns(Number)
 	for space, inner in ("\n" .. text):gmatch("\n( *)[^%s#%-][^\n]*:[ \t]*\r?\n( *)%-[ \t]") do return math.max(0, #inner - #space) end
 	return STEP
 end
 local function step_in(text)
 	--: is(text, String)
+	--: returns(Number)
 	for space, inner in ("\n" .. text):gmatch("\n( *)[^%s#%-][^\n]*:[ \t]*\r?\n( +)[^%s#%-]") do if #inner > #space then return #inner - #space end end
 	return STEP
 end
@@ -389,6 +395,7 @@ end, pieces = function(given, needs_names)
 	local out = {} --: is(out, List(New))
 	local function put(node)
 		--: is(node, Node)
+		--: returns()
 		local entry = node.entry
 		local is_lines = node.style == "|" or node.style == ">"
 		-- Such a text has to be further in than its name, and not than where it begins.

@@ -55,6 +55,7 @@ function M.new(o)
 	end
 	local function read(told)
 		--: is(told, Function({ List(Item) }, {}))
+		--: returns()
 		o.history.on_shelf(function(all)
 			local is_taken, now, new, new_names = {}, {}, {}, {}
 			--: is(is_taken, Set(String)); is(now, List(Item)); is(new, Map(String, Item)); is(new_names, Map(String, String))
@@ -85,6 +86,7 @@ function M.new(o)
 		local path, at = item.path, item.at
 		local function is_same_place(other)
 			--: is(other, folders.PlacedFile)
+			--: returns(Boolean)
 			return other.name == item.name
 		end
 		-- Looked for, so that whoever shows the link knows whether it leads somewhere (things_at's is_gone).
@@ -127,6 +129,7 @@ function M.new(o)
 
 	local function follow(hear)
 		--: is(hear, Function({}, {}))
+		--: returns(Function({}, {}))
 		count = count + 1
 		local mine = count
 		hearing[mine] = hear

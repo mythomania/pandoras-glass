@@ -57,6 +57,7 @@ end
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
+	--: returns(Kept)
 	local waiting, by_choice, by_place, by_field, by_focus, by_window, by_plane, of_planes = empty(), {}, {}, {}, {}, {}, {}, {}
 	--: is(by_plane, Map(String, planes.Plane))
 	--: is(of_planes, Map(String, planes.Saved))
@@ -79,11 +80,13 @@ end
 
 function Kept:under(name)
 	--: is(name, String)
+	--: returns(Kept)
 	return setmetatable({ store = self.store, inside = self.inside .. name .. "/" }, Kept)
 end
 
 function Kept:choice(name)
 	--: is(name, String)
+	--: returns(choices.Choice)
 	local store = self.store
 	name = self.inside .. name
 	local choice = store.choices[name]
@@ -96,6 +99,7 @@ end
 
 function Kept:place(name)
 	--: is(name, String)
+	--: returns(spots.Place)
 	local store = self.store
 	name = self.inside .. name
 	local place = store.places[name]
@@ -109,6 +113,7 @@ end
 -- Has to be called when a view is removed. Its position is only kept if it isn't at the start.
 function Kept:let_go(name)
 	--: is(name, String)
+	--: returns()
 	name = self.inside .. name
 	local place = self.store.places[name]
 	if place and place:at_start() then self.store.places[name] = nil end
@@ -116,6 +121,7 @@ end
 
 function Kept:plane(name)
 	--: is(name, String)
+	--: returns(planes.Plane)
 	local store = self.store
 	name = self.inside .. name
 	local plane = store.planes[name]
@@ -132,6 +138,7 @@ function Kept:field(name, options, beside)
 	--: is(beside, Optional(fields.Field))
 	--: is(name, String)
 	--: is(options, fields.Options)
+	--: returns(fields.Field)
 	local store = self.store
 	name = self.inside .. name
 	local field = store.fields[name]
@@ -153,6 +160,7 @@ end
 
 function Kept:hear(heard)
 	--: is(heard, Heard)
+	--: returns()
 	self.store.heard = heard
 end
 
@@ -186,6 +194,7 @@ function Kept:focus() return self.store.focus[self.inside] end
 function Kept:set_focus(path, by_key)
 	--: is(path, Optional(String))
 	--: is(by_key, Boolean)
+	--: returns()
 	local focus = path and { path = path, by_key = by_key } or nil
 	--: is(focus, Optional(Focus))
 	self.store.focus[self.inside] = focus
@@ -193,6 +202,7 @@ end
 
 local function forget_in(map, name)
 	--: is(name, String)
+	--: returns()
 	local gone = {}
 	--: is(gone, List(String))
 	for other in pairs(map) do
@@ -203,6 +213,7 @@ end
 
 function Kept:forget(name)
 	--: is(name, String)
+	--: returns()
 	name = self.inside .. name
 	local store = self.store
 	forget_in(store.choices, name)
@@ -219,6 +230,7 @@ end
 
 function Kept:out(is_without_fields)
 	--: is(is_without_fields, Optional(Boolean))
+	--: returns(Saved)
 	local store, out, seen, any = self.store, empty(), {}, false
 	--: is(seen, Map(String, planes.Saved))
 	for name, value in pairs(store.waiting) do seen[name], any = value, true end

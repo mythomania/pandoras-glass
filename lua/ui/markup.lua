@@ -62,6 +62,7 @@ for i = 1, 12 do KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
 -- In the format of aria-keyshortcuts: the names of KeyboardEvent.key, with letters as printed on keys.
 local function shortcuts(keys)
 	--: is(keys, Optional(List(String)))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, key in ipairs(keys or {}) do
@@ -120,6 +121,7 @@ end
 local function class(look, states)
 	--: is(look, Optional(looks.Rule))
 	--: is(states, Optional(List(String)))
+	--: returns(Optional(String))
 	local names = {}
 	--: is(names, List(String))
 	local name = look and look.name
@@ -280,6 +282,7 @@ end
 local function place_on(el, at)
 	--: is(el, things.Plane)
 	--: is(at, planes.Area)
+	--: returns(String)
 	return ("margin-left: calc(100%% * %d / %d); margin-top: calc(100%% * %d / %d); width: calc(100%% * %d / %d); height: calc(100%% * %d / %d)")
 		-- Percentages in margins always refer to the width.
 		:format(at.x, el.w, at.y, el.w, at.w, el.w, at.h, el.h)

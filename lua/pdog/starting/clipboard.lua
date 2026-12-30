@@ -55,6 +55,7 @@ return function(o)
 	end
 	local function follow(all)
 		--: is(all, own_settings.Settings)
+		--: returns()
 		followed = all
 		all.follow(function(now)
 			--: is(now, declared_settings.Settings)
@@ -65,6 +66,7 @@ return function(o)
 	end
 	local function changed(change)
 		--: is(change, declared.Change)
+		--: returns(Boolean)
 		local why = settings().change({ change })
 		if why then say("Can't change the clipboard settings: " .. why) end
 		return not why
@@ -81,6 +83,7 @@ return function(o)
 	end
 	local function leave_out(id, is_so)
 		--: is(id, String); is(is_so, Boolean)
+		--: returns()
 		local excluded, all = settings().now().clipboard_history.excluded_programs, {} --: is(all, List(String))
 		for _, one in ipairs(excluded.value) do if one:lower() ~= id:lower() then all[#all + 1] = one end end
 		if is_so then all[#all + 1] = id end

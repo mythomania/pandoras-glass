@@ -116,6 +116,7 @@ end
 -- Each line in the blocks, without its break: told(from, text).
 local function each_line(on, told)
 	--: is(on, edits.Text); is(told, Function({ Number, String }, {}))
+	--: returns()
 	for _, block in ipairs(blocks_of(on)) do
 		local at, text = block.from, on:between(block.from, block.to)
 		local from = 1

@@ -60,6 +60,7 @@ end
 
 local function boolean(yes)
 	--: is(yes, Boolean)
+	--: returns(Value)
 	return integer(0, yes and 1 or 0, 32, false)
 end
 
@@ -71,6 +72,7 @@ end
 
 function expressions.integer(number)
 	--: is(number, Number)
+	--: returns(Value)
 	local hi, lo = integers.from_number(number)
 	return integer(hi, lo, 64, false)
 end
@@ -78,12 +80,14 @@ end
 -- number: must fit an int
 function expressions.int(number)
 	--: is(number, Number)
+	--: returns(Value)
 	local hi, lo = integers.from_number(number)
 	return integer(hi, lo, 32, false)
 end
 
 function expressions.is_true(value)
 	--: is(value, Value)
+	--: returns(Boolean)
 	if value.kind == "float" then
 		return value.number ~= 0
 	end
@@ -94,6 +98,7 @@ local is_true = expressions.is_true
 -- The value as a Number, or nil if a Number can't represent it exactly, or it isn't a number.
 function expressions.to_number(value)
 	--: is(value, Value)
+	--: returns(Optional(Number))
 	if value.kind == "float" then
 		return value.number
 	elseif value.kind == "integer" then
@@ -104,6 +109,7 @@ end
 
 local function read_number(cursor, text)
 	--: is(cursor, Cursor); is(text, String)
+	--: returns(Optional(Value))
 	local lower = text:lower()
 	local is_hex, is_binary = lower:find("^0x") ~= nil, lower:find("^0b") ~= nil
 	if lower:find("%.") or not is_hex and lower:find("^%d+e") or is_hex and lower:find("p") then
@@ -149,6 +155,7 @@ end
 -- Decodes the escape sequences of a string or character literal.
 local function read_text(cursor, text)
 	--: is(cursor, Cursor); is(text, String)
+	--: returns(Optional(String))
 	local inner = text:match("^[\"'](.*)[\"']$")
 	if not inner then
 		return fail(cursor, text .. " has a prefix")
@@ -182,6 +189,7 @@ end
 
 local function text_of(cursor)
 	--: is(cursor, Cursor)
+	--: returns(String)
 	local token = cursor.items[cursor.at]
 	return token and token.text or ""
 end
@@ -189,6 +197,7 @@ end
 -- Consumes the token `text`, or records an error.
 local function expect(cursor, text)
 	--: is(cursor, Cursor); is(text, String)
+	--: returns()
 	if text_of(cursor) ~= text then
 		local found = text_of(cursor)
 		fail(cursor, "'" .. text .. "' expected" .. (found == "" and " at the end" or " near '" .. found .. "'"))
@@ -199,6 +208,7 @@ end
 -- Converts both operands to their common type.
 local function together(a, b)
 	--: is(a, Value); is(b, Value)
+	--: returns(Value, Value)
 	local bits = math.max(a.bits, b.bits)
 	local unsigned = a.unsigned and a.bits == bits or b.unsigned and b.bits == bits
 	return integer(a.hi, a.lo, bits, unsigned), integer(b.hi, b.lo, bits, unsigned)
@@ -206,6 +216,7 @@ end
 
 local function as_float(value)
 	--: is(value, Value)
+	--: returns(Number)
 	if value.kind == "float" then
 		return value.number
 	end
@@ -218,6 +229,7 @@ end
 
 local function binary_float(cursor, operator, a, b)
 	--: is(cursor, Cursor); is(operator, String); is(a, Number); is(b, Number)
+	--: returns(Optional(Value))
 	if operator == "+" then
 		return float(a + b)
 	elseif operator == "-" then
@@ -244,6 +256,7 @@ end
 
 local function binary(cursor, operator, left, right)
 	--: is(cursor, Cursor); is(operator, String); is(left, Value); is(right, Value)
+	--: returns(Optional(Value))
 	if left.kind == "string" or right.kind == "string" or left.kind == "pointer" or right.kind == "pointer" then
 		return fail(cursor, "'" .. operator .. "' of an address isn't a constant")
 	elseif left.kind == "float" or right.kind == "float" then
@@ -307,6 +320,7 @@ end
 -- Resolves typedefs.
 function expressions.resolve(type)
 	--: is(type, Type)
+	--: returns(Type)
 	local target = type.to
 	while type.kind == "name" and target do
 		type, target = target, target.to
@@ -316,6 +330,7 @@ end
 
 local function cast(cursor, value, type)
 	--: is(cursor, Cursor); is(value, Value); is(type, Type)
+	--: returns(Optional(Value))
 	local wanted = expressions.resolve(type)
 	if wanted.kind == "pointer" and (value.kind == "integer" or value.kind == "pointer") then
 		local address = { kind = "pointer", hi = value.hi, lo = value.lo, bits = 64, unsigned = true, number = 0, text = "" }
@@ -451,6 +466,7 @@ end
 -- level: operators with a lower precedence aren't consumed
 function expressions.read(cursor, types, level, depth)
 	--: is(cursor, Cursor); is(types, Types); is(level, Number); is(depth, Number)
+	--: returns(Optional(Value))
 	local left = read_operand(cursor, types, depth)
 	while left and not cursor.trouble do
 		local operator = text_of(cursor)
@@ -488,6 +504,7 @@ end
 
 function expressions.evaluate(cursor, types)
 	--: is(cursor, Cursor); is(types, Types)
+	--: returns(Optional(Value))
 	local value = expressions.read(cursor, types, 0, 0)
 	if cursor.trouble then
 		return nil

@@ -40,6 +40,7 @@ local Answered_whole = weak_map() --: is(Answered_whole, Map(Answered, invitatio
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -68,19 +69,23 @@ local function calendar_visitor(visitor)
 end
 local function kind_calendar_Answer(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(calendar.Answer, calendar.Answer))
 	return calendar_watched.kinds.Answer(calendar_watcher(watcher))
 end
 local function kind_calendar_Guest(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(calendar.Guest, calendar.Guest))
 	return calendar_watched.kinds.Guest(calendar_watcher(watcher))
 end
 local function walk_calendar_Event(value, visitor)
 	--: is(value, calendar_watched.Event)
 	--: is(visitor, Visitor)
+	--: returns()
 	calendar_watched.walks.Event(value, calendar_visitor(visitor))
 end
 local function kind_calendar_Event(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(calendar.Event, calendar_watched.Event))
 	return calendar_watched.kinds.Event(calendar_watcher(watcher))
 end
 
@@ -108,14 +113,17 @@ end
 local function walk_mail_MailContent(value, visitor)
 	--: is(value, mail_watched.MailContent)
 	--: is(visitor, Visitor)
+	--: returns()
 	mail_watched.walks.MailContent(value, mail_visitor(visitor))
 end
 local function kind_mail_MailContent(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.MailContent, mail_watched.MailContent))
 	return mail_watched.kinds.MailContent(mail_watcher(watcher))
 end
 local function kind_mail_Unreached(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Unreached, mail.Unreached))
 	return mail_watched.kinds.Unreached(mail_watcher(watcher))
 end
 
@@ -159,11 +167,13 @@ function kinds.Invited(watcher)
 end
 function texts.Invited(value)
 	--: is(value, Invited)
+	--: returns(String)
 	return watching.fields("Invited", watching.field("event", calendar_watched.texts.Event(value.event)))
 end
 function walks.Invited(value, visitor)
 	--: is(value, Invited)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Invited
 	if take then take(value) end
 	walk_calendar_Event(value.event, visitor)
@@ -206,11 +216,13 @@ function kinds.Canceled(watcher)
 end
 function texts.Canceled(value)
 	--: is(value, Canceled)
+	--: returns(String)
 	return watching.fields("Canceled", watching.field("event", calendar_watched.texts.Event(value.event)))
 end
 function walks.Canceled(value, visitor)
 	--: is(value, Canceled)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Canceled
 	if take then take(value) end
 	walk_calendar_Event(value.event, visitor)
@@ -254,11 +266,13 @@ function kinds.Answered(watcher)
 end
 function texts.Answered(value)
 	--: is(value, Answered)
+	--: returns(String)
 	return watching.fields("Answered", watching.field("event", calendar_watched.texts.Event(value.event)) .. watching.field("guest", calendar_watched.texts.Guest(value.guest)))
 end
 function walks.Answered(value, visitor)
 	--: is(value, Answered)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Answered
 	if take then take(value) end
 	walk_calendar_Event(value.event, visitor)
@@ -269,18 +283,21 @@ function kinds.Invitation(watcher)
 	--: returns(watching.Kind(invitations.Invitation, Invitation))
 	local function note(value)
 		--: is(value, invitations.Invitation)
+		--: returns(Invitation)
 		if value.is == "invited" then return kinds.Invited(watcher).note(value)
 		elseif value.is == "canceled" then return kinds.Canceled(watcher).note(value)
 		else return kinds.Answered(watcher).note(value) end
 	end
 	local function unwrap(value)
 		--: is(value, invitations.Invitation)
+		--: returns(invitations.Invitation)
 		if value.is == "invited" then return kinds.Invited(watcher).unwrap(value)
 		elseif value.is == "canceled" then return kinds.Canceled(watcher).unwrap(value)
 		else return kinds.Answered(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, invitations.Invitation)
+		--: returns(invitations.Invitation)
 		if value.is == "invited" then return kinds.Invited(watcher).wrap(value)
 		elseif value.is == "canceled" then return kinds.Canceled(watcher).wrap(value)
 		else return kinds.Answered(watcher).wrap(value) end
@@ -289,6 +306,7 @@ function kinds.Invitation(watcher)
 end
 function texts.Invitation(value)
 	--: is(value, Invitation)
+	--: returns(String)
 		if value.is == "invited" then return texts.Invited(value)
 		elseif value.is == "canceled" then return texts.Canceled(value)
 		else return texts.Answered(value) end
@@ -296,6 +314,7 @@ end
 function walks.Invitation(value, visitor)
 	--: is(value, Invitation)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "invited" then walks.Invited(value, visitor)
 		elseif value.is == "canceled" then walks.Canceled(value, visitor)
 		else walks.Answered(value, visitor) end
@@ -340,11 +359,13 @@ function kinds.Invitations(watcher)
 end
 function texts.Invitations(_)
 	--: is(_, invitations.Invitations)
+	--: returns(String)
 	return "Invitations"
 end
 function walks.Invitations(value, visitor)
 	--: is(value, invitations.Invitations)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Invitations
 	if take then take(value) end
 end
@@ -398,6 +419,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "calendar.Series.change_all" then
 		calendar_watched.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Series.change_from_here" then

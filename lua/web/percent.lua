@@ -9,6 +9,7 @@ local M = {}
 
 function M.decoded(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
@@ -20,6 +21,7 @@ function M.key(text)
 	--: returns(String)
 	local function encoded(c)
 		--: is(c, String)
+		--: returns(String)
 		return ("%%%02X"):format(c:byte() or 0)
 	end
 	local out = text:gsub("[%z\1-\31/#%%+~]", encoded)

@@ -124,6 +124,7 @@ end
 
 function Near:event(e)
 	--: is(e, windows.Event)
+	--: returns(Boolean)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
 	if self.gone or e.type == "key" or e.type == "key_up" or e.type == "modifier" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
 	-- Drags and touches are handled elsewhere, wherever they are.
@@ -186,6 +187,7 @@ end
 
 function Near:backs(out)
 	--: is(out, List(behinds.Back))
+	--: returns()
 	local popup, wanted = self.popup, self.o.backdrop()
 	if self.gone or #wanted == 0 or not popup:ready() then return end
 	local left, top, scale = 0, 0, self.win.scale
@@ -197,6 +199,7 @@ end
 
 function Near:put(place)
 	--: is(place, Place)
+	--: returns()
 	self.place, self.put_ms = place, self.o.now_ms()
 	local after, most = self.after, self.win:room()
 	if most then after = max(0, min(after, most - self.w)) end
@@ -211,11 +214,13 @@ end
 
 function Near:hold(is_held)
 	--: is(is_held, Boolean)
+	--: returns()
 	self.held.w = is_held and self.w or nil
 end
 
 function Near:lead(by)
 	--: is(by, Number)
+	--: returns()
 	if self.gone or self.after == by then return end
 	self.after = by
 	self:put(self.place)

@@ -56,6 +56,7 @@ local function passing(outside)
 	local root = outside.root
 	local function log(message)
 		--: is(message, String)
+		--: returns()
 		if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 		outside.write_error(message .. "\n")
 	end

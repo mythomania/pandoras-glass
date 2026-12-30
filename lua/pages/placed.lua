@@ -35,11 +35,13 @@ end
 
 function M.edge(edge)
 	--: is(edge, Edge)
+	--: returns(Number)
 	return (edge.style == "none" or edge.style == "hidden") and 0 or edge.width
 end
 
 function M.at(length, of)
 	--: is(length, Optional(Length)); is(of, Number)
+	--: returns(Number)
 	if not length then return 0 end
 	-- As much room as it wants is no size that something could be a part of.
 	return length.percent == 0 and length.px or length.px + length.percent * of / 100

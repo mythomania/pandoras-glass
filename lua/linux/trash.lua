@@ -40,6 +40,7 @@ local NOT_DISKS = { proc = true, sysfs = true, devtmpfs = true, devpts = true, c
 
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("[^/]*$") or path
 end
 
@@ -86,6 +87,7 @@ local function trash(o)
 		--: is(path, String)
 		--: is(top, String)
 		--: is(at, Optional(Number))
+		--: returns(String)
 		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
 		local day, hour, minute, second = days.parts(zones.clock(o.zone, at or o.unix_time()))
 		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(one)
@@ -132,6 +134,7 @@ local function trash(o)
 	-- Without it nothing is lost, so nobody is told if that can't be done.
 	local function forget(path)
 		--: is(path, String)
+		--: returns()
 		local things, name = path:match("^(.*)/files/([^/]+)$")
 		if things and name and is_in(path) then files.remove(things .. "/info/" .. name .. NOTE) end
 	end
@@ -151,6 +154,7 @@ local function trash(o)
 		local out, is_taken = {}, {} --: is(out, List(Place)); is(is_taken, Set(String))
 		local function add(trash, top)
 			--: is(trash, String); is(top, String)
+			--: returns()
 			if is_taken[trash] or files.kind(trash .. "/files") ~= "dir" or files.is_link(trash) then return end
 			is_taken[trash] = true
 			out[#out + 1] = { things = trash .. "/files", notes = trash .. "/info", top = top }

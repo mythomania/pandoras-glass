@@ -212,11 +212,13 @@ function M.parse(source)
 	end
 	local function take(wanted)
 		--: is(wanted, String)
+		--: returns()
 		if token ~= wanted or kind == "text" then error("'" .. wanted .. "' was expected, not '" .. token .. "'", 0) end
 		advance()
 	end
 	local function has(wanted)
 		--: is(wanted, String)
+		--: returns(Boolean)
 		if kind ~= "text" and token == wanted then advance() return true end
 		return false
 	end
@@ -285,6 +287,7 @@ function M.parse(source)
 	end
 	local function inputs(closing)
 		--: is(closing, String)
+		--: returns(List(Json))
 		local items = {}
 		--: is(items, List(Json))
 		while not has(closing) do
@@ -307,6 +310,7 @@ function M.parse(source)
 		--: is(name, String)
 		--: is(key, String)
 		--: is(items, List(Json))
+		--: returns()
 		local own = lists[name]
 		if not own then
 			lists[name] = { [key] = items }
@@ -320,7 +324,7 @@ function M.parse(source)
 	--: is(roots, Map(String, String))
 	local KINDS = { type = "OBJECT", interface = "INTERFACE", input = "INPUT_OBJECT", enum = "ENUM", union = "UNION", scalar = "SCALAR" }
 	--: is(KINDS, Map(String, String))
-	local result, why = attempt(function()
+	local result, why = pcall(function()
 		advance()
 		while kind ~= "end" do
 			local said = about()
@@ -386,9 +390,8 @@ function M.parse(source)
 				end
 			end
 		end
-		return true
 	end)
-	if not result then return nil, "line " .. line .. ": " .. (why or "") end
+	if not result then return nil, "line " .. line .. ": " .. why end
 	for _, name in ipairs({ "String", "ID", "Boolean", "Float", "Int" }) do
 		if not all[name] then
 			order[#order + 1] = name
@@ -502,6 +505,7 @@ function M.connect(tools, reach, path, own, options)
 			local is_over = false
 			local function finish(outcome)
 				--: is(outcome, services.Outcome)
+				--: returns()
 				if not is_over then is_over = true hearing.ended(outcome) end
 			end
 			tools.wake(function() finish({ is = "wrong", problems = problems or {} }) end, tools.now_ms())

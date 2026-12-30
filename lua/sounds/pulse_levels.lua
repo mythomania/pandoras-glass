@@ -52,6 +52,7 @@ local ANY = pulse.ANY
 -- The number in four bytes of a float, the lowest first.
 local function float_at(s, pos)
 	--: is(s, String); is(pos, Number)
+	--: returns(Number)
 	local a, b, c, d = s:byte(pos, pos + 3)
 	if not (a and b and c and d) then return 0 end
 	local exponent, fraction = (d % 128) * 2 + math.floor(c / 128), (c % 128) * 65536 + b * 256 + a
@@ -69,6 +70,7 @@ function M.levels(opts)
 
 	local function create(own, listening)
 		--: is(own, pulse.Connection); is(listening, Listening)
+		--: returns()
 		local left = #listening.taps
 		for _, tap in ipairs(listening.taps) do
 			local flag, number = pulse.flag, pulse.number
@@ -96,6 +98,7 @@ function M.levels(opts)
 
 	local function lose(why)
 		--: is(why, String)
+		--: returns()
 		conn, is_in, keys, generation = nil, false, {}, generation + 1
 		local were = all
 		all = {}

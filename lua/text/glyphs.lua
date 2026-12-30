@@ -26,6 +26,7 @@ local OVERHEAD = 256
 
 local function size_of(image)
 	--: is(image, Image)
+	--: returns(Number)
 	return OVERHEAD + image.w * image.h * (image.px and 4 or 1)
 end
 
@@ -56,6 +57,7 @@ return function(outline, paint, budget, memory)
 
 	local function store(face, px, key, entry)
 		--: is(entry, Entry)
+		--: returns()
 		local by_size = newer[face] or {}
 		local by_key = by_size[px] or {}
 		by_key[key] = entry
@@ -66,6 +68,7 @@ return function(outline, paint, budget, memory)
 
 	local function draw(face, gid, px, dx, color)
 		--: is(face, Face)
+		--: returns(Image)
 		return face.color and face.font:color_kind(gid) and paint.glyph(face, gid, px, dx, color)
 			or outline.mask(face, gid, px, dx)
 	end
@@ -111,6 +114,7 @@ return function(outline, paint, budget, memory)
 	-- A coverage mask that goes about `far` device pixels beyond the image, softly, and covers the image itself.
 	function M.around(image, far)
 		--: is(image, Image); is(far, Number)
+		--: returns(Image)
 		far = max(0.75, min(FARTHEST, floor(far * 4 + 0.5) / 4))
 		local known = edges[image] or {}
 		local before = known[far]

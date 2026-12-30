@@ -48,6 +48,7 @@ Review.__index = Review
 
 local function index_rows(self)
 	--: is(self, Review)
+	--: returns()
 	local keys, rows, index_of, by_text = {}, {}, {}, {}
 	--: is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
 	local texts, heads = 0, {} --: is(heads, List(Row))
@@ -96,6 +97,7 @@ local PLACE = { before = 1.25 } --: is(PLACE, looks.Rule)
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Review)
 	local chosen, closed, keys, rows, index_of, by_text = {}, {}, {}, {}, {}, {}
 	--: is(chosen, edit_set.Chosen); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
 	for i in ipairs(o.set.entries) do chosen[i] = true end
@@ -180,6 +182,7 @@ end
 -- Opens or closes the row of a text.
 function Review:fold(key)
 	--: is(key, String)
+	--: returns()
 	local row = self.rows[key]
 	if not row or row.entry then return end
 	self.closed[row.text] = not self.closed[row.text] or nil
@@ -209,6 +212,7 @@ end
 
 function Review:choose(entries, so)
 	--: is(entries, List(Number)); is(so, Boolean)
+	--: returns()
 	for _, index in ipairs(entries) do self.picked[index] = so or nil end
 	self:preview(nil)
 	self.noted:wrote("chosen")
@@ -216,6 +220,7 @@ end
 
 function Review:propose(so)
 	--: is(so, Boolean)
+	--: returns()
 	if self.proposes == so then return end
 	self.proposes = so
 	-- The preview is made anew, as it's another kind of text.
@@ -277,6 +282,7 @@ end
 
 function Review:show(key)
 	--: is(key, Optional(String))
+	--: returns()
 	if not key or not self.rows[key] then return end
 	self.previewed = nil
 	self.choice:choose({ key })
@@ -286,6 +292,7 @@ end
 -- Shows the text of this row, or the one that is shown already, with the entries that are chosen.
 function Review:preview(key)
 	--: is(key, Optional(String))
+	--: returns()
 	local row = key and self.rows[key]
 	local index = row and row.text or self.shown
 	local text = index and self.set.texts[index]
@@ -349,6 +356,7 @@ end
 
 function Review:replace(set, left_out)
 	--: is(set, edit_set.EditSet); is(left_out, List(Number))
+	--: returns()
 	local gone, picked, index = {}, {}, 0 --: is(gone, Set(Number)); is(picked, edit_set.Chosen)
 	for _, one in ipairs(left_out) do gone[one] = true end
 	for i in ipairs(self.set.entries) do

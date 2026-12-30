@@ -47,6 +47,7 @@ end
 
 local function set_of(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
@@ -188,6 +189,7 @@ choice("box-sizing", PASSED, "content-box border-box", function(to, from) to.has
 -- Lines are as wide as whole pixels of the device, and never vanish.
 local function whole(width, on)
 	--: is(width, Number); is(on, Making)
+	--: returns(Number)
 	if width <= 0 then return 0 end
 	return math.max(1, math.floor(width * on.density + 0.001)) / on.density
 end
@@ -197,8 +199,10 @@ local WIDTHS = { thin = 1, medium = 3, thick = 5 }
 --: is(WIDTHS, Map(String, Number))
 local function edge(side, get, set)
 	--: is(side, String); is(get, Function({ Style }, { Edge })); is(set, Function({ Style, Edge }, {}))
+	--: returns()
 	local function change(style, width, line)
 		--: is(style, Style); is(width, Optional(Number)); is(line, Optional(String))
+		--: returns()
 		local before = get(style)
 		set(style, { width = width or before.width, style = line or before.style, color = before.color })
 	end
@@ -346,6 +350,7 @@ local LEAST_TEXT = 6
 -- How large the text is in the end; whatever is measured in heights of the text goes by the size as it was said.
 function M.shown_size(style)
 	--: is(style, Style)
+	--: returns(Number)
 	if style.has_own_size or style.font_size == 0 then return style.font_size end
 	return math.max(LEAST_TEXT, style.font_size)
 end
@@ -354,6 +359,7 @@ local FIXED = 13 / 16
 M.FIXED = FIXED
 local function is_fixed(families)
 	--: is(families, List(String))
+	--: returns(Boolean)
 	return #families == 1 and families[1] == "monospace"
 end
 M.is_fixed = is_fixed
@@ -403,6 +409,7 @@ end)
 -- As browsers have it, a size that isn't said in pixels goes along with the family if it becomes "monospace" alone, or no longer is. For once both are known.
 function M.settle_size(on)
 	--: is(on, Making)
+	--: returns()
 	local style, parent = on.style, on.parent
 	local is = is_fixed(style.families)
 	if is == is_fixed(parent.families) or style.has_own_size then return end
@@ -645,6 +652,7 @@ end
 
 local function sides(name, before, after)
 	--: is(name, String); is(before, String); is(after, String)
+	--: returns()
 	local names = { before .. "top" .. after, before .. "right" .. after, before .. "bottom" .. after, before .. "left" .. after }
 	--: is(names, List(String))
 	SHORT[name] = { names = names, read = function(words)
@@ -667,6 +675,7 @@ sides("border-color", "border-", "-color")
 
 local function two(name, first_name, second_name)
 	--: is(name, String); is(first_name, String); is(second_name, String)
+	--: returns()
 	SHORT[name] = { names = { first_name, second_name }, read = function(words)
 		local parts = values.parts(words)
 		local first = parts[1]
@@ -683,12 +692,14 @@ two("overflow", "overflow-x", "overflow-y")
 -- Whether a value is one of a property, in any browser.
 local function takes(name, words, is_old)
 	--: is(name, String); is(words, List(Word)); is(is_old, Boolean)
+	--: returns(Boolean)
 	local own = PROPERTIES[name]
 	return own ~= nil and own.read(words, is_old) ~= nil
 end
 
 local function borders(name, list)
 	--: is(name, String); is(list, List(String))
+	--: returns()
 	local names = {}
 	--: is(names, List(String))
 	for _, side in ipairs(list) do for _, what in ipairs({ "-width", "-style", "-color" }) do names[#names + 1] = side .. what end end
@@ -761,6 +772,7 @@ end }
 -- Each part goes to the first property that takes it.
 local function mixed(name, names)
 	--: is(name, String); is(names, List(String))
+	--: returns()
 	SHORT[name] = { names = names, read = function(words, is_old)
 		local out = {}
 		--: is(out, Map(String, List(Word)))
@@ -920,16 +932,19 @@ local IS_FIRST = {}
 for _, name in ipairs(M.FIRST) do IS_FIRST[name] = true end
 function M.is_first(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return IS_FIRST[name] == true
 end
 
 function M.is_inherited(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local own = PROPERTIES[name]
 	return own ~= nil and own.is_inherited
 end
 function M.copy(name, to, from)
 	--: is(name, String); is(to, Style); is(from, Style)
+	--: returns()
 	local own = PROPERTIES[name]
 	if own then own.copy(to, from) end
 end
@@ -986,6 +1001,7 @@ end
 -- Whether no browser takes a value for several properties at once: a part of it is nothing for any of them.
 local function is_wrong_short(name, short, words)
 	--: is(name, String); is(short, Short); is(words, List(Word))
+	--: returns(Boolean)
 	if values.is_wrong(name, words) then return true end
 	if short.has_more then return false end
 	for _, part in ipairs(values.parts(words)) do

@@ -47,6 +47,7 @@ return function(options)
 		--: is(size, Number)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Map(String, String) }, {}))
+		--: returns()
 		local none = {} --: is(none, Map(String, String))
 		running.look(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.number(offset)), blkid.itself.size(words.number(size)), blkid.itself.path(image) }), function(trouble)
 			-- blkid(8), "EXIT STATUS": nothing was found.
@@ -71,6 +72,7 @@ return function(options)
 			--: is(size, Number)
 			--: is(name, Optional(String))
 			--: is(about, Map(String, String))
+			--: returns()
 			local volume = { id = about.UUID or tostring(number or 0), label = about.LABEL or name ~= "" and name or nil, format = about.TYPE, is_encrypted = about.TYPE == "crypto_LUKS", is_locked = about.TYPE == "crypto_LUKS", size_bytes = size, place = nil, folder = nil, find_space = nil, open = nil, close = nil }
 			--: is(volume, disks.Volume)
 			found[#found + 1] = { number = number, identity = ("%s %d %d %s %s"):format(number or "", offset, size, about.UUID or "", about.TYPE or ""), part = { volume = volume, offset_bytes = offset, size_bytes = size } }
@@ -110,6 +112,7 @@ return function(options)
 	end
 	local function identity_of(seen)
 		--: is(seen, Seen)
+		--: returns(String)
 		local all = { tostring(seen.is_divided) } --: is(all, List(String))
 		for _, one in ipairs(seen.found) do all[#all + 1] = one.identity end
 		return table.concat(all, "\n")
@@ -133,6 +136,7 @@ return function(options)
 		--: is(seen, Seen)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local format, label, blocks = piece.format, piece.label, words.number(math.floor(piece.size_bytes / 1024))
 		local maker = format and options.makers[format]
 		if not format or not maker then return next_() end
@@ -166,6 +170,7 @@ return function(options)
 			local how_far = nil --: is(how_far, Optional(String))
 			local function fail(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				local far = how_far
 				if far and trouble.is ~= "unclear" then return told(results.failed(results.why(trouble) .. "; " .. far)) end
 				told(trouble)

@@ -52,19 +52,20 @@ end
 
 function M.new(saved)
 	--: is(saved, Optional(Json))
+	--: returns(Visits)
 	-- The last one of each is where that leads.
 	local back, forth = {}, {} --: is(back, List(Entry)); is(forth, List(Entry))
 	if saved ~= nil then
 		local given = saved
-		attempt(function()
+		pcall(function()
 			local fields = values.fields(given)
 			local behind, ahead = fields.back, fields.forth
 			if behind ~= nil and ahead ~= nil then back, forth = read(behind), read(ahead) end
-			return true
 		end)
 	end
 	local function add(list, entry)
 		--: is(list, List(Entry)); is(entry, Entry)
+		--: returns()
 		list[#list + 1] = entry
 		if #list > MOST then table.remove(list, 1) end
 	end

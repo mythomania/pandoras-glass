@@ -147,7 +147,7 @@ T.what_is_in_a_film = function()
 	eq(film.about.artist, "nobody; really=")
 	eq(film.has_cover, false)
 	eq(film.problem_count, 0)
-	assert(not attempt(function() film:cover(fail) return true end))
+	assert(not pcall(function() film:cover(fail) end))
 	film:close()
 end
 
@@ -160,7 +160,7 @@ T.its_size_and_what_it_covers = function()
 	eq(small.w, 10)
 	eq(small.px:size(), 70)
 	for _, wrong in ipairs({ { width = 0, height = 1 }, { width = 1.5, height = 1 }, { width = 1e6, height = 1e6 } }) do
-		assert(not attempt(function() film:picture(0, fail, wrong) return true end))
+		assert(not pcall(function() film:picture(0, fail, wrong) end))
 	end
 	film:close()
 	film = open("half.mov")
@@ -519,7 +519,7 @@ T.nothing_waits = function()
 	eq(which(second_shown), 11)
 	eq(shown, nil)
 	film:close()
-	assert(not attempt(function() film:picture(0, fail) return true end))
+	assert(not pcall(function() film:picture(0, fail) end))
 end
 
 T.what_dies_is_an_error_and_starts_anew = function()

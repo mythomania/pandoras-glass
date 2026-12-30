@@ -371,9 +371,9 @@ function M.read(size, need, told, is_brief)
 	local function go()
 		--: returns()
 		local wanted = 0
-		local header, why = attempt(function() return parse(s, size, is_brief, function(last) wanted = last end) end)
-		if header then return told(header, nil) end
-		if why ~= MORE then return told(nil, why or CUT) end
+		local worked, header_or_why = pcall(function() return parse(s, size, is_brief, function(last) wanted = last end) end)
+		if worked then return told(header_or_why, nil) end
+		if header_or_why ~= MORE then return told(nil, header_or_why) end
 		-- Four times as much each time, so that all of it is read again only a few times.
 		local target = math.min(size, MOST, math.max(wanted, #s * 4, FIRST))
 		local missing = target - #s

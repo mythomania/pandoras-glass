@@ -18,6 +18,7 @@ function call.requestView(object, appName, appIconName, capabilities, options, d
 	--: is(capabilities, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(requestViewAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "requestView", signature = "ssi", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)

@@ -34,6 +34,7 @@ function kinds.Paired(_)
 end
 function texts.Paired(_)
 	--: is(_, nearby_device.Paired)
+	--: returns(String)
 	return "Paired"
 end
 
@@ -70,11 +71,13 @@ function kinds.Compare(watcher)
 end
 function texts.Compare(value)
 	--: is(value, nearby_device.Compare)
+	--: returns(String)
 	return watching.fields("Compare", watching.field("code", watching.quoted(value.code)))
 end
 function walks.Compare(value, visitor)
 	--: is(value, nearby_device.Compare)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Compare
 	if take then take(value) end
 end
@@ -109,11 +112,13 @@ function kinds.TypeThere(watcher)
 end
 function texts.TypeThere(value)
 	--: is(value, nearby_device.TypeThere)
+	--: returns(String)
 	return watching.fields("TypeThere", watching.field("code", watching.quoted(value.code)))
 end
 function walks.TypeThere(value, visitor)
 	--: is(value, nearby_device.TypeThere)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.TypeThere
 	if take then take(value) end
 end
@@ -150,11 +155,13 @@ function kinds.TypeHere(watcher)
 end
 function texts.TypeHere(_)
 	--: is(_, nearby_device.TypeHere)
+	--: returns(String)
 	return "TypeHere"
 end
 function walks.TypeHere(value, visitor)
 	--: is(value, nearby_device.TypeHere)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.TypeHere
 	if take then take(value) end
 end
@@ -164,6 +171,7 @@ function kinds.Pairing(watcher)
 	--: returns(watching.Kind(nearby_device.Pairing, nearby_device.Pairing))
 	local function unwrap(value)
 		--: is(value, nearby_device.Pairing)
+		--: returns(nearby_device.Pairing)
 		if value.is == "paired" then return kinds.Paired(watcher).unwrap(value)
 		elseif value.is == "compare" then return kinds.Compare(watcher).unwrap(value)
 		elseif value.is == "type there" then return kinds.TypeThere(watcher).unwrap(value)
@@ -171,6 +179,7 @@ function kinds.Pairing(watcher)
 	end
 	local function wrap(value)
 		--: is(value, nearby_device.Pairing)
+		--: returns(nearby_device.Pairing)
 		if value.is == "paired" then return kinds.Paired(watcher).wrap(value)
 		elseif value.is == "compare" then return kinds.Compare(watcher).wrap(value)
 		elseif value.is == "type there" then return kinds.TypeThere(watcher).wrap(value)
@@ -180,6 +189,7 @@ function kinds.Pairing(watcher)
 end
 function texts.Pairing(value)
 	--: is(value, nearby_device.Pairing)
+	--: returns(String)
 		if value.is == "paired" then return texts.Paired(value)
 		elseif value.is == "compare" then return texts.Compare(value)
 		elseif value.is == "type there" then return texts.TypeThere(value)
@@ -188,6 +198,7 @@ end
 function walks.Pairing(value, visitor)
 	--: is(value, nearby_device.Pairing)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "paired" then return
 		elseif value.is == "compare" then walks.Compare(value, visitor)
 		elseif value.is == "type there" then walks.TypeThere(value, visitor)
@@ -242,11 +253,13 @@ function kinds.NearbyDevice(watcher)
 end
 function texts.NearbyDevice(value)
 	--: is(value, nearby_device.NearbyDevice)
+	--: returns(String)
 	return watching.fields("NearbyDevice", watching.field("name", watching.quoted(value.name)) .. watching.field("what", watching.optional_text(watching.quoted)(value.what)) .. watching.field("belongs_here", watching.boolean_text(value.belongs_here)) .. watching.field("is_connected", watching.boolean_text(value.is_connected)) .. watching.field("charge", watching.optional_text(watching.number_text)(value.charge)))
 end
 function walks.NearbyDevice(value, visitor)
 	--: is(value, nearby_device.NearbyDevice)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NearbyDevice
 	if take then take(value) end
 end
@@ -287,11 +300,13 @@ function kinds.Radio(watcher)
 end
 function texts.Radio(_)
 	--: is(_, nearby_device.Radio)
+	--: returns(String)
 	return "Radio"
 end
 function walks.Radio(value, visitor)
 	--: is(value, nearby_device.Radio)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Radio
 	if take then take(value) end
 end
@@ -330,11 +345,13 @@ function kinds.NearbyDevices(watcher)
 end
 function texts.NearbyDevices(value)
 	--: is(value, nearby_device.NearbyDevices)
+	--: returns(String)
 	return watching.fields("NearbyDevices", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
 end
 function walks.NearbyDevices(value, visitor)
 	--: is(value, nearby_device.NearbyDevices)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NearbyDevices
 	if take then take(value) end
 	watching.walk_optional(walks.Radio)(value.radio, visitor)
@@ -385,6 +402,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "nearby_device.Compare.go_on" then
 		walks.Compare(call.on, visitor)
 		watching.walk_result(walks.Pairing)(call.result, visitor)

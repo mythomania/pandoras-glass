@@ -82,6 +82,7 @@ end
 function M.join(into, other)
 	--: is(into, Command)
 	--: is(other, Command)
+	--: returns()
 	if into.summary == "" then into.summary = other.summary end
 	if #into.forms == 0 then into.forms = other.forms end
 	if #into.statuses == 0 then into.statuses = other.statuses end
@@ -114,6 +115,7 @@ function M.join(into, other)
 	local function add(list, more)
 		--: is(list, List(Named))
 		--: is(more, List(Named))
+		--: returns()
 		local known = {} --: is(known, Set(String))
 		for _, item in ipairs(list) do known[item.name] = true end
 		for _, item in ipairs(more) do

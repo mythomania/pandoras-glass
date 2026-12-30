@@ -73,6 +73,7 @@ return function(o)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		o.opener.first(around, function(opened)
 				if not opened then return told(nil) end
 				local picture, kept, noted = opened, around.kept, changes.new()
@@ -82,24 +83,26 @@ return function(o)
 				local function part_of(value)
 					--: is(value, Optional(Json))
 					--: returns(pictures.Part)
-					local part = attempt(function()
+					local worked, part = pcall(function()
 						local f = values.fields(value)
 						local x, y, w, h = math.floor(values.number(f.x)), math.floor(values.number(f.y)), math.floor(values.number(f.width)), math.floor(values.number(f.height))
 						if x < 0 or y < 0 or w < 1 or h < 1 or x + w > whole.width or y + h > whole.height then return whole end
 						local out = { x = x, y = y, width = w, height = h } --: is(out, pictures.Part)
 						return out
 					end)
+					if not worked then part = nil end
 					return part or whole
 				end
 				local function step_of(value)
 					--: is(value, Optional(Json))
 					--: returns(Optional(Json))
-					local step = attempt(function()
+					local worked, step = pcall(function()
 						local f = values.fields(value)
 						-- The file has a different picture now.
 						if values.number(f.of_width) ~= whole.width or values.number(f.of_height) ~= whole.height then return nil end
 						return values.items(f.steps)[1]
 					end)
+					if not worked then step = nil end
 					-- Earlier versions of the program stored the part directly.
 					return step == nil and value or step
 				end
@@ -114,10 +117,11 @@ return function(o)
 				local function measure(text, size) return painter.measure(text, size) end
 				--: is(measure, drawings.Measure)
 				-- What is drawn over it (drawings.drawing).
-				local shapes = attempt(function()
+				local is_read, saved_shapes = pcall(function()
 					local f = values.fields(around.saved)
 					return f.items and drawings.items_of(f.items) or drawings.of_shapes(f.shapes, measure)
-				end) or {} --: is(shapes, List(boards.Item))
+				end)
+				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
 				--: is(part, pictures.Part); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
@@ -141,6 +145,7 @@ return function(o)
 				end
 				local function look_at(new)
 					--: is(new, pictures.Part)
+					--: returns()
 					local before = showing
 					part, solid_number = new, solid_number + 1
 					showing = picture.show(not is_cropping and is_cropped() and part or nil, kept:timers(), function() noted:wrote("") end)
@@ -150,6 +155,7 @@ return function(o)
 				end
 				local function show(one)
 					--: is(one, pictures.Part)
+					--: returns()
 					if is_cropping then
 						part = part_of(part_json(one))
 						plane:put_area({ x = part.x, y = part.y, w = part.width, h = part.height })
@@ -176,6 +182,7 @@ return function(o)
 					--: returns(way.Change)
 					local function go(to, change, done)
 						--: is(to, pictures.Part); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
+						--: returns()
 						if change then put(change) end
 						if to.x ~= part.x or to.y ~= part.y or to.width ~= part.width or to.height ~= part.height then show(to) end
 						done(nil)
@@ -188,6 +195,7 @@ return function(o)
 				end
 				local function crop(new)
 					--: is(new, pictures.Part)
+					--: returns()
 					local before = part
 					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
 					show(new)
@@ -220,6 +228,7 @@ return function(o)
 				local next_part = nil --: is(next_part, Optional(pictures.Part))
 				local function look_again(is_anew, done)
 					--: is(is_anew, Boolean); is(done, Function({ Optional(String) }, {}))
+					--: returns()
 					token = token + 1
 					local mine = token
 					picture.again(around, is_anew, function(now)
@@ -366,6 +375,7 @@ return function(o)
 					if not is_cropping or not area then return out end
 					local function add(key, x, y, w, h)
 						--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+						--: returns()
 						if w > 0 and h > 0 then out[#out + 1] = { key = key, x = x, y = y, w = w, h = h } end
 					end
 					local right, bottom = area.x + area.w, area.y + area.h
@@ -393,6 +403,8 @@ return function(o)
 					plane:fit("all")
 				end
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
+				local worked, drawn = pcall(function() return values.fields(around.saved).drawing end)
+				if not worked then drawn = nil end
 				local drawing = draw and on_picture.new({ palette = draw.palette, new_id = draw.new_id, style = style, plane = plane, origin = function()
 					local now = visible()
 					return now.x, now.y
@@ -401,7 +413,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = drawn }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()
 					--: returns(Boolean)
@@ -616,30 +628,23 @@ return function(o)
 							local ending = how and picture_formats.ending(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
 						end)
-						-- As steps.enlarged makes the part that is encoded.
-						local function ask_how(how, hear)
-							--: is(how, picture_formats.How); is(hear, Function({ picture_formats.How }, {}))
-							--: returns()
-							local ask, by = around.choose_dimensions, enlargement()
-							if ask then ask(how, math.floor(part.width * by + 0.5), math.floor(part.height * by + 0.5), hear) end
-						end
-						local function save_to(given, finished, moves, resized)
-							--: is(given, invoking.Args); is(finished, Function({}, {})); is(moves, Boolean); is(resized, Optional(picture_formats.How))
+						local function save_to(given, context, moves)
+							--: is(given, invoking.Args); is(context, invoking.Context); is(moves, Boolean)
 							--: returns()
 							local folder, written = places.read(given.to)
-							if not folder or not written then return finished() end
+							if not folder or not written then return context.finish() end
 							local name = written
-							local how = resized or picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
+							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
 							if not how then name, how = name .. ".png", picture_formats.read("png") end
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving…")
 							picture.crop(part, how, shapes, enlargement(), function(new, why)
 								if not new then
 									around.say("Not saved: " .. (why or "the image can't be read") .. ".")
-									return finished()
+									return context.finish()
 								end
-								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, finished) end
-								if add_to then add_to(name, new.content, folder, false, function() finished() end) else finished() end
+								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, context.finish) end
+								if add_to then add_to(name, new.content, folder, false, function() context.finish() end) else context.finish() end
 							end)
 						end
 						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.
@@ -650,41 +655,25 @@ return function(o)
 								context.finish()
 							end } end
 							if add_to and save_as then
-								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context.finish, true, nil) end }
-								local needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place } --: is(needs, List(invoking.Param))
-								only[#only + 1] = { id = "convert", needs = needs, run = function(given, context) save_to(given, context.finish, false, nil) end }
-								if around.choose_dimensions then only[#only + 1] = { id = "convert_resized", needs = needs, run = function(given, context)
-									local how = picture_formats.read(given.format)
-									if how then ask_how(how, function(resized) save_to(given, way.nothing, false, resized) end) else around.say("Not saved: unknown format.") end
-									context.finish()
-								end } end
+								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
+								only[#only + 1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place }, run = function(given, context) save_to(given, context, false) end }
 							end
 							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						local function save_copy(how, finished)
-							--: is(how, picture_formats.How); is(finished, Function({}, {}))
-							--: returns()
-							-- Encoding a large picture takes a few seconds, and more of them for a size.
-							around.say("Saving a copy…")
-							picture.crop(part, how, shapes, enlargement(), function(new, why)
-								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
-								finished()
-							end)
-						end
 						rest[1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
 								around.say("Not saved: unknown format.")
 								return context.finish()
 							end
-							save_copy(how, context.finish)
+							-- Encoding a large picture takes a few seconds, and more of them for a size.
+							around.say("Saving a copy…")
+							picture.crop(part, how, shapes, enlargement(), function(new, why)
+								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
+								context.finish()
+							end)
 						end }
-						if around.choose_dimensions then rest[#rest + 1] = { id = "convert_resized", needs = rest[1].needs, run = function(given, context)
-							local how = picture_formats.read(given.format)
-							if how then ask_how(how, function(resized) save_copy(resized, way.nothing) end) else around.say("Not saved: unknown format.") end
-							context.finish()
-						end } end
 						if without then rest[#rest + 1] = { id = "save_without_metadata", needs = {}, run = function(_, context)
 							without(is_cropped() and part or nil, shapes, function(new, is_png, said)
 								local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
@@ -692,7 +681,7 @@ return function(o)
 								context.finish()
 							end)
 						end } end
-						if save_as then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context.finish, true, nil) end } end
+						if save_as then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context, true) end } end
 						if not is_changed() then return with_sizes(rest) end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							discard()

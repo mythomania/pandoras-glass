@@ -18,6 +18,7 @@ end
 -- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days.
 function M.civil(days)
 	--: is(days, Number)
+	--: returns(Number, Number, Number)
 	local z = days + 719468
 	local era = floor(z / 146097)
 	local doe = z - era * 146097

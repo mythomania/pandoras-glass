@@ -185,12 +185,14 @@ end
 -- "ctrl+shift+z", as things say which keys they take.
 local function pressed_keys(e)
 	--: is(e, controls.Key)
+	--: returns(String)
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.shift and "shift+" or "") .. (e.super and "super+" or "") .. (e.key or "")
 end
 
 local function has(all, one)
 	--: is(all, Optional(List(String)))
 	--: is(one, String)
+	--: returns(Boolean)
 	for _, other in ipairs(all or NO_NAMES) do
 		if other == one then return true end
 	end
@@ -445,6 +447,7 @@ function M.new(o)
 
 	local function bar_of(path)
 		--: is(path, String)
+		--: returns(bars.Bar)
 		local bar = viewing[path] or bars.new()
 		viewing[path] = bar
 		return bar
@@ -615,6 +618,7 @@ function M.new(o)
 	end
 	local function open_field_search(label, field, how)
 		--: is(label, String); is(field, fields.Field); is(how, String)
+		--: returns()
 		search:open(label, search_of(field), how)
 	end
 
@@ -904,6 +908,7 @@ function M.new(o)
 	-- All that rows and marks are made with beyond what they read: what is so of those around them.
 	local function sign_of(near)
 		--: is(near, Optional(Near))
+		--: returns(String)
 		local out = ""
 		while near do
 			out = out .. near.kind .. " " .. (near.name or "") .. (near.off and " off" or "") .. " " .. table.concat(near.states or NO_NAMES, " ") .. "/"
@@ -969,6 +974,7 @@ function M.new(o)
 	-- All that says where marks are and how they look.
 	local function marks_as_text(marks)
 		--: is(marks, Optional(List(surfaces.Mark)))
+		--: returns(String)
 		local out = {}
 		--: is(out, List(String))
 		for i, mark in ipairs(marks or {}) do

@@ -197,6 +197,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- Counts the i-th sample of the unpacked frame (0 is its first) for the stretch `index`.
 	local function look(index, i)
 		--: is(index, Number); is(i, Number)
+		--: returns()
 		local v, low, high = 0, least[index], most[index]
 		if is_mixed then v = room:get(i) else v = (beside:get(2 * i) + beside:get(2 * i + 1)) * HALF end
 		if not low or v < low then least[index] = v end
@@ -215,6 +216,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- The next sample that is looked at after `looked_at`, where about every stride-th is.
 	local function advance(stride)
 		--: is(stride, Number)
+		--: returns()
 		if stride > 1 then
 			seed = (seed * 1103515245 + 12345) % 2147483648
 			looked_at = looked_at + 1 + seed % (2 * stride - 1)
@@ -226,6 +228,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- A frame of a track that is decoded from its start.
 	local function take(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns()
 		local count, told = unpack_frame(frame)
 		if count == 0 then return end
 		if told and told - at > SLACK * rate then at = floor(told) end

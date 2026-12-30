@@ -53,6 +53,7 @@ end
 
 function Surface:adopt(handler)
 	--: is(handler, Function({ String }, {}))
+	--: returns()
 	self.frames.handler = handler
 end
 
@@ -117,6 +118,7 @@ end
 function Surface:show(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
+	--: returns()
 	if self.shared.conn.dead then return end
 	if self.callback or self.is_drawing then error("a frame can only be shown when ready() is true", 0) end
 	local w, h, scale = self.logical_w, self.logical_h, self.scale
@@ -132,6 +134,7 @@ end
 -- w, h, scale: of the surface at the time of drawing.
 function Surface:present(buffer, rects, w, h, scale)
 	--: is(rects, List(region.Rect))
+	--: returns()
 	local conn, id, version = self.shared.conn, self.id, self.shared.compositor_version
 	local viewport = self.viewport
 	if viewport then
@@ -168,6 +171,7 @@ function Surface:has_more()
 end
 function Surface:go_on(now_ms)
 	--: is(now_ms, Function({}, { Number }))
+	--: returns()
 	self.pool:go_on(now_ms)
 	local last = self.last
 	if last and self.pool:is_made() and self:ready() then self:show(last, {}) end

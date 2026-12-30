@@ -65,7 +65,7 @@ function M.parse(signature)
 	local found = known[signature]
 	if found then return found end
 	if #signature > LONGEST then return nil, "a signature is longer than 255 bytes" end
-	local list, why = attempt(function()
+	local worked, list_or_why = pcall(function()
 		local all, at = {}, 1
 		--: is(all, List(Type))
 		while at <= #signature do
@@ -75,7 +75,8 @@ function M.parse(signature)
 		end
 		return all
 	end)
-	if not list then return nil, ("%q isn't a signature: %s"):format(signature, why or "?") end
+	if not worked then return nil, ("%q isn't a signature: %s"):format(signature, list_or_why) end
+	local list = list_or_why
 	if count == MOST_KNOWN then known, count = {}, 0 end
 	known[signature] = list
 	count = count + 1

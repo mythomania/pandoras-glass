@@ -180,6 +180,7 @@ local function open(tools, reach, speech, who, happened)
 	--: is(who, Who)
 	--: is(happened, Function({ services.Happening }, {}))
 	--: Done = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
+	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
 	return function(done, lost)
 		--: is(done, Done)
 		--: is(lost, Function({ String }, {}))
@@ -193,6 +194,7 @@ local function open(tools, reach, speech, who, happened)
 		local function finish(why, outcome)
 			--: is(why, String)
 			--: is(outcome, Optional(services.Outcome))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			tools.wake(due, nil)
@@ -208,6 +210,7 @@ local function open(tools, reach, speech, who, happened)
 		local is_asked = false
 		local function send(text)
 			--: is(text, String)
+			--: returns()
 			local own = link
 			if own then own:send(text .. "\r\n") end
 		end
@@ -229,6 +232,7 @@ local function open(tools, reach, speech, who, happened)
 
 		local function heard(line)
 			--: is(line, String)
+			--: returns()
 			local message = M.parse(line)
 			local command, parameters = message.command, message.parameters
 			if command == "PING" then return send("PONG :" .. (parameters[1] or "")) end
@@ -308,6 +312,7 @@ local function open(tools, reach, speech, who, happened)
 		end
 		local function got(piece)
 			--: is(piece, String)
+			--: returns()
 			buffer, is_asked = buffer .. piece, false
 			tools.wake(due, tools.now_ms() + (now and SILENT_MS or is_open and ASK_MS or SILENT_MS))
 			while not is_over do
@@ -349,6 +354,7 @@ function M.connect(tools, reach, speech, who)
 	--: is(tell, Function({ services.Happening }, {}))
 	local function happened(happening)
 		--: is(happening, services.Happening)
+		--: returns()
 		tell(happening)
 	end
 	local kept = keeping.keep(tools, open(tools, reach, speech, who, happened))
@@ -362,12 +368,16 @@ function M.connect(tools, reach, speech, who)
 		--: is(drop, Function({}, { Boolean }))
 		local function ended(outcome)
 			--: is(outcome, services.Outcome)
+			--: returns()
 			if not is_over then is_over = true hearing.ended(outcome) end
 		end
 		local problems = services.checked(speech.about, name, arguments)
 		local text, why = nil, nil
 		--: is(text, Optional(String)); is(why, Optional(String))
-		if not problems then text, why = attempt(function() return M.command(speech, name, arguments) end) end
+		if not problems then
+			local worked, text_or_why = pcall(function() return M.command(speech, name, arguments) end)
+			if worked then text = text_or_why else why = text_or_why end
+		end
 		local own_text = text
 		if problems or not own_text then
 			tools.wake(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())

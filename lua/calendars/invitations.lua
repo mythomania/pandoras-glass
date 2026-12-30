@@ -219,6 +219,7 @@ function M.of(options, sender)
 		local function take(one, text)
 			--: is(one, mails.Attachment)
 			--: is(text, String)
+			--: returns()
 			local whole = whole_of(format, text)
 			local first = whole and fields.inner(whole, "VEVENT")[1]
 			local event = own.event_of({ key = "", text = text }, nil)

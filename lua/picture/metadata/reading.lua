@@ -74,6 +74,7 @@ function M.new(o)
 	end
 	local function read(s, told)
 		--: is(s, String); is(told, Function({ Read }, {}))
+		--: returns()
 		local packed = o.flattened
 		if packed and packed.begins(s:sub(1, 4096)) then
 			packed.read_facts_of(s, function(read_, why)
@@ -128,11 +129,12 @@ function M.new(o)
 			if part.is ~= "done" then return told(part) end
 			local s = part.value
 			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.now(read_packed(packed)) end
-			local all = s and attempt(function()
+			if not s then return told(results.done(nil)) end
+			local worked, all = pcall(function()
 				local _, found = found_in(s)
 				return interpreting.interpret(found, nil, #s).properties
 			end)
-			told(results.done(all or nil))
+			told(results.done(worked and all or nil))
 		end))
 		return steps.running
 	end

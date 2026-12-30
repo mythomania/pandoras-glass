@@ -1,9 +1,9 @@
--- library_test.lua <seed> <calls>: whether the types of lua/annotated_lua/library.lua hold for what LuaJIT does. Calls the functions
+-- library_test.lua <seed> <calls>: whether the types of lua/annotated_lua/lua_library.lua hold for what LuaJIT does. Calls the functions
 -- with random arguments, unusual ones among them. What the checker accepts, of a call and of the types of its results,
--- has to hold when it runs. The other way around, each argument that LuaJIT looks at has to be a parameter in library.lua.
+-- has to hold when it runs. The other way around, each argument that LuaJIT looks at has to be a parameter there.
 local outside = ...
 local library = require("annotated_lua.library")
-local syntax = require("annotated_lua.syntax")
+local declared = require("annotated_lua.declared_library")(outside.names.library.source)
 local run = require("annotated_lua.tests.runner")(outside)
 
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
@@ -55,31 +55,27 @@ QUESTIONS[#QUESTIONS + 1] = "local r = { list, %s } --: is(r[1], List(Number))"
 
 -- { path, params: for each form a list of names of types, `rest`? } of all functions
 local functions = {}
-local function read(path, text)
-	local chunk = syntax.parse("return " .. text)
-	local node = chunk.body[1].values[1]
-	local params = {}
-	if node.type ~= "Call" then
-		return
-	end
-	for _, item in ipairs(node.args[1].items) do
-		local value, is_rest, is_optional = item.value, false, false
-		while value.type == "Call" and (value.callee.name == "Rest" or value.callee.name == "Optional") do
-			is_rest, is_optional = is_rest or value.callee.name == "Rest", is_optional or value.callee.name == "Optional"
-			value = value.args[1]
+-- What a use of those can be made from that take and give only Numbers and Strings: { path, takes, gives }, both a list of "n" and "s"
+local simple = {}
+local LETTER = { Number = "n", String = "s" }
+for _, one in ipairs(declared) do
+	local params, takes, gives = {}, {}, {}
+	for index, param in ipairs(one.params or {}) do
+		local value, is_optional = param.type, false
+		while value.type == "Call" and value.callee.name == "Optional" do
+			value, is_optional = value.args[1], true
 		end
-		params[#params + 1] = { from = value.type == "Call" and value.callee.name or value.name, is_rest = is_rest, is_optional = is_optional }
+		params[index] = { from = value.type == "Call" and value.callee.name or value.name, is_rest = param.is_rest, is_optional = is_optional }
+		takes[index] = not is_optional and LETTER[param.type.name] or nil
 	end
-	functions[#functions + 1] = { path = path, params = params }
-end
-for path, text in pairs(library.types) do
-	for _, form in ipairs(type(text) == "table" and text or { text }) do
-		read(path, form)
+	for index, item in ipairs(one.func and one.type.args[2].items or {}) do
+		gives[index] = LETTER[item.value.name]
 	end
-end
-for text, paths in pairs(library.groups) do
-	for path in paths:gmatch("%S+") do
-		read(path, text)
+	if one.func then
+		functions[#functions + 1] = { path = one.path, params = params }
+		if #params > 0 and #takes == #params and #gives == 1 and #one.type.args[2].items == 1 then
+			simple[#simple + 1] = { path = one.path, takes = takes, gives = gives[1] }
+		end
 	end
 end
 table.sort(functions, function(a, b) return a.path .. #a.params < b.path .. #b.params end)
@@ -87,16 +83,16 @@ table.sort(functions, function(a, b) return a.path .. #a.params < b.path .. #b.p
 -- Uses of each function that are right, with and without all that is optional, and what each result certainly is. n, s:
 -- a Number and a String; ns, ss: lists of them; m: a Map(String, Number)
 local RIGHT = {
-	"s = _VERSION", "n = assert(n)", "local a, b = assert(n, s) n = a s = b", "attempt(|| -> error(s))", "attempt(|| -> error(ns, 2))",
-	"attempt(|| -> error(nil))", "s = tostring(nil)", "s = tostring(n)", "s = type(nil)", "s = type(ns)", "n = tonumber(s) ?? 1", "n = tonumber(n) ?? 1",
+	"s = _VERSION", "n = assert(n)", "local a, b = assert(n, s) n = a s = b", "assert(n, n)", "pcall(|| -> error(s))", "pcall(|| -> error(s, 2))",
+	"s = tostring(nil)", "s = tostring(n)", "s = type(nil)", "s = type(ns)", "n = tonumber(s) ?? 1", "n = tonumber(n) ?? 1",
 	"n = tonumber(ns) ?? 1", "n = tonumber(s, 16) ?? 1", "n = tonumber(n, 16) ?? 1", "n = tonumber(s, nil) ?? 1", "s = tostring(tonumber(s))",
 	"local k, v = next(m) if k then s = k end if v then n = v end", "local k, v = next(m, s) if k then s = k end if v then n = v end",
 	"local k, v = next(ns, nil) if k then n = k end if v then n = v end", "s = tostring(next(m))", "for k, v in pairs(m) do s = k n = v end",
 	"for i, x in ipairs(ss) do n = i s = x end", "local f, state, at = pairs(m) local k = f(state, nil) if k then s = k end",
 	"local f, state, at = ipairs(ss) local k, x = f(state, 0) if k and x then n = k s = x end", "for k, x in next, m do s = k n = x end",
 	"local a, b = unpack(ns) if a and b then n = a + b end", "local a = unpack(ns, 1) if a then n = a end", "local a = unpack(ns, 1, 2) if a then n = a end",
-	"local x = attempt(|| -> n) if x then n = x end", "local _, why = attempt(function() end) if why then s = why end",
-	"s = tostring(attempt(function() end))", "local w = weak_map() --: is(w, Map(List(Number), Number))\nw[ns] = n",
+	"local worked, x = pcall(|| -> n) if worked then n = x else s = x end", "local worked, why = pcall(function() end) if not worked then s = why end",
+	"s = tostring(pcall(function() end))", "local w = weak_map() --: is(w, Map(List(Number), Number))\nw[ns] = n",
 	"local go_on = in_pieces(function(pause) pause() n = 1 end) if go_on() then n = 2 end",
 	"local a = s:byte() if a then n = a end", "local a = s:byte(1) if a then n = a end", "local a = s:byte(nil) if a then n = a end",
 	"local a, b = s:byte(1, 2) if a and b then n = a + b end", "local a, b = s:byte(nil, nil) if a and b then n = a + b end",
@@ -131,7 +127,8 @@ local WRONG = {
 	"local f, state = ipairs(ss) local k = f(state, nil) n = k", "local f, state = ipairs(ss) local k, v = f(state, nil) s = v",
 	"local f, state = pairs(m) local k = f(state, ns)", "local f, state = ipairs(ss) local k = f(state, s)",
 	"local f, state = ipairs(ss) s = tostring(f(state, 0))", "n = unpack(ns)", "local x = unpack(m)", "local x = unpack(ns, s)", "local x = unpack(ns, 1, s)",
-	"local a, b = unpack(ns) n = b", "n = attempt(|| -> n)", "local x, why = attempt(|| -> n) s = why", "local x, why = attempt(|| -> n) if why then n = why end", "attempt(n)",
+	"local a, b = unpack(ns) n = b", "n = pcall(|| -> n)", "local worked, why = pcall(|| -> n) s = why", "local worked, x = pcall(|| -> n) n = x", "pcall(n)",
+	"pcall(|| -> error(ns, 2))", "pcall(|| -> error(nil))", "pcall(|| -> error())", "assert(n, ns)", "assert(n, nil)", "local a, b = assert(n, s) n = b",
 	"n = s:byte()", "n = s:byte(1)", "n = s:byte(1, 1)", "local a = s:byte(s)", "local a = s:byte(1, s)", "local a = s:byte(1, 1) if a then s = a end",
 	"local a = s:byte(1) if a then s = a end", "local a = s:byte() if a then s = a end", "s = tostring(s:byte())", "s = tostring(s:byte(1))",
 	"s = tostring(s:byte(1, 1))", "s = string.char(s)", "s = string.char(1, 2, s)", "n = string.char(1)", "local a = s:find(n)", "local a = s:find(s, s)", "local a = s:find(s, 1, n)",
@@ -154,20 +151,13 @@ local WRONG = {
 	"in_pieces(function(pause) n = pause() end)", "in_pieces(function(pause) pause.x = 1 end)", "s = in_pieces(function() end)()", "in_pieces(n)",
 	"local x = setmetatable(n, {})",
 }
--- Of those that share a type.
-for text, paths in pairs(library.groups) do
-	local arguments = text:match("%b{}"):gsub("Rest%(Number%)", "Number"):gsub("Number", "n"):gsub("String", "s"):sub(2, -2)
-	local result, other = "n", "s"
-	if text:find("{ String }%)$") then
-		result, other = "s", "n"
-	end
-	local swapped = arguments:gsub("%a", { n = "s", s = "n" })
-	for path in paths:gmatch("%S+") do
-		RIGHT[#RIGHT + 1] = result .. " = " .. path .. "(" .. arguments .. ")"
-		WRONG[#WRONG + 1] = other .. " = " .. path .. "(" .. arguments .. ")"
-		WRONG[#WRONG + 1] = "local x = " .. path .. "(" .. swapped .. ")"
-		WRONG[#WRONG + 1] = "local x = " .. path .. "()"
-	end
+for _, one in ipairs(simple) do
+	local arguments = table.concat(one.takes, ", ")
+	RIGHT[#RIGHT + 1] = one.gives .. " = " .. one.path .. "(" .. arguments .. ")"
+	WRONG[#WRONG + 1] = (one.gives == "n" and "s" or "n") .. " = " .. one.path .. "(" .. arguments .. ")"
+	WRONG[#WRONG + 1] = "local x = " .. one.path .. "(" .. arguments:gsub("%a", { n = "s", s = "n" }) .. ")"
+	-- `string.char` takes any number of them.
+	WRONG[#WRONG + 1] = one.path ~= "string.char" and "local x = " .. one.path .. "()" or nil
 end
 for name in pairs(library.instead) do
 	WRONG[#WRONG + 1] = "local x = " .. name
@@ -177,20 +167,17 @@ local failures = 0
 local SURROUNDING = [[
 local function f(n, s, ns, ss, m) --: is(n, Number); is(s, String); is(ns, List(Number)); is(ss, List(String)); is(m, Map(String, Number))
 ]]
--- What LuaJIT has and library.lua doesn't: random numbers depend on when they are asked for, and the others are old.
+-- What LuaJIT has and lua_library.lua doesn't: random numbers depend on when they are asked for, and the others are old.
 local ABSENT = { ["math.random"] = true, ["math.randomseed"] = true, ["string.dump"] = true, ["table.foreach"] = true,
 	["table.foreachi"] = true, ["table.getn"] = true, ["table.maxn"] = true }
 local has = {}
-for path in pairs(library.types) do
-	has[path] = true
-end
-for _, one in ipairs(functions) do
+for _, one in ipairs(declared) do
 	has[one.path] = true
 end
 for _, of in ipairs({ "bit", "math", "string", "table" }) do
 	for name in pairs(require("annotated_lua.luajit").globals[of]) do
 		if (has[of .. "." .. name] or false) == (ABSENT[of .. "." .. name] or false) then
-			outside.print("FAIL library.lua and " .. of .. "." .. name)
+			outside.print("FAIL lua_library.lua and " .. of .. "." .. name)
 			failures = failures + 1
 		end
 	end
@@ -201,7 +188,7 @@ end
 local FITS = { Number = 1, String = "a", Written = "a", Function = function() end }
 -- Here nil has to be a mistake: a value that isn't there, and an order for which the items need no type,
 -- and a metatable, which nothing but a class can be.
-local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["attempt 1"] = true, ["setmetatable 2"] = true }
+local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["pcall 1"] = true, ["setmetatable 2"] = true, ["assert 2"] = true }
 local PROBES = { false, 1, "a", {}, true, function() end }
 local forms, inside = {}, outside.globals()
 for _, one in ipairs(functions) do
@@ -231,10 +218,9 @@ for path, form in pairs(forms) do
 		if at then
 			args[at] = value
 		end
-		return attempt(function()
+		return (pcall(function()
 			func(unpack(args, 1, length))
-			return true
-		end) == true
+		end))
 	end
 	local last = params[#params]
 	for at = #params + 1, last and last.is_rest and 0 or #params + 3 do
@@ -244,14 +230,14 @@ for path, form in pairs(forms) do
 			ran, failed = ran or is_run, failed or not is_run
 		end
 		if ran and failed then
-			outside.print("FAIL library.lua: " .. path .. " takes an argument #" .. at)
+			outside.print("FAIL lua_library.lua: " .. path .. " takes an argument #" .. at)
 			failures = failures + 1
 		end
 	end
 	for at = 1, #params do
 		local is_needed = not (params[at].is_optional or params[at].is_rest or params[at].from == "Top")
 		if (is_needed and runs(#params, at, nil) or at <= form.least and runs(at - 1)) and not REFUSED[path .. " " .. at] then
-			outside.print("FAIL library.lua: " .. path .. " doesn't need argument #" .. at)
+			outside.print("FAIL lua_library.lua: " .. path .. " doesn't need argument #" .. at)
 			failures = failures + 1
 		end
 	end
@@ -340,7 +326,7 @@ for from = 1, count, BATCH do
 	local lines, calls = {}, {}
 	for index = 1, math.min(BATCH, count - from + 1) do
 		calls[index] = call(functions[(seed + from + index) % #functions + 1])
-		lines[index] = "attempt(function() local _ = " .. calls[index] .. " end)"
+		lines[index] = "pcall(function() local _ = " .. calls[index] .. " end)"
 		calls[lines[index]] = calls[index]
 	end
 	tried = tried + #lines
@@ -350,7 +336,7 @@ for from = 1, count, BATCH do
 		for index, question in ipairs(QUESTIONS) do
 			local code, type = question:match("^(.-) %-%-: (.*)$")
 			code = (code or question):gsub("%%s", function() return calls[line] end)
-			asked[index] = "attempt(function() " .. code .. (type and " --: " .. type .. "\n" or "") .. " end)"
+			asked[index] = "pcall(function() " .. code .. (type and " --: " .. type .. "\n" or "") .. " end)"
 		end
 		asked = accepted(asked)
 		local outcome = run({ main = START .. table.concat(asked, "\n") })
@@ -358,7 +344,7 @@ for from = 1, count, BATCH do
 			for _, one in ipairs(asked) do
 				local alone = run({ main = START .. one })
 				if #alone.errors == 0 and (alone.broken or alone.crash) then
-					fail(one:match("^attempt%(function%(%) (.*) end%)$"), alone)
+					fail(one:match("^pcall%(function%(%) (.*) end%)$"), alone)
 					break
 				end
 			end

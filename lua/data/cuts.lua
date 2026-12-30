@@ -172,6 +172,7 @@ end
 -- Whether something in it can depend on what is far away.
 local function yaml_is_odd(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	if byte(text) == 239 or byte(text) == 37 or find(text, "\n%", 1, true) or find(text, "\n...", 1, true) or find(text, "^ *\t") then return true end
 	-- Looking for one letter is many times quicker than for a pattern.
 	for _, one in ipairs({ { letter = "*", around = "^[%s%[,{]%*[^%s*]" }, { letter = "\t", around = nil } }) do
@@ -270,6 +271,7 @@ function M.toml(text, names_of, pause)
 	if byte(text) == 239 or find(text, "\n[ \t]+%[%[?[%w_\"'. -]+%]%]?[ \t]*\r?\n") then return nil end
 	local function is_free(p)
 		--: is(p, Number)
+		--: returns(Boolean)
 		if pause then pause() end
 		local line = line_before(text, p)
 		return not find(line, "^[ \t]*#")
@@ -350,6 +352,7 @@ function M.ini(comments)
 		if byte(text) == 239 or find(text, "\n[ \t]+%[") or find(text, "\\\r?\n") then return nil end
 		local function is_free(p)
 			--: is(p, Number)
+			--: returns(Boolean)
 			local first = match(line_before(text, p), "^[ \t]*(.)")
 			return first == nil or not find(comments, first, 1, true)
 		end

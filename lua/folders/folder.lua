@@ -122,6 +122,7 @@ local function add_what_is_known(steps, from, to, next_)
 	local losses = {} --: is(losses, List(results.Loss))
 	local function lose(what, why)
 		--: is(what, String); is(why, String)
+		--: returns()
 		losses[#losses + 1] = { what = what, why = why }
 	end
 	-- Last, as the changes before it are changes too.
@@ -248,6 +249,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 	--: is(losses, List(results.Loss))
 	local function lose(what, why)
 		--: is(what, String); is(why, String)
+		--: returns()
 		losses[#losses + 1] = { what = what, why = why }
 	end
 	-- Limits reading to what remains of most_bytes, because sizes given by archives can be wrong.
@@ -259,6 +261,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 		local function read_part(range, part_told)
 			--: is(range, files.Range)
 			--: is(part_told, results.Told(String))
+			--: returns(Running)
 			return file.read_part(range, function(part)
 				if part.is == "done" and bytes + range.from_byte + #part.value > limit then return part_told(results.failed(("it contains more than %.0f bytes"):format(limit))) end
 				part_told(part)

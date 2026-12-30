@@ -189,12 +189,11 @@ function M.reader(o)
 						next_one()
 					end)
 				end
-				local ok, no = attempt(function()
+				local ok, no = pcall(function()
 					question.answered(answer and answer.numbers, trouble)
-					return true
 				end)
 				-- Only what is wrong in the answer itself comes until here.
-				if not ok then question.answered(nil, no or WRONG) end
+				if not ok then question.answered(nil, no) end
 				next_one()
 			end)
 		end

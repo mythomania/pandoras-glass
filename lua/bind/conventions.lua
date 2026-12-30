@@ -47,12 +47,14 @@ end
 -- Matches git_index_free, XML_ParserFree and xmlFreeDoc, but not sqlite3_db_release_memory.
 local function ends_with(name, ending)
 	--: is(name, String); is(ending, String)
+	--: returns(Boolean)
 	return name:sub(-#ending) == ending or ending:find("^%u") ~= nil and name:find("%l" .. ending .. "%u") ~= nil
 end
 
 -- Whether the name contains one of the words, separated by underscores or capitalization.
 local function has_word(name, words)
 	--: is(name, String); is(words, List(String))
+	--: returns(Boolean)
 	for part in name:gmatch("[^_]+") do
 		for _, word in ipairs(words) do
 			if part == word or part:find("^%l+" .. word .. "$") and word:find("^%u") or part:find(word .. "%f[%u%z]") and word:find("^%u") then return true end
@@ -63,12 +65,14 @@ end
 
 local function pointee(type)
 	--: is(type, Type)
+	--: returns(Optional(Type))
 	local to = resolve(type).to
 	return resolve(type).kind == "pointer" and to and resolve(to) or nil
 end
 
 local function is_text(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local to = pointee(type)
 	return to ~= nil and to.kind == "integer" and to.size == 1
 end
@@ -88,12 +92,14 @@ end
 
 local function is_number(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local to = pointee(type)
 	return to ~= nil and (to.kind == "integer" or to.kind == "float" or to.kind == "boolean" or to.kind == "enum")
 end
 
 local function is_const(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local to = resolve(type).to
 	return to ~= nil and (to.const or resolve(to).const)
 end
@@ -129,6 +135,7 @@ end
 -- each is converted to an incomplete struct. To C, both are just addresses.
 local function name_objects(header)
 	--: is(header, Header)
+	--: returns()
 	for name, type in pairs(header.typedefs) do
 		local to = type.kind == "pointer" and type.to or type
 		if to.kind == "void" and not header.records["struct " .. name] then
@@ -209,6 +216,7 @@ return function(library, wanted)
 	-- "close" doesn't end it if there is one called "free".
 	local function ends(fn)
 		--: is(fn, Function_)
+		--: returns(Boolean)
 		local param = fn.params[1]
 		local usual = param and #fn.params == 1 and object_of(param.type) and releaser(param.type)
 		if not usual then return false end
@@ -220,6 +228,7 @@ return function(library, wanted)
 
 	local function first_object(fn, except)
 		--: is(fn, Function_); is(except, Number)
+		--: returns(Optional(Number))
 		for index, param in ipairs(fn.params) do
 			local to = pointee(param.type)
 			if index ~= except and object_of(param.type) and not (to and is_plain(to) and not releaser(param.type)) then return index end
@@ -230,6 +239,7 @@ return function(library, wanted)
 	-- The index of the parameter with the length of the previous one.
 	local function length_of(fn, index)
 		--: is(fn, Function_); is(index, Number)
+		--: returns(Optional(Number))
 		local next_ = fn.params[index + 1]
 		if not next_ or resolve(next_.type).kind ~= "integer" then return nil end
 		local own, its = fn.params[index], next_.name ?? ""
@@ -271,6 +281,7 @@ return function(library, wanted)
 	-- Types that the library has a function to end are objects, even if the header declares their fields.
 	local function handle(subject, type)
 		--: is(subject, String); is(type, Type)
+		--: returns(Optional(String))
 		local name = object_of(type)
 		return name and releaser(type) and "is_handle(" .. subject .. ", " .. name .. ")" or nil
 	end
@@ -380,6 +391,7 @@ return function(library, wanted)
 	-- Splits the subject of a question: "p2", "p2.name" or "result". For "p2.name", also returns the index and the part after it.
 	local function subject_of(fn, label)
 		--: is(fn, Function_); is(label, String)
+		--: returns(Optional(String), Number, String)
 		if label == "result" or label == "" then return label, 0, "" end
 		local first, rest = label:match("^([^.]+)%.?(.*)$")
 		-- Parameters without a name in the header, and their name in claims generated here.
@@ -397,12 +409,14 @@ return function(library, wanted)
 	-- One function's claims as text.
 	local function block(name, lines)
 		--: is(name, String); is(lines, List(String))
+		--: returns(String)
 		local list, fn = {}, functions[name]
 		for number in ipairs(fn and fn.params or {}) do list[number] = "p" .. number end
 		return "--: function c." .. name .. "(" .. table.concat(list, ", ") .. ")\n" .. table.concat(lines, "\n") .. "\n--: end"
 	end
 	local function learn(texts)
 		--: is(texts, List(String))
+		--: returns()
 		local read, trouble = claims.read("conventions", table.concat(texts, "\n"))
 		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
 		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
@@ -505,6 +519,7 @@ return function(library, wanted)
 	-- Makes the fields of objects readable if the header declares them.
 	local function type_of(name)
 		--: is(name, String)
+		--: returns(Optional(Type))
 		local tag, path = name:match("^([%w_]+)%.([%w_]+)$")
 		local own = tag and (header:type(tag) or header:type("struct " .. tag))
 		local record = own and resolve(own).record

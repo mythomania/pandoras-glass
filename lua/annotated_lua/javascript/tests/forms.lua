@@ -33,7 +33,7 @@ local MADE = {
 	"local function f(p) return p end local x = f($b) f($a)", "local o = { v = $a } o.v = $b local x = o.v",
 	"local function f(q) if q then return { v = $a } end return { v = $b } end local x = f(not on).v", "local all = { $a, $b } local x = all[2]",
 	"local all = {} all[k] = $b local x = all[k]", "local function f(g) return g(not on) end local x = f(function(q) if q then return $a end return $b end)",
-	"local x = attempt(function() if not on then return $a end return $b end)", "local x = $a local function f() x = $b end f()",
+	"local _, x = pcall(function() if not on then return $a end return $b end)", "local x = $a local function f() x = $b end f()",
 	"local x = $b --: is(x, $T)\n",
 	"local function f(q)\n--: is(q, Boolean)\n--: returns($T)\nif q then return $a end return $b end\nlocal x = f(not on)",
 	"local function f(p) --: is(p, $T)\nreturn p end local x = f($b)",
@@ -217,7 +217,7 @@ local n = 0 local function next_one() n = n + 1 return n end local l = { next_on
 	{ [=[
 local n = 0 while true do n = n + 1 if n > 4 then break end end call(tostring(n)) repeat local m = n n = n - 1 until m < 3 call(tostring(n))]=] },
 	{ [=[
-local ok = attempt(function() error("why", 0) return true end) call(ok and "good" or "bad") local _, why = attempt(function() error("why", 0) return true end) call(why or "none")]=] },
+local ok = pcall(function() error("why", 0) end) call(ok and "good" or "bad") local worked, why = pcall(function() error("why", 0) end) call(worked and "none" or why)]=] },
 	{ [=[
 local m = {} for _, k in ipairs({ "a", "b", "a" }) do m[k] = (m[k] or 0) + 1 end call(tostring(m.a == 2)) call(tostring(m["b"] == 1))]=] },
 	{ [=[

@@ -86,6 +86,7 @@ end
 function Card:limits(driver, kept_in)
 	--: is(driver, String)
 	--: is(kept_in, Optional(String))
+	--: returns(Value)
 	local opts, may = self.opts, libraries.nothing()
 	local files = opts.files
 	for _, path in ipairs({ opts.root .. "/data/c/kept", "/sys", "/proc", "/etc", "/run/opengl-driver" }) do
@@ -131,6 +132,7 @@ end
 -- The processor draws from now on.
 function Card:give_up(why)
 	--: is(why, String)
+	--: returns()
 	self.again_at = math.huge
 	self.opts.told(why .. ". Using the CPU instead.", self.has_drawn)
 end
@@ -175,6 +177,7 @@ end
 
 function Card:say(word, id, list, fds)
 	--: is(word, String); is(id, Number); is(list, List(Value)); is(fds, Optional(List(libc.Descriptor)))
+	--: returns()
 	local connection = self.connection
 	if not connection then return end
 	-- A process that is gone is noticed when its answer is read.
@@ -184,6 +187,7 @@ end
 -- Ends it. Who waits for a picture draws it otherwise. is_missing: it never worked.
 function Card:lose(why, is_missing)
 	--: is(why, String); is(is_missing, Boolean)
+	--: returns()
 	local opts, connection, waiting, exports = self.opts, self.connection, self.waiting, self.exports
 	if not connection then return end
 	connection:close()
@@ -210,6 +214,7 @@ end
 -- why: this one can't be used. Many computers have drivers for other cards, so that is only logged if none works.
 function Card:next_driver(why)
 	--: is(why, String)
+	--: returns()
 	self.unfit[#self.unfit + 1] = (self.drivers[self.which] or "") .. ": " .. why
 	self.which = self.which + 1
 	if self.drivers[self.which] then
@@ -229,12 +234,14 @@ local function fields_of(message)
 end
 local function number(value)
 	--: is(value, Optional(Value))
+	--: returns(Number)
 	return type(value) == "number" and value or 0
 end
 
 -- What it says of the files in /dev/dri that stand for its card, or nil if it can't give pictures to others.
 local function nodes_of(fields)
 	--: is(fields, Map(String, Value))
+	--: returns(Optional(List(List(Number))))
 	local nodes, list = {}, fields.nodes
 	--: is(nodes, List(List(Number)))
 	if fields.shares ~= true then return nil end
@@ -318,6 +325,7 @@ end
 
 function Card:prefer(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
+	--: returns()
 	if major and minor then self.wanted = { major, minor } end
 	self.is_told = true
 end
@@ -330,6 +338,7 @@ end
 
 function Card:choose(which)
 	--: is(which, String)
+	--: returns()
 	if which == self.chosen then return end
 	self:lose("", false)
 	self.chosen, self.drivers, self.which, self.card, self.tries, self.again_at, self.has_drawn = which, {}, 1, nil, 0, 0, false
@@ -337,6 +346,7 @@ end
 
 function Card:shares(major, minor)
 	--: is(major, Optional(Number)); is(minor, Optional(Number))
+	--: returns(Boolean)
 	local nodes = self.nodes
 	if not self.own or not nodes then return false end
 	if not major then return true end
@@ -350,6 +360,7 @@ function Card:export(id, w, h, modifiers, done)
 	--: is(id, Number); is(w, Number); is(h, Number)
 	--: is(modifiers, List(Modifier))
 	--: is(done, Exported)
+	--: returns()
 	if not self.own then return done(nil) end
 	local halves = {}
 	--: is(halves, List(Value))
@@ -364,6 +375,7 @@ function Card:export(id, w, h, modifiers, done)
 end
 function Card:gone(id)
 	--: is(id, Number)
+	--: returns()
 	if self.own then self:say("gone", id, {}, nil) end
 end
 
@@ -380,6 +392,7 @@ end
 
 function Card:give_id(id)
 	--: is(id, Number)
+	--: returns()
 	self.ids[id] = nil
 end
 
@@ -403,6 +416,7 @@ end
 function Card:send(target, done)
 	--: is(target, Optional(libc.Descriptor))
 	--: is(done, Done)
+	--: returns()
 	local opts, own = self.opts, self.own
 	if not own then return done(false) end
 	local other = self.other

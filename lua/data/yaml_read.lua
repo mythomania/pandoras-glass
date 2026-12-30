@@ -29,6 +29,7 @@ local KINDS = { [""] = "nothing", ["~"] = "nothing", null = "nothing", Null = "n
 --: is(KINDS, Map(String, String))
 local function is_float(source)
 	--: is(source, String)
+	--: returns(Boolean)
 	local rest = source:gsub("^[-+]", "")
 	local low = rest:lower()
 	if low == ".inf" and (rest == ".inf" or rest == ".Inf" or rest == ".INF") then return true end
@@ -37,6 +38,7 @@ local function is_float(source)
 end
 function M.kind_of(source)
 	--: is(source, String)
+	--: returns(String)
 	local known = KINDS[source]
 	if known then return known end
 	if not find(source, "^[-+.%d]") then return "text" end
@@ -63,6 +65,7 @@ end
 -- Not marked where it is, as nearly everything reads it so and means it; but a new text gets quotes.
 function M.is_date(source)
 	--: is(source, String)
+	--: returns(Boolean)
 	return find(source, "^%d%d%d%d%-%d%d?%-%d%d?$") ~= nil or find(source, "^%d%d%d%d%-%d%d?%-%d%d?[Tt ]") ~= nil
 end
 
@@ -135,6 +138,7 @@ end
 
 local function is_dash(text, p)
 	--: is(text, String); is(p, Number)
+	--: returns(Boolean)
 	return byte(text, p) == DASH and is_space(byte(text, p + 1))
 end
 
@@ -147,6 +151,7 @@ local HEX = { x = 2, u = 4, U = 8 } --: is(HEX, Map(String, Number))
 -- Lines of a text that is plain or in quotes, as one (section 7.3): one end of a line is a space, more are one less.
 local function folded(text)
 	--: is(text, String)
+	--: returns(String)
 	if not find(text, "\n", 1, true) then return text end
 	return (text:gsub("[ \t\r]*\n[ \t\r\n]*", function(breaks)
 		--: is(breaks, String)
@@ -407,6 +412,7 @@ end
 -- `[a, b]` or `{a: b}`.
 flow = function(r, p, col)
 	--: is(r, Reading); is(p, Number); is(col, Number)
+	--: returns(Node, Number)
 	local text, is_list = r.text, byte(r.text, p) == OPEN_LIST
 	local node, closer = tree.new(is_list and "list" or "record", p - 1, p), is_list and CLOSE_LIST or CLOSE_RECORD
 	node.style = "flow"
@@ -586,6 +592,7 @@ end
 -- What begins at p, which is `col` bytes into its line. Lines that aren't further in than `parent` don't belong to it.
 block = function(r, p, col, parent)
 	--: is(r, Reading); is(p, Number); is(col, Number); is(parent, Number)
+	--: returns(Node, Number)
 	local text = r.text
 	r.depth = r.depth + 1
 	if r.depth > MOST_DEPTH then

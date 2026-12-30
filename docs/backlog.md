@@ -157,6 +157,28 @@ might as well think carefully about it".
   - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
     "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
     <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
+    On a window that was made by hand for converting many pictures, and taken out again on December 30: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It takes one format for everything:
+    "what if they want to convert images to webp and audio to ogg". And "it has to beat every single app out there in terms of intuitiveness".
+  - **Putting programs together with the hands.** "*direct manip* is the right idea", not typing ("almost a century of ux design"). It "IS" programming, for anything that takes files; conditions don't belong to converting.
+    Talked through on December 30, nothing built. What isn't quoted is the assistant's, and the user said "sure" to how it runs:
+    - One works on the files themselves, in groups. Sorting a group by something and pulling a line, say at 5 MB, splits it ("webp if over 5mb else png"). What gives yes or no, or a kind, splits without a line. Where several fit, the first counts.
+    - While files are held, what takes them appears as places to drop them, found by types: first the interfaces, such as converting, which open when files are held over them. Files that a place can't take stay in the hand.
+    - With too many files for one line, it shows how many there are at each size, and only those next to the divider as files. What is drawn is bounded by the screen, whatever the number of files.
+    - Many splits: several dividers on one line; one split with a group for each value; splits that get a name. For a file one can see the splits that brought it where it is.
+    - "recursive splits": a side is a group like any other, and one goes into it as into a folder. A folder that is grabbed counts with all that is in it, however deep.
+    - A group is a function of a file. A split fills in an `if`, a drop is a call of what it's dropped on, and what comes out is a new group. A group is a place to drop too: dropping a later one on it is the loop.
+      It's kept as a structure, and Lua is made from that. Single files picked from a group aren't part of the program.
+    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the structure; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
+      Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
+    - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
+      The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
+      a program can also be started by a time or by a file that arrives, not only by hand.
+    - Order, proposed by the assistant: after names and prose are cleaned up; then separate types for images, sounds and file formats, and `ConvertFrom`; then a small first version: drag files onto a conversion, split by size
+      with a line, see the results before Ctrl+S. The user tries it before loops, names for many files and schedules are added: "not sure/doubt it'll be 100% correct but feels somewhat correct".
+    - Open: whether the interfaces are few enough to show all of them at first.
+    - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
+  - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
+    Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
@@ -334,8 +356,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     nil and looks only at what it's given. For lists this needs immutable first. Where there is nothing to check, as with `Moment`, anyone can make one.
   - December 30: "we should use newtypes liberally", with lints for "avoiding bare string/number". "`SongName: Name`": a `SongName` is a `Name`, an `AlbumName` too, and neither is the other.
     `FileName` is one as well, but doesn't promise that a folder takes it, as that "depends on fs": the folder says so when saving.
-    The assistant's, not confirmed: giving a type a name makes it a type of its own, `SongName = Name` (the checker refuses that today), and `extends(SongName, Name)` makes it count as one.
-    Without that line, as for `Moment = Number`, it's only stored as one. That would be the two kinds above.
+    `SongName = Name` is a type of its own, and `extends(SongName, Name)` makes it count as one. Without that line, as for `Moment = Number`, it's only stored as one.
+  - Settled later on December 30, after "why do we have aliases at all": if a type gets a name, it's a type of its own, also a `String`, a `Number`, a `OneOf` or a type of another module.
+    `--: local Foo = module.Foo` is only a short name in its file for the same type ("oh. yeah."). Such a name is `Foo` or `ModuleFoo`, the two cases that the user named.
+    - Done for `String`, `Number` and `Boolean`. Missing: a `OneOf`, `List`, `Map`, `Set`, `Optional` or generic type that gets a name is still only short for what it stands for.
+    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. Whether a case counts as its named `OneOf` by itself is for the user to say.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
@@ -351,11 +376,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
   intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
   way: `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
-  - December 30, the assistant's order: after the signatures, before the newtypes. The library's types are texts in a table today (`lua/annotated_lua/library.lua`). `io`, `os` and `ffi` stay out of
-    what our files see, as ours is sandboxed; their types go in a file that only the one file gets that may use them.
-  - "pcall is fine no? error not fine": `attempt` goes, as it was only there because the checker couldn't say what `pcall` returns. Now it can: `returns(True, T)` and `returns(False, LuaErrorMessage)`,
-    where `LuaErrorMessage = String` is a newtype ("neat"). Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
-    Missing: a way to say several kinds of results for what has no body, such as `pcall` and `io.open`.
+  - Done for Lua's own library: `lua/annotated_lua/lua_library.lua`. Missing: `String`, `List`, `is` and so on, and `io`, `os` and `ffi`, which stay out of what our files see, as ours is sandboxed;
+    their types go in a file that only the one file gets that may use them.
+  - "pcall is fine no? error not fine": `pcall` is there, with `returns(True, T)` and `returns(False, LuaErrorMessage)`, where `LuaErrorMessage = String` is a newtype ("neat"), and `attempt` is gone.
+    Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
 - **Generating code,** talked through on December 30, not designed as a whole. "in general we should codegen whenever possible?" Today more than ten generators each put Lua together from pieces of text,
   and most generated files aren't compared with what their generator makes. What isn't quoted is the assistant's:
   - A generator only knows an interface that it hands syntax to, one function for each kind of syntax, generic in what an expression and a statement are. "doesnt DIP make tree vs streaming a non-choice":

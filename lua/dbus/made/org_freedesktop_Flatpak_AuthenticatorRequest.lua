@@ -29,6 +29,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -36,6 +37,7 @@ function call.Close(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -47,6 +49,7 @@ function call.BasicAuthReply(object, user, password, options_, options, done)
 	--: is(options_, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "BasicAuthReply", signature = "ssa{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -59,6 +62,7 @@ end
 function hear.Webflow(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(WebflowSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Webflow", "sa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { uri = from:s(), options_ = reading.aDsvE(from) }
@@ -70,6 +74,7 @@ end
 function hear.WebflowDone(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(WebflowDoneSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "WebflowDone", "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { options_ = reading.aDsvE(from) }
@@ -81,6 +86,7 @@ end
 function hear.BasicAuth(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(BasicAuthSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "BasicAuth", "sa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { realm = from:s(), options_ = reading.aDsvE(from) }
@@ -92,6 +98,7 @@ end
 function hear.Response(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ResponseSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Response", "ua{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { response = from:u(), results = reading.aDsvE(from) }

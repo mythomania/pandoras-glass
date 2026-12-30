@@ -19,6 +19,7 @@ local hear = {}
 function hear.LowMemoryWarning(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(LowMemoryWarningSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "LowMemoryWarning", "y", function(from)
 		--: is(from, wire.Reader)
 		local all = { level = from:y() }
@@ -31,6 +32,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -65,6 +67,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

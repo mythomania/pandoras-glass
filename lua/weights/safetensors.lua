@@ -95,8 +95,9 @@ function M.read(size, need, told)
 		local function finish(text)
 			--: is(text, String)
 			--: returns()
-			local header, why = attempt(function() return parse(text, 8 + low) end)
-			told(header, not header and (why == WRONG and WRONG or why and why:find("^a tensor") and why or WRONG) or nil)
+			local worked, header_or_why = pcall(function() return parse(text, 8 + low) end)
+			if worked then return told(header_or_why, nil) end
+			told(nil, header_or_why:find("^a tensor") and header_or_why or WRONG)
 		end
 		if 8 + low <= #begins then return finish(begins:sub(9, 8 + low)) end
 		local missing = 8 + low - #begins

@@ -61,17 +61,18 @@ local function tell(self, done, answer, why)
 	--: is(done, Done)
 	--: is(answer, Optional(message.Message))
 	--: is(why, Optional(String))
-	local ok, trouble = attempt(function()
+	--: returns()
+	local ok, trouble = pcall(function()
 		done(answer, why)
-		return true
 	end)
-	if not ok then self.opts.log(trouble or "") end
+	if not ok then self.opts.log(trouble) end
 end
 
 -- From now on it has most_ms for what it does next.
 local function give_time(self, most_ms)
 	--: is(self, Process)
 	--: is(most_ms, Number)
+	--: returns()
 	local now = self.opts.now_ms()
 	self.most_ms, self.began_at, self.changed_at = most_ms, now, now
 	self.calculated, self.read_bytes = self.other.progress()
@@ -83,6 +84,7 @@ end
 function ended(self, why)
 	--: is(self, Process)
 	--: is(why, String)
+	--: returns()
 	if self.why then return end
 	self.why = why
 	self.opts.wake(self.on_time, nil)
@@ -95,6 +97,7 @@ end
 local function stop(self, why)
 	--: is(self, Process)
 	--: is(why, String)
+	--: returns()
 	if self.why or self.is_leaving then return ended(self, why) end
 	self.other.leave(nil, function() end)
 	ended(self, why)
@@ -102,6 +105,7 @@ end
 
 function next_question(self)
 	--: is(self, Process)
+	--: returns()
 	local question = self.questions[1]
 	if not question or not self.is_ready then return end
 	give_time(self, question.most_ms)
@@ -114,6 +118,7 @@ end
 local function hear(self, said)
 	--: is(self, Process)
 	--: is(said, message.Message)
+	--: returns(Boolean)
 	if not self.other.settle(said.kind) then return false end
 	if said.kind == "p" then return not self.is_ready end
 	if said.kind == "r" and not self.is_ready then
@@ -154,6 +159,7 @@ end
 
 function Process:ask(numbers, text, most_ms, done)
 	--: is(done, Done)
+	--: returns()
 	local why = self.why
 	if why then
 		self.opts.wake(function() done(nil, why) end, self.opts.now_ms())
@@ -167,6 +173,7 @@ end
 
 function Process:read(at, into)
 	--: is(into, memories.Bytes)
+	--: returns(Boolean)
 	return not self.why and self.other.look(at, into)
 end
 

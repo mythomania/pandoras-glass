@@ -6,6 +6,7 @@ local blocks = require("commands.blocks")
 -- Text is moved to the column where it begins; a tab goes to the next multiple of 8.
 local function expand(line)
 	--: is(line, String)
+	--: returns(String)
 	-- Underlined and bold as printers had it, and colors.
 	line = line:gsub("\27%[[%d;:]*[A-Za-z]", ""):gsub(".\8", ""):gsub("%s+$", "")
 	local out, column = {}, 0

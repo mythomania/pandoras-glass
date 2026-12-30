@@ -82,9 +82,12 @@ M.KIND = { type = { is = "record", fields = {
 	{ name = "remember", type = { is = "text", choices = { "no", "until the program ends", "on disk" } }, is_required = true, about = nil },
 	field("days", { is = "number", is_whole = false, least = 0, most = 36500 }, "Days it's kept. Default: until the history exceeds its size limit."),
 } }, read = function(value, wrong)
-	local rule, why = attempt(function() return rule_of(value) end)
-	if not rule then wrong("can't be used: " .. tostring(why)) end
-	return rule
+	local worked, rule_or_why = pcall(function() return rule_of(value) end)
+	if not worked then
+		wrong("can't be used: " .. rule_or_why)
+		return nil
+	end
+	return rule_or_why
 end, write = function(rule) return rule.said end } --: is(M.KIND, declared.Kind(Rule))
 
 local usual = {} --: is(usual, List(Rule))

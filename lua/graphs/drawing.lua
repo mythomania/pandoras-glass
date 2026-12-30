@@ -134,6 +134,7 @@ end
 
 local function draw_curve(list, curve, thick, scale)
 	--: is(list, display.DisplayList); is(curve, Curve); is(thick, Number); is(scale, Number)
+	--: returns()
 	local long = (abs(curve.to_x - curve.from_x) + abs(curve.to_y - curve.from_y) + curve.bend) * scale
 	local count, points = max(3, min(PIECES, floor(long / LEAST_PIECE))), {} --: is(points, List(Number))
 	local ax, bx = curve.from_x + curve.bend, curve.to_x - curve.bend
@@ -223,6 +224,7 @@ end
 
 local function draw_group(self, list, group, has_text)
 	--: is(self, Drawing); is(list, display.DisplayList); is(group, graphs.Group); is(has_text, Boolean)
+	--: returns()
 	local colors = self.o.colors
 	local color = group.color or mixed(colors.ink, colors.solid, 0.5)
 	list:round_rect(group.x, group.y, group.w, group.h, 4, thin(color, 0.2), 1, thin(color, 0.8))
@@ -232,6 +234,7 @@ end
 
 local function draw(self, list, active, seen, scale)
 	--: is(self, Drawing); is(list, display.DisplayList); is(active, Optional(graphs.Node)); is(seen, controls.Box); is(scale, Number)
+	--: returns()
 	local x0, y0, x1, y1 = seen.x / scale, seen.y / scale, (seen.x + seen.w) / scale, (seen.y + seen.h) / scale
 	local inner = display.new()
 	for _, group in ipairs(self.graph.groups) do
@@ -267,11 +270,13 @@ Shown.__index = Shown
 
 function Drawing:showing(active)
 	--: is(active, Optional(graphs.Node))
+	--: returns(Shown)
 	return setmetatable({ changes = changes.new(), drawing = self, active = active }, Shown)
 end
 
 function Shown:draw(list, w, _, seen, _)
 	--: is(list, display.DisplayList); is(w, Number); is(seen, controls.Box)
+	--: returns()
 	draw(self.drawing, list, self.active, seen, w / self.drawing.graph.w)
 end
 

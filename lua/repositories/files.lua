@@ -18,6 +18,7 @@ local function in_folder(steps, at, name, fail, next_)
 	--: is(name, String)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(folders.Entry) }, {}))
+	--: returns()
 	steps.now(results.list_all(at.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return fail(listed) end
@@ -87,6 +88,7 @@ function M.set(steps, at, path, content, fail, next_)
 		if rest then
 			local function inside(folder_there)
 				--: is(folder_there, folders.Subfolder)
+				--: returns()
 				M.set(steps, folder_there, rest, content, fail, function()
 					if content then return next_() end
 					steps.now(results.list_all(folder_there.list, function(left)

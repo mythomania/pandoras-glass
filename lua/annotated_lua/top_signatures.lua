@@ -65,7 +65,11 @@ return function(source, chunk)
 
 	-- { "is(...)" }, { "returns(...)" } that say what the call of `is_function` does, or nil and why not. said: { [name of a parameter] = type } at the top already
 	local function converted(params, results, func, method, said)
-		if not results or params.type ~= "Table" or results.type ~= "Table" then
+		local is_right = params.type == "Table" and #results > 0
+		for _, one in ipairs(results) do
+			is_right = is_right and one.type == "Table"
+		end
+		if not is_right then
 			return nil, "it isn't written as an is_function is"
 		end
 		local list, of_params = {}, {}
@@ -119,11 +123,15 @@ return function(source, chunk)
 			local why = add("...", further.args[1])
 			if why then return nil, why end
 		end
-		local of_results = {}
-		for index, item in ipairs(results.items) do
-			of_results[index] = on_one_line(item.value)
+		local stated = {}
+		for number, one in ipairs(results) do
+			local of_results = {}
+			for index, item in ipairs(one.items) do
+				of_results[index] = on_one_line(item.value)
+			end
+			stated[number] = "returns(" .. table.concat(of_results, ", ") .. ")"
 		end
-		return list, { "returns(" .. table.concat(of_results, ", ") .. ")" }, further and not func.vararg and #of_params - #func.params or nil
+		return list, stated, further and not func.vararg and #of_params - #func.params or nil
 	end
 
 	-- list: what belongs together, on as few lines as fit
@@ -192,9 +200,9 @@ return function(source, chunk)
 		for _, found in ipairs(calls_in(annotation)) do
 			local name = found.args[1] and text(found.args[1]):gsub(":", ".")
 			local own = known[name or false]
-			local params, results = found.args[2], found.args[3]
+			local params, results = found.args[2], { unpack(found.args, 3) }
 			if found.name == "is" and #found.args == 2 and params.type == "Call" and params.callee.name == "Function" then
-				params, results = params.args[1], params.args[2]
+				params, results = params.args[1], { unpack(params.args, 2) }
 			end
 			if own and not own.func.arrow and (found.name == "is_function" or params ~= found.args[2]) then
 				local func, statement, method = own.func, own.statement, own.method
@@ -218,7 +226,7 @@ return function(source, chunk)
 					leave(results)
 				else
 					dropped = further
-					hidden = hidden_by(func, method, table.concat(list, " "):gsub("%f[%w_]is%([^,]*,", "") .. " " .. results[1])
+					hidden = hidden_by(func, method, table.concat(list, " "):gsub("%f[%w_]is%([^,]*,", "") .. " " .. table.concat(results, " "))
 					lines = in_lines(list, indentation(statement.from) .. "\t")
 					for _, line in ipairs(results) do
 						lines[#lines + 1] = line

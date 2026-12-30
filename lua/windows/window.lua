@@ -81,6 +81,7 @@ end
 local function push(queue, event)
 	--: is(queue, Queue)
 	--: is(event, Event)
+	--: returns()
 	queue.events[#queue.events + 1] = event
 end
 
@@ -269,6 +270,7 @@ end
 -- An ordinary one, in logical pixels; no larger than there is room on its screen.
 function Window:be_so_large(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	local pane = self.pane
 	if not pane then return end
 	local wide, high = w * pane.scale, h * pane.scale
@@ -304,6 +306,7 @@ function Window:go_to()
 end
 function Window:shift(left, top)
 	--: is(left, Number); is(top, Number)
+	--: returns()
 	local to = { left = left, top = top } --: is(to, windows.Origin)
 	self.shifting = to
 end
@@ -351,6 +354,7 @@ end
 
 function Window:come_forward(token)
 	--: is(token, String)
+	--: returns()
 	local pane = self.pane
 	if pane and token == TOKEN and self.where.is == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
 end
@@ -375,6 +379,7 @@ end
 -- Puts it where it's pinned to, also again after the screen changed.
 function Window:lie(where)
 	--: is(where, Pinned)
+	--: returns()
 	local pane, screen, c = self.pane, self:screen_for(where), self.sys.c
 	if not pane or not screen then return end
 	self.last_on = screen
@@ -469,6 +474,7 @@ end
 -- Tells what about its size is new. is_first: there's another pane, so everything has to be drawn
 function Window:measure(is_first)
 	--: is(is_first, Boolean)
+	--: returns()
 	local pane = self.pane
 	if not pane then return end
 	local is_new = pane:look() or is_first
@@ -491,6 +497,7 @@ end
 
 function Window:resize(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	local where, pane = self.where, self.pane
 	if where.is == "pinned" then
 		self.logical_w, self.logical_h = w, h
@@ -506,6 +513,7 @@ end
 
 function Window:reshape(within, cannot)
 	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	--: returns()
 	local pane = self.pane
 	if not pane or pane.state ~= 0 or self.where.is ~= "ordinary" then return cannot() end
 	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
@@ -524,6 +532,7 @@ end
 
 function Window:set_title(title)
 	--: is(title, String)
+	--: returns()
 	self.title = title
 	local pane = self.pane
 	if pane then self.sys.c.win_window_name(pane.window, title) end
@@ -531,6 +540,7 @@ end
 
 function Window:takes(rects)
 	--: is(rects, Optional(List(popups.Rect)))
+	--: returns()
 	self.taking = rects
 	local pane = self.pane
 	if not pane then return end
@@ -546,12 +556,14 @@ end
 -- Windows draws nothing around a window that is clear, and one that it draws something around is asked for as such.
 function Window:edgeless(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	return
 end
 
 -- Also when the keyboard makes it larger, from the menu of the window. One that fills the screen or half of it has the shape of that.
 function Window:keep_shape(whether)
 	--: is(whether, Boolean)
+	--: returns()
 	local pane = self.pane
 	if self.keeps_shape == whether or not pane then return end
 	self.keeps_shape = whether
@@ -568,6 +580,7 @@ end
 function Window:begin_resize(edge, shape)
 	--: is(edge, String)
 	--: is(shape, Optional(Number))
+	--: returns()
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
 	if not pane or self.where.is ~= "ordinary" then return end
 	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` would make of any.
@@ -577,6 +590,7 @@ end
 
 function Window:maximize(whether)
 	--: is(whether, Optional(Boolean))
+	--: returns()
 	local pane = self.pane
 	if whether == nil then whether = not self.maximized end
 	if not pane or self.where.is ~= "ordinary" then return end
@@ -586,6 +600,7 @@ end
 
 function Window:show_menu(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns()
 	local pane = self.pane
 	if pane and self.where.is == "ordinary" then self.sys.c.win_window_menu(pane.window, math.floor(x), math.floor(y)) end
 end
@@ -607,6 +622,7 @@ end
 
 function Window:happened(event, pane, popup)
 	--: is(event, Heard); is(pane, Pane); is(popup, Optional(Popup))
+	--: returns()
 	local c, queue, kind, n, time = self.sys.c, self.queue, event.kind, event.numbers, event.time
 	local x, y = n[1] or 0, n[2] or 0
 	local shift, ctrl, alt, super = event.shift, event.ctrl, event.alt, event.super
@@ -658,6 +674,7 @@ end
 
 function Window:finger(event, popup)
 	--: is(event, Heard); is(popup, Optional(Popup))
+	--: returns()
 	local n, queue, time = event.numbers, self.queue, event.time
 	local x, y, id, what = n[1] or 0, n[2] or 0, n[3] or 0, n[4]
 	if what == 0 then
@@ -670,6 +687,7 @@ end
 
 function Window:key(event)
 	--: is(event, Heard)
+	--: returns()
 	local code, base = event.numbers[1] or 0, event.numbers[2] or 0
 	local key, text = NAMES[code] or base > 0 and keysyms.utf8(base):lower() or nil, event.text ~= "" and event.text or nil
 	if not key and not text then return end
@@ -679,6 +697,7 @@ end
 
 function Window:composed(event)
 	--: is(event, Heard)
+	--: returns()
 	local n, text = event.numbers, event.text
 	local done, open, caret, from, to = n[1] or -1, n[2] or -1, n[3] or -1, n[4] or 0, n[5] or 0
 	if not self.field or done < 0 and open < 0 and not self.is_composing then return end
@@ -690,6 +709,7 @@ function Window:composed(event)
 		--: is(segments, List(input_methods.Segment))
 		local function part(first, last, style)
 			--: is(first, Number); is(last, Number); is(style, String)
+			--: returns()
 			if last > first then segments[#segments + 1] = { start = first, finish = last, style = style } end
 		end
 		if to > from then
@@ -730,6 +750,7 @@ end
 
 local function show_pointer(self, shape)
 	--: is(self, Window); is(shape, Number)
+	--: returns()
 	if shape == self.shape then return end
 	self.shape = shape
 	local c, pane = self.sys.c, self.pane
@@ -739,6 +760,7 @@ end
 
 function Window:set_cursor(shape)
 	--: is(shape, String)
+	--: returns()
 	show_pointer(self, self.shapes[shape] or self.sys.c.WIN_POINTER_ARROW)
 end
 
@@ -746,6 +768,7 @@ function Window:hide_cursor() show_pointer(self, self.sys.c.WIN_POINTER_NONE) en
 
 function Window:set_text_input(state)
 	--: is(state, Optional(Field))
+	--: returns()
 	local pane, x, y = self.pane, 0, 0
 	self.field = state
 	if not state then self.is_composing = false end
@@ -758,6 +781,7 @@ end
 
 function Window:set_clipboard(which, text)
 	--: is(which, String); is(text, Optional(String))
+	--: returns()
 	self.sys.passing.offer(which, text and selections.text(text) or nil)
 end
 
@@ -770,6 +794,7 @@ end
 
 function Window:offer(which, offered)
 	--: is(which, String); is(offered, Optional(Offered))
+	--: returns()
 	self.sys.passing.offer(which, offered)
 end
 
@@ -781,6 +806,7 @@ end
 
 function Window:drag(offered, icon, popup)
 	--: is(offered, Offered); is(icon, Optional(Icon)); is(popup, Optional(popups.Popup))
+	--: returns(Boolean)
 	if self.icon then return false end
 	local sys = self.sys
 	local c = sys.c
@@ -808,6 +834,7 @@ end
 
 function Window:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: returns()
 	local pane = self.pane
 	if not pane then return end
 	self:shift_now()
@@ -816,6 +843,7 @@ end
 
 function Window:poll(timeout_ms)
 	--: is(timeout_ms, Number)
+	--: returns(List(Event))
 	local sys, queue = self.sys, self.queue
 	local stop = timeout_ms >= 0 and sys.now_ms() + timeout_ms or nil
 	local function is_empty() return #queue.events == 0 and #queue.callbacks == 0 end

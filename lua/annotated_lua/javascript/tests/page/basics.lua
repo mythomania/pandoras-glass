@@ -11,6 +11,7 @@ local M = {}
 local function change(part, n)
 	--: is(part, Part)
 	--: is(n, Number)
+	--: returns()
 	if n % 2 == 0 then part.next = { next = nil, is_on = true, side = "left", name = "next " .. ("%d"):format(n) } end
 	if n % 3 == 0 then part.is_on = true end
 	if n % 5 < 3 then part.side = "right" end
@@ -18,10 +19,12 @@ end
 local function each(n, visit)
 	--: is(n, Number)
 	--: is(visit, Function({ Number }, {}))
+	--: returns()
 	for i = 1, n do visit(i) end
 end
 local function changed(n)
 	--: is(n, Number)
+	--: returns(String)
 	local part = { next = nil, is_on = false, side = "left", name = "part" }
 	--: is(part, Part)
 	local said, found, is_good = {}, nil, false
@@ -59,6 +62,7 @@ end
 -- What another function gives through one that only says that it's something, TypeScript has to know of, too.
 local function through(n)
 	--: is(n, Number)
+	--: returns(String)
 	local function make()
 		--: returns(Part)
 		local part = { next = nil, is_on = false, side = "right", name = "through " .. ("%d"):format(n) }
@@ -76,15 +80,18 @@ function M.run(seed, count, line)
 	--: is(seed, Number)
 	--: is(count, Number)
 	--: is(line, Function({ String }, {}))
+	--: returns()
 	local state = seed
 	-- A whole number from 1 to n.
 	local function pick(n)
 		--: is(n, Number)
+		--: returns(Number)
 		state = state * 16807 % 2147483647
 		return state % n + 1
 	end
 	local function text(length)
 		--: is(length, Number)
+		--: returns(String)
 		local made = ""
 		for _ = 1, pick(length) do
 			made = made .. (PARTS[pick(#PARTS)] or "")

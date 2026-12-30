@@ -31,6 +31,7 @@ local M = {}
 
 local function application_of(thing)
 	--: is(thing, Thing)
+	--: returns(String)
 	-- The file is the last choice: many programs are started from the same one, such as an interpreter or Wine.
 	return thing.kind == "program" and (thing.application_id or thing.name == "" and thing.program_file) or thing.name
 end
@@ -48,11 +49,13 @@ end
 
 function M.fits(identity, thing)
 	--: is(identity, Identity); is(thing, Thing)
+	--: returns(Boolean)
 	return thing.gives == identity.gives and thing.kind == identity.kind and application_of(thing) == identity.application and (identity.about == nil or identity.about == thing.about)
 end
 
 local function is_same(a, b)
 	--: is(a, Identity); is(b, Identity)
+	--: returns(Boolean)
 	return a.gives == b.gives and a.kind == b.kind and a.application == b.application and a.about == b.about
 end
 
@@ -67,6 +70,7 @@ function M.keeper(opts)
 
 	local function apply(now)
 		--: is(now, sound_graph.Graph)
+		--: returns()
 		local connected, live = {}, {} --: is(connected, Set(String)); is(live, Set(String))
 		for _, line in ipairs(now.lines) do connected[line.from .. ">" .. line.to] = true end
 		for _, one in ipairs(all) do

@@ -64,7 +64,7 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(List(List(Value))), Optional(String))
 	local id = nil --: is(id, Optional(String))
-	local found = attempt(function()
+	local worked, found = pcall(function()
 		local rows, wide, all = {}, nil, values.fields(json.read_any(text))
 		--: is(rows, List(List(Value))); is(wide, Optional(Number))
 		local cut = all.cut
@@ -78,6 +78,7 @@ function M.read(text)
 		if #rows == 0 then error("no cells", 0) end
 		return rows
 	end)
+	if not worked then found = nil end
 	return found, id
 end
 

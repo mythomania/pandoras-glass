@@ -97,6 +97,7 @@ function read.Addresses(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_ayuay)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Addresses", "a(ayuay)", reading.aSayuayE, options, done)
 end
 
@@ -104,6 +105,7 @@ function read.AddressData(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Map(String, values.Variant))), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AddressData", "aa{sv}", reading.aaDsvE, options, done)
 end
 
@@ -111,6 +113,7 @@ function read.Gateway(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Gateway", "s", calls.reading.s, options, done)
 end
 
@@ -118,6 +121,7 @@ function read.Routes(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_ayuayu)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Routes", "a(ayuayu)", reading.aSayuayuE, options, done)
 end
 
@@ -125,6 +129,7 @@ function read.RouteData(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Map(String, values.Variant))), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RouteData", "aa{sv}", reading.aaDsvE, options, done)
 end
 
@@ -132,6 +137,7 @@ function read.Nameservers(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Nameservers", "aay", reading.aay, options, done)
 end
 
@@ -139,6 +145,7 @@ function read.Domains(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Domains", "as", reading.as, options, done)
 end
 
@@ -146,6 +153,7 @@ function read.Searches(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Searches", "as", reading.as, options, done)
 end
 
@@ -153,6 +161,7 @@ function read.DnsOptions(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DnsOptions", "as", reading.as, options, done)
 end
 
@@ -160,6 +169,7 @@ function read.DnsPriority(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DnsPriority", "i", calls.reading.i, options, done)
 end
 
@@ -248,6 +258,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

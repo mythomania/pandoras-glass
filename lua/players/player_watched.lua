@@ -29,6 +29,7 @@ function kinds.Phase(_)
 end
 function texts.Phase(value)
 	--: is(value, player.Phase)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -39,6 +40,7 @@ function kinds.Playing(_)
 end
 function texts.Playing(value)
 	--: is(value, player.Playing)
+	--: returns(String)
 	return watching.fields("Playing", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)) .. watching.field("artist_names", watching.list_text(watching.quoted)(value.artist_names)) .. watching.field("album", watching.optional_text(watching.quoted)(value.album)) .. watching.field("address", watching.optional_text(watching.quoted)(value.address)) .. watching.field("length_seconds", watching.optional_text(watching.number_text)(value.length_seconds)) .. watching.field("at_seconds", watching.optional_text(watching.number_text)(value.at_seconds)) .. watching.field("volume", watching.optional_text(watching.number_text)(value.volume)))
 end
 
@@ -117,11 +119,13 @@ function kinds.Player(watcher)
 end
 function texts.Player(value)
 	--: is(value, player.Player)
+	--: returns(String)
 	return watching.fields("Player", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Player(value, visitor)
 	--: is(value, player.Player)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Player
 	if take then take(value) end
 end
@@ -154,11 +158,13 @@ function kinds.Players(watcher)
 end
 function texts.Players(_)
 	--: is(_, player.Players)
+	--: returns(String)
 	return "Players"
 end
 function walks.Players(value, visitor)
 	--: is(value, player.Players)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Players
 	if take then take(value) end
 end
@@ -180,6 +186,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "player.Player.find_playing" then
 		walks.Player(call.on, visitor)
 	elseif call.does == "player.Player.play" then

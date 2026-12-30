@@ -35,6 +35,7 @@ function kinds.Level(_)
 end
 function texts.Level(value)
 	--: is(value, sound_devices.Level)
+	--: returns(String)
 	return watching.fields("Level", watching.field("volume", watching.number_text(value.volume)) .. watching.field("is_muted", watching.boolean_text(value.is_muted)))
 end
 
@@ -69,11 +70,13 @@ function kinds.Plug(watcher)
 end
 function texts.Plug(value)
 	--: is(value, sound_devices.Plug)
+	--: returns(String)
 	return watching.fields("Plug", watching.field("name", watching.quoted(value.name)) .. watching.field("is_plugged_in", watching.optional_text(watching.boolean_text)(value.is_plugged_in)) .. watching.field("is_used", watching.boolean_text(value.is_used)))
 end
 function walks.Plug(value, visitor)
 	--: is(value, sound_devices.Plug)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Plug
 	if take then take(value) end
 end
@@ -122,11 +125,13 @@ function kinds.Levels(watcher)
 end
 function texts.Levels(_)
 	--: is(_, sound_devices.Levels)
+	--: returns(String)
 	return "Levels"
 end
 function walks.Levels(value, visitor)
 	--: is(value, sound_devices.Levels)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Levels
 	if take then take(value) end
 end
@@ -163,11 +168,13 @@ function kinds.SoundDevice(watcher)
 end
 function texts.SoundDevice(value)
 	--: is(value, sound_devices.SoundDevice)
+	--: returns(String)
 	return watching.fields("SoundDevice", watching.field("name", watching.quoted(value.name)) .. watching.field("is_usual", watching.boolean_text(value.is_usual)) .. watching.field("plugs", watching.list_text(texts.Plug)(value.plugs)) .. watching.field("levels", watching.optional_text(texts.Levels)(value.levels)))
 end
 function walks.SoundDevice(value, visitor)
 	--: is(value, sound_devices.SoundDevice)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SoundDevice
 	if take then take(value) end
 	watching.walk_list(walks.Plug)(value.plugs, visitor)
@@ -208,11 +215,13 @@ function kinds.Playing(watcher)
 end
 function texts.Playing(value)
 	--: is(value, sound_devices.Playing)
+	--: returns(String)
 	return watching.fields("Playing", watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("levels", watching.optional_text(texts.Levels)(value.levels)))
 end
 function walks.Playing(value, visitor)
 	--: is(value, sound_devices.Playing)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Playing
 	if take then take(value) end
 	watching.walk_optional(walks.Levels)(value.levels, visitor)
@@ -250,11 +259,13 @@ function kinds.Recording(watcher)
 end
 function texts.Recording(value)
 	--: is(value, sound_devices.Recording)
+	--: returns(String)
 	return watching.fields("Recording", watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("from_name", watching.optional_text(watching.quoted)(value.from_name)) .. watching.field("is_of_output", watching.optional_text(watching.boolean_text)(value.is_of_output)))
 end
 function walks.Recording(value, visitor)
 	--: is(value, sound_devices.Recording)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Recording
 	if take then take(value) end
 end
@@ -266,6 +277,7 @@ function kinds.SomethingChanged(_)
 end
 function texts.SomethingChanged(_)
 	--: is(_, sound_devices.SomethingChanged)
+	--: returns(String)
 	return "SomethingChanged"
 end
 
@@ -317,11 +329,13 @@ function kinds.SoundDevices(watcher)
 end
 function texts.SoundDevices(_)
 	--: is(_, sound_devices.SoundDevices)
+	--: returns(String)
 	return "SoundDevices"
 end
 function walks.SoundDevices(value, visitor)
 	--: is(value, sound_devices.SoundDevices)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.SoundDevices
 	if take then take(value) end
 end
@@ -371,6 +385,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "sound_devices.Plug.choose" then
 		walks.Plug(call.on, visitor)
 	elseif call.does == "sound_devices.Levels.find_level" then

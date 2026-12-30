@@ -242,6 +242,7 @@ function Values:rows_of(properties)
 	--: is(all, Map(String, Row)); is(units, Units); is(taken, Set(String))
 	local function put(kind_of_table, name, value, kind, amount)
 		--: is(kind_of_table, String); is(name, Number); is(value, String); is(kind, Number); is(amount, Number)
+		--: returns()
 		all[("%s %d %d %.17g "):format(kind_of_table, name, kind, amount) .. value] = { table = kind_of_table, name = name, value = value, kind = kind, amount = amount }
 	end
 	for _, one in ipairs(properties) do
@@ -251,6 +252,7 @@ function Values:rows_of(properties)
 			put("texts", name, one.text:sub(1, VALUE), 0, 0)
 			local function unit(own)
 				--: is(own, String)
+				--: returns()
 				local mark = own .. "\0" .. name
 				if taken[mark] then return end
 				taken[mark] = true
@@ -312,6 +314,7 @@ function Values:put(n, properties)
 	local new_rows, new_units = self:rows_of(after)
 	local function row(one, how)
 		--: is(one, Row); is(how, String)
+		--: returns()
 		local query = self:query(how .. one.table)
 		if one.table == "has" then query:run({ one.name, n })
 		elseif one.table == "texts" then query:run({ rows.bytes(one.value), one.name, n })

@@ -86,6 +86,7 @@ function M.new(o)
 		-- Opens what was picked.
 		local function go(at)
 			--: is(at, String)
+			--: returns()
 			if into then into(at) else o.go(at, not list and from or nil) end
 		end
 		if finder then finder.close() end
@@ -100,6 +101,7 @@ function M.new(o)
 		local searched = {} --: is(searched, List(sources.Source))
 		local function add_source(id, is_at_once, begin)
 			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.Tools }, { sources.Ask }))
+			--: returns()
 			local said = shipped.sources[id]
 			searched[#searched + 1] = { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = is_at_once, open = function(tools) return { ask = begin(tools) }, nil end }
 		end
@@ -108,6 +110,7 @@ function M.new(o)
 				local out = {} --: is(out, List(sources.Entry))
 				local function offer(one)
 					--: is(one, palettes.Item)
+					--: returns()
 					if not finders.begins(one.label .. " " .. (one.words or ""), typed) then return end
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
 					out[#out + 1] = { item = one }
@@ -150,6 +153,7 @@ function M.new(o)
 			local out, is_in = {}, {} --: is(out, List(sources.Entry)); is(is_in, Set(String))
 			local function offer(at)
 				--: is(at, String)
+				--: returns()
 				local one = o.known(at)
 				if is_in[at] or not finders.matches(one.name, typed) or got and not one.is_folder then return end
 				is_in[at] = true

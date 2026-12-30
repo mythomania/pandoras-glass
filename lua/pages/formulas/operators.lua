@@ -59,6 +59,7 @@ local ACROSS = "003D 005E-005F 007E 00AF 02C6-02C7 02C9 02CD 02DC 02F7 0302 0332
 
 local function each(ranges, take)
 	--: is(ranges, String); is(take, Function({ Number }, {}))
+	--: returns()
 	for from, to in ranges:gmatch("(%x+)%-?(%x*)") do
 		local first = tonumber(from, 16) or 0
 		for cp = first, tonumber(to, 16) or first do take(cp) end

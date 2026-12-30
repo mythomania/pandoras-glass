@@ -79,6 +79,7 @@ local ESCAPES = { n = "\n", t = "\t", r = "\r", b = "\b", f = "\f", v = "\v", e 
 
 local function string_literal(s)
 	--: is(s, String)
+	--: returns(String)
 	local out, i = {}, 1
 	while i <= #s do
 		local c = s:sub(i, i)
@@ -361,6 +362,7 @@ end
 -- action.
 function P:level_part(level)
 	--: is(level, Level)
+	--: returns(Boolean)
 	local sym = self:keysym()
 	if sym then
 		if sym ~= 0 then level.syms[#level.syms + 1] = sym end
@@ -592,6 +594,7 @@ end
 local function mod_index(mods, name)
 	--: is(mods, List(Modifier))
 	--: is(name, String)
+	--: returns(Optional(Number))
 	for i, m in ipairs(mods) do
 		if m.name == name then return i - 1 end
 	end
@@ -603,6 +606,7 @@ end
 
 local function eval_mask(e, mods)
 	--: is(e, Expr)
+	--: returns(Number)
 	if e.number then return e.number end
 	local name = e.word
 	if name then
@@ -631,6 +635,7 @@ local BOOLS = { ["true"] = true, yes = true, on = true, ["false"] = false, no = 
 
 local function eval_bool(e)
 	--: is(e, Expr)
+	--: returns(Boolean)
 	local known = e.truth
 	if e.word then known = BOOLS[e.word:lower()] end
 	if known ~= nil then return known end
@@ -643,6 +648,7 @@ end
 -- A 1-based index written as N or <prefix>N (Group2, Level3).
 local function eval_index(e, prefix)
 	--: is(e, Expr)
+	--: returns(Number)
 	local digits = e.word and e.word:lower():match("^" .. prefix .. "(%d+)$")
 	return digits and tonumber(digits) or eval_int(e)
 end
@@ -659,6 +665,7 @@ end
 local function declare_modifiers(mods, decls)
 	--: is(mods, List(Modifier))
 	--: is(decls, List(ModifierDecl))
+	--: returns()
 	for _, d in ipairs(decls) do
 		local index = mod_index(mods, d.name)
 		local mod = index and mods[index + 1]
@@ -677,6 +684,7 @@ end
 -- Keycodes by name.
 local function compile_keycodes(decls)
 	--: is(decls, List(Decl))
+	--: returns(Map(String, Number))
 	local codes, real_codes = {}, {}
 	for _, d in ipairs(decls) do
 		if d.keycode then real_codes[d.keycode.name] = eval_int(d.keycode.code) end
@@ -692,6 +700,7 @@ end
 -- mention modifiers in, and the number of levels.
 local function type_entries(body, declared, mods)
 	--: is(body, List(Var))
+	--: returns(List(Entry), Number)
 	local levels, preserved, order, count = {}, {}, {}, 1
 	for _, v in ipairs(body) do
 		if v.index and (v.field == "map" or v.field == "preserve") then
@@ -780,6 +789,7 @@ end
 local function set_interpret_field(si, v, mods)
 	--: is(si, Interpret)
 	--: is(v, Var)
+	--: returns()
 	local field, name = v.field, v.value.word
 	if field == "virtualmodifier" or field == "virtualmod" then
 		local index = name and mod_index(mods, name)
@@ -845,10 +855,12 @@ end
 local function set_key_field(info, v, mods)
 	--: is(info, KeyInfo)
 	--: is(v, Var)
+	--: returns()
 	local field, value = v.field, v.value
 	-- The group that v names, or the first without this kind of thing.
 	local function group(has)
 		--: is(has, Function({ GroupInfo }, { Boolean }))
+		--: returns(GroupInfo)
 		local groups, n = info.groups, 1
 		if v.index then
 			n = eval_index(v.index, "group")
@@ -893,6 +905,7 @@ end
 
 local function copy_info(info)
 	--: is(info, KeyInfo)
+	--: returns(KeyInfo)
 	local groups = {}
 	--: is(groups, List(GroupInfo))
 	for i, g in ipairs(info.groups) do groups[i] = { type = g.type, syms = g.syms, acts = g.acts } end
@@ -903,6 +916,7 @@ end
 -- Number of levels of a group, without trailing empty ones.
 local function width(g)
 	--: is(g, GroupInfo)
+	--: returns(Number)
 	local n = 0
 	for i, level in ipairs(g.syms or {}) do
 		if #level.syms > 0 then n = i end
@@ -950,6 +964,7 @@ end
 
 local function build_key(code, info, types)
 	--: is(info, KeyInfo)
+	--: returns(Key)
 	-- Up to the last group that has something, those without anything are
 	-- like the first.
 	local count = 0
@@ -971,6 +986,7 @@ end
 local function compile_symbols(mods, codes, types, decls)
 	--: is(codes, Map(String, Number))
 	--: is(decls, List(Decl))
+	--: returns(Map(Number, Key), List(Key))
 	local default = { groups = {}, default_type = nil, vmodmap = nil, repeats = nil, range = "wrap", redirect = 0 }
 	--: is(default, KeyInfo)
 	local infos = {}
@@ -1007,6 +1023,7 @@ local function map_modifiers(km, codes, decls)
 	--: is(km, Keymap)
 	--: is(codes, Map(String, Number))
 	--: is(decls, List(Decl))
+	--: returns()
 	for _, d in ipairs(decls) do
 		local map = d.modmap
 		if map and map.mod:lower() ~= "none" then
@@ -1062,6 +1079,7 @@ end
 
 local function matches(si, mods)
 	--: is(si, Interpret)
+	--: returns(Boolean)
 	if si.match == "noneof" then return band(si.mods, mods) == 0 end
 	if si.match == "anyofornone" then return mods == 0 or band(si.mods, mods) ~= 0 end
 	if si.match == "anyof" then return band(si.mods, mods) ~= 0 end
@@ -1075,6 +1093,7 @@ end
 local function interpret(interprets, sym, level, modmap, found)
 	--: is(interprets, List(Interpret))
 	--: is(found, List(Interpret))
+	--: returns(Optional(Interpret))
 	for i, si in ipairs(interprets) do
 		if (si.sym == sym or si.sym == 0) and matches(si, si.level_one_only and level ~= 1 and 0 or modmap) then
 			if i > 1 and si.sym == 0 then
@@ -1091,6 +1110,7 @@ end
 -- What the interpretations of its keysyms make of a key (ApplyInterpsToKey).
 local function apply_interprets(key, interprets)
 	--: is(key, Key)
+	--: returns()
 	local vmodmap = 0
 	for gi, g in ipairs(key.groups) do
 		for li, syms in ipairs(g.explicit_actions and {} or g.levels) do
@@ -1114,6 +1134,7 @@ end
 local function derive(km, interprets, types)
 	--: is(km, Keymap)
 	--: is(types, List(Type))
+	--: returns()
 	for _, key in ipairs(km.sorted) do apply_interprets(key, interprets) end
 	for i, mod in ipairs(km.mods) do
 		if not mod.real then
@@ -1190,6 +1211,7 @@ end
 -- The group a key uses for an effective group (XkbWrapGroupIntoRange); 1-based.
 local function key_group(key, group)
 	--: is(key, Key)
+	--: returns(Number)
 	local n = #key.groups
 	if group >= 0 and group < n then return group + 1 end
 	if key.range == "redirect" then
@@ -1235,7 +1257,7 @@ function M.parse(text)
 	local tokens, unreadable = lex(text)
 	if not tokens then return nil, unreadable end
 	refused = nil
-	local keymap, mistake = attempt(function()
+	local worked, keymap_or_why = pcall(function()
 		local sections = setmetatable({ kinds = tokens.kinds, texts = tokens.texts, i = 1 }, P):file()
 		local mods = new_mods()
 		local codes = compile_keycodes(sections.xkb_keycodes or {})
@@ -1247,9 +1269,9 @@ function M.parse(text)
 		derive(km, interprets, types.list)
 		return km
 	end)
-	if keymap then return keymap end
+	if worked then return keymap_or_why end
 	if refused then return nil, "xkb keymap: " .. refused end
-	error(mistake, 0)
+	error(keymap_or_why, 0)
 end
 
 return M

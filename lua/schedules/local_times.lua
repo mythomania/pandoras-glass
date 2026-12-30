@@ -94,6 +94,7 @@ local function forever(text)
 	--: returns(Optional(Function({ Number }, { Number })))
 	local function name(at)
 		--: is(at, Number)
+		--: returns(Optional(Number))
 		local after = text:match("^<[^>]*>()", at) or text:match("^%a+()", at)
 		return after and tonumber(after)
 	end
@@ -126,6 +127,7 @@ return function(bytes)
 	local at, size = 1, 4
 	local function count(i)
 		--: is(i, Number)
+		--: returns(Number)
 		return whole(bytes, at + 20 + 4 * (i - 1), 4)
 	end
 	local function length() return 44 + count(4) * (size + 1) + count(5) * 6 + count(6) + count(3) * (size + 4) + count(2) + count(1) end

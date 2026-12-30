@@ -32,6 +32,7 @@ local NONE = {} --: is(NONE, Map(String, Number))
 
 local function number_of(names, length)
 	--: is(names, List(String)); is(length, Number)
+	--: returns(Map(String, Number))
 	local all = {}
 	--: is(all, Map(String, Number))
 	for i, one in ipairs(names) do all[one:sub(1, length)] = i end

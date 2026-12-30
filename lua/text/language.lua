@@ -42,21 +42,25 @@ local M = {}
 
 local function title(s)
 	--: is(s, String)
+	--: returns(String)
 	return s:sub(1, 1):upper() .. s:sub(2):lower()
 end
 
 local function alpha(s, a, b)
 	--: is(s, String)
+	--: returns(Boolean)
 	return #s >= a and #s <= b and s:find("^%a+$") ~= nil
 end
 
 local function digits(s, n)
 	--: is(s, String)
+	--: returns(Boolean)
 	return #s == n and s:find("^%d+$") ~= nil
 end
 
 local function variant(s)
 	--: is(s, String)
+	--: returns(Boolean)
 	return (#s >= 5 and #s <= 8 and s:find("^%w+$") ~= nil) or (#s == 4 and s:find("^%d%w%w%w$") ~= nil)
 end
 
@@ -104,6 +108,7 @@ end
 
 function M.parse(tag)
 	--: is(tag, Optional(String))
+	--: returns(Optional(Tag))
 	if not tag then return nil end
 	local body, modifier = tag:match("^([^.@]*)[^@]*@?(.*)$")
 	if not body or not modifier or body == "C" or body == "POSIX" then return nil end
@@ -140,6 +145,7 @@ end
 
 function M.format(t)
 	--: is(t, Tag)
+	--: returns(String)
 	local out = { t.language }
 	if t.script then out[#out + 1] = t.script end
 	if t.region then out[#out + 1] = t.region end

@@ -68,6 +68,7 @@ for i = 0, STEPS do LINEAR[i + 1], SRGB[i + 1] = to_linear(i / STEPS), to_srgb((
 
 local function convert(px, count, is_linear)
 	--: is(px, memories.Floats); is(count, Number); is(is_linear, Boolean)
+	--: returns()
 	for i = 0, 4 * (count - 1), 4 do
 		local a = px:get(i + 3)
 		if a > 0 then
@@ -86,6 +87,7 @@ end
 -- One row or column after the other, each number's neighbors summed up. along: from one pixel to the next, in numbers; across: from one line to the next.
 local function box_blur(from, to, lines, length, along, across, before, size)
 	--: is(from, memories.Floats); is(to, memories.Floats); is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(before, Number); is(size, Number)
+	--: returns()
 	local after = size - 1 - before
 	for line = 0, lines - 1 do
 		for k = 0, 3 do
@@ -102,6 +104,7 @@ end
 
 local function kernel_blur(from, to, lines, length, along, across, deviation)
 	--: is(from, memories.Floats); is(to, memories.Floats); is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(deviation, Number)
+	--: returns()
 	local far, parts, sum = math.ceil(3 * deviation), {}, 0 --: is(parts, List(Number))
 	for i = -far, far do
 		local part = exp(-i * i / (2 * deviation * deviation))
@@ -177,6 +180,7 @@ function M.apply(layers, given, steps, o)
 
 	local function flood(layer, own, is_linear)
 		--: is(layer, Layer); is(own, style.Style); is(is_linear, Boolean)
+		--: returns()
 		local r, g, b, a = style.color(own["flood-color"] or "black", own)
 		local red, green, blue, alpha = r or 0, g or 0, b or 0, (a or 1) * max(0, min(1, style.number(own["flood-opacity"], 1)))
 		if is_linear then red, green, blue = to_linear(red), to_linear(green), to_linear(blue) end
@@ -190,6 +194,7 @@ function M.apply(layers, given, steps, o)
 		local current = from
 		local function one(deviation, lines, length, along, across)
 			--: is(deviation, Number); is(lines, Number); is(length, Number); is(along, Number); is(across, Number)
+			--: returns()
 			if deviation < 0.1 then return end
 			if deviation < 2 then
 				local out = new()
@@ -228,6 +233,7 @@ function M.apply(layers, given, steps, o)
 	end
 	local function over(top, below)
 		--: is(top, memories.Floats); is(below, memories.Floats)
+		--: returns()
 		for i = 0, size - 1, 4 do
 			local rest = 1 - top:get(i + 3)
 			for k = i, i + 3 do below:set(k, top:get(k) + below:get(k) * rest) end
@@ -280,6 +286,7 @@ function M.apply(layers, given, steps, o)
 				if a > 0 then r, g, b = from.px:get(i) / a, from.px:get(i + 1) / a, from.px:get(i + 2) / a end
 				local function line(k)
 					--: is(k, Number)
+					--: returns(Number)
 					return max(0, min(1, (n[k] or 0) * r + (n[k + 1] or 0) * g + (n[k + 2] or 0) * b + (n[k + 3] or 0) * a + (n[k + 4] or 0)))
 				end
 				local alpha = line(16)
@@ -345,6 +352,7 @@ function M.apply(layers, given, steps, o)
 			local is_dilated = at.operator == "dilate"
 			local function one(lines, length, along, across, radius)
 				--: is(lines, Number); is(length, Number); is(along, Number); is(across, Number); is(radius, Number)
+				--: returns()
 				-- Further than this, all is the same, or nobody waits for it.
 				local far, out = min(floor(radius + 0.5), length, 256), new()
 				for line = 0, lines - 1 do

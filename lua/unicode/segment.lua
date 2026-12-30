@@ -55,6 +55,7 @@ end
 
 function M.wordlike(cp)
 	--: is(cp, Number)
+	--: returns(Boolean)
 	return value(cp) >= 4096
 end
 
@@ -78,6 +79,7 @@ end
 
 function M.grapheme_breaks(cps)
 	--: is(cps, List(Number))
+	--: returns(List(Boolean))
 	local out = {}
 	-- State after the code points so far: the number of Regional_Indicators
 	-- ending there (GB12, GB13); whether they end with
@@ -152,6 +154,7 @@ end
 
 function M.word_breaks(cps)
 	--: is(cps, List(Number))
+	--: returns(List(Boolean))
 	-- w[k], pict[k]: Word_Break and Extended_Pictographic of cps[k].
 	local w, pict = {}, {}
 	for k, cp in ipairs(cps) do

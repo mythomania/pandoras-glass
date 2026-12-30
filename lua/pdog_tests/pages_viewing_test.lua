@@ -416,7 +416,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		eq(text:find('<iframe [^>]*src="shown/bulbs/"') ~= nil and text:find('sandbox="allow-same-origin"', 1, true) ~= nil and text:find('title="Bulbs"', 1, true) ~= nil, true, text)
 	end
 	for _, address in ipairs({ "//evil.example/", "/\\evil.example/", "https://evil.example/", "javascript:alert(1)", "/\t/evil.example/" }) do
-		eq(not attempt(function() require("ui.page").html(page_of(true), { language = "en", rtl = false, rows = 1, styles = {}, documents = function() return address end }) end), true, address)
+		eq(not pcall(function() require("ui.page").html(page_of(true), { language = "en", rtl = false, rows = 1, styles = {}, documents = function() return address end }) end), true, address)
 	end
 end
 

@@ -73,6 +73,7 @@ return function(outside)
 	--: is(digests, Map(String, String))
 	local function digest(path)
 		--: is(path, String)
+		--: returns(String)
 		local known = digests[path] or core.digest(path)
 		digests[path] = known
 		return known
@@ -102,6 +103,7 @@ return function(outside)
 	-- The kept text, if it's current for this library, or "".
 	local function find_kept(entry, one)
 		--: is(entry, Entry); is(one, Opened)
+		--: returns(String)
 		local key = kept.describe(entry, outside.platform)
 		local text = one.kept[key]
 		if not text and core.state.is_in_use then

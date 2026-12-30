@@ -16,11 +16,13 @@ local function be(n) return char(band(rshift(n, 24), 255), band(rshift(n, 16), 2
 -- What comes behind so many bytes, to the end of the last block.
 local function ending(count)
 	--: is(count, Number)
+	--: returns(String)
 	return "\128" .. ("\0"):rep((55 - count) % 64) .. be(floor(count * 8 / 2 ^ 32)) .. be(tobit(count * 8 % 2 ^ 32))
 end
 -- Each block of 64 bytes as its 16 words. All of them are whole.
 local function blocks(s)
 	--: is(s, String)
+	--: returns(List(Map(Number, Number)))
 	local all = {}
 	--: is(all, List(Map(Number, Number)))
 	for at = 1, #s, 64 do
@@ -37,6 +39,7 @@ end
 
 function M.sha1(s)
 	--: is(s, String)
+	--: returns(String)
 	local h0, h1, h2, h3, h4 = 0x67452301, tobit(0xEFCDAB89), tobit(0x98BADCFE), 0x10325476, tobit(0xC3D2E1F0)
 	for _, w in ipairs(blocks(s .. ending(#s))) do
 		for i = 16, 79 do w[i] = rol(bxor(w[i - 3] or 0, w[i - 8] or 0, w[i - 14] or 0, w[i - 16] or 0), 1) end
@@ -61,6 +64,7 @@ for i = 1, 64 do SINES[i] = tobit(floor(math.abs(math.sin(i)) * 2 ^ 32)) end
 
 function M.md5(s)
 	--: is(s, String)
+	--: returns(String)
 	-- Its words begin with the lowest byte, unlike those of the SHAs, and so does the count of bits at the end.
 	local count = #s
 	local text = s .. "\128" .. ("\0"):rep((55 - count) % 64)
@@ -114,6 +118,7 @@ for i = 1, 64 do WORDS[i] = 0 end
 local function add_blocks(h, s)
 	--: is(h, List(Number))
 	--: is(s, String)
+	--: returns()
 	local w = WORDS
 	local h1, h2, h3, h4, h5, h6, h7, h8 = h[1] or 0, h[2] or 0, h[3] or 0, h[4] or 0, h[5] or 0, h[6] or 0, h[7] or 0, h[8] or 0
 	for from = 1, #s - 63, 64 do
@@ -144,6 +149,7 @@ function M.sha256_in_pieces()
 	for i, n in ipairs(START) do h[i] = n end
 	local function add(text)
 		--: is(text, String)
+		--: returns()
 		count = count + #text
 		text = rest .. text
 		local whole = #text - #text % 64
@@ -167,6 +173,7 @@ end
 
 function M.hex(s)
 	--: is(s, String)
+	--: returns(String)
 	return (s:gsub(".", function(c)
 		--: is(c, String)
 		return ("%02x"):format(byte(c) or 0)
@@ -182,6 +189,7 @@ for i = 0, 4095 do TWO[i] = LETTERS:sub(floor(i / 64) + 1, floor(i / 64) + 1) ..
 
 function M.base64(s)
 	--: is(s, String)
+	--: returns(String)
 	local out, whole = {}, #s - #s % 3
 	--: is(out, List(String))
 	for at = 1, whole, 3 do
@@ -216,6 +224,7 @@ function M.from_base64(s)
 	--: is(out, List(String))
 	local function three(a, b, c, d)
 		--: is(a, Optional(Number)); is(b, Optional(Number)); is(c, Optional(Number)); is(d, Optional(Number))
+		--: returns(Number)
 		return (NUMBERS[a or 0] or 0) * 262144 + (NUMBERS[b or 0] or 0) * 4096 + (NUMBERS[c or 0] or 0) * 64 + (NUMBERS[d or 0] or 0)
 	end
 	for at = 1, whole, 16 do

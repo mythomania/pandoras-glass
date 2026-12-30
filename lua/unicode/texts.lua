@@ -16,40 +16,47 @@ local M = {}
 function M.starts(text, beginning)
 	--: is(text, String)
 	--: is(beginning, String)
+	--: returns(Boolean)
 	return text:sub(1, #beginning) == beginning
 end
 
 function M.after(text, beginning)
 	--: is(text, String)
 	--: is(beginning, String)
+	--: returns(Optional(String))
 	return M.starts(text, beginning) and text:sub(#beginning + 1) or nil
 end
 
 function M.fold(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:lower()
 end
 
 function M.capital(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:upper()
 end
 
 function M.repeats(text, part)
 	--: is(text, String)
 	--: is(part, String)
+	--: returns(Boolean)
 	local times = #text / #part
 	return part ~= "" and times >= 1 and times % 1 == 0 and text == part:rep(times)
 end
 
 function M.size(text)
 	--: is(text, String)
+	--: returns(Number)
 	return #text
 end
 
 function M.first(text, count)
 	--: is(text, String)
 	--: is(count, Number)
+	--: returns(String)
 	local _, starts = utf8.decode(text)
 	return text:sub(1, starts[count + 1] or #text)
 end
@@ -57,6 +64,7 @@ end
 function M.last(text, count)
 	--: is(text, String)
 	--: is(count, Number)
+	--: returns(String)
 	local _, starts = utf8.decode(text)
 	local first = starts[#starts - count]
 	return first and text:sub(first + 1) or text

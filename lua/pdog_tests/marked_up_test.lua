@@ -13,6 +13,7 @@ local function texts_of(text, most)
 	local style = support.style(14)
 	local function look(all)
 		--: is(all, List(elements.Element))
+		--: returns()
 		for _, one in ipairs(all) do
 			if one.kind == "text" then
 				local marks = {}

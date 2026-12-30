@@ -22,9 +22,8 @@ return function(sys)
 		for _, message in ipairs(messages) do
 			local list, why = nil, nil
 			--: is(list, Optional(List(apart_values.Value))); is(why, Optional(String))
-			local ok, trouble = attempt(function()
+			local ok, trouble = pcall(function()
 				list, why = work(message.name, message.values)
-				return true
 			end)
 			if not ok then list, why = nil, trouble end
 			local answer = { word = list and "done" or "failed", id = message.id, name = "", values = list or { why or "unknown error" } }

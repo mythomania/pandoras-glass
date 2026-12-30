@@ -39,6 +39,7 @@ function M.new(o)
 	local function put(name, kept)
 		--: is(name, String)
 		--: is(kept, Kept)
+		--: returns()
 		if count + #kept.bytes > MOST / 2 then before, now, count = now, {}, 0 end
 		now[name], count = kept, count + #kept.bytes
 	end
@@ -58,6 +59,7 @@ function M.new(o)
 		--: is(file, files.File)
 		--: is(what, String)
 		--: is(bytes, String)
+		--: returns()
 		local name = name_of(file, what)
 		if name then put(name, { file = file, bytes = bytes }) end
 	end

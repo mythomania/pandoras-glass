@@ -11,6 +11,7 @@ local M = {}
 
 local function without_hash(at)
 	--: is(at, String)
+	--: returns(String)
 	return at:match("^([^#]+)") or ""
 end
 

@@ -67,6 +67,7 @@ Popup.__index = Popup
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Popup)
 	local near, help, shown = nil, nil, nil --: is(near, Optional(nears.Near)); is(help, Optional(field_help.Help)); is(shown, Optional(field_help.Popup))
 	return setmetatable({ o = o, near = near, help = help, shown = shown, at = "" }, Popup)
 end
@@ -186,6 +187,7 @@ end
 
 function Popup:backs(out)
 	--: is(out, List(behinds.Back))
+	--: returns()
 	local near = self.near
 	if near then near:backs(out) end
 end

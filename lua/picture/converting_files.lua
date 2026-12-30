@@ -68,7 +68,7 @@ function M.new(o, cropping, png_chunk)
 		local found = founds.new("")
 		for _, one in ipairs(all_containers) do
 			if one.is(first:sub(1, 64)) then
-				attempt(function() one.read(first, found) end)
+				pcall(function() one.read(first, found) end)
 				break
 			end
 		end
@@ -76,12 +76,12 @@ function M.new(o, cropping, png_chunk)
 		if not (width and height and width > 0 and height > 0) then return nil, nil end
 		for _, block in ipairs(found.blocks) do
 			if block.kind == "exif" then
-				local way = attempt(function()
+				local worked, way = pcall(function()
 					local tiff = tiffs.open(block.bytes, false)
 					local tag = tiffs.find(tiff, "Image", tiffs.ORIENTATION)
 					return tag and tiffs.numbers(tiff, tag)[1] or 1
 				end)
-				if way and way > 4 and way <= 8 then return height, width end
+				if worked and way > 4 and way <= 8 then return height, width end
 				break
 			end
 		end

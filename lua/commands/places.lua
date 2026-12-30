@@ -17,6 +17,7 @@ Place.__index = Place
 
 function Place:child(name)
 	--: is(name, String)
+	--: returns(Optional(Place))
 	if name == "" or name:find("\0", 1, true) or path.is_abs(name) then return nil end
 	for part in name:gmatch("[^/]+") do
 		if part == ".." then return nil end
@@ -29,6 +30,7 @@ end
 function Place:only(name, access)
 	--: is(name, String)
 	--: is(access, Access)
+	--: returns(Optional(Place))
 	local child = self:child(name)
 	if not child or access == "write" and self.access ~= "write" then return nil end
 	local alone = setmetatable({ path = child.path, root = child.path, access = access, given = self.given }, Place)
@@ -42,6 +44,7 @@ return function()
 	function M.give(where, access)
 		--: is(where, String)
 		--: is(access, Access)
+		--: returns(Place)
 		if not path.is_abs(where) or where:find("\0", 1, true) then error("a place needs an absolute path", 0) end
 		where = path.normalize(where)
 		local place = setmetatable({ path = where, root = where, access = access, given = given }, Place)
@@ -50,6 +53,7 @@ return function()
 	end
 	function M.is_given(place)
 		--: is(place, Place)
+		--: returns(Boolean)
 		return given[place] == true
 	end
 	return M

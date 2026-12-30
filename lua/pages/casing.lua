@@ -11,6 +11,7 @@ local M = {}
 
 local function table_of(lines)
 	--: is(lines, List(String))
+	--: returns(Map(String, String))
 	local all = {}
 	--: is(all, Map(String, String))
 	for _, line in ipairs(lines) do
@@ -23,17 +24,20 @@ local uppers, lowers = nil, nil
 
 local function main(language)
 	--: is(language, Optional(String))
+	--: returns(String)
 	return language and language:lower():match("^%a+") or ""
 end
 
 function M.is_known(language)
 	--: is(language, Optional(String))
+	--: returns(Boolean)
 	local own = main(language)
 	return own ~= "el" and own ~= "lt" and own ~= "nl"
 end
 
 local function upper(text, is_dotted)
 	--: is(text, String); is(is_dotted, Boolean)
+	--: returns(String)
 	if is_dotted then text = text:gsub("i", "\196\176") end
 	text = text:upper()
 	if not text:find("[\128-\255]") then return text end
@@ -44,6 +48,7 @@ end
 
 local function lower(text, is_dotted)
 	--: is(text, String); is(is_dotted, Boolean)
+	--: returns(String)
 	if is_dotted then text = text:gsub("\196\176", "i"):gsub("I", "\196\177") end
 	if text:find("\206\163", 1, true) then
 		-- A sigma at the end of a word: after a letter, and with none after it.

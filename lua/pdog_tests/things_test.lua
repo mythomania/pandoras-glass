@@ -7,6 +7,7 @@ local T = {}
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
+	--: returns()
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 

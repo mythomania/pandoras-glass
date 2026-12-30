@@ -92,6 +92,7 @@ return function(options)
 		local function told_of(level, all)
 			--: is(level, Level)
 			--: is(all, List(Entry))
+			--: returns(results.Done(settings.Changed))
 			local is_overruled = false
 			for _, one in ipairs(levels) do
 				if one.scope == level.scope then break end
@@ -179,6 +180,7 @@ return function(options)
 					--: is(names, List(settings.Setting)); is(is_there, Set(String))
 					local function add(name)
 						--: is(name, String)
+						--: returns()
 						if is_there[known_as(name)] then return end
 						is_there[known_as(name)] = true
 						names[#names + 1] = setting_of(name)

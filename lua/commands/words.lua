@@ -20,12 +20,14 @@ local M = {}
 -- C's strings end at a zero byte, so a text with one would arrive shortened.
 function M.text(value)
 	--: is(value, String)
+	--: returns(String)
 	if value:find("\0", 1, true) then error("a text for a command can't have a zero byte in it", 0) end
 	return value
 end
 
 function M.number(value)
 	--: is(value, Number)
+	--: returns(String)
 	if value ~= value or value == math.huge or value == -math.huge then error("not a number that can be written", 0) end
 	return value % 1 == 0 and value < 2 ^ 53 and value > -2 ^ 53 and ("%d"):format(value) or ("%.17g"):format(value)
 end
@@ -33,6 +35,7 @@ end
 -- An operand that begins with a dash would be taken for an option: "-rf" for a file of that name, or a branch somebody made.
 function M.operand_text(value)
 	--: is(value, String)
+	--: returns(String)
 	if value:find("^[%-%+]") and value ~= "-" then error("as an operand, '" .. value .. "' would be taken for an option", 0) end
 	return M.text(value)
 end

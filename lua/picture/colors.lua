@@ -28,6 +28,7 @@ local TO_SRGB = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.071
 
 local function u16(s, at)
 	--: is(s, String)
+	--: returns(Number)
 	local a, b = s:byte(at + 1, at + 2)
 	if not a or not b then error("its color profile is incomplete", 0) end
 	return a * 256 + b
@@ -41,6 +42,7 @@ end
 local function fixed(s, at)
 	--: is(s, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local v = u32(s, at)
 	return (v >= 2 ^ 31 and v - 2 ^ 32 or v) / 65536
 end
@@ -189,8 +191,9 @@ local function colors(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
 	--: returns(Optional(Change), Optional(String))
-	local map, why = attempt(function() return read(profile, memory) end)
-	if not map then return nil, why end
+	local worked, map_or_why = pcall(function() return read(profile, memory) end)
+	if not worked then return nil, map_or_why end
+	local map = map_or_why
 	if changes_nothing(map) then return nil end
 	return map
 end

@@ -71,6 +71,7 @@ function M.reader()
 	local to_byte = 255 / -FLOOR
 	local function take(samples, channels, count, first, per, strip)
 		--: is(samples, memories.Floats); is(channels, Number); is(count, Number); is(first, Number); is(per, Number); is(strip, Strip)
+		--: returns()
 		local clipped, columns, share = strip.clipped, strip.columns, 1 / channels
 		for i = 0, count - 1 do
 			local sum, loudest = 0, 0
@@ -88,6 +89,7 @@ function M.reader()
 	end
 	local function measure_at(at, strip, column)
 		--: is(at, Number); is(strip, Strip); is(column, Number)
+		--: returns()
 		local loudest = 0
 		for i = 1, SIZE do
 			local n = at + i

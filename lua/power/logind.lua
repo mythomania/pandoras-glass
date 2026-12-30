@@ -138,6 +138,7 @@ function M.find(options, told)
 			-- "challenge": with a password. "na": the computer can't. "no": this user may not
 			local function can(result)
 				--: is(result, String)
+				--: returns(Boolean)
 				return result == "yes" or result == "challenge"
 			end
 			local computer = { turn_off = ending(function(done) return manager.call.PowerOff(object, true, PATIENT, done) end), restart = ending(function(done) return manager.call.Reboot(object, true, PATIENT, done) end),

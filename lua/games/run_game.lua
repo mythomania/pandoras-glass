@@ -103,6 +103,7 @@ return function(options)
 	-- next_(nil): it's no folder of a game's place.
 	local function look_at(steps, one, fail, next_)
 		--: is(steps, results.Steps); is(one, folders.Entry); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(games.Entry) }, {}))
+		--: returns()
 		local place = one.is == "folder" and options.place:child(one.name)
 		if one.is ~= "folder" or not place then return next_(nil) end
 		steps.now(ask(place, nil, function(result)

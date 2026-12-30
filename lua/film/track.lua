@@ -47,6 +47,7 @@ function M.new(sys)
 	local function words(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
+		--: returns(String)
 		if not reason then return what end
 		local room = sys.memory.Bytes(200)
 		f.av_strerror(reason, room)
@@ -55,6 +56,7 @@ function M.new(sys)
 	local function check(ok, what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
+		--: returns()
 		if not ok then error(words(what, reason), 0) end
 	end
 
@@ -93,7 +95,9 @@ function M.new(sys)
 	local function sane(read, otherwise)
 		--: is(read, Function({}, { Number }))
 		--: is(otherwise, Number)
-		local value = attempt(read)
+		--: returns(Number)
+		local worked, value = pcall(read)
+		if not worked then value = nil end
 		return value and math.abs(value) <= message.MOST and value or otherwise
 	end
 
@@ -104,6 +108,7 @@ function M.new(sys)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
 		--: is(at, Optional(Number))
+		--: returns()
 		self.problems = self.problems + 1
 		self.problem, self.problem_at = words(what, reason), at
 	end
@@ -112,6 +117,7 @@ function M.new(sys)
 	local function time_of(pts, dts)
 		--: is(pts, Number)
 		--: is(dts, Number)
+		--: returns(Optional(Number))
 		if pts ~= f.AV_NOPTS_VALUE then return pts end
 		return dts ~= f.AV_NOPTS_VALUE and dts or nil
 	end
@@ -121,6 +127,7 @@ function M.new(sys)
 	-- where one came from.
 	function Track:tick_of(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns(Optional(Number))
 		local none = f.AV_NOPTS_VALUE
 		local pts, dts = sane(function() return f.AVFrame_pts(frame) end, none), sane(function() return f.AVFrame_pkt_dts(frame) end, none)
 		local early = self.early
@@ -139,6 +146,7 @@ function M.new(sys)
 	-- pts, dts and how long a packet is seen, at least 1.
 	local function packet_times(packet)
 		--: is(packet, ffmpeg.AVPacket)
+		--: returns(Number, Number, Number)
 		local none = f.AV_NOPTS_VALUE
 		return sane(function() return f.AVPacket_pts(packet) end, none), sane(function() return f.AVPacket_dts(packet) end, none),
 			math.max(1, sane(function() return f.AVPacket_duration(packet) end, 1))
@@ -147,12 +155,14 @@ function M.new(sys)
 	-- How long a frame is seen by what the file says of it, or 0.
 	function Track:length_of(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns(Number)
 		return math.max(0, sane(function() return f.AVFrame_duration(frame) end, 0))
 	end
 
 	-- Reads a packet, and gives it to the decoder if it's of this track.
 	local function feed(self)
 		--: is(self, Track)
+		--: returns()
 		local packet = self.packet
 		local is_there, reason = f.av_read_frame(self.film, packet)
 		if not is_there then
@@ -223,6 +233,7 @@ function M.new(sys)
 
 	local function begin(self)
 		--: is(self, Track)
+		--: returns()
 		f.avcodec_flush_buffers(self.context)
 		self.is_over, self.is_draining, self.last_tries = false, false, 0
 		self.key_at, self.has_no_time, self.fed_at = nil, false, nil
@@ -230,6 +241,7 @@ function M.new(sys)
 
 	function Track:enter(tick)
 		--: is(tick, Number)
+		--: returns(Boolean)
 		if not (f.avformat_seek_file(self.film, self.clock or self.number, ALWAYS, tick, tick, 0)) then return false end
 		begin(self)
 		self.is_first = true
@@ -242,6 +254,7 @@ function M.new(sys)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(number, Number)
 		--: is(clock, Optional(Number))
+		--: returns()
 		for i = 0, f.AVFormatContext_nb_streams(film) - 1 do
 			local stream = f.AVFormatContext_streams(film, i)
 			if stream then f.AVStream_set_discard(stream, (i == number or i == clock) and f.AVDISCARD_DEFAULT or f.AVDISCARD_ALL) end

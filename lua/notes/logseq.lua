@@ -55,6 +55,7 @@ function M.settings(text)
 	text = ("\n" .. text):gsub("\n%s*;[^\n]*", "\n")
 	local function said(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		local _, ends = text:find(":" .. name, 1, true)
 		return ends and text:match('^%s+"([^"]*)"', ends + 1)
 	end
@@ -455,6 +456,7 @@ local function typed(text)
 end
 local function appended(content, text)
 	--: is(content, String); is(text, String)
+	--: returns(String)
 	-- An empty page is one block without anything.
 	if not content:find("[^%s%-]") then return text .. "\n" end
 	return content .. (content:find("\n$") and "" or "\n") .. text .. "\n"
@@ -498,9 +500,11 @@ function M.notation(options)
 		end
 		local function link_lines(its)
 			--: is(its, List(Line))
+			--: returns()
 			for _, line in ipairs(its) do
 				local function add(address, from, to)
 					--: is(address, String); is(from, Number); is(to, Number)
+					--: returns()
 					links[#links + 1] = { block = nil, from_byte = 0, to_byte = 0, property_name = TOLD[line.name] or line.name, is_embedded = false, address = address, from_source = line.value_from + from - 1, to_source = line.value_from + to - 1 }
 				end
 				if line.name == "tags" then for _, one in ipairs(values_of(line.value)) do add("[[" .. one.value .. "]]", one.from_byte, one.to_byte) end

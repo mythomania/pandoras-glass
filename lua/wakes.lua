@@ -13,12 +13,14 @@ return function()
 
 	local function put(at, handler, time)
 		--: is(at, Number); is(handler, Function({}, {})); is(time, Number)
+		--: returns()
 		handlers[at], times[at], places[handler] = handler, time, at
 	end
 
 	-- at: a free place, from which others move until it's where it belongs.
 	local function settle(at, handler, time)
 		--: is(at, Number); is(handler, Function({}, {})); is(time, Number)
+		--: returns()
 		while at > 1 do
 			local above = math.floor(at / 2)
 			local other, its_time = handlers[above], times[above]
@@ -40,6 +42,7 @@ return function()
 
 	local function set(handler, time)
 		--: is(handler, Function({}, {})); is(time, Optional(Number))
+		--: returns()
 		local at = places[handler]
 		if time then return settle(at or #handlers + 1, handler, time) end
 		if not at then return end
@@ -57,6 +60,7 @@ return function()
 
 	local function due(now)
 		--: is(now, Number)
+		--: returns(List(Function({}, {})))
 		local list, looked_at = {}, { 1 }
 		--: is(list, List(Function({}, {})))
 		for _, at in ipairs(looked_at) do

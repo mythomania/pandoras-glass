@@ -35,7 +35,7 @@ local M = {}
 local MOST, MOST_HELD, BEGINS, SMALL, LARGE, PART = 5000, 256 * 2 ^ 20, 4096, 2 ^ 17, 4 * 2 ^ 20, 2 ^ 20
 M.MOST = MOST
 
---: Told = results.Told(results.Part(folders.Entry))
+--: local Told = results.Told(results.Part(folders.Entry))
 
 function M.new(o)
 	--: is(o, Options)
@@ -140,6 +140,7 @@ function M.new(o)
 		-- Counts one that can't be searched, by its first bytes.
 		local function not_text(begins)
 			--: is(begins, String)
+			--: returns()
 			-- Guessing an encoding takes 20 ms, and two zero bytes in a row are hardly ever in a text in UTF-16.
 			if not begins:find("%z%z") and text_files.recognized(begins, nil, BEGINS) then skipped.encoded = skipped.encoded + 1 else skipped.binary = skipped.binary + 1 end
 		end
@@ -153,6 +154,7 @@ function M.new(o)
 			local own = results.steps()
 			local function not_read(why)
 				--: is(why, results.Trouble)
+				--: returns()
 				if why.is == "stopped" then return told(why) end
 				skipped.unreadable = skipped.unreadable + 1
 				told(results.done(nil))

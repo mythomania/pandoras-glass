@@ -192,13 +192,12 @@
 == a file's table changed in a function of another type
 2: parameter 'm' needs a type
    help: write what it is after the parameters, as in --: M = { limit = ... }; is(m, M)
-== attempt gives nil
-1: 'attempt(function() error('x') return 1 end)' is possibly nil
-   help: put it in a local and test that, as in: local value = attempt(function() error('x') return 1 end)
-== attempt undoes nothing
+== pcall gives nil
+1: '+' needs a Number, but 'x' is a LuaErrorMessage
+== pcall undoes nothing
 3: 'x.y' is possibly nil
    help: test it first, as in: if x.y then
-== assigned in attempt
+== assigned in pcall
 3: 'x' is possibly nil
    help: test it first, as in: if x then
 == a definition in a branch
@@ -672,8 +671,8 @@
 == 9 sort without a function
 9: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
-== 9 cleared by the function of attempt
-9: 'song.album' is possibly nil again after 'attempt(function() song.album = nil return 1 end)'
+== 9 cleared by the function of pcall
+9: 'song.album' is possibly nil again after 'pcall(function() song.album = nil return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator
 10: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
@@ -975,7 +974,19 @@
 == 15 gsub gives two results
 1: 'f' returns 2 values, but it has to return 1
 == 15 a function without results as one with
-5: 'g' can give more values than the type of its function says
+10: 'g' can give more values than the type of its function says
+== 15 returns() on a function that returns something
+3: the function says that it returns nothing, but returns '"a"', a String
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that returns something on one path
+4: the function says that it returns nothing, but returns '1', a Number
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that hands on what a call gives
+7: the function says that it returns nothing, but returns 'count()', a Number
+   help: say at the top of the function what it returns, on every path, or don't return it
+== 15 returns() on a function that gives a second result
+3: the function says that it returns nothing, but returns '"a"', a String
+   help: say at the top of the function what it returns, on every path, or don't return it
 == 15 tonumber where it could get a base
 4: 'tonumber' takes an optional argument that its type here doesn't have
    help: write a function around it that leaves it out, as in |x| -> tonumber(x)
@@ -1110,11 +1121,9 @@
    help: use 't[k] = v' instead
 3: 'rawequal' is not supported
    help: use '==' instead
-4: 'pcall' is not supported
-   help: use 'attempt' instead
 4: 'print' is not declared
 5: 'xpcall' is not supported
-   help: use 'attempt' instead
+   help: use 'pcall' instead
 6: 'select' is not supported
    help: use a list instead
 == 17 a type that is only fitting with a method
@@ -1364,7 +1373,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'String' is not declared for code: only annotations have it
 == 17 a type declared twice
 2: the type 'Song' is declared twice
-3: 'List' can only be declared as a table or OneOf, as in List = { x = Number }
+3: 'List' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in List = { x = Number }
 == 18 library functions as values with their results
 8: cannot use 'function(a, b) return match(a, b) end' as a Number or nil: it can be a String or a Number, depending on the pattern
 9: this function returns a String, but 'use' needs it to return a Number or nil
@@ -1382,6 +1391,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'string.find' returns a Number, but 'use2' needs it to return a String
 12: 'string.find' may return more values than its type says
 == 18 assert handed on
+3: 'assert' returns a Number, but 'use' needs it to return a String
 6: 'assert' returns a String, but 'use2' needs it to return a Number
 == 18 table.move with other items in its source
 2: 'a' contains a String, but 'table.move' needs a List(Optional(Number))
@@ -1738,17 +1748,15 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 5: 'a' is possibly nil
    help: test it first, as in: if a then
 == 21 assert of a call
-5: 'b' is possibly nil
-   help: test it first, as in: if b then
+5: 'upper' needs a String, but 'b' is a Number
 5: '+' needs a Number, but 'b' is a String
 == 21 assert of a method
-2: 'b' is possibly nil
-   help: test it first, as in: if b then
-2: 'b' is a Number, which has no method 'upper'
+2: '+' needs a Number, but 'b' is a String
+2: 'upper' needs a String, but 'b' is a Number
 == 21 assert of a comparison
 3: 'x' is a Number, which has no method 'upper'
-== 21 attempt of what isn't known to be a function
-4: 't.x' is possibly nil again after 'attempt(run)'
+== 21 pcall of what isn't known to be a function
+4: 't.x' is possibly nil again after 'pcall(run)'
    help: test a local instead, which nothing else can change: local x = t.x
 == 21 gsub with a table, a text and a function
 6: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
@@ -2090,7 +2098,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'ipairs' needs a List, but 'song' is a Song
 7: '#' needs a String or a List, but 'song' is a Song
 == 23 a circle of declared types
-1: 'A' can only be declared as a table or OneOf, as in A = { x = Number }
+1: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
 2: type 'B' is declared as itself
    help: give it fields, as in B = { next = Optional(B) }
 4: type 'C' is declared as itself
@@ -2163,10 +2172,10 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'nothing' is not a module that this file can require
 4: '+' needs a Number, but 's.name' is a String
 == 24 types that aren't declared rightly
-1: 'Song' can only be declared as a table or OneOf, as in Song = { x = Number }
+1: 'Song' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in Song = { x = Number }
 2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 3: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
-6: 'x' can only be declared as a table or OneOf, as in x = { x = Number }
+6: 'x' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in x = { x = Number }
 7: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 8: 'is' is written as in is(song, Song)
 9: 'extends' is written as in extends(Dog, Animal)
@@ -2333,8 +2342,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'a' is possibly nil
    help: test it first, as in: if a then
 == 28 pcall gives the results of the function, then used
-1: 'pcall' is not supported
-   help: use 'attempt' instead
+2: 'a' is a Number, which has no method 'upper'
 == 28 an item before a use as a list, of another kind
 4: 'upper' needs a String, but 'x' is a Number
 == 28 a safe call of a method that isn't there
@@ -2528,7 +2536,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: add a branch for C, or 'else'
 6: 'z' is not declared
 == 31 found by a search, 29
-1: 'Album' can only be declared as a table or OneOf, as in Album = { x = Number }
+1: 'more' is not declared
 1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 31 found by a search, 30
 1: 'f' is not declared
@@ -3080,8 +3088,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 8: 'add' needs a Number as argument #2, which is missing
 == 41 a set with a wrong key and wrong values
 2: a key of 'seen' needs a String, but 1 is a Number
-3: 'seen.a' needs true or nil, but this is false
-4: 'seen.b' needs true or nil, but this is "b"
+3: 'seen.a' needs a True or nil, but 'false' is a False
+4: 'seen.b' needs a True or nil, but this is "b"
 5: 'seen.a' is a Boolean, which has no field 'b'
 7: this table contains a Number, but 'f' needs a Set(String)
 8: this table has a key that is a Number, but 'f' needs a Set(String)
@@ -3427,7 +3435,7 @@ b.lua:2: 'm.v' needs a Number, but "a" is a String
 8: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
 == 69 a call of the library with a function
-8: 'song.album' is possibly nil again after 'attempt(function() clear(song) return 1 end)'
+8: 'song.album' is possibly nil again after 'pcall(function() clear(song) return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 69 an assignment after a call
 10: 'song.album' is possibly nil again after '(list[1] or song).album'
@@ -3902,6 +3910,7 @@ c.lua:1: 'm' is not a module that this file can require
 35: 'make33' is not declared
 35: 'why169' is not declared
 35: 'i170' is not declared
+39: 'error' needs a String, but 0 is a Number
 45: 'is' is not declared for code: only annotations have it
 45: 'f197' is not declared
 45: 'Map' is not declared for code: only annotations have it
@@ -4249,6 +4258,7 @@ m.lua:9: no field '1' on type Animal
 == 84 assert with a condition that isn't known
 1: '...' may give no value, but 'assert' needs one
    help: write (...) in parentheses, which gives nil then
+1: 'assert' needs a String or a Number as argument #2, which is missing
 == 84 more arguments than table.insert takes, from a call
 3: expected 3 arguments to 'table.insert', but got 4
 == 84 table.insert with any number of arguments
@@ -4264,12 +4274,14 @@ m.lua:9: no field '1' on type Animal
 == 85 assert with any number of arguments, called with none
 1: '...' may give no value, but 'assert' needs one
    help: write (...) in parentheses, which gives nil then
+1: 'assert' needs a String or a Number as argument #2, which is missing
 == 85 assert with what may be nothing
 2: 'none()' may give no value, but 'assert' needs one
    help: write (none()) in parentheses, which gives nil then
 == 85 assert with a call that returns any number
 2: 'any()' may give no value, but 'assert' needs one
    help: write (any()) in parentheses, which gives nil then
+2: 'assert' needs a String or a Number as argument #2, which is missing
 == 85 assert without arguments
 1: argument #1 to 'assert' is missing
 == 85 assert with string.byte
@@ -4418,7 +4430,7 @@ m1.lua:8: 'f20' is not declared
 4: 'd33' is not declared
 4: 'f123' is not declared
 5: 'f125' is not declared
-11: this value is possibly nil
+11: cannot call this: it is a Boolean, not a function
 12: 'm2' is not declared
 13: 'v135' is not declared
 13: '~' needs a Number, but this is nil
@@ -4455,6 +4467,7 @@ m2.lua:22: 'make110' is not declared
 19: 'why88' is not declared
 20: 'v86' is possibly nil
    help: test it first, as in: if v86 then
+20: 'error' needs a String as argument #1, which is missing
 == 88 found by a search, 16
 m1.lua:3: 'f16' is not declared
 m1.lua:4: 'three' is not declared
@@ -4574,6 +4587,7 @@ m1.lua:16: 'Function' is not declared for code: only annotations have it
 15: 'p68' is not declared
 15: '~' needs a Number, but this is nil
 15: 'v94' is not declared
+17: 'error' needs a String as argument #1, which is missing
 19: 'v96' is not declared
 19: '~' needs a Number, but this is nil
 20: 'v97' is not declared
@@ -4767,6 +4781,7 @@ a.lua:2: 'y' is not declared
 1: 'v111' is not declared
 2: cannot call 'string': it is the library string, not a function
 3: 'why115' is not declared
+4: 'error' needs a String as argument #1, which is missing
 6: 'n110' is not declared
 7: 'v105' is not declared
 == 88 found by a search, 58
@@ -4881,7 +4896,7 @@ m2.lua:8: 'v69' is not declared
 m2.lua:8: '~' needs a Number, but this is nil
 m2.lua:8: 'v71' is not declared
 m2.lua:14: 'why102' is not declared
-m2.lua:14: 'attempt' needs a function as argument #1, which is missing
+m2.lua:14: 'pcall' needs a function as argument #1, which is missing
 m2.lua:14: 'p100' is not declared
 1: 'make112' is not declared
 5: 'f120' is not declared
@@ -5152,7 +5167,7 @@ m2.lua:14: 'p100' is not declared
 14: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 15: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 16: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
-17: 'X' can only be declared as a table or OneOf, as in X = { x = Number }
+17: 'X' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in X = { x = Number }
 18: 'S' is not declared
 == 93 the letter of a function in a type that it uses
 5: 'T' is not declared
@@ -5273,7 +5288,7 @@ m2.lua:14: 'p100' is not declared
 == 94 what isn't a declaration of a type, 1
 1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 94 what isn't a declaration of a type, 2
-1: 'Aa' can only be declared as a table or OneOf, as in Aa = { x = Number }
+1: 'Aa' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in Aa = { x = Number }
 == 92 named functions, 2
 11: 'use' needs a Blur, but 'edges' is a Sharpen, which isn't declared as one
    help: Sharpen takes and returns what a Blur has to. If it's meant to be one, write --: extends(Sharpen, Blur)
@@ -5727,7 +5742,8 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
    help: did you mean 'Aa'?
 2: type 'Bb' is declared as itself
    help: give it fields, as in Bb = { next = Optional(Bb) }
-3: 'Cc' can only be declared as a table or OneOf, as in Cc = { x = Number }
+3: type 'Cc' is declared as itself
+   help: give it fields, as in Cc = { next = Optional(Cc) }
 == 96 a type for an Optional doesn't name another Optional
 6: 'f' needs a Short, but "a" is a String
 6: 'f' needs a Number or nil, but "b" is a String
@@ -6087,3 +6103,136 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 98 one of several results from another file, not tested
 3: 'why' is possibly nil
    help: test it first, as in: if why then
+== 99 a String is no SongName
+7: 'play' needs a SongName, but 'text' is a String
+8: 'play' needs a SongName, but "a" is a String
+== 99 a SongName is no String
+8: 'shout' needs a String, but 'name' is a SongName
+== 99 a String where a SongName extends it
+8: 'play' needs a SongName, but 'name:upper()' is a String, and not every String is a SongName
+== 99 one named String for another
+8: 'play' needs a SongName, but 'album' is an AlbumName
+== 99 a name of a named String, the other way round
+8: 'play' needs a SongName, but 'name' is a Name, and not every Name is a SongName
+== 99 what is makes a SongName of
+3: 'one' has to be a SongName here, but is a Number
+4: 'two' has to be a SongName here, but is possibly nil
+   help: test it first, as in: if two then
+5: 'three' has to be a SongName here, but is a table
+7: 'four' has to be a SongName here, but is a Count
+9: 'six' has to be a String here, but is a SongName
+== 99 is on what may be a number
+5: 'name' has to be a SongName here, but is a Number
+== 99 a parameter doesn't become a SongName by accident
+5: 'play' needs a SongName, but "a" .. "b" is a String
+== 99 a list of SongNames
+4: 'names[1]' needs a SongName or nil, but "a" .. "b" is a String, and not every String is a SongName
+5: 'texts' contains a SongName, but it has to be a List(String)
+   help: it has to be of exactly the same type, as any String can be put into it
+== 99 arithmetic with a Moment
+3: '+' needs a Number, but 'now' is a Moment
+4: '<' needs a Number or a String, but 'now' is a Moment
+4: '<' needs a Number or a String, but 'now' is a Moment
+5: '..' needs a String or a Number, but 'now' is a Moment
+== 99 the length and the methods of a SongName
+3: '#' needs a String or a List, but 'name' is a SongName
+4: 'name' is a SongName, which has no method 'upper'
+== 99 a named Boolean can be false
+9: '+' needs a Number, but 'sure' is an IsLoud
+== 99 cases that are the same at runtime
+2: OneOf cannot tell SongName from AlbumName: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+3: OneOf cannot tell SongName from String: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+4: OneOf cannot tell SongName from String: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+== 99 names that go wrong
+1: type 'B' is declared as itself
+   help: give it fields, as in B = { next = Optional(B) }
+2: type 'C' is declared as itself
+   help: give it fields, as in C = { next = Optional(C) }
+3: 'E' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+5: 'G' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in G = { x = Number }
+   help: if it's only a short name for a type that has one, write local before it, as in local Song = songs.Song
+7: 'SongName' can't extend 'Number': the one is a String, the other a Number
+8: 'SongName' can't extend 'Count': the one is a String, the other a Number
+9: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+== 99 a SongName of another file
+8: 'play' needs a SongName, but "b" .. "c" is a String
+9: '..' needs a String or a Number, but 'songs.first()' is a SongName
+== 99 what another file makes a SongName of
+3: 'songs.make' needs a SongName, but 5 is a Number
+== 100 what isn't tested
+4: 'content' is possibly nil
+   help: test it first, as in: if content then
+== 100 one list that says less than several
+11: 'maybe' returns (Optional(String), Optional(Number)), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 one list isn't linked
+4: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 100 other lines
+10: 'read' returns (Nil, String), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 a function without returns where several are asked for
+11: 'read' returns (OneOf(Nil, String), OneOf(Nil, Number)), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 a function that is written there
+8: no 'returns' of the function says returns(Nil, Nil)
+   help: write --: returns(Nil, Nil) at the top of the function, if it's meant to return that
+9: this returns nothing, but the function says that it returns 2 values
+   help: write return nil, nil
+== 100 a letter that is nil
+11: 'value' is possibly nil
+   help: test it first, as in: if value then
+== 100 extends between functions that return in several ways
+3: Two returns a String or nil, not a String, so it cannot extend One
+== 100 lists that can't be told apart
+1: nothing tells { Optional(String), Nil } from { String, Nil }
+   help: each needs a place where the values differ, such as Nil in one and String in the other; or write one line for both
+2: each 'returns' of a function has as many types, but this has 1 and the first 2
+   help: write Nil for what isn't there
+3: 'Rest' can't be in one of several 'returns'
+4: each 'returns' of a function has as many types, but this has 0 and the first 0
+5: 'Function' needs 2 types in parentheses
+   help: write it as in Function({ String }, { Number })
+6: 'Method' needs 2 types in parentheses
+   help: write it as in Method({ String }, { Number })
+== 100 in a list that others can change
+6: 'two' contains nil, but it has to be a List(Function)
+   help: test it first, as in: if two then
+8: 'made[1]' is possibly nil
+   help: test it first, as in: if made[1] then
+== 100 a function whose type isn't known yet
+4: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 101 the result of pcall without a test
+2: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the message of pcall as a result
+2: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the first result of pcall in a local that is assigned again
+3: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the results of two calls of pcall
+3: '+' needs a Number, but 'text' is a LuaErrorMessage
+== 101 pcall of a function that can give nil
+2: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 101 a String as the message of an error
+3: 'log' needs a LuaErrorMessage, but "a" is a String
+== 101 an error that isn't a text
+1: 'error' needs a String, but this is a table
+== 101 an error without a message
+1: 'error' needs a String as argument #1, which is missing
+== 101 assert with a message that can be nil
+2: 'assert' needs a String or a Number, but 'why' is possibly nil
+   help: test it first, as in: if why then
+== 101 assert with a message from a call that can be nil
+2: 'assert' needs a String or a Number, but 'f()' is possibly nil
+   help: put it in a local and test that, as in: local value = f()
+== 101 assert with a table as its message
+1: 'assert' needs a String or a Number, but this is a table
+== 101 True and False
+4: 'f' needs a True, but 'false' is a False
+== 101 a Boolean where it has to be True
+2: 'f' needs a True, but 'y' is a Boolean

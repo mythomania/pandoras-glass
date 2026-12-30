@@ -707,7 +707,7 @@ return function(outside)
 				return answer
 			end
 			local ok, result = pcall(convert, f, shown, ...)
-			raw.core.leave(call, shown, not ok, result)
+			raw.core.leave(call, shown, not ok, not ok and tostring(result) or "")
 			if ok then
 				return result
 			end

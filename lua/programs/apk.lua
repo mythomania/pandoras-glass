@@ -190,6 +190,7 @@ return function(options)
 		--: is(name, String)
 		--: is(all, List(Package))
 		--: is(is_asked_for, Set(String))
+		--: returns(Number)
 		local goes, bytes, is_more = { [name] = true }, 0, true
 		--: is(goes, Set(String))
 		while is_more do

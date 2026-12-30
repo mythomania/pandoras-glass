@@ -56,6 +56,7 @@ end
 
 local function append(to, path)
 	--: is(to, Path); is(path, Path)
+	--: returns()
 	local count = #to
 	for i = 1, #path do to[count + i] = path[i] or 0 end
 end

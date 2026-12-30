@@ -14,6 +14,7 @@ return function(c)
 	for _, one in ipairs(all) do c.sigaddset(signals, one) end
 	local function hold(is_held)
 		--: is(is_held, Boolean)
+		--: returns()
 		c.sigprocmask(is_held and c.SIG_BLOCK or c.SIG_UNBLOCK, signals, nil)
 	end
 	local function spawn(path, actions, attributes, arguments, environment)

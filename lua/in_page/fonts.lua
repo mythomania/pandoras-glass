@@ -16,6 +16,7 @@ local function families(choice, usual)
 	local out = {} --: is(out, List(String))
 	local function add(name)
 		--: is(name, Optional(String))
+		--: returns()
 		-- A browser can't use a file of the computer.
 		if name and not name:find("^~?/") then out[#out + 1] = GENERIC[name] and name or json.any_text(name) end
 	end
@@ -41,6 +42,7 @@ function M.put(style, font, code_font)
 	-- Without a value, what is set outside of the element applies.
 	local function put(name, value, is_usual)
 		--: is(name, String); is(value, String); is(is_usual, Boolean)
+		--: returns()
 		if is_usual then style.removeProperty(name) else style.setProperty(name, value) end
 	end
 	local own = families(font, "system-ui, sans-serif")

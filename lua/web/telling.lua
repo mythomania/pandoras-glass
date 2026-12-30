@@ -39,6 +39,7 @@ Telling.__index = Telling
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Telling)
 	local all = {}
 	--: is(all, List(Connection))
 	return setmetatable({ all = all, calls = o.calls, now_ms = o.now_ms, log = o.log, soon = o.soon }, Telling)
@@ -62,6 +63,7 @@ function Connection:alive() self.heard_at = self.telling.now_ms() end
 local function finish(self, code)
 	--: is(self, Connection)
 	--: is(code, Number)
+	--: returns()
 	if self.is_over then return end
 	self:gone()
 	self.wire.close(code)
@@ -70,6 +72,7 @@ end
 local function say(self, text)
 	--: is(self, Connection)
 	--: is(text, String)
+	--: returns()
 	if self.is_over then return end
 	if self.wire.unsent() > FULL then return finish(self, BEHIND) end
 	self.said_at = self.telling.now_ms()
@@ -81,6 +84,7 @@ local function follow(self, id, at, name)
 	--: is(id, Number)
 	--: is(at, String)
 	--: is(name, String)
+	--: returns()
 	local count = 0
 	for _ in pairs(self.followed) do count = count + 1 end
 	if self.followed[id] or count >= MOST_FOLLOWED then return values.wrong("another one to follow") end
@@ -101,6 +105,7 @@ end
 local function wait(self, key)
 	--: is(self, Connection)
 	--: is(key, String)
+	--: returns()
 	if self.waited[key] then return end
 	local begins, said_at, is_ready = ',"call":' .. json.text(key), -PROGRESS_MS, false
 	local waiting = { ready = function()
@@ -121,6 +126,7 @@ end
 local function deal(self, message)
 	--: is(self, Connection)
 	--: is(message, String)
+	--: returns()
 	local said, why = json.read(message)
 	if why then error(why, 0) end
 	local f = values.fields(said)
@@ -151,6 +157,7 @@ end
 
 local function all_of(self)
 	--: is(self, Telling)
+	--: returns(List(Connection))
 	local all = {}
 	--: is(all, List(Connection))
 	for i, one in ipairs(self.all) do all[i] = one end
@@ -166,12 +173,11 @@ function Telling:turn()
 		local message = not one.is_over and one.wire.next() or nil
 		if message then
 			more, one.heard_at = true, now
-			local ok, why = attempt(function()
+			local ok, why = pcall(function()
 				deal(one, message)
-				return true
 			end)
 			if not ok then
-				self.log("a page sent an unknown message: " .. (why or "unknown error"))
+				self.log("a page sent an unknown message: " .. why)
 				finish(one, WRONG)
 			end
 		end
@@ -187,6 +193,7 @@ end
 
 function Telling:forget(device)
 	--: is(device, String)
+	--: returns()
 	for _, one in ipairs(all_of(self)) do if one.device == device then finish(one, ENDS) end end
 end
 

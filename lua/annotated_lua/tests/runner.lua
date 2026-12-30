@@ -65,23 +65,18 @@ return function(outside)
 				outcome.crash = outcome.crash or gives(number, ...)
 				return ...
 			end
-			-- What `attempt` catches counts, too.
-			function found.attempt(f)
-				local ran, message = pcall(f)
+			-- What `pcall` catches counts, too.
+			function found.pcall(f)
+				local ran, result = pcall(f)
 				if not ran then
-					look_at(message)
+					look_at(result)
 				end
 				-- `limited` only gives an error, and going on after it at each of many levels would take forever.
 				attempts = attempts + 1
 				if attempts > 1e4 then
 					error("endless", 0)
 				end
-				return attempt(function()
-					if ran then
-						return message
-					end
-					error(message, 0)
-				end)
+				return ran, result
 			end
 			function found.error(message, level)
 				local _, whole = pcall(error, message, level == 0 and 0 or (level or 1) + 2)

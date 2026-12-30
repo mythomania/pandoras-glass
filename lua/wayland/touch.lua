@@ -38,12 +38,14 @@ end
 
 local function gone(finger)
 	--: is(finger, Finger)
+	--: returns(Boolean)
 	return finger.popup ~= nil and finger.popup.closed
 end
 
 function Touch:wait(finger, event)
 	--: is(finger, Finger)
 	--: is(event, Event)
+	--: returns()
 	local waiting = { finger = finger, event = event }
 	--: is(waiting, Waiting)
 	self.waiting[#self.waiting + 1] = waiting

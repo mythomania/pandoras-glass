@@ -29,6 +29,7 @@ local Secrets_originals = weak_map() --: is(Secrets_originals, Map(secrets.Secre
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Note.content")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -46,6 +47,7 @@ function kinds.KeptSecret(watcher)
 end
 function texts.KeptSecret(_)
 	--: is(_, KeptSecret)
+	--: returns(String)
 	return "KeptSecret"
 end
 
@@ -62,6 +64,7 @@ function kinds.Note(watcher)
 end
 function texts.Note(value)
 	--: is(value, Note)
+	--: returns(String)
 	return watching.fields("Note", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
@@ -112,11 +115,13 @@ function kinds.Secret(watcher)
 end
 function texts.Secret(value)
 	--: is(value, secrets.Secret)
+	--: returns(String)
 	return watching.fields("Secret", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Secret(value, visitor)
 	--: is(value, secrets.Secret)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Secret
 	if take then take(value) end
 end
@@ -134,6 +139,7 @@ function kinds.NewSecret(watcher)
 end
 function texts.NewSecret(value)
 	--: is(value, NewSecret)
+	--: returns(String)
 	return watching.fields("NewSecret", watching.field("name", watching.quoted(value.name)) .. watching.field("notes", watching.list_text(texts.Note)(value.notes)))
 end
 
@@ -178,11 +184,13 @@ function kinds.OpenSecrets(watcher)
 end
 function texts.OpenSecrets(_)
 	--: is(_, secrets.OpenSecrets)
+	--: returns(String)
 	return "OpenSecrets"
 end
 function walks.OpenSecrets(value, visitor)
 	--: is(value, secrets.OpenSecrets)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.OpenSecrets
 	if take then take(value) end
 end
@@ -207,11 +215,13 @@ function kinds.AreOpen(watcher)
 end
 function texts.AreOpen(value)
 	--: is(value, secrets.AreOpen)
+	--: returns(String)
 	return watching.fields("AreOpen", watching.field("secrets", texts.OpenSecrets(value.secrets)))
 end
 function walks.AreOpen(value, visitor)
 	--: is(value, secrets.AreOpen)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.OpenSecrets(value.secrets, visitor)
 end
 
@@ -248,11 +258,13 @@ function kinds.NeedsPassword(watcher)
 end
 function texts.NeedsPassword(value)
 	--: is(value, secrets.NeedsPassword)
+	--: returns(String)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, secrets.NeedsPassword)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NeedsPassword
 	if take then take(value) end
 end
@@ -262,11 +274,13 @@ function kinds.Opening(watcher)
 	--: returns(watching.Kind(secrets.Opening, secrets.Opening))
 	local function unwrap(value)
 		--: is(value, secrets.Opening)
+		--: returns(secrets.Opening)
 		if value.is == "open" then return kinds.AreOpen(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, secrets.Opening)
+		--: returns(secrets.Opening)
 		if value.is == "open" then return kinds.AreOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
@@ -274,12 +288,14 @@ function kinds.Opening(watcher)
 end
 function texts.Opening(value)
 	--: is(value, secrets.Opening)
+	--: returns(String)
 		if value.is == "open" then return texts.AreOpen(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Opening(value, visitor)
 	--: is(value, secrets.Opening)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "open" then walks.AreOpen(value, visitor)
 		else walks.NeedsPassword(value, visitor) end
 end
@@ -312,11 +328,13 @@ function kinds.Secrets(watcher)
 end
 function texts.Secrets(_)
 	--: is(_, secrets.Secrets)
+	--: returns(String)
 	return "Secrets"
 end
 function walks.Secrets(value, visitor)
 	--: is(value, secrets.Secrets)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Secrets
 	if take then take(value) end
 end
@@ -352,6 +370,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "secrets.Secret.find_notes" then
 		walks.Secret(call.on, visitor)
 	elseif call.does == "secrets.Secret.read_secret" then

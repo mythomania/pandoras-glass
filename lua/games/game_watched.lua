@@ -44,6 +44,7 @@ local Library_originals = weak_map() --: is(Library_originals, Map(game.Library,
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -83,10 +84,12 @@ end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.Folder(value, folder_visitor(visitor))
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -102,6 +105,7 @@ local function people_visitor(visitor)
 end
 local function kind_people_Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.Picture, people_watched.Picture))
 	return people_watched.kinds.Picture(people_watcher(watcher))
 end
 
@@ -138,11 +142,13 @@ function kinds.Play(watcher)
 end
 function texts.Play(_)
 	--: is(_, game.Play)
+	--: returns(String)
 	return "Play"
 end
 function walks.Play(value, visitor)
 	--: is(value, game.Play)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Play
 	if take then take(value) end
 end
@@ -180,11 +186,13 @@ function kinds.Game(watcher)
 end
 function texts.Game(_)
 	--: is(_, game.Game)
+	--: returns(String)
 	return "Game"
 end
 function walks.Game(value, visitor)
 	--: is(value, game.Game)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Game
 	if take then take(value) end
 end
@@ -223,11 +231,13 @@ function kinds.About(watcher)
 end
 function texts.About(value)
 	--: is(value, game.About)
+	--: returns(String)
 	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("played_seconds", watching.optional_text(watching.number_text)(value.played_seconds)) .. watching.field("last_played_unix_seconds", watching.optional_text(watching.number_text)(value.last_played_unix_seconds)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 function walks.About(value, visitor)
 	--: is(value, game.About)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.About
 	if take then take(value) end
 end
@@ -268,11 +278,13 @@ function kinds.Mod(watcher)
 end
 function texts.Mod(value)
 	--: is(value, game.Mod)
+	--: returns(String)
 	return watching.fields("Mod", watching.field("name", watching.quoted(value.name)) .. watching.field("description", watching.quoted(value.description)) .. watching.field("is_on", watching.boolean_text(value.is_on)))
 end
 function walks.Mod(value, visitor)
 	--: is(value, game.Mod)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Mod
 	if take then take(value) end
 end
@@ -309,11 +321,13 @@ function kinds.Language(watcher)
 end
 function texts.Language(value)
 	--: is(value, game.Language)
+	--: returns(String)
 	return watching.fields("Language", watching.field("tag", watching.optional_text(watching.quoted)(value.tag)))
 end
 function walks.Language(value, visitor)
 	--: is(value, game.Language)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Language
 	if take then take(value) end
 end
@@ -348,11 +362,13 @@ function kinds.Way(watcher)
 end
 function texts.Way(value)
 	--: is(value, game.Way)
+	--: returns(String)
 	return watching.fields("Way", watching.field("name", watching.quoted(value.name)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
 end
 function walks.Way(value, visitor)
 	--: is(value, game.Way)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Way
 	if take then take(value) end
 end
@@ -401,11 +417,13 @@ function kinds.Entry(watcher)
 end
 function texts.Entry(value)
 	--: is(value, game.Entry)
+	--: returns(String)
 	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.About(value.about)) .. watching.field("game", watching.optional_text(texts.Game)(value.game)) .. watching.field("saves", watching.optional_text(folder_watched.texts.Folder)(value.saves)) .. watching.field("language", watching.optional_text(texts.Language)(value.language)) .. watching.field("ways", watching.list_text(texts.Way)(value.ways)))
 end
 function walks.Entry(value, visitor)
 	--: is(value, game.Entry)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Entry
 	if take then take(value) end
 	walks.About(value.about, visitor)
@@ -452,11 +470,13 @@ function kinds.Library(watcher)
 end
 function texts.Library(value)
 	--: is(value, game.Library)
+	--: returns(String)
 	return watching.fields("Library", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Library(value, visitor)
 	--: is(value, game.Library)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Library
 	if take then take(value) end
 end
@@ -520,6 +540,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

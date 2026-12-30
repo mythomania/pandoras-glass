@@ -169,6 +169,7 @@ function M.ask(tools, reach, request, hearing)
 	local function finish(kind, why)
 		--: is(kind, OneOf("whole", "unreachable", "cut", "odd"))
 		--: is(why, String)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		tools.wake(on_silence, nil)
@@ -190,6 +191,7 @@ function M.ask(tools, reach, request, hearing)
 
 	local function piece(data)
 		--: is(data, String)
+		--: returns()
 		if is_over or data == "" then return end
 		if not unpacked then return hearing.body(data) end
 		local ok, why = unpacked:push(data, function(part)
@@ -206,6 +208,7 @@ function M.ask(tools, reach, request, hearing)
 	end
 	local function take_body(data)
 		--: is(data, String)
+		--: returns()
 		if push then
 			if push(data) then whole() end
 		elseif left then
@@ -264,13 +267,12 @@ function M.ask(tools, reach, request, hearing)
 			got = function(data)
 				if is_over then return end
 				alive()
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					if head then take_body(data) else head_text = head_text .. data take_head() end
-					return true
 				end)
 				-- One after the end isn't about the answer, but of whoever heard it.
 				if not ok and is_over then error(trouble or "", 0) end
-				if not ok then finish("odd", trouble or "") end
+				if not ok then finish("odd", trouble) end
 			end,
 			ended = function(reason)
 				if is_over then return end

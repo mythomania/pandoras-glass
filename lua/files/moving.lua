@@ -11,6 +11,7 @@ local results = require("results")
 
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("[^/]*$") or path
 end
 

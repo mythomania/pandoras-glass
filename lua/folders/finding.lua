@@ -152,6 +152,7 @@ local MOST_FOLLOWED = 20000
 
 local function in_it(path, name)
 	--: is(path, String); is(name, String)
+	--: returns(String)
 	return path == "" and name or path .. "/" .. name
 end
 
@@ -172,6 +173,7 @@ function M.source(options)
 	end
 	local function path_of(found)
 		--: is(found, Found)
+		--: returns(String)
 		return in_it(table.concat(found.folder_names, "/"), found.entry.name)
 	end
 

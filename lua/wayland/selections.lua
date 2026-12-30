@@ -117,11 +117,13 @@ end
 function Selections:hear(on_drag, keys)
 	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
 	--: is(keys, Function({}, { Optional(Keys) }))
+	--: returns()
 	self.on_drag, self.keys = on_drag, keys
 end
 
 function Selections:check_drops(is_meant)
 	--: is(is_meant, Function({ Number, Function({ Boolean }, {}) }, {}))
+	--: returns()
 	self.is_meant = is_meant
 end
 
@@ -129,6 +131,7 @@ function Selections:keys_changed() self:over_here("move") end
 
 function Selections:over_here(what)
 	--: is(what, String)
+	--: returns()
 	local over = self.over
 	if over then self.on_drag(what, over.given, over.on, over.x, over.y) end
 end
@@ -219,6 +222,7 @@ end
 
 function Selections:drop_offer(sel, id)
 	--: is(sel, Selection)
+	--: returns()
 	if sel.offers[id] then
 		sel.offers[id] = nil
 		self.conn:destroy(id, sel.kind.offer_destroy)
@@ -257,6 +261,7 @@ function Selections:offer(which, offered, serial)
 	--: is(which, String)
 	--: is(offered, Optional(Offered))
 	--: is(serial, Number)
+	--: returns()
 	local sel = self.selections[which]
 	if not sel then return end
 	local conn, k = self.conn, sel.kind
@@ -300,6 +305,7 @@ function Selections:drag(offered, serial, from, icon, keys)
 	--: is(serial, Number)
 	--: is(from, Number)
 	--: is(icon, Optional(Number))
+	--: returns(Boolean)
 	local sel = self.selections.clipboard
 	if not sel then return false end
 	local conn, is_over = self.conn, false
@@ -339,6 +345,7 @@ end
 
 function Selections:set(which, text, serial)
 	--: is(text, Optional(String))
+	--: returns()
 	self:offer(which, text and selections.text(text) or nil, serial)
 end
 
@@ -371,6 +378,7 @@ function M.new(conn, seat, pipes, later)
 	--: is(conn, Connection)
 	--: is(pipes, descriptors.M)
 	--: is(later, Function({ Function({}, {}) }, {}))
+	--: returns(Selections)
 	local all = {}
 	--: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, is_meant = nil, on_drag = function() end, keys = function() return nil end }, Selections)

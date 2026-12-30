@@ -15,7 +15,7 @@ local written = require("annotated_lua.tests.written")
 -- an argument too many goes to a value, which does no harm. If one is wrong, it shows when it runs. Any other has to be
 -- refused wherever it is reached.
 local CAN_BE_RIGHT = {}
-for _, feature in ipairs({ "field", "index", "match", "attempt" }) do
+for _, feature in ipairs({ "field", "index", "match", "pcall" }) do
 	for _, use in ipairs({ "", ", in arithmetic", ", tested before", ", with a method", ", called", ", captured",
 		", assigned after the test", ", assigned later in a loop", ", used where the test fails", ", after `or` in a test" }) do
 		CAN_BE_RIGHT[feature .. use] = true

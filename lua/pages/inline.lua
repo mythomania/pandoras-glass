@@ -75,20 +75,24 @@ local function is_mark(cp) return cp >= LRI and cp <= PDI end
 
 function M.plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\226\129[\166-\169]", ""):gsub("\194\173", ""):gsub("\226\128\139", ""))
 end
 
 local function wraps(style)
 	--: is(style, Style)
+	--: returns(Boolean)
 	return style.white_space ~= "nowrap" and style.white_space ~= "pre"
 end
 local function collapses(style)
 	--: is(style, Style)
+	--: returns(Boolean)
 	return style.white_space ~= "pre" and style.white_space ~= "pre-wrap"
 end
 
 local function fixed(length, of)
 	--: is(length, Optional(Length)); is(of, Number)
+	--: returns(Number)
 	if not length then return 0 end
 	return length.px + length.percent * of / 100
 end
@@ -96,6 +100,7 @@ end
 -- How wide the edge of an element is, on the left or right: margin, border and padding. of: what percentages are of.
 local function edge(style, is_left, of)
 	--: is(style, Style); is(is_left, Boolean); is(of, Number)
+	--: returns(Number, Number)
 	local line = is_left and style.border_left or style.border_right
 	local width = (line.style == "none" or line.style == "hidden") and 0 or line.width
 	if is_left then return fixed(style.margin_left, of) + width + fixed(style.padding_left, of), fixed(style.margin_left, of) end
@@ -105,6 +110,7 @@ end
 -- How far a line of a style reaches above and below its baseline.
 local function strut(style, font, size)
 	--: is(style, Style); is(font, fonts.Font); is(size, Number)
+	--: returns(Number, Number, Number)
 	local own = font.metrics(size)
 	local height = style.line_px or style.line_factor and style.line_factor * size or own.ascent + own.descent + floor(own.gap + 0.5)
 	local up = own.ascent + floor((height - own.ascent - own.descent) / 2)
@@ -131,6 +137,7 @@ function M.read(pieces, root, options)
 	--: returns(Prepared)
 	local function font_of(style)
 		--: is(style, Style)
+		--: returns(fonts.Font)
 		return options.fonts.of(style.families, style.weight, style.is_italic)
 	end
 	local root_font, root_size = font_of(root), properties.shown_size(root)
@@ -149,6 +156,7 @@ function M.read(pieces, root, options)
 
 	local function finish(is_ended)
 		--: is(is_ended, Boolean)
+		--: returns()
 		local text = {}
 		--: is(text, List(String))
 		for i, cp in ipairs(cps) do text[i] = utf8.char(cp) end
@@ -163,6 +171,7 @@ function M.read(pieces, root, options)
 
 	local function put(cp, span)
 		--: is(cp, Number); is(span, Span)
+		--: returns()
 		cps[#cps + 1], spans[#spans + 1] = cp, span
 		if #waiting > 0 then
 			opens[#cps] = waiting
@@ -261,6 +270,7 @@ function M.read(pieces, root, options)
 	-- Whether they differ in nothing but what meets there, so that a glyph for letters of both isn't cut.
 	local function is_alike(one, other)
 		--: is(one, Span); is(other, Optional(Span))
+		--: returns(Boolean)
 		return other ~= nil and one.box == other.box and one.style == other.style and one.element == other.element and one.is_opaque == other.is_opaque and not one.atom and not other.atom
 			and not one.is_mark and not other.is_mark
 	end
@@ -275,6 +285,7 @@ function M.read(pieces, root, options)
 	-- Only once somebody wants to see it: what it says is there without.
 	local function analyze(para)
 		--: is(para, Para)
+		--: returns()
 		local own, plain = para.cps, {}
 		--: is(plain, List(Number))
 		for i, cp in ipairs(own) do
@@ -336,6 +347,7 @@ function M.read(pieces, root, options)
 		-- Letters of one font are shaped together, whatever elements they are in, unless something is between them.
 		local function is_joined(before, after)
 			--: is(before, Item); is(after, Item)
+			--: returns(Boolean)
 			local a, b = before.span, after.span
 			if not before.face or before.face ~= after.face or before.level ~= after.level or before.script ~= after.script or after.first ~= before.last + 1 then return false end
 			if a.size ~= b.size or a.language ~= b.language or a.style.letter_px ~= b.style.letter_px or a.style.word_px ~= b.style.word_px then return false end
@@ -376,6 +388,7 @@ function M.read(pieces, root, options)
 
 	local function is_space(para, i)
 		--: is(para, Para); is(i, Number)
+		--: returns(Boolean)
 		local cp = para.cps[i]
 		local span = para.spans[i]
 		return cp == SPACE or cp == TAB or cp == ZWSP and span ~= nil and span.is_opaque
@@ -383,11 +396,13 @@ function M.read(pieces, root, options)
 	-- Whether spaces that stand where a code point does are put together.
 	local function is_loose(para, i)
 		--: is(para, Para); is(i, Number)
+		--: returns(Boolean)
 		local span = para.spans[i]
 		return collapses(span and span.style or root)
 	end
 	local function edges(boxes, is_open, of)
 		--: is(boxes, Optional(List(InlineBox))); is(is_open, Boolean); is(of, Number)
+		--: returns(Number)
 		local w = 0
 		for _, one in ipairs(boxes or {}) do
 			if is_open and one.is_start or not is_open and one.is_end then w = w + (edge(one.style, is_open ~= one.style.is_rtl, of)) end
@@ -397,6 +412,7 @@ function M.read(pieces, root, options)
 	-- CSS Text 3, 4.2: how many spaces wide is said by the element, how wide a space is by the block around it.
 	local function tab_after(style, x)
 		--: is(style, Style); is(x, Number)
+		--: returns(Number)
 		local metrics = root_font.metrics(root_size)
 		local step = style.tab_px or style.tab * (metrics.space + root.letter_px + root.word_px)
 		if step <= 0 then return 0 end
@@ -432,6 +448,7 @@ function M.read(pieces, root, options)
 	-- How wide a code point is that begins at x.
 	local function advance(para, i, x, room)
 		--: is(para, Para); is(i, Number); is(x, Number); is(room, Number)
+		--: returns(Number)
 		local span = para.spans[i]
 		if not span then return 0 end
 		local atom = span.atom
@@ -450,6 +467,7 @@ function M.read(pieces, root, options)
 	-- The last code point of the line that begins at s.
 	local function line_end(para, s, width, room, indent)
 		--: is(para, Para); is(s, Number); is(width, Number); is(room, Number); is(indent, Number)
+		--: returns(Number)
 		local n, x, spaces, allowed = #para.cps, indent, 0, 0
 		local has_any = false
 		for i = s, n do
@@ -519,6 +537,7 @@ function M.read(pieces, root, options)
 		while hang >= head and (is_space(para, hang) or is_mark(para.cps[hang] or 0)) do hang = hang - 1 end
 		local function dropped(i)
 			--: is(i, Number)
+			--: returns(Boolean)
 			return (i < head or i > tail) and para.cps[i] == SPACE
 		end
 		local rtl_base = para.levels.level % 2 == 1
@@ -566,6 +585,7 @@ function M.read(pieces, root, options)
 			end
 			local function note(sides, at, one)
 				--: is(sides, Map(Number, Set(InlineBox))); is(at, Number); is(one, InlineBox)
+				--: returns()
 				local own = sides[at] or {}
 				own[one] = true
 				sides[at] = own
@@ -575,6 +595,7 @@ function M.read(pieces, root, options)
 		end
 		local function edge_of(boxes, is_left)
 			--: is(boxes, Optional(Set(InlineBox))); is(is_left, Boolean)
+			--: returns(Number)
 			local own = 0
 			if boxes then for one in pairs(boxes) do own = own + (edge(one.style, is_left, room)) end end
 			return own
@@ -669,6 +690,7 @@ function M.read(pieces, root, options)
 		end
 		local function reach_to(one, up, down)
 			--: is(one, Optional(InlineBox)); is(up, Number); is(down, Number)
+			--: returns()
 			local reach = owner(one)
 			if reach == line then
 				if has_line then line.up, line.down = max(line.up, up), max(line.down, down) else line.up, line.down, has_line = up, down, true end
@@ -676,6 +698,7 @@ function M.read(pieces, root, options)
 		end
 		local function lowered(style, own_up, own_down, around, around_font, around_size, own_height)
 			--: is(style, Style); is(own_up, Number); is(own_down, Number); is(around, Style); is(around_font, fonts.Font); is(around_size, Number); is(own_height, Number)
+			--: returns(Number)
 			local how = style.vertical_align
 			if how == "baseline" then return 0 end
 			local metrics = around_font.metrics(around_size)
@@ -777,6 +800,7 @@ function M.read(pieces, root, options)
 		-- How far down everything in an element is: its own shift counts from the one around it that is aligned with the line.
 		local function whole_shift(one)
 			--: is(one, Optional(InlineBox))
+			--: returns(Number)
 			local own, at = 0, one
 			while at do
 				if free_boxes[at] then return (at == one and 0 or shifts[one or at] or 0) + (shifts[at] or 0) end
@@ -802,6 +826,7 @@ function M.read(pieces, root, options)
 		--: is(order, List(InlineBox))
 		local function close_box(one)
 			--: is(one, InlineBox)
+			--: returns()
 			local part = open[one]
 			if not part then return end
 			local style, metrics = one.style, one.font.metrics(one.size)
@@ -963,6 +988,7 @@ function shape_item(para, item, first, last, rtl)
 	local scale = span.size / face.units
 	local function shape(a, b, into)
 		--: is(a, Number); is(b, Number); is(into, List(layouts.Glyph))
+		--: returns()
 		local from = offs[a] or 0
 		local q = rtl and b or a
 		face.font:shape(para.text, from, (offs[b + 1] or #para.text) - from, rtl, item.script, span.language, function(gid, cluster, advance, dx, dy, is_unsafe)
@@ -1067,6 +1093,7 @@ function M.place(laid, x, y)
 	local best, near = line.from, huge
 	local function try(at, there)
 		--: is(at, Number); is(there, Number)
+		--: returns()
 		local far = math.abs(there - x)
 		if far < near then best, near = at, far end
 	end

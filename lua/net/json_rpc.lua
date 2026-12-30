@@ -51,7 +51,8 @@ return function(options)
 					token = fresh
 					return go(true)
 				end
-				local read = attempt(function() return json.read(table.concat(parts)) end)
+				local worked, read = pcall(function() return json.read(table.concat(parts)) end)
+				if not worked then read = nil end
 				local answer = read ~= nil and schema.fields(read) or nil
 				if not answer then return finish(results.failed(("it answered %d without JSON"):format(status))) end
 				local problem = schema.fields(answer.error)

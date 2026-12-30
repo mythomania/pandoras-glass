@@ -38,11 +38,13 @@ local function form_of(element, base, labels, at)
 	local around = ""
 	local function add(field)
 		--: is(field, pages.Field)
+		--: returns()
 		fields[#fields + 1], parts[#parts + 1] = field, { is = "field", field = field }
 	end
 	local function add_hidden(name, value)
 		--: is(name, String)
 		--: is(value, String)
+		--: returns()
 		parts[#parts + 1] = { is = "fixed", pair = { name = name, value = value, is_hidden = true } }
 	end
 	local function look(inner, label)

@@ -47,6 +47,7 @@ end
 local function with_program(rights, is_program)
 	--: is(rights, Number)
 	--: is(is_program, Boolean)
+	--: returns(Number)
 	local all = 0
 	for _, who in ipairs({ 512, 64, 8, 1 }) do
 		local own = math.floor(rights / who) % 8
@@ -69,6 +70,7 @@ return function(options)
 		--: is(path, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
+		--: returns()
 		steps.now(sftp.lstat(connection, { path = path }, outcomes.expect(false, fail, next_)))
 	end
 
@@ -81,6 +83,7 @@ return function(options)
 	end
 	local function told_by(attributes)
 		--: is(attributes, Attributes)
+		--: returns(String)
 		local mtime, size = attributes.mtime, attributes.size or 0
 		return mtime and ("%.0f %.0f %.0f"):format(kind_of(attributes), size, mtime) or ""
 	end
@@ -113,6 +116,7 @@ return function(options)
 	-- An unguessable name in the same folder.
 	local function part_of(path, name)
 		--: is(path, String); is(name, String)
+		--: returns(String)
 		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 	end
 	-- Restores the name of an item that turned out to be a different one.
@@ -131,6 +135,7 @@ return function(options)
 		--: is(path, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
+		--: returns()
 		look(steps, path, function() told({ is = "unclear", why = "it was done, but the result can't be found" }) end, next_)
 	end
 
@@ -248,6 +253,7 @@ return function(options)
 		local steps, aside = results.steps(), part_of(path, name)
 		local function take(from)
 			--: is(from, String)
+			--: returns()
 			steps.now(sftp.remove(connection, { filename = from }, outcomes.expect(true, function(trouble)
 				if from == path or trouble.is == "unclear" then return told(trouble) end
 				steps.now(sftp.rename(connection, { oldpath = from, newpath = path }, function() told(trouble) end))
@@ -427,6 +433,7 @@ return function(options)
 					--: is(items, List(folders.Entry)); is(asked, List(Running))
 					local function finish(result)
 						--: is(result, results.Result(results.Part(folders.Entry)))
+						--: returns()
 						if is_over then return end
 						is_over = true
 						told(result)

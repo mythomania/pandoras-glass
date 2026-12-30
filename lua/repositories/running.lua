@@ -118,6 +118,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
+	--: returns()
 	-- Only the folders on the way to a path that isn't tracked yet are looked into, and what is where a file is to be.
 	local places_to_be, on_the_way, is_any = {}, {}, false
 	--: is(places_to_be, Set(String)); is(on_the_way, Set(String))

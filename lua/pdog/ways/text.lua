@@ -25,6 +25,7 @@ return function(coloring, help, place)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
+		--: returns()
 		local id = text_files.recognized(begins, coloring.language, way.BEGINS)
 		if begins == "" or not id then return told(nil) end
 		local text = text_files.whole_letters(text_files.decoded(begins, id), way.BEGINS)
@@ -34,6 +35,7 @@ return function(coloring, help, place)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		open_text.open(around, coloring, nil, function(text)
 			if not text then return told(nil) end
 			local scale, noted, field = 1, changes.new(), text.field

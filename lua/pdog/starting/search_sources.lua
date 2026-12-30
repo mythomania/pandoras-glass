@@ -37,6 +37,7 @@ return function(o_)
 	-- Notes are files, found as files are; no notebook is opened (pdog.note_files says why). o: as pdog.notes_source has it, without what it's called
 	local function note_sources(o)
 		--: is(o, NoteOptions)
+		--: returns(List(searched.Source))
 		local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake, random = sys.random } --: is(out, List(searched.Source)); is(tools, boards.Tools)
 		if notes then out[#out + 1] = notes_source.new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
 		if tasks then

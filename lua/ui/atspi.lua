@@ -88,6 +88,7 @@ Reader.__index = Reader
 local function path_of(window, id)
 	--: is(window, Window)
 	--: is(id, String)
+	--: returns(String)
 	if id == "" then return BASE .. window.number end
 	return BASE .. window.number .. "/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
 end
@@ -116,12 +117,14 @@ end
 
 local function role_of(is)
 	--: is(is, controls.Is)
+	--: returns(Role)
 	if is.edit and is.edit.on.password then return ROLES.password or UNKNOWN end
 	return ROLES[is.role] or UNKNOWN
 end
 
 local function name_of(object)
 	--: is(object, Object)
+	--: returns(String)
 	if object.id == "" then return object.window.title end
 	return object.about.is.name or ""
 end
@@ -129,21 +132,25 @@ end
 -- Whether it's an item of a list or table.
 local function is_item(is)
 	--: is(is, controls.Is)
+	--: returns(Boolean)
 	return is.role == "option" or is.role == "row"
 end
 
 local function is_table(is)
 	--: is(is, controls.Is)
+	--: returns(Boolean)
 	return is.role == "grid" or is.role == "treegrid" or is.role == "table"
 end
 
 local function is_cell(is)
 	--: is(is, controls.Is)
+	--: returns(Boolean)
 	return is.role == "gridcell" or is.role == "cell"
 end
 
 local function states_of(object)
 	--: is(object, Object)
+	--: returns(States)
 	local about, states = object.about, { [VISIBLE] = true }
 	--: is(states, States)
 	local is = about.is
@@ -189,6 +196,7 @@ local BULLET = "•"
 local function point_of(shown, at)
 	--: is(shown, Shown)
 	--: is(at, Number)
+	--: returns(Number)
 	return pieces.points_before(shown.content, at)
 end
 
@@ -290,6 +298,7 @@ local function select(shown, anchor, caret)
 	--: is(shown, Shown)
 	--: is(anchor, Number)
 	--: is(caret, Number)
+	--: returns(Boolean)
 	shown.on:select(byte_of(shown, anchor), byte_of(shown, caret), nil)
 	shown.field:touched()
 	return true
@@ -300,6 +309,7 @@ end
 local function number_at(args, i)
 	--: is(args, Values)
 	--: is(i, Number)
+	--: returns(Number)
 	return v.as_number(args[i]) or 0
 end
 
@@ -356,6 +366,7 @@ end
 
 local function interfaces_of(object)
 	--: is(object, Object)
+	--: returns(List(String))
 	local is, list = object.about.is, { SPI .. "Accessible", SPI .. "Component" }
 	if is.press then list[#list + 1] = SPI .. "Action" end
 	if is.edit then
@@ -384,6 +395,7 @@ end
 
 local function children_of(object)
 	--: is(object, Object)
+	--: returns(List(String))
 	local list = {}
 	--: is(list, List(String))
 	for i = 1, object.about.count do list[#list + 1] = object.window.meaning:child(object.id, i) end
@@ -575,6 +587,7 @@ local TEXT = {
 
 local function edited(shown)
 	--: is(shown, Shown)
+	--: returns(Answered)
 	shown.field:touched()
 	return flag(true)
 end
@@ -828,6 +841,7 @@ local CELL = {
 -- The value of a scroll bar, of a progress indicator or of a meter.
 local function bar_value(is)
 	--: is(is, controls.Is)
+	--: returns(Number)
 	local bar = is.bar
 	if not bar then return tonumber(is.value or "") or 0 end
 	local free = 1 - (bar.to - bar.from)
@@ -1045,6 +1059,7 @@ local function emit(self, window, id, class, member, what, one, two, value)
 	--: is(one, Number)
 	--: is(two, Number)
 	--: is(value, Optional(v.Variant))
+	--: returns()
 	self.conn:signal(path_of(window, id), SPI .. "Event." .. class, member, "siiva{sv}", { v.text(what), v.number(one), v.number(two),
 		value or v.variant("s", v.text("")), v.items({}) })
 end
@@ -1057,6 +1072,7 @@ local function object_event(self, window, id, member, what, one, value)
 	--: is(what, String)
 	--: is(one, Number)
 	--: is(value, Optional(v.Variant))
+	--: returns()
 	emit(self, window, id, "Object", member, what, one, 0, value)
 end
 
@@ -1066,6 +1082,7 @@ local function tell(self, window, id, known)
 	--: is(window, Window)
 	--: is(id, String)
 	--: is(known, Known)
+	--: returns()
 	local about = window.meaning:about(id)
 	if not about or id ~= "" and not window.ui.hub.by_path[id] then
 		window.known[id] = nil
@@ -1117,6 +1134,7 @@ local function tell_text(self, window, id)
 	--: is(self, Reader)
 	--: is(window, Window)
 	--: is(id, Optional(String))
+	--: returns()
 	local about = id and window.meaning:about(id)
 	local shown = id and about and shown_of({ window = window, id = id, about = about })
 	if not id or not shown then
@@ -1132,6 +1150,7 @@ local function tell_text(self, window, id)
 	local start = pieces.points_before(now.content, from)
 	local function changed(what, content, last)
 		--: is(what, String); is(content, pieces.Pieces); is(last, Number)
+		--: returns()
 		local count = pieces.points_before(content, last) - start
 		if count <= 0 then return end
 		local text_ = shown.on.password and BULLET:rep(count) or pieces.between(content, from, min(last, pieces.point_start(content, start + MOST_TOLD)))
@@ -1154,6 +1173,7 @@ local SOON = { status = 1, alert = 2 }
 local function announce(self, window)
 	--: is(self, Reader)
 	--: is(window, Window)
+	--: returns()
 	local said = {}
 	--: is(said, Map(String, String))
 	for path, node in pairs(window.ui.hub.by_path) do
@@ -1201,6 +1221,7 @@ end
 function M.new(conn, name)
 	--: is(conn, dbus.Conn)
 	--: is(name, String)
+	--: returns(Reader)
 	local windows, order = {}, {}
 	--: is(windows, Map(Number, Window))
 	--: is(order, List(Window))
@@ -1235,6 +1256,7 @@ end
 function Reader:add(ui, title)
 	--: is(ui, tree.UI)
 	--: is(title, String)
+	--: returns()
 	self.count = self.count + 1
 	local window = { number = self.count, ui = ui, title = title, meaning = meanings.new(ui), known = {}, focus = nil, active = false,
 		typed = nil, chosen = nil, said = {} }
@@ -1250,11 +1272,13 @@ end
 function Reader:set_title(ui, title)
 	--: is(ui, tree.UI)
 	--: is(title, String)
+	--: returns()
 	for _, window in ipairs(self.order) do if window.ui == ui then window.title = title end end
 end
 
 function Reader:remove(ui)
 	--: is(ui, tree.UI)
+	--: returns()
 	for i, window in ipairs(self.order) do
 		if window.ui == ui then
 			table.remove(self.order, i)

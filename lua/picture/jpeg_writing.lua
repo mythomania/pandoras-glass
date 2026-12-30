@@ -120,6 +120,7 @@ return function(memory)
 		-- Tables 0 and 1 are for brightness, 2 and 3 for colors.
 		local function value(which, zeros, v)
 			--: is(which, Number); is(zeros, Number); is(v, Number)
+			--: returns()
 			local size, rest = 0, v < 0 and -v or v
 			while rest > 0 do size, rest = size + 1, rshift(rest, 1) end
 			if size > most then error("the image is damaged", 0) end
@@ -188,6 +189,7 @@ return function(memory)
 		local out, bytes, size, kept, kept_bits = {}, memory.Bytes(PART + 16), 0, 0, 0 --: is(out, List(String))
 		local function put(value, length)
 			--: is(value, Number); is(length, Number)
+			--: returns()
 			kept, kept_bits = bor(lshift(kept, length), value), kept_bits + length
 			while kept_bits >= 8 do
 				local one = band(rshift(kept, kept_bits - 8), 255)

@@ -33,18 +33,21 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.aDsaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, Map(String, values.Variant)))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, writing.aDsvE)
 end
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
@@ -57,6 +60,7 @@ function call.GetSecrets(object, connection, connection_path, setting_name, hint
 	--: is(flags, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetSecretsAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetSecrets", signature = "a{sa{sv}}osasu", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -79,6 +83,7 @@ function call.CancelGetSecrets(object, connection_path, setting_name, options, d
 	--: is(setting_name, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CancelGetSecrets", signature = "os", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -93,6 +98,7 @@ function call.SaveSecrets(object, connection, connection_path, options, done)
 	--: is(connection_path, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SaveSecrets", signature = "a{sa{sv}}o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -107,6 +113,7 @@ function call.DeleteSecrets(object, connection, connection_path, options, done)
 	--: is(connection_path, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DeleteSecrets", signature = "a{sa{sv}}o", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)

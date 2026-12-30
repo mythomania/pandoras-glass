@@ -57,6 +57,7 @@ end
 function M.same_frame(a, b)
 	--: is(a, Frame)
 	--: is(b, Frame)
+	--: returns(Boolean)
 	return a.left_px == b.left_px and a.top_px == b.top_px and a.width_px == b.width_px and a.height_px == b.height_px
 end
 function M.intersection(a, b)

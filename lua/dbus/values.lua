@@ -68,6 +68,7 @@ end
 
 function M.as_number(v)
 	--: is(v, Optional(Value))
+	--: returns(Optional(Number))
 	return v and v.type == "number" and v.number or nil
 end
 function M.as_whole(v)
@@ -80,19 +81,23 @@ function M.as_whole(v)
 end
 function M.as_text(v)
 	--: is(v, Optional(Value))
+	--: returns(Optional(String))
 	return v and v.type == "text" and v.text or nil
 end
 function M.as_flag(v)
 	--: is(v, Optional(Value))
+	--: returns(Optional(Boolean))
 	if v and v.type == "flag" then return v.flag end
 	return nil
 end
 function M.as_bytes(v)
 	--: is(v, Optional(Value))
+	--: returns(Optional(String))
 	return v and v.type == "bytes" and v.bytes or nil
 end
 function M.as_items(v)
 	--: is(v, Optional(Value))
+	--: returns(Optional(List(Value)))
 	return v and v.type == "items" and v.items or nil
 end
 

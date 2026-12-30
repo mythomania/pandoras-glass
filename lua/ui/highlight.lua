@@ -51,6 +51,7 @@ function M.of(ink, paper, accent)
 	local part, colors = MOST, code_colors.on(ink)
 	local function is_readable(fill)
 		--: is(fill, Number)
+		--: returns(Boolean)
 		if M.contrast(ink, fill) < M.CONTRAST then return false end
 		for _, one in pairs(colors) do if M.contrast(one, fill) < M.COLORED then return false end end
 		return true

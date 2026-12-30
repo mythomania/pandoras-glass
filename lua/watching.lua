@@ -311,14 +311,17 @@ end end
 -- What to_text is made of.
 function M.quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return (("%q"):format(text):gsub("\\\n", "\\n"))
 end
 function M.number_text(value)
 	--: is(value, Number)
+	--: returns(String)
 	return tostring(value)
 end
 function M.boolean_text(value)
 	--: is(value, Boolean)
+	--: returns(String)
 	return tostring(value)
 end
 function M.nothing_text()
@@ -327,14 +330,17 @@ function M.nothing_text()
 end
 function M.loss_text(value)
 	--: is(value, results.Loss)
+	--: returns(String)
 	return M.quoted(value.what .. ": " .. value.why)
 end
 function M.login_text(value)
 	--: is(value, SeenLogin)
+	--: returns(String)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
 end
 function M.content_text(value)
 	--: is(value, Content)
+	--: returns(String)
 	if value.is == "left out" then return ("(%d bytes)"):format(value.size_bytes) end
 	local text = value.text
 	return M.quoted(text:sub(1, BEGINNING)) .. (#text > BEGINNING and ("... (%d bytes)"):format(#text) or "")
@@ -365,12 +371,14 @@ end end
 function M.field(name, text)
 	--: is(name, String)
 	--: is(text, String)
+	--: returns(String)
 	if text == "nil" or text == "{  }" then return "" end
 	return ", " .. name .. " = " .. text
 end
 function M.fields(name, text)
 	--: is(name, String)
 	--: is(text, String)
+	--: returns(String)
 	if text == "" then return name end
 	return name .. " { " .. text:sub(3) .. " }"
 end

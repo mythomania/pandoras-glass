@@ -127,6 +127,7 @@ end
 local function add(self, op)
 	--: is(self, DisplayList)
 	--: is(op, Op)
+	--: returns()
 	if self.contents.is_closed then error("a list that was drawn or is in another one can't be added to", 0) end
 	self.ops[#self.ops + 1] = op
 	self.x0, self.y0 = min(self.x0, op.x0), min(self.y0, op.y0)
@@ -145,6 +146,7 @@ function DisplayList:round_rect(x, y, w, h, r, fill, bw, border)
 	--: is(fill, Optional(Number))
 	--: is(bw, Optional(Number))
 	--: is(border, Optional(Number))
+	--: returns()
 	if w <= 0 or h <= 0 then return end
 	add(self, { kind = "round_rect", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h,
 		r = r, fill = fill, bw = bw or 0, border = border })
@@ -153,6 +155,7 @@ end
 -- A polyline of width t through { x1, y1, x2, y2, ... }.
 function DisplayList:stroke(points, t, color)
 	--: is(points, List(Number))
+	--: returns()
 	local x0, y0, x1, y1 = huge, huge, -huge, -huge
 	for i, v in ipairs(points) do
 		if i % 2 == 1 then
@@ -181,6 +184,7 @@ function DisplayList:text(layout, x, y, color, over, halo)
 	--: is(layout, Layout)
 	--: is(over, Optional(Over))
 	--: is(halo, Optional(Halo))
+	--: returns()
 	local ink, more = layout:ink(), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add(self, { kind = "text", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
@@ -197,6 +201,7 @@ function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 	--: is(over, Optional(Over))
 	--: is(colors, Optional(List(Colored)))
 	--: is(halo, Optional(Halo))
+	--: returns()
 	local ink, more = layouts.line_ink(line, layout.size), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add(self, { kind = "line", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
@@ -209,6 +214,7 @@ end
 function DisplayList:image(img, x, y, w, h, is_opaque)
 	--: is(img, raster.Image)
 	--: is(is_opaque, Optional(Boolean))
+	--: returns()
 	add(self, { kind = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y, is_opaque = is_opaque or false })
 	if is_opaque then self.contents.has_opaque = true end
 end
@@ -217,6 +223,7 @@ end
 function DisplayList:shape(shape, paint)
 	--: is(shape, shapes.Shape)
 	--: is(paint, Paint)
+	--: returns()
 	local x0, y0, x1, y1 = shapes.bounds(shape)
 	if x0 >= x1 or y0 >= y1 then return end
 	add(self, { kind = "shape", x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape = shape, paint = paint })
@@ -242,6 +249,7 @@ end
 function DisplayList:group(list, as)
 	--: is(list, DisplayList)
 	--: is(as, As)
+	--: returns()
 	local within, at, movable = as.within, as.at, as.movable
 	local solid, blend, cut, m = min(1, as.solid or 1), as.blend or "normal", as.cut, as.map
 	local is_open = not (cut or m or movable) and solid >= 1 and blend == "normal"
@@ -280,6 +288,7 @@ end
 -- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.bend). is_moving: it changes with each frame, so it may be less sharp
 function DisplayList:bend(list, box, at, is_moving)
 	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
+	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add(self, { kind = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, own = close(list), at = at, is_moving = is_moving })
 end
@@ -287,6 +296,7 @@ end
 -- Draws what a list shows in a box, blurred or with other colors (draw.filter). edge: the box of the list's content, beyond which its outermost pixels go on.
 function DisplayList:filter(list, box, how, edge)
 	--: is(list, DisplayList); is(box, Rect); is(how, filters.Filter); is(edge, Rect)
+	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add(self, { kind = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, own = close(list), how = how, edge = edge })
 end
@@ -338,6 +348,7 @@ local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors, far)
 	--: is(usual, Number)
 	--: is(colors, Optional(List(Colored)))
 	--: is(far, Optional(Number))
+	--: returns()
 	local ink, more = layouts.line_ink(line, px / scale), far and far * 1.5 + 2 or 0
 	if (y + ink.y0) * scale - 1 - more >= on.y1 or (y + ink.y1) * scale + 1 + more <= on.y0 then return end
 	local by = round((y + line.ascent) * scale)
@@ -370,6 +381,7 @@ local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	--: is(wide, Optional(Number))
+	--: returns()
 	if op.kind == "line" then
 		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, wide and wide * op.size * scale)
 		return
@@ -385,6 +397,7 @@ local function draw_text(on, glyphs, op, ox, oy, scale)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
+	--: returns()
 	local over, halo = op.over, op.halo
 	-- All halos first, as they would cover neighboring letters.
 	if halo then draw_lines(on, glyphs, op, ox, oy, scale, halo.color, true, halo.wide) end
@@ -402,6 +415,7 @@ end
 -- The box in device pixels of what is within x0, y0, x1, y1 in list coordinates, drawn at place.
 local function box_at(place, x0, y0, x1, y1)
 	--: is(place, painters.Place)
+	--: returns(Number, Number, Number, Number)
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	return floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 end
@@ -415,6 +429,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 	--: is(place, painters.Place)
 	--: is(usual, Number)
 	--: is(colors, Optional(List(Colored)))
+	--: returns()
 	local by = place.by
 	local k, base = sqrt(abs(by.a * by.d - by.b * by.c)), y + line.ascent
 	if k == 0 then return end
@@ -474,6 +489,7 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	--: is(blends, Boolean)
 	--: is(is_open, Boolean)
 	--: is(contents, Function({ Painter }, {}))
+	--: returns()
 	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	x0, y0, x1, y1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 	if x0 >= x1 or y0 >= y1 then return end
@@ -533,6 +549,7 @@ local function draw_group(on, op, place, glyphs, depth)
 	--: is(op, Group)
 	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
 	local inner, map, movable, own = place, op.map, op.movable, op.own
 	if op.x ~= 0 or op.y ~= 0 then inner = moved(inner, op.x, op.y) end
@@ -568,6 +585,7 @@ local function draw_distorted(on, op, place, glyphs, depth)
 	--: is(op, Bent)
 	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	local own, by, snap, back = op.own, place.by, place.snap, shapes.inverse(place.by)
 	if not back then return end
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
@@ -595,6 +613,7 @@ local function draw_filtered(on, op, place, glyphs, depth)
 	--: is(op, Filtered)
 	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	local own, by, snap, edge = op.own, place.by, place.snap, op.edge
 	-- Without the pixel that box_at allows on each side: a row that isn't in the box would be seen as a line.
 	local a, b, c, d = shapes.around(by, op.x0, op.y0, op.x1, op.y1)
@@ -618,6 +637,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 	--: is(op, Op)
 	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	local by = place.by
 	if op.kind == "fill" then
 		shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
@@ -645,6 +665,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 		local function lines(on, color, is_over)
 			--: is(on, Painter)
 			--: is(is_over, Boolean)
+			--: returns()
 			if op.kind == "line" then
 				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color, not is_over and op.colors or nil)
 			else
@@ -682,6 +703,7 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	--: is(op, Op)
 	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
+	--: returns()
 	if op.kind == "fill" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
 		on:fill(x0, y0, x1 - x0, y1 - y0, op.color)
@@ -726,6 +748,7 @@ local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	--: is(own, Contents)
 	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
+	--: returns()
 	local ops, tree = own.ops, tree_of(own)
 	-- The clip in list coordinates, plus the pixels that device_box allows.
 	local a, b, c, d = (on.x0 - 2) / scale - ox, (on.y0 - 2) / scale - oy, (on.x1 + 2) / scale - ox, (on.y1 + 2) / scale - oy
@@ -807,6 +830,7 @@ function DisplayList:overwrites(x0, y0, x1, y1, scale) return overwritten(close(
 function DisplayList:draw(on, ox, oy, scale, glyphs)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	-- Most lists don't need a place, and every frame replays all of them.
 	draw_ops(on, close(self), nil, ox, oy, scale, glyphs, 1)
 end
@@ -815,6 +839,7 @@ end
 function DisplayList:replay(s, ox, oy, scale, glyphs)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
+	--: returns()
 	self:draw(on_processor(s), ox, oy, scale, glyphs)
 end
 

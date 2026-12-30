@@ -35,6 +35,7 @@ local Disks_originals = weak_map() --: is(Disks_originals, Map(disk.Disks, disk.
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -74,10 +75,12 @@ end
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
+	--: returns()
 	folder_watched.walks.Folder(value, folder_visitor(visitor))
 end
 local function kind_folder_Folder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Folder, folder.Folder))
 	return folder_watched.kinds.Folder(folder_watcher(watcher))
 end
 
@@ -94,10 +97,12 @@ end
 local function walk_plan_Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
+	--: returns()
 	plan_watched.walks.Plan(value, plan_visitor(visitor))
 end
 local function kind_plan_Plan(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(plan.Plan, plan.Plan))
 	return plan_watched.kinds.Plan(plan_watcher(watcher))
 end
 
@@ -108,6 +113,7 @@ function kinds.Space(_)
 end
 function texts.Space(value)
 	--: is(value, disk.Space)
+	--: returns(String)
 	return watching.fields("Space", watching.field("total_bytes", watching.number_text(value.total_bytes)) .. watching.field("free_bytes", watching.number_text(value.free_bytes)))
 end
 
@@ -132,11 +138,13 @@ function kinds.IsOpen(watcher)
 end
 function texts.IsOpen(value)
 	--: is(value, disk.IsOpen)
+	--: returns(String)
 	return watching.fields("IsOpen", watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)))
 end
 function walks.IsOpen(value, visitor)
 	--: is(value, disk.IsOpen)
 	--: is(visitor, Visitor)
+	--: returns()
 	walk_folder_Folder(value.folder, visitor)
 end
 
@@ -173,11 +181,13 @@ function kinds.NeedsPassword(watcher)
 end
 function texts.NeedsPassword(value)
 	--: is(value, disk.NeedsPassword)
+	--: returns(String)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, disk.NeedsPassword)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.NeedsPassword
 	if take then take(value) end
 end
@@ -187,11 +197,13 @@ function kinds.Opened(watcher)
 	--: returns(watching.Kind(disk.Opened, disk.Opened))
 	local function unwrap(value)
 		--: is(value, disk.Opened)
+		--: returns(disk.Opened)
 		if value.is == "open" then return kinds.IsOpen(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, disk.Opened)
+		--: returns(disk.Opened)
 		if value.is == "open" then return kinds.IsOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
@@ -199,12 +211,14 @@ function kinds.Opened(watcher)
 end
 function texts.Opened(value)
 	--: is(value, disk.Opened)
+	--: returns(String)
 		if value.is == "open" then return texts.IsOpen(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Opened(value, visitor)
 	--: is(value, disk.Opened)
 	--: is(visitor, Visitor)
+	--: returns()
 		if value.is == "open" then walks.IsOpen(value, visitor)
 		else walks.NeedsPassword(value, visitor) end
 end
@@ -255,11 +269,13 @@ function kinds.Volume(watcher)
 end
 function texts.Volume(value)
 	--: is(value, disk.Volume)
+	--: returns(String)
 	return watching.fields("Volume", watching.field("id", watching.quoted(value.id)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("is_encrypted", watching.boolean_text(value.is_encrypted)) .. watching.field("is_locked", watching.boolean_text(value.is_locked)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)) .. watching.field("folder", watching.optional_text(folder_watched.texts.Folder)(value.folder)))
 end
 function walks.Volume(value, visitor)
 	--: is(value, disk.Volume)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Volume
 	if take then take(value) end
 	watching.walk_optional(walk_folder_Folder)(value.folder, visitor)
@@ -287,11 +303,13 @@ function kinds.Wanted(watcher)
 end
 function texts.Wanted(value)
 	--: is(value, disk.Wanted)
+	--: returns(String)
 	return watching.fields("Wanted", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("keeps", watching.optional_text(texts.Volume)(value.keeps)))
 end
 function walks.Wanted(value, visitor)
 	--: is(value, disk.Wanted)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_optional(walks.Volume)(value.keeps, visitor)
 end
 
@@ -302,6 +320,7 @@ function kinds.Kind(_)
 end
 function texts.Kind(value)
 	--: is(value, disk.Kind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -347,11 +366,13 @@ function kinds.Disk(watcher)
 end
 function texts.Disk(value)
 	--: is(value, disk.Disk)
+	--: returns(String)
 	return watching.fields("Disk", watching.field("id", watching.quoted(value.id)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("is_removable", watching.boolean_text(value.is_removable)) .. watching.field("volumes", watching.list_text(texts.Volume)(value.volumes)))
 end
 function walks.Disk(value, visitor)
 	--: is(value, disk.Disk)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Disk
 	if take then take(value) end
 	watching.walk_list(walks.Volume)(value.volumes, visitor)
@@ -398,11 +419,13 @@ function kinds.Disks(watcher)
 end
 function texts.Disks(_)
 	--: is(_, disk.Disks)
+	--: returns(String)
 	return "Disks"
 end
 function walks.Disks(value, visitor)
 	--: is(value, disk.Disks)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Disks
 	if take then take(value) end
 end
@@ -438,6 +461,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "file.Writing.write" then

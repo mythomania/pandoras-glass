@@ -41,6 +41,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
 local function sum(margin)
 	--: is(margin, Margin)
+	--: returns(Number)
 	return (margin.is_edge and margin.more or max(margin.more, margin.usual)) + margin.less
 end
 
@@ -52,12 +53,14 @@ end
 
 local function join_all(margin, other)
 	--: is(margin, Margin); is(other, Margin)
+	--: returns()
 	margin.more, margin.less = max(margin.more, other.more), min(margin.less, other.less)
 	if not other.is_edge then margin.usual = max(margin.usual, other.usual) end
 end
 
 local function join(margin, value, is_usual)
 	--: is(margin, Margin); is(value, Number); is(is_usual, Boolean)
+	--: returns()
 	if is_usual and value > 0 then margin.usual = max(margin.usual, value) elseif value > 0 then margin.more = max(margin.more, value) else margin.less = min(margin.less, value) end
 end
 
@@ -138,6 +141,7 @@ function M.new(boxed, options)
 	-- A width or height with its border and padding. more: how much these are.
 	local function outer(style, length, of, more)
 		--: is(style, Style); is(length, values.Length); is(of, Number); is(more, Number)
+		--: returns(Number)
 		local own = placed.at(length, of)
 		return style.has_border_box and max(own, more) or max(0, own) + more
 	end
@@ -306,6 +310,7 @@ function M.new(boxed, options)
 	-- What stands before list items, beside a leaf.
 	local function put_markers(into, markers, baseline)
 		--: is(into, Placed); is(markers, List(Waiting)); is(baseline, Number)
+		--: returns()
 		for _, one in ipairs(markers) do
 			local marker, style = one.marker, one.marker.style
 			if marker.symbol == "" then
@@ -376,6 +381,7 @@ function M.new(boxed, options)
 	-- Whether a box holds the margins of what is in it.
 	local function holds(style)
 		--: is(style, Style)
+		--: returns(Boolean)
 		return style.display == "flow-root" or style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or style.overflow_y ~= "visible" and style.overflow_y ~= "clip" or style.display:find("^table") ~= nil or style.display == "inline-block"
 	end
 
@@ -408,6 +414,7 @@ function M.new(boxed, options)
 		-- If there's no line in it (from is behind to), a marker waits for the next one.
 		local function add_leaf(x, w, from, to, element, lay)
 			--: is(x, Number); is(w, Number); is(from, Number); is(to, Number); is(element, Optional(Element)); is(lay, Function({}, { Placed }))
+			--: returns()
 			settle()
 			local containers, known = {}, nil
 			--: is(containers, List(Container)); is(known, Optional(Placed))

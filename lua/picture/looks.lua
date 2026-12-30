@@ -46,6 +46,7 @@ function M.around(looks, path, small)
 		local function of_kept(bytes, hear)
 			--: is(bytes, String)
 			--: is(hear, Function({ Optional(Look) }, {}))
+			--: returns()
 			local content = results.done(bytes) --: is(content, results.Result(String))
 			small(bytes:sub(1, BEGINS), function(got) got(content) end, side, hear)
 		end
@@ -96,6 +97,7 @@ function M.first(looks, path, read_picture, told)
 	--: is(path, String)
 	--: is(read_picture, Read)
 	--: is(told, Function({ Optional(Image), Optional(pictures.Known) }, {}))
+	--: returns()
 	looks.find(path, ASKED, function(found)
 		local bytes = found.bytes
 		if not bytes then return told(nil, nil) end

@@ -7,7 +7,6 @@
 --   How: format: "png", "jpeg", "webp", "avif" or "gif". step: "closest", "smaller", "smallest" or "exact"; most_bytes: the largest that the file may be; number: the format's own quality, up to 100, as its usual programs have it. Only for a format that has them. wanted_dimensions: how wide and high the copy gets (picture.resizing), for every format; nil: as the original
 --   picture_formats.label(how) -> such as "JPEG, at most 500 kB"
 --   picture_formats.written(how) -> it as such an object, for `read`
---   picture_formats.lacks(how) -> what such a file can't hold, as sentences for the person, or "" if it holds all that a picture can have
 --   picture_formats.is_of(how, format) -> whether a file in this format, by its name in media.recognizing, is already in that of the How
 --   picture_formats.can_leave(how, format, bytes) -> whether such a file with so many bytes already is all that was chosen but for its dimensions, so that a copy would only lose quality
 local invoking = require("actions.invoking")
@@ -19,17 +18,17 @@ local values = require("web.values")
 local M = {}
 
 --: How = { format = String, step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), wanted_dimensions = Optional(resizing.WantedDimensions) }
--- recognized: its name in media.recognizing. cannot_hold: of what a picture can have.
+-- recognized: its name in media.recognizing.
 -- is_exact: always. can_be_exact: with the step "exact". has_steps: it has qualities. moves: it can be an animation
---: Format = { recognized = String, cannot_hold = String, id = String, label = String, words = String, ending = String, is_exact = Boolean, can_be_exact = Boolean, has_steps = Boolean, has_alpha = Boolean, moves = Boolean, note = String, least = Number }
+--: Format = { recognized = String, id = String, label = String, words = String, ending = String, is_exact = Boolean, can_be_exact = Boolean, has_steps = Boolean, has_alpha = Boolean, moves = Boolean, note = String, least = Number }
 --: Step = { id = String, label = String, words = String }
 
 local FORMATS = {
-	{ recognized = "PNG", cannot_hold = "Only the first frame of an animation is kept.", id = "png", label = "PNG", words = "png", ending = "png", is_exact = true, can_be_exact = false, has_steps = false, has_alpha = true, moves = false, note = "Lossless", least = 0 },
-	{ recognized = "JPEG", cannot_hold = "Transparent areas become white, colors get 8 bits per channel, and only the first frame of an animation is kept.", id = "jpeg", label = "JPEG", words = "jpeg jpg", ending = "jpg", is_exact = false, can_be_exact = false, has_steps = true, has_alpha = false, moves = false, note = "Smaller", least = 1 },
-	{ recognized = "WEBP", cannot_hold = "Colors get 8 bits per channel. Comments and IPTC data are removed.", id = "webp", label = "WebP", words = "webp", ending = "webp", is_exact = false, can_be_exact = true, has_steps = true, has_alpha = true, moves = true, note = "Smaller than JPEG", least = 0 },
-	{ recognized = "AVIF", cannot_hold = "Colors get 8 bits per channel, and only the first frame of an animation is kept. Comments and IPTC data are removed.", id = "avif", label = "AVIF", words = "avif av1", ending = "avif", is_exact = false, can_be_exact = false, has_steps = true, has_alpha = true, moves = false, note = "Smallest, slow to save", least = 0 },
-	{ recognized = "GIF", cannot_hold = "Each frame gets at most 256 colors and no partial transparency. Metadata and color profiles are removed.", id = "gif", label = "GIF", words = "gif", ending = "gif", is_exact = false, can_be_exact = false, has_steps = false, has_alpha = true, moves = true, note = "256 colors", least = 0 },
+	{ recognized = "PNG", id = "png", label = "PNG", words = "png", ending = "png", is_exact = true, can_be_exact = false, has_steps = false, has_alpha = true, moves = false, note = "Lossless", least = 0 },
+	{ recognized = "JPEG", id = "jpeg", label = "JPEG", words = "jpeg jpg", ending = "jpg", is_exact = false, can_be_exact = false, has_steps = true, has_alpha = false, moves = false, note = "Smaller", least = 1 },
+	{ recognized = "WEBP", id = "webp", label = "WebP", words = "webp", ending = "webp", is_exact = false, can_be_exact = true, has_steps = true, has_alpha = true, moves = true, note = "Smaller than JPEG", least = 0 },
+	{ recognized = "AVIF", id = "avif", label = "AVIF", words = "avif av1", ending = "avif", is_exact = false, can_be_exact = false, has_steps = true, has_alpha = true, moves = false, note = "Smallest, slow to save", least = 0 },
+	{ recognized = "GIF", id = "gif", label = "GIF", words = "gif", ending = "gif", is_exact = false, can_be_exact = false, has_steps = false, has_alpha = true, moves = true, note = "256 colors", least = 0 },
 } --: is(FORMATS, List(Format))
 local STEPS = { { id = "closest", label = "closest", words = "closest best" }, { id = "smaller", label = "smaller", words = "smaller" }, { id = "smallest", label = "smallest", words = "smallest" }, { id = "exact", label = "lossless", words = "lossless exact" } } --: is(STEPS, List(Step))
 -- Decimal, as files' sizes are shown.
@@ -65,15 +64,6 @@ function M.written(how)
 	if how.number then fields.number = how.number end
 	if how.wanted_dimensions then fields.dimensions = resizing.written(how.wanted_dimensions) end
 	return { is = "object", fields = fields }
-end
-
-function M.lacks(how)
-	--: is(how, How)
-	--: returns(String)
-	for _, one in ipairs(FORMATS) do
-		if one.id == how.format then return one.cannot_hold end
-	end
-	return ""
 end
 
 function M.is_of(how, format)

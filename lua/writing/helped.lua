@@ -50,6 +50,7 @@ local function closed() end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Helped)
 	local lines, problems, waiting = {}, {}, {}
 	--: is(lines, List(Line)); is(problems, List(Found)); is(waiting, List(Waiting))
 	-- stamp: another number after each edit. longest: of the problems, in bytes.
@@ -94,6 +95,7 @@ local go
 -- Whoever waits for all problems hears once each Helper has said something about this text, or can't.
 local function tell_waiting(self)
 	--: is(self, Helped)
+	--: returns()
 	for _, line in ipairs(self.lines) do if not line.is_listed then return end end
 	local all = self.waiting
 	self.waiting = {}
@@ -272,6 +274,7 @@ end
 
 function Helped:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns()
 	self.stamp, self.waiting = self.stamp + 1, {}
 	local stamp, by, size = self.stamp, #text - (to - from), #text
 	for _, line in ipairs(self.lines) do
@@ -307,6 +310,7 @@ end
 
 function Helped:ask_again(helper)
 	--: is(helper, Optional(helpers.Helper))
+	--: returns()
 	for _, line in ipairs(self.lines) do
 		if helper and line.helper ~= helper or line.is_unneeded or line.tries >= MOST_TRIES then continue end
 		local listing = line.listing
@@ -396,6 +400,7 @@ function Helped:ask_problems(told)
 	local is_over, stamp = false, self.stamp
 	local function tell(is_whole)
 		--: is(is_whole, Boolean)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		told(is_whole)

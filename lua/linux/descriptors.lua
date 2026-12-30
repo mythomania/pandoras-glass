@@ -28,6 +28,7 @@ return function(c, memory, watch, share)
 
 	function M.close(fd)
 		--: is(fd, Descriptor)
+		--: returns()
 		c.close(fd)
 	end
 
@@ -60,6 +61,7 @@ return function(c, memory, watch, share)
 	-- that worked.
 	function SharedMemory:write(at, source, from, count)
 		--: is(source, View)
+		--: returns(Boolean)
 		local sent = 0
 		while sent < count do
 			local n, reason = c.pwrite(self.fd, source:view(from + sent, count - sent), at + sent)
@@ -86,6 +88,7 @@ return function(c, memory, watch, share)
 	function M.take(fd, size)
 		--: is(fd, Descriptor)
 		--: is(size, Number)
+		--: returns(Optional(String))
 		local room, parts, got = memory.Bytes(CHUNK), {}, 0
 		while got < size do
 			local n, reason = c.pread(fd, room:part(0, min(CHUNK, size - got)), got)
@@ -101,6 +104,7 @@ return function(c, memory, watch, share)
 
 	local function nonblocking(fd)
 		--: is(fd, Descriptor)
+		--: returns()
 		-- O_ASYNC, O_DIRECT and O_NOATIME, the others that F_SETFL can change, are
 		-- turned off with this: nothing says that they are safe to set.
 		local flags = c.fcntl_F_GETFL(fd) or 0
@@ -145,10 +149,12 @@ return function(c, memory, watch, share)
 	-- C says so with an error.
 	local function takes_writes(fd)
 		--: is(fd, Descriptor)
-		return attempt(function()
+		--: returns(Boolean)
+		local worked, value = pcall(function()
 			c.write(fd, memory.view(""))
 			return true
-		end) or false
+		end)
+		return worked and value or false
 	end
 
 	-- Writes data to fd, a pipe or a socket, and closes it; done(ok)
@@ -158,6 +164,7 @@ return function(c, memory, watch, share)
 		--: is(fd, Descriptor)
 		--: is(data, String)
 		--: is(done, Optional(Function({ Boolean }, {})))
+		--: returns()
 		nonblocking(fd)
 		local bytes, sent = memory.view(data), 0
 		local function finish(ok)
@@ -187,6 +194,7 @@ return function(c, memory, watch, share)
 	function M.read_all(fd, done, most)
 		--: is(fd, Descriptor); is(most, Optional(Number))
 		--: is(done, Function({ Optional(String) }, {}))
+		--: returns(Function({}, {}))
 		nonblocking(fd)
 		local parts, room, count, is_over = {}, memory.Bytes(CHUNK), 0, false
 		local function close()
@@ -197,6 +205,7 @@ return function(c, memory, watch, share)
 		end
 		local function finish(data)
 			--: is(data, Optional(String))
+			--: returns()
 			close()
 			done(data)
 		end

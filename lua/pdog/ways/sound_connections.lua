@@ -244,6 +244,7 @@ return function(o, of)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, at, kept, noted = around.reach, around.part.at, around.kept, changes.new()
 		-- The key of the thing that is chosen once it's first shown, for a row.
 		local first = nil --: is(first, Optional(String))

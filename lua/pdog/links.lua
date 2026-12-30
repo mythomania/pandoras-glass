@@ -17,6 +17,7 @@ local M = {}
 
 function M.is_web(address)
 	--: is(address, String)
+	--: returns(Boolean)
 	local scheme = address:match("^(%a[%w+.-]*):")
 	scheme = scheme and texts.fold(scheme)
 	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts(address, "//")
@@ -40,6 +41,7 @@ end
 
 function M.is_followed(address)
 	--: is(address, String)
+	--: returns(Boolean)
 	-- Browsers leave out what can't be seen in a scheme, so nothing with it counts as having none.
 	return M.is_web(address) or not address:find("[%z\1-\32]") and not (address:match("^[^/?#]*") or ""):find(":", 1, true)
 end

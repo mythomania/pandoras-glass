@@ -37,12 +37,12 @@ return function(outside, read)
 			end
 			found.require, found.pairs = load_module, shuffled
 			-- What ends a program that takes too long goes through.
-			function found.attempt(f)
-				local result, why = attempt(f)
-				if why == "endless" then
-					error(why, 0)
+			function found.pcall(f)
+				local worked, value_or_why = pcall(f)
+				if not worked and value_or_why == "endless" then
+					error(value_or_why, 0)
 				end
-				return result, why
+				return worked, value_or_why
 			end
 			loaded[name] = outside.load_text(source, name, found)()
 		end

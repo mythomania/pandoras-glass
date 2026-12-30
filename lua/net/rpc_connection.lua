@@ -51,11 +51,7 @@ function M.connect(tools, reach, about, options)
 			local own = streams.link(stream, { got = function(bytes)
 				local take = push
 				if not take then return end
-				local _, problem = attempt(function()
-					take(bytes)
-					return true
-				end)
-				if problem then lose("it said what isn't JSON-RPC") end
+				if not pcall(function() take(bytes) end) then lose("it said what isn't JSON-RPC") end
 			end, ended = lose })
 			local made = rpc.peer(function(text) own:send(text .. "\n") end, options.hear, options.answer, options.answer_slowly)
 			push = rpc.lines(function(line)

@@ -72,6 +72,7 @@ return function(sys)
 	end
 	local function entry(list, key)
 		--: is(list, List(String))
+		--: returns(String)
 		for i = 1, #list - 1, 2 do
 			if list[i] == key then return list[i + 1] or "" end
 		end
@@ -99,6 +100,7 @@ return function(sys)
 	local function what_is_in(film, sane)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(sane, Function({ Function({}, { Number }), Number }, { Number }))
+		--: returns(String)
 		local out = {}
 		--: is(out, List(String))
 		local function tell(...)
@@ -179,6 +181,7 @@ return function(sys)
 		end
 		local function write(bytes)
 			--: is(bytes, memories.Bytes)
+			--: returns()
 			if not sys.place.write(0, bytes) then error("the shared memory can't be written", 0) end
 		end
 		local function begin(number, clock)
@@ -200,6 +203,7 @@ return function(sys)
 			--: is(ticks, List(Number))
 			local function add(tick)
 				--: is(tick, Number)
+				--: returns()
 				local at = #ticks
 				while at > 0 and (ticks[at] or 0) > tick do
 					ticks[at + 1] = ticks[at] or 0

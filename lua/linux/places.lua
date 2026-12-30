@@ -17,6 +17,7 @@ return function(files)
 	-- proc_pid_mountinfo(5) and fstab(5): what would break the line is written in octal.
 	local function plain(text)
 		--: is(text, String)
+		--: returns(String)
 		return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
 	end
 	-- The last line whose place has it is what is seen there.
@@ -43,6 +44,7 @@ return function(files)
 
 	local function said(path)
 		--: is(path, String)
+		--: returns(String)
 		return ((files.read_file(path) or ""):gsub("%s+$", ""))
 	end
 	-- Also what it's made of: a partition of a disk, or what is below an encryption or several disks as one.
@@ -73,6 +75,7 @@ return function(files)
 	-- Whether the system mounts something there at each start.
 	local function is_always_mounted(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		for line in (files.read_file("/etc/fstab") or ""):gmatch("[^\n]+") do
 			local at, how = line:match("^%s*[^#%s]%S*%s+(%S+)%s+%S+%s+(%S+)")
 			if at and how and plain(at) == path then

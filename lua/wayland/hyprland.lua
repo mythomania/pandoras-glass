@@ -124,7 +124,7 @@ function M.new(o)
 	local function found_in(value, tag)
 		--: is(value, Json); is(tag, String)
 		--: returns(Optional(Found))
-		return (attempt(function()
+		local worked, found_there = pcall(function()
 			local f = values.fields(value)
 			if f.pid ~= o.pid then return nil end
 			-- Without tags (older versions), the program's windows can't be distinguished.
@@ -133,7 +133,8 @@ function M.new(o)
 			local new = { address = values.text(f.address), x = x, y = y, w = w, h = h, floats = values.boolean(f.floating) }
 			--: is(new, Found)
 			return new
-		end))
+		end)
+		return worked and found_there or nil
 	end
 
 	-- told(nil): it doesn't exist.
@@ -162,10 +163,11 @@ function M.new(o)
 		--: returns()
 		read("cursorpos", function(value)
 			--: is(value, Optional(Json))
-			local at = attempt(function()
+			local worked, at = pcall(function()
 				local f = values.fields(value)
 				return { x = values.number(f.x), y = values.number(f.y) }
 			end)
+			if not worked then at = nil end
 			if at then told(at.x, at.y) else told(nil, 0) end
 		end)
 	end
@@ -180,7 +182,7 @@ function M.new(o)
 			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
 			local pointer, clients = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
 			local x, y = nil, 0 --: is(x, Optional(Number))
-			attempt(function()
+			pcall(function()
 				local at = values.fields(pointer)
 				for _, each in ipairs(values.items(clients)) do
 					local own = found_in(each, tag)
@@ -468,7 +470,8 @@ function M.new(o)
 			--: is(monitors, Optional(Json))
 			read("workspaces", function(workspaces)
 				--: is(workspaces, Optional(Json))
-				local new = monitors ~= nil and workspaces ~= nil and attempt(function()
+				local worked, new = pcall(function()
+					if monitors == nil or workspaces == nil then return nil end
 					local now = { screens = {}, by_id = {}, on = {}, seen = {} } --: is(now, Layout)
 					for _, each in ipairs(values.items(monitors)) do
 						local screen, id = screen_from(each)
@@ -485,7 +488,8 @@ function M.new(o)
 						if name then now.on[name] = values.text(f.monitor) end
 					end
 					return now
-				end) or nil
+				end)
+				new = worked and new or nil
 				if not new then complain("its monitors and workspaces can't be read") end
 				told(new)
 			end)
@@ -495,7 +499,7 @@ function M.new(o)
 	local function place_in(value, tag, now)
 		--: is(value, Json); is(tag, String); is(now, Layout)
 		--: returns(Optional(Place))
-		return (attempt(function()
+		local worked, found_there = pcall(function()
 			local found, f = found_in(value, tag), values.fields(value)
 			local on = found and now.by_id[values.number(f.monitor)]
 			-- While it's fullscreen, this isn't its normal position. The field was a boolean before 0.42.
@@ -503,7 +507,8 @@ function M.new(o)
 			-- Put away by set_hidden: where it is now isn't its place.
 			if values.text(values.fields(f.workspace).name) == M.HIDING then return nil end
 			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
-		end))
+		end)
+		return worked and found_there or nil
 	end
 
 	local function place_of(tag, now, told)
@@ -695,7 +700,8 @@ function M.new(o)
 			if not there then return done(false) end
 			read("clients", function(clients)
 				--: is(clients, Optional(Json))
-				local list = clients ~= nil and attempt(function()
+				if clients == nil then return done(false) end
+				local worked, list = pcall(function()
 					local out = {} --: is(out, List(Away))
 					for _, each in ipairs(values.items(clients)) do
 						local f = values.fields(each)
@@ -707,8 +713,8 @@ function M.new(o)
 					end
 					table.sort(out, function(a, b) return a.recency > b.recency end)
 					return out
-				end) or nil
-				if not list then return done(false) end
+				end)
+				if not worked then return done(false) end
 				if #list == 0 then return done(true) end
 				local new, old = {}, {} --: is(new, List(String)); is(old, List(String))
 				for _, one in ipairs(list) do
@@ -729,7 +735,8 @@ function M.new(o)
 			--: is(answer, Optional(String))
 			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
 			local clients, monitors = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
-			local standing = clients ~= nil and monitors ~= nil and attempt(function() return standing_in(clients, monitors) end) or nil
+			local worked, standing = pcall(function() return clients ~= nil and monitors ~= nil and standing_in(clients, monitors) or nil end)
+			standing = worked and standing or nil
 			if not standing then complain("where the windows are can't be read") end
 			told(standing)
 		end)

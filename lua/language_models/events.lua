@@ -17,12 +17,13 @@ local M = {}
 --: local Fields = schema.Fields
 --: Options = { tools = http.Tools, reach = streams.Reach, path = String, headers = List(http.Header), silent_ms = Number }
 --: Heard = { text = Optional(String), ending = Optional(OneOf("finished", "too long", "refused")), trouble = Optional(results.Trouble) }
---: Told = results.Told(results.Part(model.Piece))
+--: local Told = results.Told(results.Part(model.Piece))
 
 local function read(text)
 	--: is(text, String)
 	--: returns(Optional(Fields))
-	local value = attempt(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.read(text) end)
+	if not worked then value = nil end
 	return value ~= nil and schema.fields(value) or nil
 end
 

@@ -71,6 +71,7 @@ local function differences(change)
 		--: is(value, Optional(json.Json))
 		--: is(marks, Optional(json.Json))
 		--: is(name, String)
+		--: returns(Boolean)
 		return marks == true or is_marked(fields_of(marks)[name]) or value ~= nil and not is_nothing(value) and is_secret[json.write(value)] == true
 	end
 	local names, from, to = {}, {}, {}
@@ -103,6 +104,7 @@ return function(options)
 	local kept = nil --: is(kept, Optional(memory_file.MemoryFile))
 	local function forget(file)
 		--: is(file, memory_file.MemoryFile)
+		--: returns()
 		file.close()
 		if kept == file then kept = nil end
 	end

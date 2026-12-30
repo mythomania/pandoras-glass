@@ -20,6 +20,7 @@ function M.new() return setmetatable({ typed = "", at = -math.huge }, Ahead) end
 
 function Ahead:going(time)
 	--: is(time, Number)
+	--: returns(Boolean)
 	return self.typed ~= "" and time >= self.at and time - self.at < PAUSE_MS
 end
 

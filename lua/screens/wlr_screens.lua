@@ -82,6 +82,7 @@ local function connect(tools, reach, wants_powers, hearing)
 
 	local function drop(id)
 		--: is(id, Number)
+		--: returns()
 		handlers[id] = nil
 		for i, head in ipairs(heads) do
 			if head.id == id then
@@ -93,6 +94,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	local function hear_mode(head, id)
 		--: is(head, Head)
 		--: is(id, Number)
+		--: returns()
 		local mode = { id = id, width = 0, height = 0, refresh = 0 } --: is(mode, Mode)
 		head.modes[#head.modes + 1] = mode
 		handlers[id] = function(number, content)
@@ -106,6 +108,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	end
 	local function hear_head(id)
 		--: is(id, Number)
+		--: returns()
 		local head = { id = id, name = "", make = "", model = "", width_mm = MM_UNKNOWN, height_mm = MM_UNKNOWN, modes = {}, is_on = false, mode_id = nil, x = 0, y = 0, turn = 0, scale = 1 }
 		--: is(head, Head)
 		heads[#heads + 1] = head
@@ -138,6 +141,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	local function hear_manager(number, content)
 		--: is(number, Number)
 		--: is(content, String)
+		--: returns()
 		if number == 0 then hear_head(wire.read_u32(content, 0))
 		elseif number == 1 then
 			local now = wire.read_u32(content, 0)
@@ -148,6 +152,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	-- The name of a screen, and whether it's asleep.
 	local function hear_power(number)
 		--: is(number, Number)
+		--: returns()
 		if power_manager == 0 then return end
 		local power = { id = 0, number = number, name = "", is_on = nil } --: is(power, Power)
 		local output = new(function(event, content) if event == NAME then power.name = wire.read_string(content, 0) end end)
@@ -188,6 +193,7 @@ local function connect(tools, reach, wants_powers, hearing)
 
 	local function got(data)
 		--: is(data, String)
+		--: returns()
 		input = input .. data
 		while #input >= 8 and not is_closed do
 			local object, both = wire.read_u32(input, 0), wire.read_u32(input, 4)
@@ -198,10 +204,11 @@ local function connect(tools, reach, wants_powers, hearing)
 			input = input:sub(size + 1)
 			local handler = handlers[object]
 			if handler then
-				local ok = attempt(function()
+				local worked, ok = pcall(function()
 					handler(both % 65536, content)
 					return true
 				end)
+				if not worked then ok = nil end
 				if not ok then return finish("the desktop sends nonsense", true) end
 			end
 		end
@@ -239,6 +246,7 @@ end
 
 local function model_of(head)
 	--: is(head, Head)
+	--: returns(Optional(String))
 	local both = (head.make .. " " .. head.model):gsub("^%s+", ""):gsub("%s+$", "")
 	return both ~= "" and both or nil
 end
@@ -327,6 +335,7 @@ return function(tools, reach)
 			local by_name = {} --: is(by_name, Map(String, screens.Placement))
 			local function refuse(why)
 				--: is(why, String)
+				--: returns()
 				over()
 				told(results.failed(why))
 			end

@@ -22,6 +22,7 @@ local UnreadText_originals = weak_map() --: is(UnreadText_originals, Map(propert
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, Place)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -39,6 +40,7 @@ function kinds.Text(watcher)
 end
 function texts.Text(value)
 	--: is(value, Text)
+	--: returns(String)
 	return watching.fields("Text", watching.field("name", watching.quoted(value.name)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -71,11 +73,13 @@ function kinds.UnreadText(watcher)
 end
 function texts.UnreadText(value)
 	--: is(value, property.UnreadText)
+	--: returns(String)
 	return watching.fields("UnreadText", watching.field("name", watching.quoted(value.name)))
 end
 function walks.UnreadText(value, visitor)
 	--: is(value, property.UnreadText)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.UnreadText
 	if take then take(value) end
 end
@@ -87,6 +91,7 @@ function kinds.OwnNumber(_)
 end
 function texts.OwnNumber(value)
 	--: is(value, property.OwnNumber)
+	--: returns(String)
 	return watching.fields("OwnNumber", watching.field("name", watching.quoted(value.name)) .. watching.field("number", watching.number_text(value.number)))
 end
 
@@ -97,6 +102,7 @@ function kinds.Time(_)
 end
 function texts.Time(value)
 	--: is(value, property.Time)
+	--: returns(String)
 	return watching.fields("Time", watching.field("name", watching.quoted(value.name)) .. watching.field("unix_seconds", watching.number_text(value.unix_seconds)))
 end
 
@@ -107,6 +113,7 @@ function kinds.YesOrNo(_)
 end
 function texts.YesOrNo(value)
 	--: is(value, property.YesOrNo)
+	--: returns(String)
 	return watching.fields("YesOrNo", watching.field("name", watching.quoted(value.name)) .. watching.field("is_so", watching.boolean_text(value.is_so)))
 end
 
@@ -115,6 +122,7 @@ function kinds.Property(watcher)
 	--: returns(watching.Kind(property.Property, Property))
 	local function note(value)
 		--: is(value, property.Property)
+		--: returns(Property)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
 		elseif value.is == "number" then return kinds.OwnNumber(watcher).note(value)
 		elseif value.is == "time" then return kinds.Time(watcher).note(value)
@@ -124,6 +132,7 @@ function kinds.Property(watcher)
 end
 function texts.Property(value)
 	--: is(value, Property)
+	--: returns(String)
 		if value.is == "text" then return texts.Text(value)
 		elseif value.is == "number" then return texts.OwnNumber(value)
 		elseif value.is == "time" then return texts.Time(value)
@@ -137,6 +146,7 @@ function kinds.Has(_)
 end
 function texts.Has(value)
 	--: is(value, property.Has)
+	--: returns(String)
 	return watching.fields("Has", watching.field("name", watching.quoted(value.name)))
 end
 
@@ -153,6 +163,7 @@ function kinds.TextHas(watcher)
 end
 function texts.TextHas(value)
 	--: is(value, TextHas)
+	--: returns(String)
 	return watching.fields("TextHas", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -169,6 +180,7 @@ function kinds.TextIs(watcher)
 end
 function texts.TextIs(value)
 	--: is(value, TextIs)
+	--: returns(String)
 	return watching.fields("TextIs", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("text", watching.content_text(value.text)))
 end
 
@@ -179,6 +191,7 @@ function kinds.NumberFromTo(_)
 end
 function texts.NumberFromTo(value)
 	--: is(value, property.NumberFromTo)
+	--: returns(String)
 	return watching.fields("NumberFromTo", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("from", watching.optional_text(watching.number_text)(value.from)) .. watching.field("to", watching.optional_text(watching.number_text)(value.to)))
 end
 
@@ -189,6 +202,7 @@ function kinds.TimeFromBefore(_)
 end
 function texts.TimeFromBefore(value)
 	--: is(value, property.TimeFromBefore)
+	--: returns(String)
 	return watching.fields("TimeFromBefore", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("from_unix_seconds", watching.optional_text(watching.number_text)(value.from_unix_seconds)) .. watching.field("before_unix_seconds", watching.optional_text(watching.number_text)(value.before_unix_seconds)))
 end
 
@@ -199,6 +213,7 @@ function kinds.IsSo(_)
 end
 function texts.IsSo(value)
 	--: is(value, property.IsSo)
+	--: returns(String)
 	return watching.fields("IsSo", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("is_so", watching.boolean_text(value.is_so)))
 end
 
@@ -215,6 +230,7 @@ function kinds.Not(watcher)
 end
 function texts.Not(value)
 	--: is(value, Not)
+	--: returns(String)
 	return watching.fields("Not", watching.field("condition", texts.Condition(value.condition)))
 end
 
@@ -231,6 +247,7 @@ function kinds.AnyOf(watcher)
 end
 function texts.AnyOf(value)
 	--: is(value, AnyOf)
+	--: returns(String)
 	return watching.fields("AnyOf", watching.field("conditions", watching.list_text(texts.Condition)(value.conditions)))
 end
 
@@ -239,6 +256,7 @@ function kinds.Condition(watcher)
 	--: returns(watching.Kind(property.Condition, Condition))
 	local function note(value)
 		--: is(value, property.Condition)
+		--: returns(Condition)
 		if value.is == "has" then return kinds.Has(watcher).note(value)
 		elseif value.is == "text has" then return kinds.TextHas(watcher).note(value)
 		elseif value.is == "text is" then return kinds.TextIs(watcher).note(value)
@@ -252,6 +270,7 @@ function kinds.Condition(watcher)
 end
 function texts.Condition(value)
 	--: is(value, Condition)
+	--: returns(String)
 		if value.is == "has" then return texts.Has(value)
 		elseif value.is == "text has" then return texts.TextHas(value)
 		elseif value.is == "text is" then return texts.TextIs(value)
@@ -272,6 +291,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	walks.UnreadText(call.on, visitor)
 end
 

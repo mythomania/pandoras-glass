@@ -37,7 +37,7 @@ function M.read(words, clock_of)
 	--: is(words, Words)
 	--: is(clock_of, Function({ String }, { Optional(Number) }))
 	--: returns(Optional(repeats.Repeats), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local unit = UNITS[(words.FREQ or ""):upper()]
 		if not unit then error("it doesn't specify how often it repeats", 0) end
 		local every, count, until_ = tonumber(words.INTERVAL or "1"), tonumber(words.COUNT or ""), words.UNTIL
@@ -59,6 +59,8 @@ function M.read(words, clock_of)
 		--: is(own, repeats.Repeats)
 		return own
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 function M.write(rule, until_)
@@ -74,6 +76,7 @@ function M.write(rule, until_)
 	local function add(name, list)
 		--: is(name, String)
 		--: is(list, List(Number))
+		--: returns()
 		if #list > 0 then words[name] = table.concat(list, ",") end
 	end
 	add("BYMONTH", rule.months)

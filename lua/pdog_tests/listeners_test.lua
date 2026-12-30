@@ -235,7 +235,7 @@ T.a_port_that_is_taken = function()
 		c.close(other)
 	end
 	for _, wrong in ipairs({ -1, 65536, 1.5 }) do
-		eq(attempt(function() return listen(wrong, function() end) end), nil)
+		eq((pcall(function() return listen(wrong, function() end) end)), false)
 	end
 end
 

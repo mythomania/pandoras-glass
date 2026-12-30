@@ -61,6 +61,7 @@ function M.new(browser, picture_at, open, wanted)
 	end } --: is(own, fillings.Filled)
 	local function failed(why)
 		--: is(why, String)
+		--: returns()
 		own.why = why
 		own_changes:wrote("")
 	end
@@ -73,6 +74,7 @@ function M.new(browser, picture_at, open, wanted)
 	-- draw(pen): in the picture's own pixels.
 	local function compose(seen, draw)
 		--: is(seen, Part); is(draw, Function({ browsers.CanvasContext }, {}))
+		--: returns()
 		if is_over then return end
 		local by = scale_of(seen)
 		local w, h = max(1, floor(seen.width * by + 0.5)), max(1, floor(seen.height * by + 0.5))
@@ -119,6 +121,7 @@ function M.new(browser, picture_at, open, wanted)
 
 	local function from_tiles(of, seen)
 		--: is(of, stepped.Stepped(String)); is(seen, Part)
+		--: returns()
 		local eye, by = stepped.viewer({ of = of, share = function() return 1 end, is_far = true }), scale_of(seen) --: is(eye, stepped.Viewer(String))
 		stops[#stops + 1] = function() eye.stop() end
 		stops[#stops + 1] = until_done(browser, function()

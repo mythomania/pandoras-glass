@@ -36,6 +36,7 @@ function Processor:moving(_, _, now, rest, _, _, _, _, contents)
 	--: is(now, Affine)
 	--: is(rest, Optional(painters.Place))
 	--: is(contents, painters.Contents)
+	--: returns()
 	local place = rest or { by = now, snap = nil }
 	--: is(place, painters.Place)
 	contents(self, place)
@@ -52,27 +53,32 @@ function Processor:fill(x, y, w, h, color) raster.fill(self.s, x, y, w, h, color
 function Processor:round_rect(x, y, w, h, r, fill, bw, border)
 	--: is(fill, Optional(Number))
 	--: is(border, Optional(Number))
+	--: returns()
 	raster.round_rect(self.s, x, y, w, h, r, fill, bw, border)
 end
 
 function Processor:stroke(points, t, color)
 	--: is(points, List(Number))
+	--: returns()
 	raster.stroke(self.s, points, t, color)
 end
 
 function Processor:mask(image, x, y, color)
 	--: is(image, outlines.Image)
+	--: returns()
 	if image.alpha then raster.mask(self.s, image.alpha, image.w, image.h, x, y, color) end
 end
 
 function Processor:image(px, w, h, x, y, is_opaque)
 	--: is(px, memory.UInt32s)
 	--: is(is_opaque, Optional(Boolean))
+	--: returns()
 	raster.image(self.s, px, w, h, x, y, is_opaque)
 end
 
 function Processor:color(source, color)
 	--: is(source, covers.Source)
+	--: returns()
 	raster.paint(self.s, source, self.x0, self.y0, self.x1, self.y1, color, nil)
 end
 
@@ -80,6 +86,7 @@ function Processor:paint(source, paint, by)
 	--: is(source, covers.Source)
 	--: is(paint, paints.Paint)
 	--: is(by, Affine)
+	--: returns()
 	local s = self.s
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.w, bottom = s.h,
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = s.later }
@@ -91,6 +98,7 @@ end
 function Processor:whole(as, contents)
 	--: is(as, As)
 	--: is(contents, Function({ Painter }, {}))
+	--: returns()
 	local s, source, solid = self.s, as.source, as.solid
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 	if as.blend == "normal" and not as.alone then
@@ -117,6 +125,7 @@ end
 
 function Processor:bent(bend, is_coarse, contents)
 	--: is(bend, bends.Bend); is(is_coarse, Boolean); is(contents, Function({ Painter, bends.Level }, {}))
+	--: returns()
 	local s = self.s
 	for index, level in ipairs(bend.levels) do
 		local from = raster.level(s, level.w, level.h)
@@ -132,6 +141,7 @@ end
 
 function Processor:filtered(plan, x0, y0, x1, y1, contents)
 	--: is(plan, filters.Plan); is(contents, Function({ Painter }, {}))
+	--: returns()
 	local s, first, passes = self.s, plan.first, plan.passes
 	local w, h = first.w, first.h
 	for index = 1, #passes - 1 do

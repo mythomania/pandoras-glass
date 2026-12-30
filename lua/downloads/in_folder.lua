@@ -33,7 +33,8 @@ local TELL_MS = 200
 local function read_record(text)
 	--: is(text, String)
 	--: returns(Optional(Record))
-	local value = attempt(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.read(text) end)
+	if not worked then value = nil end
 	local own = value ~= nil and schema.fields(value) or nil
 	local address, name = own and schema.text(own.address), own and schema.text(own.name)
 	if not own or not address or not name then return nil end
@@ -213,7 +214,8 @@ function M.open(options, told)
 							local add_file = options.folder.add_file
 							if not one then
 								if not add_file then return finish(results.failed(NOTHING_ADDED), name) end
-								return add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end)
+								add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end)
+								return
 							end
 							one.file.file.read(function(content)
 								if content.is ~= "done" then return finish(content, name) end
@@ -230,10 +232,13 @@ function M.open(options, told)
 							--: is(i, Number)
 							--: returns()
 							local one = pieces[i]
-							if not one then return writing.finish(function(result)
-								if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
-								finish(result, name)
-							end) end
+							if not one then
+								writing.finish(function(result)
+									if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
+									finish(result, name)
+								end)
+								return
+							end
 							one.file.file.read(function(content)
 								if content.is ~= "done" then return writing.give_up(function() finish(content, name) end) end
 								writing.write(content.value, function(written)

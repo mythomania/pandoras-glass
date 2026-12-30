@@ -29,6 +29,7 @@ local function day_of(text)
 end
 local function written(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
 end
 

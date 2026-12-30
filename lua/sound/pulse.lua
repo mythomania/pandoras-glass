@@ -57,6 +57,7 @@ end
 -- nil: no text.
 function M.text(s)
 	--: is(s, Optional(String))
+	--: returns(String)
 	return s and "t" .. s .. "\0" or "N"
 end
 -- Floats, the lowest byte first.
@@ -64,6 +65,7 @@ function M.format(rate, channels) return "a" .. char(5, channels) .. bytes4(rate
 -- Where each channel is heard.
 function M.places(places)
 	--: is(places, List(Number))
+	--: returns(String)
 	local out = { "m", char(#places) }
 	for _, place in ipairs(places) do out[#out + 1] = char(place) end
 	return table.concat(out)
@@ -89,6 +91,7 @@ Reader.__index = Reader
 
 function Reader:take(tag, size)
 	--: is(tag, String)
+	--: returns(Number)
 	local s, pos = self.message, self.pos
 	if s:sub(pos, pos) ~= tag or #s < pos + size then error("a message isn't as the protocol says") end
 	self.pos = pos + 1 + size
@@ -97,6 +100,7 @@ end
 
 local function word(s, pos)
 	--: is(s, String)
+	--: returns(Number)
 	local a, b, c, d = s:byte(pos, pos + 3)
 	if not (a and b and c and d) then error("a message is incomplete") end
 	return a * 16777216 + b * 65536 + c * 256 + d
@@ -114,6 +118,7 @@ end
 -- 64 bits, exact up to 2^53. tag: "U" for microseconds, "r" with a sign.
 function Reader:long(tag)
 	--: is(tag, String)
+	--: returns(Number)
 	local pos = self:take(tag, 8)
 	local high = word(self.message, pos)
 	if tag == "r" and high >= 2147483648 then high = high - 4294967296 end
@@ -142,6 +147,7 @@ end
 
 local function reader(message)
 	--: is(message, String)
+	--: returns(Reader)
 	return setmetatable({ message = message, pos = 1 }, Reader)
 end
 
@@ -158,6 +164,7 @@ Connection.__index = Connection
 local function lose(self, why)
 	--: is(self, Connection)
 	--: is(why, String)
+	--: returns()
 	if self.dead then return end
 	self.dead = why
 	self.socket:close()
@@ -167,6 +174,7 @@ end
 -- Sends what there's room for, and the rest when there is again.
 local function flush(self)
 	--: is(self, Connection)
+	--: returns()
 	local fd = self.socket.fd
 	while not self.dead do
 		local first = self.out[self.first]
@@ -190,6 +198,7 @@ end
 local function push(self, view)
 	--: is(self, Connection)
 	--: is(view, View)
+	--: returns()
 	self.last = self.last + 1
 	self.out[self.last] = view
 end
@@ -201,6 +210,7 @@ local function head(size, channel) return bytes4(size) .. bytes4(channel) .. ("\
 function Connection:ask(command, arguments, answered)
 	--: is(arguments, String)
 	--: is(answered, Answered)
+	--: returns()
 	if self.dead then return end
 	self.tag = self.tag + 1
 	self.waiting[self.tag] = answered
@@ -213,6 +223,7 @@ end
 -- those that the stream has.
 function Connection:send(stream, samples)
 	--: is(samples, View)
+	--: returns()
 	if self.dead then return end
 	push(self, self.opts.memory.view(head(samples:size(), stream)))
 	push(self, samples)
@@ -222,6 +233,7 @@ end
 local function read(self, message)
 	--: is(self, Connection)
 	--: is(message, String)
+	--: returns()
 	local r = reader(message)
 	local command, tag = r:number(), r:number()
 	if command ~= M.COMMANDS.reply and command ~= M.COMMANDS.error then
@@ -242,6 +254,7 @@ end
 -- Reads some of what has arrived. If there's more, on_ready is called again.
 local function receive(self)
 	--: is(self, Connection)
+	--: returns()
 	local got, why = self.socket:recv(4096, 0)
 	if not got then return lose(self, why == "closed" and "the sound server went away" or why or "receiving failed") end
 	self.input = self.input .. got.data
@@ -264,6 +277,7 @@ end
 
 function M.connection(opts)
 	--: is(opts, Options)
+	--: returns(Connection)
 	local out, waiting = {}, {}
 	--: is(out, Map(Number, View))
 	--: is(waiting, Map(Number, Answered))
@@ -271,11 +285,10 @@ function M.connection(opts)
 	local self = setmetatable({ opts = opts, socket = opts.socket, input = "", out = out, first = 1, last = 0, tag = 0, waiting = waiting,
 		is_full = false, is_in = false, dead = nil, on_ready = function() end }, Connection)
 	function self.on_ready()
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			receive(self)
-			return true
 		end)
-		if not ok then lose(self, "the sound server sends nonsense: " .. (why or "")) end
+		if not ok then lose(self, "the sound server sends nonsense: " .. why) end
 		flush(self)
 	end
 	local fd = opts.socket.fd

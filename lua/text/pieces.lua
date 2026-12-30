@@ -151,6 +151,7 @@ end
 
 function M.length(all)
 	--: is(all, Pieces)
+	--: returns(Number)
 	return all.bytes
 end
 

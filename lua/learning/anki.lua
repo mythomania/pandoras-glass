@@ -275,6 +275,7 @@ function M.open(options)
 				if not note then return told({ is = "unclear", why = "Anki didn't confirm the change" }) end
 				local function lost(trouble)
 					--: is(trouble, results.Trouble)
+					--: returns()
 					told({ is = "unclear", why = "it was added, but then an error occurred: " .. results.why(trouble) })
 				end
 				ask(steps, "findCards", { query = ("nid:%d"):format(note) }, false, lost, function(found)

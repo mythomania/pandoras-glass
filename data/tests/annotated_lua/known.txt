@@ -86,9 +86,6 @@
    help: write a function with a name of its own, and call it
 == 1/15
 4: missing field 'name' in Song
-== 1/16
-1: 'pcall' is not supported
-   help: use 'attempt' instead
 == 1/18
 1: 'select' is not supported
    help: use a list instead

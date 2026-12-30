@@ -44,6 +44,7 @@ function call.Setup(object, features, options, done)
 	--: is(features, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Setup", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -56,6 +57,7 @@ function call.StartClientInitiatedSession(object, session_type, options, done)
 	--: is(session_type, Number)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "StartClientInitiatedSession", signature = "u", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -69,6 +71,7 @@ function call.AcceptNetworkInitiatedSession(object, session_id, accept, options,
 	--: is(accept, Boolean)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "AcceptNetworkInitiatedSession", signature = "ub", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -81,6 +84,7 @@ function call.CancelSession(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "CancelSession", signature = "", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
 end
@@ -88,6 +92,7 @@ end
 function hear.SessionStateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(SessionStateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "SessionStateChanged", "iiu", function(from)
 		--: is(from, wire.Reader)
 		local all = { old_session_state = from:i(), new_session_state = from:i(), session_state_failed_reason = from:u() }
@@ -100,6 +105,7 @@ function read.Features(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Features", "u", calls.reading.u, options, done)
 end
 
@@ -107,6 +113,7 @@ function read.PendingNetworkInitiatedSessions(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(List(Struct_uu)), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PendingNetworkInitiatedSessions", "a(uu)", reading.aSuuE, options, done)
 end
 
@@ -114,6 +121,7 @@ function read.SessionType(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SessionType", "u", calls.reading.u, options, done)
 end
 
@@ -121,6 +129,7 @@ function read.SessionState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SessionState", "i", calls.reading.i, options, done)
 end
 
@@ -173,6 +182,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

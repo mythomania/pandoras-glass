@@ -203,6 +203,7 @@ return function(options)
 	end
 	local function moved(key, new_key)
 		--: is(key, String); is(new_key, String)
+		--: returns()
 		if key == new_key then return end
 		local who = who_of(key)
 		whos[key], whos[new_key], keys[who] = nil, who, new_key
@@ -220,12 +221,14 @@ return function(options)
 		local at_once = keeping.write_all
 		local function heard_of(wrote)
 			--: is(wrote, List(keepings.Wrote))
+			--: returns()
 			for _, one in ipairs(writes) do for _, key in ipairs({ one.key or "", one.new_key or "" }) do if key ~= "" then heard_something(key) end end end
 			for _, one in ipairs(wrote) do if one.key ~= "" then heard_something(one.key) end end
 		end
 		heard_of({})
 		local function next_(done)
 			--: is(done, List(keepings.Wrote))
+			--: returns()
 			heard_of(done)
 			go_on_with(done)
 		end
@@ -387,6 +390,7 @@ return function(options)
 			local again = load
 			local function lose(trouble)
 				--: is(trouble, results.Trouble)
+				--: returns()
 				heard_something(nil)
 				fail(trouble)
 			end
@@ -425,6 +429,7 @@ return function(options)
 				table.sort(all, function(a, b) return a.key < b.key end)
 				local function take(key, own)
 					--: is(key, String); is(own, Seen)
+					--: returns()
 					now[key] = own
 					local head = own.head
 					if head then heads[#heads + 1] = head else files[#files + 1] = key end
@@ -1142,6 +1147,7 @@ return function(options)
 	if notation.has_days then
 		own.note_of_day = function(day, told)
 			--: is(day, days.Day); is(told, results.Told(Note))
+			--: returns(Running)
 			if not days.is_real(day) then return later(told, results.failed("there is no such day")) end
 			return place(function(index)
 				local head = index.of_day[keepings.day_text(day)]
@@ -1163,6 +1169,7 @@ return function(options)
 	if follow then
 		own.follow_changes = function(follower)
 			--: is(follower, results.Follower(notebooks.Happening))
+			--: returns(Running)
 			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
 			--: is(known, Optional(Map(String, Head))); is(following, Optional(Running))
 			local steady = results.steady(follower)

@@ -25,6 +25,7 @@ return function(o, voices, stage, repositories, more)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, types, folder_at = around.reach, around.types, around.part.at
 		local all_now, token, is_told = listed.of({}), 0, false --: is(all_now, listed.Listed); is(token, Number)
 		local look_again, ask_again = nil, nil

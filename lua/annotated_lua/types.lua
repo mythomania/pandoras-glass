@@ -18,8 +18,12 @@
 --             own file: anywhere else there is one of it. of: { table, key } if it is the type of
 --             a field, or of any item without a key; or { node, name } of a parameter
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
---   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
+--   prim      { name, plain? }: Number, String or Boolean. plain: which of them it is at runtime; one of the library that only has
+--             a name has none. declared, file, parents, parents_from: of a named one such as `SongName = String`, as those of a table
+--   literal   { value, base }: one string or boolean
+--   stored    { of }: in a demand. What `is` makes a named prim of: one already, or what is the same at runtime
 --   nil, top                                              some     in a demand: anything but nil
+--   none      in a demand: nil, or what a function gives whose type states no results
 --   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. is_loop:
 --             it is that of a `for`, which ends when the first result is nil. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
@@ -57,6 +61,7 @@
 --     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name. is_unread: surely nothing else has the type of an entry
+--   library: of the tables of Lua's library, as "string", and of what the methods of strings are read of
 --   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
 --   copy_of: what it was instantiated from, for javascript/proof.lua. One that a declared type is made of has none.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
@@ -73,6 +78,7 @@
 local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
 local new_generics = require("annotated_lua.generics")
+local new_lines = require("annotated_lua.lines")
 local readonly = require("annotated_lua.readonly")
 
 -- The bounds of every variable that has none yet, and what it has seen: most never get any. `types.grow` gives a
@@ -89,11 +95,11 @@ for name in ([[index newindex gc mode eq len lt le concat call add sub mul div m
 end
 
 return function(state)
-	local types = {}
+	local types, lines = {}, nil
 
-	types.NUMBER = { kind = "prim", name = "Number" }
-	types.STRING = { kind = "prim", name = "String" }
-	types.BOOLEAN = { kind = "prim", name = "Boolean" }
+	types.NUMBER = { kind = "prim", name = "Number", plain = "Number" }
+	types.STRING = { kind = "prim", name = "String", plain = "String" }
+	types.BOOLEAN = { kind = "prim", name = "Boolean", plain = "Boolean" }
 	types.NIL = { kind = "nil" }
 	types.TOP = { kind = "top" }
 	-- What a function gives whose type states no results, and what it gets after the parameters that its type states.
@@ -102,12 +108,17 @@ return function(state)
 	-- In a demand: nothing may arrive.
 	local NOTHING = { kind = "nothing" }
 	types.SOME = { kind = "some" }
+	types.NONE = { kind = "none" }
 	-- In a demand: whoever has the value may change it. What a method gets that changes what it is called on. readonly_by?: only if that gets changeable
 	types.CHANGED = { kind = "changed" }
 	types.ONCE = { types.CHANGED, types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
-		types.SOME }
+		types.SOME, types.NONE }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 	local IS_NIL = { kind = "nil" }
+	local PLAIN = { Number = NUMBER, String = STRING, Boolean = BOOLEAN }
+
+	-- { [name] = type }: those that lua_library.lua declares, which every file can name
+	types.provided = {}
 
 	local literals = {}
 	function types.literal(value)
@@ -1085,7 +1096,7 @@ return function(state)
 		if test.kind == "truthy" then
 			if kind == "nil" then
 				return false
-			elseif type == BOOLEAN or kind == "top" then
+			elseif kind == "prim" and type.plain == "Boolean" or kind == "top" then
 				return nil
 			end
 			return kind ~= "literal" or type.value ~= false
@@ -1098,8 +1109,8 @@ return function(state)
 			if kind == "top" then
 				return nil
 			end
-			local name = kind == "literal" and type.base.name or kind == "prim" and type.name
-			if name and not LUA_TYPES[name] then
+			local name = kind == "literal" and type.base.name or type.plain
+			if kind == "prim" and not name then
 				-- One of library.lua that only has a name says nothing of what it is.
 				return nil
 			end
@@ -1140,7 +1151,27 @@ return function(state)
 	end
 
 	local function base_of(type)
+		if type.kind == "prim" and type.parents then
+			return as_parent(type, PLAIN[type.plain]) or type
+		end
 		return type.kind == "literal" and type.base or type.kind == "param" and type.of or type
+	end
+
+	types.base_of = base_of
+
+	-- What `is` demands of a value that it makes one of `wanted`.
+	function types.stored(wanted)
+		if wanted.kind == "prim" and wanted.declared then
+			return { kind = "stored", of = wanted }
+		elseif wanted.kind == "union" and not wanted.name and not wanted.viewed then
+			local members, is_same = {}, true
+			for index, member in ipairs(wanted.members) do
+				members[index] = types.stored(member)
+				is_same = is_same and members[index] == member
+			end
+			return is_same and wanted or types.union(members)
+		end
+		return wanted
 	end
 
 	-- Whether a function can be handed over where this is demanded.
@@ -1155,11 +1186,14 @@ return function(state)
 
 	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
 	-- nil if only their parts can say so, as with two functions.
-	local function is_a(lower, upper)
+	local is_a
+	function is_a(lower, upper)
 		lower, upper = lower.view_of or lower, upper.view_of or upper
 		local left, right = lower.kind, upper.kind
 		if lower == upper or right == "top" or right == "changed" or base_of(lower) == upper then
 			return true
+		elseif right == "stored" then
+			return base_of(lower) == PLAIN[upper.of.plain] or is_a(lower, upper.of)
 		elseif right == "some" then
 			return left ~= "nil" and left ~= "top" and (left ~= "param" or lower.of ~= nil)
 		elseif upper.declared or upper.open then
@@ -1189,7 +1223,7 @@ return function(state)
 			if member.kind == "var" or member.kind == "top" then
 				variable = member
 			elseif is_a(lhs, member) ~= false and (member.declared or (member.view_of or member).open
-				or lhs.kind == "function" or not (own.declared or own.bound)) then
+				or lhs.kind == "function" or lhs.kind == "prim" or not (own.declared or own.bound)) then
 				-- The types in an annotation can be told apart, so there is only one.
 				found = found or member
 			end
@@ -1438,6 +1472,22 @@ return function(state)
 			end
 		elseif rhs.is_loop then
 			given = given.present or given
+		end
+		if wanted.lines and wanted.lines ~= given.lines and not given.is_never then
+			-- Each way in which it returns has to be one of those that are asked for, as whoever tests one of the values concludes the others from it.
+			for _, one in ipairs(given.lines or { given }) do
+				local line = lines.line_of(one, wanted.lines)
+				if not line then
+					state.site = site
+					state.fail("lines", lhs, rhs, from, to, one)
+					break
+				end
+				for index, target in ipairs(line) do
+					constrain(at(one, index), target, from, to)
+				end
+			end
+			state.is_inner = was_inner
+			return
 		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do
@@ -2072,7 +2122,11 @@ return function(state)
 			if entry and entry.tag or rhs.is_impossible then
 				state.fail("unhandled", lhs, rhs, from, to)
 			end
-		elseif right == "some" then
+		elseif right == "none" then
+			if left ~= "nil" and not lhs.unstated then
+				state.fail("returned", lhs, rhs, from, to)
+			end
+		elseif right == "some" or right == "stored" then
 			if not is_a(lhs, rhs) then
 				state.fail("kind", lhs, rhs, from, to)
 			end
@@ -2105,7 +2159,7 @@ return function(state)
 			and not rhs.open then
 			-- The methods of strings.
 			constrain_table(state.string_library, rhs, from, to, lhs)
-		elseif base_of(lhs) ~= rhs then
+		elseif base_of(lhs) ~= rhs and not (left == "prim" and as_parent(lhs, rhs)) then
 			state.fail("kind", lhs, rhs, from, to)
 		end
 	end)
@@ -2144,5 +2198,6 @@ return function(state)
 	end
 
 	new_generics(state, types)
+	lines = new_lines(types)
 	return types
 end

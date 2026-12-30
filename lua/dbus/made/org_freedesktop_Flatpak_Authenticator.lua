@@ -22,12 +22,14 @@ local writing = {}
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
 function writing.SssiaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Struct_ssiaDsvE)
+	--: returns()
 	to:struct()
 	to:s(value.item1)
 	to:s(value.item2)
@@ -38,6 +40,7 @@ end
 function writing.aSssiaDsvEE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(Struct_ssiaDsvE))
+	--: returns()
 	wire.write_items(to, 8, value, writing.SssiaDsvEE)
 end
 
@@ -52,6 +55,7 @@ function call.RequestRefTokens(object, handle_token, authenticator_options, remo
 	--: is(parent_window, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(RequestRefTokensAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "RequestRefTokens", signature = "sa{sv}ssa(ssia{sv})a{sv}s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -74,6 +78,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -108,6 +113,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

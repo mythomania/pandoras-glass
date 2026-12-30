@@ -72,6 +72,7 @@ return function(o, of)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, types, at = around.reach, around.types, around.part.at
 		-- What is shown: the keys of the rows whose items are there, each item, and the trash's folders as they were listed last.
 		local keys, items, by_at, folders = {}, {}, {}, {}

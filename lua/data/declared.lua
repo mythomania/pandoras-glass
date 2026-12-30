@@ -190,6 +190,7 @@ end
 
 local function described(at, name, type_, about)
 	--: is(at, At); is(name, String); is(type_, types.Type); is(about, String)
+	--: returns()
 	at.declared[name] = true
 	local fields = at.fields
 	if fields then fields[#fields + 1] = { name = name, type = type_, is_required = false, about = about ~= "" and about or nil } end

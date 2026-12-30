@@ -40,6 +40,7 @@ end
 local function times(a, b)
 	--: is(a, Number)
 	--: is(b, Number)
+	--: returns(Number)
 	if a == 0 or b == 0 then return 0 end
 	return POWER[((LOG[a] or 0) + (LOG[b] or 0)) % 255] or 0
 end
@@ -48,6 +49,7 @@ end
 local function check_of(block, count)
 	--: is(block, List(Number))
 	--: is(count, Number)
+	--: returns(List(Number))
 	local divisor, rest = { 1 }, {}
 	--: is(divisor, List(Number))
 	--: is(rest, List(Number))
@@ -69,11 +71,13 @@ local function codewords(text, version, room, wide)
 	--: is(version, Version)
 	--: is(room, Number)
 	--: is(wide, Boolean)
+	--: returns(List(Number))
 	local data, left, bits = {}, 0, 0
 	--: is(data, List(Number))
 	local function put(value, count)
 		--: is(value, Number)
 		--: is(count, Number)
+		--: returns()
 		for i = count - 1, 0, -1 do
 			left, bits = left * 2 + band(rshift(value, i), 1), bits + 1
 			if bits == 8 then
@@ -119,6 +123,7 @@ local function with_rest(value, divisor, count)
 	--: is(value, Number)
 	--: is(divisor, Number)
 	--: is(count, Number)
+	--: returns(Number)
 	local rest = value
 	for _ = 1, count do rest = bxor(lshift(rest, 1), rshift(rest, count - 1) * divisor) end
 	return lshift(value, count) + rest
@@ -137,6 +142,7 @@ local MASKS = {
 local function penalty(cells, size)
 	--: is(cells, List(Number))
 	--: is(size, Number)
+	--: returns(Number)
 	local points, dark = 0, 0
 	for turned = 0, 1 do
 		local along, across = turned == 0 and 1 or size, turned == 0 and size or 1
@@ -183,6 +189,7 @@ local function drawn(words, version, number)
 		--: is(x, Number)
 		--: is(y, Number)
 		--: is(is_dark, Boolean)
+		--: returns()
 		if x < 0 or y < 0 or x >= size or y >= size then return end
 		cells[y * size + x + 1], fixed[y * size + x + 1] = is_dark and 1 or 0, true
 	end
@@ -195,6 +202,7 @@ local function drawn(words, version, number)
 		--: is(mx, Number)
 		--: is(my, Number)
 		--: is(far, Number)
+		--: returns()
 		for y = -far, far do
 			for x = -far, far do
 				local ring = math.max(math.abs(x), math.abs(y))
@@ -220,6 +228,7 @@ local function drawn(words, version, number)
 	-- Twice which mask it is, and the level.
 	local function set_format(mask)
 		--: is(mask, Number)
+		--: returns()
 		local info = bxor(with_rest(8 + mask, 0x537, 10), 0x5412)
 		for i = 0, 14 do
 			local is_dark = band(rshift(info, i), 1) == 1
@@ -247,6 +256,7 @@ local function drawn(words, version, number)
 	end
 	local function flip(mask)
 		--: is(mask, Function({ Number, Number }, { Number }))
+		--: returns()
 		for y = 0, size - 1 do
 			for x = 0, size - 1 do
 				local i = y * size + x + 1

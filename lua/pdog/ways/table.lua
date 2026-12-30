@@ -137,7 +137,7 @@ local function choices_from(saved)
 	local out = {}
 	--: is(out, Map(String, Choice))
 	if saved == nil then return out end
-	attempt(function()
+	pcall(function()
 		for name, one in pairs(values.fields(saved)) do
 			local f = values.fields(one)
 			local has_names, choice = f.has_names, { has_names = nil, reads = {} }
@@ -146,7 +146,6 @@ local function choices_from(saved)
 			for id, as in pairs(values.fields(f.reads)) do choice.reads[id] = values.text(as) end
 			out[name] = choice
 		end
-		return true
 	end)
 	return out
 end
@@ -193,6 +192,7 @@ return function(o)
 
 	local function small(begins, _, _, told, of)
 		--: is(begins, String); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		local kind = kind_of(of.name, begins, o.coloring.language)
 		if not kind then return told(nil) end
 		local function at()
@@ -237,6 +237,7 @@ return function(o)
 
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		around.begins(function(begins)
 			local kind = begins.is == "done" and kind_of(around.thing.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
@@ -572,7 +573,10 @@ return function(o)
 						--: is(next_, Function({ results.Result(Boolean) }, {}))
 						--: returns()
 						local draft = drafts.text()
-						if count() > 0 or not draft and not is_all then return changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.done(true)) else next_(result) end end) end
+						if count() > 0 or not draft and not is_all then
+							changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.done(true)) else next_(result) end end)
+							return
+						end
 						drafts.look(function(found)
 							if found.is ~= "done" then return next_(found) end
 							local replace = found.value.replace

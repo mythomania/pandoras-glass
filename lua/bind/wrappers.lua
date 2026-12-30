@@ -38,6 +38,7 @@ local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_never", "_r
 -- Whether a parameter's name can be used in the generated code.
 local function is_usable(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	for _, ending in ipairs(ENDINGS) do
 		if name:sub(-#ending) == ending then
 			return false
@@ -58,18 +59,21 @@ end
 
 function Writer:add(text)
 	--: is(text, String)
+	--: returns()
 	self.lines[#self.lines + 1] = ("\t"):rep(self.depth) .. text
 end
 
 -- Adds a line and increases the indentation.
 function Writer:open(text)
 	--: is(text, String)
+	--: returns()
 	self:add(text)
 	self.depth = self.depth + 1
 end
 
 function Writer:close(text)
 	--: is(text, String)
+	--: returns()
 	self.depth = self.depth - 1
 	self:add(text)
 end
@@ -77,6 +81,7 @@ end
 -- The other branch of a condition.
 function Writer:other(text)
 	--: is(text, String)
+	--: returns()
 	self:close(text)
 	self.depth = self.depth + 1
 end
@@ -88,6 +93,7 @@ end
 -- The local name of a library function used in a check, which is declared if necessary.
 local function add_asked(head, seen, name)
 	--: is(head, Writer); is(seen, Map(String, Boolean)); is(name, String)
+	--: returns(String)
 	-- Accesses of fields.lua contain spaces.
 	local is_field = name:find(" ", 1, true) ~= nil
 	local own = is_field and "read_" .. name:gsub("[^%w_]", { ["+"] = "_", ["#"] = "x", [">"] = "p" }):gsub("[^%w_]", "_") or name
@@ -101,6 +107,7 @@ end
 -- The expression that passes a nested struct to C by value. It's cast, because LuaJIT has a separate type for references to structs.
 local function loaded(head, seen, type, place)
 	--: is(head, Writer); is(seen, Map(String, Boolean)); is(type, String); is(place, String)
+	--: returns(String)
 	if type == "" then
 		return place
 	end
@@ -114,16 +121,19 @@ end
 
 local function number(value)
 	--: is(value, Number)
+	--: returns(String)
 	return value == math.huge and "math.huge" or value == -math.huge and "-math.huge" or ("%.17g"):format(value)
 end
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return (("%q"):format(text))
 end
 
 local function list_of(values)
 	--: is(values, List(Number))
+	--: returns(String)
 	local texts = {}
 	for index, value in ipairs(values) do
 		texts[index] = number(value)
@@ -133,6 +143,7 @@ end
 
 local function set_of(values)
 	--: is(values, List(Number))
+	--: returns(String)
 	local texts = {}
 	for index, value in ipairs(values) do
 		texts[index] = "[" .. number(value) .. "] = true"
@@ -143,18 +154,21 @@ end
 -- `.name`, or an index expression if the name isn't valid in Lua.
 local function member(name)
 	--: is(name, String)
+	--: returns(String)
 	return name:find("^[%a_][%w_]*$") and not TAKEN[name] and "." .. name or "[" .. quoted(name) .. "]"
 end
 
 -- The same for a key in a table constructor.
 local function key_for(name)
 	--: is(name, String)
+	--: returns(String)
 	return name:find("^[%a_][%w_]*$") and not TAKEN[name] and name or "[" .. quoted(name) .. "]"
 end
 
 -- The expression for a field in C, from its path: `.a.b`.
 local function access(path)
 	--: is(path, String)
+	--: returns(String)
 	local text = ""
 	for part in path:gmatch("[^.]+") do
 		text = text .. member(part)
@@ -167,6 +181,7 @@ end
 local function number_check(head, how, label, value, name, lo, hi, masks, required, values, never)
 	--: is(head, Writer); is(how, String); is(label, String); is(value, String); is(name, String); is(lo, Number)
 	--: is(hi, Number); is(masks, List(Number)); is(required, Number); is(values, List(Number)); is(never, List(Number))
+	--: returns(String)
 	local start = "(" .. quoted(label) .. ", " .. value
 	if how == "float" then
 		return "core.float" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. ")"
@@ -189,17 +204,20 @@ end
 -- What C gets if a callback fails. LuaJIT makes NULL of nil.
 local function failed_answer(callback)
 	--: is(callback, Callback)
+	--: returns(String)
 	local result = callback.result
 	return result and result.how ~= "handed" and number(callback.answer) or "nil"
 end
 
 local function kind_of(name)
 	--: is(name, String)
+	--: returns(String)
 	return "library.kinds" .. member(name)
 end
 
 local function layout_of(name)
 	--: is(name, String)
+	--: returns(String)
 	return "library.layouts" .. member(name)
 end
 
@@ -207,6 +225,7 @@ end
 
 local function id_kind_of(name)
 	--: is(name, String)
+	--: returns(String)
 	return "library.ids" .. member(name)
 end
 
@@ -216,6 +235,7 @@ local LINKS = { memory = true, handle = true, null = true, string = true, callba
 -- The expression for a field, relative to the struct.
 local function place_of(field)
 	--: is(field, Field)
+	--: returns(String)
 	return (field.outer ~= "" and access(field.outer) .. "[j]" or "") .. access(field.path)
 end
 
@@ -223,6 +243,7 @@ end
 -- structs, and at the index `place` of an array, or "".
 local function of_float(call, p, field, place)
 	--: is(call, String); is(p, String); is(field, Field); is(place, String)
+	--: returns(String)
 	local offset = tostring(field.offset)
 	if field.outer ~= "" then
 		offset = offset .. " + j * " .. field.outer_size
@@ -233,11 +254,13 @@ end
 -- The same as place_of, for messages.
 local function shown_path(field)
 	--: is(field, Field)
+	--: returns(String)
 	return (field.outer ~= "" and "." .. field.outer .. "[]" or "") .. (field.path ~= "" and "." .. field.path or "")
 end
 
 local function write_field(head, body, layout, field)
 	--: is(head, Writer); is(body, Writer); is(layout, Layout); is(field, Field)
+	--: returns()
 	local at = "self.p[i]" .. place_of(field)
 	local index = field.outer ~= "" and "i, j" or "i"
 	local getter, setter = "get_" .. field.name, "set_" .. field.name
@@ -327,6 +350,7 @@ end
 -- The initial values of new structs, where zeros aren't allowed.
 local function first_value(field)
 	--: is(field, Field)
+	--: returns(Optional(Number))
 	if field.is_fixed then
 		return nil
 	elseif field.how == "choice" then
@@ -349,6 +373,7 @@ local write_callback
 -- Whether the length field is shared with another memory that isn't optional.
 local function is_shared(layout, field)
 	--: is(layout, Layout); is(field, Field)
+	--: returns(Boolean)
 	for _, other in ipairs(field.nullable and layout.fields or {}) do
 		if other ~= field and other.how == "memory" and other.length_path == field.length_path and not other.nullable then
 			return true
@@ -359,6 +384,7 @@ end
 
 local function write_layout(layout)
 	--: is(layout, Layout)
+	--: returns(String)
 	local head, body = new_writer(), new_writer()
 	head:add("-- " .. layout.name .. ", " .. layout.size .. " bytes")
 	head:add("local core, library = ...")
@@ -371,6 +397,7 @@ local function write_layout(layout)
 	--: is(inner, Map(String, List(String))); is(outers, List(Field)); is(asked, Map(String, Boolean))
 	local function add_checked(field, line)
 		--: is(field, Field); is(line, String)
+		--: returns()
 		if field.outer ~= "" and not inner[field.outer] then
 			inner[field.outer] = { line }
 			outers[#outers + 1] = field
@@ -551,6 +578,7 @@ end
 -- Generates the function that converts C's arguments, calls `func_`, and converts its result.
 function write_callback(head, callback, label, name)
 	--: is(head, Writer); is(callback, Callback); is(label, String); is(name, String)
+	--: returns()
 	local names, given, passed, stacked = {}, {}, {}, {}
 	--: is(names, List(String)); is(given, List(String)); is(passed, List(String)); is(stacked, List(String))
 	local seen = { shown = true, func_ = true }
@@ -636,6 +664,7 @@ end
 -- The expression that is true after a failure, or nil.
 local function test_of(failure)
 	--: is(failure, Failure)
+	--: returns(Optional(String))
 	if failure.how == "value" then
 		-- LuaJIT converts _Bool to a Boolean.
 		return "result == " .. number(failure.value) .. (failure.value == 0 and " or result == false" or failure.value == 1
@@ -657,6 +686,7 @@ end
 local function value_of(result, source, count, cells, cell_of)
 	--: is(result, Result); is(source, String); is(count, String); is(cells, Function({ List(Number) }, { String }))
 	--: is(cell_of, Function({ Number }, { String }))
+	--: returns(String)
 	local how = result.how
 	if how == "done" then
 		return "true"
@@ -692,6 +722,7 @@ end
 
 local function write_call(call, library)
 	--: is(call, Call); is(library, Library)
+	--: returns(String)
 	local head, body = new_writer(), new_writer()
 	body.depth = 1
 	head:add("-- " .. call.name .. (call.name ~= call.symbol and ", which is C's " .. call.symbol or ""))
@@ -719,16 +750,19 @@ local function write_call(call, library)
 	end
 	local function is_memory(param)
 		--: is(param, Param)
+		--: returns(Boolean)
 		return param.how == "memory" or param.how == "value"
 	end
 	local function has_links(param)
 		--: is(param, Param)
+		--: returns(Boolean)
 		local layout = is_memory(param) and library.layouts[param.memory] or nil
 		return layout and layout.has_addresses or false
 	end
 	-- Whether it has callbacks, which C may call until the call returns.
 	local function lends(param)
 		--: is(param, Param)
+		--: returns(Boolean)
 		local layout = is_memory(param) and library.layouts[param.memory] or nil
 		for _, field in ipairs(layout and layout.fields or {}) do
 			if field.how == "callback" then
@@ -740,6 +774,7 @@ local function write_call(call, library)
 	-- Whether the object that the call returns keeps these.
 	local function is_staying(param)
 		--: is(param, Param)
+		--: returns(Boolean)
 		local layout = library.layouts[param.memory]
 		for _, field in ipairs(layout and layout.fields or {}) do
 			local callback = field.callback
@@ -753,6 +788,7 @@ local function write_call(call, library)
 	-- The expression for the cell of a parameter.
 	local function cell_of(index)
 		--: is(index, Number)
+		--: returns(String)
 		local param, own = call.params[index], names[index] or ""
 		local how = param and param.how or ""
 		local text = own .. (how == "handle" and ".cell" or ".store")
@@ -765,6 +801,7 @@ local function write_call(call, library)
 	end
 	local function cells(list)
 		--: is(list, List(Number))
+		--: returns(String)
 		local texts = {}
 		--: is(texts, List(String))
 		for index, one in ipairs(list) do
@@ -935,6 +972,7 @@ local function write_call(call, library)
 	-- Checks by the library itself. They come after all others, because they pass the arguments to C.
 	local function text_of(place)
 		--: is(place, Place)
+		--: returns(String)
 		local param, own = call.params[place.of], names[place.of] or ""
 		if not param then
 			return ""
@@ -1309,6 +1347,7 @@ end
 
 function wrappers.describe(library)
 	--: is(library, Library)
+	--: returns(Description)
 	local layouts, calls = {}, {}
 	--: is(layouts, Map(String, String)); is(calls, Map(String, String))
 	for name, layout in pairs(library.layouts) do

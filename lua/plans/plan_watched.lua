@@ -22,6 +22,7 @@ function kinds.ChangeKind(_)
 end
 function texts.ChangeKind(value)
 	--: is(value, plan.ChangeKind)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -32,6 +33,7 @@ function kinds.Change(_)
 end
 function texts.Change(value)
 	--: is(value, plan.Change)
+	--: returns(String)
 	return watching.fields("Change", watching.field("is", texts.ChangeKind(value.is)) .. watching.field("what", watching.quoted(value.what)) .. watching.field("from", watching.optional_text(watching.quoted)(value.from)) .. watching.field("to", watching.optional_text(watching.quoted)(value.to)) .. watching.field("waits_for_restart", watching.boolean_text(value.waits_for_restart)))
 end
 
@@ -42,6 +44,7 @@ function kinds.Lost(_)
 end
 function texts.Lost(value)
 	--: is(value, plan.Lost)
+	--: returns(String)
 	return watching.fields("Lost", watching.field("what", watching.quoted(value.what)) .. watching.field("why", watching.quoted(value.why)))
 end
 
@@ -82,11 +85,13 @@ function kinds.Plan(watcher)
 end
 function texts.Plan(value)
 	--: is(value, plan.Plan)
+	--: returns(String)
 	return watching.fields("Plan", watching.field("changes", watching.list_text(texts.Change)(value.changes)) .. watching.field("losses", watching.list_text(texts.Lost)(value.losses)) .. watching.field("unknowns", watching.list_text(watching.quoted)(value.unknowns)) .. watching.field("download_bytes", watching.optional_text(watching.number_text)(value.download_bytes)))
 end
 function walks.Plan(value, visitor)
 	--: is(value, plan.Plan)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Plan
 	if take then take(value) end
 end
@@ -122,11 +127,13 @@ function kinds.Earlier(watcher)
 end
 function texts.Earlier(value)
 	--: is(value, plan.Earlier)
+	--: returns(String)
 	return watching.fields("Earlier", watching.field("name", watching.quoted(value.name)) .. watching.field("made_at_unix_seconds", watching.optional_text(watching.number_text)(value.made_at_unix_seconds)) .. watching.field("is_current", watching.boolean_text(value.is_current)))
 end
 function walks.Earlier(value, visitor)
 	--: is(value, plan.Earlier)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Earlier
 	if take then take(value) end
 end
@@ -148,6 +155,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "plan.Plan.carry_out" then
 		walks.Plan(call.on, visitor)
 	elseif call.does == "plan.Plan.give_up" then

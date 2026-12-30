@@ -42,6 +42,7 @@ return function(c, memory, turns)
 	function Stream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
+		--: returns()
 		local stop, own = self.stop, self.own
 		if stop then stop() end
 		self.stop = nil

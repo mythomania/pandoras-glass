@@ -20,6 +20,7 @@ local WINDOWS = { _WIN32 = "1", __SIZEOF_LONG__ = "4", __MSVCRT__ = "1", _UCRT =
 
 local function both(one, other, architecture)
 	--: is(one, Map(String, String)); is(other, Map(String, String)); is(architecture, String)
+	--: returns(Map(String, String))
 	local defines = { ["__" .. architecture .. "__"] = "1" }
 	for name, value in pairs(one) do
 		defines[name] = value

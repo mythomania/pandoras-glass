@@ -312,6 +312,7 @@ function M.properties(columns, values, from_column)
 	--: is(all, List(property.Property))
 	local function add(one)
 		--: is(one, property.Property)
+		--: returns()
 		all[#all + 1] = one
 	end
 	for i, given in ipairs(values) do

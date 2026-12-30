@@ -53,6 +53,7 @@ function M.new(o)
 			folder.names = {}
 			local function add(one)
 				--: is(one, String)
+				--: returns()
 				local hearing = folder.by_name[one]
 				if hearing then for _, each in pairs(hearing) do all[#all + 1] = each end end
 			end
@@ -65,6 +66,7 @@ function M.new(o)
 		end
 		local function changed(one)
 			--: is(one, String)
+			--: returns()
 			folder.names[one] = true
 			if folder.is_due then return end
 			folder.is_due = true

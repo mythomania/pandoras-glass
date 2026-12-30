@@ -5,6 +5,7 @@ local watching = require("watching")
 local memories = require("bind.memory")
 local function bytes_of_UInt16s(values)
 	--: is(values, memories.UInt16s)
+	--: returns(memories.Bytes)
 	return values:bytes()
 end
 
@@ -17,6 +18,7 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, "Image.values")
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -28,6 +30,7 @@ function kinds.Frame(_)
 end
 function texts.Frame(value)
 	--: is(value, images.Frame)
+	--: returns(String)
 	return watching.fields("Frame", watching.field("left_px", watching.number_text(value.left_px)) .. watching.field("top_px", watching.number_text(value.top_px)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)))
 end
 
@@ -44,6 +47,7 @@ function kinds.Image(watcher)
 end
 function texts.Image(value)
 	--: is(value, Image)
+	--: returns(String)
 	return watching.fields("Image", watching.field("frame", texts.Frame(value.frame)) .. watching.field("values", watching.content_text(value.values)))
 end
 
@@ -54,6 +58,7 @@ function kinds.Color(_)
 end
 function texts.Color(value)
 	--: is(value, images.Color)
+	--: returns(String)
 	return watching.fields("Color", watching.field("red", watching.number_text(value.red)) .. watching.field("green", watching.number_text(value.green)) .. watching.field("blue", watching.number_text(value.blue)) .. watching.field("opacity", watching.number_text(value.opacity)))
 end
 
@@ -64,6 +69,7 @@ function kinds.Difference(_)
 end
 function texts.Difference(value)
 	--: is(value, images.Difference)
+	--: returns(String)
 	return watching.fields("Difference", watching.field("largest", watching.number_text(value.largest)) .. watching.field("mean", watching.number_text(value.mean)) .. watching.field("at_x", watching.number_text(value.at_x)) .. watching.field("at_y", watching.number_text(value.at_y)))
 end
 

@@ -38,6 +38,7 @@ local MOVING = { gif = true, apng = true, webp_anim = true }
 -- Curves that differ so little from that of sRGB, and are meant for the same screens, that browsers don't change them either.
 local function is_like_srgb(f, trc)
 	--: is(f, ffmpeg.Library)
+	--: returns(Boolean)
 	return trc == f.AVCOL_TRC_UNSPECIFIED or trc == f.AVCOL_TRC_BT709 or trc == f.AVCOL_TRC_SMPTE170M or trc == f.AVCOL_TRC_BT2020_10
 		or trc == f.AVCOL_TRC_BT2020_12 or trc == f.AVCOL_TRC_IEC61966_2_1 or trc == f.AVCOL_TRC_GAMMA22
 end
@@ -111,18 +112,20 @@ return function(sys)
 		local function say_colors(frame, colors)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(colors, Optional(heif.Colors))
+			--: returns()
 			if not colors then return end
 			f.AVFrame_set_color_range(frame, colors.is_full and f.AVCOL_RANGE_JPEG or f.AVCOL_RANGE_MPEG)
 			-- Numbers that nobody knows are refused, and 2 is no answer. Then what the bytes say stays.
-			if colors.primaries ~= 2 then attempt(function() f.AVFrame_set_color_primaries(frame, colors.primaries) end) end
-			if colors.trc ~= 2 then attempt(function() f.AVFrame_set_color_trc(frame, colors.trc) end) end
-			if colors.matrix ~= 2 then attempt(function() f.AVFrame_set_colorspace(frame, colors.matrix) end) end
+			if colors.primaries ~= 2 then pcall(function() f.AVFrame_set_color_primaries(frame, colors.primaries) end) end
+			if colors.trc ~= 2 then pcall(function() f.AVFrame_set_color_trc(frame, colors.trc) end) end
+			if colors.matrix ~= 2 then pcall(function() f.AVFrame_set_colorspace(frame, colors.matrix) end) end
 		end
 
 		-- What of it is shown.
 		local function cut(frame, own)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(own, heif.Properties)
+			--: returns()
 			if own.left + own.top + own.right + own.bottom == 0 then return end
 			f.AVFrame_set_crop_left(frame, own.left)
 			f.AVFrame_set_crop_top(frame, own.top)
@@ -148,6 +151,7 @@ return function(sys)
 
 		local function finish(decoder)
 			--: is(decoder, Decoder)
+			--: returns()
 			local film, context, frame = decoder.film, decoder.context, decoder.frame
 			if film then f.avformat_close_input(film) end
 			if context then f.avcodec_free_context(context) end
@@ -398,6 +402,7 @@ return function(sys)
 			local words = memory.words(bytes:text(0, 20))
 			local function sign(i)
 				--: is(i, Number)
+				--: returns(Number)
 				local v = words:get(i)
 				return v == 0 and 0 or v < 2 ^ 31 and 1 or -1
 			end
@@ -410,6 +415,7 @@ return function(sys)
 		local function write(bytes, at)
 			--: is(bytes, memories.Bytes)
 			--: is(at, Number)
+			--: returns()
 			if not sys.place.write(at, bytes) then error("the shared memory can't be written", 0) end
 		end
 
@@ -663,7 +669,11 @@ return function(sys)
 			--: returns(Optional(List(Number)))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
 			local is_small = numbers[3] == 1
-			local film = is_small and attempt(function() return opener.open(true) end) or not is_small and opener.open(true) or nil
+			local film = nil
+			if is_small then
+				local worked, opened = pcall(function() return opener.open(true) end)
+				film = worked and opened or nil
+			else film = opener.open(true) end
 			if not film then return { 0, 0, 1 } end
 			local source, alpha_source, format = choose(film)
 			local track, tiles = source.track, source.tiles
@@ -715,6 +725,7 @@ return function(sys)
 
 		local function keep(decoder)
 			--: is(decoder, Decoder)
+			--: returns()
 			local frame, past, bytes = decoder.frame, decoder.past, 0
 			if not frame or decoder.number < 0 or f.AVFrame_width(frame) == 0 then return end
 			for i = #past, 1, -1 do

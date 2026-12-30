@@ -23,6 +23,7 @@ local NO_GAPS = { top = 0, right = 0, bottom = 0, left = 0 } --: is(NO_GAPS, pla
 local function text_of(where, w, h)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
+	--: returns(String)
 	local e, g, room, screen = where.edges, where.gaps or NO_GAPS, where.room, where.screen
 	local size = room.is == "keeps free" and room.size or nil
 	return ('pinned {"level":"%s","edges":{"top":%s,"right":%s,"bottom":%s,"left":%s},"gaps":{"top":%d,"right":%d,"bottom":%d,"left":%d},"width":%d,"height":%d,"room":{"is":"%s"%s},"keyboard":"%s"%s}'):format(
@@ -46,6 +47,7 @@ end
 function Tagged:change(where, w, h)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	local on = self.on
 	on.conn:send(on.manager, 1, u32(on.toplevel) .. wire.string(text_of(where, w, h))) -- set_toplevel_tag
 end

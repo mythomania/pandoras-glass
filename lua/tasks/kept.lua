@@ -48,6 +48,7 @@ function M.task_list(options)
 
 	local function stamp(own)
 		--: is(own, Component)
+		--: returns()
 		local now = fields.written(math.floor(tools.unix_time()), false) .. "Z"
 		fields.put(own, "DTSTAMP", fields.property(now, nil))
 		fields.put(own, "LAST-MODIFIED", fields.property(now, nil))
@@ -102,6 +103,7 @@ function M.task_list(options)
 	local function set_done(own, is_done)
 		--: is(own, Component)
 		--: is(is_done, Boolean)
+		--: returns()
 		fields.put(own, "STATUS", fields.property(is_done and "COMPLETED" or "NEEDS-ACTION", nil))
 		fields.put(own, "COMPLETED", is_done and fields.property(fields.written(math.floor(tools.unix_time()), false) .. "Z", nil) or nil)
 		fields.put(own, "PERCENT-COMPLETE", is_done and fields.property(100, nil) or nil)
@@ -261,6 +263,7 @@ function M.task_list(options)
 	-- What is part of these, and of those, by the uid of what they are part of.
 	local function put_parts(parts, all)
 		--: is(parts, Map(String, List(Read))); is(all, List(Read))
+		--: returns()
 		for _, one in ipairs(all) do
 			if one.part_of == one.uid then continue end
 			local list = parts[one.part_of] or {}

@@ -174,6 +174,7 @@ end
 -- Where each letter begins, and past the last one.
 local function letters(text)
 	--: is(text, String)
+	--: returns(List(Number))
 	local starts = {}
 	--: is(starts, List(Number))
 	for at in text:gmatch("()[^\128-\191]") do if type(at) == "number" then starts[#starts + 1] = at end end

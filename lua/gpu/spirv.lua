@@ -62,6 +62,7 @@ function M.wrong(code, stage, like)
 	--: is(members, Map(Number, Map(Number, Map(Number, Number))))
 	local function decorations(map, id)
 		--: is(map, Map(Number, Map(Number, Number)))
+		--: returns(Map(Number, Number))
 		local own = map[id]
 		if not own then
 			own = {}

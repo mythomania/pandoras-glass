@@ -37,6 +37,7 @@ end
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, values.Variant))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, values.write_variant)
 end
 
@@ -45,6 +46,7 @@ function call.Activate(object, carrier_code, options, done)
 	--: is(carrier_code, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Activate", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -57,6 +59,7 @@ function call.ActivateManual(object, properties, options, done)
 	--: is(properties, Map(String, values.Variant))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "ActivateManual", signature = "a{sv}", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -67,6 +70,7 @@ end
 function hear.ActivationStateChanged(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ActivationStateChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "ActivationStateChanged", "uua{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { activation_state = from:u(), activation_error = from:u(), status_changes = reading.aDsvE(from) }
@@ -79,6 +83,7 @@ function read.ActivationState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ActivationState", "u", calls.reading.u, options, done)
 end
 
@@ -86,6 +91,7 @@ function read.Meid(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Meid", "s", calls.reading.s, options, done)
 end
 
@@ -93,6 +99,7 @@ function read.Esn(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Esn", "s", calls.reading.s, options, done)
 end
 
@@ -100,6 +107,7 @@ function read.Sid(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Sid", "u", calls.reading.u, options, done)
 end
 
@@ -107,6 +115,7 @@ function read.Nid(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Nid", "u", calls.reading.u, options, done)
 end
 
@@ -114,6 +123,7 @@ function read.Cdma1xRegistrationState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Cdma1xRegistrationState", "u", calls.reading.u, options, done)
 end
 
@@ -121,6 +131,7 @@ function read.EvdoRegistrationState(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EvdoRegistrationState", "u", calls.reading.u, options, done)
 end
 
@@ -191,6 +202,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

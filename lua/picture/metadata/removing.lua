@@ -49,11 +49,12 @@ local function orientation_of(read)
 	--: returns(Number)
 	for _, one in ipairs(read.found.blocks) do
 		if one.kind == "exif" then
-			local way = attempt(function()
+			local worked, way = pcall(function()
 				local tiff = tiffs.open(one.bytes, false)
 				local tag = tiffs.find(tiff, "Image", tiffs.ORIENTATION)
 				return tag and tiffs.numbers(tiff, tag)[1] or 1
 			end)
+			if not worked then way = nil end
 			return way and way >= 1 and way <= 8 and way or 1
 		end
 	end
@@ -128,8 +129,8 @@ return function(o)
 					end)
 				end
 				picture:close()
-				local new, trouble = attempt(function() return container.without(bytes, orientation_of(read)) end)
-				if new then verify(new, false, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
+				local worked, new = pcall(function() return container.without(bytes, orientation_of(read)) end)
+				if worked then verify(new, false, w, h) else told(nil, false, FAILED .. new .. ".") end
 			end)
 		end)
 	end

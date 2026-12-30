@@ -11,12 +11,14 @@ local M = {}
 
 local function number(value)
 	--: is(value, Number)
+	--: returns(String)
 	return ("%.17g"):format(value)
 end
 
 local write
 local function write_key(key)
 	--: is(key, OneOf(String, Number))
+	--: returns(String)
 	if type(key) == "number" then return "[" .. number(key) .. "]" end
 	-- Quoted, so that no word of Lua's gets in the way.
 	return "[" .. ("%q"):format(key) .. "]"
@@ -65,6 +67,7 @@ end
 
 function M.write(value)
 	--: is(value, Value)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	write(value, "", out)
@@ -102,6 +105,7 @@ end
 local function skip(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Number)
 	return text:find("%S", at) or #text + 1
 end
 
@@ -150,11 +154,13 @@ end
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Value), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local value, after = read_value(text, 1)
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		return value
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

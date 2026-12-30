@@ -89,11 +89,11 @@ return function(sys)
 			local run = go_on
 			if not run then error("nobody has asked yet", 0) end
 			said = nil
-			local _, why = attempt(run)
+			local worked, why = pcall(run)
 			local now = said
-			if now and not why then return say(now) end
+			if now and worked then return say(now) end
 			go_on = nil
-			local broken = { what = 5, text = why or "", from = 0, count = 0 } --: is(broken, Said)
+			local broken = { what = 5, text = worked and "" or why, from = 0, count = 0 } --: is(broken, Said)
 			return say(broken)
 		end
 	end

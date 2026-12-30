@@ -76,6 +76,7 @@ end
 local function has(list, text)
 	--: is(list, List(String))
 	--: is(text, String)
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if one == text then return true end end
 	return false
 end

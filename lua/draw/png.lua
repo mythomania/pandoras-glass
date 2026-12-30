@@ -59,6 +59,7 @@ local WHOLE = { { 0, 0, 1, 1 } }
 -- The number at byte o, or nil when s ends before.
 local function u16(s, o)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	local high, low = s:byte(o, o + 1)
 	return high and low and high * 256 + low
 end
@@ -91,6 +92,7 @@ end
 -- (at least 1). Returns an error for an unknown filter.
 local function unfilter(p, at, n, rb, bpp)
 	--: is(p, Bytes)
+	--: returns(Optional(String))
 	for row = 1, n do
 		local f = p:get(at)
 		-- The row's first byte, the first byte after its first complete pixel, and the last byte.
@@ -134,6 +136,7 @@ end
 
 local function sample16(r, at)
 	--: is(r, Bytes)
+	--: returns(Number)
 	return r:get(at) * 256 + r:get(at + 1)
 end
 
@@ -144,6 +147,7 @@ local function convert(samples, r, at, n, out, o, step)
 	--: is(samples, Samples)
 	--: is(r, Bytes)
 	--: is(out, Pixels)
+	--: returns(Optional(String))
 	local ct, d = samples.color, samples.depth
 	if ct == 6 then
 		if d == 8 then
@@ -233,6 +237,7 @@ end
 local function read_chunk(data, at, crc32)
 	--: is(data, String)
 	--: is(crc32, Function({ Number, String }, { Number }))
+	--: returns(Optional(String), String, Number)
 	local n = u32(data, at)
 	if not n or n > 0x7fffffff or at + 11 + n > #data then return nil, "truncated chunk", at end
 	local content = data:sub(at + 4, at + 7 + n)
@@ -284,6 +289,7 @@ return function(new, zlib)
 	local function palette_of(colors, alpha)
 		--: is(colors, String)
 		--: is(alpha, String)
+		--: returns(Pixels)
 		local palette, i = new.UInt32s(256), 0
 		local r, g, b = colors:byte(1, 3)
 		while r and g and b do

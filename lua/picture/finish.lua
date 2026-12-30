@@ -23,6 +23,7 @@ local function finish(from, alpha, count, change, to, at, right, is_stored)
 	--: is(to, memories.UInt32s)
 	--: is(at, Number)
 	--: is(right, Number)
+	--: returns()
 	for i = 0, count - 1 do
 		local v = from:get(i)
 		local a = alpha and alpha:get(i) or floor(v / 2 ^ 24)
@@ -42,6 +43,7 @@ end
 
 local function is_mixed(from, count)
 	--: is(from, memories.UInt32s); is(count, Number)
+	--: returns(Boolean)
 	for i = 0, count - 1 do
 		local v = from:get(i)
 		if v >= 2 ^ 24 and v < 255 * 2 ^ 24 then return true end
@@ -55,6 +57,7 @@ Reducer.__index = Reducer
 -- The row that is complete, and an empty one.
 local function put(self)
 	--: is(self, Reducer)
+	--: returns()
 	local sums, px, to_w = self.sums, self.px, self.to_w
 	local area, first = self.w / to_w * self.h / self.to_h, self.to_y * to_w
 	for x = 0, to_w - 1 do
@@ -75,6 +78,7 @@ local function add(self, from, alpha, share)
 	--: is(from, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
 	--: is(share, Number)
+	--: returns()
 	local sums, by, to_w = self.sums, self.to_w / self.w, self.to_w
 	for x = 0, self.w - 1 do
 		local v = from:get(x)
@@ -102,6 +106,7 @@ end
 function Reducer:row(from, alpha)
 	--: is(from, memories.UInt32s)
 	--: is(alpha, Optional(memories.Bytes))
+	--: returns()
 	local top, bottom = self.y * self.to_h / self.h, (self.y + 1) * self.to_h / self.h
 	self.y = self.y + 1
 	local over = bottom - self.to_y - 1
@@ -123,6 +128,7 @@ local function reducer(memory, w, h, to_w, to_h)
 	--: is(h, Number)
 	--: is(to_w, Number)
 	--: is(to_h, Number)
+	--: returns(Reducer)
 	-- sums: of the new row to_y: for each pixel the alpha, and red, green and blue times it. y: which row comes next.
 	return setmetatable({ w = w, h = h, to_w = to_w, to_h = to_h, y = 0, to_y = 0, sums = memory.Doubles(to_w * 4), px = memory.UInt32s(to_w * to_h) }, Reducer)
 end

@@ -24,6 +24,7 @@ end
 function M.tidy(text, fonts)
 	--: is(text, String)
 	--: is(fonts, String)
+	--: returns(String, String)
 	local texts, kept = {}, {}
 	for from, word, to in text:gmatch("()(%S+)()") do
 		texts[#texts + 1] = word

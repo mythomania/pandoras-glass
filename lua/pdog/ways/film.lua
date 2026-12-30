@@ -128,13 +128,14 @@ end
 local function kept_of(saved)
 	--: is(saved, Optional(Json))
 	--: returns(Optional(Kept))
-	local kept = attempt(function()
+	local worked, kept = pcall(function()
 		local f = values.fields(saved)
 		local text = f.text
 		local out = { at = values.number(f.at), volume = values.number(f.volume), is_muted = values.boolean(f.is_muted), speed = values.number(f.speed), sound = values.number(f.sound), text = type(text) == "string" and text or nil } --: is(out, Kept)
 		if not (out.at >= 0 and out.volume >= 0 and out.volume <= 1 and out.speed >= 0.25 and out.speed <= 4 and out.sound >= 0 and out.sound % 1 == 0) then return nil end
 		return out
 	end)
+	if not worked then kept = nil end
 	return kept
 end
 
@@ -145,6 +146,7 @@ Large.__index = Large
 
 function Large:draw(list, w, h, seen, scale)
 	--: is(list, display_list.DisplayList); is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
+	--: returns()
 	self.paint(list, w, h, seen, scale)
 end
 --: extends(Large, shown.Large)
@@ -153,6 +155,7 @@ return function(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
 			if begins.is ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
@@ -162,7 +165,10 @@ return function(o)
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
 			-- It played in the window that it was moved here from.
-			if around.goes_on and attempt(function() return values.fields(around.saved).is_playing == true end) then plays = true end
+			if around.goes_on then
+				local worked, was_playing = pcall(function() return values.fields(around.saved).is_playing == true end)
+				if worked and was_playing then plays = true end
+			end
 			local stage = o.stage
 			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
 			if handed then
@@ -353,6 +359,7 @@ return function(o)
 			end
 			local function cover_at(new)
 				--: is(new, films.Size)
+				--: returns()
 				local own = film
 				if not own or own.pictures or not own.has_cover then return end
 				own:cover(function(cover)
@@ -363,6 +370,7 @@ return function(o)
 			-- Has FFmpeg make the pictures as large as they are shown.
 			local function fit(w, h, seen, scale)
 				--: is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
+				--: returns()
 				local to_w, to_h = max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
 				local is_part = seen.w < w - 1 or seen.h < h - 1
 				if to_w * to_h > (is_part and wide * high or MOST) then to_w, to_h = wide, high end
@@ -434,6 +442,7 @@ return function(o)
 			local held, was_sought = nil, -math.huge --: is(held, Optional(timers.Timer)); is(was_sought, Number)
 			local function go_to(at)
 				--: is(at, Number)
+				--: returns()
 				local now = player
 				if not now then return end
 				at = max(0, min(length() > 0 and length() or at, at))
@@ -456,6 +465,7 @@ return function(o)
 			end
 			local function set_volume(to, is_final)
 				--: is(to, Number); is(is_final, Boolean)
+				--: returns()
 				state.volume, state.is_muted = max(0, min(1, to)), false
 				if player then player:set_volume(state.volume) end
 				noted:wrote("now")
@@ -487,18 +497,21 @@ return function(o)
 			end
 			local function set_speed(to)
 				--: is(to, Number)
+				--: returns()
 				state.speed = max(0.25, min(4, to))
 				if player then player:set_speed(state.speed) end
 				changed()
 			end
 			local function set_sound(n)
 				--: is(n, Number)
+				--: returns()
 				state.sound = n
 				if player then player:listen(n + 1) end
 				changed()
 			end
 			local function set_text(id)
 				--: is(id, String)
+				--: returns()
 				state.text = id
 				read_text(id)
 				changed()
@@ -506,6 +519,7 @@ return function(o)
 			-- The next speed of SPEEDS.
 			local function next_speed(is_faster)
 				--: is(is_faster, Boolean)
+				--: returns()
 				local now, to = state.speed, state.speed
 				for _, one in ipairs(SPEEDS) do
 					if is_faster and one > now + 0.001 then to = one break end
@@ -708,6 +722,7 @@ return function(o)
 				if own.pictures then
 					local function step(id, by)
 						--: is(id, String); is(by, Number)
+						--: returns()
 						add(id, function()
 							now:step(by)
 							changed()
@@ -765,6 +780,7 @@ return function(o)
 
 			local function load(done)
 				--: is(done, Function({ Optional(String) }, {}))
+				--: returns()
 				open_film(function(new, why)
 					if is_closed then
 						if new then new:close() end
@@ -912,6 +928,7 @@ return function(o)
 	end
 	local function small(begins, read, side, told, of)
 		--: is(begins, String); is(read, Function({ results.Told(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		--: returns()
 		if not recognized.is(begins, "film") then return told(nil) end
 		local function got(image)
 			--: is(image, Optional(raster.Image))
@@ -926,6 +943,7 @@ return function(o)
 			local shown, is_told = nil, false --: is(shown, Optional(films.Peaks))
 			local function look(hear)
 				--: is(hear, Optional(Function({}, {})))
+				--: returns()
 				local peaks, is_settled = peaks_of(path, hear)
 				if peaks and peaks.is_whole and peaks ~= shown then
 					shown, is_told = peaks, true

@@ -60,11 +60,13 @@ function M.holds()
 end
 local function write_content(text)
 	--: is(text, String)
+	--: returns(String)
 	if written ~= "a password" then written = "content" end
 	return json.any_text(text)
 end
 local function write_password(text)
 	--: is(text, String)
+	--: returns(String)
 	written = "a password"
 	return json.any_text(text)
 end
@@ -95,11 +97,13 @@ end, key = no_key, version = "" } --: is(M.login, Carried(results.Login))
 function M.field(name, text)
 	--: is(name, String)
 	--: is(text, String)
+	--: returns(String)
 	if text == "null" then return "" end
 	return '"' .. name .. '":' .. text
 end
 function M.join(fields)
 	--: is(fields, List(String))
+	--: returns(String)
 	local all = {} --: is(all, List(String))
 	for _, one in ipairs(fields) do if one ~= "" then all[#all + 1] = one end end
 	return table.concat(all, ",")
@@ -162,6 +166,7 @@ end
 function M.reference(at, fields)
 	--: is(at, String)
 	--: is(fields, List(String))
+	--: returns(String)
 	local all = { M.field("at", json.any_text(at)) } --: is(all, List(String))
 	for _, one in ipairs(fields) do all[#all + 1] = one end
 	return "{" .. M.join(all) .. "}"
@@ -170,6 +175,7 @@ end
 -- What a thing can, as the computer said it.
 function M.names(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Boolean))
 	local all = {} --: is(all, Map(String, Boolean))
 	for _, one in ipairs(values.items(value)) do all[values.text(one)] = true end
 	return all
@@ -179,6 +185,7 @@ end
 function M.is_same(at, other)
 	--: is(at, Optional(String))
 	--: is(other, Optional(String))
+	--: returns(Boolean)
 	return at ~= nil and at == other
 end
 
@@ -238,10 +245,11 @@ function M.follow(side, at, name, kind, follower)
 	return follow(at, name, function(heard)
 		if heard.is == "started" then return follower.started({ can_have_missed_some = heard.can_have_missed_some }) end
 		if heard.is == "interrupted" then return follower.interrupted(heard.why) end
-		local ok = attempt(function()
+		local worked, ok = pcall(function()
 			follower.heard(kind.read(heard.value))
 			return true
 		end)
+		if not worked then ok = nil end
 		if not ok then follower.interrupted("This page can't read the computer's response. Reload the page.") end
 	end)
 end
@@ -259,9 +267,8 @@ function M.ask(side, at, name, does, given, kind, told)
 	return side.ask({ at = at, name = name, does = does, given = given, version = kind.version }, function(heard)
 		if heard.is ~= "done" then return told(heard) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
-		attempt(function()
+		pcall(function()
 			result = results.done(kind.read(heard.value))
-			return true
 		end)
 		told(result)
 	end)

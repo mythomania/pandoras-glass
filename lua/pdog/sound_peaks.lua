@@ -142,6 +142,7 @@ function M.new(o)
 
 	local function name_of(path)
 		--: is(path, String)
+		--: returns(String)
 		return hash.hex(hash.md5(path))
 	end
 	-- The cache folder's files by name, in a list of its own (peaks/list: a line "<name> <bytes> <seen_at>" each; the last line about a name counts, and 0 bytes
@@ -150,6 +151,7 @@ function M.new(o)
 	--: is(known, Optional(Map(String, Kept))); is(total, Number); is(list, Optional(on_disk.File)); is(is_tried, Boolean)
 	local function line(name, bytes, seen_at)
 		--: is(name, String); is(bytes, Number); is(seen_at, Number)
+		--: returns(String)
 		return ("%s %d %d\n"):format(name, bytes, floor(seen_at))
 	end
 	local function all()
@@ -198,6 +200,7 @@ function M.new(o)
 	end
 	local function note(name, one)
 		--: is(name, String); is(one, Optional(Kept))
+		--: returns()
 		-- Opened before the change, as opening writes what is known.
 		local there, file = all(), open_list()
 		local before = there[name]
@@ -207,6 +210,7 @@ function M.new(o)
 	-- made: the name of the file that was just written, which stays.
 	local function make_room(made)
 		--: is(made, Optional(String))
+		--: returns()
 		local most, there = o.most_bytes(), all()
 		if total <= most or not folder then return end
 		local names = {} --: is(names, List(String))
@@ -242,6 +246,7 @@ function M.new(o)
 	end
 	local function keep(path, stamp, peaks)
 		--: is(path, String); is(stamp, String); is(peaks, films.Peaks)
+		--: returns()
 		local cache = o.cache
 		if not folder or not cache then return end
 		if o.most_bytes() <= 0 then return make_room(nil) end
@@ -270,6 +275,7 @@ function M.new(o)
 
 	local function tell(entry)
 		--: is(entry, Entry)
+		--: returns()
 		local hearing = entry.hearing
 		if entry.is_settled then entry.hearing = {} end
 		for _, hear in ipairs(hearing) do hear() end
@@ -277,6 +283,7 @@ function M.new(o)
 	local go_on = nil --: is(go_on, Optional(Function({}, {})))
 	local function measure(path)
 		--: is(path, String)
+		--: returns()
 		local entry = entries[path]
 		local function settle()
 			is_busy = false

@@ -90,6 +90,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Beside)
 	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, spans = {}, waited = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
 	-- spans, waited: as run() left its `spans` and `waits`.
 	--: is(self.spans, Map(String, popups.Rect)); is(self.waited, Set(String))
@@ -172,6 +173,7 @@ end
 
 function Beside:over(is_over)
 	--: is(is_over, Boolean)
+	--: returns()
 	if self.is_resting then self.is_resting, self.is_hidden = false, false end
 	if self.is_over == is_over then return end
 	self.is_over, self.since = is_over, self.o.now_ms()
@@ -245,6 +247,7 @@ end
 
 function Beside:backs(out)
 	--: is(out, List(behinds.Back))
+	--: returns()
 	local keys = {} --: is(keys, List(String))
 	for key in pairs(self.all) do keys[#keys + 1] = key end
 	table.sort(keys)
@@ -256,6 +259,7 @@ end
 
 function Beside:event(e)
 	--: is(e, windows.Event)
+	--: returns(Boolean)
 	for _, one in pairs(self.all) do
 		if one.near:event(e) then return true end
 	end

@@ -34,12 +34,12 @@ function M.new(o)
 		--: returns(Fields)
 		local text = storage.getItem(ALL .. of)
 		if not text then return {} end
-		local all, why = attempt(function()
+		local worked, all = pcall(function()
 			local value = json.read(text)
 			return type(value) == "table" and value.is == "object" and value.fields or {}
 		end)
-		if not all then o.log("Can't read the appearance that was set here. " .. (why or "")) end
-		return declared.fields_at(all or {}, { "appearance" })
+		if not worked then o.log("Can't read the appearance that was set here. " .. all) end
+		return declared.fields_at(worked and all or {}, { "appearance" })
 	end
 	local function read()
 		mine = read_from("")
@@ -48,13 +48,12 @@ function M.new(o)
 	local function keep()
 		local general, single = {}, {} --: is(general, Fields); is(single, Fields)
 		for name, one in pairs(mine) do if name == "by_path" then single[name] = one else general[name] = one end end
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			for of, fields in pairs({ [""] = general, [" " .. o.share] = single }) do
 				local all = {} --: is(all, Fields)
 				all.appearance = { is = "object", fields = fields }
 				storage.setItem(ALL .. of, json.write_any({ is = "object", fields = all }))
 			end
-			return true
 		end)
 		if ok or is_told then return end
 		is_told = true

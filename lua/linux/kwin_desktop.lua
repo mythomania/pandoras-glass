@@ -72,6 +72,7 @@ local function kwin_desktop(o)
 			local number = got.body:i()
 			local function run(object, failed)
 				--: is(object, String); is(failed, Function({ String }, {}))
+				--: returns()
 				service.object(object).call({ interface = "org.kde.kwin.Script", member = "run", signature = "", write = function() end }, function(ran, why_not) if not ran then failed(why_not and why_not.text or "") end end)
 			end
 			-- Plasma 6, then 5.

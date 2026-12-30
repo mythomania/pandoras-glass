@@ -31,6 +31,7 @@ local Place_whole = weak_map() --: is(Place_whole, Map(Place, setting.Place))
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
 	--: is(place, ContentPlace)
+	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
@@ -42,6 +43,7 @@ function kinds.YesOrNoValue(_)
 end
 function texts.YesOrNoValue(value)
 	--: is(value, setting.YesOrNoValue)
+	--: returns(String)
 	return watching.fields("YesOrNoValue", watching.field("yes", watching.boolean_text(value.yes)))
 end
 
@@ -52,6 +54,7 @@ function kinds.NumberValue(_)
 end
 function texts.NumberValue(value)
 	--: is(value, setting.NumberValue)
+	--: returns(String)
 	return watching.fields("NumberValue", watching.field("number", watching.number_text(value.number)))
 end
 
@@ -68,6 +71,7 @@ function kinds.TextValue(watcher)
 end
 function texts.TextValue(value)
 	--: is(value, TextValue)
+	--: returns(String)
 	return watching.fields("TextValue", watching.field("text", watching.content_text(value.text)))
 end
 
@@ -84,6 +88,7 @@ function kinds.TextsValue(watcher)
 end
 function texts.TextsValue(value)
 	--: is(value, TextsValue)
+	--: returns(String)
 	return watching.fields("TextsValue", watching.field("texts", watching.list_text(watching.content_text)(value.texts)))
 end
 
@@ -100,6 +105,7 @@ function kinds.OtherValue(watcher)
 end
 function texts.OtherValue(value)
 	--: is(value, OtherValue)
+	--: returns(String)
 	return watching.fields("OtherValue", watching.field("written", watching.content_text(value.written)))
 end
 
@@ -108,6 +114,7 @@ function kinds.Value(watcher)
 	--: returns(watching.Kind(setting.Value, Value))
 	local function note(value)
 		--: is(value, setting.Value)
+		--: returns(Value)
 		if value.is == "yes or no" then return kinds.YesOrNoValue(watcher).note(value)
 		elseif value.is == "number" then return kinds.NumberValue(watcher).note(value)
 		elseif value.is == "text" then return kinds.TextValue(watcher).note(value)
@@ -118,6 +125,7 @@ function kinds.Value(watcher)
 end
 function texts.Value(value)
 	--: is(value, Value)
+	--: returns(String)
 		if value.is == "yes or no" then return texts.YesOrNoValue(value)
 		elseif value.is == "number" then return texts.NumberValue(value)
 		elseif value.is == "text" then return texts.TextValue(value)
@@ -132,6 +140,7 @@ function kinds.AllowedYesOrNo(_)
 end
 function texts.AllowedYesOrNo(_)
 	--: is(_, setting.AllowedYesOrNo)
+	--: returns(String)
 	return "AllowedYesOrNo"
 end
 
@@ -142,6 +151,7 @@ function kinds.AllowedNumber(_)
 end
 function texts.AllowedNumber(value)
 	--: is(value, setting.AllowedNumber)
+	--: returns(String)
 	return watching.fields("AllowedNumber", watching.field("least", watching.optional_text(watching.number_text)(value.least)) .. watching.field("most", watching.optional_text(watching.number_text)(value.most)) .. watching.field("is_whole", watching.boolean_text(value.is_whole)))
 end
 
@@ -152,6 +162,7 @@ function kinds.AllowedChoice(_)
 end
 function texts.AllowedChoice(value)
 	--: is(value, setting.AllowedChoice)
+	--: returns(String)
 	return watching.fields("AllowedChoice", watching.field("choices", watching.list_text(watching.quoted)(value.choices)))
 end
 
@@ -162,6 +173,7 @@ function kinds.AllowedText(_)
 end
 function texts.AllowedText(_)
 	--: is(_, setting.AllowedText)
+	--: returns(String)
 	return "AllowedText"
 end
 
@@ -172,6 +184,7 @@ function kinds.AllowedTexts(_)
 end
 function texts.AllowedTexts(value)
 	--: is(value, setting.AllowedTexts)
+	--: returns(String)
 	return watching.fields("AllowedTexts", watching.field("choices", watching.optional_text(watching.list_text(watching.quoted))(value.choices)))
 end
 
@@ -182,6 +195,7 @@ function kinds.AllowedAnything(_)
 end
 function texts.AllowedAnything(_)
 	--: is(_, setting.AllowedAnything)
+	--: returns(String)
 	return "AllowedAnything"
 end
 
@@ -192,6 +206,7 @@ function kinds.Allowed(_)
 end
 function texts.Allowed(value)
 	--: is(value, setting.Allowed)
+	--: returns(String)
 		if value.is == "yes or no" then return texts.AllowedYesOrNo(value)
 		elseif value.is == "number" then return texts.AllowedNumber(value)
 		elseif value.is == "choice" then return texts.AllowedChoice(value)
@@ -207,6 +222,7 @@ function kinds.Moment(_)
 end
 function texts.Moment(value)
 	--: is(value, setting.Moment)
+	--: returns(String)
 	return watching.quoted(value)
 end
 
@@ -217,6 +233,7 @@ function kinds.Changed(_)
 end
 function texts.Changed(value)
 	--: is(value, setting.Changed)
+	--: returns(String)
 	return watching.fields("Changed", watching.field("takes_effect", texts.Moment(value.takes_effect)) .. watching.field("is_overruled", watching.boolean_text(value.is_overruled)))
 end
 
@@ -265,11 +282,13 @@ function kinds.Place(watcher)
 end
 function texts.Place(value)
 	--: is(value, Place)
+	--: returns(String)
 	return watching.fields("Place", watching.field("name", watching.quoted(value.name)) .. watching.field("value", watching.optional_text(texts.Value)(value.value)))
 end
 function walks.Place(value, visitor)
 	--: is(value, Place)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Place
 	if take then take(value) end
 end
@@ -303,11 +322,13 @@ function kinds.State(watcher)
 end
 function texts.State(value)
 	--: is(value, State)
+	--: returns(String)
 	return watching.fields("State", watching.field("in_effect", watching.optional_text(texts.Value)(value.in_effect)) .. watching.field("default", watching.optional_text(texts.Value)(value.default)) .. watching.field("places", watching.list_text(texts.Place)(value.places)) .. watching.field("comes_from", watching.optional_text(texts.Place)(value.comes_from)) .. watching.field("waits_for", watching.optional_text(texts.Moment)(value.waits_for)))
 end
 function walks.State(value, visitor)
 	--: is(value, State)
 	--: is(visitor, Visitor)
+	--: returns()
 	watching.walk_list(walks.Place)(value.places, visitor)
 	watching.walk_optional(walks.Place)(value.comes_from, visitor)
 end
@@ -361,11 +382,13 @@ function kinds.Setting(watcher)
 end
 function texts.Setting(value)
 	--: is(value, setting.Setting)
+	--: returns(String)
 	return watching.fields("Setting", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("allowed", texts.Allowed(value.allowed)))
 end
 function walks.Setting(value, visitor)
 	--: is(value, setting.Setting)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Setting
 	if take then take(value) end
 end
@@ -398,11 +421,13 @@ function kinds.Settings(watcher)
 end
 function texts.Settings(_)
 	--: is(_, setting.Settings)
+	--: returns(String)
 	return "Settings"
 end
 function walks.Settings(value, visitor)
 	--: is(value, setting.Settings)
 	--: is(visitor, Visitor)
+	--: returns()
 	local take = visitor.Settings
 	if take then take(value) end
 end
@@ -437,6 +462,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
+	--: returns()
 	if call.does == "setting.Place.change" then
 		walks.Place(call.on, visitor)
 	elseif call.does == "setting.Place.forget" then

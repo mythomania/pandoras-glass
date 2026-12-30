@@ -76,12 +76,14 @@ end
 function M.is_same(a, b)
 	--: is(a, Look)
 	--: is(b, Look)
+	--: returns(Boolean)
 	return a == b or key_of(a, false) == key_of(b, false)
 end
 
 -- The Style of text that nothing has to be known of but its Look.
 function M.style(look)
 	--: is(look, Look)
+	--: returns(Style)
 	return style_of(key_of(look, false), look, false)
 end
 
@@ -200,6 +202,7 @@ end
 
 function Pen:set_link(link)
 	--: is(link, Optional(String))
+	--: returns()
 	self:own()
 	self.look.link = link
 	self:changed()
@@ -208,6 +211,7 @@ end
 -- may: whether selective erasing leaves what is written from now on (DECSCA).
 function Pen:set_may_stay(may)
 	--: is(may, Boolean)
+	--: returns()
 	self.may_stay = may
 	self:changed()
 end
@@ -220,6 +224,7 @@ end
 
 function Pen:set(all)
 	--: is(all, Numbers)
+	--: returns()
 	self:own()
 	local at = 1
 	while at <= #all do
@@ -265,6 +270,7 @@ end
 function Pen:set_written(text, all)
 	--: is(text, String)
 	--: is(all, Numbers)
+	--: returns()
 	local from = self:style()
 	local to = from.turned[text]
 	if to then

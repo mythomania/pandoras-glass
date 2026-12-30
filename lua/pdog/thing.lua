@@ -155,6 +155,7 @@ end
 
 function M.is_hidden_name(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return texts.starts(name, ".")
 end
 

@@ -141,6 +141,7 @@ return function(o)
 		end
 		local function limited(folder, path, only_saves)
 			--: is(folder, folders.Folder); is(path, String); is(only_saves, Boolean)
+			--: returns(shared_folder.Shared)
 			if change then change.only_saves = only_saves end
 			return shared_folder.new({ folder = folder, path = path, history = history, tools = tools, change = change })
 		end
@@ -162,6 +163,7 @@ return function(o)
 	local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
 	local function prepare(told)
 		--: is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		local stream, trouble = sys.build_page(script_path)
 		if not stream then return told("Can't build the web page: " .. tostring(trouble)) end
 		stream:watch(function()

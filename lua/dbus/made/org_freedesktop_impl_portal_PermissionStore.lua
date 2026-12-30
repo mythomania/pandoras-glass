@@ -42,12 +42,14 @@ end
 function writing.as(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, List(String))
+	--: returns()
 	wire.write_items(to, 4, value, calls.writing.s)
 end
 
 function writing.aDsasE(to, value)
 	--: is(to, wire.Writer)
 	--: is(value, Map(String, List(String)))
+	--: returns()
 	wire.write_map(to, value, calls.writing.s, writing.as)
 end
 
@@ -57,6 +59,7 @@ function call.Lookup(object, table, id, options, done)
 	--: is(id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(LookupAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Lookup", signature = "ss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -79,6 +82,7 @@ function call.Set(object, table, create, id, app_permissions, data, options, don
 	--: is(data, values.Variant)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Set", signature = "sbsa{sas}v", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -96,6 +100,7 @@ function call.Delete(object, table, id, options, done)
 	--: is(id, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "Delete", signature = "ss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -112,6 +117,7 @@ function call.SetValue(object, table, create, id, data, options, done)
 	--: is(data, values.Variant)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetValue", signature = "sbsv", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -131,6 +137,7 @@ function call.SetPermission(object, table, create, id, app, permissions, options
 	--: is(permissions, List(String))
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "SetPermission", signature = "sbssas", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -149,6 +156,7 @@ function call.DeletePermission(object, table, id, app, options, done)
 	--: is(app, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "DeletePermission", signature = "sss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -165,6 +173,7 @@ function call.GetPermission(object, table, id, app, options, done)
 	--: is(app, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(GetPermissionAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "GetPermission", signature = "sss", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -184,6 +193,7 @@ function call.List(object, table, options, done)
 	--: is(table, String)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.call(object, { interface = NAME, member = "List", signature = "s", within = options.within, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
@@ -199,6 +209,7 @@ end
 function hear.Changed(object, heard)
 	--: is(object, services.Object)
 	--: is(heard, Function({ Optional(ChangedSignal), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.hear(object, NAME, "Changed", "ssbva{sas}", function(from)
 		--: is(from, wire.Reader)
 		local all = { table = from:s(), id = from:s(), deleted = from:b(), data = values.read_variant(from), permissions = reading.aDsasE(from) }
@@ -211,6 +222,7 @@ function read.version(object, options, done)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
 end
 
@@ -245,6 +257,7 @@ local function follow(object, options, tell)
 	--: is(object, services.Object)
 	--: is(options, services.Options)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	--: returns(live.Live)
 	local none = {}
 	--: is(none, Properties)
 	return live.kept(object, NAME, options, none, read_onto, tell)

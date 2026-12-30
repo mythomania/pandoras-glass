@@ -110,6 +110,7 @@ local function edge_at(x, y, w, h)
 	--: is(y, Number)
 	--: is(w, Number)
 	--: is(h, Number)
+	--: returns(Optional(String))
 	local edge = (y < EDGE and "n" or y >= h - EDGE and "s" or "") .. (x < EDGE and "w" or x >= w - EDGE and "e" or "")
 	return edge ~= "" and edge or nil
 end
@@ -132,6 +133,7 @@ end
 -- The editor's own tables for what an input method says.
 local function update_of(e)
 	--: is(e, text_input.Event)
+	--: returns(editor.Update)
 	local composed, deleted, clauses = e.preedit, e.delete, {}
 	--: is(clauses, List(editor.Clause))
 	for _, part in ipairs(composed and composed.segments or {}) do
@@ -206,6 +208,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local held = native
 	local function fit(w, h)
 		--: is(w, Number); is(h, Number)
+		--: returns(Number, Number)
 		-- The size is the window's, not that of one of several contents.
 		if held and held.count > 1 then return w, h end
 		local now = held and held.o or o
@@ -319,6 +322,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local function open_menu(x, y)
 		--: is(x, Number)
 		--: is(y, Number)
+		--: returns()
 		local asked = o.menu
 		if not asked then return end
 		close_menu()
@@ -336,6 +340,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
 	local function copied(hear)
 		--: is(hear, selections.Hear)
+		--: returns()
 		if has_keyboard then return hear(win:given("clipboard")) end
 		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
 		waiting[#waiting + 1] = one
@@ -364,6 +369,7 @@ local function open_one(system, o, where, heard, uses, native)
 	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
 	local function key_for_all(e)
 		--: is(e, windows.Key)
+		--: returns(Boolean)
 		if not passing or e.alt or e.super or not (e.ctrl or e.shift) then return false end
 		local field = input:field()
 		if e.ctrl and (e.key == "c" and not e.shift or e.key == "insert") then
@@ -423,6 +429,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local title_pressed = nil --: is(title_pressed, Optional({ x = Number, y = Number, time = Number }))
 	local function button(e)
 		--: is(e, windows.PointerButton)
+		--: returns()
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
 		if (win.csd or win.own_edges) and e.down then
@@ -454,6 +461,7 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local function handle(e)
 		--: is(e, windows.Event)
+		--: returns()
 		local over = overlay
 		if over then
 			local left = over.event(e)
@@ -693,6 +701,7 @@ function M.new(system, reader, heard_copy)
 	--: is(system, System)
 	--: is(heard_copy, Optional(Heard))
 	--: is(reader, Optional(atspi.Reader))
+	--: returns(Windows)
 	local all = {}
 	--: is(all, List(Shown))
 	local uses = { next = {} } --: is(uses, Uses)
@@ -849,17 +858,20 @@ end
 -- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
 function Windows:in_name_of(token)
 	--: is(token, String)
+	--: returns()
 	self.passed = token
 end
 
 function Windows:copy(text)
 	--: is(text, String)
+	--: returns()
 	local win = self.used
 	if win then offer_from(win, self.heard, "clipboard", selections.text(text)) end
 end
 
 function Windows:when_used(fn)
 	--: is(fn, Function({ windows.Window }, {}))
+	--: returns()
 	table.insert(self.uses.next, fn)
 end
 

@@ -33,12 +33,14 @@ return function(options)
 	local way = nil --: is(way, Optional(lasting.LastingWay))
 	local function say(out)
 		--: is(out, wire.Out)
+		--: returns()
 		if way then way.send_framed(messages.framed(out:bytes())) end
 	end
 
 	local function send(id, one)
 		--: is(id, Number)
 		--: is(one, Question)
+		--: returns()
 		if not instance then return end
 		local out = wire.out()
 		out:number(id)
@@ -48,6 +50,7 @@ return function(options)
 	end
 	local function stop_there(id)
 		--: is(id, Number)
+		--: returns()
 		local out = wire.out()
 		out:number(id)
 		out:text("stop")
@@ -68,6 +71,7 @@ return function(options)
 
 	local function broke(why)
 		--: is(why, String)
+		--: returns()
 		local was_open = instance ~= nil
 		instance, list = nil, nil
 		for _, id in ipairs(in_order()) do
@@ -272,6 +276,7 @@ return function(options)
 
 	local function heard(message)
 		--: is(message, String)
+		--: returns()
 		local from = wire.from(message)
 		if not instance then
 			local version = from:text()
@@ -320,6 +325,7 @@ return function(options)
 			local is_over = false
 			local function tell(result)
 				--: is(result, results.Result(List(Terminal)))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				told(result)

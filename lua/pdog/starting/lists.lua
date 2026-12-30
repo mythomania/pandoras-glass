@@ -91,6 +91,7 @@ local function service_sources(o)
 	local sources = {} --: is(sources, List(listed_services.Scoped))
 	local function add_source(scope, source)
 		--: is(scope, String); is(source, service_sources_of.Source)
+		--: returns()
 		sources[#sources + 1] = { scope = scope, source = source }
 	end
 	local bus = sys.bus
@@ -107,6 +108,7 @@ local function service_sources(o)
 		local taken = {} --: is(taken, Set(String))
 		local function add(scope, path)
 			--: is(scope, String); is(path, String)
+			--: returns(Boolean)
 			if not program or taken[path] or sys.files.kind(path) ~= "dir" then return false end
 			taken[path] = true
 			add_source(scope, service_sources_of.of_services(runit_services({ tools = tools, program = program, place = commands.place(path, "write"), folder = o.folder(path) })))
@@ -127,6 +129,7 @@ return function(o)
 	local titles = {} --: is(titles, Map(String, String))
 	local function add_tool(id, at, title)
 		--: is(id, String); is(at, String); is(title, String)
+		--: returns()
 		titles[at] = title
 		tools[#tools + 1] = { id = id, run = function() o.open(at, title) end }
 	end
@@ -211,6 +214,7 @@ return function(o)
 	add_tool("history", HISTORY, histories.TITLE)
 	local function list_steps(told)
 		--: is(told, results.Told(results.Part(history_rows.Row)))
+		--: returns(results.Running)
 		return history.listing().list(told)
 	end
 	add_source(HISTORY, list_kinds.history, "Step", { "thing", "state" }, list_steps, function(row) return row end)

@@ -33,6 +33,7 @@ local M = {}
 
 local function set_of(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local all = {}
 	--: is(all, Set(String))
 	for one in text:gmatch("%S+") do all[one] = true end
@@ -52,6 +53,7 @@ local LOOSE = set_of([[accept accept-charset align alink axis bgcolor charset ch
 
 local function number_of(text)
 	--: is(text, String)
+	--: returns(Number)
 	return tonumber((text:gsub("^%+", ""))) or 0
 end
 
@@ -75,6 +77,7 @@ end
 -- The words as they were, for what is read from their signs.
 local function written(words)
 	--: is(words, List(Word))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, word in ipairs(words) do
@@ -95,6 +98,7 @@ local function read_one(words)
 	local i = 1
 	local function put(part)
 		--: is(part, Part)
+		--: returns()
 		parts[#parts + 1] = part
 	end
 	while i <= #words do
@@ -281,6 +285,7 @@ end
 
 local function counts(element, part)
 	--: is(element, Element); is(part, NthPart)
+	--: returns(Boolean)
 	local place, by = 1, part.from_end and 1 or -1
 	-- For the first or last one, the next one says it all.
 	local most = part.step == 0 and part.first or math.huge
@@ -317,6 +322,7 @@ end
 
 local function has_attribute(element, part)
 	--: is(element, Element); is(part, AttributePart)
+	--: returns(Boolean)
 	local own, value, op = element.attributes[part.name], part.value, part.op
 	if own == nil then return false end
 	if op == "" then return true end

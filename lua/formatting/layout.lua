@@ -115,6 +115,7 @@ function M.compile(style, grammar, listed, looks)
 	local problems, is_told = {}, {} --: is(problems, List(String)); is(is_told, Set(String))
 	local function problem(text)
 		--: is(text, String)
+		--: returns()
 		if not is_told[text] then
 			is_told[text] = true
 			problems[#problems + 1] = text
@@ -743,6 +744,7 @@ function M.compile(style, grammar, listed, looks)
 	-- Before the same thing in the same kind of node: `a =` and `["b"] =`.
 	local function is_alike(one, other)
 		--: is(one, Number); is(other, Number)
+		--: returns(Boolean)
 		if one == other then return true end
 		local a, b = place_of(one), place_of(other)
 		return a.inside == b.inside and a.before == b.before

@@ -24,6 +24,7 @@ function M.new(browser)
 	-- Black and white with the opacity that changes a medium gray by up to half the amount, as the noise of draw.filter does.
 	local function drawn(amount, told)
 		--: is(amount, Number); is(told, Function({ String }, {}))
+		--: returns()
 		local canvas = browser.OffscreenCanvas.new(SIDE, SIDE)
 		local on = canvas.getContext("2d")
 		if not on then return told("none") end
@@ -58,6 +59,7 @@ function M.new(browser)
 
 	local function put(style, name, list, opacity)
 		--: is(style, browsers.Style); is(name, String); is(list, List(kinds.Effect)); is(opacity, Number)
+		--: returns()
 		style.setProperty("--" .. name, effects.css(list))
 		local amount, property = math.floor(effects.noise(list) * (1 - opacity) * 1000 + 0.5) / 1000, "--" .. name .. "-noise"
 		if amount == 0 then

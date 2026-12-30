@@ -40,6 +40,7 @@ list_of = function(entry, told)
 	local more = function() end --: is(more, Function({}, {}))
 	local function failed(trouble)
 		--: is(trouble, browsers.Error)
+		--: returns()
 		told(nil, trouble.message)
 	end
 	local function add(some, i)

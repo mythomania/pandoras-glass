@@ -20,6 +20,7 @@ local MOST_TABLES = 2 ^ 25
 
 local function number(text, at, count)
 	--: is(text, String); is(at, Number); is(count, Number)
+	--: returns(Number)
 	local value = 0
 	for i = count, 1, -1 do value = value * 256 + (text:byte(at + i) or 0) end
 	return value
@@ -38,6 +39,7 @@ return function(tools)
 	-- The PE header and what follows it, or "".
 	local function pe_of(text)
 		--: is(text, String)
+		--: returns(String)
 		-- All linkers put it right behind the first head. What is further away isn't looked for.
 		local at = number(text, 60, 4)
 		if text:sub(1, 2) ~= "MZ" or text:sub(at + 1, at + 4) ~= "PE\0\0" then return "" end
@@ -59,6 +61,7 @@ return function(tools)
 			--: is(problem, Optional(String))
 			local function name_of(id)
 				--: is(id, Number)
+				--: returns(String)
 				if id < 2 ^ 31 then return "#" .. ("%d"):format(id) end
 				local at = id - 2 ^ 31
 				-- UTF-16, where a pair stands for what is above U+FFFF. Halves of one mean nothing.
@@ -122,6 +125,7 @@ return function(tools)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))
+				--: returns()
 				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
 				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
