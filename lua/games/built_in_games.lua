@@ -2,67 +2,67 @@
 --
 --   built_in({ tools, name, list }) -> a game.Library. list: { about, start } each, and no title twice:
 --     start(ended) -> stop: shows it and lets somebody play. ended(): they closed it, or finished; not called for stop()
--- lua/games/mines.lua is one.
+-- lua/games/minesweeper.lua is one.
 local games = require("games.game")
 local results = require("results")
 
---: BuiltIn = { about = games.GameMetadata, start = Function({ Function({}, {}) }, { Function({}, {}) }) }
---: Options = { tools = results.EventLoop, name = String, list = List(BuiltIn) }
+--: BuiltInGame = { metadata = games.GameMetadata, start = Function({ Function({}, {}) }, { Function({}, {}) }) }
+--: BuiltInGamesOptions = { event_loop = results.EventLoop, library_name = String, built_in_games = List(BuiltInGame) }
 
 return function(options)
-	--: is(options, Options)
-	local tools, all = options.tools, {}
-	--: is(all, List(games.Entry))
-	for i, own in ipairs(options.list) do
-		local plays, seconds = {}, 0
-		--: is(plays, List(games.Play))
-		all[i] = { key = own.about.title, about = own.about, game = { launch = function(told)
-			local is_running, waiting, stop, from = true, {}, nil, tools.now_ms()
-			--: is(waiting, List(results.ResultCallback(results.NoValue))); is(stop, Optional(Function({}, {})))
-			local play = nil
-			--: is(play, Optional(games.Play))
-			local function finish()
+	--: is(options, BuiltInGamesOptions)
+	local event_loop, entries = options.event_loop, {}
+	--: is(entries, List(games.LibraryEntry))
+	for i, built_in_game in ipairs(options.built_in_games) do
+		local running_sessions, total_played_seconds = {}, 0
+		--: is(running_sessions, List(games.GameSession))
+		entries[i] = { key = built_in_game.metadata.title, metadata = built_in_game.metadata, installed_game = { launch = function(callback)
+			local is_running, end_callbacks, stop, started_at_ms = true, {}, nil, event_loop.now_ms()
+			--: is(end_callbacks, List(results.ResultCallback(results.NoValue))); is(stop, Optional(Function({}, {})))
+			local session = nil
+			--: is(session, Optional(games.GameSession))
+			local function finish_session()
 				if not is_running then return end
 				is_running = false
-				seconds = seconds + (tools.now_ms() - from) / 1000
-				own.about.played_seconds = seconds
-				for at, one in ipairs(plays) do if one == play then
-					table.remove(plays, at)
+				total_played_seconds = total_played_seconds + (event_loop.now_ms() - started_at_ms) / 1000
+				built_in_game.metadata.played_seconds = total_played_seconds
+				for index, running_session in ipairs(running_sessions) do if running_session == session then
+					table.remove(running_sessions, index)
 					break
 				end end
-				for _, hear in ipairs(waiting) do hear(results.success_without_value) end
+				for _, on_ended in ipairs(end_callbacks) do on_ended(results.success_without_value) end
 			end
-			local function wait(hear)
-				--: is(hear, results.ResultCallback(results.NoValue))
+			local function wait_for_end(on_ended)
+				--: is(on_ended, results.ResultCallback(results.NoValue))
 				--: returns(results.Operation)
-				if not is_running then return results.deliver_later(tools, hear, results.success_without_value) end
-				waiting[#waiting + 1] = hear
-				return { cancel = function() for at, one in ipairs(waiting) do if one == hear then return table.remove(waiting, at) end end end }
+				if not is_running then return results.deliver_later(event_loop, on_ended, results.success_without_value) end
+				end_callbacks[#end_callbacks + 1] = on_ended
+				return { cancel = function() for index, end_callback in ipairs(end_callbacks) do if end_callback == on_ended then return table.remove(end_callbacks, index) end end end }
 			end
-			local own_play = { wait_for_end = wait, quit = function(hear)
-				--: is(hear, results.ResultCallback(results.NoValue))
-				local running = wait(hear)
+			local new_session = { wait_for_end = wait_for_end, quit = function(on_ended)
+				--: is(on_ended, results.ResultCallback(results.NoValue))
+				local operation = wait_for_end(on_ended)
 				if is_running then
 					if stop then stop() end
-					tools.schedule(finish, tools.now_ms())
+					event_loop.schedule(finish_session, event_loop.now_ms())
 				end
-				return running
-			end } --: is(own_play, games.Play)
-			play = own_play
-			plays[#plays + 1] = own_play
-			stop = own.start(finish)
-			return results.deliver_later(tools, told, results.success(own_play))
-		end, list_plays = function(told)
-			local some = {}
-			--: is(some, List(games.Play))
-			for at, one in ipairs(plays) do some[at] = one end
-			return results.deliver_later(tools, told, results.success(some))
-		end }, install = nil, uninstall = nil, saves = nil, list_mods = nil, language = nil, ways = {} }
+				return operation
+			end } --: is(new_session, games.GameSession)
+			session = new_session
+			running_sessions[#running_sessions + 1] = new_session
+			stop = built_in_game.start(finish_session)
+			return results.deliver_later(event_loop, callback, results.success(new_session))
+		end, list_running_sessions = function(callback)
+			local session_list = {}
+			--: is(session_list, List(games.GameSession))
+			for index, running_session in ipairs(running_sessions) do session_list[index] = running_session end
+			return results.deliver_later(event_loop, callback, results.success(session_list))
+		end }, install = nil, uninstall = nil, saves_folder = nil, list_mods = nil, language = nil, launch_options = {} }
 	end
-	return { name = options.name, list_games = function(told) return results.deliver_later(tools, told, results.with_losses(all, {})) end, find_one = function(key, told)
-		local found = nil
-		--: is(found, Optional(games.Entry))
-		for _, one in ipairs(all) do if one.key == key then found = one end end
-		return results.deliver_later(tools, told, results.success(found))
+	return { name = options.library_name, list_games = function(callback) return results.deliver_later(event_loop, callback, results.with_losses(entries, {})) end, find_game = function(key, callback)
+		local matching_entry = nil
+		--: is(matching_entry, Optional(games.LibraryEntry))
+		for _, entry in ipairs(entries) do if entry.key == key then matching_entry = entry end end
+		return results.deliver_later(event_loop, callback, results.success(matching_entry))
 	end }
 end

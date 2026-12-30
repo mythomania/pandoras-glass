@@ -34,9 +34,9 @@ local page_observer = require("pages.page_observer")
 --: Shelf_put_on = { does = "combined_shelf.Shelf.put_on", on = combined_shelf.Shelf, given = NewMark, result = Optional(results.Result(Mark)) }
 --: Shelf_list_marks_of = { does = "combined_shelf.Shelf.list_marks_of", on = combined_shelf.Shelf, given = Thing, result = Optional(results.Result(call_observer.ObservedWithDataLosses(List(Mark)))) }
 --: Shelf_find_items = { does = "combined_shelf.Shelf.find_items", on = combined_shelf.Shelf, given = List(property_observer.Condition), part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Mark))) }
---: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find_items, chat_observer.SentFile_read, chat_observer.Reaction_take_back, chat_observer.Message_reply, chat_observer.Message_edit, chat_observer.Message_remove, chat_observer.Message_react, chat_observer.Chat_send_text, chat_observer.Chat_send_file, chat_observer.Chat_list_people, chat_observer.Chat_follow_messages, chat_observer.Chat_list_messages, chat_observer.Chat_find_one, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_follow_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book, game_observer.Play_wait_for_end, game_observer.Play_quit, game_observer.Game_launch, game_observer.Game_list_plays, game_observer.GameMetadata_read_cover, game_observer.Mod_turn_on, game_observer.Mod_turn_off, game_observer.Language_choose, game_observer.LaunchOption_choose, game_observer.Entry_install, game_observer.Entry_uninstall, game_observer.Entry_list_mods, game_observer.Library_list_games, game_observer.Library_find_one, mail_observer.Attachment_read, mail_observer.Mail_read, mail_observer.Mail_mark_as_read, mail_observer.Mail_mark_as_unread, mail_observer.Mail_mark_as_flagged, mail_observer.Mail_mark_as_unflagged, mail_observer.Mail_set_labels, mail_observer.Mail_move_to, mail_observer.Mail_move_to_trash, mail_observer.Mail_remove_for_good, mail_observer.Draft_read, mail_observer.Draft_replace, mail_observer.Mailbox_list_mails, mail_observer.Mailbox_find_one, mail_observer.Mailbox_find_one_by_message_id, mail_observer.Mailbox_follow_new_mails, mail_observer.Mailbox_find_items, mail_observer.Mailbox_add_draft, mail_observer.Mailbox_add_sent_mail, mail_observer.Mailbox_rename, mail_observer.Mailbox_remove_with_all_mails, mail_observer.MailAccount_list_mailboxes, mail_observer.MailAccount_add_mailbox, mail_observer.MailSender_send_mail, page_observer.Link_open, page_observer.Form_submit, page_observer.Web_open)
+--: Call = OneOf(Mark_open, Mark_change, Mark_take_out, Shelf_put_on, Shelf_list_marks_of, Shelf_find_items, chat_observer.SentFile_read, chat_observer.Reaction_take_back, chat_observer.Message_reply, chat_observer.Message_edit, chat_observer.Message_remove, chat_observer.Message_react, chat_observer.Chat_send_text, chat_observer.Chat_send_file, chat_observer.Chat_list_people, chat_observer.Chat_follow_messages, chat_observer.Chat_list_messages, chat_observer.Chat_find_one, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriting_write, folder_observer.NewFileWriting_finish, folder_observer.NewFileWriting_cancel, folder_observer.PlacedFile_remove, folder_observer.PlacedFile_rename, folder_observer.PlacedFile_move_to, folder_observer.PlacedFile_make_separate, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_pieces, folder_observer.Folder_add_same_file, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_follow_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_pieces, folder_observer.Subfolder_add_same_file, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_follow_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_follow_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book, game_observer.GameSession_wait_for_end, game_observer.GameSession_quit, game_observer.Game_launch, game_observer.Game_list_running_sessions, game_observer.GameMetadata_read_cover, game_observer.Mod_turn_on, game_observer.Mod_turn_off, game_observer.Language_choose, game_observer.LaunchOption_choose, game_observer.LibraryEntry_install, game_observer.LibraryEntry_uninstall, game_observer.LibraryEntry_list_mods, game_observer.Library_list_games, game_observer.Library_find_game, mail_observer.Attachment_read, mail_observer.Mail_read, mail_observer.Mail_mark_as_read, mail_observer.Mail_mark_as_unread, mail_observer.Mail_mark_as_flagged, mail_observer.Mail_mark_as_unflagged, mail_observer.Mail_set_labels, mail_observer.Mail_move_to, mail_observer.Mail_move_to_trash, mail_observer.Mail_remove_for_good, mail_observer.Draft_read, mail_observer.Draft_replace, mail_observer.Mailbox_list_mails, mail_observer.Mailbox_find_one, mail_observer.Mailbox_find_one_by_message_id, mail_observer.Mailbox_follow_new_mails, mail_observer.Mailbox_find_items, mail_observer.Mailbox_add_draft, mail_observer.Mailbox_add_sent_mail, mail_observer.Mailbox_rename, mail_observer.Mailbox_remove_with_all_mails, mail_observer.MailAccount_list_mailboxes, mail_observer.MailAccount_add_mailbox, mail_observer.MailSender_send_mail, page_observer.Link_open, page_observer.Form_submit, page_observer.Web_open)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ combined_shelf.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_observer.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), Play = Optional(Function({ game.Play }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), Entry = Optional(Function({ game.Entry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
+--: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ combined_shelf.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_observer.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -147,18 +147,18 @@ end
 local function game_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(game_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields, Person = visitor.Person, AddressBook = visitor.AddressBook, AddressBookAccount = visitor.AddressBookAccount, Play = visitor.Play, Game = visitor.Game, GameMetadata = visitor.GameMetadata, Mod = visitor.Mod, Language = visitor.Language, LaunchOption = visitor.LaunchOption, Entry = visitor.Entry, Library = visitor.Library }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.folder_Link, OtherEntry = visitor.OtherEntry, SubfolderOnlyFields = visitor.SubfolderOnlyFields, Person = visitor.Person, AddressBook = visitor.AddressBook, AddressBookAccount = visitor.AddressBookAccount, GameSession = visitor.GameSession, Game = visitor.Game, GameMetadata = visitor.GameMetadata, Mod = visitor.Mod, Language = visitor.Language, LaunchOption = visitor.LaunchOption, LibraryEntry = visitor.LibraryEntry, Library = visitor.Library }
 end
-local function walk_game_Entry(value, visitor)
-	--: is(value, game.Entry)
+local function walk_game_LibraryEntry(value, visitor)
+	--: is(value, game.LibraryEntry)
 	--: is(visitor, Visitor)
 	--: returns()
-	game_observer.walks.Entry(value, game_visitor(visitor))
+	game_observer.walks.LibraryEntry(value, game_visitor(visitor))
 end
-local function kind_game_Entry(watcher)
+local function kind_game_LibraryEntry(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(game.Entry, game.Entry))
-	return game_observer.kinds.Entry(game_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(game.LibraryEntry, game.LibraryEntry))
+	return game_observer.kinds.LibraryEntry(game_watcher(watcher))
 end
 
 local function mail_watcher(watcher)
@@ -253,7 +253,7 @@ function kinds.Game(watcher)
 	local function unwrap(value)
 		--: is(value, combined_shelf.Game)
 		--: returns(combined_shelf.Game)
-		return { discriminator = "game", library_name = value.library_name, game = kind_game_Entry(watcher).unwrap(value.game) }
+		return { discriminator = "game", library_name = value.library_name, game = kind_game_LibraryEntry(watcher).unwrap(value.game) }
 	end
 	local function wrap(value)
 		--: is(value, combined_shelf.Game)
@@ -261,7 +261,7 @@ function kinds.Game(watcher)
 		return {
 			discriminator = "game",
 			library_name = value.library_name,
-			game = kind_game_Entry(watcher).wrap(value.game),
+			game = kind_game_LibraryEntry(watcher).wrap(value.game),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -269,13 +269,13 @@ end
 function texts.Game(value)
 	--: is(value, combined_shelf.Game)
 	--: returns(String)
-	return call_observer.fields("Game", call_observer.field("library_name", call_observer.quoted(value.library_name)) .. call_observer.field("game", game_observer.texts.Entry(value.game)))
+	return call_observer.fields("Game", call_observer.field("library_name", call_observer.quoted(value.library_name)) .. call_observer.field("game", game_observer.texts.LibraryEntry(value.game)))
 end
 function walks.Game(value, visitor)
 	--: is(value, combined_shelf.Game)
 	--: is(visitor, Visitor)
 	--: returns()
-	walk_game_Entry(value.game, visitor)
+	walk_game_LibraryEntry(value.game, visitor)
 end
 
 function kinds.Mail(watcher)
@@ -749,13 +749,13 @@ function M.visit(call, visitor)
 		people_observer.visit(call, people_visitor(visitor))
 	elseif call.does == "people.AddressBookAccount.add_address_book" then
 		people_observer.visit(call, people_visitor(visitor))
-	elseif call.does == "game.Play.wait_for_end" then
+	elseif call.does == "game.GameSession.wait_for_end" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Play.quit" then
+	elseif call.does == "game.GameSession.quit" then
 		game_observer.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Game.launch" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Game.list_plays" then
+	elseif call.does == "game.Game.list_running_sessions" then
 		game_observer.visit(call, game_visitor(visitor))
 	elseif call.does == "game.GameMetadata.read_cover" then
 		game_observer.visit(call, game_visitor(visitor))
@@ -767,15 +767,15 @@ function M.visit(call, visitor)
 		game_observer.visit(call, game_visitor(visitor))
 	elseif call.does == "game.LaunchOption.choose" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Entry.install" then
+	elseif call.does == "game.LibraryEntry.install" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Entry.uninstall" then
+	elseif call.does == "game.LibraryEntry.uninstall" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Entry.list_mods" then
+	elseif call.does == "game.LibraryEntry.list_mods" then
 		game_observer.visit(call, game_visitor(visitor))
 	elseif call.does == "game.Library.list_games" then
 		game_observer.visit(call, game_visitor(visitor))
-	elseif call.does == "game.Library.find_one" then
+	elseif call.does == "game.Library.find_game" then
 		game_observer.visit(call, game_visitor(visitor))
 	elseif call.does == "mail.Attachment.read" then
 		mail_observer.visit(call, mail_visitor(visitor))
@@ -992,13 +992,13 @@ function M.to_text(call)
 		return people_observer.to_text(call)
 	elseif call.does == "people.AddressBookAccount.add_address_book" then
 		return people_observer.to_text(call)
-	elseif call.does == "game.Play.wait_for_end" then
+	elseif call.does == "game.GameSession.wait_for_end" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Play.quit" then
+	elseif call.does == "game.GameSession.quit" then
 		return game_observer.to_text(call)
 	elseif call.does == "game.Game.launch" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Game.list_plays" then
+	elseif call.does == "game.Game.list_running_sessions" then
 		return game_observer.to_text(call)
 	elseif call.does == "game.GameMetadata.read_cover" then
 		return game_observer.to_text(call)
@@ -1010,15 +1010,15 @@ function M.to_text(call)
 		return game_observer.to_text(call)
 	elseif call.does == "game.LaunchOption.choose" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Entry.install" then
+	elseif call.does == "game.LibraryEntry.install" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Entry.uninstall" then
+	elseif call.does == "game.LibraryEntry.uninstall" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Entry.list_mods" then
+	elseif call.does == "game.LibraryEntry.list_mods" then
 		return game_observer.to_text(call)
 	elseif call.does == "game.Library.list_games" then
 		return game_observer.to_text(call)
-	elseif call.does == "game.Library.find_one" then
+	elseif call.does == "game.Library.find_game" then
 		return game_observer.to_text(call)
 	elseif call.does == "mail.Attachment.read" then
 		return mail_observer.to_text(call)

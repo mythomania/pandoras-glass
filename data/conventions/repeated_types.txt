@@ -509,17 +509,10 @@ lua/formatting/formatter.lua: Tools
 lua/formatting/layout.lua: Looks Test Atom
 lua/formatting/flat_syntax_tree.lua: Grammar Program Mistake Reader
 lua/formatting/style.lua: Names Where Place Condition Style Said Case Truth Known Join
-lua/games/built_in_games.lua: Options
-lua/games/desktop_entries.lua: Options
-lua/games/game.lua: Game Language Entry Library
-lua/games/itch.lua: Options
-lua/games/mines.lua: State Flag Open Field Board
-lua/games/mods.lua: Found Form
-lua/games/run_game_folder.lua: Options
-lua/games/running_games.lua: Options Start Runner
-lua/games/saves.lua: Fail
-lua/games/steam.lua: Seen Options Fail
-lua/games/vdf.lua: Block
+lua/games/game.lua: Game Language Library
+lua/games/minesweeper.lua: Board
+lua/games/save_backups.lua: ErrorCallback
+lua/games/steam.lua: ErrorCallback
 lua/gpu/vulkan_device.lua: Listed Export Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
 lua/gpu/gpu_list.lua: Files Card
 lua/gpu/drivers.lua: File Machine
@@ -567,7 +560,7 @@ lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Source Options Token Node Table Range
 lua/input/compose_files.lua: Options
 lua/input/dbus.lua: Options Reply Match Listener Call Server Message
-lua/input/dbus_value.lua: Num Text Flag Items Variant Value
+lua/input/dbus_value.lua: Num Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Context Told Attribute
 lua/input/keyboard.lua: Event
 lua/input/xkb.lua: Modifier Entry Type Group Key Tokens Level Levels Call Pair Expr Named Mapped Types
@@ -883,7 +876,7 @@ lua/repositories/jj.lua: Author Options Bookmark Done
 lua/repositories/repository_implementation.lua: Found Part Names Side Branches Sources Program Options
 lua/repositories/pijul.lua: Options Entry Files Logged Status Clash Merging
 lua/repositories/repository.lua: Line Change Version Conflict Branches Got Source Sources Repository
-lua/repositories/command_queue.lua: Runner Options How
+lua/repositories/command_queue.lua: Options How
 lua/repositories/svn.lua: Layout Options Info Status Clash Logged
 lua/results.lua: Failed Result Progress Operation Content Key Login Writing Gap EventLoop
 lua/processes/podman.lua: Options Known

@@ -7,95 +7,95 @@ local games = require("games.game")
 local json = require("web.json")
 local results = require("results")
 local schema = require("net.schema")
-local text_file = require("folders.shared_text_file")
+local shared_text_file = require("folders.shared_text_file")
 
 local M = {}
 
 -- What a form of file says of one: from_byte, to_byte: where in the file it is
---: Found = { name = String, description = String, is_on = Boolean, from_byte = Number, to_byte = Number }
+--: ParsedMod = { name = String, description = String, is_on = Boolean, start_position = Number, end_position = Number }
 -- write(text, is_on): the same piece of the file, on or off
---: Form = { read = Function({ String }, { List(Found) }), write = Function({ String, Boolean }, { String }) }
+--: ModListFormat = { parse_mods = Function({ String }, { List(ParsedMod) }), set_state_in_text = Function({ String, Boolean }, { String }) }
 --: ListMods = Function({ results.ResultCallback(List(games.Mod)) }, { results.Operation })
 
-local function listing(folder, name, form)
+local function create_mod_lister(folder, file_name, format)
 	--: is(folder, folders.Folder)
-	--: is(name, String)
-	--: is(form, Form)
+	--: is(file_name, String)
+	--: is(format, ModListFormat)
 	--: returns(ListMods)
-	local file = text_file.open(folder, name)
-	local make
-	local function set(found, before, is_on)
-		--: is(found, Found)
-		--: is(before, String)
+	local mod_list_file = shared_text_file.open(folder, file_name)
+	local create_mod
+	local function create_state_setter(parsed_mod, mod_text, is_on)
+		--: is(parsed_mod, ParsedMod)
+		--: is(mod_text, String)
 		--: is(is_on, Boolean)
 		--: returns(Function({ results.ResultCallback(games.Mod) }, { results.Operation }))
-		return function(told)
-			--: is(told, results.ResultCallback(games.Mod))
-			local new = form.write(before, is_on)
-			return file.change(function(text)
-				for _, one in ipairs(form.read(text)) do
-					if one.name == found.name and text:sub(one.from_byte, one.to_byte) == before then return text:sub(1, one.from_byte - 1) .. new .. text:sub(one.to_byte + 1), nil end
+		return function(callback)
+			--: is(callback, results.ResultCallback(games.Mod))
+			local new_mod_text = format.set_state_in_text(mod_text, is_on)
+			return mod_list_file.change(function(file_text)
+				for _, current_mod in ipairs(format.parse_mods(file_text)) do
+					if current_mod.name == parsed_mod.name and file_text:sub(current_mod.start_position, current_mod.end_position) == mod_text then return file_text:sub(1, current_mod.start_position - 1) .. new_mod_text .. file_text:sub(current_mod.end_position + 1), nil end
 				end
 				return nil, "it has changed since it was loaded"
 			end, function(result)
-				if result.discriminator ~= "done" then return told(result) end
-				told(results.success(make({ name = found.name, description = found.description, is_on = is_on, from_byte = 0, to_byte = 0 }, new)))
+				if result.discriminator ~= "done" then return callback(result) end
+				callback(results.success(create_mod({ name = parsed_mod.name, description = parsed_mod.description, is_on = is_on, start_position = 0, end_position = 0 }, new_mod_text)))
 			end)
 		end
 	end
-	make = function(found, text)
-		--: is(found, Found)
-		--: is(text, String)
+	create_mod = function(parsed_mod, mod_text)
+		--: is(parsed_mod, ParsedMod)
+		--: is(mod_text, String)
 		--: returns(games.Mod)
-		return { name = found.name, description = found.description, is_on = found.is_on, turn_on = set(found, text, true), turn_off = set(found, text, false) }
+		return { name = parsed_mod.name, description = parsed_mod.description, is_on = parsed_mod.is_on, turn_on = create_state_setter(parsed_mod, mod_text, true), turn_off = create_state_setter(parsed_mod, mod_text, false) }
 	end
-	return function(told)
-		--: is(told, results.ResultCallback(List(games.Mod)))
-		return file.read(function(result)
-			if result.discriminator ~= "done" then return told(result) end
-			local all = {}
-			--: is(all, List(games.Mod))
-			for i, one in ipairs(form.read(result.value)) do all[i] = make(one, result.value:sub(one.from_byte, one.to_byte)) end
-			told(results.success(all))
+	return function(callback)
+		--: is(callback, results.ResultCallback(List(games.Mod)))
+		return mod_list_file.read(function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local mods = {}
+			--: is(mods, List(games.Mod))
+			for i, parsed_mod in ipairs(format.parse_mods(result.value)) do mods[i] = create_mod(parsed_mod, result.value:sub(parsed_mod.start_position, parsed_mod.end_position)) end
+			callback(results.success(mods))
 		end)
 	end
 end
 
-local RPG_MAKER = { read = function(text)
-	local all = {}
-	--: is(all, List(Found))
+local RPG_MAKER_FORMAT = { parse_mods = function(text)
+	local parsed_mods = {}
+	--: is(parsed_mods, List(ParsedMod))
 	-- One on each line, as the editor writes it.
-	for from, line, to in text:gmatch("()({[^\r\n]*})()") do
-		local value = json.read(line)
-		local own = value ~= nil and schema.fields(value) or nil
-		if own then
-			local name, description = own.name, own.description
-			if type(name) == "string" then all[#all + 1] = { name = name, description = type(description) == "string" and description or "", is_on = own.status == true, from_byte = from, to_byte = to - 1 } end
+	for start_position, line, next_position in text:gmatch("()({[^\r\n]*})()") do
+		local json_value = json.read(line)
+		local plugin_fields = json_value ~= nil and schema.fields(json_value) or nil
+		if plugin_fields then
+			local name, description = plugin_fields.name, plugin_fields.description
+			if type(name) == "string" then parsed_mods[#parsed_mods + 1] = { name = name, description = type(description) == "string" and description or "", is_on = plugin_fields.status == true, start_position = start_position, end_position = next_position - 1 } end
 		end
 	end
-	return all
-end, write = function(text, is_on) return (text:gsub('("status"%s*:%s*)%a+', "%1" .. tostring(is_on), 1)) end }
---: is(RPG_MAKER, Form)
-local BETHESDA = { read = function(text)
-	local all = {}
-	--: is(all, List(Found))
-	for from, line, to in text:gmatch("()([^\r\n]+)()") do
-		local mark, name = line:match("^(%*?)([^#*].*)$")
-		if mark and name then all[#all + 1] = { name = name, description = "", is_on = mark == "*", from_byte = from, to_byte = to - 1 } end
+	return parsed_mods
+end, set_state_in_text = function(text, is_on) return (text:gsub('("status"%s*:%s*)%a+', "%1" .. tostring(is_on), 1)) end }
+--: is(RPG_MAKER_FORMAT, ModListFormat)
+local BETHESDA_FORMAT = { parse_mods = function(text)
+	local parsed_mods = {}
+	--: is(parsed_mods, List(ParsedMod))
+	for start_position, line, next_position in text:gmatch("()([^\r\n]+)()") do
+		local enabled_mark, name = line:match("^(%*?)([^#*].*)$")
+		if enabled_mark and name then parsed_mods[#parsed_mods + 1] = { name = name, description = "", is_on = enabled_mark == "*", start_position = start_position, end_position = next_position - 1 } end
 	end
-	return all
-end, write = function(text, is_on) return (is_on and "*" or "") .. text:gsub("^%*", "") end }
---: is(BETHESDA, Form)
+	return parsed_mods
+end, set_state_in_text = function(text, is_on) return (is_on and "*" or "") .. text:gsub("^%*", "") end }
+--: is(BETHESDA_FORMAT, ModListFormat)
 
-function M.rpg_maker(js)
-	--: is(js, folders.Folder)
+function M.create_rpg_maker_mod_lister(js_folder)
+	--: is(js_folder, folders.Folder)
 	--: returns(ListMods)
-	return listing(js, "plugins.js", RPG_MAKER)
+	return create_mod_lister(js_folder, "plugins.js", RPG_MAKER_FORMAT)
 end
-function M.bethesda(folder, name)
-	--: is(folder, folders.Folder); is(name, String)
+function M.create_bethesda_mod_lister(folder, file_name)
+	--: is(folder, folders.Folder); is(file_name, String)
 	--: returns(ListMods)
-	return listing(folder, name, BETHESDA)
+	return create_mod_lister(folder, file_name, BETHESDA_FORMAT)
 end
 
 return M

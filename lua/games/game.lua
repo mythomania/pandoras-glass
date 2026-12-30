@@ -20,26 +20,26 @@
 --   game.properties_of(about) -> as search.property has them, with the names "title", "tag", "note", "played_seconds" and "last_played_at"
 --   game.source(tools, library) -> a search.index_source Source of the same, for search.indexed_source
 --   game.findable(library) -> a finding.Findable of its Entries
-local finding = require("search.searchable")
+local searchable = require("search.searchable")
 local folders = require("folders.folder")
 local people = require("people.people")
 local property = require("search.property")
 local results = require("results")
-local sources = require("search.index_source")
+local index_source = require("search.index_source")
 
 local M = {}
 
---: local Running = results.Operation
---: local Nothing = results.NoValue
+--: local Operation = results.Operation
+--: local NoValue = results.NoValue
 --: local Picture = people.Picture
---: Play = { wait_for_end = Optional(results.ReadOnly(Function({ results.ResultCallback(Nothing) }, { Running }))), quit = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Game = { launch = Function({ results.ResultCallback(Play) }, { Running }), list_plays = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Play)) }, { Running }))) }
---: GameMetadata = { title = String, description = String, tags = List(String), played_seconds = Optional(Number), last_played_unix_seconds = Optional(Number), size_bytes = Optional(Number), read_cover = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Running }))) }
---: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Running })), turn_off = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Running })) }
---: Language = { tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.ResultCallback(Nothing) }, { Running }))) }
---: LaunchOption = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Entry = { key = results.Key(String), about = GameMetadata, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(LaunchOption) }
---: Library = { name = String, list_games = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Entry))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })) }
+--: GameSession = { wait_for_end = Optional(results.ReadOnly(Function({ results.ResultCallback(NoValue) }, { Operation }))), quit = Optional(Function({ results.ResultCallback(NoValue) }, { Operation })) }
+--: Game = { launch = Function({ results.ResultCallback(GameSession) }, { Operation }), list_running_sessions = Optional(results.ReadOnly(Function({ results.ResultCallback(List(GameSession)) }, { Operation }))) }
+--: GameMetadata = { title = String, description = String, tags = List(String), played_seconds = Optional(Number), last_played_unix_seconds = Optional(Number), size_bytes = Optional(Number), read_cover = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Operation }))) }
+--: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Operation })), turn_off = results.Idempotent(Function({ results.ResultCallback(Mod) }, { Operation })) }
+--: Language = { language_tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.ResultCallback(NoValue) }, { Operation }))) }
+--: LaunchOption = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation })) }
+--: LibraryEntry = { key = results.Key(String), metadata = GameMetadata, installed_game = Optional(Game), install = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), uninstall = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), saves_folder = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Mod)) }, { Operation }))), language = Optional(Language), launch_options = List(LaunchOption) }
+--: Library = { name = String, list_games = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(LibraryEntry))) }, { Operation })), find_game = results.ReadOnly(Function({ String, results.ResultCallback(Optional(LibraryEntry)) }, { Operation })) }
 
 -- What only has a title.
 function M.create_metadata(title)
@@ -48,42 +48,42 @@ function M.create_metadata(title)
 	return { title = title, description = "", tags = {}, played_seconds = nil, last_played_unix_seconds = nil, size_bytes = nil, read_cover = nil }
 end
 
-function M.properties_of(about)
-	--: is(about, GameMetadata)
+function M.properties_from_metadata(metadata)
+	--: is(metadata, GameMetadata)
 	--: returns(List(property.Property))
-	local all, played, last = { property.title(about.title) }, about.played_seconds, about.last_played_unix_seconds
-	--: is(all, List(property.Property))
-	for _, one in ipairs(about.tags) do all[#all + 1] = property.tag(one) end
-	if about.description ~= "" then all[#all + 1] = property.create_note_property(about.description) end
-	if played then all[#all + 1] = { discriminator = "number", name = "played_seconds", number = played } end
-	if last then all[#all + 1] = { discriminator = "time", name = "last_played_at", unix_seconds = last } end
-	return all
+	local properties, played_seconds, last_played_unix_seconds = { property.title(metadata.title) }, metadata.played_seconds, metadata.last_played_unix_seconds
+	--: is(properties, List(property.Property))
+	for _, tag in ipairs(metadata.tags) do properties[#properties + 1] = property.tag(tag) end
+	if metadata.description ~= "" then properties[#properties + 1] = property.create_note_property(metadata.description) end
+	if played_seconds then properties[#properties + 1] = { discriminator = "number", name = "played_seconds", number = played_seconds } end
+	if last_played_unix_seconds then properties[#properties + 1] = { discriminator = "time", name = "last_played_at", unix_seconds = last_played_unix_seconds } end
+	return properties
 end
 
-local function listing(library)
+local function create_page_lister(library)
 	--: is(library, Library)
-	--: returns(Function({ results.ResultCallback(results.ListPage(Entry)) }, { results.Operation }))
-	return function(told)
-		--: is(told, results.ResultCallback(results.ListPage(Entry)))
-		return library.list_games(function(listed) if listed.discriminator == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
+	--: returns(Function({ results.ResultCallback(results.ListPage(LibraryEntry)) }, { results.Operation }))
+	return function(callback)
+		--: is(callback, results.ResultCallback(results.ListPage(LibraryEntry)))
+		return library.list_games(function(result) if result.discriminator == "done" then callback(results.list_page_result(result.value.value, nil, result.value.losses)) else callback(result) end end)
 	end
 end
-local function known_of(entry)
-	--: is(entry, Entry)
+local function properties_from_entry(entry)
+	--: is(entry, LibraryEntry)
 	--: returns(List(property.Property))
-	return M.properties_of(entry.about)
+	return M.properties_from_metadata(entry.metadata)
 end
 
-function M.findable(library)
+function M.create_searchable_source(library)
 	--: is(library, Library)
-	--: returns(finding.SearchableSource(Entry))
-	return finding.by_looking(listing(library), known_of)
+	--: returns(searchable.SearchableSource(LibraryEntry))
+	return searchable.by_looking(create_page_lister(library), properties_from_entry)
 end
 
-function M.source(tools, library)
-	--: is(tools, results.EventLoop); is(library, Library)
-	--: returns(sources.Source(Entry))
-	return sources.create_source_from_list({ event_loop = tools, list = listing(library), get_key = function(entry) return entry.key end, find_one = library.find_one, properties_of = known_of, follow = nil, again_ms = sources.AGAIN_MS })
+function M.create_index_source(event_loop, library)
+	--: is(event_loop, results.EventLoop); is(library, Library)
+	--: returns(index_source.Source(LibraryEntry))
+	return index_source.create_source_from_list({ event_loop = event_loop, list = create_page_lister(library), get_key = function(entry) return entry.key end, find_one = library.find_game, properties_of = properties_from_entry, follow = nil, again_ms = index_source.AGAIN_MS })
 end
 
 return M

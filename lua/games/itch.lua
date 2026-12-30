@@ -8,124 +8,124 @@
 local butlerd = require("services.butlerd")
 local games = require("games.game")
 local json = require("web.json")
-local outcomes = require("services.results_from_responses")
+local results_from_responses = require("services.results_from_responses")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local times = require("services.times")
 
---: Connect = Function({ Function({ String, schema.Fields }, { Optional(json.Json) }), Function({ String, schema.Fields }, {}) }, { services.Connection })
---: Options = { tools = results.EventLoop, connect = Connect, accept_license = Function({ String }, { Boolean }) }
---: local Told = results.ResultCallback(results.NoValue)
---: local Running = results.Operation
+--: ConnectToButlerd = Function({ Function({ String, schema.Fields }, { Optional(json.Json) }), Function({ String, schema.Fields }, {}) }, { services.Connection })
+--: ItchOptions = { event_loop = results.EventLoop, connect = ConnectToButlerd, is_license_accepted = Function({ String }, { Boolean }) }
+--: local EndCallback = results.ResultCallback(results.NoValue)
+--: local Operation = results.Operation
 
 return function(options)
-	--: is(options, Options)
-	local tools, plays = options.tools, {}
-	--: is(plays, Map(String, List(games.Play)))
+	--: is(options, ItchOptions)
+	local event_loop, sessions_by_cave_id = options.event_loop, {}
+	--: is(sessions_by_cave_id, Map(String, List(games.GameSession)))
 	local connection = options.connect(function() return nil end, function() end)
 
-	local function launch(cave_id, told)
+	local function launch(cave_id, callback)
 		--: is(cave_id, String)
-		--: is(told, results.ResultCallback(games.Play))
-		--: returns(Running)
-		local waiting, ending, is_told, is_asked = {}, nil, false, false
-		--: is(waiting, List(Told)); is(ending, Optional(results.Result(results.NoValue)))
-		local mine = plays[cave_id] or {}
-		plays[cave_id] = mine
-		local play = nil
-		--: is(play, Optional(games.Play))
-		local own = options.connect(function(name, arguments)
-			if name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.accept_license(schema.text(arguments.text) or "") } } end
+		--: is(callback, results.ResultCallback(games.GameSession))
+		--: returns(Operation)
+		local end_callbacks, end_result, is_launch_reported, is_quit_requested = {}, nil, false, false
+		--: is(end_callbacks, List(EndCallback)); is(end_result, Optional(results.Result(results.NoValue)))
+		local cave_sessions = sessions_by_cave_id[cave_id] or {}
+		sessions_by_cave_id[cave_id] = cave_sessions
+		local session = nil
+		--: is(session, Optional(games.GameSession))
+		local game_connection = options.connect(function(method_name, arguments)
+			if method_name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.is_license_accepted(schema.text(arguments.text) or "") } } end
 			-- The first way is the one that whoever made it put first.
-			if name == "PickManifestAction" then return { discriminator = "object", fields = { index = 0 } } end
+			if method_name == "PickManifestAction" then return { discriminator = "object", fields = { index = 0 } } end
 			return nil
-		end, function(name)
-			local new = play
-			if name ~= "LaunchRunning" or is_told or not new then return end
-			is_told = true
-			mine[#mine + 1] = new
-			told(results.success(new))
+		end, function(notification_name)
+			local launched_session = session
+			if notification_name ~= "LaunchRunning" or is_launch_reported or not launched_session then return end
+			is_launch_reported = true
+			cave_sessions[#cave_sessions + 1] = launched_session
+			callback(results.success(launched_session))
 		end)
-		local function close() if own.close then own.close() end end
-		local function wait(hear)
-			--: is(hear, Told)
-			--: returns(Running)
-			local result = ending
-			if result then return results.deliver_later(tools, hear, result) end
-			waiting[#waiting + 1] = hear
-			return { cancel = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
+		local function close_connection() if game_connection.close then game_connection.close() end end
+		local function wait_for_end(on_ended)
+			--: is(on_ended, EndCallback)
+			--: returns(Operation)
+			local result = end_result
+			if result then return results.deliver_later(event_loop, on_ended, result) end
+			end_callbacks[#end_callbacks + 1] = on_ended
+			return { cancel = function() for index, end_callback in ipairs(end_callbacks) do if end_callback == on_ended then return table.remove(end_callbacks, index) end end end }
 		end
-		local made = { wait_for_end = wait, quit = function(hear)
-			is_asked = true
-			close()
-			return wait(hear)
-		end } --: is(made, games.Play)
-		play = made
-		local call = butlerd.Launch(own, { caveId = cave_id }, function(_, outcome)
-			local result = (outcome.discriminator == "answer" or is_asked) and results.success_without_value or outcomes.error_result_from_outcome(outcome, true)
-			ending = result
-			for i, one in ipairs(mine) do if one == made then
-				table.remove(mine, i)
+		local new_session = { wait_for_end = wait_for_end, quit = function(on_ended)
+			is_quit_requested = true
+			close_connection()
+			return wait_for_end(on_ended)
+		end } --: is(new_session, games.GameSession)
+		session = new_session
+		local launch_call = butlerd.Launch(game_connection, { caveId = cave_id }, function(_, outcome)
+			local result = (outcome.discriminator == "answer" or is_quit_requested) and results.success_without_value or results_from_responses.error_result_from_outcome(outcome, true)
+			end_result = result
+			for index, cave_session in ipairs(cave_sessions) do if cave_session == new_session then
+				table.remove(cave_sessions, index)
 				break
 			end end
-			for _, hear in ipairs(waiting) do hear(result) end
-			tools.schedule(close, tools.now_ms())
-			if is_told then return end
-			is_told = true
-			if result.discriminator == "done" then told(results.success(made)) else told(result) end
+			for _, on_ended in ipairs(end_callbacks) do on_ended(result) end
+			event_loop.schedule(close_connection, event_loop.now_ms())
+			if is_launch_reported then return end
+			is_launch_reported = true
+			if result.discriminator == "done" then callback(results.success(new_session)) else callback(result) end
 		end)
 		return { cancel = function()
-			is_told = true
-			call.cancel()
-			close()
+			is_launch_reported = true
+			launch_call.cancel()
+			close_connection()
 		end }
 	end
 
-	local function entry_of(cave)
+	local function entry_from_cave(cave)
 		--: is(cave, butlerd.Cave)
-		--: returns(Optional(games.Entry))
-		local id, game, stats, info = cave.id, cave.game, cave.stats, cave.installInfo
+		--: returns(Optional(games.LibraryEntry))
+		local cave_id, game, stats, install_info = cave.id, cave.game, cave.stats, cave.installInfo
 		local title = game and game.title
-		if not id or not title then return nil end
-		local about, last = games.create_metadata(title), stats and stats.lastTouchedAt
-		about.description = game and game.shortText or ""
-		about.played_seconds = stats and stats.secondsRun
-		about.last_played_unix_seconds = last and times.seconds(last) or nil
-		about.size_bytes = info and info.installedSize
-		return { key = id, about = about, game = { launch = function(told) return launch(id, told) end, list_plays = function(told)
-			local some = {}
-			--: is(some, List(games.Play))
-			for i, one in ipairs(plays[id] or {}) do some[i] = one end
-			return results.deliver_later(tools, told, results.success(some))
-		end }, install = nil, uninstall = function(told)
-			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
-		end, saves = nil, list_mods = nil, language = nil, ways = {} }
+		if not cave_id or not title then return nil end
+		local metadata, last_touched_at = games.create_metadata(title), stats and stats.lastTouchedAt
+		metadata.description = game and game.shortText or ""
+		metadata.played_seconds = stats and stats.secondsRun
+		metadata.last_played_unix_seconds = last_touched_at and times.seconds(last_touched_at) or nil
+		metadata.size_bytes = install_info and install_info.installedSize
+		return { key = cave_id, metadata = metadata, installed_game = { launch = function(callback) return launch(cave_id, callback) end, list_running_sessions = function(callback)
+			local session_list = {}
+			--: is(session_list, List(games.GameSession))
+			for index, cave_session in ipairs(sessions_by_cave_id[cave_id] or {}) do session_list[index] = cave_session end
+			return results.deliver_later(event_loop, callback, results.success(session_list))
+		end }, install = nil, uninstall = function(callback)
+			return butlerd.Uninstall_Perform(connection, { caveId = cave_id }, function(_, outcome) if outcome.discriminator == "answer" then callback(results.success_without_value) else callback(results_from_responses.error_result_from_outcome(outcome, true)) end end)
+		end, saves_folder = nil, list_mods = nil, language = nil, launch_options = {} }
 	end
 
-	return { name = "itch.io", list_games = function(told)
-		local steps, all = results.create_operation_sequence(), {}
-		--: is(all, List(games.Entry))
-		local function ask(cursor)
+	return { name = "itch.io", list_games = function(callback)
+		local operation_sequence, entries = results.create_operation_sequence(), {}
+		--: is(entries, List(games.LibraryEntry))
+		local function fetch_page(cursor)
 			--: is(cursor, Optional(String))
 			--: returns()
-			steps.set_current_operation(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
-				if outcome.discriminator ~= "answer" or not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
-				for _, one in ipairs(answer.items or {}) do
-					local entry = entry_of(one)
-					if entry then all[#all + 1] = entry end
+			operation_sequence.set_current_operation(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(response, outcome)
+				if outcome.discriminator ~= "answer" or not response then return callback(results_from_responses.error_result_from_outcome(outcome, false)) end
+				for _, cave in ipairs(response.items or {}) do
+					local entry = entry_from_cave(cave)
+					if entry then entries[#entries + 1] = entry end
 				end
-				local more = answer.nextCursor
-				if more and more ~= "" then return ask(more) end
-				told(results.with_losses(all, {}))
+				local next_cursor = response.nextCursor
+				if next_cursor and next_cursor ~= "" then return fetch_page(next_cursor) end
+				callback(results.with_losses(entries, {}))
 			end))
 		end
-		ask(nil)
-		return steps.operation
-	end, find_one = function(key, told)
-		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, outcomes.expect(false, told, function(answer)
-			--: is(answer, butlerd.Fetch_Cave_gives)
-			told(results.success(answer.cave and entry_of(answer.cave)))
+		fetch_page(nil)
+		return operation_sequence.operation
+	end, find_game = function(key, callback)
+		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, results_from_responses.expect(false, callback, function(response)
+			--: is(response, butlerd.Fetch_Cave_gives)
+			callback(results.success(response.cave and entry_from_cave(response.cave)))
 		end))
 	end }
 end

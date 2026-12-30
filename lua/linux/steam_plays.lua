@@ -1,8 +1,8 @@
 -- What Steam runs now, on Linux: each game that it starts is below a process of its own, "reaper SteamLaunch AppId=440 -- ...". Its registry.vdf says it too, but
 -- only sometimes, so that isn't used.
 --
---   steam_plays({ c, memory }) -> { list() -> { app_id, process_id } of each, end_play(process_id) -> whether it's asked to end }
--- end_play asks the game itself, by SIGTERM, as Steam's own button does: the processes below that one which start no others.
+--   steam_plays({ c, memory }) -> { list_running_games() -> { app_id, process_id } of each, request_quit(process_id) -> whether it's asked to end }
+-- request_quit asks the game itself, by SIGTERM, as Steam's own button does: the processes below that one which start no others.
 local files_of = require("linux.files")
 local libc = require("c.libc")
 local memories = require("bind.memory")
@@ -31,7 +31,7 @@ return function(options)
 		if not has_some then all[#all + 1] = process_id end
 		return all
 	end
-	return { list = function()
+	return { list_running_games = function()
 		local all = {}
 		--: is(all, List(Seen))
 		for _, entry in ipairs(files.list("/proc") or {}) do
@@ -40,7 +40,7 @@ return function(options)
 			if process_id and app_id then all[#all + 1] = { app_id = app_id, process_id = process_id } end
 		end
 		return all
-	end, end_play = function(process_id)
+	end, request_quit = function(process_id)
 		--: is(process_id, Number)
 		-- The number could be somebody else's by now.
 		if not app_of(process_id) then return false end

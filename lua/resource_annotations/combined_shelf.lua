@@ -11,7 +11,7 @@ local pages = require("pages.page")
 local results = require("results")
 
 --: Page = { discriminator = "page", page = pages.Page }
---: Game = { discriminator = "game", library_name = String, game = games.Entry }
+--: Game = { discriminator = "game", library_name = String, game = games.LibraryEntry }
 --: Mail = { discriminator = "mail", mail = mails.Mail }
 --: Message = { discriminator = "message", chat_name = String, message = chat_messages.Message }
 --: File = { discriminator = "file", folder_names = List(String), file = folders.PlacedFile }
