@@ -641,6 +641,13 @@ local function open_window(o, options, over, is_added)
 				begins[control.key] = from
 				noted:wrote("fits")
 			end
+			-- The first control on a side keeps the same gap from the window, as the compositor draws its border outside of the window. Those that lie over the content don't.
+			if not before and not box and not past and not above and not inner and control.side ~= "over_bottom" then
+				if anchor:find("top") and gravity:find("top") then dy = -GAP * scale
+				elseif anchor:find("bottom") and gravity:find("bottom") then dy = GAP * scale
+				elseif gravity:find("right") then dx = GAP * scale
+				elseif gravity:find("left") then dx = -GAP * scale end
+			end
 			if above and not before and not past and gravity:find("top") then
 				-- Above the window: with no room beyond the row between, it goes over the content below that.
 				if no_room then gravity, dy = gravity:gsub("top", "bottom"), above.y + above.h + GAP * scale end
