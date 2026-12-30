@@ -830,9 +830,9 @@ M.beside = { { id = "player", side = "bottom" }, { id = "items", side = "bottom"
 M.most_buttons = 5
 M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
--- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
+-- Offered before the most used ones, whenever they can be done. "edit" is always at the same place, as whether something can be edited has to be visible. The others: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_extension", "as_sound_pack", "as_archive", "as_folder", "as_spectrogram", "as_player" }
+M.offers = { "edit", "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_extension", "as_sound_pack", "as_archive", "as_folder", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
