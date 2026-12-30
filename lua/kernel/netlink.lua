@@ -14,10 +14,10 @@
 --   netlink.fields_of(value), netlink.items_of(value) -> what is in Fields or Items, or nil for anything else
 --   netlink.split(bytes) -> a list of { type, flags, number, body } , for all that came at once
 --
--- Values: numbers, Strings, Fields and Items as in apart/values.lua. A value with names, as the description has them, comes as its name, flags as Items of names, and
+-- Values: numbers, Strings, Fields and Items as in library_process/protocol.lua. A value with names, as the description has them, comes as its name, flags as Items of names, and
 -- addresses as people write them. Numbers above 2^53 are Wholes. What the description doesn't know is left out, as newer kernels say more.
 local bit = require("bit")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 local yaml = require("kernel.yaml")
 
 --: local Value = values.Value

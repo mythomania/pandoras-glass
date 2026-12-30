@@ -3,7 +3,7 @@
 --
 --   area.coverage(memory, contours, w, h, by); area.shape, area.fill and
 --   area.stride are for callers that modify the points of an outline in between
---     (text.outline)
+--     (text.glyph_rasterizer)
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 

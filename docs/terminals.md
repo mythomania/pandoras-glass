@@ -1,23 +1,23 @@
 # Terminals
 
-`lua/terminals/` runs programs in terminals. They keep running when nothing displays them, and code can control them. There is no terminal window or app: `terminals.part` is a UI element that any window can contain.
+`lua/terminals/` runs programs in terminals. They keep running when nothing displays them, and code can control them. There is no terminal window or app: `terminals.terminal_element` is a UI element that any window can contain.
 
 ## Architecture
 
 ```
-terminals.part (UI element), terminals.using (code)
+terminals.terminal_element (UI element), terminals.terminal_automation (code)
        │ terminals.terminal: interfaces Terminals and Terminal
-terminals.reaching ── Unix socket ── terminals.serving, in the keeper process        terminals.tmux
-                                       │ terminals.kept
+terminals.client ── Unix socket ── terminals.server, in the keeper process        terminals.tmux
+                                       │ terminals.local_terminals
                                        ├─ terminals.screen           emulator: bytes in; rows, history and replies out
                                        └─ linux.terminal_programs    pseudoterminals
 ```
 
-- **The keeper process owns the state** (`linux.terminal_keeper`; what it shares with the one for [agent sessions](agent-sessions.md) is in `linux.keeper`), so terminals survive a restart of our program. It answers the programs' queries exactly once, however many clients are connected. Clients receive rows, not raw output.
+- **The keeper process owns the state** (`linux.terminal_daemon`; what it shares with the one for [agent sessions](agent-sessions.md) is in `linux.daemon`), so terminals survive a restart of our program. It answers the programs' queries exactly once, however many clients are connected. Clients receive rows, not raw output.
   Its socket is in a directory only the user can access. When it ends, its programs end, which is reported as `unclear`. It exits after it has had no terminals and no clients for a while. It's killed at logout if systemd's `KillUserProcesses` is on.
 - `terminals.screen` knows nothing about processes, windows or networks.
 - `terminals.tmux` makes the panes of a tmux session available as Terminals, using control mode. Not available there: shell marks from before we connected, password prompt detection, images. Environment variables are sent over the connection, not in arguments, which other processes could read.
-- `terminals.part` only reports events (bell, notification, command finished, wants to copy, wants to open a link, pasting would run lines). Whoever embeds it acts on them.
+- `terminals.terminal_element` only reports events (bell, notification, command finished, wants to copy, wants to open a link, pasting would run lines). Whoever embeds it acts on them.
 - A program has one size. The element that was used last sets it, like tmux's `window-size latest`. Other views show the area around the cursor. **Whether this is right is still open for the user.**
 - Ctrl+F searches the screen and the scrollback, except in full-screen programs, which get the key themselves. So shells lose Ctrl+F (forward one character). **Also open for the user.**
 
@@ -58,7 +58,7 @@ Screen contents are `Content` and typed text is `Password`, so logs omit them. N
 
 ## Controlling programs from code
 
-`terminals.using` can wait for text or for the output to settle, and find text on the screen and in the scrollback. Use it only if a program has no protocol, files or command-line interface: screens are made for people, change between versions,
+`terminals.terminal_automation` can wait for text or for the output to settle, and find text on the screen and in the scrollback. Use it only if a program has no protocol, files or command-line interface: screens are made for people, change between versions,
 and don't report success. An implementation that relies on it must return `unclear` where the screen doesn't show the result.
 
 ## Not built, and known limitations

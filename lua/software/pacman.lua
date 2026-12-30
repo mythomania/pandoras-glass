@@ -8,7 +8,7 @@
 -- %DEPENDS% names a package or something that one provides, with an optional version after "<", ">" or "=". %FILES% in `files` has the paths without the first "/";
 -- those of folders end with "/".
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
 --:   event_loop = results.EventLoop,

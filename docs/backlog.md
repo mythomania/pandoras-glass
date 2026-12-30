@@ -81,22 +81,22 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
      - **`neighbors.lua`:** its `world` needs a declared type, which 56 tests use. It runs each test with `xpcall`, for the traceback; 21 files of the tests have an `xpcall`, and 33 a `pcall`.
      - The checker refuses what some files are made of: `pcall`, `xpcall`, `select`, `coroutine` (`deep.lua`), and the metamethods `__mode`, `__newindex`, `__call` and an `__index` that isn't the class.
    - **One file with `io`, `os` and `ffi`:** "only one file ever is allowed io/os/ffi" (the user). It needs a design of its own. In the way, of what the app itself runs:
-     - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/computer.lua` takes the collector and loads them with `dofile`.
-     - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/apart/inside.lua`, `lock.lua` and the
+     - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/platform.lua` takes the collector and loads them with `dofile`.
+     - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/library_process/child_main.lua`, `sandbox.lua` and the
        library files beside them.
-     - `lua/card.lua` and `lua/gpu/start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
-     - Processes that lock themselves in: `lua/locked/start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/apart/start.lua`
-       holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `inside.lua`. What starts them has to load, hand and forget in just that order.
-     - The helpers with a start of their own, which only take `dofile`: `pdog/index_start.lua`, `files/disk_start.lua`, `files/saving_start.lua`, `finding/filing_start.lua`,
-       `linux/keeper_start.lua`, `things/helping_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
+     - `lua/gpu_process.lua` and `lua/gpu/gpu_process_start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
+     - Processes that lock themselves in: `lua/sandboxed_process/child_start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/library_process/child_start.lua`
+       holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `child_main.lua`. What starts them has to load, hand and forget in just that order.
+     - The helpers with a start of their own, which only take `dofile`: `pdog/index_start.lua`, `files/disk_worker_start.lua`, `files/save_worker_start.lua`, `search/index_process_start.lua`,
+       `linux/daemon_start.lua`, `object_store/store_worker_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
      - `lua/sandbox.lua` reads the modules with `io` and is loaded before there is anything that could be handed to it.
-     - `lua/programs.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
+     - `lua/script_host.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
      Then the tools and the tests: they are what else `outside` in `lua/pdog/conventions.lua` lists.
    - **`lua/writing/language_server_start.lua` goes** once the user has installed the extension for VS Code anew (types.md, "VS Code"). It only passes on: the extension that
      is installed looks for the language server there.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
    computer and is put together once; a page is real HTML without hand-written JavaScript. Its first step, a rule in the type
-   checker, is dropped: the types in `lua/ui/things.lua` and the generated code that sends them do that. Unsolved: nothing
+   checker, is dropped: the types in `lua/ui/page_description.lua` and the generated code that sends them do that. Unsolved: nothing
    notices a read that answers differently for the same question.
 5. **The other C:** `tls.c`, `colors.c`, `write.c`, `comb.c`, then Windows. The Windows steps are tried in the virtual machine;
    it has no graphics card or sound.
@@ -119,7 +119,7 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **"everything has to be semantic"** and "fully structured": what something is or means isn't text that only a person can read, as "just saying things is
   bullshit". So `{ Number, Number, Number }` for a color is as wrong as the name `two`. "maybe a tiny fraction of stuff cant be checked", but that the
   checker can't tell is no excuse for being sloppy. How far down it goes isn't settled.
-- **Many windows over each other:** a window under others is cut into parts, and their number grows with the square of the number of windows (`lua/ui/faded.lua`):
+- **Many windows over each other:** a window under others is cut into parts, and their number grows with the square of the number of windows (`lua/ui/window_fade.lua`):
   26,000 for one window under 160.
   Checking that a function named with a verb changes something, and that others don't, waits for readonly ("The language and the checker, later").
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
@@ -470,7 +470,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md, "Not built"). One is kept beside the other as `stores/pdog.apart`,
   which the app only shows as tables.
 - **Folders that can't be written to on Windows:** nothing takes their place there.
-- **Waiting on Windows:** `lua/windows/turns.lua` goes through everything that is watched, and all times, at every wait. `lua/wakes.lua` has the times in order.
+- **Waiting on Windows:** `lua/windows/event_loop.lua` goes through everything that is watched, and all times, at every wait. `lua/scheduled_calls.lua` has the times in order.
 - **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
   records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
 - Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
@@ -484,10 +484,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - The formatter is in and switched off (`formatting` in `lua/pdog/conventions.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
   it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
-- What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
+- What the computer gives the program has types now (`lua/computer/platform_interface.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
-  glibc, and `lua/built_from_source/films.lua` and `lua/built_from_source/pictures.lua` from start to finish. Seven short shell scripts are left, which only
+  glibc, and `lua/built_from_source/ffmpeg_build.lua` and `lua/built_from_source/image_encoder_build.lua` from start to finish. Seven short shell scripts are left, which only
   find and start LuaJIT.
 - **Handing a picture to the compositor before the card has finished it,** with explicit synchronization (`linux-drm-syncobj`): not decided, and not tried. The program did it until December 30, with a sync file in the dma-buf
   for the kernel to let the compositor wait. In a private sway that draws with OpenGL, 33 of 1,540 pictures at rest after scrolling were then an older one, until something else changed (21 of 980, then 12 of 560). It was 0 of 420 with

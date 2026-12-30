@@ -7,7 +7,7 @@ local eq = support.eq
 local html = require("pages.html")
 local json = require("web.json")
 local tokens = require("pages.html_tokens")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 local shared = support.load("pages/lines.lua")

@@ -14,16 +14,16 @@ local documents = require("documents.document")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local html = require("documents.html")
-local in_folder = require("notes.in_folder")
-local keepings = require("notes.keeping")
-local kept = require("notes.kept")
+local in_folder = require("notes.note_folder")
+local keepings = require("notes.notebook_backend")
+local kept = require("notes.notebook_implementation")
 local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local paths = require("notes.paths")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 local tasks = require("tasks.task")
 
 local M = {}
@@ -829,7 +829,7 @@ function M.notation(options)
 	return own
 end
 
--- unfinished: as in notes.kept
+-- unfinished: as in notes.notebook_implementation
 --: Graph = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
 function M.open(graph, told)
 	--: is(graph, Graph); is(told, results.ResultCallback(notebooks.Notebook))

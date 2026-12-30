@@ -1,4 +1,4 @@
--- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.line) over a WebSocket. A
+-- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.page_connection) over a WebSocket. A
 -- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine,
 -- unless other places are named. TLS is up to a proxy in front, such as `tailscale serve`.
 --
@@ -13,16 +13,16 @@
 --       the Host that the browser sent; the path before ours, "/files", it can hand on or leave out.
 --     content(path, device, first) -> { type, body, keep, headers, status }, or nil: the page, "/", and its files. Only devices that were let in get any. For
 --       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
---       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.line's line:first
+--       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.page_connection's line:first
 --       for this device, for the page to bring along.
---       headers: instead of ours of the same name, for what a frame in the page shows (pages.framed); such a page can only be in a frame if they say so.
+--       headers: instead of ours of the same name, for what a frame in the page shows (pages.sandboxed_iframe); such a page can only be in a frame if they say so.
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
---     reached(device) -> what the device begins at, for web.reaching; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
+--     reached(device) -> what the device begins at, for web.resource_server; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
 --       The content of a file is also at "content/{at}?type=video/mp4", or "content/{at}?save=NAME" for a download, for elements and links that load it themselves. It's read as it's sent, and a part
 --       of it can be asked for (Range). Only types that a browser runs nothing of are allowed there; anything else is a download
 --     only_reads(device): whether the functions that change something are missing for it; nil: none are
---     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
+--     things(device), stamp, records, is_going(): web.page_connection's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   server.is_here(link) -> whether it leads every device to itself, so that only what is on this computer gets here by it, or through a tunnel such as that of SSH
 --   server.address(text) -> { origin, prefix }, or nil: the same, which may have a path; prefix: "" or as "/files"
@@ -36,17 +36,17 @@ local deflate = require("deflate")
 local calls_module = require("web.calls")
 local devices_of = require("web.devices")
 local dns = require("net.dns")
-local digests = require("things.digest")
+local digests = require("object_store.incremental_sha256")
 local frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
 local percent = require("web.percent")
-local lines = require("web.line")
+local lines = require("web.page_connection")
 local memories = require("bind.memory")
 local json = require("web.json")
-local reaching = require("web.reaching")
+local reaching = require("web.resource_server")
 local results = require("results")
-local telling = require("web.telling")
+local telling = require("web.event_stream")
 
 --: extends(lines.Connection, telling.Listening)
 --: extends(telling.Wire, lines.Wire)

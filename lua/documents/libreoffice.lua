@@ -7,17 +7,17 @@
 -- It says nothing of what it leaves out. Without a reader that knows both formats, is_checked is false.
 -- A document can name other files and what is on the web, and what LibreOffice does with that depends on its version and settings: 26.8 follows neither when it converts. So the program has to be shut in (linux.commands), or
 -- nothing is converted: it gets no network, and of the files only those in `work`, which should have nothing else in it. What a document needs from elsewhere has to be in the document.
-local commands = require("commands.running")
-local comparing = require("documents.comparing")
-local converters = require("documents.converter")
+local commands = require("commands.process_runner")
+local comparing = require("documents.document_diff")
+local converters = require("documents.document_converter")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local folders = require("folders.folder")
 local made = require("commands.made.soffice")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
-local working = require("documents.working")
+local running = require("repositories.command_queue")
+local working = require("documents.temporary_files")
 
 local soffice = made.itself
 local M = {}

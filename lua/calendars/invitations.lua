@@ -1,6 +1,6 @@
 -- Invitations as they go by mail (iTIP and iMIP, RFC 5546 and RFC 6047): out of a calendar, and from a mail into one.
 --
---   invitations.of(options) -> Invitations. options: calendars.kept's, and sender: a mail.MailSender
+--   invitations.of(options) -> Invitations. options: calendars.icalendar_calendar's, and sender: a mail.MailSender
 --     read(content, told): what is in a mail.MailContent. Lost is what is there as an invitation, but can't be understood. Each:
 --       is: "invited": answer(answer, told): it's put into the calendar with this answer, and the organizer gets it by mail. Series: for all times
 --         "canceled": accept(told): it's marked as canceled in the calendar
@@ -10,11 +10,11 @@
 -- They fail if the calendar has a newer version, or if it's not there. Nobody checks that a mail is from whom it says.
 -- The mail is sent once the calendar has it. If that fails, it's "unclear" and says so: the calendar isn't changed back.
 local calendars = require("calendars.calendar")
-local card = require("cards.card")
+local card = require("icalendar_vcard.card")
 local content_lines = require("net.content_lines")
-local fields = require("cards.fields")
-local kept = require("calendars.kept")
-local mails = require("mails.mail")
+local fields = require("icalendar_vcard.fields")
+local kept = require("calendars.icalendar_calendar")
+local mails = require("mail.mail")
 local results = require("results")
 local schema = require("net.schema")
 

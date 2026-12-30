@@ -1,7 +1,7 @@
 -- What one device asks for over HTTP, and what became of it: a change that breaks isn't done a second time, and the device can find out how it ended. An answer that
 -- takes long doesn't keep its connection. docs/interfaces.md, "When the connection breaks", has the reasons.
 --
---   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.reaching's, of the device. began_ms: since when it's certain that a key that
+--   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.resource_server's, of the device. began_ms: since when it's certain that a key that
 --     isn't known never came: the start of the program. soon(): turn has to be called in the next turn of the program
 --   All `hear` get an Answer once, now or later, and what they return ends that: nobody hears of it any more. is_patient: they wait as long as it takes. Otherwise, after 5 s, they
 --     hear of a 202 with { "discriminator": "later", "call": key }, and wait(key) says when it's there
@@ -17,7 +17,7 @@
 --   calls:close(): what a page began to write and didn't finish is given up
 local hash = require("web.hash")
 local json = require("web.json")
-local reaching = require("web.reaching")
+local reaching = require("web.resource_server")
 local results = require("results")
 
 local M = {}

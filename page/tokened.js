@@ -1,12 +1,12 @@
-// The plates of a field's tokens (ui/field.js, mark_tokens), as lua/ui/tree.lua draws them in a window: one under each token, and one more under its name.
+// The plates of a field's tokens (ui/text_field.js, mark_tokens), as lua/ui/element_tree.lua draws them in a window: one under each token, and one more under its name.
 // A browser draws nothing between a field and its letters, so the same text lies over the field, invisible but for the plates. Those have the color of the
 // letters and are mostly transparent, so over the letters they look as under them.
 import { keep_as_guest, lay_over, places_in, put_behind } from "./colored.js";
-/** @import { Tokens } from "./ui/field.js" */
+/** @import { Tokens } from "./ui/text_field.js" */
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Field */
 
-/** The plate and its line are lua/ui/code_colors.lua's `token`: the ink at 0x1c and 0x48 of 0xff. One pixel beyond the letters and corners of 4, as in lua/ui/tree.lua. */
+/** The plate and its line are lua/ui/code_colors.lua's `token`: the ink at 0x1c and 0x48 of 0xff. One pixel beyond the letters and corners of 4, as in lua/ui/element_tree.lua. */
 const SHEET = new CSSStyleSheet();
 SHEET.replaceSync(`
 .tokened_text {

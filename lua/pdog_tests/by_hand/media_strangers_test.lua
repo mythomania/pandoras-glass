@@ -1,6 +1,6 @@
 -- A program that is given a file from a stranger and doesn't end: it is ended. It runs shut in by bubblewrap, which BWRAP names.
 local neighbors = require("pdog_tests.neighbors")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 local support = ...
 local eq = support.eq
 

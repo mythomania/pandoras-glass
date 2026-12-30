@@ -1,13 +1,13 @@
--- Finding and replacing in an editable text (ui.field): what the search bar (ui.search) searches there.
+-- Finding and replacing in an editable text (ui.text_field): what the search bar (ui.search) searches there.
 --
 --   field_search.new(field, timers) -> a ui.search Searched with `editing`
 -- The matches are those of the current text: after an edit it's searched again when somebody asks. A long text or a slow expression is searched in parts, and has no matches until that's done.
 local edits = require("text.edit")
 local editor = require("text.editor")
-local fields = require("ui.field")
-local matching = require("text.matching")
-local pattern = require("text.pattern")
-local pieces = require("text.pieces")
+local fields = require("ui.text_field")
+local matching = require("text.find_and_replace")
+local pattern = require("text.regular_expression")
+local pieces = require("text.piece_tree")
 local search = require("ui.search")
 local timers_of = require("ui.timer")
 

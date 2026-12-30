@@ -37,7 +37,7 @@ function IMPLS.steam(world)
 		for _, one in ipairs(GOODS) do if id == tostring(one.id) then return answer_json(('{"%s":{"success":true,"data":{"name":"%s","about_the_game":"<p>%s<br>and more","genres":[{"id":"1","description":"Garden"}],"release_date":{"coming_soon":false,"date":"2 Mar, 2026"}}}}'):format(id, one.title, one.text)) end end
 		return answer_json(('{"%s":{"success":false}}'):format(id))
 	end)
-	local function store(country) return require("stores.steam")({ tools = world.tools, connection = connect(world, site, "steam-store.json"), read_html = reader(), language = "english", country = country, store_address = "https://store.example" }) end
+	local function store(country) return require("app_stores.steam")({ tools = world.tools, connection = connect(world, site, "steam-store.json"), read_html = reader(), language = "english", country = country, store_address = "https://store.example" }) end
 	return { site = site, store = store("DE"), in_japan = store("JP"), page = "https://store.example/app/11/", currency = "EUR", has_sales = true }
 end
 function IMPLS.itch(world)
@@ -48,7 +48,7 @@ function IMPLS.itch(world)
 		return answer_json(('{"page":%d,"per_page":1,"games":[%s]}'):format(page, one and ('{"id":%d,"url":"https://%s.itch.example/%d","title":"%s","short_text":"%s","classification":"game","min_price":%d,"can_be_bought":true,"published_at":"2026-03-02T00:00:00Z","user":{"id":1,"username":"%s"}}')
 			:format(one.id, one.maker:lower(), one.id, one.title, one.text, one.price, one.maker) or ""))
 	end)
-	return { site = site, store = require("stores.itch")({ tools = world.tools, connection = connect(world, site, "itch.json", { { "Authorization", "made up key" } }) }), page = "https://ann.itch.example/11", currency = "USD", says_makers = true }
+	return { site = site, store = require("app_stores.itch")({ tools = world.tools, connection = connect(world, site, "itch.json", { { "Authorization", "made up key" } }) }), page = "https://ann.itch.example/11", currency = "USD", says_makers = true }
 end
 function IMPLS.any_shop(world)
 	local site = made_up_site(world, function(request)
@@ -64,10 +64,10 @@ function IMPLS.any_shop(world)
 		for _, one in ipairs(GOODS) do if request.target == "/thing/" .. one.id then return 200, page, "<h1>" .. one.title .. "</h1><p>" .. one.text .. "<br>and more" end end
 		return 404, page, ""
 	end)
-	local visitor = require("net.visiting")({ dependencies = world.tools, headers = {}, keeps_cookies = true, reach_of = function(_, _, port) return world.to(port) end })
-	local web = require("pages.fetched")({ tools = world.tools, visitor = visitor, read = reader(), most_bytes = 1e6 })
+	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = true, reach_of = function(_, _, port) return world.to(port) end })
+	local web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor, read = reader(), most_bytes = 1e6 })
 	local address = "http://127.0.0.1:" .. site.port
-	return { site = site, store = require("stores.on_pages").store({ tools = world.tools, web = web, name = "A shop", search_page_address = address .. "/" }), page = address .. "/thing/11", currency = "EUR", says_makers = true }
+	return { site = site, store = require("app_stores.schema_org_products").store({ tools = world.tools, web = web, name = "A shop", search_page_address = address .. "/" }), page = address .. "/thing/11", currency = "EUR", says_makers = true }
 end
 
 local function all_of(world, store, words)
@@ -94,7 +94,7 @@ function CHECKS.nobody_there(world, own)
 	eq(world.ask(function(told) return own.store.search("tea", told) end).discriminator, "not now")
 end
 
-neighbors.add_watched(IMPLS, "itch", require("stores.store_watched").Store, "store")
+neighbors.add_watched(IMPLS, "itch", require("app_stores.store_observer").Store, "store")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.what_somebody_has_on_steam()

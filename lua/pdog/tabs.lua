@@ -1,13 +1,13 @@
--- Tabs: several windows of things (pdog.thing_window) in one window of the desktop, which shows one of them. A tab is what a window is otherwise: a thing with its view, its state and
+-- Tabs: several windows of things (pdog.resource_window) in one window of the desktop, which shows one of them. A tab is what a window is otherwise: a thing with its view, its state and
 -- its own Back and Forward. This says which ones share a window and in which order; the window itself is the presentation's (presentation.Window's add and come).
 --
 --   tabs.new(options) -> Tabs
 --     open(at, name, state, into, told, wanted, spot): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why). spot: where a window of its own should be
---     stands(): window.stands' Stands, or nil: for where the pointer is when a tab is dropped on nothing
+--     stands(): window.desktop_window_positions' Stands, or nil: for where the pointer is when a tab is dropped on nothing
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing, as_place): what the settings say about where it opens from another window; as_place: if it turns out to be gone through like a folder
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
---     put_out(text, own, spot): what was dragged from that window, as pdog.handed wrote it, opens in windows of its own, there; nil: where new windows go
+--     put_out(text, own, spot): what was dragged from that window, as pdog.item_transfer wrote it, opens in windows of its own, there; nil: where new windows go
 --     changed(): something is different that is to be there after a new start
 --   Tabs: tabbing: what thing_window's Program has as `tabs`. open_at(at, name, own, steps): opens what is there as a new tab of that window, with the stepping of the place that it's opened from
 --     join(new, with, index): `new`, opened in the window of `with` (Own.tab_here), is its tab from now on, at that place; nil: after `with`
@@ -16,16 +16,16 @@
 --     ending(all): the program ends and closes these: what state() says of each stays as it is now, whichever is closed first
 --     restoring(state, open), restored(state, own, is_in): at a start, or when a closed tab is opened again: open(into) is called once it's known whether the window that it was in is there (then `into` shows it there); is_in: it was opened in there
 --   What is kept with a tab (`tabs` in its state): group: which window, the same for all its tabs. index: its place there. is_shown: it's the one that the window shows
-local changes = require("things.changes")
-local handed = require("pdog.handed")
+local changes = require("object_store.change_tracking")
+local handed = require("pdog.item_transfer")
 local json = require("web.json")
 local presentations = require("pdog.presentation")
-local selections = require("window.selections")
-local stands = require("window.stands")
-local thing = require("pdog.thing")
-local stepping = require("pdog.stepping")
-local thing_window = require("pdog.thing_window")
-local values = require("web.values")
+local selections = require("window.data_exchange")
+local stands = require("window.desktop_window_positions")
+local thing = require("pdog.resource")
+local stepping = require("pdog.neighbor_navigation")
+local thing_window = require("pdog.resource_window")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -255,7 +255,7 @@ function M.new(o)
 			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
 		end, can_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
 	end
-	-- steps: of the place that it's opened from (pdog.stepping). view: as thing_window's Wanted has it.
+	-- steps: of the place that it's opened from (pdog.neighbor_navigation). view: as thing_window's Wanted has it.
 	local function open_in(at, name, own, steps, view)
 		--: is(at, String); is(name, String); is(own, Own); is(steps, Optional(stepping.Stepping)); is(view, Optional(String))
 		--: returns()

@@ -1,4 +1,4 @@
--- The checker as a Helper of lua/writing/helper.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
+-- The checker as a Helper of lua/writing/language_assistant.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
 -- texts that are open. What it says of a text is what a new check of the same texts says.
 --
 -- helper(outside, { tools, read, list }) -> helper, texts. outside: of starting.lua. tools: { now_ms, schedule } of lua/results.lua. read, list: as in texts.lua
@@ -49,7 +49,7 @@ end
 
 return function(outside, options)
 	local results = outside.library("results")
-	local helpers = outside.library("writing.helper")
+	local helpers = outside.library("writing.language_assistant")
 	local tools, clock, sha256 = options.tools, outside.clock, outside.sha256
 	local texts = new_texts({ read = options.read, list = options.list, sha256 = sha256, repository = repository, inside = outside.names })
 	local disk = assert(outside.cache(), "there is no folder for what the checker keeps: HOME or XDG_CACHE_HOME has to say where")

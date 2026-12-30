@@ -1,11 +1,11 @@
-// What in_page/showing.lua needs of the browser that Lua has no words for: positions in UTF-16, functions that only some browsers have, and what is written for fields in JavaScript.
+// What browser_client/dom_renderer.lua needs of the browser that Lua has no words for: positions in UTF-16, functions that only some browsers have, and what is written for fields in JavaScript.
 import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { TokenedTexts } from "./tokened.js";
 import { Over } from "./drawings/over.js";
-/** @import { Field } from "./ui/field.js" */
-/** @import { PageElement } from "./ui/things.js" */
+/** @import { Field } from "./ui/text_field.js" */
+/** @import { PageElement } from "./ui/page_description.js" */
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Text */
 

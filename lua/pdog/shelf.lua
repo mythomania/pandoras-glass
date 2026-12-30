@@ -2,12 +2,12 @@
 --
 --   shelf.new(options) -> OnShelf; options:
 --     history: the clipboard history. folder: pdog.shelf_folder's. reach
---     things: pdog.things_at's: what is at an address, for what is kept by an address that has no path (a row of a list, a web address)
+--     things: pdog.address_resolution's: what is at an address, for what is kept by an address that has no path (a row of a list, a web address)
 --     place_of(path): whether it's on an encrypted or a removable disk. kind(path), size(path): of a file on the disk. read_file(path). lasts(path): "stays"; "unsure": another program can remove it at any time; "removed": this program unpacked it for others, and removes it later. is_in_trash(path)
 --     copies(things): the copies in the history that these things are, or nothing if one isn't. offered_of(copy): what it gives on the clipboard. file_with(name, content) -> the address of a file with it, or nil
---     offer(things, verb): as pdog.handed. say(text)
+--     offer(things, verb): as pdog.item_transfer. say(text)
 --     later(fn): when nobody waits for an answer of another program any more
---     keep(paths): these files and folders are on the shelf, so they're to be found again when another program moves them (pdog.keeping); nil: nobody does that
+--     keep(paths): these files and folders are on the shelf, so they're to be found again when another program moves them (pdog.persistent_references); nil: nobody does that
 --   OnShelf:
 --     holds(at): whether what is dropped into the folder at this address goes on the shelf: the shelf, or the clipboard history
 --     real(thing) -> the file or folder itself instead of its entry on the shelf; everything else stays as it is. real_at(at) -> its address: of the file or folder, or the one
@@ -17,31 +17,31 @@
 --     offered(things, verb) -> what they give when they're copied, cut or dragged, and what dragging does ("move" or "copy"); or nil: they aren't on the shelf
 --     take(given, told): what was dropped on it. told(change), or told(nil, why)
 --     add(things, told): copies, and anything else by its address: a file or folder as what is at its path, the rest as a link to the address under the name it has now
---     actions_of(things, told, whole). whole(things, told): as of pdog.many
+--     actions_of(things, told, whole). whole(things, told): as of pdog.large_selection
 --     handed(text, does): what was offered here as shelf.MARK is moved or copied now ("take": it was cut), and what is moved leaves the shelf. stays(thing): it's only copied, even if the others are moved. It's asked once for each after handed
 --     moved(from, to, after): a file or folder has another path. after(path, from, to): as in pdog.program
 --   shelf.PLACE: the address of its folder. shelf.TITLE
-local clipboard_shelves = require("clipboard.shelf")
+local clipboard_shelves = require("clipboard.clipboard_history_store")
 local disk = require("pdog.disk")
-local doing = require("pdog.doing")
+local doing = require("pdog.undoable_actions")
 local formats = require("clipboard.formats")
-local handed = require("pdog.handed")
+local handed = require("pdog.item_transfer")
 local histories = require("clipboard.history")
-local indexed = require("finding.indexed")
-local invoking = require("actions.invoking")
+local indexed = require("search.indexed_source")
+local invoking = require("actions.action")
 local json = require("web.json")
-local manys = require("pdog.many")
+local manys = require("pdog.large_selection")
 local link_files = require("files.link_files")
-local links = require("pdog.links")
-local naming = require("loose.naming")
+local links = require("pdog.link_targets")
+local naming = require("data_transfer.suggested_file_names")
 local percent = require("web.percent")
-local reaching = require("pdog.reach")
+local reaching = require("pdog.resource_client")
 local rules = require("clipboard.rules")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local shelf_folders = require("pdog.shelf_folder")
-local taking = require("loose.taking")
-local thing = require("pdog.thing")
-local things_at = require("pdog.things_at")
+local taking = require("data_transfer.received_data")
+local thing = require("pdog.resource")
+local things_at = require("pdog.address_resolution")
 
 local M = {}
 
@@ -164,7 +164,7 @@ function M.new(o)
 		if lasts == "removed" then return told(nil, "“" .. name .. "” is a folder or a large file in an archive. Extract it first.") end
 		history.add_to_shelf(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk.entry_address_from_path(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, added_at_unix_seconds = at }, told)
 	end
-	-- An entry is written with the path that its file had then. One whose file was found elsewhere since (pdog.keeping) is written anew, whenever that shows: a move
+	-- An entry is written with the path that its file had then. One whose file was found elsewhere since (pdog.persistent_references) is written anew, whenever that shows: a move
 	-- can be learned of before anything here hears of moves.
 	local function renew(items)
 		--: is(items, List(shelf_folders.Item))
@@ -416,7 +416,7 @@ function M.new(o)
 			again.is_back = false
 			return history.set_on_shelf({ again.copy }, false, function() end)
 		end
-		-- Read anew: a move that is learned of at a start (pdog.keeping) can come before the shelf was read.
+		-- Read anew: a move that is learned of at a start (pdog.persistent_references) can come before the shelf was read.
 		folder.read(function(items)
 			for _, item in ipairs(items) do
 				local copy, path = item.copy, item.path

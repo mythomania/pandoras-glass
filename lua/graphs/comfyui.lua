@@ -5,7 +5,7 @@
 --
 -- The formats: https://docs.comfy.org/specs/workflow_json, versions 0.4 (links are lists) and 1 (links are objects), as they are also in subgraphs. A prompt is what the server is asked to run:
 -- { [id] = { class_type, inputs = { [name] = value or { id, number of the output } }, _meta = { title } } }.
-local entries = require("picture.metadata.entries")
+local entries = require("image.metadata.entries")
 local graphs = require("graphs.graph")
 local json = require("web.json")
 local language = require("data.language")

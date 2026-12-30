@@ -4,7 +4,7 @@
 --   edit.new(opts) -> on; opts: { text (default "") or content (as on.content), multiline, password, can_change (default true), now_ms(), saved (what out() gave some
 --     time, which counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A password is never handed out as selected_text.
---   on.content: the text, as text.pieces has it: a value that later edits don't change. on:length(), on:between(from, to): of it
+--   on.content: the text, as text.piece_tree has it: a value that later edits don't change. on:length(), on:between(from, to): of it
 --   on:text() -> all of it as one string. Expensive for a text of more than KEPT bytes after an edit, each time, as this would be a second copy if it were kept
 --   on.anchor, on.caret: byte offsets, at grapheme cluster boundaries; the selection is what lies between them.
 --     on.affinity: "down" or "up", for a caret where a line is broken
@@ -26,7 +26,7 @@
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
 --   on:together(is_on, is_back): from now on, each edit that doesn't touch a place of the one before it becomes one edit with that, which is undone as one, whatever their kinds and whenever they're made;
---     or no longer, and is_back: that one edit is undone, if it's still the last. For several changes that one gesture makes (ui.kept's stroke). Twins share it
+--     or no longer, and is_back: that one edit is undone, if it's still the last. For several changes that one gesture makes (ui.persistent_state's stroke). Twins share it
 --   on:know(content): a version of the text that is in memory anyway, as the file has it. What undoing brings back shares it, so that it isn't there twice and comparing the two is fast. nil: none
 --   on.stuck(is_forth): a step couldn't be undone (or, is_forth, redone), as its long text can't be read any more; nothing has changed
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one; "anew": it started over, and the edit says nothing
@@ -37,7 +37,7 @@
 --     told by the one where something was done. on:leave(): this one isn't shown any more, and goes its own way from now on. on:hold(content): puts the same text there, sharing more with others in memory
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(content, edit) -> the content as it was before this edit, which was the last one done to it
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

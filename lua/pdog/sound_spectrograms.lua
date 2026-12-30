@@ -1,12 +1,12 @@
--- The spectrogram of an audio file as a picture that is read in pieces at a resolution (picture.large's Source), so that it's zoomed, scrolled and kept like any image.
+-- The spectrogram of an audio file as a picture that is read in pieces at a resolution (image.large_image's Source), so that it's zoomed, scrolled and kept like any image.
 -- docs/media.md, "The spectrogram", has the reasons.
 --
 --   sound_spectrograms.new({ memory, now_ms, wake }) -> Service: for all files of the app; now_ms, wake: linux.system's
---   Service.of(film, track, samples, timers) -> Spectrogram: of the `track`-th sound of a film.film Film that nothing else uses, which it closes. samples: how many the
+--   Service.of(film, track, samples, timers) -> Spectrogram: of the `track`-th sound of a video.video Film that nothing else uses, which it closes. samples: how many the
 --     sound has. timers: those of the UI that shows it (ui.timer), which give it its turns
 --   Spectrogram:
 --     width, height: of its picture as it's seen first: at most WIDEST by ROWS. per: how many samples a column of that has, rate: samples a second
---     picture(scale, colors, peaks) -> a Source: sound.spectrogram's rows and colors. The same one for the same three, so that its tiles are shared. peaks: film.film's
+--     picture(scale, colors, peaks) -> a Source: audio_analysis.spectrogram's rows and colors. The same one for the same three, so that its tiles are shared. peaks: video.video's
 --       of the whole sound, or nil: where a tile's columns were measured from a part of their samples only, those in which the peaks met a sample at full scale are
 --       marked as clipped, too. Its finest step has a column
 --       for every HOP samples, so the picture can be read 2^-finest times as large, and has as many times the rows then
@@ -17,12 +17,12 @@
 -- what waits for the system (linux.sockets' wake) can come several times in a turn, whenever something in it waits for the compositor.
 -- A column that covers more than HOP samples is the loudest of at most WINDOWS spectra, evenly spread over it, so a tile costs no more in a long file: where they
 -- lie apart, only their samples are asked for; where they are near, all that is between them, so that no clipped sample is missed there (Strip.is_whole).
-local films = require("film.film")
-local larges = require("picture.large")
+local films = require("video.video")
+local larges = require("image.large_image")
 local memories = require("bind.memory")
-local pictures = require("picture.picture")
+local pictures = require("image.image")
 local sound_peaks = require("pdog.sound_peaks")
-local spectrogram = require("sound.spectrogram")
+local spectrogram = require("audio_analysis.spectrogram")
 local timers = require("ui.timer")
 
 local M = {}
@@ -34,7 +34,7 @@ local HOP = 512
 -- How large the picture is as it's seen first: as wide as fits a window, and a row for every other frequency of a spectrum.
 local WIDEST, ROWS = 2048, 512
 local WINDOWS = 4
--- What the film's process decodes for a question (film.samples): all that lies between it and the one before if that is less than NEAR seconds, otherwise SETTLES
+-- What the film's process decodes for a question (video.samples): all that lies between it and the one before if that is less than NEAR seconds, otherwise SETTLES
 -- seconds before it. A column gets as many spectra as cost at most MOST_DECODED seconds of that, or else as few as cost the least.
 local NEAR, SETTLES, MOST_DECODED = 2, 0.5, 1
 -- Samples that are asked for at once: 0.5 MB with two channels.

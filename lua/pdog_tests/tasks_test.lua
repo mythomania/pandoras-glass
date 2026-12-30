@@ -1,8 +1,8 @@
 -- Tasks: the same tests for each place where cards can be kept (lua/pdog_tests/exchanged.lua), and for a todo.txt.
 local exchanged = require("pdog_tests.exchanged")
-local kept = require("tasks.kept")
+local kept = require("tasks.vtodo_task_list")
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local tasks = require("tasks.task")
 local todo_txt = require("tasks.todo_txt")
 local support = ...
@@ -123,7 +123,7 @@ function CHECKS.removing_all(world, own)
 	world.value(remove)
 end
 
-neighbors.add_watched(IMPLS, "in_a_todo_txt", require("tasks.task_watched").TaskList, "tasks")
+neighbors.add_watched(IMPLS, "in_a_todo_txt", require("tasks.task_observer").TaskList, "tasks")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Whoever looks for something has to know what couldn't be looked at.

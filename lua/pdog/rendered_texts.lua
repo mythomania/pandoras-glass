@@ -7,7 +7,7 @@
 --     load_picture({ file, format, address, is_once }, told): a picture that the document has on the web, or in itself. is_once: the person wants it now, whatever the rules say (pdog.web_access)
 --     allow_pictures(file, told): from now on, all pictures of this file may be loaded. nil: this device can't decide that
 --   Rendered: html: one <div class="body">, without anything that runs or loads something. Links lead where the text says, but only to http:, https:, mailto: or addresses without a scheme. Pictures have their address in data-src.
---       Where one on the web may not be loaded, there's a link as pdog.links has it (`offer`)
+--       Where one on the web may not be loaded, there's a link as pdog.link_targets has it (`offer`)
 --     next: it was only a piece, and the following one is read from there; nil: that was all. Only a sillytavern_chat comes in pieces
 --     css: for a shadow tree with this in it. Its colors are --ink, --pale, --line, --accent and --raised
 -- pdog.rendering_texts has it.

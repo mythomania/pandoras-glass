@@ -1,7 +1,7 @@
 -- SQLite databases of any origin, each opened in processes of its own (tables.sqlite_apart).
 --
---   databases(opts) -> open; opts: { c, memory, architecture, root, socket, now_ms, log }, as for apart.libraries. open(path) -> a tables.sqlite Asking
-local libraries = require("apart.libraries")
+--   databases(opts) -> open; opts: { c, memory, architecture, root, socket, now_ms, log }, as for library_process.libraries. open(path) -> a tables.sqlite Asking
+local libraries = require("library_process.libraries")
 local linux_files = require("linux.files")
 local sqlite = require("tables.sqlite")
 local sqlite_apart = require("tables.sqlite_apart")

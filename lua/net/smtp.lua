@@ -14,7 +14,7 @@ local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local tls = require("net.tls")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

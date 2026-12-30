@@ -1,6 +1,6 @@
 -- The beginning of a document as it is formatted, for tiles of folders and other previews.
 --
---   previews.small(tools, document) -> a Small of pdog.way. tools: of results
+--   previews.small(tools, document) -> a Small of pdog.viewer. tools: of results
 -- It's still: nothing in it reacts to the pointer or the keyboard. Pictures are only their description, and code has one color.
 
 local bars = require("ui.bar")
@@ -12,9 +12,9 @@ local lists = require("draw.list")
 local page_fonts = require("pages.fonts")
 local from_document = require("pages.from_document")
 local results = require("results")
-local shown = require("ui.shown")
-local viewings = require("pages.viewing")
-local way = require("pdog.way")
+local shown = require("ui.window_renderer")
+local viewings = require("pages.document_view")
+local way = require("pdog.viewer")
 
 local M = {}
 

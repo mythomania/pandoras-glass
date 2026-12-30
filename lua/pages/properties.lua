@@ -7,9 +7,9 @@
 --   properties.physical(name, is_rtl) -> the property that one such as "margin-inline-start" stands for
 --   properties.FIRST: those that others need to know first, in this order
 local css = require("pages.css")
-local known = require("pages.known")
-local known_values = require("pages.known_values")
-local values = require("pages.values")
+local known = require("pages.browser_css_names")
+local known_values = require("pages.browser_css_values")
+local values = require("pages.css_values")
 
 local M = {}
 

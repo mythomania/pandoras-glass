@@ -7,7 +7,7 @@
 -- and several lines a batch of them (IRCv3), which net.irc doesn't speak. Files aren't sent over the server at all.
 local chats = require("chats.chat")
 local irc = require("services.irc")
-local outcomes = require("services.outcomes")
+local outcomes = require("services.results_from_responses")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")

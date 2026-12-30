@@ -5,7 +5,7 @@
 --: Node = { text = String, items = List(Node), fields = Map(String, Node), order = List(String) }
 --   One of the three has something in it, or none, where nothing is written. text: of a value, without quotes; order: the keys, as written
 local reader = require("data.yaml_read")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 
 return function(text)
 	--: is(text, String)

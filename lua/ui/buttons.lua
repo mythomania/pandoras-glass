@@ -1,17 +1,17 @@
 -- A row of buttons with text or signs, such as the most used actions of a window, or the tools for editing it. It doesn't know what they do.
 --
---   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking's), run(id): one was pressed. over(hint): the pointer is over one with this hint (also its label, if only a sign is seen), or no longer over one (nil)
+--   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking_menu's), run(id): one was pressed. over(hint): the pointer is over one with this hint (also its label, if only a sign is seen), or no longer over one (nil)
 --     room: how wide the row can be (logical pixels), and fits(count): called while it's laid out if only the first `count` buttons have room, so that the caller can leave the others out; nil: any width
 --     shows: what a button with a sign shows: "icon" (the sign alone, which is the same width whatever the label says), "label" or "icon_and_label"; nil: "icon". One without a sign shows its label
 --   Button: id, label. hint: its keys, nil: none. about: what it does, if the label doesn't say it. is_on: whether it's the current one of several; nil: it isn't one of several. is_destructive: in the colors' `danger`
---     sign: one of ui.signs', for an action that everybody knows by it
-local arranges = require("ui.arrange")
+--     sign: one of ui.icons', for an action that everybody knows by it
+local arranges = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local markings = require("ui.marking")
-local signs = require("ui.signs")
+local markings = require("ui.marking_menu")
+local signs = require("ui.icons")
 
 local M = {}
 

@@ -5,14 +5,14 @@
 --   toml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't TOML; and the text that its places are of
 --
 -- What TOML decides itself: the lines of a table come before those of what is in it, and a list of tables or an implied table is only there as long as something is in it, so it goes with the last one.
-local cuts = require("data.cuts")
+local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
-local parts = require("data.parts")
-local split = require("data.split")
+local parts = require("data.edit_parts")
+local split = require("data.incremental_tree")
 local reader = require("data.toml_read")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 
 local M = {}
 

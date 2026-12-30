@@ -22,7 +22,7 @@
 local addresses = require("folders.remote_address")
 local folders = require("folders.folder")
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -117,7 +117,7 @@ function M.new(o)
 		local reach = o.program(arguments_of(address), token)
 		-- Nobody is asked to log in before the person has said so (connect), so a window of the last run comes back without a question.
 		local own = { token = token, state = { discriminator = "away", error_message = "Not connected to “" .. address.host .. "”." }, is_held = true, inner = nil, host = address.host } --: is(own, Server)
-		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.keeping), and here the person says when.
+		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.reconnecting_session), and here the person says when.
 		local function connect()
 			--: returns(services.Connection)
 			local is_current = true

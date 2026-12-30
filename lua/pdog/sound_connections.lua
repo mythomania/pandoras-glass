@@ -1,7 +1,7 @@
--- What the view "Sound connections" shows of what gives and takes sound (a sounds.connection_keeper.Keeper and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
--- the right, what does both in the middle, and one line per connection. It draws nothing (pdog.ways.sound_connections does).
+-- What the view "Sound connections" shows of what gives and takes sound (a audio_io.connection_keeper.Keeper and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
+-- the right, what does both in the middle, and one line per connection. It draws nothing (pdog.viewers.sound_connections does).
 --
---   sound_connections.graph_of(looked) -> what a sounds.sound_graph's look gave, as the Graph that everything here takes, with nothing remembered
+--   sound_connections.graph_of(looked) -> what a audio_io.sound_graph's look gave, as the Graph that everything here takes, with nothing remembered
 --   sound_connections.with_absent(graph) -> the graph with a thing for each end of a remembered connection that isn't there (is_absent(its key)), called by what
 --     was remembered of it; of a program that has other things there, with their process, so that it's shown as one of its places
 --   sound_connections.shown(graph, shows_everything, keeps) -> the things and lines that are shown: the one place that decides it
@@ -9,7 +9,7 @@
 --     the other end of such a thing's busy lines, so that a path is never shown half, and the things with the keys in `keeps`: what a person just disconnected here,
 --     which may get no sound any more. Never what an app put there for its own use ("made here"), such as its level meters, nor a line to it.
 --     A line is shown if both its ends are. Both ends of a remembered connection are shown, connected or not (Shown.kept): between the takers of one process only
---     where it's connected, or else at the first, as sounds.remembered_connections connects one of them
+--     where it's connected, or else at the first, as audio_io.remembered_connections connects one of them
 --   sound_connections.words(thing, windows) -> what a tile says first, and what it says small after that or nil. First the title of the program's window, if `windows`
 --     (wayland.other_windows') has one of its process, or exactly one of its application id; else what it says that it plays or records; else its name. Small: its
 --     name, if that isn't first. Never a path first: of a path, the file's name is said small. A monitor is called as its device, and "Monitor".
@@ -35,14 +35,14 @@
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
 local icon_files = require("applications.icon_files")
 local other_windows = require("wayland.other_windows")
-local connection_keeper = require("sounds.connection_keeper")
-local sound_graph = require("sounds.sound_graph")
+local connection_keeper = require("audio_io.connection_keeper")
+local sound_graph = require("audio_io.sound_graph")
 
 local M = {}
 
 local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 
--- What the view read of a sounds.sound_graph's Thing and Line, and of what the keeper remembers. kind and made_by are whatever text was read: the view also makes
+-- What the view read of a audio_io.sound_graph's Thing and Line, and of what the keeper remembers. kind and made_by are whatever text was read: the view also makes
 -- things for ends that aren't there, of the kind that was remembered.
 --: Thing = {
 --:   key = String,

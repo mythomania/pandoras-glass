@@ -4,11 +4,11 @@
 --   wav.cutter(tools) -> a FilmCutter. It can cut at every sample
 --   wav.recorder(tools, memory) -> a Recorder (media.recording), for sound alone. The piece that is being recorded is in memory
 --   A file can't have 4 GB or more: six hours in stereo
-local films = require("media.films")
+local films = require("media.videos")
 local files = require("files.file")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local pieces = require("media.pieces")
+local mixing = require("media.audio_mixing")
+local pieces = require("media.chunked_files")
 local recording = require("media.recording")
 local results = require("results")
 local saving = require("media.saving")

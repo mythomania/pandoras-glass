@@ -10,7 +10,7 @@
 --     write(rule, value) -> the text, or nil and why it can't be said
 --     arguments(rule) -> { word, fields, only }, for a rule that is a word and what goes with it, such as a command; or nil. fields: what goes
 --       with it, always by names. only: the name of its one field, whose value alone stands for it in what write takes
---     type(rule) -> its Type (net.types). names: what the types refer to: rules by their names. It fills as they are asked for
+--     type(rule) -> its Type (net.service_types). names: what the types refer to: rules by their names. It fills as they are asked for
 --   Kind: { type, read, write, find }: read(text) -> value; write(value) -> text, or nil if it can't be said this way. find(text, at) -> where
 --     it ends if it begins at `at`, or nil; without it, the grammar says it
 --
@@ -20,7 +20,7 @@
 -- does. A record of one field that has its name from a rule is that field.
 local json = require("web.json")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

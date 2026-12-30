@@ -2,7 +2,7 @@
 --
 --   BoardViews: read(what, told). file: which one. text: what to read instead of what is in the file, as it may not be saved yet. format: of boards.reader
 --     change: the content of the file with these edits, and those that don't fit it (any more), as opening_boards has it
---     It tells the Board as boards.board_carried writes it. As text, so that a large one can be written in pieces, while others are answered
+--     It tells the Board as boards.board_codec writes it. As text, so that a large one can be written in pieces, while others are answered
 -- pdog.reading_boards has it.
 local boards = require("boards.board")
 local files = require("files.file")

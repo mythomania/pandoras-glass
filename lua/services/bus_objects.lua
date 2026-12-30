@@ -1,15 +1,15 @@
 -- What a program on a bus has, all of it at one time, for programs with org.freedesktop.DBus.ObjectManager.
 --
 --   bus_objects.find(steps, object, fail, next): next(Objects) once, or fail(Trouble). object: the one with the ObjectManager
---   bus_objects.listen(object) -> listen(changed) -> stop, as services.looked_again wants it: whatever changes in it
---   Objects: by path, then by interface, then by property: dbus.values' Variants. bus_objects.text(properties, name), number, flag, texts (none: empty), numbers of whole ones:
+--   bus_objects.listen(object) -> listen(changed) -> stop, as services.polling wants it: whatever changes in it
+--   Objects: by path, then by interface, then by property: dbus.variant_values' Variants. bus_objects.text(properties, name), number, flag, texts (none: empty), numbers of whole ones:
 --     what is in one, nil if it isn't there or of another kind. The empty text and the path "/", which stands for no object, are nil, too
 --   bus_objects.each(objects, interface) -> a list of { path, own }: those that have it, sorted by path
 local bus_outcomes = require("services.bus_outcomes")
-local live = require("dbus.live")
+local live = require("dbus.mirrored_objects")
 local results = require("results")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local M = {}
 

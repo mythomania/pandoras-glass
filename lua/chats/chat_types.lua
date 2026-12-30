@@ -1,5 +1,5 @@
--- From lua/chats/chat.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/chats/chat.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 
 local own = {
 	["chats.chat.Quoted"] = { discriminator = "record",

@@ -8,7 +8,7 @@
 --     session: for restoring the position in a later run of the program. All other state, such as the size, has to be saved by the program
 --       id: the value that `began` received in the earlier run; nil: a new window. began(id): the value to save. Never called if the desktop doesn't support this
 --       place: the last value that `moved` received; nil: a new window. spot: where a new window should be, if the desktop allows it. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
---   where: window.places' Where; nil: an ordinary window
+--   where: window.pinning' Where; nil: an ordinary window
 --
 -- Fields:
 --   w, h: the size in device pixels; scale: device pixels per logical pixel (a multiple of 1/120)
@@ -16,8 +16,8 @@
 --   constrained: whether the desktop determines the size, because the window is tiled, maximized or fullscreen
 --   can_blur: whether the desktop can blur what is behind the window
 --   maximized: whether it's maximized, by the user or by maximize()
---   where: its current window.places' Where
---   tag: its identifier in window.stands; nil: that doesn't know this window
+--   where: its current window.pinning' Where
+--   tag: its identifier in window.desktop_window_positions; nil: that doesn't know this window
 --   is_waiting: whether it's pinned to a screen that doesn't exist at the moment. It's shown when the screen is connected, and ready() is false until then
 --
 -- Methods:
@@ -55,8 +55,8 @@
 --     { text (all, or the part around the caret), cursor, anchor (byte offsets in text), rect = { x, y, w, h } (of the caret, in device pixels), multiline, purpose ("normal", the default, or "password"), popup (the one that contains it, nil for the window) }
 --   set_clipboard(which, text): offers text as "clipboard" or "primary" (the selection that a middle click pastes; does nothing on systems without it) until another program replaces it; nil withdraws it
 --   get_clipboard(which, fn): calls fn(text or nil) from within a poll
---   offer(which, offered): like set_clipboard, but for any content (window.selections' Offered). It stays available after the window is closed, as long as the program runs, so its write can be called later
---   given(which) -> the current content (window.selections' Given), or nil
+--   offer(which, offered): like set_clipboard, but for any content (window.data_exchange' Offered). It stays available after the window is closed, as long as the program runs, so its write can be called later
+--   given(which) -> the current content (window.data_exchange' Given), or nil
 --   drag(offered, icon, popup) -> whether it started: starts drag and drop with the pointer, whose button is still pressed, in that popup, or in the window if nil. No further events are sent for that button. icon: { w, h (logical pixels), list }, or nil
 --   open_popup(place) -> popup, or nil and why: a surface above the window that can extend beyond it. place, in the window's device pixels:
 --     rect: { x, y, w, h }: the anchor rectangle in the window
@@ -90,7 +90,7 @@
 --     follow
 --   { type = "decoration", csd }: csd, constrained or can_blur has changed
 --   { type = "focus", focused }: the window gained or lost the keyboard focus
---   { type = "drag", what, given, x, y }: something is dragged over the window or a popup, by any program. what: "enter", "move", "leave" or "drop". given: as in window.selections: call take() after "enter" or "move", and done() once after "drop"
+--   { type = "drag", what, given, x, y }: something is dragged over the window or a popup, by any program. what: "enter", "move", "leave" or "drop". given: as in window.data_exchange: call take() after "enter" or "move", and done() once after "drop"
 --   { type = "popup_done", popup }: the system closed the popup. Popups that belong to it are reported first
 --   { type = "pointer_move", x, y, time (nil when the pointer only entered) }, { type = "pointer_leave" }
 --   { type = "move_answered", is_moving }: after begin_move() with a button pressed on a popup. is_moving: the system has the pointer now, and the release of the button isn't reported; if not, it refuses to move the window
@@ -114,11 +114,11 @@
 local memory = require("bind.memory")
 local lists = require("draw.list")
 local input_methods = require("input.input_method")
-local placed = require("window.placed")
-local places = require("window.places")
+local placed = require("window.saved_position")
+local places = require("window.pinning")
 local popups = require("window.popup")
 local region = require("draw.region")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local text_input = require("window.text_input")
 
 --: local Popup = popups.Popup

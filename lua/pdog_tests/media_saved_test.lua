@@ -1,5 +1,5 @@
 -- Films, pictures and sounds written as text and read again.
-local saved = require("media.saved")
+local saved = require("media.saved_projects")
 local support = ...
 local eq = support.eq
 
@@ -64,9 +64,9 @@ function T.nothing_is_lost()
 	eq(read_again.picture.parts[1].picture.source, GIVEN.picture)
 	eq(saved.write(read_again, NAMES), text)
 end
--- What each operation is, is written in media.pictures and media.sounds: none was forgotten above.
+-- What each operation is, is written in media.images and media.sounds: none was forgotten above.
 function T.every_operation_is_there()
-	for path, all in pairs({ ["pictures"] = PICTURES, ["sounds"] = SOUNDS }) do
+	for path, all in pairs({ ["images"] = PICTURES, ["sounds"] = SOUNDS }) do
 		local there = { sequence = true }
 		for _, one in ipairs(all) do there[one.discriminator] = true end
 		local count = 0

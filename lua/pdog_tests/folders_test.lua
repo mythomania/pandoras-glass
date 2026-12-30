@@ -1,4 +1,4 @@
--- The folders on a disk (lua/folders/on_disk.lua): lua/pdog_tests/folder_checks.lua.
+-- The folders on a disk (lua/folders/disk_folder.lua): lua/pdog_tests/folder_checks.lua.
 local CHECKS = require("pdog_tests.folder_checks")
 local folders = require("folders.folder")
 local neighbors = require("pdog_tests.neighbors")
@@ -11,7 +11,7 @@ function IMPLS.on_disk(world)
 end
 function IMPLS.on_disk_watched(world)
 	local own = IMPLS.on_disk(world)
-	own.folder = require("folders.folder_watched").Folder(own.folder, world.watcher)
+	own.folder = require("folders.folder_observer").Folder(own.folder, world.watcher)
 	return own
 end
 
@@ -22,7 +22,7 @@ function M.a_disk_whose_process_ends()
 	local world = neighbors.new(support)
 	local folder, eq = world.folder(world.directory().path), support.eq
 	local function kill()
-		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if { tr '\0' ' ' < $p/cmdline; } 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
+		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if { tr '\0' ' ' < $p/cmdline; } 2>/dev/null | grep -q "disk_worker_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
 		assert(ok and printed == "killed", printed)
 	end
 	local function find() return world.value(function(told) return folders.get_entry(folder, "a", told) end).file end

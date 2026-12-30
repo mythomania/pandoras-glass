@@ -2,7 +2,7 @@
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 local IMPLS, CHECKS = {}, {}

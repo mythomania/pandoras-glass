@@ -3,12 +3,12 @@
 --
 --   picked_color(service, told): service: "org.freedesktop.portal.Desktop" on the session's bus. told(color): 0xffRRGGBB, as mixed on the screen; or told(nil, why). told(nil, nil): the user canceled it
 local bus_outcomes = require("services.bus_outcomes")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local request_made = require("dbus.made.org_freedesktop_portal_Request")
 local results = require("results")
 local screenshot_made = require("dbus.made.org_freedesktop_portal_Screenshot")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)

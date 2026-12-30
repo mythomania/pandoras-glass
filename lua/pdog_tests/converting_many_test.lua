@@ -1,9 +1,9 @@
--- Copies of many pictures in another format, by picture.converting. Its hand is in this process; FFmpeg runs in locked processes.
-local converting = require("picture.converting")
-local converting_here = require("picture.converting_here")
-local converting_pictures = require("pdog.converting")
-local picture_formats = require("pdog.picture_formats")
-local pictures = require("picture.picture")
+-- Copies of many pictures in another format, by image.batch_conversion. Its hand is in this process; FFmpeg runs in locked processes.
+local converting = require("image.batch_conversion")
+local converting_here = require("image.in_process_converter")
+local converting_pictures = require("pdog.image_conversion")
+local picture_formats = require("pdog.image_formats")
+local pictures = require("image.image")
 local png_files = require("draw.png_file")
 local support = ...
 local eq, memory, files = support.eq, support.memory, support.files
@@ -190,7 +190,7 @@ end
 
 -- The same over the connection to another process, though both sides are in this one.
 function T.what_is_told_over_a_connection()
-	local apart, c = require("picture.converting_apart"), support.libc
+	local apart, c = require("image.conversion_process"), support.libc
 	local connect = require("linux.connections")(c, memory, sockets)
 	local sides = {}
 	local function start()
@@ -231,7 +231,7 @@ function T.many_copies_are_one_change()
 			noted[#noted + 1] = { text = text, copies = copies }
 			told({ is_change = true }, "")
 		end, path_address = function(path) return "at " .. path end, shown_cancel_key = function() return nil end, note_busy = function(by) busy = busy + by end, now_ms = support.now_ms, schedule = sockets.schedule })
-		local window = { say = function() end }
+		local window = { show_message = function() end }
 		its_converting.start_converting(looked({ folder }, JPEG, true).found, JPEG, window, function(...) change, said, failed = ... end)
 		eq(busy, 1)
 		wait_until(function() return failed ~= nil end)
@@ -251,7 +251,7 @@ function T.many_copies_are_one_change()
 end
 
 function T.many_get_another_width_over_a_connection()
-	local apart = require("picture.converting_apart")
+	local apart = require("image.conversion_process")
 	local connect = require("linux.connections")(support.libc, memory, sockets)
 	local function start()
 		return apart.start(function()

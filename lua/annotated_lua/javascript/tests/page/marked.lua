@@ -2,9 +2,9 @@
 -- the same. Fields aren't in it: a page has one of its own. Whatever the keys are, each id is there once, what refers to one finds
 -- it, and a thing that is made again alone has the same.
 local controls = require("ui.control")
-local looks = require("ui.looks")
+local looks = require("ui.style_sheets")
 local markup = require("ui.markup")
-local things = require("ui.things")
+local things = require("ui.page_description")
 
 local M = {}
 

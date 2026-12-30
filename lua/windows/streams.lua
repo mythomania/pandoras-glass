@@ -1,10 +1,10 @@
 -- Connections and pipes to other programs, as Streams (net.streams), of which nothing waits.
 --
---   streams(c, memory, turns) -> stream(own) -> a Stream; own: a win_stream; turns: windows.turns
+--   streams(c, memory, turns) -> stream(own) -> a Stream; own: a win_stream; turns: windows.event_loop
 local memories = require("bind.memory")
 local net_streams = require("net.streams")
-local texts = require("windows.texts")
-local turns_of = require("windows.turns")
+local texts = require("windows.buffer_strings")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
 return function(c, memory, turns)

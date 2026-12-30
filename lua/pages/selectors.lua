@@ -7,8 +7,8 @@
 --
 -- Selector.specificity: a * 1000000 + b * 1000 + c.
 local css = require("pages.css")
-local known = require("pages.known")
-local tree = require("pages.tree")
+local known = require("pages.browser_css_names")
+local tree = require("pages.dom_tree")
 
 local M = {}
 

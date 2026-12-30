@@ -1,5 +1,5 @@
--- What texts are colored by: writing.languages, writing.colorer and, in its locked process, writing.tree_colors with the grammars that ship.
-local colorers = require("writing.colorer")
+-- What texts are colored by: writing.languages, writing.syntax_highlighter and, in its locked process, writing.tree_colors with the grammars that ship.
+local colorers = require("writing.syntax_highlighter")
 local languages = require("writing.languages")
 local tree_colors = require("writing.tree_colors")
 local support = ...

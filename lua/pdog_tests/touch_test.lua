@@ -1,7 +1,7 @@
 -- Fingers (window.touch), on the compositor of lua/pdog_tests/compositor.lua: messages
 -- made up by the text of wl_touch, as no hidden compositor sends any.
 local support = ...
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw = support.eq, compositor.draw

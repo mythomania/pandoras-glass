@@ -3,22 +3,22 @@
 -- choice says which file choosing it reads.
 --
 --   bookmark_import.new(options) -> BookmarkImport; options:
---     importing: a bookmarks.importing Importing. browsers: those that there are actions for. path_of(at) -> the path on a disk of this computer, or nil
+--     importing: a bookmarks.bookmark_import Importing. browsers: those that there are actions for. path_of(at) -> the path on a disk of this computer, or nil
 --     read_file(path) -> its bytes, or nil and why. shown(path) -> as a person reads it, such as with "~" for their folder
 --   Browser: id: the action is "import_bookmarks_" and this. label: "Firefox". looked_in: where its profiles are, for the person
 --     profiles() -> those that have bookmarks, each with a name and the path of the file that would be read
---     read(profile, told): its bookmarks (bookmarks.source), read once
+--     read(profile, told): its bookmarks (bookmarks.bookmark_source), read once
 --   BookmarkImport:
---     actions_of(things, told) -> the actions. told: pdog.doing's Done. "import_bookmarks_file" is there for one file whose name ends in .html or .htm
+--     actions_of(things, told) -> the actions. told: pdog.undoable_actions's Done. "import_bookmarks_file" is there for one file whose name ends in .html or .htm
 --       Each takes back as one step. `profile` is the path of the file to read, and only one of those that the browser's profiles have is read
-local doing = require("pdog.doing")
+local doing = require("pdog.undoable_actions")
 local exported = require("bookmarks.exported")
-local finders = require("pdog.finder")
-local importing = require("bookmarks.importing")
-local invoking = require("actions.invoking")
+local finders = require("pdog.command_palette")
+local importing = require("bookmarks.bookmark_import")
+local invoking = require("actions.action")
 local results = require("results")
-local sources = require("bookmarks.source")
-local thing = require("pdog.thing")
+local sources = require("bookmarks.bookmark_source")
+local thing = require("pdog.resource")
 
 local M = {}
 

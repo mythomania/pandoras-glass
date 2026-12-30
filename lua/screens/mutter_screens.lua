@@ -4,12 +4,12 @@
 -- one it is or, if it's off then, becomes the first. What is arranged lasts until the desktop ends, as with other desktops: otherwise GNOME asks the person whether to keep it.
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_gnome_Mutter_DisplayConfig")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local screens = require("screens.screens")
 local services = require("dbus.service")
-local turns = require("screens.turns")
-local values = require("dbus.values")
+local turns = require("screens.output_transforms")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/gnome/Mutter/DisplayConfig"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }

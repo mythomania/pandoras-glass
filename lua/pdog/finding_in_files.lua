@@ -1,26 +1,26 @@
 -- Finding and replacing in the files of a folder, shown in the folder's window in place of its items. The search is pdog.file_search; its matches are proposed edits (ui.edit_review), which are only made
--- when the person says so, as unsaved changes (pdog.texts_at). Without a replacement it only shows the matches; deleting them has to be asked for first.
+-- when the person says so, as unsaved changes (pdog.file_texts). Without a replacement it only shows the matches; deleting them has to be asked for first.
 --
---   finding_in_files({ search, coloring }) -> begin(around, files, saved, close) -> a Searching (pdog.way). files: around.files. saved: an earlier out(), or nil. close(): shows the items again
-local changes = require("things.changes")
+--   finding_in_files({ search, coloring }) -> begin(around, files, saved, close) -> a Searching (pdog.viewer). files: around.files. saved: an earlier out(), or nil. close(): shows the items again
+local changes = require("object_store.change_tracking")
 local edit_reviews = require("ui.edit_review")
 local edit_set = require("text.edit_set")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local file_search = require("pdog.file_search")
-local invoking = require("actions.invoking")
+local invoking = require("actions.action")
 local json = require("web.json")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local languages = require("writing.languages")
-local looks = require("ui.looks")
-local matching = require("text.matching")
+local looks = require("ui.style_sheets")
+local matching = require("text.find_and_replace")
 local open_text = require("pdog.open_text")
-local pattern = require("text.pattern")
+local pattern = require("text.regular_expression")
 local results = require("results")
-local texts_at = require("pdog.texts_at")
-local things = require("ui.things")
+local texts_at = require("pdog.file_texts")
+local things = require("ui.page_description")
 local timers = require("ui.timer")
-local values = require("web.values")
-local way = require("pdog.way")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
 
 --: local Json = json.Json
 --: Options = { search = file_search.Search, coloring = open_text.Coloring }

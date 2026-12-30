@@ -6,12 +6,12 @@
 --   Setter: listen(id) -> Listening
 --   Listening: says(): what the person can do now. hear(key) -> what came of it, once it's over ("": nothing to say); nil: it still listens. changed: the commands that got other keys
 --   key_setting.with_own(defaults, own, is_action) -> the defaults, and a binding for each action with a key of the person's that has none there
---   A command of the settings can be an action with arguments (actions.given), such as "set_property name=rating value=5": a binding of its own, under that text
+--   A command of the settings can be an action with arguments (actions.bound_action), such as "set_property name=rating value=5": a binding of its own, under that text
 --   key_setting.action_of(id) -> the id of the action that such a command runs; of any other its own
 --   key_setting.named(keys, pointer) -> the person's keys by command, with an entry for each action with arguments that is only bound to the pointer, as nothing else names it
-local bindings = require("ui.bindings")
+local bindings = require("ui.input_bindings")
 local controls = require("ui.control")
-local given = require("actions.given")
+local given = require("actions.bound_action")
 
 local M = {}
 

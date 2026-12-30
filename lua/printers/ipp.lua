@@ -3,7 +3,7 @@
 -- A printer says by itself neither that a job is done nor what became of it, so it is asked. If it doesn't answer for GIVEN_UP_MS, or doesn't know
 -- the job any more, what became of it is unclear. Some printers tell how many pages are done only afterwards, or never.
 local json = require("web.json")
-local outcomes = require("services.outcomes")
+local outcomes = require("services.results_from_responses")
 local printers = require("printers.printer")
 local results = require("results")
 local schema = require("net.schema")

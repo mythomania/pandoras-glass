@@ -1,15 +1,15 @@
 -- Finds with the program FFmpeg.
 --
---   ffmpeg_finder(workshop) -> { sounds, scenes }: a SoundFinder and a SceneFinder (media.finding). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_finder(workshop) -> { sounds, scenes }: a SoundFinder and a SceneFinder (media.media_analysis). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   It has no PictureFinder: cropdetect only knows black borders, and ssim takes squares of 8 px instead of a Gaussian
 local ffmpeg = require("commands.made.ffmpeg")
-local finding = require("media.finding")
-local images = require("media.images")
+local finding = require("media.media_analysis")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local pictures = require("media.pictures")
+local pictures = require("media.images")
 local results = require("results")
 local sounds = require("media.sounds")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local abs, min = math.abs, math.min
 

@@ -2,23 +2,23 @@
 -- by its own Way, so it's the same text as in a window of the file, with the same unsaved changes and the same history.
 --
 --   board_files.new(around, above, told) -> BoardFiles. above(at): the address of the folder that a file or a folder is in, or nil. told(): something about one of them is new. Paths are those of JSON Canvas: they begin at the vault, the closest folder above the board with M.VAULT in it; without one, at the folder of the board
---     file(path) -> boards.painting's There, the same one until something about it is new. Looks for the file when it's asked for the first time
+--     file(path) -> boards.item_renderer's There, the same one until something about it is new. Looks for the file when it's asked for the first time
 --     look() -> whether something about one of them is new. Asks for the previews of those that were found. While something is drawn or described, so that whoever does it is told of new ones
 --     open(path): opens the file in a window of its own. close()
---     held(wanted, scale) -> ui.plane's Held: the files that are shown live, for the plane of the board. wanted: the file items that aren't turned (Wanted). scale: logical pixels for a unit of the board
+--     held(wanted, scale) -> ui.zoomable_plane's Held: the files that are shown live, for the plane of the board. wanted: the file items that aren't turned (Wanted). scale: logical pixels for a unit of the board
 --       Opens those that are seen and large enough, and closes those that aren't on the board any more. Call it before look(), which leaves out the preview of what is live
 --     enter(id) -> whether the item is live, and has the focus from now on. is_entered(): whether the focus is in one of them
 --     path_on(path, told): told(the path of JSON Canvas for the file with this path on the disk, or nil if it isn't in the vault or nobody knows where the board is; and whether there is a vault: without one, paths begin at the board's folder)
-local links = require("pdog.links")
-local kinds = require("files.kinds")
-local painting = require("boards.painting")
-local planes = require("ui.plane")
+local links = require("pdog.link_targets")
+local kinds = require("files.file_categories")
+local painting = require("boards.item_renderer")
+local planes = require("ui.zoomable_plane")
 local percent = require("web.percent")
-local reaching = require("pdog.reach")
+local reaching = require("pdog.resource_client")
 local results = require("results")
-local texts = require("unicode.texts")
-local thing = require("pdog.thing")
-local way = require("pdog.way")
+local texts = require("unicode.text_operations")
+local thing = require("pdog.resource")
+local way = require("pdog.viewer")
 
 local M = {}
 

@@ -2,10 +2,10 @@
 --
 --   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the PlacedFile
 -- What comes faster than the folder takes it is held until then.
-local addresses = require("net.addresses")
+local addresses = require("net.urls")
 local folders = require("folders.folder")
 local results = require("results")
-local visiting = require("net.visiting")
+local visiting = require("net.fetch_url")
 
 return function(tools, visitor, address, place, told)
 	--: is(tools, results.EventLoop)

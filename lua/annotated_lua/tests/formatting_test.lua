@@ -5,8 +5,8 @@ local outside = ...
 local flat = require("annotated_lua.flat")
 local generate = require("annotated_lua.tests.programs")
 local formatter = outside.library("formatting.formatter")
-local pieces = outside.library("formatting.pieces")
-local places = outside.library("formatting.places")
+local pieces = outside.library("formatting.style_components")
+local places = outside.library("formatting.grammar_positions")
 local source_edits = outside.library("text.source_edits")
 local spelling = outside.library("formatting.spelling")
 local s = outside.library("formatting.style")
@@ -110,7 +110,7 @@ function program()
 	return flat.read(text, false) and outside.compile(text) and text or program()
 end
 
-local plainest = assert(formatter.new(tools, outside.library("formatting.plainest")))
+local plainest = assert(formatter.new(tools, outside.library("formatting.canonical_style")))
 local sound, tried, texts = 0, 0, 0
 while sound < count and tried < 40 * count do
 	tried = tried + 1

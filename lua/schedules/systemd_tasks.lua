@@ -1,4 +1,4 @@
--- systemd_tasks({ tools, service, analyze, place, journal }) -> the schedules.task.Tasks that are timers of systemd. service: org.freedesktop.systemd1, as for running.systemd_units: that of the system. analyze:
+-- systemd_tasks({ tools, service, analyze, place, journal }) -> the schedules.task.Tasks that are timers of systemd. service: org.freedesktop.systemd1, as for processes.systemd_units: that of the system. analyze:
 -- systemd-analyze, as linux.commands opens it, and place: where to run it. It must not have a TZ of its own, or it counts in other days than systemd. journal: logs.journal's, or nil: then nobody
 -- can say when something ran. list_runs fails if whoever runs this doesn't see all of the journal. known_since is its oldest entry of systemd, or the oldest that was read. A run without an end is "cut short"
 -- if the computer was started anew since, and "unknown" otherwise. What was held back by a condition in the unit counts as not run
@@ -6,17 +6,17 @@
 -- A run comes up to a minute after it was due, unless the timer says otherwise (AccuracySec, RandomizedDelaySec): slack_seconds should be more. Times that depend on something else, such as some
 -- time after the computer was started, can't be listed: list_due fails then. Holding one also takes it out of what is started with the computer, which fails where that can't be changed. One that was never in it, and
 -- can't be, makes up for what was due when it's let go, if it ran since the computer was started.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local journals = require("logs.journal")
 local journalctl = require("commands.made.journalctl")
 local http = require("net.http")
 local manager = require("dbus.made.org_freedesktop_systemd1_Manager")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local runs = require("repositories.running")
+local runs = require("repositories.command_queue")
 local services = require("dbus.service")
 local systemd_analyze = require("commands.made.systemd_analyze")
-local systemd_units = require("running.systemd_units")
+local systemd_units = require("processes.systemd_units")
 local tasks = require("schedules.task")
 local timer_made = require("dbus.made.org_freedesktop_systemd1_Timer")
 

@@ -1,4 +1,4 @@
-Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
+Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept between starts"
 version box3d 0.1.0
 entry box3d box3d 0.1.0 linux-aarch64 box3d.h ; data/c/box3d/ data/c/LIBC/ ; data/c/claims/box3d/checks.claims data/c/claims/box3d/looked-up.claims ; ;
 file 6ab1e8b80ec3b267
@@ -19,7 +19,7 @@ input - data/c/box3d/stdbool.h
 input - data/c/box3d/stddef.h
 input - data/c/box3d/stdint.h
 input 37095d6a98e390bf data/c/box3d/types.h
-input 8d3930cc0ff9d8d1 data/c/claims/box3d/checks.claims
+input af465f2ff64779cb data/c/claims/box3d/checks.claims
 input 9ba6b00f338848a1 data/c/claims/box3d/looked-up.claims
 input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
 input 44be8805cc20f676 data/c/libc/aarch64/bits/float.h
@@ -36,31 +36,31 @@ input 6aeb1ed124069e7e data/c/libc/math.h
 input c2eb5998b9461dc0 data/c/libc/stdbool.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input 5bce0c977e4c4711 lua/bind/cells.lua
-input 742e23507aab4a72 lua/bind/checks.lua
+input 742e23507aab4a72 lua/bind/argument_checks.lua
+input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
+input cdade786b1f2d709 lua/bind/binding_generator.lua
+input 134bbc89a6c5d693 lua/bind/c_platform.lua
+input bcd605cca060384f lua/bind/call_plan.lua
+input 94bc6d50b1937a14 lua/bind/call_plan_builder.lua
 input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input e6393cf90af7eecc lua/bind/core.lua
-input 931f4867fe5b9ea7 lua/bind/declarations.lua
-input fb8fdfccc3ae22d1 lua/bind/derive.lua
-input 1fa5ce87aaa0d8f4 lua/bind/deriving.lua
-input cbce4ed6edf0ff96 lua/bind/expressions.lua
+input 88b74f46bacd413a lua/bind/core.lua
+input d2bfc19c3cb3a983 lua/bind/declarations.lua
+input c78cdf04648b94d6 lua/bind/expressions.lua
 input 97d69926de7f55c0 lua/bind/fields.lua
-input 6ec6e40c7a461376 lua/bind/from_headers/keep.lua
-input a565ddf467c75775 lua/bind/ids.lua
+input 0ee91a2d8a77670d lua/bind/from_headers/write_bindings.lua
+input 5f5cbb5813425299 lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input 9efb2f474f690627 lua/bind/kept.lua
-input 389248088bbc52e7 lua/bind/library.lua
-input b714e37b759ec4a6 lua/bind/passing.lua
-input e7f95f1a668814db lua/bind/plan.lua
-input 134bbc89a6c5d693 lua/bind/platforms.lua
+input 96a8392ffa848cfb lua/bind/library.lua
+input dce3b9fde18c29a2 lua/bind/lifetimes.lua
 input 55b000b2986d76d9 lua/bind/preprocess.lua
-input 5b85b7eb8c0e4f42 lua/bind/raw.lua
+input 1e7e87d83badca2d lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
+input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 201859ae704558a3 lua/bind/wrappers.lua
+input 80154a6c0798274d lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

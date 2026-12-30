@@ -1,4 +1,4 @@
--- What an SVG file shows, with all references followed: groups, shapes, pictures. svg.painting draws it, at any size.
+-- What an SVG file shows, with all references followed: groups, shapes, pictures. svg.scene_painter draws it, at any size.
 --
 --   scene.read(root, shaped, images) -> a Scene. root: of svg.markup
 --     shaped: texts as outlines, by their key (scene.key), and images: how large the pictures in it are, by their address. What it needs and doesn't have yet is in `texts` and `pictures` of the Scene, and isn't shown
@@ -8,9 +8,9 @@
 local affine = require("draw.affine")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
-local style = require("svg.style")
-local texts = require("svg.texts")
-local tree = require("pages.tree")
+local style = require("svg.css_cascade")
+local texts = require("svg.text_layout")
+local tree = require("pages.dom_tree")
 
 local M = {}
 

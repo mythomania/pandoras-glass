@@ -4,9 +4,9 @@
 --   grid_actions.label(id, grid) -> a more specific label for one of them, or nil for the usual one
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
-local invoking = require("actions.invoking")
-local property = require("finding.property")
-local way = require("pdog.way")
+local invoking = require("actions.action")
+local property = require("search.property")
+local way = require("pdog.viewer")
 
 local M = {}
 

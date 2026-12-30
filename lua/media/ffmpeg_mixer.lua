@@ -1,14 +1,14 @@
 -- Mixes with the program FFmpeg (docs/making.md), in floats.
 --
---   ffmpeg_mixer(workshop, memory) -> a Mixer (media.mixing). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_mixer(workshop, memory) -> a Mixer (media.audio_mixing). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   It resamples only between whole rates, and beginning where both have a sample, as the program knows nothing else.
 local ffmpeg = require("commands.made.ffmpeg")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
+local mixing = require("media.audio_mixing")
 local results = require("results")
 local sounds = require("media.sounds")
-local values = require("media.values")
-local workshops = require("media.workshop")
+local values = require("media.animated_values")
+local workshops = require("media.media_tool_sandbox")
 
 --: local Samples = sounds.Samples
 --: Arguments = List(ffmpeg.OfFfmpeg)

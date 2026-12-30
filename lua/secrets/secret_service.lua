@@ -12,7 +12,7 @@ local results = require("results")
 local secrets = require("secrets.secrets")
 local service_made = require("dbus.made.org_freedesktop_Secret_Service")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH, NONE = "/org/freedesktop/secrets", "/"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }

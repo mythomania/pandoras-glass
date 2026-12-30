@@ -7,8 +7,8 @@
 --   select:hide(): closes the list without changing the value
 --   select:list(): for the view of select.source; select:option(key): for the element of an item
 --   select:is_active(key): whether this is the active item
-local asking = require("ui.asking")
-local changes = require("things.changes")
+local asking = require("ui.item_queries")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local type_ahead = require("ui.type_ahead")
 
@@ -16,7 +16,7 @@ local M = {}
 
 local huge = math.huge
 
--- asked: ui.asking for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
+-- asked: ui.item_queries for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
 --: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
 
 local Select = {}

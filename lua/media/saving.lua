@@ -3,14 +3,14 @@
 --   PictureSaver: formats: those that it can write, to choose from. Another one fails
 --     save({ image, format, quality, about }, told): the content of the file, and what is lost. Below 16 bits or without opacity in the format, that's a loss
 --       quality: "exact": every pixel as it is; only if the format can. "at most": the best that has no more bytes; fails if there's none. "alike": the smallest whose
---         similarity (media.finding) is at least this. Encoders call something quality, too, but a number means something else in each
+--         similarity (media.media_analysis) is at least this. Encoders call something quality, too, but a number means something else in each
 --       about: by names such as "title". What isn't kept is a loss
---       exif: as media.opening's OpenedPicture has it, to be kept. nil: none
+--       exif: as media.open_media's OpenedPicture has it, to be kept. nil: none
 --       icc_profile: what the numbers in the file are to mean, such as that of the file which the picture is from. The colors stay what they are, as far as it has them. nil: sRGB
 --   FilmSaver: formats: likewise
 --     save({ film, to, format, quality, … }, told): the File that `to` made of it. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
 --       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
---         average, for the pictures and for each sound; "alike": the smallest that was found where some pictures, spread over the film, have at least this similarity (media.finding) to what
+--         average, for the pictures and for each sound; "alike": the smallest that was found where some pictures, spread over the film, have at least this similarity (media.media_analysis) to what
 --         was painted. Only these are compared, as FFmpeg reads them, so others can be a little less alike, and so can they in a program that reads them otherwise. Sounds aren't compared: they get what is usually taken for good. Fails without pictures
 --       pictures_per_second: nil: the film's own. Each picture is what is seen in the middle of its time
 --       samples_per_second: nil for 48000. channels: nil: those that each sound has
@@ -22,9 +22,9 @@
 --   NewFile: where what is made goes. begin_writing(coming, told): as files.File.replace_in_pieces has it, so { begin_writing = file.replace_in_pieces } is one. pieces.in_folder(place) is one in a
 --     folder. size_bytes is said if it's known
 --   Losses: as everywhere. An empty list: all that was asked for is there
-local films = require("media.films")
+local films = require("media.videos")
 local files = require("files.file")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local results = require("results")
 
 local M = {}

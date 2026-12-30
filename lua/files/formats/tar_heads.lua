@@ -1,5 +1,5 @@
 -- The headers of tar archives as they're written: POSIX ustar, with a pax header before what doesn't fit into it (IEEE Std 1003.1-2024, "pax"). For files.formats.tar, which changes
--- archives, and files.packing, which writes new ones.
+-- archives, and files.archive_writer, which writes new ones.
 --
 --   heads.new_header(kind, mode, size, seconds) -> a header without names and without its sum. kind: FILE, SAME_FILE, LINK or FOLDER. size above LARGEST is written as 0, and belongs into
 --     the record "size" for write_head

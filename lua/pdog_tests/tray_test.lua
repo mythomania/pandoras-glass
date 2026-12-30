@@ -3,9 +3,9 @@ local entries = require("programs.desktop_entry")
 local icon_file = require("pdog.icon_file")
 local own_entries = require("applications.own_entry")
 local status_notifier = require("tray.status_notifier")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local support = ...
 local eq, memory = support.eq, support.memory
@@ -159,7 +159,7 @@ local FILE = "/apps/pdog.desktop"
 
 local function started(bytes)
 	local follow, own = nil, { shown = 0, removed = 0, said = {} }
-	own.start = require("pdog.starting.tray")({ show_icon = function()
+	own.start = require("pdog.startup.tray")({ show_icon = function()
 		own.shown = own.shown + 1
 		return { items_changed = function() end, remove_icon = function() own.removed = own.removed + 1 end }
 	end }, { follow = function(told) follow = told end, change = function() own.set(true) end }, "T", function() return bytes, not bytes and "no such file" or nil end, function(text) own.said[#own.said + 1] = text end,

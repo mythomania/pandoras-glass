@@ -1,23 +1,23 @@
--- Opens models for pdog.ways.model in a window. in_page.opening_models is the one for a web page, which gets the frames from the computer.
+-- Opens models for pdog.viewers.model in a window. browser_client.opening_models is the one for a web page, which gets the frames from the computer.
 --
---   opening_models({ path_of, opening, files, set_of }) -> an Opener. path_of(at): pdog.disk's. opening: model.opening's. files: pdog.model_files'
---     A file without a path, such as one in an archive, is read through pdog.reach, and what it names from beside it there
+--   opening_models({ path_of, opening, files, set_of }) -> an Opener. path_of(at): pdog.disk's. opening: model_3d.open_model's. files: pdog.model_files'
+--     A file without a path, such as one in an archive, is read through pdog.resource_client, and what it names from beside it there
 local bars = require("ui.bar")
-local cameras = require("model.camera")
-local changes = require("things.changes")
+local cameras = require("model_3d.camera")
+local changes = require("object_store.change_tracking")
 local display = require("draw.list")
 local elements = require("ui.elements")
-local model_opening = require("model.opening")
+local model_opening = require("model_3d.open_model")
 local model_files = require("pdog.model_files")
-local file_at = require("pdog.file_at")
-local reaching = require("pdog.reach")
-local described = require("web.described")
-local thing = require("pdog.thing")
-local model_way = require("pdog.ways.model")
-local declared_settings = require("pdog.declared_settings")
+local file_at = require("pdog.resource_file")
+local reaching = require("pdog.resource_client")
+local described = require("web.type_descriptions")
+local thing = require("pdog.resource")
+local model_way = require("pdog.viewers.model")
+local declared_settings = require("pdog.settings_schema")
 local raster = require("draw.raster")
-local scenes = require("model.scene")
-local shown = require("ui.shown")
+local scenes = require("model_3d.scene")
+local shown = require("ui.window_renderer")
 
 local floor, max, min = math.floor, math.max, math.min
 

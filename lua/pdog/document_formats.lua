@@ -3,7 +3,7 @@
 --   formats.readers(tools) -> their Readers, by id. tools: those of files.formats.zip
 --   formats.pictures(document) -> the pictures in it
 --   formats.beginning(document) -> a document of its first formats.MOST_BLOCKS blocks, for previews. Nothing of the rest is kept
-local as_document = require("character_cards.as_document")
+local as_document = require("character_cards.markdown_from_card")
 local cards = require("character_cards.card")
 local chat_markdown = require("documents.chat_markdown")
 local documents = require("documents.document")

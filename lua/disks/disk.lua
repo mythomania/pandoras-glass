@@ -23,11 +23,11 @@
 --   Wanted: size_bytes: nil for all that is left, at most once. keeps: the volume that stays as it is, with its place and its files; label, format and size_bytes are its own then
 --     All volumes that nothing keeps are lost. Their order is that on the disk. format: nil for an empty one
 --
---   What takes up the space is asked of a Folder, whatever it's on: disks.space_use
+--   What takes up the space is asked of a Folder, whatever it's on: disks.disk_usage
 --
 --   disk.written(disks) -> a text that is the same if nothing changed that a person could see. For impls
 local folders = require("folders.folder")
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 local results = require("results")
 
 local M = {}

@@ -2,23 +2,23 @@
 --
 --   web_loading.new(options) -> Loading
 --     network: linux.network's. settings(), allow(rule): the rules for everything, as pdog.web_access has them. files, saving, unix_time, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
---     path_of(at): the path of a thing on the disk, or nil. place_of: finding.indexed's PlaceOf. read_picture: picture.picture's read
+--     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image's read
 --   Loading:
 --     access: an pdog.web_access. may_schema(address), allow_schema(host) -> why not, or nil; host nil: everything
 --     get(address, path, is_once, told): told(bytes), or told(nil, why). path: of the document that has the picture, or nil. is_once: whatever the rules say
---     way: for pdog.ways.document. drawn: for pdog.drawn_document
-local document_way = require("pdog.ways.document")
+--     way: for pdog.viewers.document. drawn: for pdog.drawn_document
+local document_way = require("pdog.viewers.document")
 local drawn_document = require("pdog.drawn_document")
-local indexed = require("finding.indexed")
-local on_disk = require("files.on_disk")
+local indexed = require("search.indexed_source")
+local on_disk = require("files.file_system")
 local networks = require("net.network")
-local paints = require("draw.paint")
-local pictures = require("picture.picture")
-local remote_pictures = require("pdog.remote_pictures")
+local paints = require("draw.gradients_and_images")
+local pictures = require("image.image")
+local remote_pictures = require("pdog.remote_images")
 local results = require("results")
 local rules = require("pdog.web_rules")
-local savings = require("files.saving")
-local sources = require("film.source")
+local savings = require("files.save_queue")
+local sources = require("video.video_source")
 local web_access = require("pdog.web_access")
 
 --: local Network = networks.Network

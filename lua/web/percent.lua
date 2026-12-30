@@ -1,7 +1,7 @@
 -- Percent-encoding (RFC 3986, 2.1). In a page, page/web/percent.js replaces this file, as texts have no bytes there.
 --
 --   percent.decoded(text) -> without percent signs
---   percent.key(text) -> a key or a value as a part of an address (web.addresses): only what separates the parts there is encoded, and bytes that JSON can't have
+--   percent.key(text) -> a key or a value as a part of an address (web.resource_urls): only what separates the parts there is encoded, and bytes that JSON can't have
 --   percent.file(path) -> the address of a file on this computer (RFC 8089)
 local json = require("web.json")
 

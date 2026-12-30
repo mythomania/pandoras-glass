@@ -1,6 +1,6 @@
 # The store
 
-`lua/things/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
+`lua/object_store/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
 
 Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times are upper limits. Phones and other file systems weren't tested.
 
@@ -50,7 +50,7 @@ This was tried by searching the bytes of the files for 3,477 erased words, with 
 
 ### Searching
 
-`store.find_objects({ object_type = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/finding/by_value.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
+`store.find_objects({ object_type = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/search/property_index.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
 
 Text is found anywhere, also inside words. `lua/unicode/folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
 
@@ -60,7 +60,7 @@ A limited store searches only its own things and never uses the index, so that n
 
 ### Parts
 
-A part is a thing of its own, so it can be tagged, linked, corrected and undone. `lua/things/places.lua` reads and writes the notation.
+A part is a thing of its own, so it can be tagged, linked, corrected and undone. `lua/object_store/fragment_selectors.lua` reads and writes the notation.
 
 | Field | Meaning |
 |---|---|
@@ -91,7 +91,7 @@ No store operation should block a window.
 - **Lists** of very many things fill up over time until `is_done`. After large changes, the old list stays until the new one is ready. Callers poll every 20 ms until then. While a list is sorted by a field for the first time, it is shown by title.
 - **Changes while another process writes** are tried for 50 ms, then queued: `change` returns false, and `ended` is called later. `keeper.waiting()` returns the length of the queue. `close` stores what is queued; what another process still blocks after 5 seconds is lost and reported, and everything queued is lost if the program is killed.
 - **Changes to very many things** run for at most 30 ms at a time and continue in `work`. They remain one change: until everything is stored, all readers see the earlier state, and if it fails, nothing was changed. Other changes wait. Meanwhile the change is an open SQLite transaction on a connection of its own, suspended as a coroutine (`in_pieces` in `lua/sandbox.lua`).
-- **Syncing, sorting and indexing** run in a helper process, `lua/things/helping.lua`, which `sys.open_store` starts for each store. If it's killed, the program does this work itself. It isn't sandboxed, because it only handles data that we wrote. Things that aren't indexed yet are searched directly.
+- **Syncing, sorting and indexing** run in a helper process, `lua/object_store/store_worker_tasks.lua`, which `sys.open_store` starts for each store. If it's killed, the program does this work itself. It isn't sandboxed, because it only handles data that we wrote. Things that aren't indexed yet are searched directly.
 
 Some operations aren't split, as they are fast at known sizes: `ids()` of a list (70 ms for 100,000), `log`, `parts`, the links of one thing, `put_back` of a whole limited store, and lists requested during a change.
 
@@ -129,7 +129,7 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/keep.lua`.
+`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/object_store/sqlite_database.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/write_bindings.lua`.
 
 Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
 
@@ -137,13 +137,13 @@ Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which 
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.
 - Use `VACUUM INTO` for copies. Copying the open file can produce a damaged copy, and opening and closing it with other functions drops SQLite's locks on Linux ([How to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
 - Several processes can open the same store, but it must be on a local disk. `change` takes the write lock before it reads.
-- `lua/things/rows.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished `each` must be closed: an open query keeps the log from being emptied.
+- `lua/object_store/sqlite_database.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished `each` must be closed: an open query keeps the log from being emptied.
 - Other programs' databases (`lua/tables/sqlite_apart.lua`) are opened in a sandboxed process with `SQLITE_OPEN_READONLY`, which can't write at all. `query_only` would still write the log back into the file.
 - Integers from 2^53 on are stored as doubles, as they are in Lua.
 
 ## Format on disk
 
-`lua/things/kept.lua` defines the tables, `packed.lua` the encoding and `found.lua` the lists. The current statements about a thing are in one row, with long values in rows of their own. History, links and lists have separate tables.
+`lua/object_store/store_database.lua` defines the tables, `record_encoding.lua` the encoding and `query_results.lua` the lists. The current statements about a thing are in one row, with long values in rows of their own. History, links and lists have separate tables.
 
 - Long values keep reverse differences, and a full copy at least every 1,000 versions.
 - The helper process writes the WAL back into the file about once a second. From 64 MB on, the program helps, and from 256 MB on, changes wait for it, so that the log can't fill the disk.

@@ -5,10 +5,10 @@
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_Notifications")
 local notifiers = require("notifications.notifier")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/Notifications"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }

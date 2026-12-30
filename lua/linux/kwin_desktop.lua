@@ -1,10 +1,10 @@
 -- Asks KWin for something that only its scripts can do: each question is a script of its own, which KWin reads from a file, and which answers with a call over D-Bus. There is no other way in: what KWin offers on the bus itself knows
 -- no windows, and a script that stays couldn't be asked anything.
 --
---   kwin_desktop({ bus, script, files, directory, pid, wake, now_ms, log }) -> ask, for wayland.scripted. bus: dbus.service's Bus of the session, which is used for nothing else. script: the text of data/kwin/placing.js. directory: where
+--   kwin_desktop({ bus, script, files, directory, pid, wake, now_ms, log }) -> ask, for wayland.desktop_script_positions. bus: dbus.service's Bus of the session, which is used for nothing else. script: the text of data/kwin/placing.js. directory: where
 --     a script can lie for a moment; only this user can read it
 local json = require("web.json")
-local scripted = require("wayland.scripted")
+local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }) }

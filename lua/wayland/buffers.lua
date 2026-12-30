@@ -1,4 +1,4 @@
--- Draws the frames of a surface (wayland.pictures), on the graphics card if one is
+-- Draws the frames of a surface (wayland.frame_renderer), on the graphics card if one is
 -- available, otherwise on the CPU. There are a few buffers for the compositor. The CPU draws directly into
 -- them, in shared memory. The card draws into a picture of its own, which is copied to them; they are in shared memory too, or stay on
 -- the card if the compositor uses the same one (wayland.dmabuf). Each buffer keeps track of what
@@ -7,24 +7,24 @@
 --   buffers(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent, on_release) -> a Pictures
 --     conn: wayland.connection; shm: its wl_shm; new: bind.memory
 --     shared_memory(size): as in linux.descriptors
---     glyphs: text.glyphs. card: linux.card, or nil to only use the CPU
+--     glyphs: text.glyphs. card: linux.gpu_process, or nil to only use the CPU
 --     dmabuf: wayland.dmabuf, or nil if the compositor doesn't support it
 --     translucent: whether the content can have transparent parts
 --     on_release(): called when the compositor releases a buffer
 local libc = require("c.libc")
-local cards = require("linux.card")
+local cards = require("linux.gpu_process")
 local descriptors = require("linux.descriptors")
 local dmabufs = require("wayland.dmabuf")
 local frame = require("draw.frame")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local memory = require("bind.memory")
-local on_card = require("draw.on_card")
-local pictures = require("wayland.pictures")
+local on_card = require("draw.gpu_painter")
+local pictures = require("wayland.frame_renderer")
 local raster = require("draw.raster")
 local region = require("draw.region")
-local scaled = require("draw.scaled")
-local wire = require("wayland.wire")
+local scaled = require("draw.resampled_image")
+local wire = require("wayland.wire_format")
 
 local u32 = wire.u32
 

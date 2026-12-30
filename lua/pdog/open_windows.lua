@@ -1,7 +1,7 @@
 -- The open windows as a list for the command palette (finder's Listed), to switch to one of them.
 --
 --   open_windows.listed(windows, title, small) -> the list. windows: in the order in which they're listed; small(at): the picture of a thing
-local finders = require("pdog.finder")
+local finders = require("pdog.command_palette")
 local palettes = require("ui.palette")
 
 local M = {}

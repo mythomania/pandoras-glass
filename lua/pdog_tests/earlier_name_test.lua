@@ -1,6 +1,6 @@
--- What the program left under its earlier name (files.earlier_name), and that the first start moves it (pdog.starting.moving_folders), with real folders.
-local earlier_name = require("files.earlier_name")
-local moved_settings = require("pdog.starting.moved_settings")
+-- What the program left under its earlier name (files.former_app_name), and that the first start moves it (pdog.startup.folder_migration), with real folders.
+local earlier_name = require("files.former_app_name")
+local moved_settings = require("pdog.startup.settings_path_migration")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -25,7 +25,7 @@ local function begun(before, now)
 end
 local function command(own)
 	return { "env", "-i", "PATH=/usr/bin:/bin:/run/current-system/sw/bin", "HOME=" .. own.path, "XDG_RUNTIME_DIR=" .. own.path .. "/run", support.root .. "/bin/luajit", support.root .. "/lua/pdog/start.lua",
-		"start=pdog.starting.moving_folders" }
+		"start=pdog.startup.folder_migration" }
 end
 local function move(own)
 	local ok, printed = support.run(20, unpack(command(own)))
@@ -107,10 +107,10 @@ function T.what_is_only_in_memory_goes_into_its_folder_before_that_moves()
 	local hash = require("web.hash")
 	local stand_in = own.path .. "/run/everything-" .. hash.hex(hash.sha256(state)):sub(1, 16)
 	made(stand_in) rights("700", stand_in)
-	require("files.stand_ins").new(disk, support.memory.view).fill_stand_in(state, stand_in, function() return "copy" end)
+	require("files.fallback_folders").new(disk, support.memory.view).fill_stand_in(state, stand_in, function() return "copy" end)
 	assert(support.files.replace_file(stand_in .. "/file", "only in memory"))
 	eq(move(own), "") eq(seen(own), "still earlier state")
-	local place = assert(require("linux.own_places")(support.libc, support.memory, support.files, function(name) return ({ HOME = own.path, XDG_RUNTIME_DIR = own.path .. "/run" })[name] end, "pdog").resolve_app_folder("state"))
+	local place = assert(require("linux.app_folders")(support.libc, support.memory, support.files, function(name) return ({ HOME = own.path, XDG_RUNTIME_DIR = own.path .. "/run" })[name] end, "pdog").resolve_app_folder("state"))
 	eq(place.place_path, state) eq(place.find_unmerged_fallback_folder(), stand_in)
 	own.remove()
 end

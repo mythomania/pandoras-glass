@@ -11,7 +11,7 @@
 --     description: nil: there is none, or not yet. needs: what has to be downloaded for it, or for the rest of it, as whole addresses. uses: what was downloaded for it. origin: whether the "file" names it, the "settings", or the "list"
 --     why: what is wrong with it. unchecked: rules in it that nobody checks here
 --   get(all, told): downloads these; told(nil), or told(why). is_always(address): whether it's downloaded without asking. site(address) -> its host
-local addresses = require("net.addresses")
+local addresses = require("net.urls")
 local descriptions = require("data.description")
 local dns = require("net.dns")
 local http = require("net.http")
@@ -20,7 +20,7 @@ local percent = require("web.percent")
 local readers = require("net.schema")
 local schema_names = require("data.schema_names")
 local schema_settings = require("data.schema_settings")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

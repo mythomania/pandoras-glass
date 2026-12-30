@@ -1,9 +1,9 @@
 -- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
 --
---   comparison.new(on, base, how, told) -> own. base: the other version (text.pieces). how: text.difference's. told(): something is shown otherwise now, without an edit
+--   comparison.new(on, base, how, told) -> own. base: the other version (text.piece_tree). how: text.difference's. told(): something is shown otherwise now, without an edit
 --   comparison.slowly(on, base, how, told, later, ready) -> stop(). The same, but it's calculated in slices, between which the text can change: ready(own) once it's done. later(f): runs f soon
 --     Such a one never compares much at once: after an edit in a large region, own.is_rough is true, and all of the region counts as changed. Then somebody has to begin another one
---   own.coloring: what is known of the colors of the base (writing.coloring), or nil; set by whoever has them, and closed with it
+--   own.coloring: what is known of the colors of the base (writing.live_highlighting), or nil; set by whoever has them, and closed with it
 --   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
 --   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
 --   own:next(at, dir) -> the region behind (1) or before (-1) `at`, or nil
@@ -17,10 +17,10 @@
 --   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
 --   own:unfold(from): shows the run that begins there, for good
 --   own:close(). own.closed(): called then, if somebody has set it
-local colorings = require("writing.coloring")
+local colorings = require("writing.live_highlighting")
 local difference = require("text.difference")
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

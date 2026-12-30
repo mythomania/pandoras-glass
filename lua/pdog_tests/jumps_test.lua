@@ -1,6 +1,6 @@
--- Going to a definition and to uses, and back (ui.field_help, pdog.jumps), with a Helper that is made up here.
-local fields = require("ui.field")
-local jumps = require("pdog.jumps")
+-- Going to a definition and to uses, and back (ui.field_help, pdog.text_navigation), with a Helper that is made up here.
+local fields = require("ui.text_field")
+local jumps = require("pdog.text_navigation")
 local results = require("results")
 local text_help = require("pdog.text_help")
 local support = ...

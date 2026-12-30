@@ -6,7 +6,7 @@
 --     send_file(file, told): likewise. text: what is said about it, or nil
 --     list_people(told): who is there, also those who don't look right now, where they still belong to it
 --     follow_messages(follower) -> a Running: hears what happens from now on, one's own doing, too, wherever that was done
---     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.remembered makes a Chat that does
+--     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.message_log makes a Chat that does
 --     find_one(key, told): the Message with this key, as it is now, or nil if it was removed. nil where list_messages is
 --   Happening.discriminator:
 --     "said": message

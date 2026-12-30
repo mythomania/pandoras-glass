@@ -1,7 +1,7 @@
 -- Servers of the Model Context Protocol (2025-06-18 and before), which say themselves what they can do.
 --
 --   mcp.connect(tools, carrier, done): done(connection, why) once it's known what the server has, or nil and why. tools: { now_ms, wake }
---   mcp.over_stream(tools, reach) -> a Carrier: one message a line, as a program that is started for it speaks (linux.speaking)
+--   mcp.over_stream(tools, reach) -> a Carrier: one message a line, as a program that is started for it speaks (linux.stdio_stream)
 --   mcp.over_http(tools, reach, path, headers) -> a Carrier: "Streamable HTTP". tools: net.http's. headers: what proves who is asking
 --
 -- Its tools are operations, by their names. Besides them, if it has any: "read resource" { uri }, with those that are listed as choices to
@@ -12,13 +12,13 @@
 -- it's told when it begins, so it doesn't.
 local http = require("net.http")
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local routes = require("net.routes")
 local rpc = require("net.rpc")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

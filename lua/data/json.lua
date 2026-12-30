@@ -9,8 +9,8 @@ local brackets = require("data.brackets")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
-local parts = require("data.parts")
-local pieces = require("text.pieces")
+local parts = require("data.edit_parts")
+local pieces = require("text.piece_tree")
 
 --: local Entry = language.Entry
 --: local Inside = language.ContainerContent

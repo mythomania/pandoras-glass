@@ -8,7 +8,7 @@
 -- Node.style: "plain", '"', "'", "|", ">", "block", "flow", "pair" (`[a: b]`), or "" where nothing is written. Node.value of an alias (kind "same"): the anchor's name; Node.same is the anchored node, always above it.
 --
 -- A syntax error takes the item that it's in, with all lines that are further in than this one.
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}

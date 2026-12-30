@@ -8,8 +8,8 @@ local connections = require("dbus.connection")
 local served_object = require("dbus.served_object")
 local services = require("dbus.service")
 local tray = require("tray.tray")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local M = { INTERFACE = "com.canonical.dbusmenu" }
 

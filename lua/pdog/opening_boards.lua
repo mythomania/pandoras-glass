@@ -1,36 +1,36 @@
--- Opens boards for pdog.ways.board in a window. in_page.opening_boards is the one for web pages, for which the computer does it (pdog.board_views).
+-- Opens boards for pdog.viewers.board in a window. browser_client.opening_boards is the one for web pages, for which the computer does it (pdog.board_views).
 --
 --   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
---     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
+--     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.window_renderer has it
 --     random(count) -> bytes. palette: the colors that the tools offer
 --     kind(path) -> "file", "dir" or nil if nothing is there. read_file(path) -> its content, or nil: for what is pasted
---     things: pdog.things_at's. With it, a thing of this program that is pasted and is no file, such as a row of a list or a web address, comes as a link to its
---       address (pdog.links' to) under the name that it has; nil: such things are left out
+--     things: pdog.address_resolution's. With it, a thing of this program that is pasted and is no file, such as a row of a list or a web address, comes as a link to its
+--       address (pdog.link_targets' to) under the name that it has; nil: such things are left out
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
---     Tools: collect_for(ms): computer.abilities', or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
+--     Tools: collect_for(ms): computer.platform_interface', or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
 --       and LuaJIT only begins to collect when the heap has doubled, and gives little of what it took back to the system
 local clipboards = require("drawings.clipboard")
-local board_way = require("pdog.ways.board")
+local board_way = require("pdog.viewers.board")
 local boards = require("boards.board")
 local display = require("draw.list")
 local color_choosers = require("ui.color_chooser")
-local drawn = require("boards.drawn")
+local drawn = require("boards.window_renderer")
 local hash = require("web.hash")
-local ids = require("boards.ids")
+local ids = require("boards.random_ids")
 local layouts = require("text.layout")
-local painting = require("boards.painting")
-local paints = require("draw.paint")
+local painting = require("boards.item_renderer")
+local paints = require("draw.gradients_and_images")
 local readers = require("boards.reader")
 local results = require("results")
-local taking = require("loose.taking")
+local taking = require("data_transfer.received_data")
 local disk = require("pdog.disk")
-local handed = require("pdog.handed")
-local links = require("pdog.links")
-local thing = require("pdog.thing")
-local things_at = require("pdog.things_at")
-local way = require("pdog.way")
+local handed = require("pdog.item_transfer")
+local links = require("pdog.link_targets")
+local thing = require("pdog.resource")
+local things_at = require("pdog.address_resolution")
+local way = require("pdog.viewer")
 
 local M = {}
 

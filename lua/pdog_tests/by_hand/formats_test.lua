@@ -2,9 +2,9 @@
 -- strangers put into them, and what unpacks to a lot.
 local files = require("files.file")
 local folders = require("folders.folder")
-local insides = require("files.inside")
+local insides = require("files.container_formats")
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 local eq = support.eq

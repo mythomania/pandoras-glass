@@ -5,9 +5,9 @@
 --     in the grammar mean, such as tree_sitter.LUA or tree_sitter.PYTHON: what isn't there is "other"
 --
 -- It goes on after a mistake. It's a program of its own and not a library in this one, as its library gives one node at a time.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local made = require("commands.made.tree-sitter")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
 local syntax = require("documents.syntax")
 

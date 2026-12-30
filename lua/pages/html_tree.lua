@@ -8,7 +8,7 @@
 --   DEEPEST: as in Chromium: an element that is deeper goes beside the one that it would be in.
 --   FURTHEST: with more open elements than this, a further one closes the last. Where it goes is the same, as that is too deep anyway.
 --   MOST_FORMATS, and the formats opened again in a whole page (`budget`): "<b a=1><b a=2>…<p>x<p>x…" makes each paragraph repeat all of them.
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local tokens = require("pages.html_tokens")
 
 local M = {}

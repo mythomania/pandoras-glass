@@ -1,15 +1,15 @@
 -- files.trash on Windows: the Recycle Bin.
 --
---   trash({ at, c, memory, turns, files }) -> a Trash; at(path) -> a folder.Folder; c: c.win; turns: windows.turns'; files: files.on_disk's Files
+--   trash({ at, c, memory, turns, files }) -> a Trash; at(path) -> a folder.Folder; c: c.win; turns: windows.event_loop'; files: files.file_system's Files
 local folder = require("folders.folder")
 local memories = require("bind.memory")
-local moving = require("files.moving")
-local on_disk = require("files.on_disk")
+local moving = require("files.move_items")
+local on_disk = require("files.file_system")
 local paths = require("path")
 local results = require("results")
-local texts = require("windows.texts")
+local texts = require("windows.buffer_strings")
 local trashes = require("files.trash")
-local turns_of = require("windows.turns")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
 --: Options = { at = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files }

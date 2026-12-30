@@ -7,7 +7,7 @@
 --       nil: it runs in `place`, and its HOME is the /tmp that it has for itself, so nothing of it stays
 --     call: how it's started, with whatever else it's to be given. It's started with the first text, ends with the last one, and is started again for the next. One that ended by itself MOST_ENDS times within
 --       ENDS_MS isn't started until that time is over
---     most_memory_bytes: commands.running's limit; nil: none
+--     most_memory_bytes: commands.process_runner's limit; nil: none
 --     follow_files(hear) -> stop: while it runs, hear(changes) is called with the files of the folder that others changed, by their names in it; hear(nil): nobody knows which. nil: it isn't told of any
 --     found_more(): what is wrong may be something else now, though no text has changed; or the server ended, and the texts have to be opened again
 --     languages: what the server calls the language of a file, by its extension without the dot. patience_ms: how long it may take to say what is wrong. A server that is asked says so when
@@ -18,16 +18,16 @@
 -- (harper-ls) nobody knows which version it means, unless it has only ever seen one: so for each changed text whose problems are asked for, another one is started that sees nothing but that.
 -- What the server can't do is nil in its OpenTexts. What it wants to change by itself, or to have shown, is refused. Why it refuses something isn't told in its words, as they can have the text in them.
 local folders = require("folders.folder")
-local followed_files = require("folders.followed_files")
-local helpers = require("writing.helper")
-local commands = require("commands.running")
+local followed_files = require("folders.file_watcher")
+local helpers = require("writing.language_assistant")
+local commands = require("commands.process_runner")
 local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
-local places_of = require("commands.places")
+local places_of = require("commands.path_capabilities")
 local results = require("results")
 local rpc = require("net.rpc")
 local schema = require("net.schema")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 local M = {}
 
@@ -366,7 +366,7 @@ function M.helper(options)
 		return leave
 	end
 
-	-- As helper.lua has it: the text has to be opened again.
+	-- As language_assistant.lua has it: the text has to be opened again.
 	local function no_server()
 		--: returns(results.Unavailable)
 		return { discriminator = "not now", error_message = server_name .. " ended", again_in_ms = nil }

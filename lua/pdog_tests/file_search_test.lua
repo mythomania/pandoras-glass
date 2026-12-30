@@ -1,12 +1,12 @@
--- Finding in the files of a folder (pdog.file_search), and changing texts that are open or not (pdog.texts_at).
+-- Finding in the files of a folder (pdog.file_search), and changing texts that are open or not (pdog.file_texts).
 local file_search = require("pdog.file_search")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local journals = require("pdog.journal")
-local matching = require("text.matching")
-local pieces = require("text.pieces")
+local matching = require("text.find_and_replace")
+local pieces = require("text.piece_tree")
 local results = require("results")
-local texts_at = require("pdog.texts_at")
-local writtens = require("pdog.written")
+local texts_at = require("pdog.file_texts")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}

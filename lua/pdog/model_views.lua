@@ -1,4 +1,4 @@
--- 3D models for somebody who is far away, such as a web page, whose browser draws them itself (model.sent has what the words mean). All are asked by the file, so nothing stays open for anybody.
+-- 3D models for somebody who is far away, such as a web page, whose browser draws them itself (model_3d.sent has what the words mean). All are asked by the file, so nothing stays open for anybody.
 --
 --   ModelViews:
 --     small(wanted, told): a preview, as a PNG

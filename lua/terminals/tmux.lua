@@ -10,7 +10,7 @@
 -- Other clients of the session aren't disturbed by this one: it has no size of its own. Changing the size of a terminal changes it for them, too.
 -- What tmux doesn't say: whether a program that it wasn't told to keep after its end has returned something; whether what is typed is shown; and why a program didn't start: the
 --   terminal is there then and has ended.
-local held = require("terminals.held")
+local held = require("terminals.terminal_session")
 local results = require("results")
 local streams = require("net.streams")
 local terminal = require("terminals.terminal")

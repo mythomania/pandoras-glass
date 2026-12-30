@@ -1,12 +1,12 @@
--- Programs and libraries of Windows (PE, "PE Format" of learn.microsoft.com): a Format of lua/files/inside.lua. What is behind the end of the program is a part like the others,
+-- Programs and libraries of Windows (PE, "PE Format" of learn.microsoft.com): a Format of lua/files/container_formats.lua. What is behind the end of the program is a part like the others,
 -- and so are the archives of installers, for which there are formats of their own.
 --
 --   windows_program(tools) -> the Format. The parts have these properties:
 --     kind: "section", "resource", "signature" or "appended". name: of a section, or of a resource, where a number is written as "#1". type: of a resource: a name such as
 --       "icon", "version" or "manifest", or a number. language: of a resource, as Windows numbers them
 local files = require("files.file")
-local parts = require("files.parts")
-local property = require("finding.property")
+local parts = require("files.embedded_parts")
+local property = require("search.property")
 local results = require("results")
 local utf8 = require("unicode.utf8")
 

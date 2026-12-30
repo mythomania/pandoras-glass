@@ -1,5 +1,5 @@
--- How this repository is written. A style is a value: to change it, change a line here. formatting.pieces has the parts, and formatting.style says what they are made of.
-local pieces = require("formatting.pieces")
+-- How this repository is written. A style is a value: to change it, change a line here. formatting.style_components has the parts, and formatting.style says what they are made of.
+local pieces = require("formatting.style_components")
 local s = require("formatting.style")
 
 local at, gap = s.position_pattern, s.gap

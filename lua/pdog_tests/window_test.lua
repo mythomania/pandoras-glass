@@ -5,7 +5,7 @@ local lists = require("draw.list")
 local raster = require("draw.raster")
 local support = ...
 local xkb = require("input.xkb")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick

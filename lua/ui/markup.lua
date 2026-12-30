@@ -1,4 +1,4 @@
--- Converts a description (ui.things) to HTML: elements with attributes, children and texts, as data. ui.page writes them
+-- Converts a description (ui.page_description) to HTML: elements with attributes, children and texts, as data. ui.page writes them
 -- to a file. In a page, the same code determines the needed elements, so only the code that updates the DOM and
 -- passes on events is written by hand. Because this file is also compiled to JavaScript, it can only use what lua/annotated_lua/page.lua supports.
 --
@@ -12,10 +12,10 @@
 --   the thing that follows; after "//" come the parts of that menu. Keys in ids never contain ":" and are never empty.
 --   Links, menus of buttons, dialogs, unfolding, fields and checkboxes work without scripts. Context menus
 --   exist, but need a script to open; screen readers also need one to know that a checkbox is partly checked.
-local filling_css = require("ui.filling_css")
-local looks = require("ui.looks")
-local planes = require("ui.plane")
-local things = require("ui.things")
+local filling_css = require("ui.object_fit_css")
+local looks = require("ui.style_sheets")
+local planes = require("ui.zoomable_plane")
+local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
 
 local M = {}
@@ -30,8 +30,8 @@ local M = {}
 --: Words = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, Words)
 
--- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
--- states the total. is_unseen: as for the rows of ui.things' Table.
+-- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.sandboxed_iframe). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
+-- states the total. is_unseen: as for the rows of ui.page_description' Table.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
 --: MarkupOptions = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean) }
 
@@ -314,7 +314,7 @@ local function plane_of(on, el, all, from, id)
 	local area = el.plane:area()
 	local is_stepped = on.options.is_stepped
 	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
-	-- The script draws in it what lies over the picture (in_page.planes).
+	-- The script draws in it what lies over the picture (browser_client.planes).
 	if el.overlay then inside[#inside + 1] = element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end

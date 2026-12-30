@@ -1,13 +1,13 @@
--- sounds.sound_line's SoundLines for playing on Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
+-- audio_io.sound_line's SoundLines for playing on Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
 --
 --   sound_lines({ c, memory, turns, now_ms }) -> a SoundLines; as windows.system has them
 -- What has a deadline is a thread in data/c/win/source/sound.c, so a pause of this program only makes a gap if it's longer than the delay that was asked for.
--- TODO: recording. Windows asks nobody for programs outside its store, so it needs what tells people that it happens (sounds.own_recordings).
+-- TODO: recording. Windows asks nobody for programs outside its store, so it needs what tells people that it happens (audio_io.app_recordings).
 local memories = require("bind.memory")
 local results = require("results")
-local lines = require("sounds.sound_line")
-local texts = require("windows.texts")
-local turns_of = require("windows.turns")
+local lines = require("audio_io.sound_line")
+local texts = require("windows.buffer_strings")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
 --: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }) }

@@ -2,7 +2,7 @@
 -- tests move. Nothing is heard.
 local folders = require("folders.folder")
 local neighbors = require("pdog_tests.neighbors")
-local own_player = require("media.own_player")
+local own_player = require("media.lua_player")
 local support = ...
 local memory, eq = support.memory, support.eq
 
@@ -36,10 +36,10 @@ local function speakers(world)
 end
 
 local function own_play(world, film, speaker, painter)
-	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.own_painter")(world.tools, memory, nil), mixer = require("media.own_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
+	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.lua_renderer")(world.tools, memory, nil), mixer = require("media.lua_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
 end
 local function open(world, speaker, name, folder)
-	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
+	local opener = world.library_opener(world.directory().path, require("video.player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
 	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
@@ -51,7 +51,7 @@ local function impl(play)
 		local speaker = speakers(world)
 		return { speaker = speaker, open = function(name, folder)
 			local opened = open(world, speaker, name, folder)
-			local player = require("media.playing_watched").Player(play(world, opened, speaker), world.watcher)
+			local player = require("media.playing_observer").Player(play(world, opened, speaker), world.watcher)
 			return player, function()
 				player.close()
 				player.close()
@@ -247,7 +247,7 @@ local MADE = {}
 function MADE.what_was_cut_together(world)
 	local speaker = speakers(world)
 	local opened = open(world, speaker, "small.mkv")
-	local films = require("media.films")
+	local films = require("media.videos")
 	local film = films.concatenate_videos({ films.trim_video(opened.film, 1, 1.5), films.trim_video(opened.film, 0, 0.5) }, 0)
 	film.picture = { discriminator = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
 	local player = own_play(world, film, speaker)

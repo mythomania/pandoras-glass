@@ -1,18 +1,18 @@
 -- Saving films and sounds, and cutting files without encoding them again: the same tests for each impl of media.saving's FilmSaver and FilmCutter. What they make is opened by FFmpeg, as the library.
-local mixing = require("media.mixing")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local pieces = require("media.pieces")
+local pieces = require("media.chunked_files")
 local results = require("results")
 local wav = require("media.wav")
 local support = ...
 local memory, eq = support.memory, support.eq
 
-local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
+local function mixer(world) return require("media.lua_mixer")(world.tools, memory) end
 local SAVERS, SAVES, CUTTERS, CUTS = {}, {}, {}, {}
 function SAVERS.of_our_own(world) return wav.saver({ tools = world.tools, memory = memory, mixer = mixer(world) }) end
 function CUTTERS.of_our_own(world) return wav.cutter(world.tools) end
-local saving_watched = require("media.saving_watched")
-SAVERS, CUTTERS = neighbors.watched(SAVERS, saving_watched.FilmSaver), neighbors.watched(CUTTERS, saving_watched.FilmCutter)
+local saving_observer = require("media.saving_observer")
+SAVERS, CUTTERS = neighbors.watched(SAVERS, saving_observer.FilmSaver), neighbors.watched(CUTTERS, saving_observer.FilmCutter)
 
 local function open(world, file)
 	return world.value(function(told) return world.library_opener(world.directory().path).films.open(file, told) end).value.film

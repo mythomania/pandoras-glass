@@ -1,4 +1,4 @@
--- Values of net.types written as XML, and read from it, by the names that a field's `xml` gives, or else its own.
+-- Values of net.service_types written as XML, and read from it, by the names that a field's `xml` gives, or else its own.
 --
 --   xml_values.write(value, type, names, name, space) -> an Element of that name
 --   xml_values.read(element, type, names) -> a value. What isn't as described stays as it is: a text where a number should be
@@ -6,7 +6,7 @@
 --     ("@name"), its elements by name (a list if there are several) and its text ("")
 local json = require("web.json")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 local xml = require("net.xml")
 
 local M = {}

@@ -1,4 +1,4 @@
--- systemd_services(tools, service) -> the schedules.service.Services that systemd looks after. service: org.freedesktop.systemd1, as for running.systemd_units
+-- systemd_services(tools, service) -> the schedules.service.Services that systemd looks after. service: org.freedesktop.systemd1, as for processes.systemd_units
 --
 -- Each is a schedules.systemd_service. What systemd knows but what is no service of anybody's is in the list, too: parts of starting the computer, for instance.
 local results = require("results")

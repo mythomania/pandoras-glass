@@ -4,45 +4,45 @@
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as pdog.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as pdog.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root, notebooks): an pdog.search for what is in pdog.looking's Root. tiles: picture.tiles'. colors: pdog.text_colors'. boards(side): pdog.board_views'. helping: pdog.text_helping's. script: page/pdog/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
+--     search(root, notebooks): an pdog.search for what is in pdog.open_folder_search's Root. tiles: image.tiles'. colors: pdog.text_colors'. boards(side): pdog.board_views'. helping: pdog.text_helping's. script: page/pdog/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
 --     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the settings' background pictures; the device isn't told their paths, but names that are made up here
 local backgrounds = require("pdog.backgrounds")
-local carried = require("web.carried")
+local carried = require("web.codec")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
-local folder_carried = require("folders.folder_carried")
+local folder_codec = require("folders.folder_codec")
 local folders = require("folders.folder")
 local json = require("web.json")
-local looking = require("pdog.looking")
-local nine_patch = require("picture.nine_patch")
+local looking = require("pdog.open_folder_search")
+local nine_patch = require("image.nine_patch")
 local pages = require("ui.page")
-local reaching = require("web.reaching")
-local search_carried = require("pdog.search_carried")
+local reaching = require("web.resource_server")
+local search_codec = require("pdog.search_codec")
 local font_views = require("pdog.font_views")
-local font_views_carried = require("pdog.font_views_carried")
-local spectrograms = require("sound.spectrograms")
-local spectrograms_carried = require("sound.spectrograms_carried")
-local waveforms = require("sound.waveforms")
-local waveforms_carried = require("sound.waveforms_carried")
+local font_views_codec = require("pdog.font_views_codec")
+local spectrograms = require("audio_analysis.spectrograms")
+local spectrograms_codec = require("audio_analysis.spectrograms_codec")
+local waveforms = require("audio_analysis.waveforms")
+local waveforms_codec = require("audio_analysis.waveforms_codec")
 local model_views = require("pdog.model_views")
-local model_views_carried = require("pdog.model_views_carried")
-local picture_edits = require("pdog.picture_edits")
-local picture_edits_carried = require("pdog.picture_edits_carried")
+local model_views_codec = require("pdog.model_views_codec")
+local picture_edits = require("pdog.remote_image_edits")
+local remote_image_edits_codec = require("pdog.remote_image_edits_codec")
 local remote_files = require("pdog.remote_files")
-local remote_files_carried = require("pdog.remote_files_carried")
+local remote_files_codec = require("pdog.remote_files_codec")
 local searches = require("pdog.search")
 local servers = require("web.server")
 local shared_notebooks = require("pdog.shared_notebooks")
 local rendered_texts = require("pdog.rendered_texts")
-local rendered_texts_carried = require("pdog.rendered_texts_carried")
+local rendered_texts_codec = require("pdog.rendered_texts_codec")
 local board_views = require("pdog.board_views")
-local board_views_carried = require("pdog.board_views_carried")
+local board_views_codec = require("pdog.board_views_codec")
 local text_colors = require("pdog.text_colors")
-local text_colors_carried = require("pdog.text_colors_carried")
+local text_colors_codec = require("pdog.text_colors_codec")
 local text_helping = require("pdog.text_helping")
-local text_helping_carried = require("pdog.text_helping_carried")
-local tiles_carried = require("picture.tiles_carried")
-local tiles_of = require("picture.tiles")
+local text_helping_codec = require("pdog.text_helping_codec")
+local tiles_codec = require("image.tiles_codec")
+local tiles_of = require("image.tiles")
 
 local M = {}
 
@@ -139,25 +139,25 @@ function M.serve(o)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_carried.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
+		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
 		local own_files, removed, edits = one.files, one.removed, one.edits
-		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
+		if edits then begins.edits = function(side) return remote_image_edits_codec.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)
 			local name = backgrounds.PREFIX .. name_of(path)
-			begins[name] = function(side) return folder_carried.Folder(side).write(o.background(path), name) end
+			begins[name] = function(side) return folder_codec.Folder(side).write(o.background(path), name) end
 			return name
 		end)
 		local models = one.models
-		if models then begins.models = function(side) return model_views_carried.ModelViews(side).write(models, "models") end end
+		if models then begins.models = function(side) return model_views_codec.ModelViews(side).write(models, "models") end end
 		local fonts = one.fonts
-		if fonts then begins.fonts = function(side) return font_views_carried.FontViews(side).write(fonts, "fonts") end end
+		if fonts then begins.fonts = function(side) return font_views_codec.FontViews(side).write(fonts, "fonts") end end
 		local measured = one.waveforms
-		if measured then begins.waveforms = function(side) return waveforms_carried.Waveforms(side).write(measured, "waveforms") end end
+		if measured then begins.waveforms = function(side) return waveforms_codec.Waveforms(side).write(measured, "waveforms") end end
 		local pictured = one.spectrograms
-		if pictured then begins.spectrograms = function(side) return spectrograms_carried.Spectrograms(side).write(pictured, "spectrograms") end end
+		if pictured then begins.spectrograms = function(side) return spectrograms_codec.Spectrograms(side).write(pictured, "spectrograms") end end
 		if own_files and removed then
-			begins.files = function(side) return remote_files_carried.RemoteFiles(side).write(own_files, "files") end
-			begins[REMOVED] = function(side) return folder_carried.Folder(side).write(removed, REMOVED) end
+			begins.files = function(side) return remote_files_codec.RemoteFiles(side).write(own_files, "files") end
+			begins[REMOVED] = function(side) return folder_codec.Folder(side).write(removed, REMOVED) end
 		end
 		return begins
 	end, only_reads = function(device)

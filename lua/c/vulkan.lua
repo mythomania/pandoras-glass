@@ -1,4 +1,4 @@
--- Made by lua/gpu/from_khronos/write.lua from Khronos' description of Vulkan 1.4.363 and lua/gpu/from_khronos/chosen.lua: the types of all of
+-- Made by lua/gpu/from_khronos/write_bindings.lua from Khronos' description of Vulkan 1.4.363 and lua/gpu/from_khronos/allowed_calls.lua: the types of all of
 -- it that can be called. A function whose result can be nil gives VkResult's number after it. Those that end something only say
 -- that it isn't needed any more: it ends as soon as nothing needs it, the card included.
 --

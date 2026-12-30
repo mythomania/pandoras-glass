@@ -9,17 +9,17 @@
 -- Requests can arrive at any time while a window is idle, and are answered on demand. sync only
 -- checks what has been requested before, to send events when it changes.
 local bars = require("ui.bar")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local dbus = require("input.dbus")
 local edits = require("text.edit")
 local editor = require("text.editor")
 local controls = require("ui.control")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local meanings = require("ui.meaning")
 local segment = require("unicode.segment")
-local tree = require("ui.tree")
-local typing = require("ui.typing")
-local pieces = require("text.pieces")
+local tree = require("ui.element_tree")
+local typing = require("ui.text_field_renderer")
+local pieces = require("text.piece_tree")
 local utf8 = require("unicode.utf8")
 local v = require("input.dbus_value")
 

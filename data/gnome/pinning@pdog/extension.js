@@ -1,8 +1,8 @@
 // Pins windows to the screen in GNOME, which has no way for programs to ask for that. A window says where it wants to be in its tag (xdg-toplevel-tag), as "pinned " and JSON:
-// window.places' Pinned (lua/window/places.lua) with a width and height, as lua/wayland/tagged.lua writes it.
+// window.pinning' Pinned (lua/window/pinning.lua) with a width and height, as lua/wayland/toplevel_tag_pinning.lua writes it.
 //
 // It also tells programs where their ordinary windows are, and puts them somewhere else when they ask: lua/linux/gnome_desktop.lua, for having them back after a new start. The questions and answers are those of
-// lua/wayland/scripted.lua. Whoever asks is only told titles of windows of its own process, and moves only those.
+// lua/wayland/desktop_script_positions.lua. Whoever asks is only told titles of windows of its own process, and moves only those.
 // While this runs, somebody has the name BUS_NAME on the session bus: by that, programs know beforehand that it's there.
 //
 // Only what GNOME Shell and Mutter have for extensions is used, but for Main.layoutManager._trackedActors: which other panels keep room free. Without it, only GNOME's own panel is known.

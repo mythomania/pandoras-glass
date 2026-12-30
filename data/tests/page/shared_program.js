@@ -2,7 +2,7 @@
 import stand_ins from "./handed.js";
 import { live } from "./live.js";
 import stamp from "./stamp.js";
-import { reader, reading } from "./things/changes.js";
+import { reader, reading } from "./object_store/change_tracking.js";
 
 const problems = [];
 const line = live({ stamp, say: (problem) => problems.push(problem.discriminator) });

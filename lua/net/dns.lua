@@ -1,5 +1,5 @@
 -- Questions to a name server for the addresses of a host, and what it answers (RFC 1035; AAAA: RFC 3596). Only the texts of the
--- messages: who sends them is linux.dialing.
+-- messages: who sends them is linux.tcp_client.
 --
 --   dns.question(id, host, is_six) -> the message. An error: that can't be a host's name
 --   dns.answer(message, id) -> a list of addresses, each of 4 or 16 bytes; nil and why: it says that there are none. nil, nil: not an answer to

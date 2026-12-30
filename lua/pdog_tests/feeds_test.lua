@@ -63,8 +63,8 @@ local function fetched(world, format)
 	local own = site(world, format)
 	local function text(name) return support.read(support.root .. "/data/net/" .. name) end
 	formats = formats or require("net.feeds").formats({ text("atom.rnc"), text("rss.added.rnc") })
-	local visitor = require("net.visiting")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(_, _, port) return world.to(port) end })
-	return { site = own, feed = require("feeds.fetched")({ tools = world.tools, visitor = visitor, formats = formats, address = own.address, read_html = require("pages.html").reader(text("html-entities.txt")), every_ms = 50 }) }
+	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(_, _, port) return world.to(port) end })
+	return { site = own, feed = require("feeds.feed_parser")({ tools = world.tools, visitor = visitor, formats = formats, address = own.address, read_html = require("pages.html").reader(text("html-entities.txt")), every_ms = 50 }) }
 end
 for format in pairs(WRITE) do IMPLS["as_" .. format] = function(world) return fetched(world, format) end end
 
@@ -130,5 +130,5 @@ function CHECKS.what_is_not_a_feed(world, own)
 	eq(world.ask(own.feed.list_entries).discriminator, "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_atom", require("feeds.feed_watched").Feed, "feed")
+neighbors.add_watched(IMPLS, "as_atom", require("feeds.feed_observer").Feed, "feed")
 return neighbors.each(support, IMPLS, CHECKS)

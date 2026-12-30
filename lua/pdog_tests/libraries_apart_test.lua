@@ -1,8 +1,8 @@
--- Libraries in processes of their own (apart.libraries), called by their headers alone (apart.headers, bind.conventions). The libraries are the repository's
+-- Libraries in processes of their own (library_process.libraries), called by their headers alone (library_process.headers, bind.conventions). The libraries are the repository's
 -- HarfBuzz, and with it the C library, of which a header made here tells some truths and some lies.
 local support = ...
 local eq, c = support.eq, support.libc
-local libraries = require("apart.libraries")
+local libraries = require("library_process.libraries")
 local ROOT = assert(support.files.realpath(support.root))
 local HARFBUZZ = assert(support.files.realpath(support.HARFBUZZ))
 

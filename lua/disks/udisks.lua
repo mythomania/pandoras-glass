@@ -1,5 +1,5 @@
 -- udisks({ tools, bus, user_id, folder_at, room_at, open_image, users_of }) -> the disks.disk.Disks that UDisks has. bus: the system's. folder_at(path): the Folder there, for what
--- was opened. room_at(path): the space of the file system there, or nil and why, as linux.machine has it. user_id: of this process
+-- was opened. room_at(path): the space of the file system there, or nil and why, as linux.proc_and_sys has it. user_id: of this process
 --   open_image(path) -> a descriptor of the file there, opened for reading, which the bus closes, or nil and why. nil: no file can be shown as a disk
 --   users_of(path) -> the names of the programs that use something below this folder, as far as this user can see them
 --
@@ -18,15 +18,15 @@ local encrypted_made = require("dbus.made.org_freedesktop_UDisks2_Encrypted")
 local filesystem_made = require("dbus.made.org_freedesktop_UDisks2_Filesystem")
 local folders = require("folders.folder")
 local libc = require("c.libc")
-local looked_again = require("services.looked_again")
+local looked_again = require("services.polling")
 local loop_made = require("dbus.made.org_freedesktop_UDisks2_Loop")
 local manager_made = require("dbus.made.org_freedesktop_UDisks2_Manager")
 local partition_made = require("dbus.made.org_freedesktop_UDisks2_Partition")
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 local results = require("results")
 local services = require("dbus.service")
 local table_made = require("dbus.made.org_freedesktop_UDisks2_PartitionTable")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 --: local Nothing = results.NoValue
 --: Variants = Map(String, values.Variant)

@@ -4,17 +4,17 @@
 --
 -- Nothing is kept of how it was before, so there is no list_earlier. Settings that somebody changed stay when a package is removed. Packages can have scripts, of which apk says nothing beforehand.
 local apk = require("commands.made.apk")
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local folders = require("folders.folder")
 local json = require("web.json")
-local places = require("commands.places")
-local plans = require("plans.plan")
+local places = require("commands.path_capabilities")
+local plans = require("change_plans.change_plan")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
-local sources = require("programs.program_source")
-local whole_run = require("programs.whole_run")
-local words = require("commands.words")
+local sources = require("programs.package_source")
+local whole_run = require("programs.run_to_completion")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), root = String, arch = Optional(String), repositories = List(String), allows_unsigned = Boolean, settings = folders.Folder }
 --: Package = { name = String, version = String, about = Optional(String), installed_bytes = Number, file_bytes = Number, needed_by = List(String) }

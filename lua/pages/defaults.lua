@@ -4,8 +4,8 @@
 --   defaults.hints(element) -> what its attributes from before CSS say, as CSS, or "". It counts less than any style sheet of the page
 local bidi = require("unicode.bidi")
 local utf8 = require("unicode.utf8")
-local tree = require("pages.tree")
-local values = require("pages.values")
+local tree = require("pages.dom_tree")
+local values = require("pages.css_values")
 
 local M = {}
 

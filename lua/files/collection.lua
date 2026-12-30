@@ -13,10 +13,10 @@
 -- For implementations without an index:
 --   collection.filter(list, conditions, told): goes through list(told), Parts of Files, and returns those that match
 --   collection.list_names(list, told): the names of all properties of these files
-local file_finding = require("files.finding")
+local file_finding = require("files.file_search")
 local files = require("files.file")
-local finding = require("finding.finding")
-local property = require("finding.property")
+local finding = require("search.searchable")
+local property = require("search.property")
 local results = require("results")
 
 local M = {}

@@ -21,7 +21,7 @@ function IMPLS.image(world)
 end
 function IMPLS.image_watched(world)
 	local own = IMPLS.image(world)
-	own.disks = require("disks.disk_watched").Disks(own.disks, world.watcher)
+	own.disks = require("disks.disk_observer").Disks(own.disks, world.watcher)
 	return own
 end
 

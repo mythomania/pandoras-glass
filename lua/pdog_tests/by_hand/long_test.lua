@@ -1,7 +1,7 @@
--- Long texts, of which only what is visible is laid out (text.long), against text.layout, which lays out everything.
+-- Long texts, of which only what is visible is laid out (text.virtualized_layout), against text.layout, which lays out everything.
 local layout = require("text.layout")
-local long = require("text.long")
-local pieces = require("text.pieces")
+local long = require("text.virtualized_layout")
+local pieces = require("text.piece_tree")
 local support = ...
 
 local eq = support.eq

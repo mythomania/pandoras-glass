@@ -1,4 +1,4 @@
--- Tells the person, where they are told things (notifications.notifier), that another program asks them something (pdog.asks), unless they have its window before them anyway.
+-- Tells the person, where they are told things (notifications.notifier), that another program asks them something (pdog.external_questions), unless they have its window before them anyway.
 -- Not of what a program only shows.
 -- The notification goes when the ask is answered, when whoever asked is gone, and when its window has been in front.
 --
@@ -6,7 +6,7 @@
 --     notifier(): where to tell; asked once, when there is first something to tell. nil: nowhere
 --     list(): the asks that wait. says(ask): who asks, as a line. open(ask): brings its window
 --   Notices: follow(): the asks, or what is said of them, may be different now. stop(): nothing is told any more
-local asking = require("pdog.asks")
+local asking = require("pdog.external_questions")
 local notifiers = require("notifications.notifier")
 local results = require("results")
 

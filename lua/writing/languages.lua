@@ -8,7 +8,7 @@
 -- A person's own come before the shipped ones in a list, so theirs count. One takes a line of data; to be colored, also the library of a grammar for tree-sitter, and queries that name what is in it.
 local line_edits = require("text.line_edits")
 local shipped = require("writing.shipped_languages")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

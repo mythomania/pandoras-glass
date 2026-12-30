@@ -17,13 +17,13 @@ SQLite and tls are. The first plan was to bind Windows' own headers. Reading the
 Windows goes on writing into memory after a call has returned (overlapped reads and writes), calls a program back at any time (a window's messages), and hands out objects
 with tables of functions (COM: dragging, composition). Each of these would have been trusted code in Lua instead, and C is the better place for it. The library decides
 nothing: it has no rule in it that an impl for another system would need as well. Texts are UTF-8 at its border.
-`lua/bind/platforms.lua` has what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept
+`lua/bind/c_platform.lua` has what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept
 is named by platform (`windows-x86_64`), not by processor.
 
 **Building.** `bin/luajit lua/built_from_source/luajit.lua bin windows-x86_64` and `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
 has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
-**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `lua/bind/from_headers/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/pdog.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Pandora's Glass…" if there is no window after 1.5 s; what goes wrong
+**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `lua/bind/from_headers/write_bindings.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/pdog.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Pandora's Glass…" if there is no window after 1.5 s; what goes wrong
 is in a message box and in `%LOCALAPPDATA%\pdog\log.txt`.
 
 **Its own folders**: settings in `%APPDATA%\pdog`; state, data and what can be made again below `%LOCALAPPDATA%\pdog`.
@@ -31,7 +31,7 @@ is in a message box and in `%LOCALAPPDATA%\pdog\log.txt`.
 **Waiting.** One completion port for all: connections, pipes, folders that change, the ends of programs and what happened to a window arrive there, and `wait` asks it. So there's no limit of 64 sources,
 and nothing is asked again and again.
 
-**Processes of our own** (`lua/companions.lua`): the ones that wait for a disk and that help a store are the same on both systems (`files/disk_*`, `things/companion.lua`). Only how they are started and spoken with differs.
+**Processes of our own** (`lua/worker_process.lua`): the ones that wait for a disk and that help a store are the same on both systems (`files/disk_*`, `object_store/store_worker.lua`). Only how they are started and spoken with differs.
 
 **Programs that are shut in** (`lua/windows/commands.lua`, `data/c/win/source/programs.c`). An AppContainer has no files, network or windows of others but what it's given, and a job object ends all that a program started, and holds its
 limits. The job also keeps it from the windows of others and the clipboard, which a container alone doesn't. The program is started suspended, and asked whether it is in an AppContainer (TokenIsAppContainer); if not, it's ended before it ran, and the caller is
@@ -39,7 +39,7 @@ told. A folder that it may read gets an entry for that container in its access l
 at the end. Each container is written down before it's made (`state\containers`, a file that is kept open and names what it changed). If this program is killed in between, the next start clears away exactly those: the entry, the container and the note. What another running program has written down stays.
 What has no such wall refuses: nothing runs with all rights because the wall wasn't there. Such a program can still read what Windows lets every container read: Windows' own files, and `HKCU\Software` in the registry.
 
-**What reads pictures and films** (`lua/windows/locked.lua`, `data/c/win/source/locked.c`; inside `lua/windows/locked_inside.lua`, `data/c/shut/source/shut.c`) is LuaJIT anew, shut in further than that:
+**What reads pictures and films** (`lua/windows/sandboxed_process.lua`, `data/c/win/source/locked.c`; inside `lua/windows/sandboxed_process_child.lua`, `data/c/shut/source/shut.c`) is LuaJIT anew, shut in further than that:
 - Its container is given nothing, and doesn't count as one of "all application packages" either (LPAC), so it can't read the registry.
 - It can use nothing of windows (win32k is switched off), start nothing, and load no library that Microsoft hasn't signed once ours are loaded. From then on it can make no code. Its job ends it with this program, and limits its memory.
 - It has three handles: the file, only to read and with a place of its own; a pipe; and memory that both have. What isn't a file, such as a picture in a page or a text to be colored, becomes one in the temporary folder, and is gone when it's closed, also if the program is killed. After a power cut it stays.
@@ -48,7 +48,7 @@ What has no such wall refuses: nothing runs with all rights because the wall was
   so, as in a folder on `C:\` that an administrator made, nothing is opened.
 - Windows starts no container without a profile (ERROR_FILE_NOT_FOUND), but only the start needs it: it's deleted right after, so nothing is left if somebody kills this program.
 
-**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `sounds/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
+**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
 
 **Windows** (`data/c/win/source/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
 happens is put in a queue that Lua reads in `poll`; the thread wakes the one port. It waits for Lua in only one case, below.
@@ -59,7 +59,7 @@ happens is put in a queue that Lua reads in `poll`; the thread wakes the one por
 - `DwmFlush` says when the screen can take the next picture. Where it doesn't wait, the time does.
 - A window comes back to its place, size, screen (by the name of the monitor) and virtual desktop. Windows says on which desktop a window is, and moves the program's own ones (`IVirtualDesktopManager`), but only once they are shown: so it's hidden from the screen (`DWMWA_CLOAK`) until it has got there.
   A desktop that is gone means the one in front. Nothing that is documented switches desktops; a window that is activated does.
-- Popups are windows that never get the keyboard. Windows doesn't place them, so `window/placing.lua` does, by the rules that Wayland's compositors have. A menu closes when the title bar or another program is pressed.
+- Popups are windows that never get the keyboard. Windows doesn't place them, so `window/popup_positioning.lua` does, by the rules that Wayland's compositors have. A menu closes when the title bar or another program is pressed.
 - What is pinned to an edge and keeps it free is an AppBar. The keyboard can't be kept for oneself (`keyboard = "all"`), and `problem_with` says that.
 - Keys come with what they type. Repeating, dead keys and the choice among layouts are Windows'. Input methods go through IMM32; where their list lies is told, but not the text around the caret.
 
@@ -67,8 +67,8 @@ happens is put in a queue that Lua reads in `poll`; the thread wakes the one por
 MIME types into what Windows' programs know: text into UTF-16, HTML with its head, lists of files into `CF_HDROP`, .bmp into a DIB, PNG, JPEG, GIF and RTF by their names there; anything else goes by its MIME type. When the last window closes, what is on the clipboard is
 handed over to Windows, so it's still there. There's no selection that middle click pastes. Things are only copied by dragging, never moved.
 
-**What is the same.** Interfaces are files of their own that need no impl: `files/on_disk.lua`, `waiting.lua`, `commands/running.lua`, `companions.lua`, `terminals/starting.lua`, `window/*`. `lua/computer.lua`
-picks the impls. Both systems make a `Computer` (`lua/computer/abilities.lua`). What only one of them has is an Optional field there, which the other one has to name as nil, not one that does nothing.
+**What is the same.** Interfaces are files of their own that need no impl: `files/file_system.lua`, `event_loop.lua`, `commands/process_runner.lua`, `worker_process.lua`, `terminals/starting.lua`, `window/*`. `lua/platform.lua`
+picks the impls. Both systems make a `Computer` (`lua/computer/platform_interface.lua`). What only one of them has is an Optional field there, which the other one has to name as nil, not one that does nothing.
 
 **"Open with"** (`data/c/win/source/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\pdog.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
 
@@ -104,7 +104,7 @@ The download was unpacked with Explorer on Windows 11, with the mark of a file f
 | The program | start without a console, folders, texts, data files, saving, looks, the settings, the magnifier over several windows, colors from packed grammars, the icon, dark and light while it runs, quitting and coming back with all windows, also after being killed; files on the command line; "Open with" and its removal | | |
 | Files | reading, writing, renaming, new folders, the trash and back, holding | links, second names, alternate data streams, hearing of changes, drives | that links need "developer mode"; names over 260 characters; what is on the disk after a power cut; network shares |
 | Shut in | both kinds, see below; what a crash left is cleared away; 200 MB at once are refused where 100 are allowed | that it's refused where there's no AppContainer | |
-| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `film/film.lua` (the program has no player yet, on Linux neither) | | |
+| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `video/video.lua` (the program has no player yet, on Linux neither) | | |
 | Sound | that time goes on without a speaker | a tone, whole and without a gap | a real speaker, how late it is, choosing another one |
 | Network | | names, connections, listening, TLS with Windows' certificates | |
 | Windows | half and wholly transparent, moving, resizing with a kept shape, clicks through what is empty in pictures and folders, coming back to their places and virtual desktops | pinned to an edge, popups in popups, density 1.5 | a graphics card; other densities while it runs; a screen that goes; coming back to a second screen |
@@ -120,7 +120,7 @@ What surprises there:
 ## Whether shutting in holds on a computer
 
 1. Put the program where it is to be, such as `C:\Users\NAME\AppData\Local\Programs\pdog`.
-2. Open a terminal without administrator's rights, go to that folder, and run `bin\luajit.exe lua\windows\packaged\shut.lua C:/Users/NAME/AppData/Local/Programs/pdog` (with "/").
+2. Open a terminal without administrator's rights, go to that folder, and run `bin\luajit.exe lua\windows\packaged\test_sandbox.lua C:/Users/NAME/AppData/Local/Programs/pdog` (with "/").
 3. It starts a process just as for a picture, which tries to get out, and says "let" or "refused" for each thing. The last line has to be **"It holds."** "WRONG" is beside each that isn't as it has to be: then Windows' version (`winver`) and all that it said are what we need.
    "Windows can't shut it in" means that no picture is opened there, and nothing is at risk.
 4. Open a picture in the program. If it isn't seen, its window says why.
@@ -133,7 +133,7 @@ Run it again after a large update of Windows.
 | | Would use | |
 |---|---|---|
 | The lens over screens of different densities | a window of the lens for each, as now | how logical pixels go on from one screen to the next has to be decided |
-| Recording sound | WASAPI, too | Windows asks nobody for such programs, so it needs `sounds/own_recordings.lua` |
+| Recording sound | WASAPI, too | Windows asks nobody for such programs, so it needs `audio_io/app_recordings.lua` |
 | Blur | a second window below, or DirectComposition | above |
 | Terminals | ConPTY (`CreatePseudoConsole`) | fits `terminals/starting.lua` |
 | Settings | the registry, for which `RegNotifyChangeKeyValue` tells of changes | |
@@ -160,9 +160,9 @@ Run it again after a large update of Windows.
 
 ## What still names one system above the interfaces
 
-- `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `input/dbus.lua` and `sound`, with descriptors that go along with bytes; `linux/machine.lua` to `running/processes.lua`.
+- `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `input/dbus.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus.
 - Paths written out: `media/ffmpeg_live.lua`, `pages/chromium.lua`, `pages/webkit.lua`.
-- Only on Linux by what they are, so nothing to change: `declared/nixos.lua`, `schedules/{systemd_tasks,runit_services,cron_tasks}.lua`, `settings/{gsettings,sysctl}.lua`,
+- Only on Linux by what they are, so nothing to change: `declarative_configuration/nixos.lua`, `schedules/{systemd_tasks,runit_services,cron_tasks}.lua`, `settings/{gsettings,sysctl}.lua`,
   `programs/{apk,nix_profile}.lua`, `sounds/{alsa_*,pipewire*,pulse_*,jack_*}.lua`, `kernel/*`, `linux/{machine,panels,supplies,netlink}.lua`, `logs/journal.lua`.

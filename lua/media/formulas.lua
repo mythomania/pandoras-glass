@@ -1,6 +1,6 @@
 -- What is calculated for each pixel, as a value: it can be saved and changed, and each painter writes it in its own language.
 --
---   Formula: a Value (media.values), or by `discriminator`:
+--   Formula: a Value (media.animated_values), or by `discriminator`:
 --     "color of": picture: which of the pictures, from 1. channel. From 0 to 1, not multiplied by the opacity, as light or as sRGB: the operation says which
 --     "x px", "y px": the middle of the pixel, in px of the picture that is calculated. "seconds": when it is
 --     "sum", "product", "least", "greatest": of a list. The sum of nothing is 0, the product of nothing 1; the others need one
@@ -13,7 +13,7 @@
 --     after the other
 --   formulas.parts_of(formula) -> the formulas directly in it, in their order
 --   formulas.problem_of(formula, pictures) -> why it can't be calculated with so many pictures, or nil
-local values = require("media.values")
+local values = require("media.animated_values")
 
 local M = {}
 

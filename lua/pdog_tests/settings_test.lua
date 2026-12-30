@@ -21,7 +21,7 @@ function IMPLS.sysctl(world)
 	assert(support.run(60, "ln", "-s", "../elsewhere", own.path .. "/run/40-linked.conf"))
 	assert(support.run(60, "ln", "-s", "/dev/null", own.path .. "/etc/95-hidden.conf"))
 	own.write("run/95-hidden.conf", "net.core.somaxconn = 1\n")
-	local knobs = require("settings.knobs")(support.libc, support.memory)
+	local knobs = require("settings.sysfs_values")(support.libc, support.memory)
 	local function linked(below) return function(name) return support.files.read_file(own.path .. "/" .. below .. "/" .. name) end end
 	return { settings = require("settings.sysctl")({ tools = world.tools, kernel = knobs(own.path .. "/sys/net"), tee = assert(world.commands.open(world.need("tee", "TEE"))), kernel_place = world.commands.create_path_capability(own.path .. "/sys/net", "write"), prefix = "net/", own_file = "90-here.conf",
 		places = { { name = "of this computer", folder = world.folder(own.path .. "/etc"), can_change = true, read_linked = linked("etc") }, { name = "until it's off", folder = world.folder(own.path .. "/run"), can_change = false, read_linked = linked("run") } } }),
@@ -31,7 +31,7 @@ function IMPLS.sysctl(world)
 end
 function IMPLS.sysctl_watched(world)
 	local own = IMPLS.sysctl(world)
-	own.settings = require("settings.setting_watched").Settings(own.settings, world.watcher)
+	own.settings = require("settings.setting_observer").Settings(own.settings, world.watcher)
 	return own
 end
 

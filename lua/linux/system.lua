@@ -2,31 +2,31 @@
 -- libraries and handed to each part that uses it. Whoever holds what this
 -- returns holds what that gives, and nothing else here gives any.
 --
---   system(opts) -> a Computer (computer.abilities, which says what each part of it does); opts:
+--   system(opts) -> a Computer (computer.platform_interface, which says what each part of it does); opts:
 --     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
 --     memory: bind.memory; share: bind.core's
 --     sqlite: c.sqlite, or nil for a program that opens no store
 --     architecture: "x86_64" or "aarch64"
---     getenv(name) -> an environment variable, or nil; collector: LuaJIT's garbage collector, as computer.garbage has it
---     index_keeping: finding.indexes' keeping, or nil
+--     getenv(name) -> an environment variable, or nil; collector: LuaJIT's garbage collector, as computer.idle_garbage_collection has it
+--     index_keeping: search.indexes' keeping, or nil
 --     root: the directory that holds native/ and data/
 --     app_id: the program's id, for the compositor, input methods and the sound server. mixer_name: what people see it as beside its sound; nil: the id
 
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
---     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
+--     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.gpu_process has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
-local abilities = require("computer.abilities")
-local addresses = require("linux.addresses")
-local capacities = require("linux.capacities")
-local cards = require("linux.card")
-local gpu_cards = require("gpu.cards")
+local abilities = require("computer.platform_interface")
+local addresses = require("linux.local_ip_addresses")
+local capacities = require("linux.resource_availability")
+local cards = require("linux.gpu_process")
+local gpu_cards = require("gpu.gpu_list")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
-local companions = require("linux.companions")
-local starting = require("companions")
+local companions = require("linux.worker_process")
+local starting = require("worker_process")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -36,16 +36,16 @@ local databases = require("linux.databases")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
-local folders = require("folders.on_disk")
-local watching = require("linux.watching")
+local folders = require("folders.disk_folder")
+local watching = require("linux.watcher")
 local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
-local players = require("film.player")
+local players = require("video.player")
 local fonts_of = require("linux.fonts")
-local garbages = require("computer.garbage")
+local garbages = require("computer.idle_garbage_collection")
 local glyphs = require("text.glyphs")
 local http = require("net.http")
 local ibus_address = require("input.ibus_address")
@@ -55,29 +55,29 @@ local keyboard = require("input.keyboard")
 local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
-local locked = require("locked.process")
-local lockeds = require("linux.locked")
+local locked = require("sandboxed_process.process")
+local lockeds = require("linux.sandboxed_process")
 local memories = require("bind.memory")
 local networks = require("linux.network")
-local only_one = require("linux.only_one")
-local outline = require("text.outline")
-local paint = require("text.paint")
-local on_disk_files = require("files.on_disk")
-local own_places = require("linux.own_places")
-local passing = require("files.passing")
-local saving = require("files.saving")
+local only_one = require("linux.single_instance")
+local outline = require("text.glyph_rasterizer")
+local paint = require("text.color_glyphs")
+local on_disk_files = require("files.file_system")
+local own_places = require("linux.app_folders")
+local passing = require("files.temporary_files")
+local saving = require("files.save_queue")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
-local keepers = require("things.keepers")
-local indexes = require("finding.indexes")
-local index_places = require("linux.places")
-local staying = require("files.staying")
-local sound = require("sound.output")
-local thumbnails = require("picture.thumbnails")
-local endings = require("linux.ending")
+local keepers = require("object_store.open_store")
+local indexes = require("search.indexes")
+local index_places = require("linux.file_system_info")
+local staying = require("files.permanent_drives")
+local sound = require("audio_io.pulse_sound_output")
+local thumbnails = require("image.thumbnails")
+local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
@@ -86,10 +86,10 @@ local portal_keys = require("keys.portal_keys")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
-local places = require("window.places")
-local tagged = require("wayland.tagged")
+local places = require("window.pinning")
+local tagged = require("wayland.toplevel_tag_pinning")
 local tree_colors = require("writing.tree_colors")
-local lasting = require("wayland.lasting")
+local lasting = require("wayland.reconnecting_window")
 local connections_to = require("wayland.connection")
 local window = require("wayland.window")
 local windows = require("window.window")
@@ -461,7 +461,7 @@ return function(opts)
 		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
-		libarchive = require("linux.archives")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
+		libarchive = require("linux.libarchive_process")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		get_storage_properties = place_of,
 		popups = { choose = function(way)
 			--: is(way, String)
@@ -480,8 +480,8 @@ return function(opts)
 			end,
 		},
 		sound = output,
-		pdf = require("pdf.opening")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
-		read_fonts = require("font.reading").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
+		pdf = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
+		read_fonts = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
 		font_folder = path.join(base("data"), "fonts"),
 		open_film = media.open_film,
 		open_picture = media.open_picture,
@@ -512,7 +512,7 @@ return function(opts)
 		set_termination_deferred = endings(opts.c).hold,
 		own_path = own_path,
 		app_folders = own,
-		move_database = sqlite and function(from, to, coming) return require("things.moved_store")(sqlite, on_disk, from, to, coming) end or nil,
+		move_database = sqlite and function(from, to, coming) return require("object_store.replace_database_file")(sqlite, on_disk, from, to, coming) end or nil,
 		home_folder_path = home,
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -526,7 +526,7 @@ return function(opts)
 		applications = function(folder_at)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
 			local tools = { now_ms = process.now_ms, schedule = socket.schedule } --: is(tools, result_types.EventLoop)
-			return require("applications.on_linux")({ event_loop = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, find_file_type = file.find_file_type, read_file = file.read_file, get_folder = folder_at })
+			return require("applications.on_linux")({ event_loop = tools, spawn = require("linux.detached_process")(opts.c, memory, tools), getenv = opts.getenv, find_file_type = file.find_file_type, read_file = file.read_file, get_folder = folder_at })
 		end,
 		cpu_architecture = opts.architecture, installed = {
 			find_state = function(where)
@@ -548,7 +548,7 @@ return function(opts)
 			return require("linux.commands")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = {}, shut_in = wall and { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		end,
 		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
-		terminal_programs = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watching")({ c = opts.c, memory = memory, socket = socket }).process }) end,
+		terminal_programs = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		take_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
@@ -583,8 +583,8 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		get_max_watched_folders = capacity.most_followed,
-		sound_graph = require("sounds.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
-			name = opts.mixer_name or opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
+		sound_graph = require("audio_io.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
+			name = opts.mixer_name or opts.app_id, listen = require("audio_io.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
 		drives = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		start_converter = function(quality)
@@ -606,7 +606,7 @@ return function(opts)
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)
 		end,
 		acquire_single_instance = only_one(opts.c, memory, socket, log),
-		answering = require("linux.answering").answering(opts.c, memory, socket, log),
+		answering = require("linux.request_socket").answering(opts.c, memory, socket, log),
 		random = random,
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		unix_time = process.unix_time,

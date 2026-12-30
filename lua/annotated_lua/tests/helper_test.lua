@@ -13,7 +13,7 @@ local next_program = require("annotated_lua.tests.modules")
 local repository = require("pdog.conventions")
 local syntax = require("annotated_lua.syntax")
 outside.library("results")
-outside.library("writing.helper")
+outside.library("writing.language_assistant")
 
 local seed, count = tonumber(outside.arguments[1]) or 1, tonumber(outside.arguments[2]) or 40
 local random = outside.random(seed)
@@ -324,7 +324,7 @@ table.sort(paths)
 check_folder(own, paths, 6)
 
 -- These, and all that they require.
-local ours = { "lua/net/rpc.lua", "lua/writing/helper.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/schema.lua" }
+local ours = { "lua/net/rpc.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/schema.lua" }
 local real, left = {}, { unpack(ours) }
 while #left > 0 do
 	local path = table.remove(left)

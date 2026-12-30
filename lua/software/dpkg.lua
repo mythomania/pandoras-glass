@@ -10,7 +10,7 @@
 -- Since when: the time of that .list file, which dpkg writes again whenever it unpacks the package; dpkg keeps no date of its own outside its log, so this is the last
 -- unpacking, not the first.
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
 --:   event_loop = results.EventLoop,

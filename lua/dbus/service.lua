@@ -29,8 +29,8 @@ local connections = require("dbus.connection")
 local descriptions = require("dbus.description")
 local messages = require("dbus.messages")
 local known = require("dbus.notes")
-local problems = require("dbus.problems")
-local wire = require("dbus.wire")
+local problems = require("dbus.call_errors")
+local wire = require("dbus.marshaling")
 
 local BUS, BUS_PATH = "org.freedesktop.DBus", "/org/freedesktop/DBus"
 local PROPERTIES = BUS .. ".Properties"

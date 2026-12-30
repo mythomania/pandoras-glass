@@ -10,14 +10,14 @@ built this and answered by the coordinating agent; they are marked so. Nothing h
 
 ## The parts
 
-- `pdog/keeping.lua`: what a keeper uses. A keeper asks for the **key** of the thing at an address, stores the key, and later asks where the thing with that key is.
+- `pdog/persistent_references.lua`: what a keeper uses. A keeper asks for the **key** of the thing at an address, stores the key, and later asks where the thing with that key is.
   A key is opaque: nothing outside the source that made it reads it. Sources answer for the things that they can recognize; for anything else the key is the address, as
   before (a web address, a row of a list, a file in an archive or on another computer).
-- `pdog/kept_on_disk.lua`: the one source there is, for files and folders of this computer's disks. It has a table of records in the state folder (`kept.json`).
+- `pdog/disk_references.lua`: the one source there is, for files and folders of this computer's disks. It has a table of records in the state folder (`kept.json`).
   This is the shape of Cap'n Proto's capabilities and of the browser's handles: an opaque token outside, a table on the side that owns the thing. It is this source's own
   table, not a registry that every kind of thing has to use.
-- `pdog/kept_places.lua`: wraps the keepers that are asked by address (unsaved texts, Back and Forward, the properties store), so that they store keys.
-- `pdog/starting/kept.lua`: makes them at the start, and keeps the copies named under "What changed on disk".
+- `pdog/address_references.lua`: wraps the keepers that are asked by address (unsaved texts, Back and Forward, the properties store), so that they store keys.
+- `pdog/startup/persistent_references.lua`: makes them at the start, and keeps the copies named under "What changed on disk".
 
 A record is `{ id, path, token, state, used, was }`. The lookups by id, by path, by token and by an earlier path are each one lookup in a map; nothing passes over all
 records except the start, the sweep and writing the file.
@@ -40,7 +40,7 @@ file system. The path survives exactly the first of those. So neither alone is e
    place of the missing name, with the rest of the path kept. That finds a rename, and a rename of any folder above it. A folder with more than 5000 entries isn't
    looked through (my pick: each entry is one look at the disk while the program waits; 5000 took about 50 ms here), and after 3 searches of
    one folder for the same name that found nothing, it isn't searched again for a minute.
-4. **Found by its token anywhere a listing shows it:** every entry that a folder of the disk gives to the program (`folders.on_disk`'s `met`) is compared with the tokens
+4. **Found by its token anywhere a listing shows it:** every entry that a folder of the disk gives to the program (`folders.disk_folder`'s `met`) is compared with the tokens
    of records whose path is gone. That finds a move to another folder as soon as anything lists that folder. Until then the thing is "Missing".
 5. **Gone for longer than 5 s, as seen, and then something has its path:** that is another thing. The record gives up the path (state `lost`) and can only be found by
    its token from then on. 5 s is my pick: a save by rename leaves the path empty for no time at all, a save that deletes first and writes then for milliseconds, and
@@ -68,7 +68,7 @@ program's window on the tree's top folder, 12 s after the start:
 | 3000 | 1 | 13 | 42 MB | 92 to 119 MB | 0.9 s |
 | 6000 | 1 | 13 | 46 MB | 137 MB | 1.3 s |
 
-A record costs about 1.7 kB, a followed folder about 10 kB of Lua memory and 27 kB of resident memory, most of it in what `pdog.following` and the folder's
+A record costs about 1.7 kB, a followed folder about 10 kB of Lua memory and 27 kB of resident memory, most of it in what `pdog.folder_watcher` and the folder's
 reach keep for each folder, which were made for a few windows. That can't be had for nothing, so it is bounded: 1024 folders are followed at most (my pick: about
 10 MB of Lua memory at worst), the first ones that are asked for. What is kept in a folder beyond that is looked at when it's asked for and at each start, so rule 5 can't
 apply there: a new file at its path is taken for the same thing. The resident memory varied by 30 MB between two runs of the same case; the Lua memory was measured
@@ -86,7 +86,7 @@ after a full collection.
 | The look settings of a folder | the path | rewritten when a move is learned of (the coordinator's answer) |
 | Links on a board | as before (the coordinator's answer) | not followed |
 
-The shelf keeps addresses because its entry is a clipboard copy whose text other parts read as addresses (`copies.lua`, pasting, boards): a key there would reach
+The shelf keeps addresses because its entry is a clipboard copy whose text other parts read as addresses (`clipboard_history.lua`, pasting, boards): a key there would reach
 programs that paste it. A record keeps the last 4 paths that it had (`was`), so that an entry with an old path still leads to the thing.
 
 A record that nothing holds (no property, not on the shelf) and that wasn't used for 400 days is removed (my pick: longer than anything unheld lasts, a closed window

@@ -1,9 +1,9 @@
 -- Draws the visible part of a graph (graphs.graph), at any scale. Each node is drawn once, in the units of the graph, and that is scaled, so zooming doesn't lay out its texts again.
 --
 --   drawings.new(graph, { style, colors }) -> drawing. style(size) -> what text.layout needs for texts of that size. colors: ink, solid (behind letters), accent, halo (of letters on nothing, or nil)
---   drawing:showing(node or nil) -> for what ui.shown calls `large`, with the links of this node highlighted
-local boxes = require("draw.boxes")
-local changes = require("things.changes")
+--   drawing:showing(node or nil) -> for what ui.window_renderer calls `large`, with the links of this node highlighted
+local boxes = require("draw.bounding_box_index")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local display = require("draw.list")
 local graphs = require("graphs.graph")

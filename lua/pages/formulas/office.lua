@@ -1,10 +1,10 @@
 -- Formulas of Word and PowerPoint, OMML (ECMA-376, part 1, 22.1), as a MathML tree.
 --
 --   office.read(source) -> the <math> Element, or nil and what in it isn't known, as "<m:foo>". source: an <m:oMath> or <m:oMathPara>
-local letters = require("pages.formulas.letters")
+local letters = require("pages.formulas.mathematical_alphanumerics")
 local operators = require("pages.formulas.operators")
-local tags = require("documents.tags")
-local trees = require("pages.tree")
+local tags = require("documents.source_mapped_xml")
+local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 --: local Element = trees.Element

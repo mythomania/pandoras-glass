@@ -1,7 +1,7 @@
--- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.starting.taking_over). Only texts and tables: nothing here reads or writes a file.
+-- The session that a program kept in one folder, brought to another one or together with the session that is there (pdog.startup.fallback_folder_migration). Only texts and tables: nothing here reads or writes a file.
 --
 --   joined_sessions.led(places) -> led(path): where what had this path is now, or the path itself. places: a list of { moved_from, moved_to }: folders of the program's own that are elsewhere now, and files in them, those first
---   joined_sessions.kept_at(text, led) -> the table of kept things (pdog.kept_on_disk) with the paths that its records have now. The path before stays in `was`, as others can have written it down
+--   joined_sessions.kept_at(text, led) -> the table of kept things (pdog.disk_references) with the paths that its records have now. The path before stays in `was`, as others can have written it down
 --   joined_sessions.steps_at(text, places) -> the text of a session, in which addresses have those folders in them, with where they are now
 --   joined_sessions.join(there, came, tools) -> JoinedSession. there, came: the KeptSession of the folder, and the one to be brought to it. Of each text that both have changed, the one that came becomes a draft of its
 --     own, so that both can be opened. Windows and closed windows of both are in it
@@ -11,9 +11,9 @@
 --   joined_sessions.FIELDS: all that a session has (pdog.program's keep), which lua/pdog_tests/taking_over_test.lua compares
 local journals = require("pdog.journal")
 local json = require("web.json")
-local kept_on_disk = require("pdog.kept_on_disk")
+local kept_on_disk = require("pdog.disk_references")
 local percent = require("web.percent")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -111,7 +111,7 @@ function M.update_reference_paths(text, led)
 	return worked and found_there or text
 end
 
--- As an address has a path in it: as JSON, and then encoded (web.reaching).
+-- As an address has a path in it: as JSON, and then encoded (web.resource_server).
 local function in_address(path)
 	--: is(path, String)
 	--: returns(String)
@@ -244,7 +244,7 @@ function M.join(there, came, tools)
 			local entry = own_fields(came_entries[key])
 			local texts = own_fields(entry.texts)
 			local other = texts[own.name]
-			-- As pdog.written has it: the later one began with all of the earlier one.
+			-- As pdog.edited_texts has it: the later one began with all of the earlier one.
 			if type(other) ~= "number" or other < number then texts[own.name] = number end
 			entry.texts, entry.is_unsaved, entry.seen = object(texts), true, entry.seen or 0
 			came_entries[key] = object(entry)
@@ -278,7 +278,7 @@ function M.join(there, came, tools)
 			end
 			local title = path and path:match("([^/]+)/*$") or "Untitled.txt"
 			-- What can't be read is given to the person as it is.
-			local draft, why = tools.make_draft(title, written and require("text.pieces").get_text(written.saved.content) or bytes)
+			local draft, why = tools.make_draft(title, written and require("text.piece_tree").get_text(written.saved.content) or bytes)
 			if not draft then error("the unsaved changes of " .. title .. " can't be kept: " .. (why or ""), 0) end
 			local id = maker:sub(1, 6) .. "." .. tools.random_hex(8)
 			records[#records + 1] = object({ id = id, path = draft, token = "", state = "there", used = tools.day_now, was = list({}) })
@@ -287,7 +287,7 @@ function M.join(there, came, tools)
 			if name == "text" and written then entries[new] = object({ texts = object({ [name] = add_file(bytes, new) }), is_unsaved = true, seen = theirs.seen or 0 }) end
 			tells[#tells + 1] = "“" .. title .. "” had two versions of unsaved changes. One of them is now the draft “" .. (draft:match("[^/]*$") or draft) .. "”."
 		end
-		-- Unsaved changes that aren't a text are in the state of the view: those of several windows are kept one after another (pdog.written).
+		-- Unsaved changes that aren't a text are in the state of the view: those of several windows are kept one after another (pdog.edited_texts).
 		-- Not that of a text alone: it says where the caret was, and would open one more window of the same text.
 		local how = fields_in(theirs.how)
 		local is_text_alone = #names > 0 and mine.how ~= nil and fields_in(how.view).caret ~= nil and #items_in(how.done) == 0 and #items_in(how.undone) == 0

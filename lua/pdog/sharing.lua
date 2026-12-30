@@ -4,21 +4,21 @@
 --   sharing.new(options) -> Sharing; options:
 --     settings: pdog.settings'. read_devices(), write_devices(text): the devices, whose keys are only there as hashes
 --     prepare(told): gets ready what serve needs, which can take half a minute; told(why): why it can't, or nil
---     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.addresses'
---   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(pdog.declared_settings' Sharing) gives
+--     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.local_ip_addresses'
+--   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(pdog.settings_schema' Sharing) gives
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
---     changes: things.changes, "sharing"
+--     changes: object_store.change_tracking, "sharing"
 --   sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
 --   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.devices. sharing.is_private(link): whether nobody on the way can read what is sent there
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local devices = require("web.devices")
 local json = require("web.json")
 local own_settings = require("pdog.settings")
 local servers = require("web.server")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 

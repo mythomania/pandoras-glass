@@ -10,13 +10,13 @@
 --     has_own(path): whether there are rules for this file or a folder that it's in. forget(path, done): removes these
 --     changes: a reader is told of any change
 -- Files and folders are known by their identity on the disk, and by their last path if that doesn't exist any more, as many programs save a file by replacing it.
-local addresses = require("net.addresses")
-local changes = require("things.changes")
+local addresses = require("net.urls")
+local changes = require("object_store.change_tracking")
 local json = require("web.json")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local rules = require("pdog.web_rules")
-local savings = require("files.saving")
-local property = require("finding.property")
+local savings = require("files.save_queue")
+local property = require("search.property")
 local scopes = require("pdog.web_scopes")
 
 local M = {}

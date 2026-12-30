@@ -1,4 +1,4 @@
--- What a locked process does with a Git repository: locked.process starts it, and repositories.git_commit asks. Nothing here can be relied on by the side that asks, since a broken repository may have taken
+-- What a locked process does with a Git repository: sandboxed_process.process starts it, and repositories.git_commit asks. Nothing here can be relied on by the side that asks, since a broken repository may have taken
 -- this over. It can't open files, so it says which part of which one it needs, and gets that.
 --
 -- What it gets is in its file, what it says in the shared memory, each from the first byte on:
@@ -8,7 +8,7 @@
 --   Either is answered with what, size, from, count; `size` bytes are written:
 --     1: it needs `count` bytes from byte `from` on of the file with this name. 2: it needs the names in this folder, each followed by a zero byte
 --     3: the id, a line end, and the bytes that the file had. 4: the known id is right. 5: the file isn't in the last commit, or the repository can't be read; why
-local child = require("locked.child")
+local child = require("sandboxed_process.child")
 local git_objects = require("repositories.git_objects")
 local inflates = require("inflate")
 local memories = require("bind.memory")

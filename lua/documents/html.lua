@@ -3,7 +3,7 @@
 --   html.reader(tools) -> a Reader whose Documents can be changed in place. html.writer(tools) -> a Writer
 --   html.FORMAT
 -- For epub:
---   html.collect(reading, part, text, is_xhtml): adds what is in a page to a Reading (documents.source). Gives why, if it can't be read
+--   html.collect(reading, part, text, is_xhtml): adds what is in a page to a Reading (documents.source_mapped_document). Gives why, if it can't be read
 --   html.language(read) -> the Language, with this function for reading
 --   html.written(blocks, lose, first_note) -> the blocks as HTML; lose(what, why, content): as in a Loss of results; first_note: the number of the first note
 --   html.around(mark, under, lose), html.suggested(place, new_text, suggestion, written): as Markdown needs them, too
@@ -11,11 +11,11 @@
 -- Notes and citations are written as pandoc and ebooks write them: role="doc-noteref" and epub:type, data-cites. <del> is a deletion that somebody can reject, and <s> is a text that is struck.
 -- What scripts add isn't there. Spaces that HTML doesn't show aren't in the texts: a text with two spaces next to each other can't be written, and that is told.
 local documents = require("documents.document")
-local nesting = require("documents.nesting")
+local nesting = require("documents.nested_markup")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
-local dates = require("documents.dates")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
+local dates = require("documents.timestamps")
 
 local M = {}
 

@@ -1,9 +1,9 @@
--- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.packing, which writes new archives.
+-- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.archive_writer, which writes new archives.
 --
---   packer(tools, pack, crc32, name, comment) -> a files.one_content's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
-local one_content = require("files.one_content")
+--   packer(tools, pack, crc32, name, comment) -> a files.single_file_compression's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
+local one_content = require("files.single_file_compression")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)

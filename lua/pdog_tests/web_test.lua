@@ -1,7 +1,7 @@
--- The line between a page and this computer (web.line), who is let in (web.devices), and both over sockets (web.server).
+-- The line between a page and this computer (web.page_connection), who is let in (web.devices), and both over sockets (web.server).
 -- It listens on ports of this machine that are free.
 local handed = require("pdog_tests.handed")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
 local frames = require("web.frames")
@@ -9,7 +9,7 @@ local hash = require("web.hash")
 local http = require("web.http")
 local inflate = require("inflate")
 local json = require("web.json")
-local lines = require("web.line")
+local lines = require("web.page_connection")
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
@@ -17,7 +17,7 @@ local memories = require("bind.memory")
 local noted = require("pdog_tests.noted")
 local servers = require("web.server")
 local sockets_of = require("linux.sockets")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 --: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)

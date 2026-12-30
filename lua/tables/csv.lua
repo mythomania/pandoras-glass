@@ -15,7 +15,7 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 local tables = require("tables.table")
-local walked = require("tables.walked")
+local walked = require("tables.sequential_table")
 
 local M = {}
 

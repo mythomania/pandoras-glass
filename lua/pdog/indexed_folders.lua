@@ -2,8 +2,8 @@
 --
 --   indexed_folders.new(options) -> IndexedFolders; options:
 --     settings: pdog.settings'
---     open(path, on_change) -> what it takes to open a folders.indexed Index there: path, filed and so on are filled in here
---     keeps_apart: open_index gives files with `kept`, so the indexes are kept up to date in the process that writes them (finding.keeping), and here they're only searched
+--     open(path, on_change) -> what it takes to open a folders.folder_index Index there: path, filed and so on are filled in here
+--     keeps_apart: open_index gives files with `kept`, so the indexes are kept up to date in the process that writes them (search.index_maintenance), and here they're only searched
 --     folder_at(path): with low priority. open_index(path), place_of(path, directory): of the system. make_private(path)
 --     directory: for the indexes, which are only for this user to read. list_files(), remove_file(name), size_of(name): what is in it
 --     power: power.power_supply's, or nil. room() -> free bytes where the indexes are, or nil if unknown. most_followed: for all indexes together
@@ -16,22 +16,22 @@
 --     remove(path): deletes its index. pause(path, so)
 --     list() -> an Info for each. is_automatic(), set_automatic(so): whether folders are indexed after the first search in them, if `offer` has no `why`
 --     problem(): why the settings can't be used or changed, or nil. close()
---     changes: things.changes, "folders"
+--     changes: object_store.change_tracking, "folders"
 --   Info: said: its state in words. bytes: of the index. replaced: names of the folders in it that were indexed separately before, until the program ends
-local changes = require("things.changes")
-local file_finding = require("files.finding")
+local changes = require("object_store.change_tracking")
+local file_finding = require("files.file_search")
 local file_search = require("pdog.file_search")
-local filing = require("finding.filing")
-local finding_indexed = require("finding.indexed")
-local folder_indexed = require("folders.indexed")
-local ignoring = require("files.ignoring")
+local filing = require("search.index_process")
+local finding_indexed = require("search.indexed_source")
+local folder_indexed = require("folders.folder_index")
+local ignoring = require("files.gitignore")
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local own_settings = require("pdog.settings")
-local left_out = require("folders.left_out")
+local left_out = require("folders.ignore_rules")
 local hash = require("web.hash")
 local supplies = require("power.power_supply")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 

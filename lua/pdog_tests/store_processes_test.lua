@@ -1,4 +1,4 @@
--- Several processes with the same store (things.store) at the same time.
+-- Several processes with the same store (object_store.store) at the same time.
 local support = ...
 
 local opened = support.load("store/opened.lua")

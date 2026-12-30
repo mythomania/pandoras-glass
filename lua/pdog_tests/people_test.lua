@@ -1,9 +1,9 @@
 -- People: the same tests for each place where cards can be kept (lua/pdog_tests/exchanged.lua), and what else has people in it.
 local exchanged = require("pdog_tests.exchanged")
-local kept = require("people.kept")
+local kept = require("people.vcard_address_book")
 local neighbors = require("pdog_tests.neighbors")
 local people = require("people.people")
-local property = require("finding.property")
+local property = require("search.property")
 local support = ...
 local eq = support.eq
 
@@ -103,7 +103,7 @@ function CHECKS.following(world, own)
 	running.cancel()
 end
 
-neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_watched").AddressBook, "book")
+neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_observer").AddressBook, "book")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Whoever looks for something has to know what couldn't be looked at.
@@ -158,7 +158,7 @@ function tests.whom_one_has_had_mails_with()
 		return { stop = function() end }
 	end end
 	local mailbox = { list_mails = later({ losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }
-	local book = require("people.in_mails")({ mailboxes = { mailbox }, name = "Mails", my_addresses = { "ME@example.org" }, most_mails = 100 })
+	local book = require("people.mail_contacts")({ mailboxes = { mailbox }, name = "Mails", my_addresses = { "ME@example.org" }, most_mails = 100 })
 	local all = list(world, { book = book })
 	eq(#all, 2)
 	eq(all[1].name .. " " .. all[1].mail_addresses[1].address, "Ann ann@example.org")

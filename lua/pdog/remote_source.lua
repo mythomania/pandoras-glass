@@ -1,4 +1,4 @@
--- Folders on other machines in the search window (pdog.sources): the saved ones by their names, and an address that is typed.
+-- Folders on other machines in the search window (pdog.palette_sources): the saved ones by their names, and an address that is typed.
 --
 --   remote_source({ id, label, scope, saved, open }) -> { source, listed }
 --     saved() -> the saved places: name and address (folders.remote_address), in their order. open(address, name): opens the folder at this address in a window
@@ -6,10 +6,10 @@
 --       "user@host:path". "host:path" and "host" alone could be words of the search ("in:games"), so they only count in `listed`
 --     listed: a finder.Listed for "Connect to server…": the field takes an address, and Enter opens it. Until something is typed, it lists the saved places
 local addresses = require("folders.remote_address")
-local finders = require("pdog.finder")
+local finders = require("pdog.command_palette")
 local palettes = require("ui.palette")
-local remote_places = require("pdog.remote_places")
-local sources = require("pdog.sources")
+local remote_places = require("pdog.remote_locations")
+local sources = require("pdog.palette_sources")
 
 --: Options = { id = String, label = String, scope = List(String), saved = Function({}, { List(remote_places.Saved) }), open = Function({ String, String }, {}) }
 --: Made = { source = sources.Source, listed = finders.SearchableList }

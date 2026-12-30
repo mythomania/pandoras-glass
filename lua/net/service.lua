@@ -30,7 +30,7 @@
 local json = require("web.json")
 local results = require("results")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

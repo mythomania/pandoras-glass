@@ -1,8 +1,8 @@
--- Locked processes (locked.process): what they can still do, that all else
+-- Locked processes (sandboxed_process.process): what they can still do, that all else
 -- fails, and what becomes of those that go wrong. They only read what is made
 -- here, and lua/pdog_tests/locked/work.lua says what they do.
-local message = require("locked.message")
-local processes = require("locked.process")
+local message = require("sandboxed_process.message")
+local processes = require("sandboxed_process.process")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 local function read_file(path) return (support.files.read_file(path)) end
@@ -19,7 +19,7 @@ local noting = setmetatable({ posix_spawn = function(...)
 	last_pid = pid
 	return pid, why
 end }, { __index = c })
-local start_one = processes({ start = require("linux.locked")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+local start_one = processes({ start = require("linux.sandboxed_process")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
 	read_file = read_file, now_ms = support.now_ms }), schedule = sockets.schedule, now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local pids = setmetatable({}, { __mode = "k" })

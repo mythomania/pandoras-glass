@@ -1,9 +1,9 @@
 -- What is said about things and kept outside of them, finding by it, and one search across many places.
-local finding = require("finding.finding")
-local in_file = require("marks.in_file")
-local marks = require("marks.mark")
+local finding = require("search.searchable")
+local in_file = require("resource_annotations.file_shelf")
+local marks = require("resource_annotations.mark")
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 local eq = support.eq
@@ -33,8 +33,8 @@ local function shelf_in(form, kind_of, file_name) return function(world)
 	local own, games = world.directory(), { GAMES[1] }
 	return { own = own, games = games, file_name = file_name, shelf = in_file.open({ tools = world.tools, folder = world.folder(own.path), file_name = file_name, name = "Mine", kind = kind_of(world, games), form = form }) }
 end end
-IMPLS.as_lines = shelf_in(require("marks.lines"), kinds, "marks.jsonl")
-IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
+IMPLS.as_lines = shelf_in(require("resource_annotations.json_lines"), kinds, "marks.jsonl")
+IMPLS.as_browsers_do = shelf_in(require("resource_annotations.netscape"), function(world)
 	return { name = "page", note = noting(function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end }
 end, "bookmarks.html")
 

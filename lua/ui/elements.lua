@@ -1,14 +1,14 @@
 -- The elements that describe a UI, as plain data: four kinds, and parts, which are created when needed. docs/ui.md, "Elements".
-local asking = require("ui.asking")
+local asking = require("ui.item_queries")
 local bars = require("ui.bar")
-local colorer = require("writing.colorer")
+local colorer = require("writing.syntax_highlighter")
 local controls = require("ui.control")
 local display = require("draw.list")
 local editor = require("text.editor")
-local looks = require("ui.looks")
+local looks = require("ui.style_sheets")
 local layouts = require("text.layout")
-local place = require("ui.place")
-local states = require("ui.state")
+local place = require("ui.scroll_position")
+local states = require("ui.interaction_state")
 local timers = require("ui.timer")
 
 local M = {}
@@ -56,14 +56,14 @@ local M = {}
 --: TextFieldDisplayOptions = { wraps = Boolean, guides = Boolean, spaces = Boolean, has_selection_match_highlights = Boolean, is_cursor_position_visible = Boolean, place_stays = Boolean }
 --: Text = { discriminator = "text", shows = Optional(TextFieldDisplayOptions), key = Optional(String), is = Optional(controls.ControlProperties), text = String, marks = Optional(List(colorer.HighlightedRange)), style = layouts.TextStyle, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), across = Optional(bars.Bar), wide = Optional(Boolean), is_single_line = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
--- ground: it's the background of what stands on it, a rectangle with corners of that radius. In a popup, what lies behind it is changed as the look says (backdrop.behind).
+-- ground: it's the background of what stands on it, a rectangle with corners of that radius. In a popup, what lies behind it is changed as the look says (backdrop.backdrop_renderer).
 -- parted: it gets the visible area and is called again when that changes.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
 --: Drawing = { discriminator = "drawing", key = Optional(String), is = Optional(controls.ControlProperties), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean), background_corner_radius = Optional(Number) }
--- one: treated as the same as the element inside that has `is`: presses anywhere in the group reach it, and drawings in the group get its status. felt: ui.state tracks whether the
+-- one: treated as the same as the element inside that has `is`: presses anywhere in the group reach it, and drawings in the group get its status. felt: ui.interaction_state tracks whether the
 -- pointer is over it, although it has no `is`.
 -- clip: cuts off content at the group's box, minus a border on all sides and with rounded corners. Drawings that are direct children aren't clipped.
--- as: draws the group as one picture that is transparent, rotated (radians), scaled, blended or cut as in ui.looks, with radii in logical pixels. Its layout doesn't change, and it can
+-- as: draws the group as one picture that is transparent, rotated (radians), scaled, blended or cut as in ui.style_sheets, with radii in logical pixels. Its layout doesn't change, and it can
 -- overlap its neighbors.
 -- under: drawn behind it at the size and position of the window, but only visible where the picture is.
 --: Under = { draw = Draw, args = List(Number) }
@@ -72,7 +72,7 @@ local M = {}
 --: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
 --: Clip = { border = Number, corner_radius = Number }
 --: Group = { ends_keys = Optional(Boolean), discriminator = "group", key = Optional(String), is = Optional(controls.ControlProperties), children = List(Element), arrange = LayoutManager, overlay = Optional(Above), is_merged_with_inner_control = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean), begins = Optional(Boolean) }
--- place: the scroll position, from ui.kept, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.
+-- place: the scroll position, from ui.persistent_state, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.
 -- grows: as high as its content, up to the available height, and as wide as its first item prefers.
 -- ends: has the height that it's given, and reports the content's height through content(), so that its surroundings are arranged again when that changes.
 -- holds: something above it can change its height. Visible content then stays at the same place in the window, so that the user doesn't press the wrong thing, provided that the root, or what makes a part with is_page, was
@@ -80,10 +80,10 @@ local M = {}
 -- only: the content of a view with a single element (M.only).
 --: View = { discriminator = "view", single_element = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.ControlProperties), scroll_position = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = ScrollingLayout }
 -- make(given): called again only if make or given changed, or something that it read.
--- guest: what is in this part has a ui.kept of its own, whose names begin at the part, as if it were the root of a window. Another guest needs another key. From ui.kept's guest().
+-- guest: what is in this part has a ui.persistent_state of its own, whose names begin at the part, as if it were the root of a window. Another guest needs another key. From ui.persistent_state's guest().
 --   is_quiet: nothing in it gets the focus by asking for it, only through the user, or while the focus is in it.
---   at: the path of the part, while it exists; set by ui.tree.
---   stroke(how): as its ui.kept's, for a stroke that is made in it.
+--   at: the path of the part, while it exists; set by ui.element_tree.
+--   stroke(how): as its ui.persistent_state's, for a stroke that is made in it.
 --: NestedUiContext = { stroke = Optional(Function({ String }, {})), part_path = Optional(String), is_quiet = Boolean, place = Function({ String }, { place.Place }), let_go = Function({ String }, {}), state = states.State, timers = timers.Timers, asking = asking.Asking }
 --: Part = { guest = Optional(NestedUiContext), discriminator = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.ControlProperties), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)

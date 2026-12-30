@@ -1,15 +1,15 @@
 -- Grammars that come packed, for a system that loads libraries only from files: each is unpacked into a folder when a text first needs it, by a process of its own (writing.unpacking_companion).
 --
---   unpacking({ start, files, folder, log }) -> places(files, told), for writing.tree_colors. start: from companions.lua; folder(): where they go, which only this user can write, or nil and why
+--   unpacking({ start, files, folder, log }) -> places(files, told), for writing.tree_colors. start: from worker_process.lua; folder(): where they go, which only this user can write, or nil and why
 --     told(where): by file, where a process can load it. One that can't be unpacked isn't in it
 --
 -- Beside the packed ones is checksums.txt, as sha256sum writes it, with the SHA-256 of each when it's unpacked. It's compared before the first use each time that the program runs, also of what was already there.
 -- The names have a part of it, so that after an update the new ones are used, and what isn't in that list any more is removed.
-local companions = require("companions")
-local on_disk = require("files.on_disk")
+local companions = require("worker_process")
+local on_disk = require("files.file_system")
 local path = require("path")
 local streams = require("net.streams")
-local telling = require("finding.telling")
+local telling = require("search.index_protocol")
 
 -- Characters of the checksum in a name.
 local SHORT = 16

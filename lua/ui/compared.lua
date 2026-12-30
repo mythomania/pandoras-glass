@@ -1,12 +1,12 @@
 -- Compares two texts that can both be edited. One of them is being edited, and the other one is its base (text.comparison). Swapping them keeps the changes, undo history and selection of both.
 --
---   compared.new(one, other, how, colors, told) -> own. one: the ui.field that is edited first. how: text.difference's. colors(field) -> a new writing.colorer for its text, or nil. told(): called after a swap
+--   compared.new(one, other, how, colors, told) -> own. one: the ui.text_field that is edited first. how: text.difference's. colors(field) -> a new writing.syntax_highlighter for its text, or nil. told(): called after a swap
 --   own.field: the one to show and edit; own.base: the other one
 --   own:swap(). It's also the field's command "swap_sides" (ui.text_commands)
 --   own:close(): ends the comparison; the fields stay open
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local difference = require("text.difference")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 
 local M = {}
 

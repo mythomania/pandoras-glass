@@ -10,10 +10,10 @@
 -- Each column can hold any kind of value here, whatever type it was given, and what a column with a type makes of a value counts: "1" becomes 1 in a column of whole numbers. A change fails then.
 -- What a view shows can be read, but not changed. Of large bytes only the size is read.
 local fold = require("unicode.folding")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local tables = require("tables.table")
-local walked = require("tables.walked")
+local walked = require("tables.sequential_table")
 
 local M = {}
 

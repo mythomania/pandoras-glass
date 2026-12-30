@@ -1,14 +1,14 @@
--- The applications of the desktop's menu as a source of the search window (pdog.sources). They come after everything else, and only for a typed text (docs/launcher.md: an escape hatch).
+-- The applications of the desktop's menu as a source of the search window (pdog.palette_sources). They come after everything else, and only for a typed text (docs/launcher.md: an escape hatch).
 --
 --   application_source({ id, label, scope, tools, load, say }) -> a sources.Source
 --     load() -> an application.Applications, when it's first asked. say(text): tells the person, such as that one couldn't be started
---   The list is read once and kept, with an index of its names (finding.by_pieces), so that a typed letter costs by what fits, not by how many there are. After FRESH_MS a search still gets the
+--   The list is read once and kept, with an index of its names (search.trigram_index), so that a typed letter costs by what fits, not by how many there are. After FRESH_MS a search still gets the
 --   kept list at once, and the list is read again for the next one.
 local applications = require("applications.application")
-local by_pieces = require("finding.by_pieces")
+local by_pieces = require("search.trigram_index")
 local palettes = require("ui.palette")
 local results = require("results")
-local sources = require("pdog.sources")
+local sources = require("pdog.palette_sources")
 
 --: Options = { id = String, label = String, scope = List(String), tools = results.EventLoop, load = Function({}, { applications.Applications }), say = Function({ String }, {}) }
 

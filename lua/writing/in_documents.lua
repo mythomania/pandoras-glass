@@ -2,7 +2,7 @@
 --
 --   in_documents.list_problems(tools, helper, blocks, told): each with the Passage that it is about. What is code, a formula or a citation isn't looked at
 local documents = require("documents.document")
-local helpers = require("writing.helper")
+local helpers = require("writing.language_assistant")
 local results = require("results")
 
 local M = {}

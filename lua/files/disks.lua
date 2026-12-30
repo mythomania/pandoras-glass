@@ -1,11 +1,11 @@
--- Asynchronous disk access: separate processes do all blocking operations (files.disk_work), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
+-- Asynchronous disk access: separate processes do all blocking operations (files.disk_worker_tasks), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
 --
---   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of companions.lua. is_low: they have low priority
+--   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of worker_process.lua. is_low: they have low priority
 --   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
 --     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
 --     A process without work ends after IDLE_MS
-local apart_values = require("apart.values")
-local companions = require("companions")
+local apart_values = require("library_process.protocol")
+local companions = require("worker_process")
 local streams = require("net.streams")
 
 -- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
@@ -63,7 +63,7 @@ return function(opts)
 	end
 	local function start()
 		--: returns(Optional(Process), Optional(String))
-		local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
+		local stream, why = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
 		if not stream then return nil, why end
 		local read = apart_values.reader()
 		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)

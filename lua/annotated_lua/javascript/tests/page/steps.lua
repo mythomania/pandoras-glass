@@ -1,6 +1,6 @@
 -- Random steps on a list, a select and a menu, and what they come to, as text. lua/annotated_lua/javascript/tests runs it in LuaJIT and in a
 -- page, where it has to say the same.
-local asking = require("ui.asking")
+local asking = require("ui.item_queries")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local lists = require("ui.list")

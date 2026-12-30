@@ -3,7 +3,7 @@
 --   media.matches(words, setting) -> "yes", "no", "maybe": it asks for something that we don't know
 --   media.widths(words, into): adds the widths at which the answer changes, in CSS pixels: from each of them on, and from right after it on, it may be another
 local css = require("pages.css")
-local values = require("pages.values")
+local values = require("pages.css_values")
 
 local M = {}
 

@@ -1,17 +1,17 @@
 -- Accounts in a journal of hledger (https://hledger.org/hledger.html), and of the other programs whose journals it reads.
 --
---   hledger({ tools, program, environment, place, file_name }) -> accounts.Accounts. program: linux.commands' Program of hledger. place: a commands.places' Place of the folder
+--   hledger({ tools, program, environment, place, file_name }) -> accounts.Accounts. program: linux.commands' Program of hledger. place: a commands.path_capabilities' Place of the folder
 --     that has the journal, called file_name
 -- All of its accounts, also those that say what money was for. Of a booking the categories are the other accounts that it's booked on.
 local accounts = require("money.accounts")
 local amounts = require("money.amount")
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local hledger = require("commands.made.hledger")
 local json = require("web.json")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
 local schema = require("net.schema")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: local Json = json.Json
 --: local Running = results.Operation

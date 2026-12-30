@@ -1,9 +1,9 @@
 -- commands/ and linux.commands: reading what describes a command, writing what it's called with, and running it.
 local blocks = require("commands.blocks")
 local description = require("commands.description")
-local output = require("commands.output")
-local sources = require("commands.sources")
-local words = require("commands.words")
+local output = require("commands.output_reader")
+local sources = require("commands.reader_selection")
+local words = require("commands.argument_list")
 local support = ...
 local eq = support.eq
 local programs, open, each = require("pdog_tests.running_programs")(support)
@@ -234,7 +234,7 @@ function T.a_program_that_is_missing_or_not_given()
 	eq(run, nil)
 	eq(second, "not_allowed")
 	-- Another one's place.
-	local stranger = require("commands.places")().give("/etc", "read")
+	local stranger = require("commands.path_capabilities")().give("/etc", "read")
 	_, _, second = done(program, words.call("plain", {}, { { words = { "x" }, places = { stranger } } }), { directory = place })
 	eq(second, "not_allowed")
 	_, _, second = done(program, words.call("other", {}, {}), { directory = place })

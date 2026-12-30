@@ -1,13 +1,13 @@
 -- The text of a file while it's open, whichever Way shows it: what is typed is in the file once the person says so, and never over what somebody else has written there meanwhile. Until then it's kept with
--- all that can be undone (pdog.written).
+-- all that can be undone (pdog.edited_texts).
 -- A file has one text, however many windows show it, and in whichever Ways: with one history of what was typed, one encoding, and one state of being saved (File). Each window has its own selection, folding and comparison
 -- (View_). The exceptions are texts with an encoding of others, and those that are derived from something.
 --
 --   open_text.open(around, coloring, join, told, encoding): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that;
 --     since: what the lines are compared with that are marked as changed (Since); nil: none are
---     language: the person's, by which an encoding is guessed. encoding: an pdog.encoded that others use, too; nil: one of its own
+--     language: the person's, by which an encoding is guessed. encoding: an pdog.transcoded_text_file that others use, too; nil: one of its own
 --     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
---   text.field: what is typed (ui.field); saved: what the Way's out() had besides, by name
+--   text.field: what is typed (ui.text_field); saved: what the Way's out() had besides, by name
 --     page(sheet, more) -> the page with `more` above and the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
 --     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
@@ -15,33 +15,33 @@
 --       is_settled(): nothing is being written, and nobody else has changed the file
 --     tools: as those of a View. The text begins read-only, and the only tool lets the person change it; nil if the file can't be written
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
-local changes = require("things.changes")
-local colorers = require("writing.colorer")
-local earlier = require("files.earlier")
+local changes = require("object_store.change_tracking")
+local colorers = require("writing.syntax_highlighter")
+local earlier = require("files.previous_versions")
 local elements = require("ui.elements")
-local encoded = require("pdog.encoded")
-local fields = require("ui.field")
-local invoking = require("actions.invoking")
-local places = require("actions.places")
+local encoded = require("pdog.transcoded_text_file")
+local fields = require("ui.text_field")
+local invoking = require("actions.action")
+local places = require("actions.new_item_location")
 local json = require("web.json")
 local languages = require("writing.languages")
-local looks = require("ui.looks")
+local looks = require("ui.style_sheets")
 local results = require("results")
-local pieces = require("text.pieces")
-local long = require("text.long")
+local pieces = require("text.piece_tree")
+local long = require("text.virtualized_layout")
 local outlines = require("writing.outlines")
 local text_files = require("pdog.text_files")
-local things = require("ui.things")
-local typing = require("ui.typing")
-local way = require("pdog.way")
+local things = require("ui.page_description")
+local typing = require("ui.text_field_renderer")
+local way = require("pdog.viewer")
 
 local M = {}
 
--- As fields.version gives it. Only ui.field knows what is in it: in a page it's another one.
+-- As fields.version gives it. Only ui.text_field knows what is in it: in a page it's another one.
 --: local Version = pieces.PieceTree
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 -- outliner: another one, with writing.outlines' languages, which outlined() gives.
--- of(at): of the file at this address, as files.earlier has it. later(f): runs f soon.
+-- of(at): of the file at this address, as files.previous_versions has it. later(f): runs f soon.
 --: Since = { of = Function({ String, earlier.PreviousContentCallback }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 -- is_shared: other windows of the file show the same text, with the same changes.

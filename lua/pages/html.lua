@@ -16,7 +16,7 @@ local charsets = require("pages.charsets")
 local encodings = require("unicode.encodings")
 local rough = require("pages.html_rough")
 local tokens = require("pages.html_tokens")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}

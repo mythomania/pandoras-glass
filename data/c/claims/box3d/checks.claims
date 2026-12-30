@@ -1,4 +1,4 @@
--- What box3d says, read by lua/bind/from_headers/write.lua from https://github.com/erincatto/box3d
+-- What box3d says, read by lua/bind/from_headers/write_claims.lua from https://github.com/erincatto/box3d
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: is_checked_by(b3Quat, b3IsValidQuat)

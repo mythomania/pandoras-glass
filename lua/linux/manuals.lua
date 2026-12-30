@@ -7,7 +7,7 @@
 --     couldn't be read. `git` also reads git-log and the others.
 local description = require("commands.description")
 local path = require("path")
-local sources = require("commands.sources")
+local sources = require("commands.reader_selection")
 
 -- Sections of the manual that are about commands: for everybody, games, and for who looks after the system.
 local SECTIONS = { "man1", "man6", "man8" }

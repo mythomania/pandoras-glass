@@ -4,7 +4,7 @@
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)

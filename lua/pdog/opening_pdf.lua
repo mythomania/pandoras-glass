@@ -1,18 +1,18 @@
--- Opens PDF files for pdog.ways.pdf in a window.
+-- Opens PDF files for pdog.viewers.pdf in a window.
 --
---   opening_pdf({ pdf, path_of, network, saving, tools, screen, fonts }) -> an Opener. fonts(): those for text whose font isn't in the document. pdf: linux.system's: pdf.opening. network: linux.network's, or nil: nothing can be downloaded. screen(): the size in logical pixels, and the density
-local addresses = require("net.addresses")
-local changes = require("things.changes")
+--   opening_pdf({ pdf, path_of, network, saving, tools, screen, fonts }) -> an Opener. fonts(): those for text whose font isn't in the document. pdf: linux.system's: pdf.open_pdf. network: linux.network's, or nil: nothing can be downloaded. screen(): the size in logical pixels, and the density
+local addresses = require("net.urls")
+local changes = require("object_store.change_tracking")
 local dns = require("net.dns")
 local libraries = require("pdf.libraries")
 local networks = require("net.network")
-local openings = require("pdf.opening")
+local openings = require("pdf.open_pdf")
 local pdfs = require("pdf.pdf")
-local pdf_way = require("pdog.ways.pdf")
+local pdf_way = require("pdog.viewers.pdf")
 local results = require("results")
-local savings = require("files.saving")
+local savings = require("files.save_queue")
 local views = require("pdf.view")
-local visiting = require("net.visiting")
+local visiting = require("net.fetch_url")
 
 --: extends(views.View, pdf_way.Shown)
 --: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(networks.Network), saving = savings.Saving, tools = libraries.PdfiumDownloadDependencies, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }

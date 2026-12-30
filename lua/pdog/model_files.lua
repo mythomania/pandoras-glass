@@ -1,18 +1,18 @@
--- The file of a 3D model for model.opening, wherever it is: both kinds answer the same, so a model opens from an archive as from a folder.
+-- The file of a 3D model for model_3d.open_model, wherever it is: both kinds answer the same, so a model opens from an archive as from a folder.
 --
---   model_files({ files, read_model, wake }) -> ModelFiles. files: files.on_disk's. read_model: linux.system's. wake: linux.system's
---     on_disk(path) -> a File of model.opening for the file at this path. What the model names is only read below the folder of
+--   model_files({ files, read_model, wake }) -> ModelFiles. files: files.file_system's. read_model: linux.system's. wake: linux.system's
+--     on_disk(path) -> a File of model_3d.open_model for the file at this path. What the model names is only read below the folder of
 --       that file, also where links lead
 --     reached(file, beside) -> one for a files.file.File that has no path, such as an entry of an archive. It's read as a whole,
 --       so only up to file.MOST_AT_ONCE. beside(names, told): the file that these names lead to from its folder, as
---       pdog.file_at's beside tells it
+--       pdog.resource_file's beside tells it
 local files = require("files.file")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
-local openings = require("model.opening")
-local reading = require("model.reading")
+local on_disk = require("files.file_system")
+local openings = require("model_3d.open_model")
+local reading = require("model_3d.model_reader")
 local results = require("results")
-local sources = require("film.source")
+local sources = require("video.video_source")
 
 local min = math.min
 

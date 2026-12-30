@@ -6,12 +6,12 @@
 -- paragraphs and rows, aren't told.
 -- What can't be added here: pictures, citations, formulas in TeX, and lists, if the document has no numbering for them. New documents: another Writer, such as documents.pandoc.
 local archives = require("documents.archive")
-local dates = require("documents.dates")
+local dates = require("documents.timestamps")
 local documents = require("documents.document")
 local json = require("web.json")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
 local schema = require("net.schema")
 local zips = require("files.formats.zip")
 

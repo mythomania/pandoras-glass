@@ -1,7 +1,7 @@
 -- listed(files, root, is_wanted) -> the paths of the files below root that are wanted, from there on, sorted by bytes, each followed by a zero byte: what the
 -- programs here read. files: files.on_disk. Not what is in .git or in the foreign folders of repository.lua, and
 -- not what a link leads to.
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 
 local foreign = {}
 for _, folder in ipairs(require("pdog.conventions").foreign) do foreign[folder] = true end

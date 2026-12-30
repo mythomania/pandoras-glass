@@ -7,8 +7,8 @@
 local memories = require("bind.memory")
 local streams_of = require("windows.streams")
 local net_streams = require("net.streams")
-local texts = require("windows.texts")
-local turns_of = require("windows.turns")
+local texts = require("windows.buffer_strings")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
 --: What = { path = String, words = List(String), directory = String, environment = Optional(List(String)), container = Optional(win.win_container), most_bytes = Optional(Number), pipes = Number }

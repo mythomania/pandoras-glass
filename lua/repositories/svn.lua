@@ -9,17 +9,17 @@
 -- list_unsaved has to reach it. If others have saved since, nothing can be saved before take_in_what_others_saved. The folder is always at one
 -- version as a whole. What isn't noted yet is noted by list_unsaved, as with "svn add" and "svn delete". The content of a link begins with "link " in a
 -- version. Properties go along, but aren't told. The history of a branch goes on in that of where it came from.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
-local keeping = require("repositories.keeping")
-local places = require("commands.places")
+local keeping = require("repositories.repository_implementation")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local svn = require("commands.made.svn")
 local times = require("services.times")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local xml = require("net.xml")
 
 --: Layout = { main = String, folder = String }

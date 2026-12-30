@@ -1,16 +1,16 @@
-// Shows Markdown files for lua/pdog/ways/document.lua in a page: the computer reads them (lua/pdog/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
+// Shows Markdown files for lua/pdog/viewers/document.lua in a page: the computer reads them (lua/pdog/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/pdog/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) -> { draw(around, offer) -> a Drawn, glance(content, format, told, of), reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+//   drawing_documents({ documents, color, language_of, pictures, picture_at, file_at, file_of }) -> { draw(around, offer) -> a Drawn, glance(content, format, told, of), reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/browser_client/javascript_modules.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
-import { PACKED } from "./formatted.js";
-import * as links from "./links.js";
-import * as looks from "../ui/looks.js";
-/** @import { DocumentOptions } from "../in_page/parts.js" */
-/** @import { Drawn } from "./ways/document.js" */
-/** @import { Drawing, Thumbnail, ThumbnailRequest, ViewerContext } from "./way.js" */
-/** @import { Document } from "./seen.js" */
-/** @import { Surface } from "../in_page/drawn.js" */
+import { PACKED } from "./formatted_document_types.js";
+import * as links from "./link_targets.js";
+import * as looks from "../ui/style_sheets.js";
+/** @import { DocumentOptions } from "../browser_client/javascript_modules.js" */
+/** @import { Drawn } from "./viewers/document.js" */
+/** @import { Drawing, Thumbnail, ThumbnailRequest, ViewerContext } from "./viewer.js" */
+/** @import { Document } from "./theme.js" */
+/** @import { Surface } from "../browser_client/canvas_document.js" */
 /** @import { Operation } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
 
@@ -56,7 +56,7 @@ function sheet_of(rules) {
 	return made;
 }
 
-/** A preview of a document, as pdog.way has it. @param {string} html @param {string} rules @returns {Thumbnail} */
+/** A preview of a document, as pdog.viewer has it. @param {string} html @param {string} rules @returns {Thumbnail} */
 function small_of(html, rules) {
 	const template = document.createElement("template");
 	template.innerHTML = html;

@@ -8,7 +8,7 @@
 --   popups:belong_to(surface, xdg_surface, layer): the window has new objects; layer: the wayland.layer that it's pinned with
 --   popups.seat: the wl_seat, or nil; popups.serial: of the last press or key
 --     release, which a grab needs, or nil
---   popups:blurs_by(blurred): the wayland.blur of the window; nil: the compositor can't blur
+--   popups:blurs_by(blurred): the wayland.background_blur of the window; nil: the compositor can't blur
 --   popups:open(parent, place) -> popup, or nil and why; parent: a popup, or nil
 --     for the window; place: as for window.window's open_popup
 --   popups:attach(around): what is opened for the window without a grab and without a margin is part of the window from now on (a wl_subsurface) and no popup, so that the
@@ -25,13 +25,13 @@
 --   popup.surface: its wayland.surface
 --   everything else: see window.window
 local bit = require("bit")
-local blurs = require("wayland.blur")
+local blurs = require("wayland.background_blur")
 local layers = require("wayland.layer")
 local lists = require("draw.list")
 local region = require("draw.region")
 local popups = require("window.popup")
 local surfaces = require("wayland.surface")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
 local u32, read_i32, read_u32 = wire.u32, wire.read_i32, wire.read_u32
@@ -450,7 +450,7 @@ function Popup:present_frame(list, changed)
 	if self.configured and not self.closed then self.surface:show(list, changed) end
 end
 
--- What is over the window is drawn with its effects by the window itself (backdrop.behind).
+-- What is over the window is drawn with its effects by the window itself (backdrop.backdrop_renderer).
 function Popup:blur(parts)
 	--: is(parts, List(popups.RoundedRect))
 	--: returns(Boolean)

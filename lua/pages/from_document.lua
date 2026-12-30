@@ -7,7 +7,7 @@ local documents = require("documents.document")
 local formulas = require("pages.formulas")
 local results = require("results")
 local syntax = require("documents.syntax")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 
 local M = {}
 
@@ -119,7 +119,7 @@ function M.page(document, options)
 		--: is(mark, Mark); is(text, String)
 		--: returns(Element, Boolean)
 		if mark.discriminator == "look" then return mark.text_style == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.text_style] or "span"), false
-		-- data-written: what copying gives instead of the text in it (pages.viewing, page/pdog/drawing_documents.js).
+		-- data-written: what copying gives instead of the text in it (pages.document_view, page/pdog/drawing_documents.js).
 		elseif mark.discriminator == "substituted" then return new("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
 		elseif mark.discriminator == "code" then return new("code"), false
 		elseif mark.discriminator == "link" then
@@ -331,7 +331,7 @@ function M.page(document, options)
 			own = new("blockquote")
 			add_blocks(own, block.blocks)
 		elseif block.discriminator == "group" then
-			-- A browser folds <details> itself, and so does pages.boxes.
+			-- A browser folds <details> itself, and so does pages.box_tree.
 			if block.group_role == "details" or block.group_role == "summary" then own = new(block.group_role) else own = new("div", { class = "group", title = block.group_role }) end
 			add_blocks(own, block.blocks)
 		elseif block.discriminator == "table" then

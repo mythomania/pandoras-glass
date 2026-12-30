@@ -3,7 +3,7 @@
 --   other_windows.of_sway(text) -> the windows in the answer to sway's GET_TREE (sway-ipc(7)); other_windows.of_hyprland(text) -> those in Hyprland's answer to "j/clients"
 --   Window: title. process_number: of the program that has it. application_id: as the program gave it (Wayland's app_id, or the class of an X11 window); nil where there is none
 local json = require("web.json")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 

@@ -1,20 +1,20 @@
--- What files had in the last commit of the Git repository that they're in (files.earlier), read from its files by a process that can do nothing else (repositories.git_objects_work).
+-- What files had in the last commit of the Git repository that they're in (files.previous_versions), read from its files by a process that can do nothing else (repositories.git_objects_work).
 --
---   git_commit({ start, files, memory, root, at, wake, now_ms, log }) -> an Earlier. start: of locked.process. files, memory: as linux.system has them. at(path): a folder.Folder of this computer
+--   git_commit({ start, files, memory, root, at, wake, now_ms, log }) -> an Earlier. start: of sandboxed_process.process. files, memory: as linux.system has them. at(path): a folder.Folder of this computer
 --
 -- For a file outside of any repository, it's looked once whether a folder above it has something called ".git", and that's all. For others:
---   The folders of the repository are read through folders.on_disk, so a slow disk keeps nobody waiting. The process only says which part of which file it needs, and only gets those that Git has there.
+--   The folders of the repository are read through folders.disk_folder, so a slow disk keeps nobody waiting. The process only says which part of which file it needs, and only gets those that Git has there.
 --   HEAD, packed-refs and the branch are followed. A repository is given up when the last of its files is closed.
 --   The process answers one after the other, and ends soon after the last. So does that of the disk.
 -- A repository in a folder that's called otherwise ($GIT_DIR) isn't found. repositories.git_objects says what else isn't read.
-local earlier = require("files.earlier")
+local earlier = require("files.previous_versions")
 local file_of = require("files.file")
 local folders = require("folders.folder")
 local memories = require("bind.memory")
-local message = require("locked.message")
-local on_disk = require("files.on_disk")
+local message = require("sandboxed_process.message")
+local on_disk = require("files.file_system")
 local path_of = require("path")
-local processes = require("locked.process")
+local processes = require("sandboxed_process.process")
 local results = require("results")
 
 -- MOST: bytes of a text that it's worth for. MOST_ASKED: what the process may ask for at once, and MOST_STEPS how often for one file. SMALL: of the files that lead to another folder.

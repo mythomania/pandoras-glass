@@ -21,7 +21,7 @@ end
 
 function IMPLS.git_watched(world)
 	local own = IMPLS.git(world)
-	own.settings = require("settings.setting_watched").Settings(own.settings, world.watcher)
+	own.settings = require("settings.setting_observer").Settings(own.settings, world.watcher)
 	return own
 end
 

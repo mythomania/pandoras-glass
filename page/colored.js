@@ -1,7 +1,7 @@
 // Syntax highlighting: ranges of a text are colored by the CSS Custom Highlight API, so its element stays as it is. That doesn't reach into fields: a browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, which is colored
 // instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
 import * as code_colors from "./ui/code_colors.js";
-import { foreign_elements } from "./in_page/matching.js";
+import { foreign_elements } from "./browser_client/dom_update.js";
 /** @import { Colors } from "./pdog/text_colors.js" */
 /** @import { Operation, Result } from "./results.js" */
 
@@ -75,7 +75,7 @@ export function put_behind(node, over) {
 }
 
 /**
- * What lies over a field isn't of the page's own elements, which in_page/matching.lua leaves alone then.
+ * What lies over a field isn't of the page's own elements, which browser_client/dom_update.lua leaves alone then.
  * @param {HTMLElement} over
  */
 export function keep_as_guest(over) {
@@ -285,7 +285,7 @@ class ColoredText {
 	}
 
 	update() {
-		// Another text has another node (in_page/matching.lua).
+		// Another text has another node (browser_client/dom_update.lua).
 		const text = this.#node.firstChild;
 		if (text instanceof Text) this.#coloring.show(text, getComputedStyle(this.#node).color);
 	}

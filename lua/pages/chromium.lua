@@ -1,4 +1,4 @@
--- Chromium as a pages.engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol, https://chromedevtools.github.io/devtools-protocol/
+-- Chromium as a pages.web_engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol, https://chromedevtools.github.io/devtools-protocol/
 -- Tried with 158.
 --
 --   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png. place: a folder of its own to
@@ -8,15 +8,15 @@
 -- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, no name being
 -- found, and a proxy where nobody listens for everything else. dns-prefetch, preconnect and what Chromium does for itself go past the first two. A program
 -- in a wall has no network at all, which is the only one of these that doesn't rely on Chromium being right.
-local asking = require("pages.asking")
-local commands = require("commands.running")
-local engine = require("pages.engine")
+local asking = require("pages.json_pipe")
+local commands = require("commands.process_runner")
+local engine = require("pages.web_engine")
 local hash = require("web.hash")
 local json = require("web.json")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local raster = require("draw.raster")
 local results = require("results")
-local steering = require("pages.steering")
+local steering = require("pages.engine_control")
 
 local list, number, object, text = asking.list, asking.number, asking.object, asking.text
 

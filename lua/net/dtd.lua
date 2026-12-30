@@ -1,4 +1,4 @@
--- XML as DTDs describe it, as types (net.types) with the names that net.xml_values needs. For the ones in RFCs, which have namespaces.
+-- XML as DTDs describe it, as types (net.service_types) with the names that net.xml_values needs. For the ones in RFCs, which have namespaces.
 --
 --   dtd.reader() -> a Reader. Several documents can be read into one, as they refer to each other
 --   Reader: read(text, space): all its declarations; space: the namespace of names without one. In a list, "DAV:prop" is "prop" in the
@@ -7,7 +7,7 @@
 --     names: the Types, by M.name(space, name). properties: { space, name } of each that is marked with "<!-- property -->"
 -- An element without anything in it is an empty record, one of several is a record in which each may be there, and an element that has both text
 -- and attributes has its text in the field "".
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

@@ -1,11 +1,11 @@
--- How wide and high a picture gets (picture.resizing), and the pixels that it then has (picture.resized, through picture.crop_file).
-local crop_files = require("picture.crop_file")
-local flattened_reading = require("picture.flattened_reading")
-local pictures = require("picture.picture")
+-- How wide and high a picture gets (image.resizing), and the pixels that it then has (image.resized, through image.crop_file).
+local crop_files = require("image.crop_file")
+local flattened_reading = require("image.flattened_reading")
+local pictures = require("image.image")
 local png_chunk = require("draw.png_chunk")
 local png_files = require("draw.png_file")
-local readings = require("picture.metadata.reading")
-local resizing = require("picture.resizing")
+local readings = require("image.metadata.image_metadata")
+local resizing = require("image.resizing")
 local support = ...
 local eq, memory = support.eq, support.memory
 local T = {}

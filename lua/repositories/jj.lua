@@ -7,20 +7,20 @@
 -- what is in that new one. It has no current branch, only bookmarks that stay where they are. Here one of them is the current one and goes along with
 -- what is saved: the one that switch_to was last called of, which is kept as pdog.branch in jj's settings of the repository, as long as it's at
 -- the newest version, or else the only one that is there. There may be none.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local git_login = require("repositories.git_login")
 local jj = require("commands.made.jj")
 local json = require("web.json")
-local keeping = require("repositories.keeping")
-local places = require("commands.places")
+local keeping = require("repositories.repository_implementation")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local times = require("services.times")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, git_path = Optional(String), ssh = Optional(git_login.Ssh) }

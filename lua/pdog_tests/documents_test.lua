@@ -224,7 +224,7 @@ for name, make in pairs(FORMATS) do IMPLS[name] = make end
 for _, name in ipairs({ "markdown", "docx" }) do
 	IMPLS[name .. "_watched"] = function(world)
 		local own = FORMATS[name](world)
-		own.reader = require("documents.document_watched").DocumentReader(own.reader, world.watcher)
+		own.reader = require("documents.document_observer").DocumentReader(own.reader, world.watcher)
 		return own
 	end
 end
@@ -251,7 +251,7 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 		if world.ask(function(told) return document.change({ new_text(only(document, "Last"), new) }, told) end).discriminator == "failed" then failed = failed + 1 end
 	end
 	assert(failed > 0, "something fails")
-	local writer = require("documents.document_watched").Writer(require("documents.plain").writer(world.tools), world.watcher)
+	local writer = require("documents.document_observer").Writer(require("documents.plain_text").writer(world.tools), world.watcher)
 	local written = world.value(function(told) return writer.write({ format = writer.formats[1], title = nil, blocks = document.blocks }, told) end)
 	assert(#written.losses > 3, "a text alone loses a lot")
 	local text = world.texts_in_log()
@@ -262,7 +262,7 @@ end)
 
 -- What somebody else made of it becomes suggestions in the first. What is different is the same for all, whatever format the other has.
 tests.two_versions_become_suggestions = with_world(function(world, eq)
-	local comparing = require("documents.comparing")
+	local comparing = require("documents.document_diff")
 	local markdown = FORMATS.markdown(world)
 	local newer = read(world, markdown, (markdown.content:gsub("a %*%*strong%*%* word", "a very **strong** term"):gsub("Pear", "Plum"):gsub("Quoted words%.", "Quoted words, and more."):gsub("%- two", "- two\n- three"):gsub("<!%-%-.-Last[^\n]*", "")))
 	for _, name in ipairs({ "markdown", "html", "epub", "docx" }) do

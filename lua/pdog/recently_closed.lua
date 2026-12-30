@@ -6,10 +6,10 @@
 --     take(entry): it's open again. returned(at): the thing there was opened by itself, with the state that its last closed window left, so that one is back
 --     moved(after): after(at) -> the thing's new address and name, or nil if it hasn't moved. forget(is_gone): is_gone(at): the thing there was permanently deleted
 --     out() -> JSON
---   At most MOST windows are kept, for DAYS at most. The unsaved changes in them don't depend on that (pdog.written).
+--   At most MOST windows are kept, for DAYS at most. The unsaved changes in them don't depend on that (pdog.edited_texts).
 --   recently_closed.since(entry, now) -> when it was closed, in words
 local json = require("web.json")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -20,7 +20,7 @@ local M = {}
 --: Options = { saved_state = Optional(Json), unix_time = Function({}, { Number }) }
 --: ClosedWindowHistory = { add_closed_window = Function({ { address = String, name = String, requested_viewer_id = Optional(String), state = Json } }, {}), list_entries = Function({}, { List(Entry) }), remove_entry = Function({ Entry }, {}), returned = Function({ String }, {}), update_moved_addresses = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), serialize_state = Function({}, { Json }) }
 
--- As browsers have it, and as long as pdog.written keeps the state of a closed view.
+-- As browsers have it, and as long as pdog.edited_texts keeps the state of a closed view.
 local MOST, DAYS = 25, 60
 
 function M.new(o)

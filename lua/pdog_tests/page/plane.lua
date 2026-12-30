@@ -1,12 +1,12 @@
 -- What tests/plane_test.lua shows in a window and as a page: a plane that fills what is left of it, what makes it larger and smaller, and a table
 -- of what stands on it.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local lists = require("ui.list")
-local looks = require("ui.looks")
-local planes = require("ui.plane")
-local things = require("ui.things")
+local looks = require("ui.style_sheets")
+local planes = require("ui.zoomable_plane")
+local things = require("ui.page_description")
 
 local M = {}
 

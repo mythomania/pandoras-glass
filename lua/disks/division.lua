@@ -5,9 +5,9 @@
 --   Part: volume: what it's called for whoever wants to keep it. offset_bytes, size_bytes
 --   Division: pieces: what is to be there, in its order: kept: the part that stays as it is, or nil for a new one. goes: the parts that don't stay. makes_table: whether the partition table is
 --     made anew, as nothing stays
---   division.plan_parts(division, name) -> the changes and the losses for a plans.plan.Plan. name: that of the disk, for people
+--   division.plan_parts(division, name) -> the changes and the losses for a change_plans.change_plan.Plan. name: that of the disk, for people
 local disks = require("disks.disk")
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 
 local M = {}
 

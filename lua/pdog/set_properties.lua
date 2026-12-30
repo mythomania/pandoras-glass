@@ -1,21 +1,21 @@
 -- Setting and removing properties of things, as actions: any name with any value, on one thing or on all that are chosen, each as one step that Undo takes back
--- (finding.settable; docs/properties.md).
+-- (search.editable_properties; docs/properties.md).
 --
 --   set_properties.new(options) -> SetProperties; options:
---     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
+--     kept: a search.stored_editable_properties InStore, which has the properties of what can't keep them itself, and what was set recently
 --     path_of(at) -> the path on a disk of this computer, or nil. at_of(path) -> the address of what is at a path. folder(path): the folder there (folders.folder)
---     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
+--     kinds: the kinds declared for names (search.stored_property_types); nil: every value is a text
 --     where(at) -> what a found row says of where the thing at an address is: its folder, the trash, a list, a web address; nil: the rows don't say
---     find(at, told): pdog.things_at's. With it, the source calls a found thing that has no path and no title as what is at its address is called now, and
+--     find(at, told): pdog.address_resolution's. With it, the source calls a found thing that has no path and no title as what is at its address is called now, and
 --       notes one that isn't there any more as missing; nil: it's called by the end of its address
 --     today() -> the day it is where the person is, for offering days; nil: none are offered
 --   SetProperties:
 --     key_of(at) -> what the properties of the thing at this address are kept under: the same for all addresses of a thing. What is on a disk has many addresses
 --       (as an item of its folder, or of a folder further out), so its key is the one address that its path has; anything else has its address
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its key
---       Nobody tells this of a move: `kept` has them by what a thing is (pdog.kept_places), so they're with the thing wherever it is
---     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: pdog.doing's Done
---       set_property takes `name` and `value`. Without a value the property is only there, which finding.property calls a tag with this name; one that is there stays.
+--       Nobody tells this of a move: `kept` has them by what a thing is (pdog.address_references), so they're with the thing wherever it is
+--     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: pdog.undoable_actions's Done
+--       set_property takes `name` and `value`. Without a value the property is only there, which search.property calls a tag with this name; one that is there stays.
 --       With a value it replaces what the thing has under that name, but a "tag", of which a thing has any number
 --       remove_property takes `name`: every property of that name goes, and the one without a value that is called so
 --       With `kinds`: the value of a name with a declared kind is asked and read as that kind says, and "set_property_kind" declares one (pdog.property_kinds)
@@ -23,30 +23,30 @@
 --     suggest(knows_metadata, scopes) -> how a condition about them that is being typed could go on (pdog.typed_conditions.new, with these names)
 --     follow(hear) -> stops it. hear(keys): the properties of the things with these keys (key_of) are different now, whoever changed them here: an action, Undo, an
 --       import, a move. nil: of any, such as after a kind was declared
---     source(id, label, scope, open) -> a Source of the search window (pdog.sources): the things whose properties are kept in the store, found by them as typed
---       (pdog.typed_search). open(at, name): shows what is at an address
+--     source(id, label, scope, open) -> a Source of the search window (pdog.palette_sources): the things whose properties are kept in the store, found by them as typed
+--       (pdog.search_query). open(at, name): shows what is at an address
 --     find_kept(words, told, among): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit.
 --       name: its title if it has one, else the end of its address. among: only of the things with these keys; nil: of all that the store has
 local days = require("times.days")
-local doing = require("pdog.doing")
+local doing = require("pdog.undoable_actions")
 local folders = require("folders.folder")
-local invoking = require("actions.invoking")
+local invoking = require("actions.action")
 local palettes = require("ui.palette")
 local percent = require("web.percent")
-local kinds_in_store = require("finding.kinds_in_store")
-local property = require("finding.property")
-local property_kind = require("finding.property_kind")
+local kinds_in_store = require("search.stored_property_types")
+local property = require("search.property")
+local property_kind = require("search.property_type")
 local property_kinds = require("pdog.property_kinds")
 local results = require("results")
-local settable = require("finding.settable")
-local settable_as_text = require("finding.settable_as_text")
-local settable_in_store = require("finding.settable_in_store")
-local sources = require("pdog.sources")
-local thing = require("pdog.thing")
-local things_at = require("pdog.things_at")
-local finders = require("pdog.finder")
-local typed_conditions = require("pdog.typed_conditions")
-local typed_search = require("pdog.typed_search")
+local settable = require("search.editable_properties")
+local settable_as_text = require("search.text_editable_properties")
+local settable_in_store = require("search.stored_editable_properties")
+local sources = require("pdog.palette_sources")
+local thing = require("pdog.resource")
+local things_at = require("pdog.address_resolution")
+local finders = require("pdog.command_palette")
+local typed_conditions = require("pdog.condition_input")
+local typed_search = require("pdog.search_query")
 
 local M = {}
 
@@ -357,7 +357,7 @@ function M.new(o)
 		return out
 	end
 
-	-- Files on a disk are found by their own properties where files are searched (pdog.looking). What the store keeps isn't on any file, so it's asked here.
+	-- Files on a disk are found by their own properties where files are searched (pdog.open_folder_search). What the store keeps isn't on any file, so it's asked here.
 	local function source(id, label, scope, open)
 		--: is(id, String); is(label, String); is(scope, List(String)); is(open, Function({ String, String }, {}))
 		--: returns(sources.Source)

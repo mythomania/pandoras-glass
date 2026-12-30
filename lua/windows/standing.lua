@@ -1,9 +1,9 @@
--- window.stands on Windows.
+-- window.desktop_window_positions on Windows.
 --
---   standing(sys) -> Stands, or nil if the screens differ in density: then nothing says how logical pixels go on from one to the next. sys: of windows.pane's System
-local desks = require("windows.desk")
+--   standing(sys) -> Stands, or nil if the screens differ in density: then nothing says how logical pixels go on from one to the next. sys: of windows.native_window's System
+local desks = require("windows.window_events")
 local memories = require("bind.memory")
-local stands = require("window.stands")
+local stands = require("window.desktop_window_positions")
 local win = require("c.win")
 local windows = require("window.window")
 

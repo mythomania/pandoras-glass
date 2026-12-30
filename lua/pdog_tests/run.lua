@@ -52,7 +52,7 @@ local function digest_of_all()
 	end
 	return (sha256(table.concat(all, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
 end
-local function programs() return dofile(root .. "/lua/programs.lua")(root, plain) end
+local function programs() return dofile(root .. "/lua/script_host.lua")(root, plain) end
 local ALL = "*"
 local function digest_now(path) return path == ALL and digest_of_all() or digest(path) end
 

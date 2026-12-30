@@ -1,10 +1,10 @@
--- The elements of an SVG file as a tree (pages.tree), as pages.selectors takes them. Names are without a prefix, of attributes, too: "xlink:href" is "href".
+-- The elements of an SVG file as a tree (pages.dom_tree), as pages.selectors takes them. Names are without a prefix, of attributes, too: "xlink:href" is "href".
 --
 --   markup.read(text) -> the <svg>, or nil; why it can't be read, or nil; and whether it's incomplete
 --
 -- A file that is broken after some point is what it was up to there, as browsers show it.
-local tree = require("pages.tree")
-local tags = require("documents.tags")
+local tree = require("pages.dom_tree")
+local tags = require("documents.source_mapped_xml")
 local encodings = require("unicode.encodings")
 
 local M = {}

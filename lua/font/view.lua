@@ -1,23 +1,23 @@
 -- Shows a font: a text in it at several sizes, then its characters by the blocks of Unicode. Pressing one copies it.
 --
---   view.new({ font, face, names, timers, person, colors, controls, copy, said, set_axis }) -> View, for a `document` of ui.shown
---     font, face: of font.reading. names: of unicode.names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
---     controls(): of ui.marking, for the sliders of its axes. set_axis(tag, value): one was moved; whoever has this calls set()
+--   view.new({ font, face, names, timers, person, colors, controls, copy, said, set_axis }) -> View, for a `document` of ui.window_renderer
+--     font, face: of font.font_reader. names: of unicode.names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
+--     controls(): of ui.marking_menu, for the sliders of its axes. set_axis(tag, value): one was moved; whoever has this calls set()
 --     copy(text): to the clipboard. said(text): tells the user
---   View: element, bar, searched: as ui.shown has them. set_text(text). set(axes, features): as font.reading's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
+--   View: element, bar, searched: as ui.window_renderer has them. set_text(text). set(axes, features): as font.font_reader's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
 --     changes: "" when that has changed
-local faces = require("font.face")
-local arrange = require("ui.arrange")
+local faces = require("font.font_face")
+local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local characters = require("font.characters")
 local controls = require("ui.control")
 local display = require("draw.list")
 local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
-local markings = require("ui.marking")
+local markings = require("ui.marking_menu")
 local names = require("unicode.names")
-local readings = require("font.reading")
+local readings = require("font.font_reader")
 local searching = require("ui.search")
 local timers = require("ui.timer")
 local toolbars = require("ui.toolbar")

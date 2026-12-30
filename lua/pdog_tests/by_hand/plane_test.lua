@@ -1,4 +1,4 @@
--- Whether a plane (ui.things) does the same in a page as in a window: the same steps in both, with real keys and presses in browsers
+-- Whether a plane (ui.page_description) does the same in a page as in a window: the same steps in both, with real keys and presses in browsers
 -- (data/tests/page/plane.mjs), and where all of it is after each. The bars take up as much room in both.
 --
 -- STEPS (60) random ones from SEED (1), too. CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere.
@@ -12,17 +12,17 @@
 local handed = require("pdog_tests.handed")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.paint")
-local persons = require("ui.person")
+local paints = require("draw.gradients_and_images")
+local persons = require("ui.user_preferences")
 local plane_page = require("pdog_tests.page.plane")
-local planes = require("ui.plane")
-local shown = require("ui.shown")
-local trials = require("ui.trial")
-local changes = require("things.changes")
+local planes = require("ui.zoomable_plane")
+local shown = require("ui.window_renderer")
+local trials = require("ui.test_window")
+local changes = require("object_store.change_tracking")
 
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
@@ -406,11 +406,11 @@ local function write_page(directory)
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
 	end
 	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
-	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/in_page/showing.lua")
+	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/browser_client/dom_renderer.lua")
 	if not built then error("lua/annotated_lua/page.lua: " .. problem, 0) end
 end
 
--- In ui/plane.lua: how far from an edge it's still taken hold of; how far apart two corners have to be.
+-- In ui/zoomable_plane.lua: how far from an edge it's still taken hold of; how far apart two corners have to be.
 local GRIP, TINY = 6, 4
 -- Whether what a press does is up to so little that it may be different in the page, which may show the area `off` pixels elsewhere.
 local function is_unsure(before, line, off)

@@ -1,8 +1,8 @@
--- What was typed and isn't saved, written down as it goes (pdog.written, pdog.journal).
-local fields = require("ui.field")
+-- What was typed and isn't saved, written down as it goes (pdog.edited_texts, pdog.journal).
+local fields = require("ui.text_field")
 local journals = require("pdog.journal")
-local pieces = require("text.pieces")
-local writtens = require("pdog.written")
+local pieces = require("text.piece_tree")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}

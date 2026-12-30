@@ -5,7 +5,7 @@
 --   spelling.compile(style, grammar) -> respell(program) -> edits. What comes out may be respelled further, until there are no more edits. Only tokens change; layout.lua sets the gaps in order after that
 local edits = require("text.source_edits")
 local layout = require("formatting.layout")
-local programs = require("formatting.program")
+local programs = require("formatting.flat_syntax_tree")
 local styles = require("formatting.style")
 
 local M = {}

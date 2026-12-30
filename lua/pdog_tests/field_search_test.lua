@@ -1,7 +1,7 @@
 -- Finding and replacing in an editable text (ui.field_search).
 local handed = require("pdog_tests.handed")
 local field_search = require("ui.field_search")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local timers = require("ui.timer")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)

@@ -1,20 +1,20 @@
 -- Runs programs, on Windows. Nothing here waits: what a program writes and how it ends is told while the program waits for something.
 --
---   commands(opts) -> commands.running's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
+--   commands(opts) -> commands.process_runner's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
 --     environment: "NAME=value", what every program gets; without SystemRoot, most don't start. is_shut_in: whether each runs in an AppContainer of its own, which gets at nothing but the
 --     places that it's given and the network, if it may. What it can use is noted in the access lists of these files while it runs, and in `notes`, a folder where windows.system finds it after a crash. What Windows can't shut in isn't run
 -- A program and all that it starts are in a job object, so they end together.
 local hash = require("web.hash")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local path = require("path")
-local places_of = require("commands.places")
-local running = require("commands.running")
+local places_of = require("commands.path_capabilities")
+local running = require("commands.process_runner")
 local starting = require("windows.starting")
-local texts = require("windows.texts")
-local turns_of = require("windows.turns")
+local texts = require("windows.buffer_strings")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: local Call = words.Call
 --: local Place = places_of.Place

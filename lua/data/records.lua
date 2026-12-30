@@ -1,6 +1,6 @@
 -- A list of records in a file with data, as a table (tables.table): a row for each record, a column for each name in them. What is changed there becomes an edit of the text, so undoing and saving are the text's.
 --
---   records.new({ tools, list, language, structure, changed }) -> Records. list: the key of the list; "": the file itself, with a value on each line. structure: of data.structure, for the text as it is now.
+--   records.new({ tools, list, language, structure, changed }) -> Records. list: the key of the list; "": the file itself, with a value on each line. structure: of data.data_outline, for the text as it is now.
 --     changed(what): the table is another one: "table"; or only what is in it: "cells"
 --   Records: is_there(): whether the list still is one of records. table(): as it is now. writes: for ui.grid. entry(key, column) -> what that cell is in the text
 --     read_again(): the text was changed by others than `writes`
@@ -9,11 +9,11 @@
 -- A row's key is that of its record, which begins with its number in the list. What a record doesn't have is "nothing", and null is "null". Numbers are shown and written as they are in the text.
 local edits = require("text.edit")
 local language = require("data.language")
-local parts = require("data.parts")
-local pieces = require("text.pieces")
+local parts = require("data.edit_parts")
+local pieces = require("text.piece_tree")
 local results = require("results")
 local tables = require("tables.table")
-local walked = require("tables.walked")
+local walked = require("tables.sequential_table")
 
 local M = {}
 

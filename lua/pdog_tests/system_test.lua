@@ -112,7 +112,7 @@ function T.a_descriptor_that_was_closed_first()
 end
 
 function T.times_in_order()
-	local wakes, times, random = require("wakes")(), {}, 1
+	local wakes, times, random = require("scheduled_calls")(), {}, 1
 	local function any(most)
 		random = random * 16807 % 2147483647
 		return random % most + 1

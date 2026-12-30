@@ -8,9 +8,9 @@
 -- A floating window comes back as it was. A tiled one comes back to its workspace beside the container it stood beside, with its share of a horizontal or vertical split; a
 -- container that held nothing but this program's windows is gone meanwhile and is made again with its layout. Windows that the person put into the scratchpad themselves stay there.
 local json = require("web.json")
-local placed = require("window.placed")
-local placing = require("wayland.placing")
-local values = require("web.values")
+local placed = require("window.saved_position")
+local placing = require("wayland.window_positions")
+local values = require("web.argument_validation")
 
 local M = {}
 

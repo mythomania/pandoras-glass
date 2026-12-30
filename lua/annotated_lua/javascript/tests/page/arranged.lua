@@ -1,10 +1,10 @@
--- Where the arrangements of ui.arrange put random children, as text. lua/annotated_lua/javascript/tests runs it in LuaJIT and in a page,
+-- Where the arrangements of ui.layout_functions put random children, as text. lua/annotated_lua/javascript/tests runs it in LuaJIT and in a page,
 -- where it has to say the same.
-local arrange = require("ui.arrange")
+local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local places = require("ui.place")
+local places = require("ui.scroll_position")
 
 local M = {}
 

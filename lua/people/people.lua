@@ -15,13 +15,13 @@
 --   PersonChanges: nil: stays as it is. A text is taken away with "", and a list is all that there is then. is_without_birthday, is_without_picture: takes that away
 --   A book that can't keep something of a NewPerson fails, and adds nothing.
 --
---   people.source(tools, book) -> a finding.sources Source of the same, for finding.indexed
+--   people.source(tools, book) -> a search.index_source Source of the same, for search.indexed_source
 --   people.properties_of(person), people.findable(book) -> for finding: "title": the name. "nickname", "organization", "position", "mail_address", "phone_number": also with
 --     nothing but its digits, "postal_address", "link", "note". "tag": the labels
-local finding = require("finding.finding")
-local property = require("finding.property")
+local finding = require("search.searchable")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M
  = {}

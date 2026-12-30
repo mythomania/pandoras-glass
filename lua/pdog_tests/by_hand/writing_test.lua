@@ -1,7 +1,7 @@
 -- Help while writing by a language server (lua/writing/lsp.lua): a made-up one that says everything as late as it may, shut in by bwrap.
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local ROOT = assert(support.files.realpath(support.root))
 -- Without the script that starts it, as that needs programs in PATH.
 local LUAJIT = support.architecture == "aarch64" and { ROOT .. "/bin/ld-musl-aarch64.so.1", ROOT .. "/bin/luajit-aarch64-bin" } or { ROOT .. "/bin/ld-musl-x86_64.so.1", ROOT .. "/bin/luajit-bin" }

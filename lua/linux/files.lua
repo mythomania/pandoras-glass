@@ -1,11 +1,11 @@
--- The files of this computer, as files.on_disk says, on Linux.
+-- The files of this computer, as files.file_system says, on Linux.
 --
 --   files(c, memory) -> the functions below; c: the C library (c.libc);
 --     memory: bind.memory
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
-local opened = require("linux.opened")
+local on_disk = require("files.file_system")
+local opened = require("linux.file_descriptors")
 local path = require("path")
 
 -- What is read at once from a file whose size isn't known.
@@ -295,7 +295,7 @@ return function(c, memory)
 		return out
 	end
 
-	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.on_disk's list_sized).
+	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.file_system's list_sized).
 	-- One call of the kernel gives all names that fit into NAMES bytes, with what kind each is, so only a file is asked about by itself, and by its name in the open
 	-- directory, not by a path from the root. The memory for the names is used again by the next directory that is opened after this one is closed.
 	local NAMES = 65536
@@ -749,7 +749,7 @@ return function(c, memory)
 	end
 
 	--: extends(File, on_disk.File)
-	-- These, as files.on_disk has them.
+	-- These, as files.file_system has them.
 	function M.on_disk()
 		--: returns(on_disk.Files)
 		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.shown, path_from_native_path = M.written }

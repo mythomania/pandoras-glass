@@ -1,6 +1,6 @@
 -- Starts programs that need a terminal: each gets a pseudo terminal of the kernel, whose other side is here. Nothing here waits.
 --
---   terminal_programs(options) -> start; options: { c, memory, socket, now_ms, watch }: as linux.system has them; watch: linux.watching's process
+--   terminal_programs(options) -> start; options: { c, memory, socket, now_ms, watch }: as linux.system has them; watch: linux.watcher's process
 --   start(command, size, on) -> a Program, or nil and why
 --     command: words: the first is the program: an absolute path, or a name that is looked for in the PATH of the environment. directory: absolute. environment:
 --       "NAME=value", all that it gets
@@ -33,7 +33,7 @@ return function(options)
 	--: is(options, Options)
 	local c, socket, memory = options.c, options.socket, options.memory
 	local files = require("linux.files")(c, memory)
-	local ending = require("linux.ending")(c)
+	local ending = require("linux.termination_signals")(c)
 	local descriptors = require("linux.descriptors")(c, memory, socket.watch)
 	local room = memory.Bytes(CHUNK)
 

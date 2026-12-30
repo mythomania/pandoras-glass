@@ -1,7 +1,7 @@
 -- What the page has by hand: unicode/texts and the order of texts, remainders and patterns, on random values, as text.
 -- lua/annotated_lua/javascript/tests runs it in LuaJIT and in a page, where it has to say the same.
-local changes = require("things.changes")
-local texts = require("unicode.texts")
+local changes = require("object_store.change_tracking")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

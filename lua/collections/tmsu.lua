@@ -5,24 +5,24 @@
 --     name_new_file(properties) -> what a new file is called in the folder; nil: none can be added
 --
 -- All files below the folder are in the collection, also those that TMSU doesn't know as they have no tags, but none in ".tmsu". What a tag implies is a property as well; it
--- can't be removed as long as the other is there. A File from here has the tags as its properties (files.named_texts: "red" is a tag, and what TMSU
+-- can't be removed as long as the other is there. A File from here has the tags as its properties (files.text_properties: "red" is a tag, and what TMSU
 -- writes as "year=2015" a property with that name) and not what the folder itself says about it.
 -- A file that is in several places there is found by the tags of each, told once, and then has those of the place that it was found at.
 -- TMSU keeps texts without control characters, and any number of them for a name. Tags belong to a path: if a file is renamed past TMSU, they are lost until somebody runs
 -- `tmsu repair`, and what comes to that path has them. If a file is deleted here, its tags go, too.
 local collections = require("files.collection")
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files = require("files.file")
 local folders = require("folders.folder")
-local named_texts = require("files.named_texts")
-local property = require("finding.property")
-local places = require("commands.places")
-local placing = require("collections.placing")
+local named_texts = require("files.text_properties")
+local property = require("search.property")
+local places = require("commands.path_capabilities")
+local placing = require("collections.add_to_folder")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local tmsu = require("commands.made.tmsu")
 local fold = require("unicode.folding")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
 --: local Nothing = results.NoValue

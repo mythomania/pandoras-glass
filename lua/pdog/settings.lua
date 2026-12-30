@@ -6,27 +6,27 @@
 --     read() -> the file's bytes, or nil. write(bytes, done): done(ok, why); from then on, read() gives these bytes, unless it failed. Before: not
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous settings stay, or it contains invalid values, which are ignored
 --   Settings:
---     now() -> pdog.declared_settings' Settings: the same table until they change
+--     now() -> pdog.settings_schema' Settings: the same table until they change
 --     follow(f) -> stop: f(now()), now and after any change. It gives back what it can't use, for the person
 --     fields(): as they are in the file. is_readable(): whether the file can be read now. If not, now() has the settings from before, or none at the start
 --     change(changes) -> why it isn't possible, or nil. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
 --     again(): the file may have changed
---     applied: for the window that shows the file (pdog.way)
+--     applied: for the window that shows the file (pdog.viewer)
 --     flush(): writes pending changes
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
 
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local descriptions = require("data.description")
 local json = require("web.json")
 local languages = require("data.languages")
-local parts = require("data.parts")
-local selections = require("window.selections")
+local parts = require("data.edit_parts")
+local selections = require("window.data_exchange")
 local setting = require("data.setting")
 
-local data_value = require("data.value")
-local values = require("web.values")
-local way = require("pdog.way")
+local data_value = require("data.data_value")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
 
 local M = {}
 

@@ -16,7 +16,7 @@ local TEXT = {
 	rep = "to test whether a string is a repeated part, use texts.repeats(text, part); a constant count also works",
 }
 function refusals.text_function(name)
-	return "string." .. name .. " counts bytes, but JavaScript strings don't", (TEXT[name] and TEXT[name] or "use unicode/texts") .. ", "
+	return "string." .. name .. " counts bytes, but JavaScript strings don't", (TEXT[name] and TEXT[name] or "use unicode/text_operations") .. ", "
 		.. ON_COMPUTER
 end
 function refusals.text_position()

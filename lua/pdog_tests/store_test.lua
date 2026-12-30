@@ -1,7 +1,7 @@
--- The store (things.store): what it keeps, who can do what with what they were handed, history and undo.
+-- The store (object_store.store): what it keeps, who can do what with what they were handed, history and undo.
 local support = ...
-local packed = require("things.packed")
-local stores = require("things.store")
+local packed = require("object_store.record_encoding")
+local stores = require("object_store.store")
 
 local opened = support.load("store/opened.lua")
 local options, open, finish, with_file, with_store, refused, list_of, text_has, words, manga, standing_still, OCR = opened.options, opened.open, opened.finish, opened.with_file, opened.with_store, opened.refused, opened.list_of, opened.text_has, opened.words, opened.manga, opened.standing_still, opened.OCR
@@ -687,7 +687,7 @@ function T.a_change_waits_its_turn_while_another_process_writes()
 	with_store(function(store, keeper, path)
 		local page = store.create_object()
 		store.change({ "begin" }, function() page.set("title", "One") page.set("size", 1) end)
-		local other = assert(require("things.rows").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 		local ended, back = {}, nil
 		other:change(function()
 			eq(store.change({ "two" }, function() page.set("title", "Two") end, function(why) ended[#ended + 1] = why or "two" end), false)
@@ -721,7 +721,7 @@ end
 
 function T.settling_goes_on_after_another_process_wrote()
 	with_store(function(store, keeper, path)
-		local other = assert(require("things.rows").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 		store.change({ "x" }, function() store.create_object().set("a", 1) end)
 		finish(keeper)
 		local settled = 0
@@ -737,7 +737,7 @@ end
 
 function T.closing_says_what_it_could_not_store()
 	with_store(function(store, keeper, path)
-		local other = assert(require("things.rows").open(support.sqlite, path))
+		local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 		store.change({ "x" }, function() store.create_object().set("a", 1) end)
 		opened.logged, opened.tick = {}, 1000
 		local ok, why = pcall(other.change, other, function()
@@ -772,7 +772,7 @@ end
 function T.a_newer_store_is_left_alone()
 	with_file(function(path)
 		open(path).close()
-		local database = assert(require("things.rows").open(support.sqlite, path))
+		local database = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 		database:run("pragma user_version = 99")
 		database:close()
 		local keeper, why = stores.open(options(path))

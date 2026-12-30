@@ -3,7 +3,7 @@
 -- Drawing and hit testing use the same function, a Kind's `at`. All in logical pixels.
 --
 -- Kind:
---   id, label, words: as an action in the command palette (pdog.shipped's Person)
+--   id, label, words: as an action in the command palette (pdog.default_configuration's Person)
 --   at(x, y, r, amount) -> x, y: the point of the content that is shown at x, y. Both from the center of the lens. r: its radius. amount: how strong it is
 --   plain(amount) -> how much larger everything in it is, if `at` does nothing else; nil: `at` distorts
 --   draw(on, x, y, r, amount): what lies over the content, such as a reflection; nil: nothing
@@ -25,7 +25,7 @@
 --   lens.count: another number after each change
 local display = require("draw.list")
 local layouts = require("text.layout")
-local paints = require("draw.paint")
+local paints = require("draw.gradients_and_images")
 local shapes = require("draw.shape")
 local windows = require("window.window")
 

@@ -10,11 +10,11 @@
 -- long text that is on its way now, such as a mail, in bytes.
 local abnf = require("net.abnf")
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

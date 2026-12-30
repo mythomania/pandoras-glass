@@ -1,13 +1,13 @@
--- From lua/schedules/service_rows.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
-local property_types = require("finding.property_types")
+-- From lua/schedules/service_rows.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
+local property_types = require("search.property_types")
 
 local own = {
 	["schedules.service_rows.Row"] = { discriminator = "record",
 		fields = {
 			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
-			{ name = "properties", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "finding.property.Property" } } },
+			{ name = "properties", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.property.Property" } } },
 		},
 		functions = {
 			{ name = "start_service", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },

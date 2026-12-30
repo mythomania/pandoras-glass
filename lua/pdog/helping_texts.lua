@@ -1,7 +1,7 @@
 -- Helps with the texts of other devices (pdog.text_helping) on this computer.
 --
 --   helping_texts(helper_of, tools) -> a TextHelping. helper_of(name) -> a Helper for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
-local helpers = require("writing.helper")
+local helpers = require("writing.language_assistant")
 local results = require("results")
 local short_markdown = require("documents.short_markdown")
 local text_helping = require("pdog.text_helping")

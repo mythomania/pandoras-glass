@@ -1,25 +1,25 @@
 -- Saves films and sounds with FFmpeg.
 --
---   ffmpeg_saver({ workshop, memory, painter, mixer, finder }) -> a FilmSaver (media.saving). workshop: media.workshop's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples.
+--   ffmpeg_saver({ workshop, memory, painter, mixer, finder }) -> a FilmSaver (media.saving). workshop: media.media_tool_sandbox's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples.
 --     finder: a PictureFinder, which says how alike the pictures are that were saved
 --   Sounds are mixed first, then pictures are painted, one at a time, while FFmpeg takes them. To keep to a size, all is encoded twice, and again if that wasn't enough; until then the
 --   pictures are in a file that loses nothing, which needs its room. For a likeness it's found out with a few seconds of it how good they have to be, and then all is encoded once, mostly
 local ffmpeg = require("commands.made.ffmpeg")
-local films = require("media.films")
-local finding = require("media.finding")
+local films = require("media.videos")
+local finding = require("media.media_analysis")
 local files = require("files.file")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
-local pieces = require("media.pieces")
+local mixing = require("media.audio_mixing")
+local painting = require("media.rendering")
+local pictures = require("media.images")
+local pieces = require("media.chunked_files")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")
 local srt = require("media.srt")
-local words = require("commands.words")
-local workshops = require("media.workshop")
+local words = require("commands.argument_list")
+local workshops = require("media.media_tool_sandbox")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 

@@ -1,15 +1,15 @@
 -- files.trash as the desktops of Linux share it (specifications.freedesktop.org/trash, 1.0).
 --
 --   trash({ at, files, home, data, user, zone, unix_time, later }) -> a Trash
---     at(path) -> a folder.Folder. files: files.on_disk's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
+--     at(path) -> a folder.Folder. files: files.file_system's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
 --     later(run): runs it once the program has done what waits; nil: a list is read in one piece
 --
 -- Listed are the home trash and, of every mounted file system, "$topdir/.Trash/$uid" (only if ".Trash" is a real directory with the sticky bit) and "$topdir/.Trash-$uid",
 -- as the specification's "Trash directories" has them. Items are put into the home trash and ".Trash-$uid" only.
 local days = require("times.days")
 local folder = require("folders.folder")
-local moving = require("files.moving")
-local on_disk = require("files.on_disk")
+local moving = require("files.move_items")
+local on_disk = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 local trashes = require("files.trash")

@@ -3,7 +3,7 @@
 --
 --   steam_owned(connection, key, steam_id) -> owned(told). connection: services.steam_web's
 local games = require("games.game")
-local outcomes = require("services.outcomes")
+local outcomes = require("services.results_from_responses")
 local results = require("results")
 local services = require("net.service")
 local steam = require("games.steam")

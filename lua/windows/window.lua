@@ -1,21 +1,21 @@
 -- window.window on Windows. Where Windows does what a compositor does elsewhere, such as repeating keys and placing the list of an input method, nothing is done here.
 --
---   window.open(sys, opts, where) -> a window.window, or nil and why. sys: windows.pane's System
+--   window.open(sys, opts, where) -> a window.window, or nil and why. sys: windows.native_window's System
 --   window.problem_with(sys, where) -> why no window can be there, or nil
 local bit = require("bit")
-local desks = require("windows.desk")
+local desks = require("windows.window_events")
 local input_methods = require("input.input_method")
 local keysyms = require("input.keysyms")
-local panes = require("windows.pane")
-local passings = require("windows.passing")
-local placed = require("window.placed")
-local places = require("window.places")
+local panes = require("windows.native_window")
+local passings = require("windows.data_exchange")
+local placed = require("window.saved_position")
+local places = require("window.pinning")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
 local lists = require("draw.list")
 local region = require("draw.region")
-local texts_of = require("windows.texts")
-local selections = require("window.selections")
+local texts_of = require("windows.buffer_strings")
+local selections = require("window.data_exchange")
 local win = require("c.win")
 local windows = require("window.window")
 
@@ -63,7 +63,7 @@ for i = 1, 24 do NAMES[0x6F + i] = "f" .. i end
 local EDGES = { w = 1, e = 2, n = 3, nw = 4, ne = 5, s = 6, sw = 7, se = 8 }
 local KEPT = { left = 1, top = 2, right = 3, bottom = 4 } --: is(KEPT, Map(String, Number))
 
--- window.placed counts in logical pixels of all screens. Here each screen has a density of its own, so all are given in those of the screen that it's about, `on`.
+-- window.saved_position counts in logical pixels of all screens. Here each screen has a density of its own, so all are given in those of the screen that it's about, `on`.
 local function seen_from(on, screens)
 	--: is(on, Screen); is(screens, List(Screen))
 	--: returns(List(placed.Screen), Optional(placed.Screen))

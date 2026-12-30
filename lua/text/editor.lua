@@ -4,7 +4,7 @@
 -- caret() give, and scrolls.
 --
 --   editor.new(on, style) -> ed; on: from text.edit, which only one can show; style: text.layout's
---     One of several lines is laid out only where it is seen (text.long). A password shows a bullet per character (see restyle), and input methods are told of its purpose and not its text.
+--     One of several lines is laid out only where it is seen (text.virtualized_layout). A password shows a bullet per character (see restyle), and input methods are told of its purpose and not its text.
 --   ed.on: the text. What is typed, pasted, selected and undone goes there. ed.layout: a
 --     layout to draw the lines of: what shows, so with any preedit in it. ed:shown_text() -> its text
 --
@@ -14,7 +14,7 @@
 --   ed:set_width(width): wraps lines at width; nil: not at all.
 --   ed:restyle(style, revealed): lays the text out in another style;
 --     revealed shows a password's text.
---   ed:show(top, bottom) -> by: this part is visible from now on; the content has moved down by so much since the last call (text.long).
+--   ed:show(top, bottom) -> by: this part is visible from now on; the content has moved down by so much since the last call (text.virtualized_layout).
 --     ed:height(): of all lines
 --   ed:visible(top, bottom) -> { first, last (indices in ed.layout.lines),
 --     selection, underline, highlight, pair }: what shows between top and bottom, pair being the bracket at the caret and its other one;
@@ -27,11 +27,11 @@
 --   ed:point(x, y): the pointer is there, nil: nowhere -> whether something looks otherwise now, and the fold whose sign it is over, or nil. ed:foldable(first, last) -> the y and h of the lines that a press would fold, or nil
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
---   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
+--   ed.coloring: what is known of its colors (writing.live_highlighting), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
 --   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
---   ed.tokens: between(from, to) gives the tokens there (ui.field's), or nil. ed:token_boxes(first, last) -> where they are in these lines, and where their names are
+--   ed.tokens: between(from, to) gives the tokens there (ui.text_field's), or nil. ed:token_boxes(first, last) -> where they are in these lines, and where their names are
 --   ed.differs: a text.comparison whose differences are only marked beside the lines, or nil. ed:change_marks(first, last) -> for these lines, where they are: kind "added", "changed" or "removed", y, h (0 for "removed")
 --   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
@@ -67,17 +67,17 @@
 --   ed:drop_preedit(): shows no preedit; for when the focus is lost.
 local brackets = require("text.brackets")
 local comparisons = require("text.comparison")
-local colorers = require("writing.colorer")
-local colorings = require("writing.coloring")
+local colorers = require("writing.syntax_highlighter")
+local colorings = require("writing.live_highlighting")
 local difference = require("text.difference")
 local edits = require("text.edit")
 local foldings = require("text.folding")
-local helped = require("writing.helped")
+local helped = require("writing.assisted_text")
 local line_edits = require("text.line_edits")
 local layout = require("text.layout")
-local long = require("text.long")
-local pattern = require("text.pattern")
-local pieces = require("text.pieces")
+local long = require("text.virtualized_layout")
+local pattern = require("text.regular_expression")
+local pieces = require("text.piece_tree")
 local segment = require("unicode.segment")
 local utf8 = require("unicode.utf8")
 

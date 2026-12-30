@@ -9,7 +9,7 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local manifests = require("extensions.vscode_manifest")
 local results = require("results")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

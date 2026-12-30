@@ -1,28 +1,28 @@
 -- The pages of one data source of Notion (https://developers.notion.com, data/net/notion.json), as notes: Notion has no smaller whole of which a list can be had. It's on Notion's servers, so without a network everything is "not now".
 --
 --   notion.open({ tools, clock, name, connection, data_source_id, poll_ms, unfinished }, told): tells the notebook.Notebook
---     connection: with notion.sign(secret) as net.routes' sign, and notion.HEADERS. unfinished: as in notes.kept
+--     connection: with notion.sign(secret) as net.routes' sign, and notion.HEADERS. unfinished: as in notes.notebook_implementation
 --
 -- A page has exactly the properties that the data source has columns for, by their names; a column "Tags" with several values is "tag". Texts, numbers, boxes, dates, choices and addresses can be read and changed. What people, files,
 -- relations, formulas and the like say isn't told, and stays. The text is what Notion gives as Markdown (its "v2"); tags of its own in it, such as <callout>, stay as they stand there.
 -- A change of the text replaces the text that was read, which Notion itself looks for: if somebody changed something in it meanwhile, nothing happens, and what they added before or after it stays. Of the properties only those are sent that change, but nothing keeps somebody else from changing the same one between looking and writing.
 -- Links lead to pages. Notion's Markdown doesn't say which heading is which, so a link to one is told as lost, and can't be made. Not built: files, comments, more than one data source.
 -- Nothing of this was tried with Notion itself, only with a stand-in made from its description.
-local by_id = require("notes.by_id")
-local dates = require("documents.dates")
+local by_id = require("notes.id_linked_notes")
+local dates = require("documents.timestamps")
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local documents = require("documents.document")
 local header = require("notes.header")
 local http = require("net.http")
 local json = require("web.json")
-local keepings = require("notes.keeping")
-local kept = require("notes.kept")
+local keepings = require("notes.notebook_backend")
+local kept = require("notes.notebook_implementation")
 local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
-local outcomes = require("services.outcomes")
-local property = require("finding.property")
+local outcomes = require("services.results_from_responses")
+local property = require("search.property")
 local results = require("results")
 local schema = require("net.schema")
 local service = require("services.notion")

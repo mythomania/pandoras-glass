@@ -1,5 +1,5 @@
--- Where the program keeps what is its own when its folders can't be written to (files.own_places, linux.own_places), with real folders whose rights are taken away, and that it starts then.
-local own_places = require("files.own_places")
+-- Where the program keeps what is its own when its folders can't be written to (files.app_folders, linux.app_folders), with real folders whose rights are taken away, and that it starts then.
+local own_places = require("files.app_folders")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -11,7 +11,7 @@ local function places(home, run, on_disk)
 		own.is_in_memory = function() return not on_disk end
 		return own
 	end }, { __index = support.files })
-	return require("linux.own_places")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "pdog")
+	return require("linux.app_folders")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "pdog")
 end
 local function made(...) assert(support.run(5, "mkdir", "-p", ...)) end
 local function rights(mode, ...) assert(support.run(5, "chmod", mode, ...)) end
@@ -75,7 +75,7 @@ function T.what_another_start_hands_over_is_found_where_it_could_write()
 	-- It only has what was asked for, and nothing that a run kept.
 	eq(again.find_unmerged_fallback_folder(), nil)
 	-- One that can't be removed would come again each time.
-	local asked = require("pdog.asked").new({ files = support.files.on_disk(), directory = own.path .. "/asked", unix_time = function() return 0 end, random = support.files.random })
+	local asked = require("pdog.open_requests").new({ files = support.files.on_disk(), directory = own.path .. "/asked", unix_time = function() return 0 end, random = support.files.random })
 	assert(asked.put({ "/one" }))
 	rights("500", own.path .. "/asked") eq(#asked.take(), 0)
 	rights("700", own.path .. "/asked") eq(#asked.take(), 1) eq(#asked.take(), 0)
@@ -111,7 +111,7 @@ function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	local last = assert(places(home, run, true).resolve_app_folder("data"))
 	eq(last.place_path, data) eq(support.files.find_file_type(shared), nil)
 	eq(support.files.read_file(data .. "/new.txt"), "made in memory") eq(support.files.read_file(data .. "/things.txt"), "on the disk") eq(support.files.read_file(data .. "/things 2.txt"), "changed in memory")
-	eq(require("files.stand_ins").new(support.files.on_disk(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
+	eq(require("files.fallback_folders").new(support.files.on_disk(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
 	own.remove()
 end
 
@@ -125,7 +125,7 @@ function T.what_fails_to_be_saved_is_told_until_it_is_saved()
 	local own = support.directory()
 	local sockets = support.connections(error)
 	local told = {}
-	local saving = require("files.saving")({ start = support.companions(sockets), files = support.files.on_disk(), memory = support.memory, wait = sockets.wait, log = error,
+	local saving = require("files.save_queue")({ start = support.companions(sockets), files = support.files.on_disk(), memory = support.memory, wait = sockets.wait, log = error,
 		on_write_failure_changed = function(path, is_failing) told[#told + 1] = path:match("[^/]*$") .. (is_failing and " fails" or " is kept") end })
 	made(own.path .. "/state")
 	local function save(bytes)

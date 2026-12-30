@@ -9,8 +9,8 @@
 --   layer:adopt(popup): makes it the parent of an xdg_popup that was created without one
 --   layer:close(): has to be called before the surface is destroyed
 local connection = require("wayland.connection")
-local places = require("window.places")
-local wire = require("wayland.wire")
+local places = require("window.pinning")
+local wire = require("wayland.wire_format")
 
 local ceil, max = math.ceil, math.max
 local u32, read_u32 = wire.u32, wire.read_u32

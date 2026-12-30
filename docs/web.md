@@ -1,12 +1,12 @@
 # One UI for windows and web pages
 
-A UI is described once, by meaning rather than by boxes. `ui.shown` displays it in a window, `ui.page` and `ui.markup` turn it into HTML and CSS of the kind a person would write: real buttons, tables and dialogs, readable without scripts.
+A UI is described once, by meaning rather than by boxes. `ui.window_renderer` displays it in a window, `ui.page` and `ui.markup` turn it into HTML and CSS of the kind a person would write: real buttons, tables and dialogs, readable without scripts.
 In a page, the UI code runs in the browser (javascript.md), and the data stays with the program.
 
 Alternatives that don't work: running our layout in the browser produces absolutely positioned boxes without meaning. Attaching layout to each element produces nested `div`s. Using HTML and CSS as the source would require implementing CSS for windows.
 
-- **`ui.things`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
-- **`ui.looks`** describes the appearance, as data.
+- **`ui.page_description`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
+- **`ui.style_sheets`** describes the appearance, as data.
 - **Actions are named functions** such as `press` and `done`, with `keys = { "ctrl+z" }`, not handlers for raw input. So the browser knows in advance which keys are taken.
 
 ## Looks
@@ -31,7 +31,7 @@ A look refers to pictures by name, never by address, so a look from someone else
 - **Long press** opens context menus. Android sends `contextmenu`; for iOS we detect it ourselves (500 ms, 10 px). Untested on an iPhone.
 - **Text direction** within a text follows its content; the alignment follows the page, unless a look sets it.
 
-**Planes** show something larger than the view, such as a map or a scan. `ui/plane.lua` calculates zoom and position for both windows and pages.
+**Planes** show something larger than the view, such as a map or a scan. `ui/zoomable_plane.lua` calculates zoom and position for both windows and pages.
 
 - Zoom by Ctrl+wheel, two fingers (only in pages), `+`, `-` and `0`, from 1/64 to 32. Add buttons as well, because multi-finger gestures need an alternative (WCAG 2.5.1).
 - Marks on a plane only react to the pointer. Give the plane and a table the same `list`: the table then provides keyboard access and the screen reader's text, and selection and scrolling stay in sync.
@@ -39,7 +39,7 @@ A look refers to pictures by name, never by address, so a look from someone else
 
 ## Large tables in pages
 
-The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.things`' Table), so nothing is fetched for them.
+The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.page_description`' Table), so nothing is fetched for them.
 
 | 30,000 files in Chromium | memory of the tab | one step of fast scrolling |
 |---|---|---|
@@ -66,7 +66,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 
 ## Connecting other devices
 
-`lua/web/server.lua` and `devices.lua` serve a UI to other devices; `connecting.lua` is the UI for managing them. Nothing is reachable by default. A connected device can do everything that the objects it was given allow, so give it only those it needs (javascript.md, "Security").
+`lua/web/server.lua` and `devices.lua` serve a UI to other devices; `device_link.lua` is the UI for managing them. Nothing is reachable by default. A connected device can do everything that the objects it was given allow, so give it only those it needs (javascript.md, "Security").
 
 The live connection is a WebSocket, because browsers allow only six HTTP/1.1 connections per host across all tabs. With server-sent events, the seventh tab would hang.
 
@@ -99,18 +99,18 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
 What works: folders, pictures, films and sound, texts and 3D models (models.md), and downloading files, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save as…" (a new name in the same folder), cropping pictures, drawing on them, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files.
-**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time. Firefox and Safari have nothing like it, so there, and for several files, "Download" saves them. It's the browser's own download (`lua/in_page/contents.lua`), so its progress and stopping it are where the browser has them, and it goes on if the page is closed.
+**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time. Firefox and Safari have nothing like it, so there, and for several files, "Download" saves them. It's the browser's own download (`lua/browser_client/file_urls.lua`), so its progress and stopping it are where the browser has them, and it goes on if the page is closed.
 
 **Contents that the browser loads itself:** `content/{address}` in `lua/web/server.lua` sends a file as it reads it, a quarter of a MiB at a time, and reads the next piece when the one before has left. So its size doesn't matter for memory, and other windows and requests aren't kept waiting. A part can be asked for (`Range`), which is how `<video>` seeks and how a download goes on after an interruption. The address is resolved anew for each request, by the same way as everything else a device asks for, so it gives nothing more, and links that lead out of the shared folder are refused.
 Only sound, films and pictures are sent with their own type; HTML and all others only as downloads, because they would run with the rights of the page. SVG files are shown in an `<img>`, where browsers run no scripts and load nothing from outside. For someone who opens the address itself, they're sent with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox`: no scripts, an origin of their own, and only what is in the file. A paused film may leave its connection waiting for 10 minutes; after that the browser asks again.
 Measured with a film of 2.3 GB, 20 Mbit/s and 15 minutes in Chrome with the size of a phone, on the same computer: the program took 64 to 97 MB while it played, 117 MB at most, and 75 MB before; seeking took 0.3 to 0.45 s (0.4 s in Firefox); other requests took 1 to 3 ms while it played, and up to 12 ms while the file was downloaded at about 100 MB/s.
 Browsers open at most six connections to a server that has no HTTP/2, so more than five downloads at once keep the page waiting until one is complete.
 
-**Films and sound** are played by the browser's own `<video>` with its controls (`lua/in_page/playing.lua`). What it can't decode isn't converted; the page says so and offers the download. They're recognized by the ending of their names.
+**Films and sound** are played by the browser's own `<video>` with its controls (`lua/browser_client/playing.lua`). What it can't decode isn't converted; the page says so and offers the download. They're recognized by the ending of their names.
 
 **Links in a shared folder** open what they lead to if that is shared as well. The computer never follows them; it only says where one inside leads, and the page opens that by its own address. For any other link the page says that it leads to something that isn't shared.
 
-**Search** is the same command palette as on the desktop (`pdog/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`pdog/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
+**Search** is the same command palette as on the desktop (`pdog/command_palette.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`pdog/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
 The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `pdog/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
 Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`pdog/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
@@ -119,34 +119,34 @@ bin/pdog web=~/Pictures              # shares it until the program ends, and pri
 bin/pdog change=~/Pictures           # the same, and the browser can change it
 ```
 
-- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/annotated_lua/page_companion.lua`, started as in `lua/companions.lua`), which runs `lua/annotated_lua/page.lua`; it needs no shell and nothing from PATH. `lua/annotated_lua/page.lua` runs the same for other pages.
+- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/annotated_lua/page_companion.lua`, started as in `lua/worker_process.lua`), which runs `lua/annotated_lua/page.lua`; it needs no shell and nothing from PATH. `lua/annotated_lua/page.lua` runs the same for other pages.
 - `lua/pdog/web_page.lua` serves the page and says what a device can reach.
-- `lua/in_page/program.lua` is the page's program, started by `page/pdog/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
-- `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
-- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `pdog/text_files`, `unicode/encodings` and `ui/field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `in_page/opening_pictures.lua` for `pdog/opening_pictures.lua`. The views themselves are the same.
-- `lua/in_page/drawn.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
-- `lua/in_page/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
+- `lua/browser_client/program.lua` is the page's program, started by `page/pdog/start.js`: it opens what the address says with `resource_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
+- `lua/browser_client/presentation.lua` shows the windows, with `window_layout.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `pdog/text_files`, `unicode/encodings` and `ui/text_field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `browser_client/opening_images.lua` for `pdog/opening_images.lua`. The views themselves are the same.
+- `lua/browser_client/canvas_document.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
+- `lua/browser_client/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
 
 ### Where the two implementations meet
 
 Not at `lua/window`: that interface passes drawings and raw input. A page made of drawings would lose what the browser provides: text input and spelling, selection, find in page, zoom and screen readers.
 
-The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
+The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.page_description`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `pdog.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `lua/in_page/presentation.lua` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
+`resource_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `pdog.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `lua/browser_client/presentation.lua` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
 
 ### Windows in a page
 
-- **`lua/window/stack.lua`** (no DOM and no drawing): which windows there are, their position and size, stacking order and which is active. It's a module of its own because a compositor needs the same logic.
+- **`lua/window/window_stack.lua`** (no DOM and no drawing): which windows there are, their position and size, stacking order and which is active. It's a module of its own because a compositor needs the same logic.
 - **Layout depends on the space.** If two windows don't fit beside each other, the active one fills the page, which the browser scrolls as usual. The others are hidden but stay loaded (at most 8), so the browser's back button returns to them at once. Otherwise they overlap freely.
-- **`lua/in_page/showing.lua` shows a page in any element.** `prefix` begins the IDs of each window, `lua/in_page/port.lua` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
+- **`lua/browser_client/dom_renderer.lua` shows a page in any element.** `prefix` begins the IDs of each window, `lua/browser_client/viewport.lua` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
 - **Transparency:** what is behind a window shows through it, as opaque as the settings say. Effects on it (`backdrop-filter`) only apply if `backdrop_effects` is set: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
 
 ### Appearance settings
 
-The page begins with the `appearance` of the computer's settings. What is changed in the page (`lua/in_page/look_here.lua`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
+The page begins with the `appearance` of the computer's settings. What is changed in the page (`lua/browser_client/browser_appearance.lua`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
 
 ### HTML
 
@@ -161,13 +161,13 @@ The page begins with the `appearance` of the computer's settings. What is change
 
 ### Changing files
 
-`pdog/doing.lua` does and undoes things in the page as on the desktop. What differs is behind its interface `Files`: `files_here.lua` works on the disk, `files_there.lua` asks the computer (`pdog/remote_files.lua`), so that copying a folder doesn't send its content to the browser and back. `pdog/pasting.lua` is shared, too.
+`pdog/undoable_actions.lua` does and undoes things in the page as on the desktop. What differs is behind its interface `Files`: `local_file_operations.lua` works on the disk, `remote_file_operations.lua` asks the computer (`pdog/remote_files.lua`), so that copying a folder doesn't send its content to the browser and back. `pdog/clipboard_actions.lua` is shared, too.
 
 - **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
 - **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
 - **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
-- **Drawing** uses the desktop's tools (`lua/drawings/tools.lua`). `page/drawings/drawn.js` replaces `lua/drawings/drawn.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`pdog/editing_pictures.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
-- **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`pdog/picture_edits.lua`, `pdog/editing_pictures.lua`), so it keeps its bit depth, color profile and format. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
+- **Drawing** uses the desktop's tools (`lua/drawings/drawing_tools.lua`). `page/drawings/drawing_pixels.js` replaces `lua/drawings/drawing_pixels.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`pdog/image_editing.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
+- **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`pdog/remote_image_edits.lua`, `pdog/image_editing.lua`), so it keeps its bit depth, color profile and format. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
 - **Text encodings** are the same as on the desktop. The browser decodes them (`page/unicode/encodings.js`): the tables come from its `TextDecoder`, and are used the other way round for saving. The page guesses an encoding with the desktop's lists (`unicode/encoding_lists.lua`).
 - **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
 - **Clipboard:** browsers don't pass on our own type everywhere, so the page also remembers what was copied in it. Files copied in other programs can be pasted if the browser hands them over.
@@ -192,24 +192,24 @@ For data files (JSON, YAML, TOML and so on), the page shows the same help as a w
 
 ### Input depends on the device, not on the page
 
-- Opening an item is a binding (`open` in `shipped.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.
+- Opening an item is a binding (`open` in `default_configuration.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.
 - Controls are at least 44 px high if the primary pointer is a finger (a condition of looks, `(pointer: coarse)` in CSS).
 - Text opens in view mode, so a tap doesn't open an on-screen keyboard.
 - The browser keeps Ctrl+W, Ctrl+N and Ctrl+T, so the page has other keys for these actions. In fullscreen, and if the page is installed as an app, some browsers pass them on.
 
 ### What a page can reach
 
-What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.reaching`). There's no separate list of allowed folders.
+What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.resource_server`). There's no separate list of allowed folders.
 
 "View" or "View and change" is chosen for each link; "View" is preselected. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`), and the list of devices shows it. To change it, disconnect the device and make a new link.
 
-- **View:** the server offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons.
+- **View:** the server offers only the functions that read (`web.resource_server` without `change_key`), so it doesn't depend on hidden buttons.
 - **View and change:** saving, creating files and folders, renaming, moving, copying and moving to the trash, only within what is shared (`pdog/shared_folder.lua`). Not possible: deleting permanently, creating links, making files executable, changing the app's settings. For a single file, only saving.
 - **The trash:** a page doesn't get the trash of the computer, only what was removed from that device (`removed`), so that it can undo that.
 - **Symbolic links** that lead out of the shared folder can't be followed, neither for reading nor for changing.
 - **Whoever can change scripts or settings files can run programs on the computer.** The window says so, and warns more clearly if the home folder is shared.
 
-"Share with a device…" in the menu of a file or folder opens `pdog/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
+"Share with a device…" in the menu of a file or folder opens `pdog/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single_entry_folder.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
 
 ### How it's reached
 
@@ -237,8 +237,8 @@ keep_previous_versions = true
 ### Loading
 
 - The page's program has a hash in its address and is cached permanently. Files and image tiles have the time of their last change in the address and are cached permanently, too (`results.Lasting`).
-- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `buffers()` of `lua/in_page/asking.lua` gives a `Side` that keeps the browser's `ArrayBuffer` instead.
-- Pictures that a browser can show and that are no larger than their tiles would be, films and PDF files don't pass through the page's program: an element gets the address of the file's content (`lua/in_page/contents.lua`), and the browser loads, keeps and decodes it. The address has the file's version, so a changed file has another one. Large pictures come in tiles (`lua/in_page/pictures.lua`).
+- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `buffers()` of `lua/browser_client/resource_requests.lua` gives a `Side` that keeps the browser's `ArrayBuffer` instead.
+- Pictures that a browser can show and that are no larger than their tiles would be, films and PDF files don't pass through the page's program: an element gets the address of the file's content (`lua/browser_client/file_urls.lua`), and the browser loads, keeps and decodes it. The address has the file's version, so a changed file has another one. Large pictures come in tiles (`lua/browser_client/remote_images.lua`).
 - Only JSON is compressed, not bytes. `lua/deflate.lua` makes geometry 27 to 52 % of its size, at 7 to 14 MB/s: up to 0.5 s for a piece of 4 MiB, during which the computer's app would stand still. That is faster only below about 40 to 75 Mbit/s, so it would have to be done in parts, and only for slow connections.
 - Folder listings appear from the cache immediately and are then checked; if nothing changed, the answer is an empty 304.
 - Opening the page without a connection comes later, with a service worker. Until then nothing may prevent it: no addresses that work only once, and no data that only exists in the first HTML.
@@ -250,8 +250,8 @@ Nothing can be shown outside the page, and files can only be dragged from it to 
 ### Order
 
 1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
-2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
-3. **Windows in a page:** `stack.lua`, several windows in `showing.lua`, and the controls around a window. Done.
+2. **`resource_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
+3. **Windows in a page:** `window_stack.lua`, several windows in `dom_renderer.lua`, and the controls around a window. Done.
 4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done.
 5. **Changing:** editing, files, pasting, dragging, uploading, syntax highlighting. Done, except for what is listed at the beginning.
 

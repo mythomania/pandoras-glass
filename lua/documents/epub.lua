@@ -9,8 +9,8 @@ local documents = require("documents.document")
 local html = require("documents.html")
 local percent = require("web.percent")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
 local zips = require("files.formats.zip")
 
 local M = {}

@@ -4,27 +4,27 @@
 --     packages_folder: where files are kept that undo and redo need: what was installed before, packed again, and a copy of what was installed from a file. The oldest are removed beyond
 --       MOST_FILES or MOST_BYTES, and a change that needs one of those can't be undone any more
 --     copy_package(file, path, told): writes the content of a files.file.File to a new file
---   ChangingExtensions: done: as pdog.doing's Done, called once. A change that went wrong halfway is given with the reason, so that it can be undone
+--   ChangingExtensions: done: as pdog.undoable_actions's Done, called once. A change that went wrong halfway is given with the reason, so that it can be undone
 --     install_from(program, file, manifest, done). uninstall_from(program, extension, done). update_in(program, extension, done)
 --     change_again(data) -> the Change that `kept` gave this for, or nil if it's another kind of change
 --
 --   changing.said_after(change) -> what the person reads then. nil: nothing
---   changing.ask_to_uninstall(program, extensions, run) -> what pdog.confirm takes, for one or more extensions of one program
+--   changing.ask_to_uninstall(program, extensions, run) -> what pdog.confirmation_dialog takes, for one or more extensions of one program
 --
 -- What a command says isn't relied on: the program is asked before and after what is installed, and the difference is what is undone. That includes extensions that the program added or removed
 -- along with the one that was meant.
-local confirms = require("pdog.confirm")
-local doing = require("pdog.doing")
+local confirms = require("pdog.confirmation_dialog")
+local doing = require("pdog.undoable_actions")
 local extensible = require("extensions.extensible")
 local files = require("files.file")
 local json = require("web.json")
 local listed = require("extensions.listed_extensions")
 local manifests = require("extensions.vscode_manifest")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local results = require("results")
-local texts = require("unicode.texts")
-local values = require("web.values")
-local way = require("pdog.way")
+local texts = require("unicode.text_operations")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
 
 local M = {}
 

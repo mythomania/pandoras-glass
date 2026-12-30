@@ -1,6 +1,6 @@
 -- What systemd says of one service, as a schedules.service.Service: schedules.systemd_services lists them one by one, and schedules.systemd_service_source all at once, with what changes.
 --
---   systemd_service.new(tools, service) -> { units, of }. service: org.freedesktop.systemd1, as for running.systemd_units. units: the running.systemd_units of it.
+--   systemd_service.new(tools, service) -> { units, of }. service: org.freedesktop.systemd1, as for processes.systemd_units. units: the processes.systemd_units of it.
 --     of(listed) -> the Service of a unit that `units.list` told, or that is described as it tells them
 --   systemd_service.phase_of(active, sub) -> the schedules.service Phase of a unit's ActiveState and SubState; nil: for a state that systemd has and this doesn't know
 --   systemd_service.starts(file_state) -> whether a unit with this UnitFileState is started by itself; nil: nobody can choose that
@@ -10,7 +10,7 @@ local calls = require("dbus.made.org_freedesktop_systemd1_Manager")
 local results = require("results")
 local schedules = require("schedules.service")
 local services = require("dbus.service")
-local systemd_units = require("running.systemd_units")
+local systemd_units = require("processes.systemd_units")
 
 local PHASES = { active = "running", reloading = "running", refreshing = "running", activating = "starting", deactivating = "ending", failed = "failed", inactive = "stopped", maintenance = "ending" }
 --: is(PHASES, Map(String, schedules.Phase))

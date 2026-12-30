@@ -1,18 +1,18 @@
--- Pictures and films. Both use the FFmpeg libraries that film.libraries finds.
+-- Pictures and films. Both use the FFmpeg libraries that video.libraries finds.
 --
---   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.abilities. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
---     shared: film.film's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
-local companions = require("companions")
-local converting_companion = require("picture.converting_companion")
-local films = require("film.film")
-local flattened_reading = require("picture.flattened_reading")
+--   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.platform_interface. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
+--     shared: video.video's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
+local companions = require("worker_process")
+local converting_companion = require("image.conversion_worker")
+local films = require("video.video")
+local flattened_reading = require("image.flattened_reading")
 local drawings = require("svg.drawings")
-local letters = require("svg.letters")
-local libraries_of = require("film.libraries")
-local pictures = require("picture.picture")
-local picture_libraries = require("picture.libraries")
+local letters = require("svg.text_outlines")
+local libraries_of = require("video.libraries")
+local pictures = require("image.image")
+local picture_libraries = require("image.libraries")
 local streams = require("net.streams")
-local writing = require("picture.writing")
+local writing = require("image.image_encoder")
 
 
 return function(shared, architecture, folder, fonts, unix_time)
@@ -35,7 +35,7 @@ return function(shared, architecture, folder, fonts, unix_time)
 		--: is(start, companions.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.CompanionPlaces); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
 		--: returns(Optional(streams.Stream), Optional(String))
 		for name in names:gmatch("%S+") do how.font_variables[name] = getenv(name) end
-		return start("picture/converting_start.lua", converting_companion.create_worker_arguments(quality, how))
+		return start("image/conversion_process_start.lua", converting_companion.create_worker_arguments(quality, how))
 	end
 	return { open_picture = picture.open, read_picture = picture.read, write_pictures = write_pictures, start_converter = start_converter, open_film = films(opts), problem_with_films = function()
 		local _, missing = libraries.find_full_library()

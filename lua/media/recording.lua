@@ -1,4 +1,4 @@
--- Recording what is there only now (media.live) for as long as wanted. docs/making.md
+-- Recording what is there only now (media.live_media) for as long as wanted. docs/making.md
 --
 --   Recorder: has_pictures: whether it can record them; otherwise they are lost, and only the sound is recorded
 --     record({ live, folder, seconds_per_piece, quality, pictures_per_second }, told): writes files into the folder, one after the other: each is a whole film of so many seconds, and is there
@@ -18,10 +18,10 @@
 --       isn't
 local files = require("files.file")
 local folders = require("folders.folder")
-local images = require("media.images")
-local live = require("media.live")
+local images = require("media.pixel_buffer")
+local live = require("media.live_media")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
+local mixing = require("media.audio_mixing")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")

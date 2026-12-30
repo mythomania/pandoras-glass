@@ -1,14 +1,14 @@
 -- places.lua [--write]: finds every place of the grammar for lua/formatting: programs grown by one or two tokens anywhere, of which those that show a new place are grown further. One that only
 -- lacks its end gets it from the messages of the parser, which say what it expects. So the grammar is what syntax.lua reads, and what it learns to read shows up here.
--- Compares them with lua/formatting/listed_places.lua. For places that aren't there yet, it says what the repository's style answers only by a general rule. It fails if there are any, or some are gone.
+-- Compares them with lua/formatting/grammar_position_list.lua. For places that aren't there yet, it says what the repository's style answers only by a general rule. It fails if there are any, or some are gone.
 --   --write: gives that file as it should be instead
--- It also looks for ways to write one program that no style is asked about: of all grown programs with the same tree, lua/formatting/plainest.lua has to make the same text.
+-- It also looks for ways to write one program that no style is asked about: of all grown programs with the same tree, lua/formatting/canonical_style.lua has to make the same text.
 local outside = ...
 local flat = require("annotated_lua.flat")
 local syntax = require("annotated_lua.syntax")
 local layout = outside.library("formatting.layout")
-local places = outside.library("formatting.places")
-local plainest = outside.library("formatting.plainest")
+local places = outside.library("formatting.grammar_positions")
+local plainest = outside.library("formatting.canonical_style")
 local source_edits = outside.library("text.source_edits")
 local spelling = outside.library("formatting.spelling")
 local styles = outside.library("formatting.style")
@@ -205,7 +205,7 @@ local known, gained = places.get_allowed_gaps(), {}
 for _, line in ipairs(lines) do
 	local what, key = line:match("^(%l+)\t(.*)$")
 	if not known[key] then
-		fail("a place that lua/formatting/listed_places.lua doesn't have: " .. key:gsub("\t", " ") .. ", as in `" .. found[key].text:gsub("\n", "\\n") .. "`")
+		fail("a place that lua/formatting/grammar_position_list.lua doesn't have: " .. key:gsub("\t", " ") .. ", as in `" .. found[key].text:gsub("\n", "\\n") .. "`")
 		local inside, after, before = key:match("^(.-)\t(.-)\t(.*)$")
 		gained[#gained + 1] = { inside = inside, after = after, before = before }
 	elseif known[key] ~= what then
@@ -222,7 +222,7 @@ for _, text in ipairs(styles.met_only_generally(own_style, gained)) do
 	fail("  in the repository's style, " .. text)
 end
 if #gained > 0 then
-	outside.print("Once the style answers them as it should: bin/pdog start=annotated_lua.run places.lua --write > lua/formatting/listed_places.lua")
+	outside.print("Once the style answers them as it should: bin/pdog start=annotated_lua.run places.lua --write > lua/formatting/grammar_position_list.lua")
 end
 
 -- Two texts of one program.

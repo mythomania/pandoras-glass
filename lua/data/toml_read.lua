@@ -7,7 +7,7 @@
 -- Node.spots: all places of its key. Node.spans: the lines that say something of it, with the comments right above and behind them; for one that has a line in brackets, all up to the next such line.
 -- What begins in a line in brackets has its value from behind its name on, so that each of them has another place.
 local language = require("data.language")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}

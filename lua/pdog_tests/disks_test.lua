@@ -1,8 +1,8 @@
--- What takes up the space in a folder (lua/disks/space_use.lua), and what is lost when a disk is divided anew (lua/disks/division.lua), from descriptions alone. Disks themselves are in
+-- What takes up the space in a folder (lua/disks/disk_usage.lua), and what is lost when a disk is divided anew (lua/disks/division.lua), from descriptions alone. Disks themselves are in
 -- lua/pdog_tests/by_hand/disks_test.lua.
 local division = require("disks.division")
 local neighbors = require("pdog_tests.neighbors")
-local space_use = require("disks.space_use")
+local space_use = require("disks.disk_usage")
 local support = ...
 local eq = support.eq
 

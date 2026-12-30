@@ -1,19 +1,19 @@
--- Searches that a person saved, each as a place: a list (pdog.search_rows) of what the search finds now, shown by pdog.ways.trash as the things that they are:
+-- Searches that a person saved, each as a place: a list (pdog.search_rows) of what the search finds now, shown by pdog.viewers.trash as the things that they are:
 -- a file or folder where it is, anything else as what is at its address. docs/properties.md, "A search saved as a place"
 --
 --   saved_searches.new(options) -> SavedSearches. options:
---     store: a things.store Store, where the saved words are kept, with what they were before. tools: results.Tools
---     look: pdog.looking's, as the search window searches files. in_store(words, told, among): the things that the app's store keeps properties of and that fit
+--     store: a object_store.store Store, where the saved words are kept, with what they were before. tools: results.Tools
+--     look: pdog.open_folder_search's, as the search window searches files. in_store(words, told, among): the things that the app's store keeps properties of and that fit
 --       the words (pdog.set_properties' find_kept); nil: there are none
 --     path_of(at): the path of the file or folder at an address, or nil. folder(path): the folder there, for hearing of changes. roots(): the paths of the folders that `look` searches
---     begin(at, listing): makes the listing what is at this address (a line in web.reaching's `begins`)
+--     begin(at, listing): makes the listing what is at this address (a line in web.resource_server's `begins`)
 --   SavedSearches:
 --     all() -> the saved words, in the order in which they were saved. at_of(words) -> the address of the place for these words. words_at(at) -> the words of a place; nil: it isn't one
---     has(words). save(words, told), remove(words, told): told as pdog.doing's Done, with a step that Undo takes back
+--     has(words). save(words, told), remove(words, told): told as pdog.undoable_actions's Done, with a step that Undo takes back
 --     changed(keys): the things with these keys (pdog.set_properties' key_of) may be found or no longer found, such as after a property of theirs was set:
 --       the lists that are followed search these again. nil: anything may be, and they search everything again
 --     named(places) -> places, with each saved search by its address, and from then on with those that are saved later
---     source(id, label, scope, open) -> a Source of the search window (pdog.sources): the saved searches, by their words
+--     source(id, label, scope, open) -> a Source of the search window (pdog.palette_sources): the saved searches, by their words
 --   saved_searches.is_at(at) -> whether this is the address of such a place
 --
 -- A list searches when it's listed. While it's followed, a change is searched for by itself: after `changed` the things that it names, and after a change in one of
@@ -22,17 +22,17 @@
 -- what changed (a kind was declared, a folder may have missed changes), and when the list is listed after nobody followed it.
 -- What is new deeper in a searched folder, in a folder that has nothing found yet, is found at the next search of everything.
 -- A search of everything has the search window's limits; what changes afterwards is added beyond them.
-local looking = require("pdog.looking")
+local looking = require("pdog.open_folder_search")
 local folders = require("folders.folder")
-local doing = require("pdog.doing")
+local doing = require("pdog.undoable_actions")
 local palettes = require("ui.palette")
 local results = require("results")
 local search_rows = require("pdog.search_rows")
 local set_properties = require("pdog.set_properties")
-local sources = require("pdog.sources")
-local stores = require("things.store")
-local texts = require("unicode.texts")
-local thing = require("pdog.thing")
+local sources = require("pdog.palette_sources")
+local stores = require("object_store.store")
+local texts = require("unicode.text_operations")
+local thing = require("pdog.resource")
 
 --: local Row = search_rows.Row
 --: local Changes = search_rows.Changes

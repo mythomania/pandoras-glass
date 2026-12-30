@@ -1,4 +1,4 @@
--- Chromium as a web engine (pages.engine), without any window: what it shows, and that nothing of a page from strangers gets out.
+-- Chromium as a web engine (pages.web_engine), without any window: what it shows, and that nothing of a page from strangers gets out.
 local M = {}
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
@@ -389,10 +389,10 @@ for name, impl in pairs(IMPLS) do
 	end
 end
 
--- A page in a frame of a page of ours (pages.framed), in a browser that nothing else keeps from the network: Chromium, asked directly.
+-- A page in a frame of a page of ours (pages.sandboxed_iframe), in a browser that nothing else keeps from the network: Chromium, asked directly.
 function M.lets_nothing_out_of_a_frame()
 	local eq, world = support.eq, neighbors.new(support)
-	local asking, framed, html = require("pages.asking"), require("pages.framed"), require("pages.html")
+	local asking, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
 	local source, links = framed.html((html.read((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
 	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)

@@ -5,7 +5,7 @@
 --   bin/luajit lua/pdog_tests/bind/one.lua cases <folder>
 --   bin/luajit lua/pdog_tests/bind/one.lua layouts <library>: what the header reader says of a library's headers, against the compiler
 --   bin/luajit lua/pdog_tests/bind/one.lua any <library> <first seed> <last seed>
---   bin/luajit lua/pdog_tests/bind/one.lua random <first seed> <last seed> [root]: looks for wrong rules in lua/bind/derive.lua, with libraries and programs that nobody wrote: see random.lua.
+--   bin/luajit lua/pdog_tests/bind/one.lua random <first seed> <last seed> [root]: looks for wrong rules in lua/bind/call_plan_builder.lua, with libraries and programs that nobody wrote: see random.lua.
 --     Prints each seed that something is wrong with, and what. root: another copy of the repository, to test that
 local ROOT = arg[0]:match("^(.*)/lua/pdog_tests/[^/]*/[^/]*$") or "."
 local programs, building = dofile(ROOT .. "/lua/pdog_tests/bind/building.lua")(ROOT, "lua/pdog_tests/bind/one.lua")

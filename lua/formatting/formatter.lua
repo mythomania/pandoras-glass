@@ -5,11 +5,11 @@
 -- So an editor can apply each edit where it is, and keep what is selected.
 --
 -- Nothing comes out that isn't the same program: what would is read again, its tree, annotations and comments are compared, and so is the bytecode, and formatting it once more has to change nothing.
-local comparing = require("formatting.comparing")
+local comparing = require("formatting.same_program")
 local edits = require("text.source_edits")
 local layout = require("formatting.layout")
-local places = require("formatting.places")
-local programs = require("formatting.program")
+local places = require("formatting.grammar_positions")
+local programs = require("formatting.flat_syntax_tree")
 local spelling = require("formatting.spelling")
 local styles = require("formatting.style")
 

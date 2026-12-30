@@ -1,5 +1,5 @@
 -- What files say inside about themselves (a film's length, a picture's dimensions), for lists that show it of many files: taken from an index where one has read the file, else read a few
--- at a time and kept. The reader is the one that the index and the search have (files.finding's ReadProperties), so a value is the same everywhere.
+-- at a time and kept. The reader is the one that the index and the search have (files.file_search's ReadProperties), so a value is the same everywhere.
 --
 --   read_values.new(options) -> a Named. options:
 --     tools: now_ms, wake. reader. names: the properties that lists show; others aren't kept
@@ -16,10 +16,10 @@
 --
 -- One copy outside of memory: what an index has isn't saved here, and what was saved is dropped once an index turns out to have it. Saved is only what was read with this reader and
 -- these names: a file from another version of either is ignored.
-local file_finding = require("files.finding")
+local file_finding = require("files.file_search")
 local files = require("files.file")
-local property = require("finding.property")
-local telling = require("finding.telling")
+local property = require("search.property")
+local telling = require("search.index_protocol")
 
 local M = {}
 

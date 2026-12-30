@@ -1,6 +1,6 @@
--- Files with tables (things.rows), in SQLite.
+-- Files with tables (object_store.sqlite_database), in SQLite.
 local support = ...
-local rows = require("things.rows")
+local rows = require("object_store.sqlite_database")
 
 local eq = support.eq
 local library = support.sqlite

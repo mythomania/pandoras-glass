@@ -22,7 +22,7 @@ if arg[1] == "orphan" then
 		pid = c.posix_spawn(...)
 		return pid
 	end }, { __index = c })
-	local start = require("locked.process")({ start = require("linux.locked")({ c = noting, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
+	local start = require("sandboxed_process.process")({ start = require("linux.sandboxed_process")({ c = noting, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
 		read_file = require("linux.files")(c, sys.memory).read_file, now_ms = now_ms }), schedule = socket.schedule, now_ms = now_ms, log = print })
 	local process = assert(start({ directory = root .. "/lua/pdog_tests/", module = "locked/work", libraries = {},
 		readable = {}, limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 5000 }))
@@ -56,7 +56,7 @@ for name in ([[read write pread64 pwrite64 pwritev2 lseek fstat close brk munmap
 	may[c["SYS_" .. name]] = true
 end
 
-local helps, why = require("linux.lock")(c, sys.architecture, { memory = 2 ^ 30, file = 4096 })
+local helps, why = require("linux.seccomp_filter")(c, sys.architecture, { memory = 2 ^ 30, file = 4096 })
 if helps == nil then error(why, 0) end
 
 local function whole(value) return ffi.new("long", value) end

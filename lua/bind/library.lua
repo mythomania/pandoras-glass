@@ -1,9 +1,9 @@
 -- Reads the headers and claims of a library, and derives how its functions are called. Files are read by a function that is
 -- passed in, so this works on any machine that has these files.
 --
--- library(entry, read, platform) -> a Library, or nil and a Trouble. entry: see kept.lua. read(path) -> the bytes of a file, or nil;
---   platform: a name of platforms.lua
--- library:derive(names, version) -> a Derived, see derive.lua. version?: the available one, or "" if unknown.
+-- library(entry, read, platform) -> a Library, or nil and a Trouble. entry: see binding_cache.lua. read(path) -> the bytes of a file, or nil;
+--   platform: a name of c_platform.lua
+-- library:derive(names, version) -> a Derived, see call_plan_builder.lua. version?: the available one, or "" if unknown.
 --   Without it, the version of the entry
 -- library:callable() -> the names of all functions, cases of functions, and structs that can be used
 -- library:teller() -> { name, before }: the function that reports the library's version, and the text before the number;
@@ -13,10 +13,10 @@
 local comments = require("bind.comments")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
-local derive = require("bind.derive")
+local derive = require("bind.call_plan_builder")
 local expressions = require("bind.expressions")
-local kept = require("bind.kept")
-local platforms = require("bind.platforms")
+local kept = require("bind.binding_cache")
+local platforms = require("bind.c_platform")
 local preprocess = require("bind.preprocess")
 local source_file = require("annotated_lua.source_file")
 

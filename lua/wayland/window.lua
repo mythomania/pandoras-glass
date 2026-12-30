@@ -4,7 +4,7 @@
 --   window.problem_with(socket, close_fd, where) -> why there can't be a window there, or nil;
 --     socket: a new connection to the compositor, which this function closes
 --   window.open(system, opts, where) -> window, or nil and why
---     where: window.places' Where; nil: an ordinary window
+--     where: window.pinning' Where; nil: an ordinary window
 --     system:
 --       socket: a connection to the compositor (linux.sockets)
 --       descriptors: linux.descriptors
@@ -13,8 +13,8 @@
 --       log(message)
 --       read_keymap(text) -> keyboard, or nil and why (input.keyboard)
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
---       hyprland: wayland.hyprland, or nil on other compositors
---       desktop: for other desktops that provide window positions (wayland.placing); or nil
+--       hyprland: wayland.hyprland_ipc, or nil on other compositors
+--       desktop: for other desktops that provide window positions (wayland.window_positions); or nil
 --       attaches() -> whether what is beside a window is to be a part of it where the desktop allows that, and no popup (wayland.popup's attach)
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
@@ -22,11 +22,11 @@
 --     opts: window.window's Options. xdg-shell doesn't support "floats", but tiling
 --       compositors float windows that can't be resized
 -- The window and its events are described in window.window. Times are the compositor's. Moving popups requires version 3 of xdg_wm_base.
-local blurs = require("wayland.blur")
-local cards = require("linux.card")
+local blurs = require("wayland.background_blur")
+local cards = require("linux.gpu_process")
 local connection = require("wayland.connection")
 local cursor = require("wayland.cursor")
-local hyprland = require("wayland.hyprland")
+local hyprland = require("wayland.hyprland_ipc")
 local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")
 local input_methods = require("input.input_method")
@@ -34,25 +34,25 @@ local keyboards = require("input.keyboard")
 local layers = require("wayland.layer")
 local libc = require("c.libc")
 local memory = require("bind.memory")
-local placed = require("window.placed")
-local placing = require("wayland.placing")
-local places = require("window.places")
-local tagged = require("wayland.tagged")
+local placed = require("window.saved_position")
+local placing = require("wayland.window_positions")
+local places = require("window.pinning")
+local tagged = require("wayland.toplevel_tag_pinning")
 local popups = require("wayland.popup")
 local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local region = require("draw.region")
-local selections = require("wayland.selections")
+local selections = require("wayland.data_exchange")
 local sockets = require("linux.sockets")
 local surfaces = require("wayland.surface")
 local text_input = require("wayland.text_input")
 local touches = require("wayland.touch")
 local windows = require("window.window")
 local window_popups = require("window.popup")
-local window_selections = require("window.selections")
+local window_selections = require("window.data_exchange")
 local window_text_input = require("window.text_input")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local bit = require("bit")
@@ -1055,7 +1055,7 @@ end
 function Window:set_input_region(rects)
 	--: is(rects, Optional(List(window_popups.Rect)))
 	--: returns()
-	-- On Hyprland, an input region would keep the pointer from every window there (see let_through in wayland.hyprland).
+	-- On Hyprland, an input region would keep the pointer from every window there (see let_through in wayland.hyprland_ipc).
 	if self.own then
 		self.taking = rects
 		return

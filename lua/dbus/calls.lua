@@ -15,21 +15,21 @@
 --     player.hear.Seeked(object, function(signal, problem) ... signal.Position ... end)
 --     player.follow(object, {}, function(properties, problem) ... properties.PlaybackStatus ... end)
 --
---   All but follow return a function that stops it; follow is that of dbus.live, and returns { again, stop }.
+--   All but follow return a function that stops it; follow is that of dbus.mirrored_objects, and returns { again, stop }.
 --   The functions below are for what is only known while the program runs:
 --   calls.dynamic(object, interface, callable, arguments, options, done) -> stop. callable: one of a description. arguments: values
---     (dbus.values) for its inputs; done(list of values for its outputs, problem)
+--     (dbus.variant_values) for its inputs; done(list of values for its outputs, problem)
 --   calls.dynamic_signal(object, interface, signal, heard) -> stop: heard(list of values, problem, path)
 --
 -- What isn't as described is the problem "unfit": a wrong description can't put a value of another type anywhere.
 local descriptions = require("dbus.description")
 local libc = require("c.libc")
 local messages = require("dbus.messages")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local M = {}
 

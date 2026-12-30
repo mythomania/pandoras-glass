@@ -1,5 +1,5 @@
 -- What the locked processes of lua/pdog_tests/locked_test.lua do: whatever the text of a question says.
-local message = require("locked.message")
+local message = require("sandboxed_process.message")
 
 return function(sys)
 	local memory = sys.memory

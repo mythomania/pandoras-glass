@@ -2,14 +2,14 @@
 --
 --   indexed_window.open(options, pending) -> nil, or why there's no window. pending: a folder that is to be indexed, which somebody has to agree to first; nil: none
 --     folders: pdog.indexed_folders'. shown(path): as people read it. bytes(count): as people read it. open_settings(): the file with the settings
-local bindings = require("ui.bindings")
-local edged = require("ui.edged")
+local bindings = require("ui.input_bindings")
+local edged = require("ui.window_border")
 local elements = require("ui.elements")
 local indexed_folders = require("pdog.indexed_folders")
-local keeping = require("ui.kept")
-local seens = require("pdog.seen")
-local shown = require("ui.shown")
-local things = require("ui.things")
+local keeping = require("ui.persistent_state")
+local seens = require("pdog.theme")
+local shown = require("ui.window_renderer")
+local things = require("ui.page_description")
 local ui_windows = require("ui.window")
 
 local M = {}

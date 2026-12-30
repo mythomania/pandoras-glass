@@ -12,9 +12,9 @@ local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "sqlite" }, only_c = true })
-local stores = library.require("things.store")
-local contents = library.require("things.contents")
-local rows = library.require("things.rows")
+local stores = library.require("object_store.store")
+local contents = library.require("object_store.blob_files")
+local rows = library.require("object_store.sqlite_database")
 local files = library.require("linux.files")(sys.c, sys.memory)
 ffi.cdef([[
 	typedef struct { long s; long ns; } store_test_time;

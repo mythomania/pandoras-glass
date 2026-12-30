@@ -3,7 +3,7 @@
 --
 --   radios.new() -> radios; create one for each UI, outside of its parts
 --   radios:is(o): for the group; radios:radio(o, key): for each radio button
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 
 local M = {}

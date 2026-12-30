@@ -1,16 +1,16 @@
 -- Guesses missing facts about a library from common conventions of C libraries. The last resort, after headers, comments and looked-up claims.
--- Guesses can be wrong, so functions that depend on them may only be called in a separate process that can fail safely (apart.libraries), never in
+-- Guesses can be wrong, so functions that depend on them may only be called in a separate process that can fail safely (library_process.libraries), never in
 -- the program itself. docs/c.md, "One principle", has no exceptions there.
 --
 --   conventions(library, wanted) -> claims as text, for library.lua's `claims`. library: of library.lua, with the known claims. wanted: the functions that
 --     need claims, or nil for all in the headers
 --
--- It only answers questions that derive.lua asks, so looked-up claims take precedence. Each answer names its convention. A wrong one is corrected by a claim
+-- It only answers questions that call_plan_builder.lua asks, so looked-up claims take precedence. Each answer names its convention. A wrong one is corrected by a claim
 -- in the library's own file, with overrules("convention", ...) if it contradicts.
 local expressions = require("bind.expressions")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
-local derive = require("bind.derive")
+local derive = require("bind.call_plan_builder")
 
 --: local Type = expressions.Type
 --: local Param = expressions.Param
@@ -131,7 +131,7 @@ local function object_of(type)
 	return to and to.kind == "void" and named(type) or nil
 end
 
--- `typedef void CURL;` and `typedef void *cmsHPROFILE;` declare object types like `struct x;` does. derive.lua only supports structs, so
+-- `typedef void CURL;` and `typedef void *cmsHPROFILE;` declare object types like `struct x;` does. call_plan_builder.lua only supports structs, so
 -- each is converted to an incomplete struct. To C, both are just addresses.
 local function name_objects(header)
 	--: is(header, Header)
@@ -421,7 +421,7 @@ return function(library, wanted)
 		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
 		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
 	end
-	-- derive.lua doesn't ask for this, but in most libraries options can be NULL without the header saying so.
+	-- call_plan_builder.lua doesn't ask for this, but in most libraries options can be NULL without the header saying so.
 	local looked_up = {}
 	--: is(looked_up, Set(String))
 	-- The objects that some function returns a pointer to.

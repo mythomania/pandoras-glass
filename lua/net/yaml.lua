@@ -4,7 +4,7 @@
 --   yaml.read(text) -> value, or nil and why not, with the line. yaml.value(node) -> that of a node of data.yaml_read
 local json = require("web.json")
 local reader = require("data.yaml_read")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 
 local M = {}
 

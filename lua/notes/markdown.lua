@@ -18,11 +18,11 @@
 --   markdown.tasks(document, reading, content) -> each item with a box: { block, is_done, from_source, to_source, text: of its line, without the box }
 local documents = require("documents.document")
 local hash = require("web.hash")
-local keepings = require("notes.keeping")
+local keepings = require("notes.notebook_backend")
 local markdown = require("documents.markdown")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 

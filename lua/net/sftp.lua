@@ -3,17 +3,17 @@
 --
 --   sftp.service(text) -> a Read: what data/net/sftp.packets says
 --   sftp.connect(tools, reach, read) -> a Connection (net.service), which opens its session by itself, and again after it has ended. reach: something
---     that speaks it, such as linux.speaking's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
+--     that speaks it, such as linux.stdio_stream's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
 --
 -- Its requests are operations under their own names. By hand there are "get", "put" and "list" besides, as a server gives and takes only a
 -- piece at a time, and "rename-over", which only servers with posix-rename@openssh.com have. Handles belong to a session, so they are gone with it. Names and contents are bytes.
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local packets = require("net.packets")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

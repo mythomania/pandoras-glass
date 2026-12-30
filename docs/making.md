@@ -10,7 +10,7 @@ Films that were opened and films that were edited have the same type.
 - **A Picture maps positions to colors.** Photos have a `Frame`; colors, gradients, noise and text are unbounded until they're framed. Lengths are in the picture's own pixels. Rendering at a larger `scale` keeps text, gradients and SVG sharp.
 - **A Sound maps time to pressure.** It gets a sample rate and channels only when it's mixed.
 - **Animated numbers** are a `Value`: a number or keyframes. They're resolved before rendering, so painters only handle still pictures.
-- Sources are the actual objects, not names or paths. `media.saved` serializes a film as JSON, with names for the sources supplied by the caller. It can also read untrusted JSON.
+- Sources are the actual objects, not names or paths. `media.saved_projects` serializes a film as JSON, with names for the sources supplied by the caller. It can also read untrusted JSON.
 - Per-pixel calculations are a `Formula`, which is a value, because functions couldn't be serialized.
 
 `painting.paint` evaluates a Picture step by step. Each step is done by a `Painter`, and `painting.first_of(painters)` selects the first one that supports it. `why_not(step)` returns why a painter can't. A `Mixer` does the same for sounds. Steps aren't combined into one command, so each step with an external program
@@ -79,4 +79,4 @@ A `Live` source is a camera, microphone, screen or stream. `live.newest` makes i
 
 `own_player` plays any Film while rendering it. Audio is the clock, and late frames are dropped. While the user drags the position, frames are finished one after the other, each for the current position, because restarting on every move would never finish one. For films from files, prefer `opened.start_player` if there is one: it reads ahead and seeks faster.
 
-Logs (`*_watched.lua`) contain only the size of pictures, sounds and text, unless content is requested. `look` is called for every frame, so exclude it by name if you don't want it in the log.
+Logs (`*_observer.lua`) contain only the size of pictures, sounds and text, unless content is requested. `look` is called for every frame, so exclude it by name if you don't want it in the log.

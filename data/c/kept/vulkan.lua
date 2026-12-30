@@ -1,4 +1,4 @@
--- Made by lua/gpu/from_khronos/write.lua from Khronos' description of Vulkan 1.4.363 and lua/gpu/from_khronos/chosen.lua: a
+-- Made by lua/gpu/from_khronos/write_bindings.lua from Khronos' description of Vulkan 1.4.363 and lua/gpu/from_khronos/allowed_calls.lua: a
 -- Description, as lua/bind/core.lua takes it, and the constants.
 return { description = {
 declarations = {
@@ -1249,7 +1249,7 @@ local function put_VkDeviceCreateInfo(p, v, held)
 	core.some("VkDeviceCreateInfo.ppEnabledExtensionNames", v.ppEnabledExtensionNames, 0, 64)
 	local names = core.scratch(type_address, #v.ppEnabledExtensionNames)
 	for i, one in ipairs(v.ppEnabledExtensionNames) do
-		core.right(extensions[one], "VkDeviceCreateInfo.ppEnabledExtensionNames", "it isn't one of chosen.lua's")
+		core.right(extensions[one], "VkDeviceCreateInfo.ppEnabledExtensionNames", "it isn't one of allowed_calls.lua's")
 		names[i - 1] = core.scratch_text(one)
 	end
 	p.ppEnabledExtensionNames = names

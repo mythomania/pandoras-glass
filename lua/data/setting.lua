@@ -6,7 +6,7 @@
 --   setting.differences(language, before, after) -> what was done to the values, each at the innermost place that says it; nil if one of them can't be read. A list counts as one value
 --   setting.join(language, base, mine, theirs) -> theirs with what mine did to base, and what theirs did otherwise at the same places, where it has mine now; or nil if that can't be done
 local language = require("data.language")
-local parts = require("data.parts")
+local parts = require("data.edit_parts")
 local edits = require("text.edit")
 
 local M = {}

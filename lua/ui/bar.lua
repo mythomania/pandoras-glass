@@ -3,10 +3,10 @@
 --
 --   bar.new() -> bar
 --   bar:shows() -> from, to: the visible part of the whole, from 0 to 1. A view measures it by height: of its items that have been in view as they are, of the
---     others as an estimate (ui.heights), so it can change a little as more of them come into view.
+--     others as an estimate (ui.item_height_estimates), so it can change a little as more of them come into view.
 --   bar:go(from): scrolls the view to this position
 --   bar.thumb(from, to, length, least) -> start, size of the thumb on a track of this length; size is at least least
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 
 local M = {}
 

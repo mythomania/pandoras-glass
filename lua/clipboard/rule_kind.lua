@@ -3,9 +3,9 @@
 --   rule_kind.KIND: a rule, for data.declared. rule_kind.USUAL: the rules that count if nobody has written any. rule_kind.condition_of(name, value) -> the condition that this field of `when` means
 local declared = require("data.declared")
 local json = require("web.json")
-local types = require("net.types")
-local property = require("finding.property")
-local values = require("web.values")
+local types = require("net.service_types")
+local property = require("search.property")
+local values = require("web.argument_validation")
 
 local M = {}
 

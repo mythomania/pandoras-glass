@@ -12,7 +12,7 @@ local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
 local results = require("results")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 local floor = math.floor

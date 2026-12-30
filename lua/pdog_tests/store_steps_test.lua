@@ -1,4 +1,4 @@
--- The store (things.store) against lua/pdog_tests/store/simple.lua, which means the same with plain tables. SEED chooses the random steps, COUNT how many.
+-- The store (object_store.store) against lua/pdog_tests/store/simple.lua, which means the same with plain tables. SEED chooses the random steps, COUNT how many.
 local support = ...
 local simple = require("pdog_tests.store.simple")
 
@@ -270,7 +270,7 @@ local function random_steps(seed, count, is_slow)
 			return not trouble, trouble or later or true
 		end
 
-		local writer = assert(require("things.rows").open(support.sqlite, path))
+		local writer = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
 				local k = random(2)

@@ -13,7 +13,7 @@
 --   grid:takes(key): whether key() uses this key, so it must not go to anything else
 --   grid:show(table): a different state of the same table, for example after saving. The position is kept
 --   grid:again(): the rows of the table have changed
---   grid:heard(what): something was changed (tables.changed.What)
+--   grid:heard(what): something was changed (tables.table_edits.What)
 --   grid:let_change(so): turns editing on or off. If it's off, typing, pasting and deleting only show why they aren't possible. grid.can_change
 --   grid:begin(text): starts editing the active cell with this text, or with its content if nil. grid.typed: the cell being edited, or nil
 --   grid:finish(text, how): ends editing. how: "down", "up", "right", "left": moves on; "stay"; "away": the user pressed elsewhere. grid:give_up(): discards the edit
@@ -39,15 +39,15 @@
 --   grid:is_chosen(line, column), grid:is_row_chosen(line), grid:line_numbered(number)
 --   grid:wide(column, letters): sets a width; nil: fits it to the content
 --   The keyboard behavior is what the grid pattern of the ARIA Authoring Practices and spreadsheets have in common. Where they differ, it follows ARIA.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local json = require("web.json")
-local pasted = require("tables.pasted")
-local property = require("finding.property")
+local pasted = require("tables.tab_separated_cells")
+local property = require("search.property")
 local results = require("results")
 local searching = require("ui.search")
 local tables = require("tables.table")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 

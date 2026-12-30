@@ -2,10 +2,10 @@
 --
 --   text_help(around, tools, field, type) -> the field's help; the one that it has, if there is one. type: the id of the Way whose settings hold for it. field:help_with(nil) closes it
 local field_help = require("ui.field_help")
-local fields = require("ui.field")
-local jumps = require("pdog.jumps")
+local fields = require("ui.text_field")
+local jumps = require("pdog.text_navigation")
 local results = require("results")
-local way = require("pdog.way")
+local way = require("pdog.viewer")
 
 return function(around, tools, field, type_name)
 	--: is(around, way.ViewerContext); is(tools, results.EventLoop); is(field, fields.Field); is(type_name, String)

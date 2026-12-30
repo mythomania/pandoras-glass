@@ -1,11 +1,11 @@
--- org.freedesktop.import1.Transfer, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
+-- org.freedesktop.import1.Transfer, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Progress
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.import1.Transfer"
 
@@ -161,7 +161,7 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
 	--: is(object, services.ObjectProxy)
 	--: is(options, services.CallOptions)

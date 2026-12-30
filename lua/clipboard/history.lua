@@ -8,7 +8,7 @@
 --     heard(source): something was copied. Remembers it if the rules say so. Never fails, only logs
 --     find(words, told), one(name, told): from both shelves, newest first
 --     on_shelf(told): what the person put on the shelf, newest first. put(source, how, told): puts something there, also while the history is off or paused, as it isn't a copy; told(copy), or told(nil, why)
---       How: name, title: nil: from the content. only_copies: as in clipboard.shelf. at: when it was put there, in Unix time; nil: now
+--       How: name, title: nil: from the content. only_copies: as in clipboard.clipboard_history_store. at: when it was put there, in Unix time; nil: now
 --     set_on_shelf(copies, is_on, told): puts copies there, or removes them; what was only there is gone then, but can be put there again for a day
 --     last(): the copy that is on the clipboard, as far as known, if it's remembered. last_from_before(told): the one that was on it when the program ended last, or told(nil) if that wasn't remembered, or something else has been copied since
 --     put_back(copy): it was put on the clipboard again without anybody copying it
@@ -22,10 +22,10 @@
 --     is_encrypted, is_removable: it's from a file on such a disk
 local formats = require("clipboard.formats")
 local hash = require("web.hash")
-local property = require("finding.property")
+local property = require("search.property")
 local rule_kind = require("clipboard.rule_kind")
 local rules = require("clipboard.rules")
-local shelves = require("clipboard.shelf")
+local shelves = require("clipboard.clipboard_history_store")
 
 local M = {}
 

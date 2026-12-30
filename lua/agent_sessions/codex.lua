@@ -1,7 +1,7 @@
 -- Codex as a session.Agent, through its app server (https://developers.openai.com/codex/app-server): JSON-RPC over the lines of `codex app-server`.
 --
 --   codex(options) -> a session.Agent. options:
---     agent_sessions.kept's AgentBasics. Each session has a program of its own, so ending it ends all that it started
+--     agent_sessions.persistent_sessions's AgentBasics. Each session has a program of its own, so ending it ends all that it started
 --     tools. known: agent_sessions.known's. codex_path: of the program. model_name: nil: what its settings say
 --     client_version: of this program, which the service of the model is told, too
 --
@@ -11,17 +11,17 @@
 local codex = require("services.codex")
 local items = require("agent_sessions.codex_items")
 local json = require("web.json")
-local kept = require("agent_sessions.kept")
-local kept_programs = require("kept_programs.kept_program")
+local kept = require("agent_sessions.persistent_sessions")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local rpc = require("net.rpc")
-local rpc_talking = require("kept_programs.rpc_talking")
-local running = require("agent_sessions.running")
+local rpc_talking = require("persistent_processes.json_rpc_client")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local services = require("net.service")
 local sessions = require("agent_sessions.session")
-local talking = require("kept_programs.talking")
+local talking = require("persistent_processes.message_client")
 
 --: local Json = json.Json
 --: local Fields = schema.Fields

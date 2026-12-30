@@ -15,7 +15,7 @@
 -- What an edit does never depends on what is folded, and it opens what it changes.
 -- Fold: from, to: the hidden bytes, whole lines with their breaks; lines: how many. An end of the text without a break stays visible.
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -115,7 +115,7 @@ local function blocks(content, at, is_one)
 		return false
 	end)
 	if not is_done then
-		-- Without a break at its end, the last line can't be hidden (text.long).
+		-- Without a break at its end, the last line can't be hidden (text.virtualized_layout).
 		local last = pieces.get_text_range(content, content.bytes - 1, content.bytes)
 		if last == "\n" or last == "\r" then begins(content.bytes) end
 		close(0)

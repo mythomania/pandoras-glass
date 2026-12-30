@@ -3,7 +3,7 @@
 --
 --   dmabuf(conn, take, close) -> a Dmabuf, or nil if the compositor doesn't support
 --     them. conn: wayland.connection; take, close: linux.descriptors'
---   prepare(card): tells the card (linux.card) which one the compositor uses,
+--   prepare(card): tells the card (linux.gpu_process) which one the compositor uses,
 --     and tests whether it accepts its pictures. Call it before drawing;
 --     it doesn't wait for the answer
 --   works(card, w, h): whether pictures of that size can be passed on
@@ -11,10 +11,10 @@
 --   buffer(export, w, h, translucent, on_release) -> a wl_buffer; closes the
 --     export's descriptor
 --   close(): has to be called before the connection is closed
-local cards = require("linux.card")
+local cards = require("linux.gpu_process")
 local connection = require("wayland.connection")
 local libc = require("c.libc")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local floor = math.floor
 local u32, read_u32 = wire.u32, wire.read_u32

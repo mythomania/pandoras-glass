@@ -9,7 +9,7 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 `lua/picture/metadata/` works in two steps, each with a list that others can be added to:
 
 1. **Containers** (`containers.lua`) find metadata in a file and return it as **blocks**: EXIF, XMP, IPTC, color profile, text with a keyword, or something unknown with its name and size. There is one for each of PNG, JPEG, WebP, GIF, TIFF, and HEIC and AVIF.
-2. **Readers** (in `interpreting.lua`) turn blocks into named values. Each gets all blocks and adds a section for what it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is. Programs that generate images are a list of their own, in `generators.lua`.
+2. **Readers** (in `interpreting.lua`) turn blocks into named values. Each gets all blocks and adds a section for what it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is. Programs that generate images are a list of their own, in `ai_generator_metadata.lua`.
 
 | Source | Where it's found |
 |---|---|
@@ -25,9 +25,9 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 **Security.** Files come from strangers. The parsers are our own Lua code on strings, as for ZIP and tar (interfaces.md), so a malicious file can't corrupt memory and no sandboxed process is needed. Every read checks bounds, and there are limits for the number of blocks and tags, nesting, and the size of decompressed text (16 MB). An error affects only the block it's in, which is listed under "Not read" with the reason.
 
-**Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `picture.picture`, with `is_stored` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
+**Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `image.image`, with `is_stored` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
 
-**Krita and OpenRaster files** (docs/media.md, "Files with a flattened image inside") have their facts in XML inside the zip. `picture.metadata.reading` gets `flattened` and asks it when a file begins as one of them. Shown: the document (title, subject, description, keywords, author, license, when it was made and changed, editing time), the image (resolution, color model, bit depth, profile, software), and the layers as a tree, each a line with its kind, whether it's visible, its opacity and its blend mode. `description` (also the title), `keywords`, `author`, `software`, `width_px` and `height_px` become properties. XML that can't be read is said under "Not read", and the image still shows.
+**Krita and OpenRaster files** (docs/media.md, "Files with a flattened image inside") have their facts in XML inside the zip. `image.metadata.image_metadata` gets `flattened` and asks it when a file begins as one of them. Shown: the document (title, subject, description, keywords, author, license, when it was made and changed, editing time), the image (resolution, color model, bit depth, profile, software), and the layers as a tree, each a line with its kind, whether it's visible, its opacity and its blend mode. `description` (also the title), `keywords`, `author`, `software`, `width_px` and `height_px` become properties. XML that can't be read is said under "Not read", and the image still shows.
 
 ## Showing
 
@@ -46,7 +46,7 @@ The user's own tool shows a ComfyUI image in tabs: the most important values, th
 - **What it shows:** nodes with their title, inputs, outputs and values; links in the color of their type; groups; which nodes are muted, bypassed or collapsed. Positions, sizes and colors are those of the workflow.
 - **Where:** in every window that shows JSON, so for metadata and for workflow files. Ctrl+T goes from the tree to the graph, if the data has one, then to the text, then back. "Show as graph" is in the menu too. If there are several graphs, such as a workflow and a subgraph in it, it's the one that contains the selected entry.
 - **Beside the graph** is an outline: a line for each node, which opens to its inputs, outputs and values. Long texts are whole there. Selecting a node in one selects it in the other. Ctrl+C copies a value or the values of a node, Enter on an input goes to the node it comes from, and Ctrl+F searches titles, types and values.
-- **Moving and zooming** are those of `ui.plane`, as for images: drag, Ctrl+wheel, touchpad, Ctrl++ and Ctrl+-, and +, - and 0 when the graph has the focus. The lens draws the graph anew at its scale, so text in it is sharp.
+- **Moving and zooming** are those of `ui.zoomable_plane`, as for images: drag, Ctrl+wheel, touchpad, Ctrl++ and Ctrl+-, and +, - and 0 when the graph has the focus. The lens draws the graph anew at its scale, so text in it is sharp.
 - **View only.** Changes are made in the tree or the text.
 
 | Part | Does |
@@ -54,12 +54,12 @@ The user's own tool shows a ComfyUI image in tabs: the most important values, th
 | `lua/graphs/graph.lua` | the value: nodes, ports, values, links, groups. `graph.new` takes what a reader found and makes it safe (below). It knows nothing about ComfyUI |
 | `lua/graphs/comfyui.lua` | a reader: from a workflow, a subgraph, or a prompt (the nodes that were run) to a graph |
 | `lua/graphs/layered.lua` | positions for nodes without any: columns in the direction of the links, ordered by where their links come from |
-| `lua/graphs/drawing.lua` | draws the visible part at a scale (`large` of `ui.shown`) |
+| `lua/graphs/drawing.lua` | draws the visible part at a scale (`large` of `ui.window_renderer`) |
 | `lua/pdog/graph_view.lua` | the page: plane, outline, search, copying |
 
 A second format needs only another reader in the list of `lua/pdog/graph_view.lua`.
 
-**Only what is visible is drawn.** Nodes and links are found with `draw.boxes`. Text is only laid out where it's large enough to be read, and parts of a node that would be smaller than a few pixels are left out. So the work depends on what is visible, not on the size of the workflow.
+**Only what is visible is drawn.** Nodes and links are found with `draw.bounding_box_index`. Text is only laid out where it's large enough to be read, and parts of a node that would be smaller than a few pixels are left out. So the work depends on what is visible, not on the size of the workflow.
 
 **Workflows come from strangers,** so `graph.new` assumes nothing:
 
@@ -121,7 +121,7 @@ An edited image, which is cropped or has a drawing on it, keeps the format of th
 
 ## Removing
 
-"Save a copy without metadata" (`removing.lua`) writes a new file beside the original, which can be undone. The original isn't changed. If the image is cropped, the copy is of what is seen, as under Pixels. The pixels aren't encoded again, except as noted below.
+"Save a copy without metadata" (`remove_metadata.lua`) writes a new file beside the original, which can be undone. The original isn't changed. If the image is cropped, the copy is of what is seen, as under Pixels. The pixels aren't encoded again, except as noted below.
 
 | Format | Kept | Everything else is removed |
 |---|---|---|
@@ -152,9 +152,9 @@ Metadata fits finding.md without changes to it: it becomes properties of the fil
 | `description` (also the title), `keywords`, `author`, `software` | text | `keywords:sea` |
 
 - **Words without a name** are searched in all of these, as in names and texts. `camera:` alone finds everything that has a camera.
-- **`lua/pdog/typed_search.lua`** turns what was typed into conditions.
-- **`ReadProperties`** (`lua/files/finding.lua`) is a function from a file to its properties, beside `ReadText`, with a version. `reading.properties` implements it for images.
-- **Only parts of a file are read** (`in_parts.lua`): usually its first 64 KB, and for PNG the last 64 KB as well. TIFF, HEIC, AVIF and GIF are read whole, up to 32 MB.
+- **`lua/pdog/search_query.lua`** turns what was typed into conditions.
+- **`ReadProperties`** (`lua/files/file_search.lua`) is a function from a file to its properties, beside `ReadText`, with a version. `reading.properties` implements it for images.
+- **Only parts of a file are read** (`metadata_segments.lua`): usually its first 64 KB, and for PNG the last 64 KB as well. TIFF, HEIC, AVIF and GIF are read whole, up to 32 MB.
 - **With an index,** a file is only read again if its size or time changed, or the version of `ReadProperties`. The palette doesn't use an index yet, so each search reads the images in the opened folders whose names don't match.
 - **Metadata hidden in the pixels isn't searched,** because every image would have to be decoded.
 - **Negative prompts aren't searched.** They say what isn't in the picture, and many contain the same words.
@@ -173,22 +173,22 @@ Those about cropping are in `docs/questions.md`.
 
 The user asked: "ooh gguf/safetensors metadata readers?" and "exe metadata reading?". Everything else here was concluded by an LLM and may be wrong.
 
-These files have no view of their own, so opening one shows what its headers say, as the same tree that image metadata has (`lua/pdog/ways/facts.lua`, which hands JSON to the Way for data files). "Show metadata" (Ctrl+I) opens the same for a file in a folder, and for a program that another Way shows, such as one that is also an archive. The facts come first, in the format's own terms, then everything else. A list is one folded row with its count. A list of records ("Tensors", "Sections") becomes a sortable table with "Show as table".
+These files have no view of their own, so opening one shows what its headers say, as the same tree that image metadata has (`lua/pdog/viewers/file_header.lua`, which hands JSON to the Way for data files). "Show metadata" (Ctrl+I) opens the same for a file in a folder, and for a program that another Way shows, such as one that is also an archive. The facts come first, in the format's own terms, then everything else. A list is one folded row with its count. A list of records ("Tensors", "Sections") becomes a sortable table with "Show as table".
 
 | Format | Read by | Facts | Then |
 |---|---|---|---|
-| GGUF, versions 1 to 3, either byte order | `lua/weights/gguf.lua` | format, name, architecture, base model, parameters (from the shapes), quantization (`general.file_type`), context length, tensor data | every key-value pair in the file's order, and the tensors with type, shape, parameters and bytes |
-| safetensors | `lua/weights/safetensors.lua` | format, name, architecture, base model, parameters, data type, network rank and alpha, resolution, tensor data (from `modelspec.…` and sd-scripts' `ss_…`) | `__metadata__`, where a value that is JSON in a text is a subtree, and the tensors |
-| ELF | `lua/executables/elf.lua` | class and byte order, type, machine, OS ABI, static or dynamic, interpreter and whether this computer has it, SONAME, needed libraries, RPATH, RUNPATH, build ID, stripped, debug info | sections |
-| PE (.exe, .dll, .sys) | `lua/executables/pe.lua` | PE32 or PE32+, executable or DLL, machine, subsystem, timestamp, description, product, company, original file name, copyright, file and product version, signed by and the certificate's issuer, .NET runtime, requested execution level | the version resource in each language, imported and delay-loaded libraries, the library's name and export count, sections, the manifest |
+| GGUF, versions 1 to 3, either byte order | `lua/model_weights/gguf.lua` | format, name, architecture, base model, parameters (from the shapes), quantization (`general.file_type`), context length, tensor data | every key-value pair in the file's order, and the tensors with type, shape, parameters and bytes |
+| safetensors | `lua/model_weights/safetensors.lua` | format, name, architecture, base model, parameters, data type, network rank and alpha, resolution, tensor data (from `modelspec.…` and sd-scripts' `ss_…`) | `__metadata__`, where a value that is JSON in a text is a subtree, and the tensors |
+| ELF | `lua/executable_files/elf.lua` | class and byte order, type, machine, OS ABI, static or dynamic, interpreter and whether this computer has it, SONAME, needed libraries, RPATH, RUNPATH, build ID, stripped, debug info | sections |
+| PE (.exe, .dll, .sys) | `lua/executable_files/pe.lua` | PE32 or PE32+, executable or DLL, machine, subsystem, timestamp, description, product, company, original file name, copyright, file and product version, signed by and the certificate's issuer, .NET runtime, requested execution level | the version resource in each language, imported and delay-loaded libraries, the library's name and export count, sections, the manifest |
 
-- **VRM avatars** (`lua/model/vrm.lua`, shown by the same `facts` Way; the model itself is shown by the Way for models). Facts: format ("VRM 1.0", "VRM 0.x"), name, version,
+- **VRM avatars** (`lua/model_3d/vrm.lua`, shown by the same `facts` Way; the model itself is shown by the Way for models). Facts: format ("VRM 1.0", "VRM 0.x"), name, version,
   authors, copyright, contact, references, license and the URLs of other licenses; a group "Permissions" (avatar use, violent, sexual and commercial usage, and in 1.0 political or
   religious, antisocial or hate usage, credit, redistribution, modification, each with the specification's default where the file is silent); humanoid bones, expressions, spring
   bones and look-at with "not animated", the exporter, the thumbnail; then the expressions' names and the file's `meta` as it is. Found by `format:vrm`, `title`, `author`, `version`.
   The JSON of an avatar has megabytes of meshes, so it isn't parsed whole: the reader walks to the values it wants, and only those are parsed and checked. Read: the first 20 bytes,
   the JSON (at most 64 MiB) and the thumbnail (at most 32 MiB). A file without readable `meta` says so ("Can't read “x.vrm”: its metadata is missing or damaged.").
-- **Only headers are read.** GGUF and safetensors headers are at the beginning: 64 KiB are read first, then as much as the header says, up to 64 MiB. A sparse 20 GB GGUF file with a vocabulary of 32,000 tokens took 1 MiB in 3 reads and 39 ms; the same as safetensors, 64 KiB and under 1 ms. PE and ELF headers point anywhere in the file, so `lua/executables/window.lua` fetches blocks of 64 KiB as the parser asks for them, at most 32 MiB.
+- **Only headers are read.** GGUF and safetensors headers are at the beginning: 64 KiB are read first, then as much as the header says, up to 64 MiB. A sparse 20 GB GGUF file with a vocabulary of 32,000 tokens took 1 MiB in 3 reads and 39 ms; the same as safetensors, 64 KiB and under 1 ms. PE and ELF headers point anywhere in the file, so `lua/executable_files/random_access_reader.lua` fetches blocks of 64 KiB as the parser asks for them, at most 32 MiB.
 - **Files from strangers.** The parsers are checked Lua on strings, as those for image metadata, so no locked process is used. Every length and count is compared with the file's size before anything is made for it, and each has a limit: a GGUF array has at most 2^22 items and nests 4 deep, a tensor at most 2^50 values, a PE at most 2048 sections and 4096 entries in a resource directory. A file that fails says why beside its name ("Can't read “x.gguf”: the file is truncated.").
 - **A truncated download** still shows its header; "Truncated file" says how much of it is there.
 - **"Signed by" is not "verified".** The names are read from the signing certificate in the file; the signature and the chain aren't checked.

@@ -21,7 +21,7 @@ end
 
 function IMPLS.into_a_folder_watched(world)
 	local own = IMPLS.into_a_folder(world)
-	own.printer = require("printers.printer_watched").Printer(own.printer, world.watcher)
+	own.printer = require("printers.printer_observer").Printer(own.printer, world.watcher)
 	return own
 end
 

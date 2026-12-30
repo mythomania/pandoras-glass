@@ -1,4 +1,4 @@
--- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3 and collections.in_s3 decide which are shown and how they are found.
+-- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3 and collections.s3_collection decide which are shown and how they are found.
 --
 --   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: the name of a property with the object's key; nil: there is none
 --     file(key, found) -> a File, whose identity is its key
@@ -8,14 +8,14 @@
 --   s3_objects.trouble(outcome, or_else): the result of a conditional request that failed. or_else: if the condition wasn't met
 --
 -- Properties of an object: its tags, "Content-Type", and user metadata with the prefix "x-amz-meta-". The last two can only be set together with the content, so a File can't change them.
--- All are texts, one per name, as in files.named_texts. Tags that have the name of one of these or of key_property are ignored. Replacing the content keeps all properties. Tags can only be
+-- All are texts, one per name, as in files.text_properties. Tags that have the name of one of these or of key_property are ignored. Replacing the content keeps all properties. Tags can only be
 -- written all at once, so if others change one at the same moment, one of the changes is lost.
 local files = require("files.file")
-local named_texts = require("files.named_texts")
-local outcomes = require("services.outcomes")
+local named_texts = require("files.text_properties")
+local outcomes = require("services.results_from_responses")
 local http = require("net.http")
-local places_of = require("folders.places")
-local property = require("finding.property")
+local places_of = require("folders.path_locations")
+local property = require("search.property")
 local results = require("results")
 local s3 = require("services.s3")
 local services = require("net.service")

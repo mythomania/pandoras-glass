@@ -16,15 +16,15 @@
 --   NewTask: comes_back_after: so long after it was due
 --   A list that can't keep something of a NewTask fails, and adds nothing.
 --
---   task.source(tools, list, unix_of) -> a finding.sources Source of the same, for finding.indexed
+--   task.source(tools, list, unix_of) -> a search.index_source Source of the same, for search.indexed_source
 --   task.properties_of(task, unix_of), task.findable(list, unix_of) -> for finding, also what is part of another one: "title", "note". "tag": the labels. "priority": "high",
 --     "normal" or "low". "due_at": of a day, when it ends; unix_of: of a Clock wherever one is. "done_at". "is_done"
 
 local days = require("times.days")
-local finding = require("finding.finding")
-local property = require("finding.property")
+local finding = require("search.searchable")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

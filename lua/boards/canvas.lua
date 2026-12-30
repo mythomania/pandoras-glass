@@ -3,7 +3,7 @@
 --
 --   canvas.reader(tools) -> a boards.board Reader
 local boards = require("boards.board")
-local changing = require("boards.changing")
+local changing = require("boards.dependent_edits")
 local readers = require("boards.reader")
 local json_items = require("boards.json_items")
 local json = require("web.json")

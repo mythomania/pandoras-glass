@@ -1,9 +1,9 @@
--- Copying, cutting and pasting on a board: a file's (pdog.ways.board), or what is drawn over a picture. What another program gives becomes items.
+-- Copying, cutting and pasting on a board: a file's (pdog.viewers.board), or what is drawn over a picture. What another program gives becomes items.
 --
 --   clipboards.new(options) -> Clipboard. Options:
 --     board(): the one that there is now, or nil. seen(): the part of it that is visible, in its units, or nil: what is pasted has its middle in the middle of that
---     lift, remove, paste, text_item: of drawings.tools and its hands. measure(text, size of the letters) -> width, height
---     copy, copied, say: of pdog.way's Around
+--     lift, remove, paste, text_item: of drawings.drawing_tools and its hands. measure(text, size of the letters) -> width, height
+--     copy, copied, say: of pdog.viewer's Around
 --     take: reads what another program gave; nil: only its text counts. take(given, embeds, told): told(what came, why something didn't). embeds: files that are pictures come as pictures
 --     path_on(path, told): told(the address under which this board has the file with this path, or nil if it can't have it; and whether its addresses begin at a vault, instead of at its folder); nil: none can
 --   Came: one of text; link: the address of a page of the web; picture: a data: URL, wide and high pixels; path: a file on this computer. name: of a file. With none of them: something that no board can have
@@ -11,10 +11,10 @@
 --   clipboards.is_picture(name) -> the type of a picture that a board can have embedded, by its name; or nil
 local boards = require("boards.board")
 local copying = require("boards.copying")
-local painting = require("boards.painting")
+local painting = require("boards.item_renderer")
 local percent = require("web.percent")
-local selections = require("window.selections")
-local texts = require("unicode.texts")
+local selections = require("window.data_exchange")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -44,7 +44,7 @@ local NOTHING, NOT_HERE = "Nothing to paste.", "Can't paste: not supported here.
 local APART, EDGE, LINK_WIDE, LINK_HIGH, UNKNOWN = 20, 16, 320, 80, 200
 -- Of the visible part: a pasted picture is at most this large.
 local MOST = 0.6
--- The letters of a name in a box, as boards.painting has them.
+-- The letters of a name in a box, as boards.item_renderer has them.
 local LETTERS = 20
 -- What Excalidraw takes as a picture.
 local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", svg = "image/svg+xml", avif = "image/avif", bmp = "image/bmp" } --: is(PICTURES, Map(String, String))

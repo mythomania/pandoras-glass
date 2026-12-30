@@ -6,7 +6,7 @@
 --     type instead of its source, and whether that is a source, as no line of text could say it; then also the text that it means, if it has several lines. glimpse(doc, entry) -> how a list or record looks in one line, or how that begins
 --   Doc: content: the text it was read from. between(from, to), whole(): of it. inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
 --     mistakes(pause) -> all that can't be read as it should, in the order of the text; where that takes long, pause() is called after each bit, if there is one. apart() -> the same text for somebody who goes through all of it: what this reads isn't kept by the other. nil: all is read already
---     tell_parts(): only for data.split
+--     tell_parts(): only for data.incremental_tree
 --     found() -> the same if they are known and can be carried on to the next Doc, or nil
 --   Inside: so many entries are in it (count), and so many items (size), which are entries and the comments that have lines of their own; entry(i), item(i): the i-th. They are read when somebody asks, as there can be a million.
 --     item_at(byte) -> the last item that begins there or before, or 0. item_of(key) -> the one with this key, or that one with it is in. listed: all of it, where it was read at once
@@ -19,7 +19,7 @@
 --   language.holds_others(entry): whether it's a list or record
 --   language.inside(listed) -> the Inside of what was read at once. language.entries(inside) -> all of them. language.read_text(spoken, text) -> the Doc of a String
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

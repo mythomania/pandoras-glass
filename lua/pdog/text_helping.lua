@@ -1,4 +1,4 @@
--- What Helpers (writing.helper) say about a text, for who is far from them, such as a web page.
+-- What Helpers (writing.language_assistant) say about a text, for who is far from them, such as a web page.
 --
 --   TextHelping: each brings all of the text, as it may not be saved yet, and the name of the file. Places are bytes from 0, up to and without the second one.
 --     list_problems(text, told): in the order of the text. list_fixes(place, told): what mends the problems at that byte

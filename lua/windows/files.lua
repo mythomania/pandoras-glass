@@ -1,16 +1,16 @@
--- The files of this computer, as files.on_disk says, on Windows.
+-- The files of this computer, as files.file_system says, on Windows.
 --
 --   files(c, memory) -> { on_disk, random, about }; c: c.win; memory: bind.memory
---     on_disk: files.on_disk's Files. random(count): bytes that nobody can guess. about(what) -> one of c.WIN_DIRECTORY and so on, or nil
+--     on_disk: files.file_system's Files. random(count): bytes that nobody can guess. about(what) -> one of c.WIN_DIRECTORY and so on, or nil
 --
 -- Rights there are lists of who may do what, and nothing of them is like 0644 but whether a file can be written at all. So `rights` has that and, for programs, what their
 -- names end with, which is all that makes a file one. set_rights changes the first and leaves the second.
 -- What programs have written about a file are streams of it beside its content, which only NTFS has. Links need "developer mode" to be switched on, or rights that a program doesn't have usually.
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local path = require("path")
-local texts = require("windows.texts")
-local handles = require("windows.opened")
+local texts = require("windows.buffer_strings")
+local handles = require("windows.file_handles")
 local win = require("c.win")
 
 local CHUNK, LISTED = 65536, 65536

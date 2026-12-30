@@ -1,16 +1,16 @@
 -- Records with FFmpeg: files of Matroska with FFV1 or H.264, and samples as floats.
 --
---   ffmpeg_recorder(workshop, memory) -> a Recorder (media.recording). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_recorder(workshop, memory) -> a Recorder (media.recording). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   Each piece is encoded by a program of its own while it comes. With "bits per second", pictures have 8 bits and no opacity
 local ffmpeg = require("commands.made.ffmpeg")
 local files = require("files.file")
 local folders = require("folders.folder")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local matroska = require("media.matroska")
 local memories = require("bind.memory")
 local recording = require("media.recording")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local command = ffmpeg.itself
 -- What may wait for the program (bytes), before pictures are left out: a quarter of a second of 1920 x 1080 px.

@@ -1,16 +1,16 @@
--- The person's notes as a source of the search window (pdog.sources): the note files in the folders that they named as notebooks, found by the search that files have (pdog.looking).
+-- The person's notes as a source of the search window (pdog.palette_sources): the note files in the folders that they named as notebooks, found by the search that files have (pdog.open_folder_search).
 -- Names are found at once, and texts from the folder's index, if it has one (docs/finding.md, "Indexed folders"); nothing of a notebook is kept here.
 --
 --   notes_source.new({ id, label, scope, folders, look, has_texts, path_of, read, open }) -> a sources.Source
 --     folders() -> note_files.Folder each: the folders that are notebooks now. Read at every search, so that one that is named or taken away counts at once
 --     has_texts(path): whether the folder there has an index, so that texts are found in it
---     look: pdog.looking's find, with those folders as its roots. path_of(at) -> where a found file is on the disk, or nil
---     read(folder, paths, told): the contents of those files of the folder, by path from there (notes.in_folder's read). Only asked for the rows of a kind that says its titles in the files
+--     look: pdog.open_folder_search's find, with those folders as its roots. path_of(at) -> where a found file is on the disk, or nil
+--     read(folder, paths, told): the contents of those files of the folder, by path from there (notes.note_folder's read). Only asked for the rows of a kind that says its titles in the files
 --     open(at, title): shows the note that is this file. A row has the file's path as its key, as the rows of files have, so that a note and its file are one row
-local looking = require("pdog.looking")
+local looking = require("pdog.open_folder_search")
 local note_files = require("pdog.note_files")
 local results = require("results")
-local sources = require("pdog.sources")
+local sources = require("pdog.palette_sources")
 
 --: local Folder = note_files.Folder
 --: Read = Function({ Folder, List(String), results.ResultCallback(Map(String, String)) }, { results.Operation })

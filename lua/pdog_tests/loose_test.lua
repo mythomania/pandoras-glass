@@ -1,10 +1,10 @@
--- What comes from other programs (loose.taking) and what other programs get (loose.handing, files.passing). No program is needed for that: each part is
+-- What comes from other programs (data_transfer.received_data) and what other programs get (data_transfer.offered_data, files.temporary_files). No program is needed for that: each part is
 -- handed what it uses.
 local handed = require("pdog_tests.handed")
-local handing = require("loose.handing")
-local passing = require("files.passing")
-local selections = require("window.selections")
-local taking = require("loose.taking")
+local handing = require("data_transfer.offered_data")
+local passing = require("files.temporary_files")
+local selections = require("window.data_exchange")
+local taking = require("data_transfer.received_data")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 

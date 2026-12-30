@@ -1,6 +1,6 @@
--- The list of indexed folders (pdog.indexed_folders), without what an index does; and a folder without what is left out (folders.left_out).
+-- The list of indexed folders (pdog.indexed_folders), without what an index does; and a folder without what is left out (folders.ignore_rules).
 local indexed_folders = require("pdog.indexed_folders")
-local left_out = require("folders.left_out")
+local left_out = require("folders.ignore_rules")
 local own_settings = require("pdog.settings")
 local results = require("results")
 local support = ...

@@ -1,10 +1,10 @@
--- virtual_computer(tools, conversation) -> the power.computer.Computer that is a virtual machine of QEMU. conversation: of running.qmp
+-- virtual_computer(tools, conversation) -> the power.power_control.Computer that is a virtual machine of QEMU. conversation: of processes.qmp
 --
 -- QEMU presses the power button, and what is in the machine decides what comes of it: a machine without a system that knows the button never turns off, and stopping only stops
 -- waiting. It has no button for sleep, so that isn't there, but it says when the machine sleeps. Restarting is turning off, waiting, and turning on, so that programs in it are asked first, as
 -- everywhere: QEMU's own reset doesn't do that. One that was started to stay after it's off (-no-shutdown) stays, any other is gone.
-local computers = require("power.computer")
-local qmp = require("running.qmp")
+local computers = require("power.power_control")
+local qmp = require("processes.qmp")
 local results = require("results")
 
 local HAPPENINGS = { SUSPEND = "goes to sleep", SUSPEND_DISK = "goes to sleep", WAKEUP = "woke up", POWERDOWN = "turns off" }

@@ -3,7 +3,7 @@ local support = ...
 local eq = support.eq
 local html = require("pages.html")
 local json = require("web.json")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local shared = support.load("pages/lines.lua")
 local joined, lines_of, text_in, list_in = shared.joined, shared.lines_of, shared.text_in, shared.list_in
 

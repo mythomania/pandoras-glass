@@ -2,7 +2,7 @@
 -- tests/vm/screen_light_test.lua.
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local support = ...
 
 -- --terse --bus N getvcp CODE ... | --bus N setvcp CODE VALUE
@@ -57,7 +57,7 @@ end
 local IMPLS, CHECKS = { monitors = monitors }, {}
 function IMPLS.monitors_watched(world)
 	local own = monitors(world)
-	own.lights = require("screens.screen_light_watched").ScreenLights(own.lights, world.watcher)
+	own.lights = require("screens.screen_light_observer").ScreenLights(own.lights, world.watcher)
 	return own
 end
 for name, check in pairs(require("pdog_tests.screen_light_checks")) do CHECKS[name] = check end

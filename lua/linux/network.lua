@@ -5,18 +5,18 @@
 --     them; tls: c.tls, or nil if the program was started without it
 --   to(host, port, is_allowed) -> a Reach (net.streams): what is said can be read on the way
 --   secure(host, port, is_allowed) -> a Reach inside TLS, with the certificates that this system trusts; or nil and why there can't be one
---   program(path, arguments, environment) -> a Reach, as linux.speaking has it
+--   program(path, arguments, environment) -> a Reach, as linux.stdio_stream has it
 --   tools: what the connect functions of net.* take as their first
 --   trust() -> a Trust (net.tls), for those that begin in the open and go on inside TLS (net.smtp), or nil and why
 local c_tls = require("c.tls")
-local dialing = require("linux.dialing")
+local dialing = require("linux.tcp_client")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local net_http = require("net.http")
 local networks = require("net.network")
 local routes = require("net.routes")
 local sockets = require("linux.sockets")
-local speaking = require("linux.speaking")
+local speaking = require("linux.stdio_stream")
 local tls = require("net.tls")
 
 -- Debian and its kin, Arch, NixOS, Alpine; Fedora and its kin; openSUSE.

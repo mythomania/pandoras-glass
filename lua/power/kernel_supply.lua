@@ -1,8 +1,8 @@
 -- kernel_supply.supply(tools, look, listen) -> the power.power_supply.PowerSupply that the kernel tells, in /sys/class/power_supply.
 --
 --   look(told): each supply that the kernel has: the name of its directory, and its files by their names: texts, and numbers in volts, watt hours and so on. listen(changed) ->
---     stop: changed() when the kernel says that something about one changed. Both are linux.supplies'
-local looked_again = require("services.looked_again")
+--     stop: changed() when the kernel says that something about one changed. Both are linux.power_supplies'
+local looked_again = require("services.polling")
 local results = require("results")
 local supplies = require("power.power_supply")
 

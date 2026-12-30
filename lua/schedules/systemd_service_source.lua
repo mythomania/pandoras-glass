@@ -1,5 +1,5 @@
 -- systemd_service_source(tools, service) -> the schedules.service_sources Source of the services that one systemd looks after. service: org.freedesktop.systemd1 on a bus, the system's or
--- a user's, as for running.systemd_units
+-- a user's, as for processes.systemd_units
 --
 -- All of it is asked in two calls, and the time of each unit that runs in one more, so nothing is loaded that systemd hasn't loaded. While it's followed, systemd tells what
 -- changes (org.freedesktop.systemd1(5)): PropertiesChanged of every unit through one rule, UnitNew and UnitRemoved. A bus lets a connection have a few hundred rules, so not one per unit.
@@ -13,7 +13,7 @@ local results = require("results")
 local services = require("dbus.service")
 local sources = require("schedules.service_sources")
 local systemd_service = require("schedules.systemd_service")
-local systemd_units = require("running.systemd_units")
+local systemd_units = require("processes.systemd_units")
 local unit_made = require("dbus.made.org_freedesktop_systemd1_Unit")
 
 -- path: of its object while systemd has it loaded. active, sub: its ActiveState and SubState; nil: nobody said yet. has_file: whether a file describes it

@@ -1,15 +1,15 @@
--- The painters: the same tests for each impl of media.painting's Painter. What is meant is calculated here, or was calculated by hand; docs/making.md says why it is that.
-local images = require("media.images")
+-- The painters: the same tests for each impl of media.rendering's Painter. What is meant is calculated here, or was calculated by hand; docs/making.md says why it is that.
+local images = require("media.pixel_buffer")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
 local support = ...
 local memory = support.memory
 
 local IMPLS, CHECKS = {}, {}
 
-function IMPLS.of_our_own(world) return require("media.own_painter")(world.tools, memory, support.hb) end
+function IMPLS.of_our_own(world) return require("media.lua_renderer")(world.tools, memory, support.hb) end
 local function frame(left, top, width, height) return { left_px = left, top_px = top, width_px = width, height_px = height } end
 -- An Image whose pixels are at(x, y) -> red, green, blue, opacity, from 0 to 1. x and y count from the corner.
 local function image_of(own, at)
@@ -314,7 +314,7 @@ end
 local FONT = { content = support.read(support.BUNDLED) }
 -- What is wanted is how much of each pixel letters cover: painted 16 times as large, and averaged. Everything may be 0.1 px from where it belongs, which changes what an edge covers by 0.1.
 function CHECKS.letters(world, painter)
-	local own = require("media.own_painter")(world.tools, memory, support.hb)
+	local own = require("media.lua_renderer")(world.tools, memory, support.hb)
 	local color = { red = 1, green = 0.5, blue = 0, opacity = 0.8 }
 	for _, size in ipairs({ 11, 40.5 }) do
 		local text = { discriminator = "text", text = "Ab@%g\\1 AVATAR fi", font = FONT, size_px = size, color = color, left_px = 2.25, baseline_px = 0 }
@@ -394,4 +394,4 @@ function CHECKS.what_needs_no_painter(world, painter)
 	end
 end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.painting_watched").Painter), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.rendering_observer").Painter), CHECKS)

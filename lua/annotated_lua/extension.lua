@@ -1,4 +1,4 @@
--- extension.lua <file.vsix>: makes the extension for VS Code, for `code --install-extension`: vscode/package.json, and the JavaScript of lua/in_vscode/extension.lua with all that it imports.
+-- extension.lua <file.vsix>: makes the extension for VS Code, for `code --install-extension`: vscode/package.json, and the JavaScript of lua/vscode_extension/extension.lua with all that it imports.
 local outside = ...
 local listed = require("annotated_lua.listed")
 -- First, as nothing can be loaded once to_js.lua has the cache.
@@ -9,7 +9,7 @@ if not to then
 	outside.print_error("extension.lua <file.vsix>")
 	return false
 end
-local ENTRY = "entry=lua/in_vscode/extension.lua:activate"
+local ENTRY = "entry=lua/vscode_extension/extension.lua:activate"
 
 local function must(value, why)
 	if not value then error(tostring(why), 0) end

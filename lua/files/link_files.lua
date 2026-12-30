@@ -2,7 +2,7 @@
 --
 --   link_files.address_of(text) -> the address, if that is all there is in the text, or nil
 --   link_files.name(address, title) -> the name of the file. title: what its page is called, if known. link_files.content(address)
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

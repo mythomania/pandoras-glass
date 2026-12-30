@@ -1,21 +1,21 @@
 -- Takes what is dropped where no window is, with a transparent surface on each screen, below all windows.
 --
 --   drop_surface.new(options) -> { open, close }. options:
---     windows: ui.window's. stands(): window.stands' Stands, for the screens, or nil: one surface, on the screen that the desktop chooses
+--     windows: ui.window's. stands(): window.desktop_window_positions' Stands, for the screens, or nil: one surface, on the screen that the desktop chooses
 --     seen(): the look, for the line around the screen while something is held over it. takes(given), take(given, spot): as pdog.program's
 --     problem(why): it can't be opened; also called later
 --   open(), close()
 -- Wayland has one input region for the pointer and for drags, so a surface that takes drops takes clicks as well: those on empty space no longer reach what the desktop shows there. Nor is a program told that a drag has
 -- begun elsewhere, so that it could take them only then.
-local changes = require("things.changes")
-local edged = require("ui.edged")
+local changes = require("object_store.change_tracking")
+local edged = require("ui.window_border")
 local elements = require("ui.elements")
-local keeping = require("ui.kept")
-local places = require("window.places")
+local keeping = require("ui.persistent_state")
+local places = require("window.pinning")
 local presentations = require("pdog.presentation")
-local seens = require("pdog.seen")
-local selections = require("window.selections")
-local stands = require("window.stands")
+local seens = require("pdog.theme")
+local selections = require("window.data_exchange")
+local stands = require("window.desktop_window_positions")
 local ui_windows = require("ui.window")
 
 local M = {}

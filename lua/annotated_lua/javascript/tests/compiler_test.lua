@@ -9,9 +9,9 @@ local show_all = require("annotated_lua.errors").show_all
 local written = require("annotated_lua.javascript.tests.written")
 
 local repository = require("pdog.conventions")
-local TEXTS, UTF8, BROWSER = "lua/unicode/texts.lua", "lua/unicode/utf8.lua", "lua/web/browser.lua"
+local TEXTS, UTF8, BROWSER = "lua/unicode/text_operations.lua", "lua/unicode/utf8.lua", "lua/web/browser.lua"
 -- What a page has in the place of TEXTS, which the compiler holds to it.
-local TEXTS_BY_HAND = "page/unicode/texts.js"
+local TEXTS_BY_HAND = "page/unicode/text_operations.js"
 local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8), [BROWSER] = outside.read(BROWSER) }
 local failures, count = {}, 0
 local function expect(is_good, text)

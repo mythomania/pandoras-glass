@@ -1,18 +1,18 @@
--- portal_keys(tools, service, app_id) -> the keys.keys.Keys of a desktop with the portal GlobalShortcuts: GNOME, KDE and Hyprland have it, Sway has not.
+-- portal_keys(tools, service, app_id) -> the keys.global_shortcuts.Keys of a desktop with the portal GlobalShortcuts: GNOME, KDE and Hyprland have it, Sway has not.
 --   service: "org.freedesktop.portal.Desktop" on the bus of the session
 --   app_id: there has to be an application with this name, app_id.desktop, else GNOME refuses: by that it remembers the keys, and shows them in its settings
 --
 -- GNOME asks the person the first time and whenever there is a new wish. Hyprland gives no key by itself: the person writes one into its configuration.
 local bus_outcomes = require("services.bus_outcomes")
-local keys = require("keys.keys")
-local problems = require("dbus.problems")
+local keys = require("keys.global_shortcuts")
+local problems = require("dbus.call_errors")
 local registry_made = require("dbus.made.org_freedesktop_host_portal_Registry")
 local request_made = require("dbus.made.org_freedesktop_portal_Request")
 local results = require("results")
 local services = require("dbus.service")
 local session_made = require("dbus.made.org_freedesktop_portal_Session")
 local shortcuts_made = require("dbus.made.org_freedesktop_portal_GlobalShortcuts")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)

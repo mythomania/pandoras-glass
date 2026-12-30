@@ -9,8 +9,8 @@
 -- S3 can't rename, so there is only folder.move_by_copying. Links, the executable flag and following changes aren't supported either.
 -- If the program is killed during an upload in pieces, the uploaded pieces remain and cost money until they are removed.
 local folders = require("folders.folder")
-local outcomes = require("services.outcomes")
-local places_of = require("folders.places")
+local outcomes = require("services.results_from_responses")
+local places_of = require("folders.path_locations")
 local results = require("results")
 local s3_objects = require("files.s3_objects")
 local s3 = require("services.s3")

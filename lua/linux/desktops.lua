@@ -1,28 +1,28 @@
 -- The desktops that a program can ask about its windows beside Wayland, and how to reach them.
 --
 --   desktops({ c, memory, socket, getenv, files, is_alive, now_ms, bus, scripts, log }) -> Desktops. bus(): a new connection to the bus of the session. scripts: the directory with what runs inside of desktops
---     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
---     other() -> another one, by wayland.placing, or nil
---     stands() -> window.stands' Stands of the one that runs, or nil
---     set_hidden(is_hidden, done): as window.stands' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
+--     hyprland(again) -> wayland.hyprland_ipc, or nil. again: the compositor has been restarted
+--     other() -> another one, by wayland.window_positions, or nil
+--     stands() -> window.desktop_window_positions' Stands of the one that runs, or nil
+--     set_hidden(is_hidden, done): as window.desktop_window_positions' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
 --       as the end of "Can't hide windows: "; nil: it's possible here and failed
 --     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
 local connections = require("linux.connections")
 local path = require("path")
 local gnome_desktop = require("linux.gnome_desktop")
-local hyprland = require("wayland.hyprland")
+local hyprland = require("wayland.hyprland_ipc")
 local kwin_desktop = require("linux.kwin_desktop")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local other_windows = require("wayland.other_windows")
-local placing = require("wayland.placing")
-local scripted = require("wayland.scripted")
+local placing = require("wayland.window_positions")
+local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
-local stands = require("window.stands")
+local stands = require("window.desktop_window_positions")
 local sway = require("wayland.sway")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }

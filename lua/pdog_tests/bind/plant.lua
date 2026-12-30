@@ -51,7 +51,7 @@ local function plant(number, victims)
 		local function bind(name, words) try(name, building.bind(words, folder)) end
 		if by_whom ~= "random" then
 			-- What is kept holds for one lua/bind only.
-			try("lua/bind/from_headers/keep.lua", programs.luajit({ folder .. "/lua/bind/from_headers/keep.lua" }))
+			try("lua/bind/from_headers/write_bindings.lua", programs.luajit({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
 			try("lua/pdog_tests/bind_test.lua", programs.luajit({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
 			bind("cases", { "cases", victims .. "/reuse.so" })
 			bind("words", { "words" })

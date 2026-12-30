@@ -3,7 +3,7 @@ local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq, memory = support.eq, support.memory
-local digest, hash = require("things.digest"), require("web.hash")
+local digest, hash = require("object_store.incremental_sha256"), require("web.hash")
 local T = {}
 
 function T.pieces_give_what_the_whole_gives()

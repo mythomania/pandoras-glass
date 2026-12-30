@@ -1,21 +1,21 @@
-// Starts the program in a browser (lua/in_page/program.lua) with `window`, and with what is written in JavaScript here.
-import start from "../in_page/program.js";
+// Starts the program in a browser (lua/browser_client/program.lua) with `window`, and with what is written in JavaScript here.
+import start from "../browser_client/program.js";
 import { native } from "../native.js";
 import { bytes_of, text_of } from "../web/bytes.js";
-import { is_old_wanted } from "../web/kept.js";
+import { is_old_wanted } from "../web/stale_while_revalidate.js";
 import drawing_documents from "./drawing_documents.js";
 import font_specimen from "./font_specimen.js";
 import framed_pdf from "./framed_pdf.js";
-/** @import { Parts } from "../in_page/program.js" */
+/** @import { Parts } from "../browser_client/program.js" */
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ address: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), w, h });
 
-/** For in_page/presentation.lua. */
+/** For browser_client/presentation.lua. */
 const bridge = {
 	native, picture_of,
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
-	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
+	difference: (/** @type {import("../ui/text_field.js").Field} */ field) => field.difference(),
 	read_only: (/** @type {any} */ { key, style_rule, letters, field }) => ({ discriminator: "text", key, style_rule, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
 	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
@@ -32,9 +32,9 @@ const bridge = {
 const parts = {
 	bytes: { bytes_of, text_of }, is_old_wanted, bridge, picture_of,
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
-	person_of: (/** @type {() => import("./seen.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
-	colorer: (/** @type {import("../in_page/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
-	help_with: (/** @type {import("../ui/field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
+	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
+	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
+	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),

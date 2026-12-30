@@ -1,4 +1,4 @@
--- Rules for what may be loaded from the web by itself (docs/web_access.md): conditions of the search (finding.property) on the properties of a request.
+-- Rules for what may be loaded from the web by itself (docs/web_access.md): conditions of the search (search.property) on the properties of a request.
 --
 --   web_rules.ALLOWED, web_rules.BLOCKED: a list of rules, for data.declared, read with read_rules or read_blocks
 --   A Rule maps names of the properties of a request to the text that one of them has to be; {} matches everything
@@ -6,7 +6,7 @@
 --   web_rules.read_blocks(value, wrong): the same for rules that forbid something: if there's a mistake in them, they forbid everything until it's corrected, as nobody knows what else was meant
 local declared = require("data.declared")
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

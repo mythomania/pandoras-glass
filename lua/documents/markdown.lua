@@ -26,10 +26,10 @@
 local bit = require("bit")
 local documents = require("documents.document")
 local html = require("documents.html")
-local nesting = require("documents.nesting")
+local nesting = require("documents.nested_markup")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
 
 local M = {}
 

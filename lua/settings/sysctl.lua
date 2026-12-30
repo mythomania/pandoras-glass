@@ -1,6 +1,6 @@
 -- sysctl_settings({ tools, kernel, tee, kernel_place, prefix, places, own_file }) -> the setting.Settings of the kernel: what it goes by now, and what it's to be set to when the computer starts.
 --
---   kernel: a settings.knobs Tree of /proc/sys or of a directory in it. kernel_place: the same directory, for tee, the program that writes there: usually it needs the rights of root. prefix: which one, as "net/", or "": it's part of the names
+--   kernel: a settings.sysfs_values Tree of /proc/sys or of a directory in it. kernel_place: the same directory, for tee, the program that writes there: usually it needs the rights of root. prefix: which one, as "net/", or "": it's part of the names
 --   places: the directories that systemd-sysctl(8) reads, the one that counts most first: /etc/sysctl.d, /run/sysctl.d, /usr/lib/sysctl.d. Each { name, folder, can_change, read_linked }. read_linked(name):
 --     what is in the file that the link of this name leads to, or nil; the folder itself doesn't follow links, and systems such as NixOS have nothing else there
 --   own_file: the name of the file in the first of them that is written here, such as "90-made-here.conf". Files that others wrote aren't changed
@@ -10,13 +10,13 @@
 -- what it has until the next start.
 -- Of files that have the same name only the one in the directory that counts more is read; of all others, those later in the order of their names count more (sysctl.d(5)). A line with "*"
 -- counts only where none names the setting itself.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files = require("files.file")
 local folders = require("folders.folder")
-local knobs = require("settings.knobs")
-local places = require("commands.places")
+local knobs = require("settings.sysfs_values")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local settings = require("settings.setting")
 local tee = require("commands.made.tee").itself
 

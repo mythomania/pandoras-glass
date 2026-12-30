@@ -19,7 +19,7 @@ function TASKS.cron(world)
 end
 function TASKS.cron_watched(world)
 	local own = TASKS.cron(world)
-	own.tasks = require("schedules.task_watched").Tasks(own.tasks, world.watcher)
+	own.tasks = require("schedules.task_observer").Tasks(own.tasks, world.watcher)
 	return own
 end
 

@@ -2,22 +2,22 @@
 -- below counts: another own window in the same way, and else the screen, where only the mixed color can be read.
 --
 --   eyedropper.new(options) -> pick(got). got(color, inside): 0xAARRGGBB, not premultiplied; nil: canceled. inside: the window that has the keyboard and still exists during this call, for the clipboard, or nil. A second call cancels the first one. options:
---     stands(): window.stands' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
+--     stands(): window.desktop_window_positions' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
 --     pick_elsewhere(told): lets the desktop pick a mixed color with its own means: told(color), or told(nil, why); nil: not supported
---     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking's. write(color): as text
+--     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking_menu's. write(color): as text
 --
 -- Where the desktop says where windows are and lets a program cover the screen, it covers all screens with their picture until a color is picked. Elsewhere it only works within the program's windows, and a click on
 -- something fully transparent there starts pick_elsewhere.
 local display = require("draw.list")
 local elements = require("ui.elements")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
-local markings = require("ui.marking")
-local places = require("window.places")
+local markings = require("ui.marking_menu")
+local places = require("window.pinning")
 local raster = require("draw.raster")
 local regions = require("draw.region")
 local shows = require("ui.window")
-local standings = require("window.stands")
+local standings = require("window.desktop_window_positions")
 local windows = require("window.window")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min

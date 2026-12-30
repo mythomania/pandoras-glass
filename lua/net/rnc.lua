@@ -1,9 +1,9 @@
--- XML as RELAX NG's compact form describes it (ISO/IEC 19757-2, annex C), as types (net.types) with the names that net.xml_values needs.
+-- XML as RELAX NG's compact form describes it (ISO/IEC 19757-2, annex C), as types (net.service_types) with the names that net.xml_values needs.
 --
 --   rnc.read(text) -> starts, problems. starts: a Start for each element that a document can begin with: { space, name, type }
 -- Left out is what types can't say: the order of elements, and what goes only together with what. Of several forms that an element can have, a field is
 -- required if all have it. What can't be read is in problems. Not there: include, external, grammars in grammars, "|=" and "&=".
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

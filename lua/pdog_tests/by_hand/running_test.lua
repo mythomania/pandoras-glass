@@ -1,13 +1,13 @@
 -- What runs: lua/pdog_tests/running_checks.lua with real processes, which the test starts. It takes long where many others run, as each look goes through all of them.
 local neighbors = require("pdog_tests.neighbors")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local support = ...
 local IMPLS, CHECKS = {}, require("pdog_tests.running_checks")
 
 local function processes(world)
-	return require("running.processes")({ event_loop = world.tools, machine = require("linux.machine")({ c = support.libc, memory = support.memory, facts = support.read(support.root .. "/data/kernel/facts.tsv") }),
-		read_file = function(path) return (support.files.read_file(path)) end, watch = require("linux.watching")({ c = support.libc, memory = support.memory, socket = world.sockets }).process,
-		signal = require("running.signals")(support.libc), ancestor_pid = support.libc.getpid() })
+	return require("processes.processes")({ event_loop = world.tools, machine = require("linux.proc_and_sys")({ c = support.libc, memory = support.memory, facts = support.read(support.root .. "/data/kernel/facts.tsv") }),
+		read_file = function(path) return (support.files.read_file(path)) end, watch = require("linux.watcher")({ c = support.libc, memory = support.memory, socket = world.sockets }).process,
+		signal = require("processes.signals")(support.libc), ancestor_pid = support.libc.getpid() })
 end
 local function named(name)
 	return function(list)
@@ -36,7 +36,7 @@ function IMPLS.processes_that_ignore_it(world)
 end
 function IMPLS.processes_watched(world)
 	local own = busy(world, "")
-	own.programs = require("running.running_program_watched").RunningPrograms(own.programs, world.watcher)
+	own.programs = require("processes.running_program_observer").RunningPrograms(own.programs, world.watcher)
 	return own
 end
 

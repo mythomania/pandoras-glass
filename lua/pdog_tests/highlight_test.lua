@@ -2,8 +2,8 @@
 local code_colors = require("ui.code_colors")
 local highlights = require("ui.highlight")
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
-local shipped = require("pdog.shipped")
+local declared_settings = require("pdog.settings_schema")
+local shipped = require("pdog.default_configuration")
 local T = {}
 
 function T.over_any_color()

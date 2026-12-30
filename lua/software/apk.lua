@@ -9,7 +9,7 @@
 -- a package's name, "so:" and a library or "cmd:" and a command that some package provides, each with an optional version after "<", ">", "=" or "~"; one that begins
 -- with "!" is a conflict. The world file has what a person asked for, one name per line with an optional version (apk-world(5)); everything else is there for those.
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
 --:   event_loop = results.EventLoop,

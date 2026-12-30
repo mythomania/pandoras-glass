@@ -1,7 +1,7 @@
 # 3D models
 
-A design from 2026-12-27, written by an LLM. **Built so far:** the card draws triangles with depth (`lua/gpu/solid.lua`, the step "solid" of `lua/gpu/card.lua`), tried
-with made-up meshes and measured; and the `Scene` and the glTF reader (`lua/model/scene.lua`, `lua/model/gltf.lua`), tried with made-up and hostile
+A design from 2026-12-27, written by an LLM. **Built so far:** the card draws triangles with depth (`lua/gpu/triangle_pipeline.lua`, the step "solid" of `lua/gpu/vulkan_device.lua`), tried
+with made-up meshes and measured; and the `Scene` and the glTF reader (`lua/model_3d/scene.lua`, `lua/model_3d/gltf.lua`), tried with made-up and hostile
 models. Nothing joins the two yet: the reader's process, the drawer, the Way and all of "In the app" aren't begun. What the user said is in
 The user: a "3d model preview" is wanted, after GPU rendering; and on the two ways of drawing: "we'd need to support both software and hardware
 rendering anyway right? although if hardware rendering is easier software can go in backlog, idk up to u". The coordinator decided from that: drawing
@@ -40,13 +40,13 @@ Three parts, each depending only on the `Scene` type and not on each other:
            OBJ, STL, PLY)          the processor)
 ```
 
-- **`Scene`** (`lua/model/scene.lua`) is data without any trace of the format or of how it's drawn: nodes with transforms and parents, meshes made
+- **`Scene`** (`lua/model_3d/scene.lua`) is data without any trace of the format or of how it's drawn: nodes with transforms and parents, meshes made
   of primitives, materials, images, cameras, skins, animations, and a list of what the file has that we can't show (`lacks`).
-- **A reader** (`lua/model/gltf.lua`) has one function, `read`, from bytes to a `Scene` or a reason. Other formats are other readers: OBJ, STL and PLY
-  are a few hundred lines each and need nothing new in `Scene`. `lua/files/kinds.lua` already lists their endings under "3D models" [R].
-- **A drawer** (`lua/model/drawing.lua` has the types) has `prepare(scene) -> Drawn`, `drawn:draw(view, w, h, told)` with an image, and
-  `drawn:close()`. `lua/model/on_card.lua` implements it with Vulkan. A drawer on the processor would be a second file and change nothing else.
-- **One Way** (`lua/pdog/ways/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `starting/ways.lua` hands it the readers and the drawer.
+- **A reader** (`lua/model_3d/gltf.lua`) has one function, `read`, from bytes to a `Scene` or a reason. Other formats are other readers: OBJ, STL and PLY
+  are a few hundred lines each and need nothing new in `Scene`. `lua/files/file_categories.lua` already lists their endings under "3D models" [R].
+- **A drawer** (`lua/model_3d/drawing.lua` has the types) has `prepare(scene) -> Drawn`, `drawn:draw(view, w, h, told)` with an image, and
+  `drawn:close()`. `lua/model_3d/gpu_scene.lua` implements it with Vulkan. A drawer on the processor would be a second file and change nothing else.
+- **One Way** (`lua/pdog/viewers/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `startup/viewers.lua` hands it the readers and the drawer.
 
 Which drawer is used is a setting, as for anything replaceable. Another program that renders models, such as Blender or f3d, could be one more
 implementation behind the same interface. That isn't planned.
@@ -57,7 +57,7 @@ flat list with parent indices, translation, rotation and scale as the form of a 
 vertex, and right-handed coordinates with Y up. Different here, because glTF is: animation channels are per property with their own times, values
 are absolute and not relative to the rest pose, and any node can carry a mesh or a camera.
 
-A `.glb` also contains files: its images. Files can contain files (settled.md), which covers this: `lua/files/inside.lua` could list them so a texture
+A `.glb` also contains files: its images. Files can contain files (settled.md), which covers this: `lua/files/container_formats.lua` could list them so a texture
 opens as a picture. Not part of this.
 
 ## The Scene
@@ -79,7 +79,7 @@ opens as a picture. Not part of this.
 - **`least` and `most`** of a primitive are calculated by us from its positions, by `scene.check_primitive` when our process has the bytes; until then
   they're nil. What the file claims isn't used.
 
-**As built, and different from the sketch above** (the header of `lua/model/scene.lua` has the types):
+**As built, and different from the sketch above** (the header of `lua/model_3d/scene.lua` has the types):
 
 - Indices into the Scene's lists count from 1, byte offsets from 0. A `View`'s `kind` is a name ("float32", "uint16", …). A "beside" buffer's `name` is a
   list of names, one for each folder and the file.
@@ -97,7 +97,7 @@ opens as a picture. Not part of this.
 ## Reading a file that comes from anywhere
 
 **The description is read in a locked process** (`lua/locked`, as for pictures and films: media.md, "The process that decodes"), by
-`lua/model/work.lua`. It gets the file as descriptor 0 and can open nothing else. That isn't for memory safety, as the reader is checked Lua, but it
+`lua/model_3d/sandboxed_model_reader.lua`. It gets the file as descriptor 0 and can open nothing else. That isn't for memory safety, as the reader is checked Lua, but it
 gives a limit on memory and CPU time that the kernel enforces, and the window never waits for a parser. It answers with the `Scene` as values. The
 bytes of the geometry never pass through it.
 
@@ -181,7 +181,7 @@ design, and vendoring one is asked first.
 ### The way to the pixels
 
 ```
- our process                         the models' card process (lua/gpu/start.lua)
+ our process                         the models' card process (lua/gpu/gpu_process_start.lua)
    bytes of buffers ──"records"────▶ kept as storage buffers
    tables, matrices ──"solid"──────▶ draws triangles with depth into a picture
                     ──"draw"───────▶ scales it down into a second picture (the existing step)
@@ -193,11 +193,11 @@ design, and vendoring one is asked first.
   that saves one copy of the frame and isn't needed for this.
 - **Models get a card process of their own,** one for all models, started with the first and ended a while after the last. The card agent advised it:
   an order without an answer for 6 s ends the whole process [R], and a large model on a software driver may come near that. So a model can't take
-  the windows' painter down, and the other way round. It's a second instance of `lua/linux/card.lua`, reached through one new function of
+  the windows' painter down, and the other way round. It's a second instance of `lua/linux/gpu_process.lua`, reached through one new function of
   `linux.system`. On Windows the same interface applies and nothing is built.
 - **Which card:** the user allowed models on their card, and wants the app not to end if it fails. Which card the app uses is one setting for windows
   and models, which the card agent is building; this design only asks for "the card's process for models". If that says none, the software driver is
-  taken, by Vulkan's device type (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which `gpu/start.lua` checks when `is_software` is set [R].
+  taken, by Vulkan's device type (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which `gpu/gpu_process_start.lua` checks when `is_software` is set [R].
 
 ### What changes in the card's files
 
@@ -205,16 +205,16 @@ Agreed in outline with the agent for drawing on the card (`a6a0a0f7087cf110f`): 
 them before a merge.
 
 1. **A picture of the kind "solid":** a color picture that has a depth picture of its own (32-bit float; a card without it draws everything but models). Nobody
-   outside `card.lua` sees or names the depth; `card.lua` derives its layout and waits as for the others.
+   outside `gpu_process.lua` sees or names the depth; `gpu_process.lua` derives its layout and waits as for the others.
 2. **A step "solid":** `{ discriminator = "solid", into, clear, draws = { { records, count, picture, blends, constants } } }`. One render pass with
    color and depth; triangles; depth compared and written, or only compared for see-through materials. Color and depth are emptied by one triangle
    over everything, and the back of a face is left out by the fragment shader, so neither clear values nor a cull mode had to be added to what can be said.
 3. **Vertices are pulled from the records,** by `gl_VertexIndex`: the vertex shader reads the index and the attributes from the storage buffer that
    holds the file's bytes. So there's no vertex input state and no vertex or index buffer, and of Vulkan's calls only `vkCmdDraw` changes, from a
-   fixed count of 4 to one that `card.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
+   fixed count of 4 to one that `gpu_process.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
    draw's table is.
-4. **A second pair of shaders,** `data/shaders/solid.vert` and `solid.frag`, described by `lua/gpu/solid.lua` beside `gpu/interface.lua` and compiled
-   and compared by `lua/gpu/from_khronos/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/loops.lua` accepts.
+4. **A second pair of shaders,** `data/shaders/solid.vert` and `solid.frag`, described by `lua/gpu/triangle_pipeline.lua` beside `gpu/interface.lua` and compiled
+   and compared by `lua/gpu/from_khronos/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/shader_termination.lua` accepts.
 5. **Each new rule of Vulkan** that these calls bring gets its line in `data/vulkan/held`, read by hand, as `lua/gpu/from_khronos/rules.lua` demands. That is
    the main cost of this step.
 
@@ -250,7 +250,7 @@ where a file brings no lights, or go.
 
 ## In the app
 
-- **Choosing:** the Way `model` stands before `table` and `data` in `starting/ways.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
+- **Choosing:** the Way `model` stands before `table` and `data` in `startup/viewers.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
   or whose name ends in `.gltf` and whose JSON has `asset.version`. A `.gltf` is taken by `data` as JSON today [R]; that stays reachable as "Show
   as text" and "Show as tree".
 - **The page** is a `document` element with a `drawing` and its own `controls.Is`, as tables and trees have (`ui/grid_shown.lua`) [R], because a
@@ -263,11 +263,11 @@ where a file brings no lights, or go.
 - **Turning:** dragging turns the model around its middle with up staying up. Shift and dragging, or the middle button, moves it. Zoom is what pictures
   have, toward the pointer: Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel, through `View.zoom` [R]. Each of these is a pointer binding that can be replaced
   (`pointer_bindings` in the settings, as for films), and the window still moves by its handle. The arrow keys turn it too, as actions with bindings, so that nothing needs
-  a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
+  a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `default_configuration.lua`, like the others.
 - **Flying:** while W, S, A or D is held the view moves forward, back, left or right, with Q down and E up (the scene's up), and three times as fast with Shift. Several keys add
   up, and a diagonal is as fast as a straight line. A second moves by 0.4 of the distance to the point that the view circles, so zooming in makes it slower and a room and a ring
   both move sensibly. The point that the view circles moves along, so dragging still turns around what is in front, also while flying. These are held bindings (`held = true` in
-  `shipped.lua`, ids "fly forward" and so on, "fly faster" on Shift), which `key_bindings` can change like the others: `ui.bindings` tells the view when the key goes down and when it
+  `default_configuration.lua`, ids "fly forward" and so on, "fly faster" on Shift), which `key_bindings` can change like the others: `ui.input_bindings` tells the view when the key goes down and when it
   comes up (`View.hold`), from `key_up` and `modifier` of `window.window` and from keyup in a page. Losing the focus ends them all. In a page the keys count while the focus is in
   the model's view, and Tab leaves it as anywhere. With an orthographic camera forward and back change nothing that is seen.
 - **Textures shown smaller than the file has them** (above `max_texture_size_pixels`, or halved to stay under `max_texture_memory_mebibytes`) are said in the line beside the
@@ -279,9 +279,9 @@ where a file brings no lights, or go.
   model is drawn, the pointer goes to what is behind the window, as for pictures (`click_through_empty_space`, on for models unless the settings say otherwise). With that
   off, the whole window is the model's, and a drag that turns it can begin on the empty space beside it. In a web page there is nothing behind, so it always can.
 - **A model that isn't a file on a disk,** such as one in an archive, opens the same way, with its preview (the user: "hmm opening glb in zip no worky?").
-  `model.opening` doesn't take a path but a `File`: `read`, `beside(names, …)` and `picture_beside(names, …)`. `pdog.model_files` makes one from a path
+  `model_3d.open_model` doesn't take a path but a `File`: `read`, `beside(names, …)` and `picture_beside(names, …)`. `pdog.model_files` makes one from a path
   (the reader gets the open file, and what the model names is read below its folder, links followed) or from a `files.file.File` that was reached by its
-  address (`pdog.file_at`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
+  address (`pdog.resource_file`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
   textures are the entries beside it in the same archive, found by `file_at.beside`. Any Way can read a file and what is beside it like this; PDFs and
   database tables still need a path and don't open from an archive. A web page doesn't show the inside of an archive at all yet.
 - **Avatars (VRM)** (the user: ".vrm/.vroid previews how hard"). A `.vrm` is a binary glTF with the extension `VRM` (version 0.x) or `VRMC_vrm` (1.0), so the
@@ -292,7 +292,7 @@ where a file brings no lights, or go.
     light, the stand-in that the MToon specification allows. Not drawn: shade color, rim, matcap, outline. The shade color would need three more
     numbers in each draw's record, both shaders, the reader's transport and the page's types, and a faithful one a second texture per draw.
   - *Nothing moves:* expressions, spring bones, look-at and constraints are counted in the metadata ("Expressions: 12, not animated") and give no notice.
-  - *Metadata* (Ctrl+I, and the search) is read by `lua/model/vrm.lua`; [metadata.md](metadata.md) has it. A `.glb` that is an avatar gets "Show metadata"
+  - *Metadata* (Ctrl+I, and the search) is read by `lua/model_3d/vrm.lua`; [metadata.md](metadata.md) has it. A `.glb` that is an avatar gets "Show metadata"
     too: the window's own file is looked at once for that (its first 8 MiB), if it's on a disk.
   - *The tile* is the thumbnail that the avatar carries, if it has one, and the drawn model otherwise. Measured with a made-up avatar of 9 MB (58,000
     triangles, a 2048 px texture, a 1024 px thumbnail), drawn by the CPU: the thumbnail took about 0.1 s, drawing 0.85 to 1.1 s. The side preview and the
@@ -305,8 +305,8 @@ where a file brings no lights, or go.
 - **Small previews** (`Way.small`): the same drawer at the side asked for, with the opening view, from files up to 64 MiB. The card's memory for it
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
-- **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
-  `pdog/opening_models.lua` in windows, `lua/in_page/opening_models.lua` in a page. The page has the camera and asks the computer for a
+- **A page in a browser** has the same Way. `model_3d/open_model.lua` opens a model by its path, and an Opener gives the Way its frames:
+  `pdog/opening_models.lua` in windows, `lua/browser_client/opening_models.lua` in a page. The page has the camera and asks the computer for a
   picture of each view (`pdog/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
   exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
   only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.
@@ -333,8 +333,8 @@ In the settings, for all, per type (`appearance.by_type.model`) or per file (`ap
 The first version drew every view on the computer and sent a picture for each turn. That went in as a taken default, and the user overturned it when
 they saw it: "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". They had settled long before that
 the page is a thin client that is "not fucking vnc". So in a page the browser draws the model, and turning it costs no round trip. What follows is the
-design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/pdog/drawing_models.lua` (the computer's answers, by the
-file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
+design. **Built:** `lua/model_3d/sent.lua` (the two runs of bytes and the description), `lua/pdog/drawing_models.lua` (the computer's answers, by the
+file), `lua/browser_client/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model_3d/shading.lua` (the shading text that the
 card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
 part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so above the picture, and
 has the button "Load anyway" there; the menu has it too. The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
@@ -372,7 +372,7 @@ primitives are sound; the buffers stay in the file and are read by range. The de
 read of the file. Textures cost a decode and an encode each, in the locked process that decodes pictures today, and are kept like small previews.
 
 **One drawer or two.** Two ways to the pixels, one of everything else. Shared: reading and checking the file, the Scene, the bounds and the fold,
-the camera (`model/camera.lua`) and the Way with its pointer handling and settings (`ways/model.lua`), both of which already run in the page, and
+the camera (`model_3d/camera.lua`) and the Way with its pointer handling and settings (`viewers/model.lua`), both of which already run in the page, and
 how a material is understood. The shading (light, colors, alpha) is one piece of GLSL that both fragment shaders include. Unavoidably twice: the
 calls (Vulkan orders, WebGL calls) and how a vertex is fetched (the card's shader pulls it from a storage buffer, which WebGL 2 doesn't have; the
 browser uses attributes). Not needed in the browser: the count that keeps an order short on the user's card, since a browser guards its own
@@ -465,29 +465,29 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
 ## In which order
 
-1. **The reader and the `Scene`.** *Built.* The description is read in a locked process (`lua/model/work.lua`, asked by `lua/model/reading.lua`),
-   which hands the Scene over as numbers and bytes in a fixed order (`lua/model/flat.lua`); the app's side checks every one of them again. The
+1. **The reader and the `Scene`.** *Built.* The description is read in a locked process (`lua/model_3d/sandboxed_model_reader.lua`, asked by `lua/model_3d/model_reader.lua`),
+   which hands the Scene over as numbers and bytes in a fixed order (`lua/model_3d/scene_serialization.lua`); the app's side checks every one of them again. The
    process ends when it has answered: the file's bytes are read by the app from its own open file, copied, and only then checked.
 2. **The step "solid",** into memory. *Built and measured* (above); Khronos' validation layers, with synchronization, were silent on lavapipe.
 3. **The drawer and the Way.** *Built, up to a model that opens in a window and is turned, moved and zoomed;* tried in a private compositor on
    lavapipe with a model written by a script and one exported by Godot. What there is:
-   - `lua/model/drawing.lua` says what a drawer is; `lua/model/card_drawer.lua` is the one for the card, with `lua/model/on_card.lua` (the
-     records) and `lua/model/card_writer.lua` (its orders). `lua/model/camera.lua` has the view.
+   - `lua/model_3d/drawing.lua` says what a drawer is; `lua/model_3d/card_drawer.lua` is the one for the card, with `lua/model_3d/gpu_scene.lua` (the
+     records) and `lua/model_3d/card_writer.lua` (its orders). `lua/model_3d/camera.lua` has the view.
    - `lua/linux/models.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
      with "none" on the driver that calculates on the processor.
-   - `lua/pdog/ways/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
+   - `lua/pdog/viewers/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
 
-   **A frame is drawn in several orders** (`lua/model/card_drawer.lua`), so that none stays on a card for long: an order that runs into
+   **A frame is drawn in several orders** (`lua/model_3d/card_drawer.lua`), so that none stays on a card for long: an order that runs into
    the kernel's timeout resets the card for every program on it, and ending the process doesn't take the order back. The first order
    empties the picture, the depth stays with the picture between them, and the last one reads it back. A large draw is made in parts (the
-   constant `first` of `gpu.solid`).
+   constant `first` of `gpu.triangle_pipeline`).
 
    **An order has a strict limit of 50 ms on a card.** What a triangle costs depends on how many pixels it covers, so every draw is counted before it's sent, at the highest
-   cost of a fragment and of a vertex (`gpu.solid`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/solid_costs.lua`):
+   cost of a fragment and of a vertex (`gpu.triangle_pipeline`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/triangle_cost_benchmark.lua`):
    each fragment is lit, blended and reads four texels that aren't in a cache, each vertex reads its attributes from elsewhere in 128 MB, and each triangle covers a pixel or
-   two. The start takes 0.2 s with it on the built-in graphics and 0.5 s on the software driver. `lua/model/pieces.lua` fills an order until the sum reaches the limit;
-   `lua/gpu/card.lua` calculates the sum again and refuses an order above it. What isn't in the sum is emptying and reading the picture, which depends on its size alone, and what
+   two. The start takes 0.2 s with it on the built-in graphics and 0.5 s on the software driver. `lua/model_3d/frame_batches.lua` fills an order until the sum reaches the limit;
+   `lua/gpu/vulkan_device.lua` calculates the sum again and refuses an order above it. What isn't in the sum is emptying and reading the picture, which depends on its size alone, and what
    other programs do on the card. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw.
 
    **How many fragments a draw can have at most** has two limits, and the smaller one counts:
@@ -495,9 +495,9 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    - `scene.check_primitive` calculates the box from the same bytes that are drawn, and with it the sum of the triangles' areas and perimeters. On the screen, a length within the box
      grows at most by the largest derivative of the projection there, and an area by its square. A triangle of area A and perimeter P touches 2x2 blocks of at most
      A + 2√2 P + 8π pixels; P counts twice for the edges that clipping adds. Where the box reaches behind the viewer, only the rectangle counts.
-     This sum is calculated in the app's process (`lua/model/pieces.lua`) and the card's process takes it as given, so the limit is as strict as that arithmetic.
+     This sum is calculated in the app's process (`lua/model_3d/frame_batches.lua`) and the card's process takes it as given, so the limit is as strict as that arithmetic.
    - The app calculates with 64-bit numbers and the card finds each corner with 32-bit ones. Far from the origin the card's corners land on a coarse grid, so a triangle
-     that is small in the file can be large on the card: 0.02-unit triangles in a node moved by 2^26 were drawn 500 pixels wide. So `pieces.lua` works out how far a corner
+     that is small in the file can be large on the card: 0.02-unit triangles in a node moved by 2^26 were drawn 500 pixels wide. So `frame_batches.lua` works out how far a corner
      can be off on the screen (2^-20 of the sizes of everything that's added up for it), widens the rectangle and each triangle by that, and where it's half of the
      distance to the viewer or more, lets only the whole picture's rectangle count. For ordinary models that is a few thousandths of a pixel.
      At the ends of a 32-bit number's range the card may make a number 0 (below 2^-126) or infinite (above 2^127) that is neither here: where a product can be
@@ -516,7 +516,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
 
-   **Smooth edges:** a "shrink" step (`gpu/card.lua`, `solid_shrink.frag`) makes a picture that was drawn 2 or 3 times as large into one of the wanted size, each pixel the mean of 2x2 or 3x3.
+   **Smooth edges:** a "shrink" step (`gpu/vulkan_device.lua`, `solid_shrink.frag`) makes a picture that was drawn 2 or 3 times as large into one of the wanted size, each pixel the mean of 2x2 or 3x3.
    It's the mean of the stored values, which are multiplied by their alpha, so an edge against nothing doesn't get darker. Like windows and the compositor, it mixes the encoded colors, not linear light.
    Its time is part of the count (`solid.shrink_cost`), which is far above the real one: for 4096x4096 pixels 11 ms are counted, and the built-in graphics takes about 1 ms.
 
@@ -526,9 +526,9 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
    **"Strict" means 50 ms times the error of the estimate,** which was put at 10 to 20 in a review before small triangles and more memory were measured. The kernel resets a card after 10 s.
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
-   (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
+   (`MOST_PIXELS` in `lua/model_3d/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `Model` in `lua/pdog/declared_settings.lua` has them, with their defaults). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/pdog/shipped.lua`). Not there yet: turning freely, smoothing; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `Model` in `lua/pdog/settings_schema.lua` has them, with their defaults). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/pdog/default_configuration.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;
@@ -548,16 +548,16 @@ in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and
 
 **For other agents:**
 
-- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/card.lua`, `lua/gpu/orders.lua`, `lua/gpu/spirv.lua`, `lua/gpu/from_khronos/` and `data/vulkan/held` before a merge. In
-  `held`, 22 rules that were "constant" now rest on `card.lua` or on the calls at the start. They were found by searching the constant rules for depth,
+- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/vulkan_device.lua`, `lua/gpu/command_protocol.lua`, `lua/gpu/spirv.lua`, `lua/gpu/from_khronos/` and `data/vulkan/held` before a merge. In
+  `held`, 22 rules that were "constant" now rest on `gpu_process.lua` or on the calls at the start. They were found by searching the constant rules for depth,
   aspect and layout words, not by reading all 1,800 again, and `rules.lua` wasn't run with the layers' source. The same agent is changing how an order's
   bytes travel and which card is used, on `fonts`; this branch leaves both alone.
-- `a73b444c073794419` owns windows and controls, and is changing `shipped.lua` and `start.lua`'s list. The Way adds entries to both and an id to the look's
+- `a73b444c073794419` owns windows and controls, and is changing `default_configuration.lua` and `start.lua`'s list. The Way adds entries to both and an id to the look's
   types. Not asked yet, as the Way isn't begun.
 
 **Not known:**
 
 - A real card other than the built-in graphics of one Ryzen 9900X, and any card of another maker.
-- A window drawn with `DRAWS_ON=software` since `card.lua` changed. Its passes and pipelines say the same as before, through fields that were constants.
+- A window drawn with `DRAWS_ON=software` since `gpu_process.lua` changed. Its passes and pipelines say the same as before, through fields that were constants.
 - How fast `web/json.lua` is without LuaJIT's compiler, for a `.gltf` that has its buffers as base64 in the JSON.
 - Focus of a `document` element that takes keys.

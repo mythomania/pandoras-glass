@@ -5,18 +5,18 @@
 -- What a program is called here is its place in its flake, without the system: "ripgrep", "python3Packages.numpy". All that was in the profile stays in Nix's store until somebody collects garbage, so no plan has losses.
 -- How big a program is isn't told: Nix only knows it together with what others need too. If something has to be built and not only fetched, download_bytes is nil. A flake can change between the plan and
 -- its carrying out: that is noticed.
-local commands = require("commands.running")
-local generations = require("plans.generations")
+local commands = require("commands.process_runner")
+local generations = require("change_plans.nix_generations")
 local json = require("web.json")
 local made = require("commands.made.nix")
 local nix_env = require("commands.made.nix-env")
-local places = require("commands.places")
-local plans = require("plans.plan")
+local places = require("commands.path_capabilities")
+local plans = require("change_plans.change_plan")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
-local sources = require("programs.program_source")
-local words = require("commands.words")
+local sources = require("programs.package_source")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, nix = commands.Program, nix_env = commands.Program, place = places.Place, environment = List(String), profile = String, flakes = List(String) }
 --: Element = { name = String, path = String, original = Optional(String), attribute = Optional(String) }

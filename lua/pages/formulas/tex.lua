@@ -4,10 +4,10 @@
 --
 -- The spaces are TeX's: each part is an atom of a class, and between two classes there is a space (The TeXbook, chapter 18). MathML's come from its operator dictionary instead, so that an operator says its
 -- spaces where those are others.
-local letters = require("pages.formulas.letters")
+local letters = require("pages.formulas.mathematical_alphanumerics")
 local operators = require("pages.formulas.operators")
 local symbols = require("pages.formulas.symbols")
-local trees = require("pages.tree")
+local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 --: local Element = trees.Element

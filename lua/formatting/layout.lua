@@ -1,6 +1,6 @@
 -- What stands between the tokens of a program, as a style has it: the edits that make it so.
 --
---   layout.compile(style, grammar, listed, looks) -> lay_out. listed: of formatting.places. looks: how lines are made, from formatting.spelling
+--   layout.compile(style, grammar, listed, looks) -> lay_out. listed: of formatting.grammar_positions. looks: how lines are made, from formatting.spelling
 --   lay_out(program) -> edits, problems. problems: places that the style has no answer for or that aren't listed; then the edits are worth nothing
 --
 -- A text that is formatted is its tokens and what stands between them. That depends only on the tree, on the comments and on the gaps that are answered with "keep", which come out as they were; so formatting
@@ -12,7 +12,7 @@
 --   3. what each gap is, with the column where it begins. Outer nodes come first: their conditions are told where they start, and only ask about widths from pass 2
 --   4. the text of each gap
 local edits = require("text.source_edits")
-local programs = require("formatting.program")
+local programs = require("formatting.flat_syntax_tree")
 local styles = require("formatting.style")
 
 local M = {}
@@ -325,7 +325,7 @@ function M.compile(style, grammar, listed, looks)
 			codes[number], is_tight[number] = NONE, true
 			return NONE
 		elseif not allowed and at.after ~= "comment" and at.after ~= "long_comment" and at.before ~= "comment" and at.before ~= "long_comment" then
-			problem("the grammar has a place that isn't in lua/formatting/listed_places.lua: " .. named(at) .. ". See lua/annotated_lua/places.lua")
+			problem("the grammar has a place that isn't in lua/formatting/grammar_position_list.lua: " .. named(at) .. ". See lua/annotated_lua/places.lua")
 		end
 		local cases = compiled("gap", at, function(case) return case.answer == "blank" and BLANK + case.number - 1 or ANSWERED[case.answer] or KEEP end)
 		local only, own = cases[1], DEPENDS

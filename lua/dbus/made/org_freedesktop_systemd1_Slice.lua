@@ -1,11 +1,11 @@
--- org.freedesktop.systemd1.Slice, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Slice.xml. Changes belong there.
+-- org.freedesktop.systemd1.Slice, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.systemd1.Slice.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: ConcurrencyHardMax ConcurrencySoftMax ActivatingConcurrencyMax NCurrentlyActive Slice ControlGroup ControlGroupId MemoryCurrent MemoryPeak MemorySwapCurrent MemorySwapPeak MemoryZSwapCurrent MemoryAvailable EffectiveMemoryMax EffectiveMemoryHigh CPUUsageNSec EffectiveCPUs EffectiveMemoryNodes TasksCurrent EffectiveTasksMax IPIngressBytes IPIngressPackets IPEgressBytes IPEgressPackets IOReadBytes IOReadOperations IOWriteBytes IOWriteOperations OOMKills ManagedOOMKills Delegate DelegateControllers DelegateSubgroup CPUWeight StartupCPUWeight CPUQuotaPerSecUSec CPUQuotaPeriodUSec AllowedCPUs StartupAllowedCPUs AllowedMemoryNodes StartupAllowedMemoryNodes CPUSetPartition IOAccounting IOWeight StartupIOWeight IODeviceWeight IOReadBandwidthMax IOWriteBandwidthMax IOReadIOPSMax IOWriteIOPSMax IODeviceLatencyTargetUSec MemoryAccounting MemoryMin MemoryLow StartupMemoryLow MemoryHigh StartupMemoryHigh MemoryMax StartupMemoryMax MemorySwapMax StartupMemorySwapMax MemoryZSwapMax StartupMemoryZSwapMax MemoryZSwapWriteback DevicePolicy DeviceAllow TasksAccounting TasksMax IPAccounting IPAddressAllow IPAddressDeny IPIngressFilterPath IPEgressFilterPath DisableControllers ManagedOOMSwap ManagedOOMMemoryPressure ManagedOOMMemoryPressureLimit ManagedOOMMemoryPressureDurationUSec ManagedOOMPreference OOMRules BPFProgram SocketBindAllow SocketBindDeny RestrictNetworkInterfaces BindNetworkInterface MemoryPressureWatch MemoryPressureThresholdUSec CPUPressureWatch CPUPressureThresholdUSec IOPressureWatch IOPressureThresholdUSec NFTSet CoredumpReceive
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.systemd1.Slice"
 
@@ -1610,7 +1610,7 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
 	--: is(object, services.ObjectProxy)
 	--: is(options, services.CallOptions)

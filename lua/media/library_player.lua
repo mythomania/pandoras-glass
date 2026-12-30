@@ -1,12 +1,12 @@
--- This repository's player (film.player) as a Player (media.playing).
+-- This repository's player (video.player) as a Player (media.playing).
 --
---   library_player(memory, player, film, turned, numbers) -> a Player. player: of film.player, for the film that `film` was made of. turned: by how much its pictures have to be turned clockwise
+--   library_player(memory, player, film, turned, numbers) -> a Player. player: of video.player, for the film that `film` was made of. turned: by how much its pictures have to be turned clockwise
 --     (degrees), as it gives them as they are in the file. numbers: those that the film's subtitles have in the file
-local films = require("media.films")
-local images = require("media.images")
-local library = require("film.film")
+local films = require("media.videos")
+local images = require("media.pixel_buffer")
+local library = require("video.video")
 local memories = require("bind.memory")
-local players = require("film.player")
+local players = require("video.player")
 local playing = require("media.playing")
 
 local function turned_by(memory, image, degrees)

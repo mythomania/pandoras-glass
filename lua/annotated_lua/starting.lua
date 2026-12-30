@@ -26,7 +26,7 @@
 --     time that doesn't depend on the machine or on what else it does
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
 --   start_workers(count, arguments) -> see workers_apart.lua: so many processes of this program with these arguments, or nil where it can't
---   programs() -> lua/programs.lua, for what starts other programs and changes files
+--   programs() -> lua/script_host.lua, for what starts other programs and changes files
 --   sha256(text) -> 32 bytes. cache(others) -> see cache.lua, or nil if there is no place for it. After that, no more files of this directory can be loaded, as
 --     what is kept there depends on them. others?: { [path] = true }: files that were loaded and that it doesn't depend on
 --   program_files() -> the paths of the files that decide what the program does with what it reads: the LuaJIT that runs it, and the sources that were

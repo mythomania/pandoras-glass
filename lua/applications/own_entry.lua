@@ -11,7 +11,7 @@
 local M = {}
 
 --: OwnEntry = { entry_state = Function({}, { OneOf("absent", "added", "foreign") }), set_added = Function({ Boolean }, { Optional(String) }), follow_program = Function({}, { Optional(String) }) }
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local entries = require("programs.desktop_entry")
 
 -- By this key an entry is known as one that this program added.

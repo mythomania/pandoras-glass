@@ -1,7 +1,7 @@
--- pdog.ways.sound_pack: the texts of its page, and playing by click and key, with a folder and a decoder in memory.
-local keeping = require("ui.kept")
+-- pdog.viewers.sound_pack: the texts of its page, and playing by click and key, with a folder and a decoder in memory.
+local keeping = require("ui.persistent_state")
 local results = require("results")
-local sound_pack = require("pdog.ways.sound_pack")
+local sound_pack = require("pdog.viewers.sound_pack")
 local support = ...
 local eq = support.eq
 

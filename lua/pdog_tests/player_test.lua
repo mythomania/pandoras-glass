@@ -1,8 +1,8 @@
--- film.player with the films of data/tests/film/ (see lua/pdog_tests/film_test.lua) and a pretended speaker, whose time only the tests move.
-local films = require("film.film")
-local outputs = require("sound.output")
-local players = require("film.player")
-local stretch = require("film.stretch")
+-- video.player with the films of data/tests/film/ (see lua/pdog_tests/film_test.lua) and a pretended speaker, whose time only the tests move.
+local films = require("video.video")
+local outputs = require("audio_io.pulse_sound_output")
+local players = require("video.player")
+local stretch = require("video.stretch")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 

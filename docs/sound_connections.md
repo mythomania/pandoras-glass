@@ -44,9 +44,9 @@ silent line is thin and still, and a line that the session manager made is faint
 
 ## Remembered connections
 
-`sounds.remembered_connections` keeps them, by what the two ends are and not by which stream it was: the kind, the direction, the program's application id (else its
+`audio_io.remembered_connections` keeps them, by what the two ends are and not by which stream it was: the kind, the direction, the program's application id (else its
 name, else its program file; a device's name), and what the stream says that it is ("game capture") if the program had several of that direction then. One keeper is
-made when the app starts (`starting/sound_connections.lua`), not when the view opens. It follows the sound server only while something is remembered, so an app with
+made when the app starts (`startup/sound_connections.lua`), not when the view opens. It follows the sound server only while something is remembered, so an app with
 nothing remembered doesn't connect to PipeWire for this. The list is `sound_connections.json` in the app's state folder, written at each change.
 
 - **What is remembered:** a drag from tile to tile, and the end of a line dragged onto another tile (the connection it had before is forgotten). Not what other
@@ -73,13 +73,13 @@ A line is shown if both its ends are.
 
 ## Parts
 
-- `lua/sounds/sound_graph.lua` (`SoundGraph`) and `lua/sounds/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
+- `lua/audio_io/sound_graph.lua` (`SoundGraph`) and `lua/audio_io/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
   are (`lua/web/carried_from_annotations`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
 - `lua/pdog/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
-- `lua/pdog/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
+- `lua/pdog/viewers/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
-- `lua/pdog/sound_rows.lua`, `lua/pdog/listed_sounds.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
-- `lua/pdog/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
+- `lua/pdog/sound_rows.lua`, `lua/pdog/sound_stream_list.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
+- `lua/pdog/startup/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
 
 ## Levels
 

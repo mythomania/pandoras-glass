@@ -1,20 +1,20 @@
 -- What FFmpeg can read while it happens: a camera, a microphone, a screen, a stream, or a source of its own that is made up.
 --
---   ffmpeg_live({ tools, memory, program, place, environment }, inputs, wanted) -> a Live (media.live). program: `ffmpeg`. place: where it runs; nothing is written there. Each time that somebody
+--   ffmpeg_live({ tools, memory, program, place, environment }, inputs, wanted) -> a Live (media.live_media). program: `ffmpeg`. place: where it runs; nothing is written there. Each time that somebody
 --     follows it, it's started
 --     inputs: arguments: of commands.made.ffmpeg, for one input, such as f("v4l2") and i("/dev/video0"). gives: what it has that is wanted. The first that gives it is taken
 --     wanted: { pictures, sound }: as what is there is to come. Pictures are stretched to this size, and have 8 bits. Leave out what the source doesn't have, or it fails
 --   Pictures that were missed are told only as the same one again: FFmpeg doesn't say. Unlike the others here,
 --   it takes a program that isn't shut in, as no device can be reached from inside: then it opens whatever the inputs say with the user's rights. For a stream, give it one that is
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local ffmpeg = require("commands.made.ffmpeg")
-local images = require("media.images")
-local live = require("media.live")
+local images = require("media.pixel_buffer")
+local live = require("media.live_media")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local places = require("commands.places")
+local mixing = require("media.audio_mixing")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local floor = math.floor
 

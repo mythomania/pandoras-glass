@@ -1,6 +1,6 @@
 -- Glyph images, rasterized once per face, glyph, size and subpixel
--- position while they are in use: coverage masks (text.outline) for
--- outline glyphs, premultiplied pixels (text.paint) for color ones.
+-- position while they are in use: coverage masks (text.glyph_rasterizer) for
+-- outline glyphs, premultiplied pixels (text.color_glyphs) for color ones.
 --
 --   glyphs(outline, paint, budget, memory) -> { get, around }; budget: about how many bytes
 --     of images to keep. Images are kept in two halves: when the newer is
@@ -8,8 +8,8 @@
 --     newer.
 local memories = require("bind.memory")
 local fonts = require("text.fonts")
-local outlines = require("text.outline")
-local paints = require("text.paint")
+local outlines = require("text.glyph_rasterizer")
+local paints = require("text.color_glyphs")
 
 local ceil, floor, max, min, sqrt = math.ceil, math.floor, math.max, math.min, math.sqrt
 

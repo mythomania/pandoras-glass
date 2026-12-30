@@ -1,65 +1,65 @@
 -- Everything the library uses of the computer on Windows, made of win.dll and handed to each part that uses it. Whoever holds what this returns holds what that gives, and
 -- nothing else here gives any.
 --
---   system(opts) -> a Computer (computer.abilities); opts, as linux.system describes them: { c, hb, sqlite, tls, memory, root, app_id, name, log, getenv, collector }; c: c.win; root: as lua/path.lua has paths
+--   system(opts) -> a Computer (computer.platform_interface); opts, as linux.system describes them: { c, hb, sqlite, tls, memory, root, app_id, name, log, getenv, collector }; c: c.win; root: as lua/path.lua has paths
 -- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
-local abilities = require("computer.abilities")
+local abilities = require("computer.platform_interface")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local c_tls = require("c.tls")
-local companions = require("windows.companions")
-local desks = require("windows.desk")
+local companions = require("windows.worker_process")
+local desks = require("windows.window_events")
 local dbus = require("input.dbus")
 local files_of = require("windows.files")
-local films = require("film.film")
+local films = require("video.video")
 local folder = require("folders.folder")
-local folders = require("folders.on_disk")
+local folders = require("folders.disk_folder")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
-local garbages = require("computer.garbage")
+local garbages = require("computer.idle_garbage_collection")
 local glyphs = require("text.glyphs")
 local harfbuzz = require("text.harfbuzz")
-local indexes = require("finding.indexes")
+local indexes = require("search.indexes")
 local inflate = require("inflate")
-local keepers = require("things.keepers")
-local locked = require("locked.process")
-local lockeds = require("windows.locked")
+local keepers = require("object_store.open_store")
+local locked = require("sandboxed_process.process")
+local lockeds = require("windows.sandboxed_process")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
-local mixed_output = require("sounds.mixed_output")
+local mixed_output = require("audio_io.mixed_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
-local on_disk = require("files.on_disk")
-local outline = require("text.outline")
-local panes = require("windows.pane")
-local paint = require("text.paint")
-local passing = require("files.passing")
-local saving = require("files.saving")
-local passings = require("windows.passing")
+local on_disk = require("files.file_system")
+local outline = require("text.glyph_rasterizer")
+local panes = require("windows.native_window")
+local paint = require("text.color_glyphs")
+local passing = require("files.temporary_files")
+local saving = require("files.save_queue")
+local passings = require("windows.data_exchange")
 local path = require("path")
-local pictures = require("picture.picture")
-local players = require("film.player")
+local pictures = require("image.image")
+local players = require("video.player")
 local png = require("draw.png")
 local servers = require("web.server")
 local sound_lines = require("windows.sound_lines")
 local standing = require("windows.standing")
-local stands = require("window.stands")
+local stands = require("window.desktop_window_positions")
 local system_fonts = require("text.system_fonts")
 local drawings = require("svg.drawings")
-local flattened_reading = require("picture.flattened_reading")
-local texts = require("windows.texts")
-local indexed = require("finding.indexed")
-local staying = require("files.staying")
-local thumbnails = require("picture.thumbnails")
+local flattened_reading = require("image.flattened_reading")
+local texts = require("windows.buffer_strings")
+local indexed = require("search.indexed_source")
+local staying = require("files.permanent_drives")
+local thumbnails = require("image.thumbnails")
 local trash = require("windows.trash")
 local tree_colors = require("writing.tree_colors")
-local turns_of = require("windows.turns")
+local turns_of = require("windows.event_loop")
 local unpacking = require("writing.unpacking")
-local waiting = require("waiting")
-local watching = require("windows.watching")
-local places = require("window.places")
+local waiting = require("event_loop")
+local watching = require("windows.file_watcher")
+local places = require("window.pinning")
 local win = require("c.win")
 local window = require("windows.window")
 local windows = require("window.window")
@@ -262,8 +262,8 @@ return function(opts)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
-		pdf = require("pdf.opening")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
-		read_fonts = require("font.reading").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
+		pdf = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
+		read_fonts = require("font.font_reader").new({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
@@ -353,7 +353,7 @@ return function(opts)
 		-- Not built for Windows. docs/windows.md says what would do it.
 		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, set_termination_deferred = nil, installed = nil, cpu_architecture = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
 		model_card = nil, open_address = nil, open_database = nil, pick_color = nil, process_rows = nil, read_model = nil, set_windows_hidden = nil, sound_graph = nil, take_screens = nil, terminal_programs = nil, windows = nil, write_pictures = nil,
-		-- Windows has one clipboard for all, which its windows follow (windows.passing), and keeps what was copied when a program ends.
+		-- Windows has one clipboard for all, which its windows follow (windows.data_exchange), and keeps what was copied when a program ends.
 		clipboards = nil, is_lending = nil,
 		-- Only Linux has buses of D-Bus, and desktops that draw popups above all windows.
 		bus = nil, popups = nil,

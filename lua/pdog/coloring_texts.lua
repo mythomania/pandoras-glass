@@ -1,7 +1,7 @@
 -- Colors texts of other devices (pdog.text_colors) with the colorer of this computer.
 --
 --   coloring_texts(colorer, outliner, tools) -> a TextColors. outliner: another colorer, for writing.outlines. tools: of results
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local results = require("results")
 local text_colors = require("pdog.text_colors")
 

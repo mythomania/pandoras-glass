@@ -1,8 +1,8 @@
--- A Type (net.types) as a JSON Schema for other programs, of draft 7: https://json-schema.org/draft-07 is what Taplo reads (Even Better TOML in VS Code).
+-- A Type (net.service_types) as a JSON Schema for other programs, of draft 7: https://json-schema.org/draft-07 is what Taplo reads (Even Better TOML in VS Code).
 --
 --   schema_of(type, title) -> the schema
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 --: local Json = json.Json
 --: local Type = types.Type

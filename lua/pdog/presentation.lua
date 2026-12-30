@@ -1,4 +1,4 @@
--- How the windows of things (pdog.thing_window) are shown and reached: what a desktop and a web page do differently. pdog.desktop_presentation is the one for the desktop.
+-- How the windows of things (pdog.resource_window) are shown and reached: what a desktop and a web page do differently. pdog.desktop_presentation is the one for the desktop.
 --
 --   presentation.open(options) -> a Window, or nil and why there is none
 --   presentation.open_palette(options) -> a PaletteWindow above the windows, or nil and why there is none
@@ -15,7 +15,7 @@
 --   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
 --     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
 --     around: what is around the content in the window: root(content) -> what is shown instead of the content. is_part(path): that element takes the pointer, where empty parts let it through
---     press(name, is_in_text, event) -> whether that was bound to something (ui.bindings' scope "thing"). name: of a key, or a control and a gesture, such as "handle:drag"
+--     press(name, is_in_text, event) -> whether that was bound to something (ui.input_bindings' scope "thing"). name: of a key, or a control and a gesture, such as "handle:drag"
 --     picks(paths) -> whether that click was the answer to a question, so that it does nothing else
 --     remember(name, value): one of REMEMBERED is another now. restored(workspace): the desktop put the window there. used(): something was done in it: a good time to save
 --     closed(is_lost): the window is gone, by the person or because the desktop is
@@ -23,11 +23,11 @@
 --     lines: its question, buttons: the answers, none if nobody waits), or "loses" (that what is changed is gone when the computer starts anew). label, lines: its text. more: shown while it's pointed at
 --     buttons(): a row of buttons (ui.buttons), whose actions `run` runs. is_cut: those that don't fit may be left out, because they are elsewhere too
 --     is_kept: it stays visible wherever the pointer is
---     sign: the sign of its action (ui.signs), for a chooser: before what its button says
+--     sign: the sign of its action (ui.icons), for a chooser: before what its button says
 --     Other ones are settings of the content: chooser: ui.chooser's. Or controls for what goes on in it: toolbar: ui.toolbar's, and run(id): runs the action of a button. is_done: of "copy_path": it has just been copied
 --     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
 --     Of "tabs": tabs: the tabs of the window, of which it shows one, in their order. Tab: label. is_shown, is_unsaved. show(): the window shows it. close()
---   Window: open_menu(x, y, is_held, items, others, chosen): as ui.marking has it; others: what else can be done, for menus with room for more than the slots. hide_controls() -> whether any were visible
+--   Window: open_menu(x, y, is_held, items, others, chosen): as ui.marking_menu has it; others: what else can be done, for menus with room for more than the slots. hide_controls() -> whether any were visible
 --     open_chooser(id): shows the panel of that control, or closes it
 --     at(x, y): the paths of what lies there, from the inside out. box(is_it): the box of the element with such a path. size() -> w, h. All in logical pixels
 --     move(): from now on the pointer moves the window -> whether there is one. drag(offered, control) -> whether something is being dragged. control: the id of what was pressed, if it's one
@@ -37,23 +37,23 @@
 --     come(): the window shows this one of its tabs. is_front(): whether it does
 --     A presentation may give each tab a window of the desktop instead and have the desktop show them as one (a compositor's groups): add, come and is_front mean the same there
 --     tools: actions that only this presentation has
-local bindings = require("ui.bindings")
+local bindings = require("ui.input_bindings")
 local rows = require("ui.buttons")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local json = require("web.json")
-local keeping = require("ui.kept")
-local markings = require("ui.marking")
-local paints = require("draw.paint")
-local planes = require("ui.plane")
-local seens = require("pdog.seen")
-local selections = require("window.selections")
-local thing = require("pdog.thing")
-local things = require("ui.things")
+local keeping = require("ui.persistent_state")
+local markings = require("ui.marking_menu")
+local paints = require("draw.gradients_and_images")
+local planes = require("ui.zoomable_plane")
+local seens = require("pdog.theme")
+local selections = require("window.data_exchange")
+local thing = require("pdog.resource")
+local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
-local way = require("pdog.way")
+local way = require("pdog.viewer")
 local window_states = require("pdog.window_states")
 
 local M = {}
@@ -62,7 +62,7 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
--- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.bindings' "begin rename" was run. Called for whatever else the user does.
+-- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.input_bindings' "begin rename" was run. Called for whatever else the user does.
 --: Tab = {
 --:   label = String,
 --:   is_active = Boolean,
@@ -83,7 +83,7 @@ local M = {}
 --: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
 --: Point = { x = Number, y = Number }
 -- What is dragged and dropped, as ui.window's Passing.
--- A point on a screen, as window.placed's: screen: the name of its connector. x, y: relative to it, in logical pixels.
+-- A point on a screen, as window.saved_position's: screen: the name of its connector. x, y: relative to it, in logical pixels.
 --: Spot = { screen = String, x = Number, y = Number }
 --: Passing = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), copied = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Spot) }, {}) }
 -- spot: where a new window should be.

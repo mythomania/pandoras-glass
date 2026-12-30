@@ -19,9 +19,9 @@
 -- happened in the same turn of the program, and tells the rows that are others than before.
 local edits = require("text.edit")
 local history_rows = require("pdog.history_rows")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local weak = require("web.weak")
+local weak = require("web.weak_map")
 
 local M = {}
 

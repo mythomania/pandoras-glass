@@ -6,11 +6,11 @@
 local connections = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
 local notices = require("notifications.notices")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)

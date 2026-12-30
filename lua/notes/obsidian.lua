@@ -13,21 +13,21 @@
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
 local readers = require("boards.reader")
 local days = require("times.days")
-local boxes = require("notes.boxes")
+local boxes = require("notes.checkbox_tasks")
 local canvases = require("notes.canvases")
 local day_names = require("notes.day_names")
 local documents = require("documents.document")
 local folders = require("folders.folder")
-local front = require("notes.front")
+local front = require("notes.front_matter")
 local json = require("web.json")
-local keepings = require("notes.keeping")
-local in_folder = require("notes.in_folder")
-local kept = require("notes.kept")
+local keepings = require("notes.notebook_backend")
+local in_folder = require("notes.note_folder")
+local kept = require("notes.notebook_implementation")
 local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local paths = require("notes.paths")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local schema = require("net.schema")
 local tasks = require("tasks.task")
@@ -95,7 +95,7 @@ local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
 local PARTS = noted.create_syntax_rules({ noted.comment_block }, { noted.block_name, noted.wikilink, noted.highlight("=="), noted.comment, noted.tag(M.take_tag) }, OWN, true)
 
--- What isn't only a text there is written so that it is one; notes.own has the same signs.
+-- What isn't only a text there is written so that it is one; notes.store_notebook has the same signs.
 M.OWN = OWN
 -- A heading as a link has it.
 local function heading_name(text)
@@ -485,7 +485,7 @@ function M.notation(options)
 	return own
 end
 
--- What a vault needs to be opened. unfinished: as in notes.kept
+-- What a vault needs to be opened. unfinished: as in notes.notebook_implementation
 --: Vault = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.BoardCodec, unfinished = Optional(kept.Unfinished) }
 function M.open(vault, told)
 	--: is(vault, Vault); is(told, results.ResultCallback(notebooks.Notebook))

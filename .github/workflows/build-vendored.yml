@@ -16,7 +16,7 @@ permissions:
 jobs:
   # ── Pins + content-hash verification ────────────────────────────────────────
   # data/built_from_source/sources.txt is the pin: version, address and SHA-256 of every download
-  # a binary is built from. lua/built_from_source/sources.lua checks that hash at each download,
+  # a binary is built from. lua/built_from_source/pinned_downloads.lua checks that hash at each download,
   # so a build never uses a source that isn't the pinned one.
   #
   # data/built_from_source/vendored.txt is the marker the commit job writes alongside the binaries

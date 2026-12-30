@@ -1,20 +1,20 @@
 -- Searches the texts of the files in a folder for what is to be replaced, with the search that everything has (docs/finding.md). What isn't searched is counted, so that it can be shown.
 --
 --   file_search.new({ tools, folder, most_bytes }) -> search(path, wanted, changed, add, ended) -> a Running. folder(path): the folder there. most_bytes: larger files aren't searched. index(path) (optional): a Place, if there is an index of the folder there or of one that it's in
---     wanted: matching: text.matching's. include, exclude: which files, as ignoring.typed takes it; include: "" for all. has_hidden: also hidden files and folders. has_ignored: also what a .gitignore leaves out
+--     wanted: matching: text.find_and_replace's. include, exclude: which files, as ignoring.typed takes it; include: "" for all. has_hidden: also hidden files and folders. has_ignored: also what a .gitignore leaves out
 --     changed: texts with unsaved changes, by path, which are searched instead of their files
 --     add(found): more files with matches. ended(skipped, has_more): all have been searched, or there are more than MOST matches
 --     Skipped: how many weren't searched, by why. A folder counts as one
 local files = require("files.file")
-local file_finding = require("files.finding")
-local folder_finding = require("folders.finding")
-local folder_indexed = require("folders.indexed")
+local file_finding = require("files.file_search")
+local folder_finding = require("folders.folder_search")
+local folder_indexed = require("folders.folder_index")
 local folders = require("folders.folder")
-local ignoring = require("files.ignoring")
+local ignoring = require("files.gitignore")
 local json = require("web.json")
-local left_out = require("folders.left_out")
-local matching = require("text.matching")
-local pattern = require("text.pattern")
+local left_out = require("folders.ignore_rules")
+local matching = require("text.find_and_replace")
+local pattern = require("text.regular_expression")
 local read_ahead = require("files.read_ahead")
 local results = require("results")
 local text_files = require("pdog.text_files")
@@ -103,7 +103,7 @@ function M.new(o)
 							else items[#items + 1] = one end
 						end
 					end
-					-- As folders.finding goes through them.
+					-- As folders.folder_search goes through them.
 					table.sort(items, function(a, b) return a.name < b.name end)
 					local out = ahead(items)
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Operation })))

@@ -1,25 +1,25 @@
--- What 3D models need from the computer: a locked process that reads one (model.reading), and a process in which they
--- are drawn on a graphics card (linux.card), apart from the one that draws windows: a model that takes too long for a
+-- What 3D models need from the computer: a locked process that reads one (model_3d.model_reader), and a process in which they
+-- are drawn on a graphics card (linux.gpu_process), apart from the one that draws windows: a model that takes too long for a
 -- frame ends its process, and the windows stay. It starts with the first model.
 --
 --   models.new({ card, share, which, preferred, files, reading }) -> { read, drawing, choose, limit }
---     limit(most_memory, most_ms): for the models that are read from now on, as model.reading's options have them
---     files: files.on_disk's. reading: model.reading's options. read(from, done) -> { cancel }: model.reading's read
---       for { path } or { bytes }, as film.source has them. Whoever gets a model closes it
---     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
---     preferred(): which file in /dev/dri "auto" means, as linux.card's preferred()
---     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are
+--     limit(most_memory, most_ms): for the models that are read from now on, as model_3d.model_reader's options have them
+--     files: files.file_system's. reading: model_3d.model_reader's options. read(from, done) -> { cancel }: model_3d.model_reader's read
+--       for { path } or { bytes }, as video.video_source has them. Whoever gets a model closes it
+--     card: linux.gpu_process's options, without new_writer. share(size): linux.descriptors' shared_memory
+--     preferred(): which file in /dev/dri "auto" means, as linux.gpu_process's preferred()
+--     which, choose(which): the card that draws windows, as linux.gpu_process's choose has it. Models are
 --       drawn on the same one
---     drawing: model.card_drawer's Card
-local cards = require("linux.card")
-local card_drawers = require("model.card_drawer")
-local card_writers = require("model.card_writer")
+--     drawing: model_3d.card_drawer's Card
+local cards = require("linux.gpu_process")
+local card_drawers = require("model_3d.card_drawer")
+local card_writers = require("model_3d.card_writer")
 local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
-local readings = require("model.reading")
-local solid = require("gpu.solid")
-local sources = require("film.source")
+local on_disk = require("files.file_system")
+local readings = require("model_3d.model_reader")
+local solid = require("gpu.triangle_pipeline")
+local sources = require("video.video_source")
 
 local M = {}
 
@@ -36,7 +36,7 @@ function M.new(o)
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
 	-- The card that draws windows, and the software driver if none does, or if it can't be used at all. MODELS_ON in the environment names another, as
-	-- linux.card's choose has it, for trials.
+	-- linux.gpu_process's choose has it, for trials.
 	local function on(chosen)
 		--: is(chosen, String)
 		--: returns(String)

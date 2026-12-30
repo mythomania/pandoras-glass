@@ -9,11 +9,11 @@
 -- a server that has gone without a word is noticed.
 -- Not there: what came after the RFC (CAP, SASL, message tags).
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

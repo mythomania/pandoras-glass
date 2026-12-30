@@ -1,14 +1,14 @@
--- Colors by tree-sitter (https://tree-sitter.github.io) and a grammar for each language, as a writing.colorer. Each text that is open has a process of its own, to which the kernel refuses nearly everything
--- (locked.process): a grammar is a program in C, and how long it takes depends on what is in the text. Typing never waits for it.
+-- Colors by tree-sitter (https://tree-sitter.github.io) and a grammar for each language, as a writing.syntax_highlighter. Each text that is open has a process of its own, to which the kernel refuses nearly everything
+-- (sandboxed_process.process): a grammar is a program in C, and how long it takes depends on what is in the text. Typing never waits for it.
 --
 --   tree_colors(options) -> a Colorer. options: { files, memory, root, start, wake, now_ms, log }: as linux.system has them; languages() -> those that there are by now (writing.languages); places (optional): writing.unpacking's, where grammars can't be loaded from where they are
-local broken_code = require("writing.broken_code")
-local colorers = require("writing.colorer")
+local broken_code = require("writing.syntax_error_highlighting")
+local colorers = require("writing.syntax_highlighter")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
-local processes = require("locked.process")
-local unclosed = require("writing.unclosed")
+local on_disk = require("files.file_system")
+local processes = require("sandboxed_process.process")
+local unclosed = require("writing.unclosed_strings")
 local unpacking = require("writing.unpacking")
 
 -- What a process may have: addresses, and shared memory, which its text goes through.
@@ -27,7 +27,7 @@ local MOST, MOST_MISSING = 60000, 1024
 -- How many unclosed strings are looked for with each change, and how far before the part that is shown such a one can begin (bytes): at first, how many times as far each time, and at most.
 local ROUNDS, BACK, BACK_BY, MOST_BACK = 8, 4096, 8, 2 ^ 18
 
--- patches: where the process has another text (writing.unclosed), and own: edits for that which it doesn't know yet, before `edits`. length: of the text with all edits. rounds, back: see ROUNDS and BACK.
+-- patches: where the process has another text (writing.unclosed_strings), and own: edits for that which it doesn't know yet, before `edits`. length: of the text with all edits. rounds, back: see ROUNDS and BACK.
 -- One process, and what is under way with it. edits: those it doesn't know yet, since it was given the text.
 --: Run = { process = processes.Process, film = on_disk.File, titles = List(String), taken = Map(String, Boolean), names = Map(Number, List(String)), edits = List(colorers.Edit), own = List(colorers.Edit), patches = List(unclosed.Patch), length = Number, rounds = Number, back = Number, is_busy = Boolean, is_over = Boolean }
 --: Asked = { from_byte = Number, to_byte = Number, told = colorers.Told, is_new = Boolean }

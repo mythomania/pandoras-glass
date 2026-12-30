@@ -1,6 +1,6 @@
 -- Web pages: as the site sends them, on a made-up site (lua/pdog_tests/made_up_site.lua). And the HTML reader and addresses for themselves.
-local addresses = require("net.addresses")
-local facts_of = require("pages.facts")
+local addresses = require("net.urls")
+local facts_of = require("pages.structured_data")
 local html = require("pages.html")
 local made_up_site = require("pdog_tests.made_up_site")
 local neighbors = require("pdog_tests.neighbors")
@@ -13,7 +13,7 @@ local function reader()
 	return read_html
 end
 local function visitor(world, port, keeps_cookies)
-	return require("net.visiting")({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
+	return require("net.fetch_url")({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
 end
 
 local FRONT = [[<!DOCTYPE html><html lang="en"><head><meta charset=utf-8><title>News &amp; more</title>
@@ -52,7 +52,7 @@ end
 local IMPLS, CHECKS = {}, {}
 function IMPLS.as_sent(world)
 	local own = site(world)
-	return { site = own, web = require("pages.fetched")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
+	return { site = own, web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
 end
 
 local function open(world, own, path) return world.value(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end) end
@@ -128,7 +128,7 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/a/front"), "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_sent", require("pages.page_watched").Web, "web")
+neighbors.add_watched(IMPLS, "as_sent", require("pages.page_observer").Web, "web")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.reading_html_that_is_wrong()

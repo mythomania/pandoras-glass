@@ -2,9 +2,9 @@
 local calls = require("dbus.calls")
 local descriptions = require("dbus.description")
 local messages = require("dbus.messages")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local support = ...
 local eq, memory = support.eq, support.memory
@@ -149,9 +149,9 @@ function M.broken_messages_are_refused()
 	assert(read > 0 and read < 3000)
 end
 
--- In lua/dbus/made is what lua/dbus/from_descriptions/write.lua makes of data/dbus.
+-- In lua/dbus/made is what lua/dbus/from_descriptions/write_modules.lua makes of data/dbus.
 function M.made_modules_are_what_the_descriptions_say()
-	local module = support.load("../../lua/dbus/from_descriptions/module.lua")
+	local module = support.load("../../lua/dbus/from_descriptions/generate_module.lua")
 	local ok, names = support.run(60, "ls", support.root .. "/data/dbus")
 	assert(ok)
 	local count = 0

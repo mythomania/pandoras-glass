@@ -1,7 +1,7 @@
 -- What is different between two texts (text.difference).
 local handed = require("pdog_tests.handed")
 local difference = require("text.difference")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq = support.eq

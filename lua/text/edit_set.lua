@@ -12,11 +12,11 @@
 --     entries of the new set are in the same order
 --   edit_set.place(parts, at) -> where the byte `at` of a text is once these parts are applied: those of one text, as edit_set.parts returns them
 --   edit_set.apply(set, chosen, texts) -> done; or nil, why not and the indices of the texts that it's about, and then nothing is changed. texts: by index, the text.edit's Text of each, as it is by now: entries whose
---     lines haven't changed since are moved along. It is one step in the history of each text. The caller tells the ui.field of each
+--     lines haven't changed since are moved along. It is one step in the history of each text. The caller tells the ui.text_field of each
 --   done.back() -> done, or nil, why not and which: takes back all of it, in all texts, also if other places were edited since; the new `done` takes that back. A text that is as it was before is left as it is
 local difference = require("text.difference")
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

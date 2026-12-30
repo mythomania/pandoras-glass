@@ -3,11 +3,11 @@
 --   downloading.new({ to, secure, tools, most_bytes }) -> fetch. to, secure, tools: linux.network's
 --   fetch(address, told) -> a Running: told({ address, content_type, content }), or told(nil, why); not called after stop(). address: the final one, after redirections
 -- The first address can be in the local network and without TLS, as the person asked for it. A redirection from a public address can't lead into the local network, and one from https can't lead to http.
-local addresses = require("net.addresses")
+local addresses = require("net.urls")
 local dns = require("net.dns")
 local results = require("results")
 local streams = require("net.streams")
-local visiting = require("net.visiting")
+local visiting = require("net.fetch_url")
 
 --: Allowed = Optional(Function({ String }, { Boolean }))
 --: DownloaderOptions = { create_tcp_connector = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), dependencies = visiting.UrlFetcherDependencies, most_bytes = Number }

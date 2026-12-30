@@ -1,6 +1,6 @@
 -- The collections: the same tests for each impl of lua/files/collection.lua that needs no other program.
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 
@@ -20,7 +20,7 @@ end
 
 function IMPLS.in_our_store(world)
 	local path = world.directory().path .. "/things"
-	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
+	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
@@ -30,7 +30,7 @@ function IMPLS.in_our_store(world)
 			keeper.notice()
 			f()
 		end, at) end }
-		return require("collections.in_store")({ tools = tools, store = keeper.person, kind = "file", content_field = "content",
+		return require("collections.store_collection")({ tools = tools, store = keeper.person, kind = "file", content_field = "content",
 			tag_field = "tagged", tag_kind = "tag", fields = { artist = "text", [ODD] = "text", year = "number", at = "time", good = "yes or no", mood = "text", blue = "text" } })
 	end
 	return { collection = start(), again = start, keeps = { number = true, time = true, ["yes or no"] = true } }
@@ -44,7 +44,7 @@ local function disk(world)
 end
 function IMPLS.of_a_disk(world)
 	local own = disk(world)
-	local function start() return require("collections.of_folder")({ tools = world.tools, folder = world.folder(own.path), name_new_file = namer() }) end
+	local function start() return require("collections.folder_collection")({ tools = world.tools, folder = world.folder(own.path), name_new_file = namer() }) end
 	return { collection = start(), again = start, keeps = {}, place = own, leave = function() assert(support.run(5, "mv", own.path, own.path .. "-gone")) world.finally(function() support.run(5, "mv", own.path .. "-gone", own.path) end) end,
 		others = function(name)
 			local all = {}

@@ -1,127 +1,127 @@
--- The program: the open things, each in its own window (pdog.thing_window), which actions are on which controls, and all state that is restored at the next start. It only accesses the system
+-- The program: the open things, each in its own window (pdog.resource_window), which actions are on which controls, and all state that is restored at the next start. It only accesses the system
 -- through its options.
 --
 --   program.new(options) -> Program_; options:
---     reach; ways: the first one that supports a thing is used; windows: ui.window's; person; smalls: pdog.smalls
---     action_switches: pdog.switches'
+--     reach; ways: the first one that supports a thing is used; windows: ui.window's; person; smalls: pdog.thumbnails
+--     action_switches: pdog.toggles'
 --     open_with: nil: the system doesn't support it, or it isn't ready yet
 --     share(path, bindings): opens the window for sharing what is there with other devices -> nil, or why it can't
---     shipped: the defaults: people, bindings, slots, layout. look: pdog.look's. settings: pdog.settings'. licenses: the folder with the licenses of what this program has from others. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its pdog.way description
+--     shipped: the defaults: people, bindings, slots, layout. look: pdog.appearance's. settings: pdog.settings'. licenses: the folder with the licenses of what this program has from others. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its pdog.viewer description
 --     present(bindings) -> the pdog.presentation for the windows of things
---     copies: pdog.copies' Copies. places: addresses that aren't on the disk, such as the clipboard history: their names, and what is shown there when they're empty. shelf: pdog.shelf's OnShelf. properties: pdog.set_properties'; nil: properties can't be set here
+--     copies: pdog.clipboard_history' Copies. places: addresses that aren't on the disk, such as the clipboard history: their names, and what is shown there when they're empty. shelf: pdog.shelf's OnShelf. properties: pdog.set_properties'; nil: properties can't be set here
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
---     find: creates an pdog.looking for some roots. folder(path): the folder there
+--     find: creates an pdog.open_folder_search for some roots. folder(path): the folder there
 --     given_place(key) -> the path of a folder of the program's own for files that are made for other programs, which is there then, or nil
---     open_place(address, told): the folder on another machine at this address (folders.remote), for pdog.files_between; nil: none are reached
---     open_inside: pdog.opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.files_here
---     packing: files.packing's, for "Compress…"; nil: no archives are made here
---     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.keys' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
+--     open_place(address, told): the folder on another machine at this address (folders.remote), for pdog.remote_file_transfer; nil: none are reached
+--     open_inside: pdog.resource_opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.local_file_operations
+--     packing: files.archive_writer's, for "Compress…"; nil: no archives are made here
+--     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.global_shortcuts' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
---     sources: what the search window searches besides the actions, the recently opened things and the files (pdog.sources); nil: nothing
+--     sources: what the search window searches besides the actions, the recently opened things and the files (pdog.palette_sources); nil: nothing
 --     history: the record of what was done and can be undone (pdog.history), which the windows tell of their steps; nil: there is none
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
 --     follow_keys(): asks the desktop for the keys from anywhere once more. offered_without_window(ids) -> those of these actions that can be done now without a window, and "find", with their labels
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
---     confirm(asked): as in pdog.confirm. small(at): the preview of a thing in the command palette, or nil until it's known
---     act(id, args, token, asker, done): does an action that was asked for from outside (`pdog do`). args: a JSON object as text, or "". asker: pdog.asks' Asker, who gets its
+--     confirm(asked): as in pdog.confirmation_dialog. small(at): the preview of a thing in the command palette, or nil until it's known
+--     act(id, args, token, asker, done): does an action that was asked for from outside (`pdog do`). args: a JSON object as text, or "". asker: pdog.external_questions' Asker, who gets its
 --       result. done(): other windows may open
 --
 -- Windows that the user closes aren't restored. Those that were open when the program ended, by "Quit", a crash or a shutdown, are.
-local offered = require("pdog.offered")
-local arranging = require("pdog.arranging")
-local asking = require("pdog.asks")
+local offered = require("pdog.available_actions")
+local arranging = require("pdog.list_sorting")
+local asking = require("pdog.external_questions")
 local notifiers = require("notifications.notifier")
-local switches = require("pdog.switches")
-local arounds = require("pdog.around")
-local bindings = require("ui.bindings")
+local switches = require("pdog.toggles")
+local arounds = require("pdog.window_layout")
+local bindings = require("ui.input_bindings")
 local color_choosers = require("ui.color_chooser")
-local changes = require("things.changes")
-local confirms = require("pdog.confirm")
-local copying = require("pdog.copies")
-local remote_places = require("pdog.remote_places")
+local changes = require("object_store.change_tracking")
+local confirms = require("pdog.confirmation_dialog")
+local copying = require("pdog.clipboard_history")
+local remote_places = require("pdog.remote_locations")
 local set_properties = require("pdog.set_properties")
 local saved_searches = require("pdog.saved_searches")
 local shelves = require("pdog.shelf")
-local starting_extensions = require("pdog.starting.extensions")
-local starts = require("pdog.asked")
-local described = require("web.described")
+local starting_extensions = require("pdog.startup.extensions")
+local starts = require("pdog.open_requests")
+local described = require("web.type_descriptions")
 local declared = require("data.declared")
-local deleting = require("pdog.deleting")
-local trash_places = require("pdog.trash_place")
+local deleting = require("pdog.permanent_deletion")
+local trash_places = require("pdog.trash_actions")
 local disk = require("pdog.disk")
-local doing = require("pdog.doing")
-local files_here = require("pdog.files_here")
-local packings = require("files.packing")
+local doing = require("pdog.undoable_actions")
+local files_here = require("pdog.local_file_operations")
+local packings = require("files.archive_writer")
 local elements = require("ui.elements")
-local finders = require("pdog.finder")
+local finders = require("pdog.command_palette")
 local folders = require("folders.folder")
-local following = require("pdog.following")
-local dropping = require("pdog.dropping")
-local handed = require("pdog.handed")
+local following = require("pdog.folder_watcher")
+local dropping = require("pdog.drop_actions")
+local handed = require("pdog.item_transfer")
 local histories = require("pdog.history")
-local manys = require("pdog.many")
+local manys = require("pdog.large_selection")
 local hash = require("web.hash")
 local journals = require("pdog.journal")
 local json = require("web.json")
-local listed = require("pdog.listed")
-local listing = require("finding.listing")
+local listed = require("pdog.folder_snapshot")
+local listing = require("search.item_list")
 local lists = require("draw.list")
 local indexed_folders = require("pdog.indexed_folders")
 local key_setting = require("pdog.key_setting")
-local looking = require("pdog.looking")
-local looks = require("pdog.look")
-local markings = require("ui.marking")
-local links = require("pdog.links")
-local next_to = require("pdog.next_to")
-local paints = require("draw.paint")
+local looking = require("pdog.open_folder_search")
+local looks = require("pdog.appearance")
+local markings = require("ui.marking_menu")
+local links = require("pdog.link_targets")
+local next_to = require("pdog.adjacent_window_position")
+local paints = require("draw.gradients_and_images")
 local open_windows = require("pdog.open_windows")
-local opener = require("pdog.opener")
+local opener = require("pdog.resource_opener")
 local symbols = require("pdog.symbols")
 local palettes = require("ui.palette")
 local raster = require("draw.raster")
-local reaching = require("pdog.reach")
-local global_keys = require("keys.keys")
-local notices = require("pdog.notice")
-local placed = require("window.placed")
+local reaching = require("pdog.resource_client")
+local global_keys = require("keys.global_shortcuts")
+local notices = require("pdog.notice_window")
+local placed = require("window.saved_position")
 local recently_closed = require("pdog.recently_closed")
-local pasting = require("pdog.pasting")
+local pasting = require("pdog.clipboard_actions")
 local percent = require("web.percent")
-local origins = require("pdog.origins")
+local origins = require("pdog.download_origin")
 local results = require("results")
-local helds = require("pdog.held")
-local stands = require("window.stands")
+local helds = require("pdog.drop_preview")
+local stands = require("window.desktop_window_positions")
 local hidings = require("pdog.hiding")
 local drop_surfaces = require("pdog.drop_surface")
-local seens = require("pdog.seen")
-local selections = require("window.selections")
-local shipped = require("pdog.shipped")
-local slots = require("actions.slots")
-local sources = require("pdog.sources")
-local smalls = require("pdog.smalls")
+local seens = require("pdog.theme")
+local selections = require("window.data_exchange")
+local shipped = require("pdog.default_configuration")
+local slots = require("actions.menu_slot_assignment")
+local sources = require("pdog.palette_sources")
+local smalls = require("pdog.thumbnails")
 local link_files = require("files.link_files")
-local naming = require("loose.naming")
-local property = require("finding.property")
-local taking = require("loose.taking")
-local texts_at = require("pdog.texts_at")
-local thing = require("pdog.thing")
+local naming = require("data_transfer.suggested_file_names")
+local property = require("search.property")
+local taking = require("data_transfer.received_data")
+local texts_at = require("pdog.file_texts")
+local thing = require("pdog.resource")
 local presentations = require("pdog.presentation")
-local typing = require("ui.typing")
+local typing = require("ui.text_field_renderer")
 local own_settings = require("pdog.settings")
-local thing_windows = require("pdog.thing_window")
-local stepping = require("pdog.stepping")
-local travels = require("pdog.travel")
+local thing_windows = require("pdog.resource_window")
+local stepping = require("pdog.neighbor_navigation")
+local travels = require("pdog.navigation")
 local versions_of = require("pdog.versions")
-local visits = require("pdog.visits")
+local visits = require("pdog.navigation_history")
 local ui_windows = require("ui.window")
 local trashes = require("files.trash")
 local usages = require("actions.usage")
-local values = require("web.values")
-local way = require("pdog.way")
-local written = require("pdog.written")
-local keepings = require("pdog.keeping")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
+local written = require("pdog.edited_texts")
+local keepings = require("pdog.persistent_references")
 
 local M = {}
 
@@ -163,17 +163,17 @@ local M = {}
 --:   asked = Optional(Function({ Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})),
 --: }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
--- pick_color: as in pdog.way. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.starting.lists)
+-- pick_color: as in pdog.viewer. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.startup.lists)
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
 -- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
--- origin_of: pdog.origins'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
--- is_gone(at): pdog.things_at's: nothing was at this address when it was looked for last; nil: nobody looks
--- stands(): window.stands' Stands, or nil
+-- origin_of: pdog.download_origin'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
+-- is_gone(at): pdog.address_resolution's: nothing was at this address when it was looked for last; nil: nobody looks
+-- stands(): window.desktop_window_positions' Stands, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
--- loses_changes(): whether what is changed now is gone when the computer starts anew (pdog.starting.main)
+-- loses_changes(): whether what is changed now is gone when the computer starts anew (pdog.startup.main)
 --: Options = {
 --:   loses_changes = Function({}, { Boolean }),
 --:   remote = Optional(remote_places.Places),
@@ -288,7 +288,7 @@ local M = {}
 --:   search = looking.Look,
 --:   searched_folders = Function({}, { List(String) }),
 --: }
--- key: pdog.keeping's, of the file or folder.
+-- key: pdog.persistent_references's, of the file or folder.
 --: Recent = { key = String, is_folder = Boolean }
 --: OfferedAction = { offered_id = String, offered_label = String }
 
@@ -356,7 +356,7 @@ function M.new(o)
 	-- Saved state ---------------------------------------------------------------------------------------------
 
 	-- What lasts beyond a run has each thing as its key, so that it's the same thing after another program moved it. Without it, a thing is kept as its address.
-	local kept = o.keeping or require("pdog.keeping").new({})
+	local kept = o.keeping or require("pdog.persistent_references").new({})
 	-- Where a kept thing is by now, as its address, after a look at whether it's still where it was.
 	local function at_now(key)
 		--: is(key, String)
@@ -367,7 +367,7 @@ function M.new(o)
 	local function kept_visits(was)
 		--: is(was, Optional(Json))
 		--: returns(visits.Visits)
-		return require("pdog.kept_places").visits(visits.new(was), kept)
+		return require("pdog.address_references").visits(visits.new(was), kept)
 	end
 	local function recent_path(one)
 		--: is(one, Recent)
@@ -446,14 +446,14 @@ function M.new(o)
 	end)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
-	local done_in = require("pdog.kept_places").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.discriminator == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
+	local done_in = require("pdog.address_references").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.discriminator == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk.entry_address_from_path(reach, path) end, disk.path_from_address)
 	-- Its entries have a key where their address was.
 	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, unix_time = o.unix_time })
 	closed.update_moved_addresses(function(at)
-		local key = not require("pdog.keeping").is_key(at) and kept.key(at)
+		local key = not require("pdog.persistent_references").is_key(at) and kept.key(at)
 		if key and key ~= at then return key, nil end
 		return nil, nil
 	end)
@@ -588,7 +588,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	local open_place = o.open_place
-	local here = files_here({ between = open_place and require("pdog.files_between")({ reach = reach, folder = o.folder, place = open_place }) or nil, copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
+	local here = files_here({ between = open_place and require("pdog.remote_file_transfer")({ reach = reach, folder = o.folder, place = open_place }) or nil, copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
@@ -621,7 +621,7 @@ function M.new(o)
 	-- Shows a window's thing again where it is by now (travel's again), going through the folder it was opened from where that is by now. after(at) -> the new address of what has moved, or nil.
 	-- nil until there is travel.
 	local again_at = nil --: is(again_at, Optional(Function({ Own, Function({ String }, { Optional(String), Optional(String) }) }, {})))
-	-- A file or folder, with all that is in it, is at another address: this program moved it, or another one did and it was found again (pdog.keeping). Whatever keeps
+	-- A file or folder, with all that is in it, is at another address: this program moved it, or another one did and it was found again (pdog.persistent_references). Whatever keeps
 	-- a thing by its key needs nothing here; this is for what shows a thing, and for what is kept by path because people write it so (the settings).
 	local function after_move(from_at, to_at)
 		--: is(from_at, String); is(to_at, String)
@@ -703,7 +703,7 @@ function M.new(o)
 
 	-- For things that take long to open, such as remote files, or the first picture while a virus scanner checks the program. The message is shown in the front window, or in its own if there is none.
 	local slow, said_in, close_notice = {}, nil, nil --: is(slow, List(String)); is(said_in, Optional(Own)); is(close_notice, Optional(Function({}, {})))
-	-- How many questions are open (pdog.confirm). The notice in a window of its own would lie on one that the opening itself asks, such as for a password.
+	-- How many questions are open (pdog.confirmation_dialog). The notice in a window of its own would lie on one that the opening itself asks, such as for a password.
 	local open_questions = 0
 	local function tell_slow()
 		--: returns()
@@ -858,7 +858,7 @@ function M.new(o)
 		-- What isn't saved is still in the other window.
 		elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
 	end
-	-- For a view that uses a thing without opening it (pdog.way).
+	-- For a view that uses a thing without opening it (pdog.viewer).
 	local function key_inside(at)
 		--: is(at, String)
 		--: returns(String)
@@ -905,8 +905,8 @@ function M.new(o)
 			end, on_window_finished_writing = nothing, on_workspace_restored = nothing, on_window_focused = nothing })
 		end)
 	end
-	-- The pdog.stepping of folders that have no window, or none any more. Required here, as this function is at LuaJIT's limit of 60 upvalues.
-	local places = require("pdog.folder_steps").create_neighbor_navigation_factory({ list = function(at, before, told) o.list(at, before, told) end, clock = o.clock, follow = o.follow, at_of = function(path) return disk.entry_address_from_path(reach, path) end, seen = function(id, path) return o.look.get_theme(id, o.shown(path)) end })
+	-- The pdog.neighbor_navigation of folders that have no window, or none any more. Required here, as this function is at LuaJIT's limit of 60 upvalues.
+	local places = require("pdog.folder_neighbors").create_neighbor_navigation_factory({ list = function(at, before, told) o.list(at, before, told) end, clock = o.clock, follow = o.follow, at_of = function(path) return disk.entry_address_from_path(reach, path) end, seen = function(id, path) return o.look.get_theme(id, o.shown(path)) end })
 	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
 	-- onto: the window it was dropped on. The end of a drag gives no window the keyboard: one that shows it already only comes forward, and nothing happens if that is `onto` itself.
 	-- wanted.apart: with `into`: only what is shown as a place (Own.is_place) is shown there. Anything else opens as without `before`, `is_again` and `into`: a window that shows it already comes forward;
@@ -1026,12 +1026,12 @@ function M.new(o)
 			return (as_place or thing.find_part_of_type(o.types, one, KIND)) and now.open_folder_in.value or now.open_file_in.value
 		end })
 	tab_state, end_tabs = tab_groups.state, tab_groups.ending
-	-- The trash as a place (pdog.trash_place), once what it asks with is there.
+	-- The trash as a place (pdog.trash_actions), once what it asks with is there.
 	local trash_place = nil --: is(trash_place, Optional(trash_places.TrashPlace))
 	-- Asked for here, as this function has as many of the file's modules as LuaJIT lets it use.
-	local TRASH = require("pdog.trash_place").PLACE
-	local on_disk = require("pdog.travel_disk")
-	local travel = travels.new({ visits = kept_visits, can_be_navigation_container = function(at) return at == TRASH or require("pdog.list_kinds").navigation_container_addresses[at] == true or require("pdog.saved_searches").is_at(at) or on_disk.can_be_navigation_container(at) end, parent_of = function(at)
+	local TRASH = require("pdog.trash_actions").PLACE
+	local on_disk = require("pdog.disk_navigation")
+	local travel = travels.new({ visits = kept_visits, can_be_navigation_container = function(at) return at == TRASH or require("pdog.list_types").navigation_container_addresses[at] == true or require("pdog.saved_searches").is_at(at) or on_disk.can_be_navigation_container(at) end, parent_of = function(at)
 		return on_disk.parent_of(reach, at, function(inside)
 			if trash_place then return trash_place.above(inside) end
 			return nil, ""
@@ -1383,7 +1383,7 @@ function M.new(o)
 		end
 		surface.open()
 	end
-	-- Whether "Hide all windows" put the windows away (window.stands' set_hidden): they're open as before, and the desktop doesn't show them.
+	-- Whether "Hide all windows" put the windows away (window.desktop_window_positions' set_hidden): they're open as before, and the desktop doesn't show them.
 	local is_hidden = false
 	local quit
 	local function toggle_windows()
@@ -1425,7 +1425,7 @@ function M.new(o)
 	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
 	local shortcuts = {} --: is(shortcuts, List(String))
 	-- Does an action that needs no window. token: lets its window come to the front. Set below, where they are.
-	-- asker: who gets its result, as `pdog do` ends with it and prints it (pdog.asked's EXIT). done(): other windows may open now.
+	-- asker: who gets its result, as `pdog do` ends with it and prints it (pdog.open_requests's EXIT). done(): other windows may open now.
 	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
 	-- Nobody waits for what a key starts: what went wrong is said here.
 	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
@@ -1859,7 +1859,7 @@ function M.new(o)
 			local list = {} --: is(list, List(stepping.Known))
 			for _, item in ipairs(items) do list[#list + 1] = found[item.key] end
 			-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
-			return require("pdog.stepping").fixed(list, function(there)
+			return require("pdog.neighbor_navigation").fixed(list, function(there)
 				local path = disk.path_from_address(there)
 				return not path or o.kind(path) ~= nil
 			end, is_cut)
@@ -2260,7 +2260,7 @@ function M.new(o)
 		for _ in pairs(found) do count = count + 1 end
 		return count
 	end, deleted = gone, busy = function(by) opening = opening + by end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, now_ms = o.now_ms, wake = o.wake })
-	trash_place = require("pdog.trash_place").new({ trash = o.trash, reach = reach, kind = o.kind, make_folders = o.make_folders, find = find_thing, confirm = confirm, shown = function(path) return short(o.shown(path)) end, put_back = work.put_back, remove = work.remove,
+	trash_place = require("pdog.trash_actions").new({ trash = o.trash, reach = reach, kind = o.kind, make_folders = o.make_folders, find = find_thing, confirm = confirm, shown = function(path) return short(o.shown(path)) end, put_back = work.put_back, remove = work.remove,
 		delete = function(items, from, as) if deletes then deletes.ask(items, from, as) end end })
 	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
 	local function indexing_of(path, say)
@@ -2506,7 +2506,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.show_message(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, open_command_palette = find, switch = switch, go_to_symbol = go_to_symbol, revisit_text = require("pdog.jumps").revisit, go_to_location = go_to_location,
+		end, open_command_palette = find, switch = switch, go_to_symbol = go_to_symbol, revisit_text = require("pdog.text_navigation").revisit, go_to_location = go_to_location,
 		place_actions = function(from)
 			local remote, out = o.remote, {} --: is(out, List(thing_windows.PlaceAction))
 			for i, one in ipairs(remote and remote.actions(from.resource.address, from.resource.name, from.folder() ~= nil, from.show_message) or {}) do out[i] = { id = one.id, run = one.run } end

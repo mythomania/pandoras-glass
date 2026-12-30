@@ -125,7 +125,7 @@ Decide by the type and role, in this order. If none applies, name the thing for 
 | `look` (noun) | appearance | `style` |
 | `look`, `look_at` (verb) | read or check something | `read_…`, `check_…`, `inspect_…` |
 | `look_again` | | `refresh`, `reload` |
-| `thing` | something with an address in web.carried | `resource` |
+| `thing` | something with an address in web.codec | `resource` |
 | | an element of a page or window | `element` |
 | `about` | text about something | `description` |
 | | the subject | the name of the subject |
@@ -190,26 +190,26 @@ From reading their declarations. Other files use them, so everyone has to use th
 | way.Change | `UndoableChange` | with undo and redo |
 | reach.Reach | `ResourceClient` | finds, calls and subscribes to resources by address. docs/backlog.md plans to replace it |
 | reach.Found, Got | `ResourceValue`, `CallValue` | |
-| pdog.thing.Thing | `Resource` | the value at an address |
-| ui.things.Thing | `PageElement` | an element of a page description |
+| pdog.resource.Thing | `Resource` | the value at an address |
+| ui.page_description.Thing | `PageElement` | an element of a page description |
 | ui.elements.Person | `UserPreferences` | font size, text direction, dark mode |
 | ui.elements.Arrange | `LayoutManager` | measures and places child elements, as GtkLayoutManager does |
-| ui.looks.Rule, Sheet | `StyleRule`, `StyleSheet` | |
-| pdog.seen.Seen | `Theme` | the style sheets and colors of the current appearance |
+| ui.style_sheets.Rule, Sheet | `StyleRule`, `StyleSheet` | |
+| pdog.theme.Seen | `Theme` | the style sheets and colors of the current appearance |
 | pdog.ways.also.Other | `AlternativeView` | another view of the same thing |
-| things.changes.Changes, Reader | `ChangeLog`, `ChangeReader` | |
-| web.carried.Carried(T) | `JsonCodec(T)` | converts values of an interface to JSON and back |
-| commands.running.On | `ProcessListener` | output, error output and end of a process |
-| web.carried.Side | `Endpoint` | what differs between the two ends of the connection: the computer registers objects, the page sends requests |
-| web.carried.Callable | `RemoteMethod` | a function that the other end can call, with whether it can be repeated or destroys something |
-| web.carried.Told, Heard | `EncodedResult`, `DecodedResult` | a Result whose value is JSON text, or JSON that was read |
-| web.carried.Holds, `holds` | `Sensitivity`, `sensitivity` | nothing private, content or a password |
+| object_store.change_tracking.Changes, Reader | `ChangeLog`, `ChangeReader` | |
+| web.codec.Carried(T) | `JsonCodec(T)` | converts values of an interface to JSON and back |
+| commands.process_runner.On | `ProcessListener` | output, error output and end of a process |
+| web.codec.Side | `Endpoint` | what differs between the two ends of the connection: the computer registers objects, the page sends requests |
+| web.codec.Callable | `RemoteMethod` | a function that the other end can call, with whether it can be repeated or destroys something |
+| web.codec.Told, Heard | `EncodedResult`, `DecodedResult` | a Result whose value is JSON text, or JSON that was read |
+| web.codec.Holds, `holds` | `Sensitivity`, `sensitivity` | nothing private, content or a password |
 | folders.folder.InAnother | `SubfolderOnlyFields` | the fields that a Subfolder has besides those of a Folder |
 | `told_by` of folder entries | `entity_tag` | identifies one version of an entry, as HTTP's ETag does (RFC 9110, 8.8.3). WebDAV and S3 give exactly that; on a disk it's made of device, inode, size and time |
 | ui.control.Is | `ControlProperties` | role, name, state and event handlers of a control |
-| ui.tree.Hub | `TreeState` | state shared by all nodes of an element tree |
-| media.live.On | `LiveMediaListener` | `on_image`, `on_sound`, `on_samples_lost` |
-| agent_sessions.running.Live | `RunningSession` | a session whose program runs, for the implementation that feeds it |
+| ui.element_tree.Hub | `TreeState` | state shared by all nodes of an element tree |
+| media.live_media.On | `LiveMediaListener` | `on_image`, `on_sound`, `on_samples_lost` |
+| agent_sessions.running_session.Live | `RunningSession` | a session whose program runs, for the implementation that feeds it |
 
 **Type names declared in many files** are vague in each: `Options`, `Found`, `Known`, `Shown`, `Seen`, `Held`, `Kept`, `Own`, `Said`, `Heard`, `Asked`, `Wanted`, `Drawn`, `Laid`, `Place`, `Spot`, `At`, `On`, `Look`, `How`, `What`, `One`, `Whole`,
 `Work`, `Waiting`. Name each for its content with the noun of its module: `Options` → `<Constructor>Options`; `Found` → `SearchResult` or the noun; `Place` → `Position`, `Rectangle` or `Location`; `Shown` → `RenderedElement` or the noun; `Wanted` → `<Noun>Request`.
@@ -221,9 +221,9 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | Now | Term |
 |---|---|
 | `kept`, `keeping`, `keeper`, `held`, `holding` | `storage`, `cache`, `<noun>_store`, `<noun>_daemon` for a process that owns something |
-| `reach`, `reaching` | `<noun>_client`: terminals/reaching → `terminal_client` |
+| `reach`, `reaching` | `<noun>_client`: terminals/client → `terminal_client` |
 | `serving` | `<noun>_server` |
-| `telling` | `<noun>_protocol`, `event_stream`: finding/telling → `indexer_protocol`; web/telling → `event_stream` |
+| `telling` | `<noun>_protocol`, `event_stream`: search/index_protocol → `indexer_protocol`; web/event_stream → `event_stream` |
 | `asking` | a different thing in each: dbus → `interactive_authorization`, in_page → `resource_requests`, pages → `json_pipe`, ui → `item_queries`, pdog/starting → `question_dependencies` |
 | `apart`, `locked` | `<noun>_process`, `sandboxed_process` |
 | `companions`, `companion` | `worker_processes`, `worker` |

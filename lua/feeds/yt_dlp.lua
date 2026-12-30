@@ -1,15 +1,15 @@
 -- Channels, lists and single films of the many sites that yt-dlp knows (https://github.com/yt-dlp/yt-dlp), as feeds.
 --
 --   yt_dlp({ tools, program, environment, address, place, folder, every_ms }) -> a feed.Feed. program: linux.commands' Program of yt-dlp. address: as text
---     place: a commands.places' Place of a folder for this alone, in which it writes what is saved, before that gets to where it should. folder: a folder.Folder of the same
+--     place: a commands.path_capabilities' Place of a folder for this alone, in which it writes what is saved, before that gets to where it should. folder: a folder.Folder of the same
 --     every_ms: how often it's asked for new ones. Each time a program starts and the site is asked, so minutes at least
 -- It says the length and the day only where the list of the site has them. Nothing of the user's settings of yt-dlp counts, and it keeps nothing.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local feeds = require("feeds.feed")
 local folders = require("folders.folder")
-local keys = require("finding.keys")
+local keys = require("search.item_keys")
 local json = require("web.json")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
 local schema = require("net.schema")
 local yt_dlp = require("commands.made.yt_dlp")

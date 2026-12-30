@@ -1,6 +1,6 @@
--- What a start with `do` hears when the program ends before, while or after it connects (pdog.starting.answers), and what is handed over for that (pdog.asked).
-local answers_of = require("pdog.starting.answers")
-local asked = require("pdog.asked")
+-- What a start with `do` hears when the program ends before, while or after it connects (pdog.startup.action_results), and what is handed over for that (pdog.open_requests).
+local answers_of = require("pdog.startup.action_results")
+local asked = require("pdog.open_requests")
 
 local support = ...
 local eq = support.eq

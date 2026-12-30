@@ -8,7 +8,7 @@ local dbus_menu = require("tray.dbus_menu")
 local served_object = require("dbus.served_object")
 local services = require("dbus.service")
 local tray = require("tray.tray")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 local watcher_made = require("dbus.made.org_kde_StatusNotifierWatcher")
 
 local ITEM = "org.kde.StatusNotifierItem"

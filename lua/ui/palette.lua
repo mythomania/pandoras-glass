@@ -1,27 +1,27 @@
 -- A search field with a list of matching commands, things or other items: ARIA's combobox with a listbox, similar to Raycast and the palette of ~/git/interact
--- (packages/menus). The focus stays in the field. Keys are available as commands for ui.bindings; the palette doesn't read any itself.
+-- (packages/menus). The focus stays in the field. Keys are available as commands for ui.input_bindings; the palette doesn't read any itself.
 --
 --   palette.new({ kept, now_ms, label, look, nothing, help, ask, close, blank }) -> palette
 --     ask(words, add) -> a Running, or nil: called after each change of the text. add(items) can be called any number of times, now or later. Results for previous texts are ignored
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
---   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette run in tab", "palette run in window", "palette close". palette.active() -> the item, or nil. palette.items() -> all that are listed now, in their order: not to be changed
---     tokens(text): the parts of the text that the field shows as one thing each (ui.field's mark_tokens); nil: none
+--   palette.page(), palette.pictures(name): for ui.window_renderer. palette.commands(): "palette next", "palette before", "palette run", "palette run in tab", "palette run in window", "palette close". palette.active() -> the item, or nil. palette.items() -> all that are listed now, in their order: not to be changed
+--     tokens(text): the parts of the text that the field shows as one thing each (ui.text_field's mark_tokens); nil: none
 --   palette.caret() -> where the caret is in the text, in bytes from 0. palette.replace(from, to, text): puts this in place of these bytes, with the caret behind it, as
 --     an item does that completes what is typed (ARIA's combobox: accepting a suggestion puts it in the field, with the caret behind it); the search runs for the new text
 --   palette.again(): repeats the current search
 --     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
 --   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing. Its `mark` stands before the label where a picture would, such as "✓" on the one that is set. run_in(where): for what opens something: runs it so that this opens in a "new_tab" or a "new_window"; nil: it has one place only
-local bindings = require("ui.bindings")
-local changes = require("things.changes")
+local bindings = require("ui.input_bindings")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local editors = require("text.editor")
-local fields = require("ui.field")
-local keeping = require("ui.kept")
+local fields = require("ui.text_field")
+local keeping = require("ui.persistent_state")
 local lists = require("ui.list")
-local looks = require("ui.looks")
-local paints = require("draw.paint")
+local looks = require("ui.style_sheets")
+local paints = require("draw.gradients_and_images")
 local results = require("results")
-local things = require("ui.things")
+local things = require("ui.page_description")
 local timers = require("ui.timer")
 
 local M = {}

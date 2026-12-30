@@ -4,14 +4,14 @@
 --
 -- A PDF only says where on the page each letter is. So paragraphs are guessed from where the lines are, each page is a group, and nothing says what is a heading, a table or a link: that is told as lost. A PDF
 -- can't be changed in place here. One that was scanned has no text at all, which fails: documents.tesseract reads pictures.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local made = require("commands.made.pdftotext")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
-local tags = require("documents.tags")
+local running = require("repositories.command_queue")
+local tags = require("documents.source_mapped_xml")
 
 local M = {}
 

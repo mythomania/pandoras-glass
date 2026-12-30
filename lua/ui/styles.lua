@@ -1,16 +1,16 @@
--- The style sheet of a look (ui.looks), as somebody would write it by hand: what ui.dress does in a window, said in CSS.
+-- The style sheet of a look (ui.style_sheets), as somebody would write it by hand: what ui.window_styles does in a window, said in CSS.
 -- Get it from ui.page.
 --
 --   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
 --     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
-local filling_css = require("ui.filling_css")
+local filling_css = require("ui.object_fit_css")
 local lays = require("ui.lays")
-local looks = require("ui.looks")
-local marks = require("ui.marks")
+local looks = require("ui.style_sheets")
+local marks = require("ui.control_symbols")
 local markup = require("ui.markup")
-local things = require("ui.things")
-local types = require("ui.lays.types")
+local things = require("ui.page_description")
+local types = require("ui.layouts.layout_interface")
 
 local M = {}
 
@@ -24,7 +24,7 @@ local DOWN, BESIDE, BACK = marks.polygon(marks.get_symbol("down", false)), marks
 local TICK, DASH = marks.polygon(marks.get_symbol("tick", false)), marks.polygon(marks.get_symbol("dash", false))
 
 -- What browsers do by themselves and a window doesn't is taken away here, and nothing of a look is said. Sizes are those of
--- ui.shown, except where a group is as wide as a field in it would like to be: there, the room around the text of the
+-- ui.window_renderer, except where a group is as wide as a field in it would like to be: there, the room around the text of the
 -- field comes on top of the 12em, and Firefox takes the width of 20 letters, as it doesn't know `contain` for fields.
 M.BASE = [[
 @layer base {
@@ -102,7 +102,7 @@ M.BASE = [[
 		overflow: auto;
 		container-type: size;
 		contain-intrinsic-inline-size: 20rem;
-		/* Where it stands is up to ui.plane alone. */
+		/* Where it stands is up to ui.zoomable_plane alone. */
 		overflow-anchor: none;
 		/* Two fingers make it larger, not the page. */
 		touch-action: pan-x pan-y;
@@ -163,7 +163,7 @@ M.BASE = [[
 	/* A meter (ui.markup): a bar in the text's color up to the value, --at. */
 	[role="meter"] { display: block; block-size: .375em; min-inline-size: 3em; border-radius: .1875em; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
 	[role="meter"]:dir(rtl) { background: linear-gradient(to left, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
-	/* What moves with the sound: in_page.playing_here sets its shape. On ::before, so that all of the button takes clicks. */
+	/* What moves with the sound: browser_client.audio_element_player sets its shape. On ::before, so that all of the button takes clicks. */
 	/* A slider with a waveform (ui.markup): the track is the waveform, in the text's color up to the value. The thumb stays where the colors meet, unseen. */
 	[type="range"][data-wave] { appearance: none; background: none; block-size: 1.75em; margin: 0; }
 	[type="range"][data-wave]::-webkit-slider-runnable-track { block-size: 100%; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 35%, transparent) var(--at)); clip-path: var(--wave); }
@@ -284,7 +284,7 @@ local HOLDS = { top = true, group = true, table = true, row = true, menu = true,
 -- Those that scroll if they can't be as high as what is in them, and don't by themselves.
 local SCROLLS = { plane = true, top = true, group = true, dialog = true, menu = true, table = true }
 --: is(SCROLLS, Map(String, Boolean))
--- Those that show at all times that the keys go there, as in ui.dress.
+-- Those that show at all times that the keys go there, as in ui.window_styles.
 local ALWAYS = { field = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
 -- Those that count as active if something in them is.
@@ -386,7 +386,7 @@ end
 
 
 
--- areas: rules that are also the name of a place, or lie over one (`over` of ui.lays.places), each with that place. nested: rules under which some arrangement has places and another hasn't,
+-- areas: rules that are also the name of a place, or lie over one (`over` of ui.layouts.grid_areas), each with that place. nested: rules under which some arrangement has places and another hasn't,
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.

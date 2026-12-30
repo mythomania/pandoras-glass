@@ -8,9 +8,9 @@
 local bit = require("bit")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local M = {}
 --: local Descriptor = libc.Descriptor

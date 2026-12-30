@@ -1,16 +1,16 @@
 -- Unpacks grammars for writing.unpacking, in a process of its own, as the larger ones take a while.
 --
---   unpacking_companion(sys): returns when the parent process is gone or no longer needs it; sys: companions.lua's Inside
+--   unpacking_companion(sys): returns when the parent process is gone or no longer needs it; sys: worker_process.lua's Inside
 --
 -- Each message is a list, and is answered with one text: "", or what went wrong.
 --   "unpack", packed file, target, SHA-256 of what is in it: nothing is written that has another one
 --   "only", folder, name...: removes every other file there
-local companions = require("companions")
+local companions = require("worker_process")
 local hash = require("web.hash")
 local inflates = require("inflate")
 local path = require("path")
 local streams = require("net.streams")
-local telling = require("finding.telling")
+local telling = require("search.index_protocol")
 
 return function(sys)
 	--: is(sys, companions.WorkerContext)

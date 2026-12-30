@@ -5,22 +5,22 @@
 --     columns, rows; history_bytes: how much of what has scrolled away is kept
 --     answer(bytes): for the program. Only what it asked, in a form that is fixed: nothing that was ever shown or named is in it
 --     tell(event): an Event: what else happens. A program can say any of it, also one that only shows a stranger's file
---     decompress: for terminals.pictures, or nil: no pictures
+--     decompress: for terminals.kitty_graphics, or nil: no pictures
 --     has_screen_reading: answers DECRQCRA, by which a program can read what is shown. For tests alone
 --   Screen:
 --     write(bytes): from the program
 --     resize(columns, rows, cell_width, cell_height): in cells, and how large one of them is, in pixels, 0 if nobody knows
 --     colors(given): what its own colors are, for programs that ask: a Colors, each as 0xRRGGBB
 --     rows(): those that are seen. cursor(): or nil if it's hidden. input(): how the program wants to be told of keys and the pointer
---     history: terminals.history's. pictures: terminals.pictures'
+--     history: terminals.history's. pictures: terminals.kitty_graphics'
 --     version: another number after each change. is_drawing(): the program has said that what is there isn't whole yet
 --     title, directory: what the program says of itself, without control characters
 local hash = require("web.hash")
 local histories = require("terminals.history")
 local looks = require("terminals.looks")
 local parser = require("terminals.parser")
-local pictures = require("terminals.pictures")
-local rows_of = require("terminals.rows")
+local pictures = require("terminals.kitty_graphics")
+local rows_of = require("terminals.cell_rows")
 local segment = require("unicode.segment")
 local terminal = require("terminals.terminal")
 local utf8 = require("unicode.utf8")
@@ -1230,7 +1230,7 @@ end
 
 -- What each sequence does --------------------------------------------------------------------------------------------------------------------------------------
 
--- Those of Kitty's keyboard protocol that terminals.keys does something with. A program that asks is told the others are off.
+-- Those of Kitty's keyboard protocol that terminals.key_encoding does something with. A program that asks is told the others are off.
 local function known_flags(flags)
 	--: is(flags, Number)
 	--: returns(Number)

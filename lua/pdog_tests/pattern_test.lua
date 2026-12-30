@@ -1,6 +1,6 @@
--- Regular expressions (text.pattern).
+-- Regular expressions (text.regular_expression).
 local handed = require("pdog_tests.handed")
-local pattern = require("text.pattern")
+local pattern = require("text.regular_expression")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq = support.eq

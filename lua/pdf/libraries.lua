@@ -1,19 +1,19 @@
 -- Where PDFium is. It's too large to come with the program, so it's downloaded when somebody first wants to see a PDF file and agrees: as Benoit Blanchon builds it from Google's source
--- (github.com/bblanchon/pdfium-binaries), and only exactly the one that was looked at here. It runs in a locked process (pdf.work), so it gets no more than the file that it reads.
+-- (github.com/bblanchon/pdfium-binaries), and only exactly the one that was looked at here. It runs in a locked process (pdf.sandboxed_pdf_reader), so it gets no more than the file that it reads.
 --
 --   libraries.find({ files, platform, folder }) -> a Library, or nil if there is none for this platform. platform: as lua/bind has it. folder: where the person's libraries are, or nil: nowhere
 --     path() -> as linux.lua and windows.lua take it, or nil as long as it isn't there. It's looked for each time
 --     address, bytes: what is downloaded, and how much that is. host: for people. licenses: the folder with their texts, once it's there
 --   libraries.fetch({ visitor, saving, tools, library }, told) -> a Running. Tells what path() gives then
---     visitor: a net.visiting's. saving: a files.saving. tools: with memory
-local addresses = require("net.addresses")
+--     visitor: a net.fetch_url's. saving: a files.save_queue. tools: with memory
+local addresses = require("net.urls")
 local hash = require("web.hash")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local results = require("results")
-local savings = require("files.saving")
-local unpacked = require("files.unpacked")
-local visiting = require("net.visiting")
+local savings = require("files.save_queue")
+local unpacked = require("files.decompressed_random_access")
+local visiting = require("net.fetch_url")
 local inflates = require("inflate")
 
 local M = {}

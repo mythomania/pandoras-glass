@@ -1,14 +1,14 @@
 -- Paints with GraphicsMagick (docs/making.md), as it is mostly built: with 8 bits.
 --
---   gm_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `gm`
+--   gm_painter(workshop, memory) -> a Painter (media.rendering). workshop: media.media_tool_sandbox's, with the program `gm`
 --   8 bits are too few for light: its 22 darkest steps of sRGB would be one or none. So it only paints what is mixed as sRGB, and says no to all else.
 local gm = require("commands.made.gm")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 

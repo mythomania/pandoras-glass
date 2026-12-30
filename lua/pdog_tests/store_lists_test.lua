@@ -1,6 +1,6 @@
--- The lists of a store (things.store): what is searched and sorted in small pieces is right in the end, whatever is changed in between.
+-- The lists of a store (object_store.store): what is searched and sorted in small pieces is right in the end, whatever is changed in between.
 local support = ...
-local stores = require("things.store")
+local stores = require("object_store.store")
 
 local opened = support.load("store/opened.lua")
 local options, open, finish, with_file, with_store, list_of, text_has, words, manga, standing_still, with_songs, titles, OCR = opened.options, opened.open, opened.finish, opened.with_file, opened.with_store, opened.list_of, opened.text_has, opened.words, opened.manga, opened.standing_still, opened.with_songs, opened.titles, opened.OCR
@@ -216,7 +216,7 @@ function T.a_list_by_a_field_that_nothing_has_yet_is_sorted_once_something_has()
 		local list, told = store.find_objects({ order = "size" }), 0
 		finish(keeper)
 		eq(words(list_of(list)), words({ first.id, second.id })) eq(list.is_complete(), true)
-		local changes = require("things.changes")
+		local changes = require("object_store.change_tracking")
 		local reader = changes.reader(function() told = told + 1 end)
 		changes.track_reads(reader, function() list_of(list) return true end)
 		store.change({ "sizes" }, function()
@@ -364,7 +364,7 @@ function T.a_smaller_store_looks_for_words_only_in_itself()
 		local page, _, mark, diary = manga(keeper)
 		local ocr = keeper.for_program(OCR, page)
 		finish(keeper)
-		local Kept = require("things.kept").Kept
+		local Kept = require("object_store.store_database").Kept
 		local asked, was = 0, { Kept.matching, Kept.in_order, Kept.unread }
 		Kept.matching = function(...) asked = asked + 1 return was[1](...) end
 		Kept.in_order = function(...) asked = asked + 1 return was[2](...) end
@@ -390,7 +390,7 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 				given.helper = { tidy = function() end, settle = function() end, is_there = function() return is_there end, close = function() end }
 			end
 			local keeper, second = assert(stores.open(given)), open(path)
-			local other = assert(require("things.rows").open(support.sqlite, path))
+			local other = assert(require("object_store.sqlite_database").open(support.sqlite, path))
 			local store, last = keeper.person, nil
 			store.change({ "x" }, function()
 				for i = 1, 5 do last = store.create_object() last.set("kind", "song") last.set("title", "Song " .. i) last.set("size", -i) end

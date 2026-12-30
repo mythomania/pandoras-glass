@@ -1,4 +1,4 @@
--- logind.find({ tools, service, close, name, uptime_ms }, told) -> a Running: tells the power.computer.Computer that this runs on, by the logind of systemd (or elogind, which says the same).
+-- logind.find({ tools, service, close, name, uptime_ms }, told) -> a Running: tells the power.power_control.Computer that this runs on, by the logind of systemd (or elogind, which says the same).
 --
 --   service: org.freedesktop.login1 on the bus of the system, as a dbus.service Service. close(descriptor): closes one. name: of this program, for whoever wants to know who keeps the computer awake
 --   uptime_ms(): since the computer was started, with the time that it slept, such as from /proc/uptime. tools.now_ms has to leave that out
@@ -6,10 +6,10 @@
 -- Whether it can sleep is asked once. Somebody can be asked for a password before it does something. What only delays it, such as a program that saves its files, isn't in the way.
 local bus_outcomes = require("services.bus_outcomes")
 local calls = require("dbus.calls")
-local computers = require("power.computer")
+local computers = require("power.power_control")
 local libc = require("c.libc")
 local manager = require("dbus.made.org_freedesktop_login1_Manager")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local services = require("dbus.service")
 

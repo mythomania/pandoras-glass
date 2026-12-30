@@ -3,7 +3,7 @@
 local support = ...
 local new_program = require("pdog_tests.page.shared")
 -- What the module that lua/annotated_lua/page.lua writes asks for.
-local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.line"] = require("web.line"), ["web.values"] = require("web.values") }
+local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.page_connection"] = require("web.page_connection"), ["web.argument_validation"] = require("web.argument_validation") }
 
 local T = {}
 

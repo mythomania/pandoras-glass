@@ -1,6 +1,6 @@
 -- Drawing onto a surface (draw.raster) and display lists (draw.list).
 local bit = require("bit")
-local faded = require("ui.faded")
+local faded = require("ui.window_fade")
 local layout = require("text.layout")
 local list = require("draw.list")
 local raster = require("draw.raster")

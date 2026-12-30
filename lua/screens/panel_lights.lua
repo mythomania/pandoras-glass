@@ -5,7 +5,7 @@
 local bus_outcomes = require("services.bus_outcomes")
 local lights = require("screens.screen_light")
 local logind_session = require("dbus.made.org_freedesktop_login1_Session")
-local looked_again = require("services.looked_again")
+local looked_again = require("services.polling")
 local results = require("results")
 local services = require("dbus.service")
 

@@ -2,7 +2,7 @@
 -- by the rules shared by x86-64 and aarch64 (System V ABI, "Aggregates and Unions"; AAPCS64, 5.9) and Windows, except
 -- for bit fields (https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions).
 --
--- declarations.read(headers, platform) -> a Header. headers: from preprocess.lua; platform: one of platforms.lua
+-- declarations.read(headers, platform) -> a Header. headers: from preprocess.lua; platform: one of c_platform.lua
 -- declarations.evaluator(platform) -> `evaluate` for preprocess.lua's options
 -- header:constant(name) -> the Value of an enum's constant or of a macro without parameters; or nil and why not
 -- header:type(name) -> the Type of a typedef, or of "struct x", "union x" or "enum x"; or nil and why not
@@ -10,7 +10,7 @@
 --
 -- Declarations that can't be parsed are skipped, and recorded under the names in them. Nothing is guessed.
 local expressions = require("bind.expressions")
-local platforms = require("bind.platforms")
+local platforms = require("bind.c_platform")
 local preprocess = require("bind.preprocess")
 local tokens = require("bind.tokens")
 

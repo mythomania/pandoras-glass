@@ -1,17 +1,17 @@
--- Plays a file's sound for pdog.playing_here with the app's own decoder and sound output, as pdog.ways.film does in a window.
+-- Plays a file's sound for pdog.inline_playback with the app's own decoder and sound output, as pdog.viewers.video does in a window.
 --
 --   sound_voices({ open, play, path_of, facts, first_volume, after }) -> playing_here.Voices
 --     open, play: linux.system's open_film and play_film. path_of(at): pdog.disk's; a file that isn't on a disk isn't played here
---     facts(at, told): told(film.facts' Facts), for the length where the decoder knows none
+--     facts(at, told): told(video.container_metadata' Facts), for the length where the decoder knows none
 --     first_volume(), after(): the settings sound.default_volume_percent, from 0 to 1, and sound.after_playing
 --     peaks: pdog.sound_peaks' wave
---     display(), show(kind): the settings of what moves with the sound (pdog.moving_levels' Display), and writes sound.visualization
-local film_facts = require("film.facts")
-local films = require("film.film")
-local players = require("film.player")
-local playing_here = require("pdog.playing_here")
-local moving_levels = require("pdog.moving_levels")
-local player_look = require("pdog.player_look")
+--     display(), show(kind): the settings of what moves with the sound (pdog.audio_level_animation' Display), and writes sound.visualization
+local film_facts = require("video.container_metadata")
+local films = require("video.video")
+local players = require("video.player")
+local playing_here = require("pdog.inline_playback")
+local moving_levels = require("pdog.audio_level_animation")
+local player_look = require("pdog.player_spectrum")
 local toolbars = require("ui.toolbar")
 
 --: Options = {

@@ -1,17 +1,17 @@
--- A font file's family and style as properties (finding.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
+-- A font file's family and style as properties (search.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
 -- folders, which read many files. They are chosen as the font's own window chooses them (text.font_names): the typographic family before the family, English first.
 --
---   properties.find_by({ memory }, others) -> a files.finding ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
+--   properties.find_by({ memory }, others) -> a files.file_search ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
 --     TrueType, OpenType, collections and WOFF. Not WOFF2, whose tables are compressed as one, so that all of the file would be unpacked for a name
 --   properties.names(bytes) -> the entries of a name table that say a family or a style: id, language ("en", "" or "x": another one), text
 -- https://learn.microsoft.com/typography/opentype/spec/name, https://www.w3.org/TR/WOFF/
-local file_finding = require("files.finding")
+local file_finding = require("files.file_search")
 local files = require("files.file")
 local font_names = require("text.font_names")
 local inflate = require("inflate")
-local kinds = require("files.kinds")
+local kinds = require("files.file_categories")
 local memories = require("bind.memory")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 local M = {}

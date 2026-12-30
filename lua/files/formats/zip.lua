@@ -1,4 +1,4 @@
--- ZIP archives (APPNOTE.TXT 6.3.10 of PKWARE), so also jar, docx, epub and what else is one: a Format of lua/files/inside.lua.
+-- ZIP archives (APPNOTE.TXT 6.3.10 of PKWARE), so also jar, docx, epub and what else is one: a Format of lua/files/container_formats.lua.
 --
 --   zip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }. An empty file is an archive with nothing in it
 --
@@ -13,7 +13,7 @@ local inflates = require("inflate")
 local memories = require("bind.memory")
 local parts = require("files.formats.zip_parts")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 --: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
 --: extends(ZipFormatDependencies, unpacked.Tools)

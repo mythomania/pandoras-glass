@@ -1,5 +1,5 @@
 -- Mails as others write them. The mailboxes and senders themselves need real servers.
-local message = require("mails.message")
+local message = require("mail.message")
 local neighbors = require("pdog_tests.neighbors")
 local support = ...
 local tests = {}

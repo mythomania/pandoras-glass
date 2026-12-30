@@ -510,7 +510,7 @@ local function is_line(one)
 	return one ~= nil and (one.answer == "line" or one.answer == "blank" or one.answer == "line or blank")
 end
 
--- The grammar's side: what formatting.places keeps. can_space, can_line: whether the language allows that there. next, last: the kinds that the children there can be
+-- The grammar's side: what formatting.grammar_positions keeps. can_space, can_line: whether the language allows that there. next, last: the kinds that the children there can be
 --: Known = { place = Place, can_space = Boolean, can_line = Boolean, next = Optional(Set(String)), last = Optional(Set(String)) }
 --: Join = { parent = String, field = String, child = String }
 -- names: of kinds, tokens and fields. spellings: the choices with their answers

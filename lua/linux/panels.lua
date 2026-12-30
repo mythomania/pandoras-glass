@@ -2,9 +2,9 @@
 --
 --   panels.lights(tools, machine, files, events) -> { look, listen }: as screens.panel_lights has them
 --   panels.cables(tools, machine, files) -> look(told): each screen that is on a cable now, as screens.cable_lights has them
---   machine: linux.machine's. files: linux.files'. events: that of linux.netlink
+--   machine: linux.proc_and_sys's. files: linux.files'. events: that of linux.netlink
 local cable_lights = require("screens.cable_lights")
-local machines = require("linux.machine")
+local machines = require("linux.proc_and_sys")
 local panel_lights = require("screens.panel_lights")
 local results = require("results")
 

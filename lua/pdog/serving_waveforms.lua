@@ -1,10 +1,10 @@
--- sound.waveforms for a device, from what pdog.sound_peaks measures and keeps.
+-- audio_analysis.waveforms for a device, from what pdog.sound_peaks measures and keeps.
 --
 --   serving_waveforms.new({ path_of, peaks_of }) -> a Waveforms. path_of(file): where one of the files that the device got is, or nil. peaks_of: sound_peaks' of
 local files = require("files.file")
-local films = require("film.film")
+local films = require("video.video")
 local results = require("results")
-local waveforms = require("sound.waveforms")
+local waveforms = require("audio_analysis.waveforms")
 
 local M = {}
 

@@ -1,31 +1,31 @@
--- Draws a document for pdog.ways.document in a window, with lua/pages.
+-- Draws a document for pdog.viewers.document in a window, with lua/pages.
 --
---   drawn_document({ tools, colorer, languages, read_picture, path_of, screen }) -> { draw, glance }, for pdog.ways.document
+--   drawn_document({ tools, colorer, languages, read_picture, path_of, screen }) -> { draw, glance }, for pdog.viewers.document
 --     tools: with those of files.formats.zip
 --     colorer: colors the code. languages(): writing.languages'. read_picture(path, fit, done): done(image, why). picture_of(bytes, fit, done): the same for one that is in the document. path_of(at): of a thing, or nil. screen(): its size in logical pixels, and its density
 --     web: nil: nothing is loaded from the web. may(path, address): whether the document at `path` may load a picture. read(address, path, is_once, fit, done) -> a Running: does so. is_once: the person wants it, whatever the rules say
 -- Pictures come from files beside the document, or from the web. Where one may not be loaded, a link stands there.
 local code_colors = require("ui.code_colors")
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local documents = require("documents.document")
 local formats = require("pdog.document_formats")
-local formatted = require("pdog.formatted")
+local formatted = require("pdog.formatted_document_types")
 local text_files = require("pdog.text_files")
 local from_document = require("pages.from_document")
 local languages = require("writing.languages")
-local links = require("pdog.links")
+local links = require("pdog.link_targets")
 local layouts = require("text.layout")
 
-local paints = require("draw.paint")
+local paints = require("draw.gradients_and_images")
 local page_fonts = require("pages.fonts")
-local parts = require("pages.part")
+local parts = require("pages.document_element")
 local previews = require("pdog.document_previews")
 local results = require("results")
-local seens = require("pdog.seen")
-local shown = require("ui.shown")
-local viewings = require("pages.viewing")
-local way = require("pdog.way")
-local document_way = require("pdog.ways.document")
+local seens = require("pdog.theme")
+local shown = require("ui.window_renderer")
+local viewings = require("pages.document_view")
+local way = require("pdog.viewer")
+local document_way = require("pdog.viewers.document")
 local zips = require("files.formats.zip")
 
 --: extends(parts.Part, shown.DocumentView)
@@ -38,7 +38,7 @@ local zips = require("files.formats.zip")
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
--- The program's words for the fonts of ui.person.
+-- The program's words for the fonts of ui.user_preferences.
 local GENERAL, FIXED, FORMULAS = "sans-serif", "monospace", "math"
 -- Longer code stays plain (bytes), and so does what comes after this many blocks of a document.
 local LONGEST_CODE, MOST_CODE = 2 ^ 18, 500

@@ -6,7 +6,7 @@
 --       values: what is read from inside files for their columns (files.read_values), for a Way that lists files; nil: nothing is
 --       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
 --     feed: what the Way says of its list:
---       kind: as pdog.arranging has it. Its sort, filter and layout are the settings' for lists of this kind (pdog.seen's lists), written by the window (way.Around's arrange). at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
+--       kind: as pdog.list_sorting has it. Its sort, filter and layout are the settings' for lists of this kind (pdog.theme's lists), written by the window (way.Around's arrange). at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
 --       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
 --         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none. is_going: what it controls runs now. Over a
@@ -16,46 +16,46 @@
 --         see it. state: the state by which the look colors it; nil: this item has none
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
 --       find(key, got): got(the thing with a key that isn't directly in the list, as those of the squares that are in others), or got(nil); nil: there are none
---       measured: what the things take up with all that they contain (pdog.measuring), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
+--       measured: what the things take up with all that they contain (pdog.folder_size_measurement), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
 --       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
 --         Else what is seen stays where it is, and what comes before it is above
---   Has: what the list has now. supply: as pdog.arranging has it. thing(key): made when it's asked for, so ask again rather than keep many
+--   Has: what the list has now. supply: as pdog.list_sorting has it. thing(key): made when it's asked for, so ask again rather than keep many
 --   Shown:
 --     view: the way.View. Hand it on once came() was called
 --     came(has, trouble): this is all there is now. trouble: why it couldn't be read, with a `has` of nothing
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
 --     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
---     how() -> the sort and the filter that it's shown with now, as pdog.arranging has them: copies
+--     how() -> the sort and the filter that it's shown with now, as pdog.list_sorting has them: copies
 --     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
---   What a change costs is in pdog.arranged; rows are made for what is seen.
-local arranged = require("pdog.arranged")
-local arranging = require("pdog.arranging")
-local bindings = require("ui.bindings")
+--   What a change costs is in pdog.sorted_filtered_list; rows are made for what is seen.
+local arranged = require("pdog.sorted_filtered_list")
+local arranging = require("pdog.list_sorting")
+local bindings = require("ui.input_bindings")
 local read_values = require("files.read_values")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 
 local elements = require("ui.elements")
-local invoking = require("actions.invoking")
+local invoking = require("actions.action")
 local json = require("web.json")
 local editors = require("text.editor")
-local keeping = require("ui.kept")
-local listed = require("pdog.listed")
+local keeping = require("ui.persistent_state")
+local listed = require("pdog.folder_snapshot")
 local lists = require("ui.list")
-local measuring = require("pdog.measuring")
-local looks = require("ui.looks")
-local paints = require("draw.paint")
+local measuring = require("pdog.folder_size_measurement")
+local looks = require("ui.style_sheets")
+local paints = require("draw.gradients_and_images")
 local percent = require("web.percent")
-local seens = require("pdog.seen")
-local shown = require("ui.shown")
-local squares = require("pdog.squares")
+local seens = require("pdog.theme")
+local shown = require("ui.window_renderer")
+local squares = require("pdog.treemap")
 local tables = require("tables.table")
-local thing = require("pdog.thing")
-local things = require("ui.things")
+local thing = require("pdog.resource")
+local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
-local way = require("pdog.way")
+local way = require("pdog.viewer")
 
 local M = {}
 
@@ -140,7 +140,7 @@ local SQUARE_LETTER = 0.6875 * 0.55
 -- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
 local ON, GOING = { "on" }, { "on", "going" } --: is(ON, List(String)); is(GOING, List(String))
 local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
--- What a control shows. TODO: ui.toolbar's drawn signs, once a ui.things Button can have one.
+-- What a control shows. TODO: ui.toolbar's drawn signs, once a ui.page_description Button can have one.
 local SIGNS = { play = "▶", pause = "⏸", again = "↻" } --: is(SIGNS, Map(String, String))
 local NOTHING = { supply = arranging.supply(listed.snapshot_from_items({})), thing = function() return nil end } --: is(NOTHING, Has)
 
@@ -181,7 +181,7 @@ function M.new(o, around, feed)
 	local is_still, changed_still, all_changed_still, names_still = false, {}, false, {} --: is(changed_still, Set(String)); is(names_still, Map(String, String))
 	-- The things that aren't directly in the list and were pointed at or chosen in the squares, by key.
 	local deep, deep_count = {}, 0 --: is(deep, Map(String, Thing))
-	-- Whether the layout is "squares" (pdog.squares), where what is chosen needn't be in the list.
+	-- Whether the layout is "squares" (pdog.treemap), where what is chosen needn't be in the list.
 	local is_squared = false
 	local function thing_at(key)
 		--: is(key, String)

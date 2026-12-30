@@ -12,7 +12,7 @@
 local documents = require("documents.document")
 local markdown = require("documents.markdown")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 

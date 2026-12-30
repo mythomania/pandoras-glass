@@ -13,21 +13,21 @@
 -- part of the state then, until a version is saved that has none. Only the Repository that began the merge knows what it came from and can give it up.
 -- Who wrote the lines can only be asked for in the newest version of a channel. A source is known by its address, its branches as "ADDRESS/CHANNEL", and
 -- only the channel called like the current one is brought. What is new is noted as such by list_unsaved, as with "pijul add".
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local contents = require("files.file")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local json = require("web.json")
-local keeping = require("repositories.keeping")
-local insides = require("files.inside")
+local keeping = require("repositories.repository_implementation")
+local insides = require("files.container_formats")
 local pijul = require("commands.made.pijul")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local times = require("services.times")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
 --: local Steps = results.OperationSequence

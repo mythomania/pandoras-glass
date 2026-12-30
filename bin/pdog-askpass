@@ -1,5 +1,5 @@
 #!/bin/sh
 # What ssh starts when it has a question for the person, such as for a password, while the app has a folder on another machine open (SSH_ASKPASS in ssh(1)).
-# The app answers it in a window: lua/pdog/starting/askpass.lua.
+# The app answers it in a window: lua/pdog/startup/ssh_askpass.lua.
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-exec "$DIR/luajit" "$DIR/../lua/pdog/start.lua" start=pdog.starting.askpass "$@"
+exec "$DIR/luajit" "$DIR/../lua/pdog/start.lua" start=pdog.startup.ssh_askpass "$@"

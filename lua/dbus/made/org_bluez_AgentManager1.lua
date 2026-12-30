@@ -1,9 +1,9 @@
--- org.bluez.AgentManager1, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.bluez.AgentManager1.xml. Changes belong there.
+-- org.bluez.AgentManager1, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.bluez.AgentManager1.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.bluez.AgentManager1"
 

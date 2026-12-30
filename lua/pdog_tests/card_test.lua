@@ -1,6 +1,6 @@
--- linux.card with a pretended process that has the graphics card.
-local cards = require("linux.card")
-local values = require("apart.values")
+-- linux.gpu_process with a pretended process that has the graphics card.
+local cards = require("linux.gpu_process")
+local values = require("library_process.protocol")
 local support = ...
 
 local eq = support.eq

@@ -1,9 +1,9 @@
 -- Large contents and parts of things (docs/store.md, "Parts and large contents"), with a manga page: a picture and marks for who is on it.
 local support = ...
-local contents = require("things.contents")
-local kept = require("things.kept")
-local places = require("things.places")
-local stores = require("things.store")
+local contents = require("object_store.blob_files")
+local kept = require("object_store.store_database")
+local places = require("object_store.fragment_selectors")
+local stores = require("object_store.store")
 
 local eq, memory, files = support.eq, support.memory, support.files
 local T = {}
@@ -294,7 +294,7 @@ end
 
 -- While a list of the past is being made, what it's about moves away.
 function T.a_list_of_the_past_finds_parts_that_are_moved_meanwhile()
-	local amounts = require("things.found").AMOUNTS
+	local amounts = require("object_store.query_results").AMOUNTS
 	local before = {}
 	for name, value in pairs({ rows = 2, walked = 2, read = 1, first = 0 }) do before[name], amounts[name] = amounts[name], value end
 	-- At which moment it matters depends on how the pieces are cut, so all are tried.
@@ -395,7 +395,7 @@ function T.random_parts_are_found_as_by_looking_at_all()
 		state = state * 16807 % 2147483647
 		return from + state % (to - from + 1)
 	end
-	local found = require("things.found")
+	local found = require("object_store.query_results")
 	local before = found.AMOUNTS
 	local amounts = {}
 	for name, value in pairs(before) do amounts[name] = value end

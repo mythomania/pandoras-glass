@@ -11,7 +11,7 @@
 -- changed one first, and told with the version that they are about. A Helper tells nothing of files that aren't open, so neither does this.
 -- A question about a text that changes before it's answered is refused (ContentModified), as its places would be others.
 -- Files outside of the folder have no answers.
-local helpers = require("writing.helper")
+local helpers = require("writing.language_assistant")
 local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
 local results = require("results")

@@ -40,7 +40,7 @@ end
 -- What starts SQLite in a process of its own, for one database.
 local function sqlite(world, path)
 	path = path or world.directory().path .. "/a b.db"
-	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
+	local start = require("library_process.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
 	return { event_loop = world.tools, database_client = require("tables.sqlite_apart").new({ event_loop = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
 end
 -- As another program does it.
@@ -311,13 +311,13 @@ function CHECKS.kinds_of_values(world, own, eq)
 		end
 	end
 end
--- What was changed lies over the table (tables.changed) until it's saved.
+-- What was changed lies over the table (tables.table_edits) until it's saved.
 function CHECKS.beside_it_until_saved(world, own, eq)
 	local many = {}
 	for i = 1, 20 do many[i] = held(own, { ("n%04d"):format(i), i, "x" }) end
 	add(world, own.tables, own.name, many)
 	local seen = {}
-	local function begin(saved) return require("tables.changed").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) seen[#seen + 1] = what end, saved_state = saved }) end
+	local function begin(saved) return require("tables.table_edits").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) seen[#seen + 1] = what end, saved_state = saved }) end
 	local changed = begin(nil)
 	-- All rows by going forth, and the same by going back and from each one.
 	local function all()
@@ -421,7 +421,7 @@ end
 -- The same through the control, as somebody types.
 function CHECKS.in_the_control(world, own, eq)
 	local changed, grid = nil, nil
-	changed = require("tables.changed").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) grid:handle_table_change(what) end })
+	changed = require("tables.table_edits").new({ event_loop = world.tools, tables = own.tables, table = table_of(world, own), on_table_edits_changed = function(what) grid:handle_table_change(what) end })
 	grid = require("ui.grid").new({ event_loop = world.tools, table = changed.table, table_writer = changed:create_table_editor() })
 	local function idle()
 		local quiet = 0
@@ -607,7 +607,7 @@ tests.the_beginning_and_a_window_that_is_too_low = with_world(function(world, eq
 	lines[2] = ("x"):rep(500) .. ",1"
 	world.value(function(told) return folder.add_file({ name = "f.csv", content = table.concat(lines, "\n") }, told) end)
 	local these = require("tables.csv").file(world.tools, file_of(world, folder, "f.csv"), { name = "f" })
-	local first = world.value(function(told) return require("tables.first").read(world.tools, these, told) end)
+	local first = world.value(function(told) return require("tables.table_preview").read(world.tools, these, told) end)
 	local rows = rows_of(world, first)
 	eq(first.columns[2].name .. #rows .. " " .. #rows[1].values[1] .. rows[2].values[1], "count14 120row 2", "in memory, and only its beginning")
 	local grid = require("ui.grid").new({ event_loop = world.tools, table = first })
@@ -670,7 +670,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	grid:empty("clear cells") idle()
 	eq(last_put, nil, "and isn't cleared")
 	assert(grid.hint:find("nested"), grid.hint)
-	local copied = require("tables.copied")
+	local copied = require("tables.clipboard_cells")
 	eq(copied.read(copied.write({ { { discriminator = "null" }, NOTHING } }))[1][1].discriminator, "null", "copied")
 	-- A row before it is gone, and there is a column before its own.
 	grid:set_column_width(3, 33)
@@ -679,7 +679,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
 end)
 tests.cells_from_a_page = with_world(function(_, eq)
-	local page = require("tables.copied_page")
+	local page = require("tables.html_cells")
 	local tables = require("tables.table")
 	local function said(html)
 		local found = page.read(html)
@@ -702,7 +702,7 @@ tests.cells_from_a_page = with_world(function(_, eq)
 	eq(said("<table><tr><td rowspan=99999 colspan=99999>1</table>"), "no cells", "too wide")
 end)
 tests.many_rows_are_sorted_in_slices = with_world(function(world, eq)
-	local walked, results = require("tables.walked"), require("results")
+	local walked, results = require("tables.sequential_table"), require("results")
 	for _, count in ipairs({ 0, 1, 512, 513, 1500, 5000 }) do
 		local list, last, is_over = {}, 0, false
 		for i = 1, count do list[i] = i end

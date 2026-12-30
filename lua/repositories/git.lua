@@ -7,17 +7,17 @@
 -- What is staged and what isn't is all the same here: a version has everything, or what is chosen. Hooks and signing are as the repository has them set
 -- up. Of a merge only the side that this folder was on is told, with the merge itself as one version. save_some and save_parts leave a file called
 -- pdog-index beside git's own index.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local git = require("commands.made.git")
 local git_login = require("repositories.git_login")
-local keeping = require("repositories.keeping")
-local places = require("commands.places")
+local keeping = require("repositories.repository_implementation")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
-local words = require("commands.words")
+local running = require("repositories.command_queue")
+local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }

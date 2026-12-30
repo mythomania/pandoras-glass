@@ -1,20 +1,20 @@
--- The preview beside what a folder's window shows: what is chosen there, shown by its own Way (pdog.nested). Hidden, it does nothing.
+-- The preview beside what a folder's window shows: what is chosen there, shown by its own Way (pdog.embedded_viewer). Hidden, it does nothing.
 --
 --   It's an pdog.presentation's preview_beside.
 --   One chosen thing fills it. Up to MOST of them are each shown like that, side by side or below each other, whichever keeps them nearer to square; of more, the view's tiles are shown
 --   instead (way.Several). Below either: how many they are, what the view says of them together, and the actions that the menu has for them, as buttons.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local elements = require("ui.elements")
 local json = require("web.json")
-local keeping = require("ui.kept")
-local many = require("pdog.many")
-local nested = require("pdog.nested")
-local arranging = require("pdog.arranging")
-local things = require("ui.things")
-local way = require("pdog.way")
+local keeping = require("ui.persistent_state")
+local many = require("pdog.large_selection")
+local nested = require("pdog.embedded_viewer")
+local arranging = require("pdog.list_sorting")
+local things = require("ui.page_description")
+local way = require("pdog.viewer")
 local presentations = require("pdog.presentation")
-local shown = require("ui.shown")
-local thing = require("pdog.thing")
+local shown = require("ui.window_renderer")
+local thing = require("pdog.resource")
 local timers = require("ui.timer")
 local controls = require("ui.control")
 

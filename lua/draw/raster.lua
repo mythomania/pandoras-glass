@@ -1,25 +1,25 @@
 -- Drawing into a pixel surface: fills, rounded rectangles with borders,
 -- strokes, glyph coverage masks, images and copies within the surface,
--- all clipped to the surface's clip rectangle; and the rows calculated by draw.cover
--- and draw.paint.
+-- all clipped to the surface's clip rectangle; and the rows calculated by draw.shape_coverage
+-- and draw.gradients_and_images.
 --
 -- A surface is created with raster.new. px: rows of stride pixels,
 -- premultiplied 0xAARRGGBB; [x0, x1) x [y0, y1): the clip rectangle in
 -- whole pixels; nearest: used by stroke: for each pixel of the current row, the squared
 -- distance from its center to the nearest segment; covers,
 -- colors: the row being painted; spares: surfaces of the same size
--- for drawing groups (raster.spare); level: for the content of distorted groups (raster.level); later: as in draw.scaled's Where. Coordinates are
+-- for drawing groups (raster.spare); level: for the content of distorted groups (raster.level); later: as in draw.resampled_image's Where. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
-local bends = require("draw.bend")
+local bends = require("draw.distortion")
 local filters = require("draw.filter")
 local blends = require("draw.blend")
-local covers = require("draw.cover")
-local paints = require("draw.paint")
+local covers = require("draw.shape_coverage")
+local paints = require("draw.gradients_and_images")
 local memory = require("bind.memory")
 local painters = require("draw.painter")
-local scaled = require("draw.scaled")
+local scaled = require("draw.resampled_image")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
@@ -88,7 +88,7 @@ function M.spare(s, depth)
 	return spare
 end
 
--- A surface of at least w x h pixels for one level of a distorted group (draw.bend), with whatever it had before.
+-- A surface of at least w x h pixels for one level of a distorted group (draw.distortion), with whatever it had before.
 function M.level(s, w, h)
 	--: is(s, Surface)
 	--: is(w, Number); is(h, Number)
@@ -402,8 +402,8 @@ local function blend_at(px, at, c, k)
 	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
 end
 
--- Fills what source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
--- rows (draw.paint).
+-- Fills what source (draw.shape_coverage) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
+-- rows (draw.gradients_and_images).
 function M.paint(s, source, x0, y0, x1, y1, color, rows)
 	--: is(s, Surface)
 	--: is(source, covers.Source)

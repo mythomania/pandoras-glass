@@ -1,4 +1,4 @@
-// What a process that windows.locked has shut in needs of Windows: its film, the memory that it shares with whoever started it, and their messages. Nothing in here
+// What a process that windows.sandboxed_process has shut in needs of Windows: its film, the memory that it shares with whoever started it, and their messages. Nothing in here
 // needs windows, a file by its name or anything else that such a process can't have. docs/windows.md
 //
 // What fails gives -(the code of GetLastError).

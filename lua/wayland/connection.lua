@@ -11,7 +11,7 @@
 --   conn.lends: it stays because something that was copied in its window is still a selection: the program has to go on for that
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 

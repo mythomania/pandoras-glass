@@ -1,4 +1,4 @@
--- Sounds as values: what is heard and what was done with it, down to what was given. Nothing is calculated here (media.mixing does it). docs/making.md
+-- Sounds as values: what is heard and what was done with it, down to what was given. Nothing is calculated here (media.audio_mixing does it). docs/making.md
 --
 --   Sound: a pressure at every time from 0 seconds on, from -1 to 1, as it's usual; more isn't cut off until it's saved or played. Before 0 and after its end it's silent
 --     "given": source: a SoundSource, something that has samples
@@ -23,7 +23,7 @@
 --   sounds.problem_of(sound) -> why it makes no sense, or nil
 local memories = require("bind.memory")
 local results = require("results")
-local values = require("media.values")
+local values = require("media.animated_values")
 
 local max, min = math.max, math.min
 

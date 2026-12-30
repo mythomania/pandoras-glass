@@ -2,7 +2,7 @@
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
 local documents = require("documents.document")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 local NOW = 1798286400
@@ -14,8 +14,8 @@ function IMPLS.in_notes(world)
 	local own, beside = world.directory(), world.directory()
 	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random = world.tools.random, unix_time = function() return NOW end })
 	local function start()
-		local notebook = world.value(function(told) return require("notes.obsidian").open({ tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
-		local module = require("learning.in_notes")
+		local notebook = world.value(function(told) return require("notes.obsidian").open({ tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		local module = require("flashcards.note_flashcards")
 		return module.open({ tools = world.tools, clock = clock(), notebook = notebook, tag = "flashcards", rules = module.RULES }), notebook
 	end
 	local mine = { again = function() return (start()) end, own = own, tags = {}, now = function() return NOW end }

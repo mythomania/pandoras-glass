@@ -3,10 +3,10 @@
 --   grid_choosers.new(grid, around) -> a function that returns the Choosers "sort" and "filter_rows", for View.choosers
 local choosers = require("ui.chooser")
 local grids = require("ui.grid")
-local keeping = require("ui.kept")
-local property = require("finding.property")
-local texts = require("unicode.texts")
-local way = require("pdog.way")
+local keeping = require("ui.persistent_state")
+local property = require("search.property")
+local texts = require("unicode.text_operations")
+local way = require("pdog.viewer")
 
 local M = {}
 

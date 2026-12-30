@@ -1,6 +1,6 @@
 # Notes, boards and flashcards
 
-A note is mostly made of existing interfaces: its text is a `documents.document`, its tags and dates are `finding.property`, its to-dos are `tasks.task`, and search is
+A note is mostly made of existing interfaces: its text is a `documents.document`, its tags and dates are `search.property`, its to-dos are `tasks.task`, and search is
 `finding.findable`. `lua/notes/notebook.lua` adds what a single document can't provide: links between notes. A **Notebook** resolves links and keeps them intact when notes change. The interface has no editor and no folders.
 
 ## Notebook
@@ -15,7 +15,7 @@ A note is mostly made of existing interfaces: its text is a `documents.document`
 
 ## Implementations
 
-`lua/notes/kept.lua` contains everything the implementations share. Each one combines a **Keeping** (storage: list and write notes) with a **Notation** (syntax: parse and edit text and links).
+`lua/notes/notebook_implementation.lua` contains everything the implementations share. Each one combines a **Keeping** (storage: list and write notes) with a **Notation** (syntax: parse and edit text and links).
 
 | | Storage | Links refer to | Several notes at once |
 |---|---|---|---|
@@ -24,7 +24,7 @@ A note is mostly made of existing interfaces: its text is a `documents.document`
 | Org | Org files | the file name or an `:ID:` | same |
 | Joplin | HTTP API | an ID | same |
 | Notion | HTTP API, as Markdown | an ID | same |
-| our store | `things.store` | an ID | atomic |
+| our store | `object_store.store` | an ID | atomic |
 
 The app may be running at the same time, so:
 
@@ -45,7 +45,7 @@ Peculiarities:
 
 A **Board** (`lua/boards/board.lua`; JSON Canvas, Excalidraw) is a value: items on a plane and lines between them, see [boards](boards.md). Where an app keeps boards among its notes, as Obsidian does, `page.board` contains one.
 
-A **Deck** (`lua/learning/deck.lua`; Anki, or cards in notes) schedules flashcards. It's a separate interface because the schedule isn't part of any note. Anki uses its own scheduler; cards in notes use the algorithm and
+A **Deck** (`lua/flashcards/deck.lua`; Anki, or cards in notes) schedules flashcards. It's a separate interface because the schedule isn't part of any note. Anki uses its own scheduler; cards in notes use the algorithm and
 comments of Obsidian's Spaced Repetition plugin. A card that was graded since it was read isn't graded again.
 
 ## Not built, and known limitations

@@ -1,6 +1,6 @@
 -- What the tests of the store have in common: a store in a directory of its own, on a clock that nothing moves but whoever asks for the time.
 local support = ...
-local stores = require("things.store")
+local stores = require("object_store.store")
 
 local M = {}
 
@@ -104,8 +104,8 @@ end
 -- Runs f with everything in pieces as small as these.
 local function in_small_pieces(f)
 	local before = {}
-	for amounts, small in pairs({ [require("things.found").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
-		[require("things.kept").AMOUNTS] = { things = 2, pieces = 1 } }) do
+	for amounts, small in pairs({ [require("object_store.query_results").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
+		[require("object_store.store_database").AMOUNTS] = { things = 2, pieces = 1 } }) do
 		local usual = {}
 		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
 		before[amounts] = usual

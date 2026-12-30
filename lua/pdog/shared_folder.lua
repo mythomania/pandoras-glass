@@ -3,16 +3,16 @@
 --   shared_folder(options) -> Shared; options:
 --     folder, path: what is shared. history: of this device, M.history(), so that it stays when the page is loaded again
 --     change: nil: the device can only read. Otherwise:
---       only_saves: files can only be saved over, as when a single one is shared (folders.single)
---       trash: files.trash'. at(path) -> a folder.Folder. copy(entry, place, told): of folders.on_disk
+--       only_saves: files can only be saved over, as when a single one is shared (folders.single_entry_folder)
+--       trash: files.trash'. at(path) -> a folder.Folder. copy(entry, place, told): of folders.disk_folder
 --       keep(path, content, told): keeps the content that a file had before the device wrote to it; told(why): why it can't, or nil. nil: that isn't wanted
---   Shared: originals: replaces what its files have, and reads what was moved to the trash then (pdog.editing_pictures); nil: the device can only read. path_of(file): where one of its files is, or nil
+--   Shared: originals: replaces what its files have, and reads what was moved to the trash then (pdog.image_editing); nil: the device can only read. path_of(file): where one of its files is, or nil
 --     folder. files: pdog.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
 -- A device that can change things saves, adds, renames and moves files and folders, all of it within the shared folder, and moves them to the trash. It can't delete anything, make a file
--- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.on_disk), and where one leads isn't told if that is outside. Inside, it's told from the link's folder, so that the page can open the target as what it is.
+-- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.disk_folder), and where one leads isn't told if that is outside. Inside, it's told from the link's folder, so that the page can open the target as what it is.
 -- What a file had is kept once for each series of saves by this device: not if the current content is from this device already.
-local editing_pictures = require("pdog.editing_pictures")
+local editing_pictures = require("pdog.image_editing")
 local files = require("files.file")
 local folders = require("folders.folder")
 local remote_files = require("pdog.remote_files")

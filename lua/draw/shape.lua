@@ -15,10 +15,10 @@
 --                other with opposite direction, but not intersect
 local bit = require("bit")
 local affines = require("draw.affine")
-local covers = require("draw.cover")
+local covers = require("draw.shape_coverage")
 local harfbuzz = require("text.harfbuzz")
 local painters = require("draw.painter")
-local paints = require("draw.paint")
+local paints = require("draw.gradients_and_images")
 
 local rshift = bit.rshift
 local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs, math.huge

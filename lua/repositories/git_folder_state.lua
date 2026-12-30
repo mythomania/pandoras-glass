@@ -2,7 +2,7 @@
 -- fetched or written: the index isn't refreshed on disk either (GIT_OPTIONAL_LOCKS).
 --
 --   git_folder_state({ files, start, max_seconds }) -> a FolderStates
---     files: as linux.system has them. start() -> what a run needs, or nil if git can't be run now: program: git, as commands.running opens it. place(path): a Place
+--     files: as linux.system has them. start() -> what a run needs, or nil if git can't be run now: program: git, as commands.process_runner opens it. place(path): a Place
 --       to read at that path. reads: what git gets besides the repository, such as the person's own settings for it. environment: what it gets of this program's
 --     max_seconds: a status that takes longer is stopped, and says so
 --
@@ -12,9 +12,9 @@
 -- the files below the folder only. What it writes is as long as what isn't as in the last commit below the folder; what is kept of it is one entry for each thing
 -- directly in the folder. The branch is read from HEAD, and how far it is ahead and behind is one walk between the two branches, in a run of its own.
 -- A repository in a folder that's called otherwise ($GIT_DIR) isn't found. Submodules are told by their commit only; what isn't saved in them isn't looked at.
-local commands = require("commands.running")
-local on_disk = require("files.on_disk")
-local places = require("commands.places")
+local commands = require("commands.process_runner")
+local on_disk = require("files.file_system")
+local places = require("commands.path_capabilities")
 local states = require("repositories.folder_state")
 
 --: GitRunConfiguration = {

@@ -14,7 +14,7 @@ A rule has **conditions** on the request, a **scope**, and allows or blocks. A r
 - If any rule that applies blocks, it isn't loaded. Otherwise it's loaded if any allows it.
 - An entry with a mistake is reported. In `allow` it's left out. In `block` it blocks everything in its scope until it's corrected, as what it was meant to block isn't known.
 - A picture that is allowed but can't be loaded shows why in its place, with "Try again".
-- **Conditions are those of the search** (finding.property), as filters of folders are, too, and property.fits decides. For that, a request is described by properties:
+- **Conditions are those of the search** (search.property), as filters of folders are, too, and property.fits decides. For that, a request is described by properties:
 
   | property | of `https://img.example.org/badges/a.png` |
   |---|---|
@@ -27,8 +27,8 @@ A rule has **conditions** on the request, a **scope**, and allows or blocks. A r
   So "example.org with all below it" is the condition that `domain` is example.org, and no conditions at all are "everything". As everywhere in the search, upper and lower case are the same, also in a path.
 - They are stored as data, by the name of the property: `{ "scheme": "https" }`, `{ "domain": "example.org", "path": "/badges" }`, and `{}` for everything. A match pattern of browser extensions, such as
   `https://*.example.org/*`, could be a way to type or import one. It's never what is stored.
-- What is missing until rules, filters and searches are one thing for the person as well: all three store conditions in their own short form (pdog.arranging's Filter, the words of the search field, and this one). They
-  need one stored form of finding.property's Condition, with "not" and "any of", and one editor for it. The meaning is the same already.
+- What is missing until rules, filters and searches are one thing for the person as well: all three store conditions in their own short form (pdog.list_sorting's Filter, the words of the search field, and this one). They
+  need one stored form of search.property's Condition, with "not" and "any of", and one editor for it. The meaning is the same already.
 - Where a redirect leads elsewhere, the new address needs a rule, too.
 - **Lists of trackers** are more blocking rules, for the scope "everything". Two formats are worth reading, from files that the person chooses: that of Adblock Plus, which EasyPrivacy has (only its rules for requests:
   `||host^`, `||host/path`, exceptions with `@@`, and the options `image` and `third-party`), and hosts files (`0.0.0.0 host`). None is shipped or downloaded. With tens of thousands of entries they need an index by domain.
@@ -45,7 +45,7 @@ a name resolves to.
   - Many programs save by replacing the file, so another file at the last known location counts as the same one, and its new identity is noted. Whoever can replace the file there gets its permission with it, which is a request
     to a host that was already permitted.
   - A copy, or a move to another disk, asks again.
-- **A group** is a search (finding.property's conditions), as everywhere in the app: a tag, a kind of file, a date, or the location. It isn't a list of files, and no path identifies it. Whether a file belongs to it is asked when
+- **A group** is a search (search.property's conditions), as everywhere in the app: a tag, a kind of file, a date, or the location. It isn't a list of files, and no path identifies it. Whether a file belongs to it is asked when
   something is to be loaded, so a file that is tagged gets the permission, and one that loses the tag loses it.
   - "In this folder" is the search for a location. The folder is identified as files are, so it can be renamed and moved. A file that is moved out no longer has the permission; one that is moved in gets it. That's as reliable as
     the folder is, so a tag is the better group.
@@ -75,7 +75,7 @@ Possible later: a separate process for loading, which can reach the network and 
 ## Built
 
 - The rules, with the scopes "file", "folder", "host" and "everything" (pdog.web_access, pdog.web_rules), for pictures in documents and for schemas. Blocking works by the settings file; there's no button for it.
-- Loading (pdog.remote_pictures), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
+- Loading (pdog.remote_images), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
 - "Always in this file" and "Always in this folder" are taken back with the action "Stop loading pictures from the web", in windows. Pages don't have that action yet.
 - A page offers "Load once" and "Always in this file". The other two choices change the computer's settings, so they're only there.
 

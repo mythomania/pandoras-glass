@@ -1,5 +1,5 @@
 -- Files as one ZIP archive (APPNOTE.TXT 6.3.10 of PKWARE), for the many formats that are one. Nothing is compressed, and all have the same time, so the same files give the
--- same archive. For big ones there is files.packing, which writes piece by piece.
+-- same archive. For big ones there is files.archive_writer, which writes piece by piece.
 --
 --   zip(crc32, files) -> the bytes of the archive. crc32: inflate's. files: the content of each by its path, with "/"; they are in the order of the paths
 local parts = require("files.formats.zip_parts")

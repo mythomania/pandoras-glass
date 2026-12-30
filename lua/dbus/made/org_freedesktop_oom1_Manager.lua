@@ -1,10 +1,10 @@
--- org.freedesktop.oom1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.oom1.Manager.xml. Changes belong there.
+-- org.freedesktop.oom1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.oom1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.oom1.Manager"
 

@@ -13,7 +13,7 @@ Nothing here is about Claude Code. A program that wants something from the perso
 script. And it's not a new kind of thing in the app:
 
 - **Asking is an action with needs whose result goes back to whoever started it.** Actions and their needs exist; the Ask shows a need beside a window [C:
-  `actions/invoking.lua`, `thing_window.lua`]. `pdog do ACTION` starts one from outside [C: `pdog/asked.lua`]. What's missing is the way back.
+  `actions/action.lua`, `resource_window.lua`]. `pdog do ACTION` starts one from outside [C: `pdog/open_requests.lua`]. What's missing is the way back.
 - **What is asked about is a thing in its ordinary window.** A text is edited where texts are edited, a picture where pictures are. No kind of thing gets a window or a
   start command of its own (docs/settled.md), so there is no "prompt window".
 - **Something new is a draft.** A thing that has no place yet exists for screenshots [C: docs/capture.md, "As built"]. "Write me a text" and "draw on a screenshot"
@@ -73,7 +73,7 @@ is theirs to keep or delete.
 open: the answer comes back over it, and a closed connection tells each side that the other is gone. Starts that don't wait stay as they are.
 
 As built (step 1): the action itself still travels as a file, with a ticket; the caller then connects to `asked/answer.socket` in the state folder and sends the
-ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `pdog/starting/answers.lua`). That keeps one way in, and an action
+ticket, and the answer is the status, a newline and what to print (`linux/request_socket.lua`, `pdog/startup/action_results.lua`). That keeps one way in, and an action
 that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
 and waits for it.
 
@@ -82,8 +82,8 @@ result of every other action that it took as `asked/TICKET.result`. An action wi
 the app either still listens or has left the result, and with neither it was killed (status 3). Nobody waits for the other side, so a killed caller holds nothing up; a result that nobody
 fetched is removed by a start a day later. An app that is ending takes only `quit`. Every other action stays for the next instance, which its caller starts.
 
-As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`), and the open asks are in `pdog/asks.lua`, by the thing's path. The caller's side is
-`pdog/starting/calling.lua`.
+As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`), and the open asks are in `pdog/external_questions.lua`, by the thing's path. The caller's side is
+`pdog/startup/run_action.lua`.
 
 - **Paths** are made absolute by the caller, which knows its working directory. **The standard input** is read by the caller if no `thing` and no `new` is given and it's neither a terminal nor
   `/dev/null`, and handed over as a file beside the action's.
@@ -95,7 +95,7 @@ As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`
 - **A new picture** is white, 1280 by 720.
 - `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
   that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
-- **Everything opens for reading** (docs/program.md), so an `ask` turns on Edit once the window is there (`begin_typing` in `pdog/thing_window.lua`), since being
+- **Everything opens for reading** (docs/program.md), so an `ask` turns on Edit once the window is there (`begin_typing` in `pdog/resource_window.lua`), since being
   asked is being asked to write. A `show` opens it as usual. The window remembers how it was, as always, so the file opens that way the next time too.
 - **A path where nothing is** (its folder must exist): an empty text opens as a draft with the path's name, and nothing is created. Accepting writes it at the path, drops the draft and
   answers with the path. Closed or given up, there is no file; closed, the draft stays in the app. `show` refuses such a path.
@@ -105,13 +105,13 @@ As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`
   the window answers 2, which `git commit` takes as a failed editor and aborts. So that closing the window accepts instead, the needs come before the path, quoted for the shell that
   runs the editor: `export EDITOR="$HOME/…/bin/pdog do ask '{\"closing\":\"accepts\"}'"`. The path, as it's the result, is printed on the standard output, where `git` shows it.
 
-As built (step 3): the row is a control beside the window (`ask` in `pdog/thing_window.lua`, drawn by `pdog/desktop_presentation.lua`), first at the bottom left and always
+As built (step 3): the row is a control beside the window (`ask` in `pdog/resource_window.lua`, drawn by `pdog/desktop_presentation.lua`), first at the bottom left and always
 visible while the ask is open: "*program*, in *folder*, asks", the question, and the buttons "Accept" and "Give up", or "Send" and "Don't send" for something new (`"new"`) that was made for the ask. Both are also actions of the window (`accept_ask`,
 `give_up_ask`; `send_ask`, `not_send_ask`), so
 they're in the search and can have keys; Accept and Send have Ctrl+Enter. Escape and Enter don't answer, unlike the design above: Escape closes too many other things first, and Enter types.
 After either answer the window closes.
 
-- **Who asks** (`pdog/starting/asking.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it
+- **Who asks** (`pdog/startup/question_dependencies.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it
   (`/proc/…/stat`, `comm`), passing over shells that run a command line (`sh -c`), as `git` starts an editor through one. The folder is where the start works (`/proc/…/cwd`). Wrappers
   such as `env`, `sudo` or `timeout` aren't passed over. If nothing can be read: "Another program asks".
 - **A killed caller:** the row says "*program* asked and is gone" and has no buttons; the window and what was typed stay.
@@ -151,7 +151,7 @@ As built (step 4):
   phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken away when the ask is answered or the caller is gone: on the
   desktop by stopping the running `show`, which closes the notification; `take_back` is only for one that was handed on to where nobody says what became of it, such
   as a phone. No notification when the window came to the front by itself.
-- `lua/agent_sessions/waiting.lua` already uses notifications for agents that wait [C: it names them, not read]. Whether that becomes a caller of this is for whoever
+- `lua/agent_sessions/waiting_notifications.lua` already uses notifications for agents that wait [C: it names them, not read]. Whether that becomes a caller of this is for whoever
   owns it.
 
 ## Authority
@@ -204,5 +204,5 @@ side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not des
 ## Not verified
 
 Whether the caller's program and directory can be read from the socket on every system the app runs on (Linux: yes by peer credentials [I]; Windows and macOS not
-looked at). Whether terminals pass an activation token to what they start. What `ntfy.lua` and `agent_sessions/waiting.lua` do beyond their first lines. How long
+looked at). Whether terminals pass an activation token to what they start. What `ntfy.lua` and `agent_sessions/waiting_notifications.lua` do beyond their first lines. How long
 the start of a waiting `do` takes; a cold start through `do` took 266 ms to a finished screenshot in the trial box.

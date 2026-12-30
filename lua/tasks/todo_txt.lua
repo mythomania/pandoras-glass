@@ -7,10 +7,10 @@
 -- Priorities are letters there: A is high, B is normal, and those after it are low. A letter stays as long as it means the same.
 local days = require("times.days")
 local folders = require("folders.folder")
-local keys = require("finding.keys")
+local keys = require("search.item_keys")
 local results = require("results")
 local tasks = require("tasks.task")
-local text_file = require("kept.text_file")
+local text_file = require("folders.shared_text_file")
 
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)

@@ -2,7 +2,7 @@
 
 --: needs_no_start()
 --:   documented("shut 1", "data/c/shut/shut.h:1")
---    What a process that windows.locked has shut in needs of Windows: its film, the memory that it shares with whoever started it, and their messages. Nothing in here
+--    What a process that windows.sandboxed_process has shut in needs of Windows: its film, the memory that it shares with whoever started it, and their messages. Nothing in here
 
 --: function c.shut_version()
 --:   tells_version(result, "shut-")

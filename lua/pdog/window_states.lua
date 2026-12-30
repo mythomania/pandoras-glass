@@ -1,19 +1,19 @@
--- The states that the program's windows are in, for which the settings can say another look (pdog.look_layers): not focused, and over another window. Where the
--- desktop tells where windows are (window.stands), and nowhere else, a window knows that it's over another one, and which of the program's windows are under it.
+-- The states that the program's windows are in, for which the settings can say another look (pdog.appearance_layers): not focused, and over another window. Where the
+-- desktop tells where windows are (window.desktop_window_positions), and nowhere else, a window knows that it's over another one, and which of the program's windows are under it.
 --
 --   window_states.new({ stands, wake, now_ms }) -> States
 --     join(tag, member): the window with that tag (window.window) takes part, with what it shows now. leave(tag, member): no more
 --       member.covers() -> Cover: rects: where it shows something that needs a readable background, in its own logical pixels; fade: how much of the program's windows below is taken
 --         away there, 0 to 1
 --     focus(tag, is_focused): it has the keyboard, or not
---     of(tag) -> State. Who reads it (things.changes) is told when it's another one
+--     of(tag) -> State. Who reads it (object_store.change_tracking) is told when it's another one
 --     look(): windows may be elsewhere now. move(): one may be moving, so it looks again and again until they have been still for STILL_MS
---   State: names: the states it's in, as pdog.declared_settings names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
+--   State: names: the states it's in, as pdog.settings_schema names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
 --
 -- Nothing looks while nothing happens: a look follows what the desktop tells (Stands' `changed`), and what the program's own windows hear.
-local changes = require("things.changes")
-local faded = require("ui.faded")
-local stands = require("window.stands")
+local changes = require("object_store.change_tracking")
+local faded = require("ui.window_fade")
+local stands = require("window.desktop_window_positions")
 
 local M = {}
 

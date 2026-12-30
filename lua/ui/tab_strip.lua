@@ -1,14 +1,14 @@
 -- A row of tabs, as the ARIA Authoring Practices have them: one of them is selected, a press selects another. It doesn't know what they show.
 --
---   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking's). show(index): that one was pressed. close(index): its close button, or the middle button on it. drag(index): it's dragged away
+--   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking_menu's). show(index): that one was pressed. close(index): its close button, or the middle button on it. drag(index): it's dragged away
 --     hovered: the index of the tab under the pointer, which alone has a close button besides the selected one; over(index): it's another one now, nil: none
 --   Tab: label. is_shown: it's the selected one. is_unsaved: it has changes that aren't saved, marked with a dot before its label
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local control_height = require("ui.control_height")
 local elements = require("ui.elements")
-local markings = require("ui.marking")
-local arranges = require("ui.arrange")
+local markings = require("ui.marking_menu")
+local arranges = require("ui.layout_functions")
 
 local M = {}
 

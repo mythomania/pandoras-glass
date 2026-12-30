@@ -1,31 +1,31 @@
 -- A row of controls for something that goes on in a window, such as a film that plays: buttons, sliders and texts. It doesn't know what they do. A Way offers it as View.toolbars, and the presentation decides where it is.
 --
---   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking's), wide, run(id): runs that action,
+--   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking_menu's), wide, run(id): runs that action,
 --     over(tip): the pointer is over a slider that says something about the place, or no longer over it (nil)
 --     hint(label): the pointer is over a button, which only shows a sign, or no longer over one (nil)
 --     wheel(id): the wheel was turned over that slider
 --   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
 --     parts(): what is in it now, from left to right
 --   Part: least: how wide the toolbar has to be for it to be shown, in logical pixels; nil: it always is
---     button: id: of the action. sign: one of ui.signs'. label: the action's, with its key
+--     button: id: of the action. sign: one of ui.icons'. label: the action's, with its key
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --       live(): the value at this moment, for what moves by itself, such as the position of something that plays. Only the slider's drawing calls it, as a part of its
---         own that is made anew alone: live notes what it reads (things.changes) and sees to it that this is written when the next frame should show another value.
+--         own that is made anew alone: live notes what it reads (object_store.change_tracking) and sees to it that this is written when the next frame should show another value.
 --         The same function for as long as it's the same slider. A page doesn't call it
 --       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
---   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (film.film's Peaks). share: how much of the slider's range they cover:
+--   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (video.video's Peaks). share: how much of the slider's range they cover:
 --     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
 --     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum" or "smooth" (the same as one curve): values() are bars from 0 to 1, from left to right, followed by as many marks of
 --       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
---       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
+--       notes what it reads (object_store.change_tracking) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform.
 --   toolbar.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from): draws what a `levels` part shows
 --   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
 local controls = require("ui.control")
@@ -33,9 +33,9 @@ local curves = require("ui.curve")
 local display_lists = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
 local elements = require("ui.elements")
-local markings = require("ui.marking")
-local paints = require("draw.paint")
-local signs = require("ui.signs")
+local markings = require("ui.marking_menu")
+local paints = require("draw.gradients_and_images")
+local signs = require("ui.icons")
 
 local M = {}
 

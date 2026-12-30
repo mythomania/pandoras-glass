@@ -7,7 +7,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
-local wakes_of = require("wakes")
+local wakes_of = require("scheduled_calls")
 
 -- Room for the descriptors of one recvmsg: more than any sender attaches
 -- (Linux allows 253).

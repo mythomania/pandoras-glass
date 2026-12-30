@@ -1,4 +1,4 @@
--- What holds for every impl of lua/running/running_program.lua: used by lua/pdog_tests/by_hand/running_test.lua.
+-- What holds for every impl of lua/processes/running_program.lua: used by lua/pdog_tests/by_hand/running_test.lua.
 --
 -- An impl gives { programs, find(list) -> the one that the test made, which is busy until it ends, stubborn: whether it ignores being asked to end; progress(): a number that grows while it
 --   runs, or nil: then what it measures is asked }

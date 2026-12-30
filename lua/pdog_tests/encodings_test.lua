@@ -2,7 +2,7 @@
 local handed = require("pdog_tests.handed")
 local encodings = require("unicode.encodings")
 local json = require("web.json")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 local text_files = require("pdog.text_files")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)

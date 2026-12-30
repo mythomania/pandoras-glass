@@ -1,9 +1,9 @@
 -- commands/ and linux.commands with real programs: git, and what is shut in by bwrap. GIT and BWRAP say where these are.
 local git = require("commands.made.git")
 local manuals = require("linux.manuals")
-local output = require("commands.output")
+local output = require("commands.output_reader")
 local description = require("commands.description")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local support = ...
 local eq = support.eq
 local programs, open, each = require("pdog_tests.running_programs")(support)

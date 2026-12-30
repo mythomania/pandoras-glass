@@ -9,7 +9,7 @@
 --   acp_items.edited(before, after) -> the parts that differ, by lines
 local difference = require("text.difference")
 local json = require("web.json")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 

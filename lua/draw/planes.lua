@@ -1,6 +1,6 @@
 -- A picture of a film as the decoder returns it: one plane with the luma of each pixel (Y), and the chroma (Cb, Cr) in two
 -- more planes or in one, usually with fewer samples. The graphics card converts it (data/shaders/planes.frag, by
--- draw.on_card); without a card, `image` does.
+-- draw.gpu_painter); without a card, `image` does.
 --
 --   Planes:
 --     words: the samples, without padding between rows: all rows of Y, then those of Cb and those of Cr; or, with

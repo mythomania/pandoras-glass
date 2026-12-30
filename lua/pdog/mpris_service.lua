@@ -1,6 +1,6 @@
 -- Announces what plays to the desktop over MPRIS (D-Bus, org.mpris.MediaPlayer2.pdog), so that its media keys and its "now playing" display reach the app while
 -- none of its windows has the keyboard. It serves the interfaces org.mpris.MediaPlayer2 and org.mpris.MediaPlayer2.Player for the one thing that
--- pdog.one_playing's remote() gives. data/dbus/org.mpris.MediaPlayer2*.xml have the specification's interfaces.
+-- pdog.exclusive_playback's remote() gives. data/dbus/org.mpris.MediaPlayer2*.xml have the specification's interfaces.
 --
 --   mpris_service.announce({ stage, bus, url_of, instance, soon })
 --     bus(): a connection to the session bus of its own (dbus.service's Bus), asked for when something first plays, and again with a later file if it was lost.
@@ -9,10 +9,10 @@
 --     url_of(at): the file's URL, or nil. instance(): what makes the name different from another running app's, if the name is taken ("Bus Name Policy")
 --
 -- The name is held only while something can be controlled, so a desktop shows no empty player.
-local one_playing = require("pdog.one_playing")
+local one_playing = require("pdog.exclusive_playback")
 local connections = require("dbus.connection")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local M = {}
 

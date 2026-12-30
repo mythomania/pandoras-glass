@@ -1,7 +1,7 @@
--- Searching within the displayed content, with Ctrl+F: the search bar, as things of a page (ui.things), and its keyboard behavior. The content implements the search itself (Searched), so all of it is
+-- Searching within the displayed content, with Ctrl+F: the search bar, as things of a page (ui.page_description), and its keyboard behavior. The content implements the search itself (Searched), so all of it is
 -- searched, whether visible or not. This is different from filtering, which hides items, and from searching a store.
 --
---   search.new(kept) -> Search. ui.shown has one per window, for the documents in it
+--   search.new(kept) -> Search. ui.window_renderer has one per window, for the documents in it
 --   search:open(name, searched, mode): shows the bar next to the thing with this name. If it's already open, selects the text in it. mode: "find"; "replace" and "line" only with searched.editing
 --   search:close(): returns the focus to where it was
 --   search.searched: what is being searched, or nil. search:bar(sheet) -> the bar, or nil. It uses the rules "search_bar" (around a row), "search_field", "search_button", "search_check" and "search_note" of the sheet, if it has them
@@ -12,11 +12,11 @@
 --   Callers of state() inside changes.reading are notified when it changes. After the content changes, it describes the new content, without moving to another match
 --
 -- Web pages don't use this: a document's complete text is in its frame, so the browser's search finds it.
-local changes = require("things.changes")
-local fields = require("ui.field")
-local keeping = require("ui.kept")
-local looks = require("ui.looks")
-local things = require("ui.things")
+local changes = require("object_store.change_tracking")
+local fields = require("ui.text_field")
+local keeping = require("ui.persistent_state")
+local looks = require("ui.style_sheets")
+local things = require("ui.page_description")
 
 local M = {}
 

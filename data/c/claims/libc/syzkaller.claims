@@ -1,4 +1,4 @@
--- What syzkaller says, read by lua/bind/from_headers/write.lua from https://github.com/google/syzkaller
+-- What syzkaller says, read by lua/bind/from_headers/write_claims.lua from https://github.com/google/syzkaller
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: only_reads(prctl_mm_map.auxv)

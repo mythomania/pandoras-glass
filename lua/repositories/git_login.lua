@@ -8,8 +8,8 @@
 local hash = require("web.hash")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
-local words = require("commands.words")
+local running = require("repositories.command_queue")
+local words = require("commands.argument_list")
 
 local M = {}
 

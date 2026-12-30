@@ -1,9 +1,9 @@
--- The bookmarks in a file that a browser exported (NETSCAPE-Bookmark-file-1, which marks.netscape reads). It has no identity for a bookmark, so the address is one:
+-- The bookmarks in a file that a browser exported (NETSCAPE-Bookmark-file-1, which resource_annotations.netscape reads). It has no identity for a bookmark, so the address is one:
 -- a bookmark whose address was changed in the browser is another one at the next import.
 --
---   exported.read(text) -> the bookmarks (bookmarks.source), or nil and why it isn't such a file
-local netscape = require("marks.netscape")
-local sources = require("bookmarks.source")
+--   exported.read(text) -> the bookmarks (bookmarks.bookmark_source), or nil and why it isn't such a file
+local netscape = require("resource_annotations.netscape")
+local sources = require("bookmarks.bookmark_source")
 
 local M = {}
 

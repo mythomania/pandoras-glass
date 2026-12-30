@@ -1,6 +1,6 @@
 -- What is different between two texts, by lines and by words within them.
 --
---   difference.new(before, after, how) -> work. before, after: text.pieces. how: ignores_space: lines that only differ in whitespace count as equal
+--   difference.new(before, after, how) -> work. before, after: text.piece_tree. how: ignores_space: lines that only differ in whitespace count as equal
 --   work:step(lines) -> whether it is done. Does about as much work as reading that many lines, so that it can run in slices between frames
 --   work.regions: once done, the Regions, in order. Between them, both texts have the same lines
 --   difference.replaced(regions, before, after, from, to, length, how) -> the Regions once the bytes from `from` to `to` of what `after` was have become `length` bytes. after: as it is now.
@@ -12,7 +12,7 @@
 --
 -- Lines that occur once in both texts are matched first (patience diff, Bram Cohen); what is between them is compared by E. W. Myers, An O(ND) difference algorithm and its variations, 1986, in
 -- linear space. Where more than MOST lines differ between two matches, everything there counts as changed, so time never grows with the square of the text.
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

@@ -1,4 +1,4 @@
--- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (film.film),
+-- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video),
 -- and files over the size and time limits are skipped with an error message.
 --
 --   decoded_sounds.decode(tools, pack, on_change) -> DecodedSounds
@@ -17,7 +17,7 @@
 --   DecodedSound:
 --     sample_count: for each channel
 --     interleaved_samples: from -1 to 1. Can exceed that range if the pack's recommended_volume is above 1
-local films = require("film.film")
+local films = require("video.video")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
 local memories = require("bind.memory")
 local results = require("results")
@@ -56,7 +56,7 @@ M.MAX_FILE_BYTES = 64 * 2 ^ 20
 -- For all samples of a pack: about three minutes of stereo at 48 kHz.
 M.MAX_SAMPLE_MEMORY_BYTES = 64 * 2 ^ 20
 local MAX_SOUND_SECONDS, FILE_TIMEOUT_MS, TOTAL_TIMEOUT_MS = 10, 20000, 60000
--- The channel counts that sounds.sound_output supports.
+-- The channel counts that audio_io.sound_output supports.
 local SUPPORTED_CHANNEL_COUNTS = { true, true, [6] = true, [8] = true } --: is(SUPPORTED_CHANNEL_COUNTS, Map(Number, Boolean))
 local MAX_SAMPLE_RATE = 192000
 

@@ -1,5 +1,5 @@
--- sounds.mixed_output over a made-up line and a clock that only goes when the test says so: what comes out of the line is known to the sample. That the real lines do as this one is in tests/sound_lines_test.lua.
-local mixed_output = require("sounds.mixed_output")
+-- audio_io.mixed_output over a made-up line and a clock that only goes when the test says so: what comes out of the line is known to the sample. That the real lines do as this one is in tests/sound_lines_test.lua.
+local mixed_output = require("audio_io.mixed_output")
 local results = require("results")
 local support = ...
 local eq, memory = support.eq, support.memory

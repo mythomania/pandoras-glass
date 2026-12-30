@@ -1,6 +1,6 @@
--- Made by lua/bind/from_headers/keep.lua from the headers and claims of shut 1: the types of all that can be
+-- Made by lua/bind/from_headers/write_bindings.lua from the headers and claims of shut 1: the types of all that can be
 -- called, and of its constants, for the type checker. Why another function can't be called says
---   bin/luajit lua/bind/from_headers/keep.lua why shut <function>...
+--   bin/luajit lua/bind/from_headers/write_bindings.lua why shut <function>...
 --
 -- types(library) -> library, as a Library. library: what bind.all gives
 local memory = require("bind.memory")

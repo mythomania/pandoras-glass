@@ -1,8 +1,8 @@
 -- Subtitles as SubRip writes them: a number, "00:00:01,500 --> 00:00:03,000", the lines, and an empty one.
 --
---   srt.read(text) -> Lines (media.films). Tags such as <i> and {\an8} are left out. What isn't written like that is, too
+--   srt.read(text) -> Lines (media.videos). Tags such as <i> and {\an8} are left out. What isn't written like that is, too
 --   srt.write(lines) -> a String. One without seconds is seen until the next, and the last for LAST seconds
-local films = require("media.films")
+local films = require("media.videos")
 
 local M = {}
 

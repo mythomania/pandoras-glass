@@ -36,17 +36,17 @@
 --   EventChanges: nil: stays as it is. A text is taken away with ""
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
 --
---   calendar.source(calendar) -> a finding.sources Source of all events, for finding.indexed, or nil if it can only be asked for a period
+--   calendar.source(calendar) -> a search.index_source Source of all events, for search.indexed_source, or nil if it can only be asked for a period
 --   calendar.properties_of(event, unix_of), calendar.findable(calendar, period, unix_of) -> for finding what is in a period: "starts_at" and "ends_at" are times. "title",
 --     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled"
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
 --     what is by the clocks of wherever one is
 local days = require("times.days")
 local repeats = require("times.repeats")
-local finding = require("finding.finding")
-local property = require("finding.property")
+local finding = require("search.searchable")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

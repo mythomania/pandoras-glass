@@ -1,9 +1,9 @@
 -- What a text defines as a list for the command palette (finder's Listed), to go to one of them.
 --
---   symbols.listed(field, go) -> the list; nil if the text has none. go(place): shows this place of the text (ui.field)
-local colorers = require("writing.colorer")
-local fields = require("ui.field")
-local finders = require("pdog.finder")
+--   symbols.listed(field, go) -> the list; nil if the text has none. go(place): shows this place of the text (ui.text_field)
+local colorers = require("writing.syntax_highlighter")
+local fields = require("ui.text_field")
+local finders = require("pdog.command_palette")
 local outlines = require("writing.outlines")
 local palettes = require("ui.palette")
 

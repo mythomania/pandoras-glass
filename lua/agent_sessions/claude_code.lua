@@ -1,7 +1,7 @@
--- Claude Code as a session.Agent: runs `claude -p` with lines of JSON in both directions, as its SDK does (agent_sessions.claude_lines).
+-- Claude Code as a session.Agent: runs `claude -p` with lines of JSON in both directions, as its SDK does (agent_sessions.claude_jsonl).
 --
 --   claude_code(options) -> a session.Agent. options:
---     agent_sessions.kept's AgentBasics. program_environment: it needs HOME, and a PATH with a shell
+--     agent_sessions.persistent_sessions's AgentBasics. program_environment: it needs HOME, and a PATH with a shell
 --     tools. known: agent_sessions.known's. claude_path: of the program
 --     setting_sources: whose settings it reads. "project" and "local" come with the directory, can allow things beforehand and run programs, and nobody is asked whether the
 --       directory is trusted. Without any, none of its MCP servers is started either
@@ -11,16 +11,16 @@
 -- Its questions of other kinds, such as those of an MCP server, are refused, and a notice says so.
 -- What it wrote piece by piece isn't kept once the whole is there, nor is a question once it's answered. The rest is, until there's no more room.
 local claude = require("commands.made.claude")
-local claude_lines = require("agent_sessions.claude_lines")
+local claude_lines = require("agent_sessions.claude_jsonl")
 local json = require("web.json")
-local kept = require("agent_sessions.kept")
-local kept_programs = require("kept_programs.kept_program")
+local kept = require("agent_sessions.persistent_sessions")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
-local running = require("agent_sessions.running")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
-local talking = require("kept_programs.talking")
+local talking = require("persistent_processes.message_client")
 
 --: local Json = json.Json
 --: local Fields = schema.Fields

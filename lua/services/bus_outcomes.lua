@@ -6,7 +6,7 @@
 --   bus_outcomes.tell(is_change, start, told) -> a Running: the same for a single call: tells its answer
 --   bus_outcomes.tell_done(start, told) -> a Running: the same for one that changes something and has no answer that anybody needs
 --   Every call has a time: options { within = bus_outcomes.WITHIN_MS }, as a program that hangs says nothing
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 
 local M = {}

@@ -14,7 +14,7 @@
 -- extension as pulled in if something installed here needs it; of the others nobody says. Since when: the time of the commit's folder.
 -- An app here can use a runtime of another installation, which this doesn't see.
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
 --:   event_loop = results.EventLoop,

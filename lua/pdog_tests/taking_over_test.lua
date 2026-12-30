@@ -1,13 +1,13 @@
--- What is only in a stand-in gets into the folder that it stands for (pdog.starting.taking_over, files.stand_ins): read again as the program reads it, also after an attempt that failed or was killed at any point.
+-- What is only in a stand-in gets into the folder that it stands for (pdog.startup.fallback_folder_migration, files.fallback_folders): read again as the program reads it, also after an attempt that failed or was killed at any point.
 local journals = require("pdog.journal")
 local json = require("web.json")
-local own_places = require("files.own_places")
-local pieces = require("text.pieces")
-local rows = require("things.rows")
-local stand_ins = require("files.stand_ins")
-local taking_over = require("pdog.starting.taking_over")
-local values = require("web.values")
-local writtens = require("pdog.written")
+local own_places = require("files.app_folders")
+local pieces = require("text.piece_tree")
+local rows = require("object_store.sqlite_database")
+local stand_ins = require("files.fallback_folders")
+local taking_over = require("pdog.startup.fallback_folder_migration")
+local values = require("web.argument_validation")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -101,7 +101,7 @@ local function contents(folder)
 	return out
 end
 local function computer(files)
-	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, move_database = function(from, to, coming) return require("things.moved_store")(support.sqlite, files, from, to, coming) end, memory = support.memory }
+	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, move_database = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
 end
 
 -- A folder, the stand-in that was filled from it, and what each of the two had since.

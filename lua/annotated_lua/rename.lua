@@ -7,8 +7,8 @@
 --   --settled: also prints every rename by a rule, as a line for --list
 --   --write: writes the files, and updates the lists in data/conventions. Without it, nothing is written
 -- The list takes precedence over the rules. A symbol is only renamed if name resolution stays the same (renaming.lua), and a field only if it can be renamed in all files.
--- Files that our programs make are renamed along. The ones made from annotations get the new names from there, so run their generators after --write (lua/watching_from_annotations/write.lua,
---   lua/web/carried_from_annotations/write.lua). For the others it prints which names a generator has to write from now on: change them there, and run it. Then run all.lua --check.
+-- Files that our programs make are renamed along. The ones made from annotations get the new names from there, so run their generators after --write (lua/watching_from_annotations/write_wrappers.lua,
+--   lua/web/carried_from_annotations/write_codecs.lua). For the others it prints which names a generator has to write from now on: change them there, and run it. Then run all.lua --check.
 -- The standard input lists all Lua files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
 local outside = ...
 local declared = require("annotated_lua.declared")

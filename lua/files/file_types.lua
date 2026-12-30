@@ -1,6 +1,6 @@
--- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
-local property_types = require("finding.property_types")
+-- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
+local property_types = require("search.property_types")
 
 local own = {
 	["files.file.ExpectedContentSize"] = { discriminator = "record",
@@ -42,10 +42,10 @@ local own = {
 			{ name = "set_is_program", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "yes or no" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = true },
 			{ name = "set_changed_at", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "number" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = true },
 			{ name = "delete_everywhere", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
-			{ name = "list_properties", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "finding.property.Property" } }, is_optional = true },
-			{ name = "set_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "finding.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
-			{ name = "add_another_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "finding.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
-			{ name = "remove_property", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = { discriminator = "type", name = "finding.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "list_properties", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.property.Property" } }, is_optional = true },
+			{ name = "set_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "add_another_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "remove_property", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

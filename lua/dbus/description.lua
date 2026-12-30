@@ -13,7 +13,7 @@
 --   - which keys a dictionary of variants, a{sv}, can have. For some, member.keys has what the documentation says
 --   - the names of the fields of a struct
 --   - what can stop something that has begun, or says how far it is
-local types = require("dbus.types")
+local types = require("dbus.signature_types")
 local xml = require("dbus.xml")
 
 local M = {}

@@ -1,48 +1,48 @@
--- How the windows of things are shown on the desktop (pdog.presentation): the window shows only the thing, without a frame. Its name, messages and drag handle are beside it (ui.beside), in
--- separate surfaces, and its actions are in a marking menu (ui.marking).
+-- How the windows of things are shown on the desktop (pdog.presentation): the window shows only the thing, without a frame. Its name, messages and drag handle are beside it (ui.adjacent_controls), in
+-- separate surfaces, and its actions are in a marking menu (ui.marking_menu).
 --
 --   new({ windows, person, bindings, hands, tools, blurs, picture_of, now_ms, log }) -> a Presentation
 --     hands: descriptions of the gestures on a control for users, by command id. tools: actions that work on the drawn window, such as a lens
---     beside: what stands on which side of a window (pdog.shipped). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
+--     beside: what stands on which side of a window (pdog.default_configuration). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
 --     states: pdog.window_states, which each window tells what it hears of the keyboard and of being moved, and which says where it's fainter under another one; nil: windows have no states
 --     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
-local besides = require("ui.beside")
+local besides = require("ui.adjacent_controls")
 local buttons = require("ui.buttons")
 local control_height = require("ui.control_height")
-local bindings = require("ui.bindings")
-local changes = require("things.changes")
+local bindings = require("ui.input_bindings")
+local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local desktop_palette = require("pdog.desktop_palette")
-local edged = require("ui.edged")
+local edged = require("ui.window_border")
 local elements = require("ui.elements")
-local filled = require("draw.filled")
+local filled = require("draw.opaque_region")
 local help_popups = require("ui.help_popup")
 local json = require("web.json")
-local kinds = require("backdrop.kind")
-local keeping = require("ui.kept")
+local kinds = require("backdrop.effect_interface")
+local keeping = require("ui.persistent_state")
 local lists = require("draw.list")
-local behinds = require("backdrop.behind")
+local behinds = require("backdrop.backdrop_renderer")
 local effects = require("backdrop.effects")
-local seens = require("pdog.seen")
-local markings = require("ui.marking")
-local nears = require("ui.near")
-local placed = require("window.placed")
-local planes = require("ui.plane")
+local seens = require("pdog.theme")
+local markings = require("ui.marking_menu")
+local nears = require("ui.attached_popup")
+local placed = require("window.saved_position")
+local planes = require("ui.zoomable_plane")
 local popups = require("window.popup")
 local presentations = require("pdog.presentation")
 local raster = require("draw.raster")
-local shipped = require("pdog.shipped")
-local shown = require("ui.shown")
+local shipped = require("pdog.default_configuration")
+local shown = require("ui.window_renderer")
 local side_preview = require("pdog.side_preview")
-local nested_parts = require("pdog.nested_parts")
+local nested_parts = require("pdog.embedded_viewers")
 local tab_strips = require("ui.tab_strip")
 local toolbars = require("ui.toolbar")
-local typing = require("ui.typing")
+local typing = require("ui.text_field_renderer")
 local ui_windows = require("ui.window")
-local way = require("pdog.way")
+local way = require("pdog.viewer")
 local window_states = require("pdog.window_states")
 local windows = require("window.window")
 
@@ -166,7 +166,7 @@ local function info_sign(list, w, h, args, status)
 end
 --: is(info_sign, elements.Draw)
 
--- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
+-- As in ui.adjacent_controls. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
 local SIDES = { tabs = { "top_left", "top_right" }, top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
@@ -336,7 +336,7 @@ local function open_window(o, options, over, is_added)
 		--: is(id, Optional(String))
 		--: returns()
 		if open_id ~= id then
-			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.kept) and would be taken up again.
+			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.persistent_state) and would be taken up again.
 			scrolled.bar = bars.new()
 			scrolled.bar:scroll_to(0)
 		end

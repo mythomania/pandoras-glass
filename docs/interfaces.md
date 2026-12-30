@@ -58,15 +58,15 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 ### Adding an interface or an implementation
 
 1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
-2. `bin/luajit lua/watching_from_annotations/write.lua folders.folder` generates the watcher (`folder_watched.lua`). Without arguments it regenerates all. A test fails if one is outdated.
-3. If pages need it, `bin/luajit lua/web/carried_from_annotations/write.lua folders.folder` generates `folder_carried.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
+2. `bin/luajit lua/watching_from_annotations/write_wrappers.lua folders.folder` generates the watcher (`folder_observer.lua`). Without arguments it regenerates all. A test fails if one is outdated.
+3. If pages need it, `bin/luajit lua/web/carried_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
 4. State an implementation's limits at the top of its file.
 
-### Watching (`lua/watching.lua`)
+### Watching (`lua/call_observer.lua`)
 
-`folder_watched.Folder(folder, watcher)` is a Folder that reports every call to the watcher, including calls on the files that it returns. It works with any implementation and lacks the same optional functions.
+`folder_observer.Folder(folder, watcher)` is a Folder that reports every call to the watcher, including calls on the files that it returns. It works with any implementation and lacks the same optional functions.
 
-A watcher receives typed data, not text: the function (`does`), the object (`on`), the arguments (`given`) and the result. `does` identifies the type of the entry, so a log of several interfaces uses `OneOf(folder_watched.Call, chat_watched.Call)`. `folder_watched.to_text(call)` formats an entry.
+A watcher receives typed data, not text: the function (`does`), the object (`on`), the arguments (`given`) and the result. `does` identifies the type of the entry, so a log of several interfaces uses `OneOf(folder_observer.Call, chat_observer.Call)`. `folder_observer.to_text(call)` formats an entry.
 
 - **Entries contain live objects.** Whoever can read an entry can use its File, so whoever creates the log must decide what it contains and who gets it.
 - **Content is replaced by its size** unless the watcher's `keeps_content(where)` returns true for that place. Passwords are never included. Names, addresses and error reasons aren't content.
@@ -91,7 +91,7 @@ Files are held by
 
 **Symbolic links** are a separate kind of entry, `Link`, and are never followed.
 
-### Files inside files (`lua/files/inside.lua`)
+### Files inside files (`lua/files/container_formats.lua`)
 
 A ZIP is a file and also contains files. A **Format** takes a File and returns its content in one of three forms:
 
@@ -107,7 +107,7 @@ A ZIP is a file and also contains files. A **Format** takes a File and returns i
 - **Changing nested content** replaces each surrounding file, the outermost atomically. If one of them can't be replaced, the functions for changing content are nil.
 - `file.loses_if_changed` lists what a change would break, such as a jar's signature.
 - `file.unpacks_before_bytes` says how much must be unpacked before the first byte of a partial read. Reading on from the previous end never starts over.
-- **C code never processes untrusted archives in our process.** ZIP, tar, gzip, asar, PE and ELF are read by our own code; other formats by libarchive in a sandboxed process per archive (`lua/apart/archives.lua`), without access to files, network or other programs. A malicious archive can only cause a failed read.
+- **C code never processes untrusted archives in our process.** ZIP, tar, gzip, asar, PE and ELF are read by our own code; other formats by libarchive in a sandboxed process per archive (`lua/library_process/archives.lua`), without access to files, network or other programs. A malicious archive can only cause a failed read.
 
 Archives are untrusted. What a Folder can't represent is listed in `problems`:
 
@@ -124,7 +124,7 @@ Archives are untrusted. What a Folder can't represent is listed in `problems`:
 
 ## Notes on individual interfaces
 
-**Mail** (`Mailbox`, `MailAccount`, `MailSender`). Reading and sending are separate rights and often separate servers. Reading a mail doesn't mark it as read. `move_to_trash` only exists where there is a trash. `send_mail` returns the recipients that the server refused. Sending a draft needs both a mailbox and a sender (`lua/mails/sending_drafts.lua`). Once it's sent, the result is `done` even if saving the copy or removing the draft failed, which is reported as a loss: a retry would send it twice.
+**Mail** (`Mailbox`, `MailAccount`, `MailSender`). Reading and sending are separate rights and often separate servers. Reading a mail doesn't mark it as read. `move_to_trash` only exists where there is a trash. `send_mail` returns the recipients that the server refused. Sending a draft needs both a mailbox and a sender (`lua/mail/sending_drafts.lua`). Once it's sent, the result is `done` even if saving the copy or removing the draft failed, which is reported as a loss: a retry would send it twice.
 
 **Chat.** History is optional, because IRC has none. Messages that are too long, or have several lines where that isn't supported, fail; `chat.send_in_several` splits them explicitly.
 
@@ -176,15 +176,15 @@ Interface functions can't take callbacks other than `Told` and `Follower`; the g
 
 | File | Role |
 |---|---|
-| `lua/web/carried.lua` | the library that the generated modules use |
-| `lua/web/described.lua` | the format of `folder_types.lua`: types as data, for generic UIs |
-| `lua/web/reaching.lua` | resolves addresses on the computer |
+| `lua/web/codec.lua` | the library that the generated modules use |
+| `lua/web/type_descriptions.lua` | the format of `folder_types.lua`: types as data, for generic UIs |
+| `lua/web/resource_server.lua` | resolves addresses on the computer |
 | `lua/web/calls.lua` | running and finished calls of one device |
 | `lua/web/server.lua` | HTTP and `ETag`; `reached` returns the objects that a device starts from |
-| `lua/web/telling.lua`, `lua/in_page/told.lua` | the WebSocket |
-| `lua/in_page/asking.lua` | calls from the page |
-| `lua/web/kept.lua`, `page/web/kept.js` | `both`: the cached answer first, then the current one. In a window, only the current one |
-| `lua/picture/tiles.lua`, `lua/in_page/pictures.lua` | pictures as small files or tiles (media.md) |
+| `lua/web/event_stream.lua`, `lua/browser_client/event_stream_client.lua` | the WebSocket |
+| `lua/browser_client/resource_requests.lua` | calls from the page |
+| `lua/web/stale_while_revalidate.lua`, `page/web/stale_while_revalidate.js` | `both`: the cached answer first, then the current one. In a window, only the current one |
+| `lua/image/tiles.lua`, `lua/browser_client/remote_images.lua` | pictures as small files or tiles (media.md) |
 
 ### Addresses
 

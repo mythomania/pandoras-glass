@@ -1,18 +1,18 @@
--- Converts between addresses and paths on disk, for things that were reached through pdog.opener.
+-- Converts between addresses and paths on disk, for things that were reached through pdog.resource_opener.
 --
 --   disk.at_of(reach, path) -> the address for an absolute path, as an entry of its parent folder, so that it can be renamed and moved
 --   disk.folder_at(reach, path) -> the address of the folder itself, as a target for adding things
 --   disk.path_of(at) -> the path, or nil if it isn't on the disk
---   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (pdog.opener, open_inside)
+--   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (pdog.resource_opener, open_inside)
 --   disk.inside_at_of(reach, at) -> the address of what the file at this address contains, whether the file is on the disk or in an archive itself; nil: it's neither
 --   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
---   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.opener, open_place). address: as folders.remote_address writes it
+--   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.resource_opener, open_place). address: as folders.remote_address writes it
 --   disk.place_of(at) -> where a thing on another machine is: address: of the folder that was opened, and names: those that lead to the thing from there. nil: it isn't on one
 local percent = require("web.percent")
 local json = require("web.json")
-local reaching = require("pdog.reach")
-local thing = require("pdog.thing")
-local values = require("web.values")
+local reaching = require("pdog.resource_client")
+local thing = require("pdog.resource")
+local values = require("web.argument_validation")
 
 local M = {}
 

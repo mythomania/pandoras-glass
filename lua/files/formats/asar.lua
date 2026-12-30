@@ -1,4 +1,4 @@
--- asar archives, as Electron apps have them: a Format of lua/files/inside.lua. The format is only described by Electron's own code
+-- asar archives, as Electron apps have them: a Format of lua/files/container_formats.lua. The format is only described by Electron's own code
 -- (github.com/electron/asar): the sizes of two Chromium pickles, JSON with all names, sizes and places, and then the contents one after the other.
 --
 --   asar(tools) -> the Format. tools: { now_ms, wake }
@@ -11,7 +11,7 @@ local files = require("files.file")
 local hashes = require("web.hash")
 local json = require("web.json")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 --: local Running = results.Operation
 -- fields: what the archive says about it, but for the files of a folder. offset: behind the names

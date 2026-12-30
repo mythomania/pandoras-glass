@@ -1,7 +1,7 @@
 -- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
 --
 --   window.new(system, reader, heard_copy) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil. heard_copy(offered): called for whatever is copied in any of the windows, for a clipboard history; nil: nobody wants to know
---   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.places' Where; nil: an ordinary window
+--   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.pinning' Where; nil: an ordinary window
 --   windows:problem_with(where) -> why no window can be there on this desktop, or nil
 --   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
 --   opened.set_title(title): what it's called from now on, also in the frame
@@ -14,28 +14,28 @@
 --   windows:close_all(): each as if the person did. The program ends with it, so none can be opened afterwards: what was still being prepared would keep it running
 --   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
-local behinds = require("backdrop.behind")
-local faded = require("ui.faded")
+local behinds = require("backdrop.backdrop_renderer")
+local faded = require("ui.window_fade")
 local atspi = require("ui.atspi")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local editor = require("text.editor")
 local elements = require("ui.elements")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local inputs = require("ui.input")
-local keeping = require("ui.kept")
-local looks = require("ui.looks")
-local placed = require("window.placed")
-local places = require("window.places")
-local popped = require("ui.popped")
+local keeping = require("ui.persistent_state")
+local looks = require("ui.style_sheets")
+local placed = require("window.saved_position")
+local places = require("window.pinning")
+local popped = require("ui.menu_popup")
 local popups = require("window.popup")
 local regions = require("draw.region")
 local display = require("draw.list")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local text_input = require("window.text_input")
-local things = require("ui.things")
-local tree = require("ui.tree")
-local typing = require("ui.typing")
+local things = require("ui.page_description")
+local tree = require("ui.element_tree")
+local typing = require("ui.text_field_renderer")
 local windows = require("window.window")
 
 
@@ -48,7 +48,7 @@ local M = {}
 --: System = { now_ms = Function({}, { Number }), open_window = Function({ windows.WindowOptions, Optional(places.WindowRole) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.WindowRole }, { Optional(String) })), create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
--- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
+-- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.window_border), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
 -- nothing; has_none: the desktop draws no edge around it. behind(can_blur, is_free): how round the corners are of what is to be blurred behind it; nil: nothing is
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
@@ -71,7 +71,7 @@ local M = {}
 -- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
 --   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
 --   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
--- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
+-- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.attached_popup.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --   backs(): where popups lie over the window, and what is done to its content there
 --   hide(): the window shows something else from now on, so nothing of this is to be seen until its show() is called again; nil: there is nothing
@@ -86,7 +86,7 @@ local M = {}
 --: Uses = { next = List(Function({ windows.Window }, {})) }
 --   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
 --: WindowContext = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), get_draw_count = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.DataSource, Optional(popups.Popup) }, { Boolean }), set_overlay = Function({ Optional(Overlay) }, {}), has_pointer_overlay = Function({}, { Boolean }), paste = Function({ selections.DataOffer }, { Boolean }), wanted_cursor = Function({}, { String }), dispatch_event = Function({ windows.Event }, {}) }
--- holes(): where the content is fainter (ui.faded).
+-- holes(): where the content is fainter (ui.window_fade).
 --: WindowExtension = { holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})), event = Function({ windows.Event }, { Boolean }), on_unhandled_event = Function({ windows.Event }, {}), draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.BackdropArea) })) }
 --: Size = { w = Number, h = Number }
 --: UiWindowOptions = { takes_keys = Optional(Boolean), create_extension = Optional(Function({ WindowContext }, { WindowExtension })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
@@ -411,7 +411,7 @@ local function open_one(system, o, where, heard, uses, native)
 		e.data_offer.accept_type(as)
 		passing.on_drag_over_changed(as ~= nil)
 	end
-	-- has_pointer: the pointer is in this window, and not in something beside it (ui.near), which then says the shape itself.
+	-- has_pointer: the pointer is in this window, and not in something beside it (ui.attached_popup), which then says the shape itself.
 	local shape, has_pointer = "", false
 	local pointer_x, pointer_y = 0, 0
 	-- After a frame, as only then it is known where things are.

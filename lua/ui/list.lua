@@ -9,7 +9,7 @@
 --   Pressing an empty area clears the selection, and so does Escape
 --   list:ask(): requests the focus; list.asks: true until it has it
 --   Actions apply to the selected items, never to one that is only active. list:chosen() -> the keys of the selected items that are currently in the list, in its order
-local asking = require("ui.asking")
+local asking = require("ui.item_queries")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local type_ahead = require("ui.type_ahead")
@@ -18,7 +18,7 @@ local M = {}
 
 local huge = math.huge
 
--- asked: ui.asking for source. Actions of keys and presses are processed in order. open(keys): called for Enter, with the selected items, if there are any; or for a double press, with that item. key(e): called for keys that
+-- asked: ui.item_queries for source. Actions of keys and presses are processed in order. open(keys): called for Enter, with the selected items, if there are any; or for a double press, with that item. key(e): called for keys that
 -- the list doesn't use; returns whether it was handled.
 -- first(e): called before the list processes a key; returns whether it was handled. keeps(e): as in controls.Is. copy, paste: for the selected items, as in controls.Is.
 -- level(key) -> the level of a row in the tree, and whether it's open; nil if it can't be opened. pressed(key, press): called before the list processes a press on a row; returns whether it was handled.

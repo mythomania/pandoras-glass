@@ -9,7 +9,7 @@
 local ffi = require("ffi")
 local ROOT = arg[0]:match("^(.*)/lua/pdog_tests/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 
 -- What this starts of itself
 local AFTER, INSIDE = "--after", "--inside"

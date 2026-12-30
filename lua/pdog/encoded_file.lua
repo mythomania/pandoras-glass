@@ -1,9 +1,9 @@
--- A file that is read by itself (pdog.file_at), as if it were in UTF-8. It's only converted, and then as a whole, if it isn't.
+-- A file that is read by itself (pdog.resource_file), as if it were in UTF-8. It's only converted, and then as a whole, if it isn't.
 --
---   encoded_file.new({ tools, look, encoding, begins }) -> Encoded_file. look: file_at's. encoding: an pdog.encoded. begins: the first bytes, as around.begins tells them
+--   encoded_file.new({ tools, look, encoding, begins }) -> Encoded_file. look: file_at's. encoding: an pdog.transcoded_text_file. begins: the first bytes, as around.begins tells them
 --     look: such a Look. again(): the encoding is another one now
-local encoded = require("pdog.encoded")
-local file_at = require("pdog.file_at")
+local encoded = require("pdog.transcoded_text_file")
+local file_at = require("pdog.resource_file")
 local files = require("files.file")
 local json = require("web.json")
 local results = require("results")

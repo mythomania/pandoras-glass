@@ -10,10 +10,10 @@
 --     hear_mode(answer, message): what a session's beginning says about how much the agent asks for
 local acp_items = require("agent_sessions.acp_items")
 local json = require("web.json")
-local kept_programs = require("kept_programs.kept_program")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
-local rpc_talking = require("kept_programs.rpc_talking")
-local running = require("agent_sessions.running")
+local rpc_talking = require("persistent_processes.json_rpc_client")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 

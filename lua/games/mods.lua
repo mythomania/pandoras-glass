@@ -7,7 +7,7 @@ local games = require("games.game")
 local json = require("web.json")
 local results = require("results")
 local schema = require("net.schema")
-local text_file = require("kept.text_file")
+local text_file = require("folders.shared_text_file")
 
 local M = {}
 

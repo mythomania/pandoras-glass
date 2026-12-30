@@ -12,7 +12,7 @@
 --   indentation(content) -> what the text is indented with: "\t", or as many spaces. nil if nothing in its beginning is
 -- on: from text.edit. Each returns whether it changed anything.
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

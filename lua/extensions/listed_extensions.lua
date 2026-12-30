@@ -1,4 +1,4 @@
--- The extensions of all programs that were found, as one list (finding.listing): a row for each extension in each program, so one that two programs have is two rows.
+-- The extensions of all programs that were found, as one list (search.item_list): a row for each extension in each program, so one that two programs have is two rows.
 --
 --   listed_extensions(tools, programs) -> ExtensionsOfAll. programs: extensions.extensible's, in the order in which they're shown
 --     rows_of_all: the Listing. Each `list` asks all programs again. It tells who follows it what look_at finds to be different; what other programs change in between is only seen by the next `list`
@@ -10,9 +10,9 @@
 --     app: the program. program: its program_id. version. identifier: the extension's id. note: what it says it is. folder: where its files are
 --     fixed: why it can't be changed or removed here, as extensions.extensible has it
 local extensible = require("extensions.extensible")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local rows = require("finding.listing")
+local rows = require("search.item_list")
 
 --: local Extensible = extensible.ExtensibleProgram
 --: local Installed = extensible.InstalledExtension

@@ -1,4 +1,4 @@
--- What draw.on_card writes for the shaders, and what those take: said once,
+-- What draw.gpu_painter writes for the shaders, and what those take: said once,
 -- here. lua/gpu/from_khronos/shaders.lua makes the start of their GLSL from it, and
 -- compares what the compiled ones say of themselves with it.
 --
@@ -17,7 +17,7 @@ M.item = { "quad", "quad_y0", "quad_x1", "quad_y1", "cover", "cover_at", "hole",
 M.ITEM = #M.item
 
 -- none: all of the quad, and as a hole, no hole
---   box: x0, y0, x1, y1, then the eight radii of draw.cover's Radii in its order
+--   box: x0, y0, x1, y1, then the eight radii of draw.shape_coverage's Radii in its order
 --   soft: how many slices, deviation, then top, bottom, x0, x1 of each
 --   mask: x, y; then x, y in the picture of masks, w, h, whole numbers
 --   stroke: how many points, width, then x, y of each
@@ -27,17 +27,17 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --   linear: table, from, dx, dy, repeats. radial: table, a to f, repeats
 --   conic: table, a to f, angle
 --     table: where the colors are, how many, how many a unit, lo, first, last
---     of draw.paint's Table; colors are premultiplied 0xAARRGGBB
+--     of draw.gradients_and_images's Table; colors are premultiplied 0xAARRGGBB
 --   picture: a to f, again; x, y, w in the picture; then for across and down
 --     how many pieces, and p0, p1, u0, u1, times of 3 of them
---   scaled: one Piece of draw.scaled's Plan: a to f; x0, y0, x1, y1; x, y, size; x, y, w, h in
+--   scaled: one Piece of draw.resampled_image's Plan: a to f; x0, y0, x1, y1; x, y, size; x, y, w, h in
 --     the picture; then for across and down where the weights are, how many for each phase, first
 --   frame: x, y, w, h, r, border's width, fill, border: draw.raster's round_rect
 --   layer: x, y of where the picture lies
 --   blended: the same, x, y of where the picture of what is behind lies,
 --     and the number of the mode. mixed: it was drawn over a copy of what is
 --     behind, and takes its place as far as the item covers it
---   bent: one level of a distorted group (draw.bend's Bend), drawn on a picture of its own: x, y, cell, across, down, the index of the level;
+--   bent: one level of a distorted group (draw.distortion's Bend), drawn on a picture of its own: x, y, cell, across, down, the index of the level;
 --     by; its x, y; where the points are, u and v for each corner; where the index of each cell's level is
 --   filtered: one pass of draw.filter, from a picture of its own: x, y of its first pixel; by; which pixels may be sampled: left, top, right, bottom; how many samples there are, and where dx, dy, weight of
 --     each are; then what changes the color: 0: nothing, 1: brightness, contrast, saturation, 2: noise: its amount, and x, y of where it begins
@@ -54,7 +54,7 @@ M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge",
 
 -- No loop goes on for longer, whatever the records say.
 M.MOST_SLICES, M.MOST_POINTS = 96, 17
--- As draw.scaling has them.
+-- As draw.resampling has them.
 M.PHASES, M.MOST_TAPS = 256, 24
 -- As draw.filter has it.
 M.MOST_SAMPLES = 64

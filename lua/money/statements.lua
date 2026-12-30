@@ -9,7 +9,7 @@
 local accounts = require("money.accounts")
 local amounts = require("money.amount")
 local days = require("times.days")
-local message = require("mails.message")
+local message = require("mail.message")
 local xml = require("net.xml")
 
 local M = {}

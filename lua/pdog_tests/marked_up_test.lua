@@ -1,7 +1,7 @@
--- Markdown as elements (ui.marked_up): what is shown, and that nothing in it can be loaded.
+-- Markdown as elements (ui.markdown_elements): what is shown, and that nothing in it can be loaded.
 local handed = require("pdog_tests.handed")
 local elements = require("ui.elements")
-local marked_up = require("ui.marked_up")
+local marked_up = require("ui.markdown_elements")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 

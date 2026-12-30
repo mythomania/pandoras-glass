@@ -8,15 +8,15 @@
 --     on: the day that counts. amount: negative: it went out. with: who got it or whom it's from, or "". text: what it says besides
 --     is_pending: the bank can still take it back. categories: what somebody said it's for, such as "expenses:tea"
 --
---   accounts.source(tools, account) -> a finding.sources Source of the same, for finding.indexed
+--   accounts.source(tools, account) -> a search.index_source Source of the same, for search.indexed_source
 --   accounts.properties_of(booking), accounts.findable(account) -> for finding: "amount EUR" is a number, "booked_at" a time
 local amounts = require("money.amount")
 local days = require("times.days")
-local finding = require("finding.finding")
-local property = require("finding.property")
-local keys = require("finding.keys")
+local finding = require("search.searchable")
+local property = require("search.property")
+local keys = require("search.item_keys")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

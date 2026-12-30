@@ -1,7 +1,7 @@
--- What is looked for in texts and replaced (text.matching), and which files are left out (files.ignoring).
+-- What is looked for in texts and replaced (text.find_and_replace), and which files are left out (files.gitignore).
 local handed = require("pdog_tests.handed")
-local ignoring = require("files.ignoring")
-local matching = require("text.matching")
+local ignoring = require("files.gitignore")
+local matching = require("text.find_and_replace")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq = support.eq

@@ -1,24 +1,24 @@
--- A list that isn't a folder (finding.listing) as a source of the search window (pdog.sources): its rows, found by their names and by the texts of their properties, as
+-- A list that isn't a folder (search.item_list) as a source of the search window (pdog.palette_sources): its rows, found by their names and by the texts of their properties, as
 -- the search has one text for everything that is said of a thing. Any kind of list gets its source from this; what differs between kinds is in the options.
 --
 --   listing_source.new(o) -> a sources.Source. o:
 --     id, label, scope: as a Source has them. said: what one row is, in the result's note ("Running program")
---     kind: the list's (pdog.arranging). shows: ids of its parts whose values the note has too, after `said`, each as label and value ("PID 4321"), so that rows with
---       the same name can be told apart. written(name, value): as pdog.words writes a value
---     list(told): the listing's `list`. row_of(one) -> one of its rows as a finding.listing Row
+--     kind: the list's (pdog.list_sorting). shows: ids of its parts whose values the note has too, after `said`, each as label and value ("PID 4321"), so that rows with
+--       the same name can be told apart. written(name, value): as pdog.display_text writes a value
+--     list(told): the listing's `list`. row_of(one) -> one of its rows as a search.item_list Row
 --     at_of(key) -> the address of the row with this key. open(at, name): shows what is at an address
 --
 -- Cost: nothing until a text is typed, and nothing for an empty one. Each other text lists once, which is what the listing takes to say what there is now (for processes one
 -- pass over /proc, or nothing if it looked within its interval), and then O(rows) to compare names, with the texts of a row's properties for a row whose name doesn't fit (folded once
 -- per row: 3,000 rows of 270 bytes took 0.8 ms), and O(fitting × log fitting) to order them. Nothing is followed, so a listing
--- that measures only while it's followed (running.process_rows) does nothing between two texts and after the window has closed. A text that is replaced while the listing
+-- that measures only while it's followed (processes.process_rows) does nothing between two texts and after the window has closed. A text that is replaced while the listing
 -- still looks gets no answer; what the listing had begun, it ends by itself.
-local arranging = require("pdog.arranging")
-local listing = require("finding.listing")
+local arranging = require("pdog.list_sorting")
+local listing = require("search.item_list")
 local palettes = require("ui.palette")
 local results = require("results")
-local sources = require("pdog.sources")
-local texts = require("unicode.texts")
+local sources = require("pdog.palette_sources")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

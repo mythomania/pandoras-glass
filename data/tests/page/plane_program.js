@@ -1,8 +1,8 @@
 // The page of lua/pdog_tests/by_hand/plane_test.lua, with plane.lua's description.
-import { Changes } from "./things/changes.js";
-import * as keeping from "./ui/kept.js";
+import { Changes } from "./object_store/change_tracking.js";
+import * as keeping from "./ui/persistent_state.js";
 import * as plane_page from "./pdog_tests/page/plane.js";
-import * as showing from "./in_page/showing.js";
+import * as showing from "./browser_client/dom_renderer.js";
 import { native } from "./native.js";
 
 // JSON knows no maps.

@@ -14,7 +14,7 @@ local json = outside.library("web.json")
 local language_server = outside.library("writing.language_server")
 local lsp = outside.library("writing.lsp")
 local results = outside.library("results")
-outside.library("writing.helper")
+outside.library("writing.language_assistant")
 
 local seed, count = tonumber(outside.arguments[1]) or 1, tonumber(outside.arguments[2]) or 30
 local random = outside.random(seed)

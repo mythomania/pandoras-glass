@@ -1,7 +1,7 @@
--- What changed (things.changes), keys in order (things.sorted), and plain data as text (things.plain).
-local changes = require("things.changes")
-local plain = require("things.plain")
-local sorted = require("things.sorted")
+-- What changed (object_store.change_tracking), keys in order (object_store.text_sorted_keys), and plain data as text (object_store.lua_table_text).
+local changes = require("object_store.change_tracking")
+local plain = require("object_store.lua_table_text")
+local sorted = require("object_store.text_sorted_keys")
 
 local T = {}
 

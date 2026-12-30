@@ -2,7 +2,7 @@
 -- knows no program.
 --
 --   notes(name) -> the Notes of the program with that name on the bus; empty ones if there are none
---   errors: what its errors mean, as kinds of dbus.problems. One that isn't here is "failed", which is right for most
+--   errors: what its errors mean, as kinds of dbus.call_errors. One that isn't here is "failed", which is right for most
 --
 -- The names are those in bluez 5.87, iwd 3.12, NetworkManager 1.58, udisks 2.11.2 and systemd 262; what they mean is from the documentation of each.
 --: Notes = { errors = Map(String, String) }

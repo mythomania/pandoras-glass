@@ -1,13 +1,13 @@
--- A document on a disk, shown while others write to it (pages.following), with the pictures beside it and colors for its code (pages.coloring).
+-- A document on a disk, shown while others write to it (pages.watched_file), with the pictures beside it and colors for its code (pages.code_highlighting).
 local CHECKS = {}
 local support = ...
-local coloring = require("pages.coloring")
+local coloring = require("pages.code_highlighting")
 local documents = require("documents.document")
-local following = require("pages.following")
+local following = require("pages.watched_file")
 local fonts = require("pages.fonts")
 local neighbors = require("pdog_tests.neighbors")
 local samples = require("pdog_tests.document_samples")(support)
-local viewings = require("pages.viewing")
+local viewings = require("pages.document_view")
 
 local folders = require("folders.folder")
 local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd", removed = "#fbe0e0", comment_highlight_color = "#fff2b8" }

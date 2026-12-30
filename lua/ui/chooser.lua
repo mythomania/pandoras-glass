@@ -1,8 +1,8 @@
 -- A compact control for settings with a few choices each, such as how a list is sorted and what it's filtered by: a button that says what is set, and a panel with the choices. It doesn't know
 -- what is being sorted. A Way offers them as View.choosers, and the presentation decides where they are.
 --
---   chooser.button(chooser, options), chooser.panel(chooser, options) -> elements. Options: person, colors (ui.marking's), is_open: whether the panel is shown; press(): the button was pressed, or something of a group "do"
---     sign: one of ui.signs' that stands before what the button says; nil: none. shows: what a control with a sign shows, as in ui.buttons. over(hint): the pointer is over something that only shows a sign, or no longer (nil)
+--   chooser.button(chooser, options), chooser.panel(chooser, options) -> elements. Options: person, colors (ui.marking_menu's), is_open: whether the panel is shown; press(): the button was pressed, or something of a group "do"
+--     sign: one of ui.icons' that stands before what the button says; nil: none. shows: what a control with a sign shows, as in ui.buttons. over(hint): the pointer is over something that only shows a sign, or no longer (nil)
 --     room: how wide the button can be (logical pixels); nil: any width
 --     most: { w, h }: the panel is no larger than this (logical pixels): groups with a label that don't fit side by side go below the others, and what is higher than it scrolls. bar: the ui.bar of that,
 --       which the caller keeps while the panel is open. nil, either of them: as large as its content
@@ -12,26 +12,26 @@
 --     clear: sets it back to nothing; nil: that isn't possible now
 --     color(): the color that is set, shown instead of its sign; 0: none. A Choice can have a color, too, which is shown beside its label
 --     is_brief: its button only has a sign, if it has one
---     field: text that is part of the setting. Its owner hears changes through ui.kept
+--     field: text that is part of the setting. Its owner hears changes through ui.persistent_state
 --     fills(): how what is being typed in the field could go on, now: listed right below it, as the list of ARIA's combobox is, and reached from the field with Down
 --       fill(id): one of them was pressed: its owner puts it in the text and gives the keyboard back to the field. The panel stays open. nil: nothing is offered
 --     groups(): the choices now. pick(id): one of them was pressed
 --   Group: is: "one": exactly one choice is set. "any": any number. "do": actions.
 --     is_segmented: of a group "one" whose choices should all stay in sight: they stand in place of the button as joined segments, each with its sign and the set one marked, followed by a
 --     segment that opens the panel. With more than MOST_SEGMENTS choices, one without a sign, too little room or `shows` other than "icon", the button is there as for any chooser
---   Choice: sign: one of ui.signs': before its label in a group "do", and alone on a segment. hint: said with its label while the pointer is over its segment, such as its key
+--   Choice: sign: one of ui.icons': before its label in a group "do", and alone on a segment. hint: said with its label while the pointer is over its segment, such as its key
 --   Groups with a label stand side by side, the others below them. A group without choices isn't shown, so nobody who makes groups has to leave an empty one out
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local display = require("draw.list")
 local elements = require("ui.elements")
-local fields = require("ui.field")
-local markings = require("ui.marking")
-local signs = require("ui.signs")
-local typing = require("ui.typing")
+local fields = require("ui.text_field")
+local markings = require("ui.marking_menu")
+local signs = require("ui.icons")
+local typing = require("ui.text_field_renderer")
 
 local M = {}
 

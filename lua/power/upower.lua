@@ -3,7 +3,7 @@
 -- UPower also tells the batteries of other devices, such as a mouse; those aren't the computer's.
 local bus_outcomes = require("services.bus_outcomes")
 local device_made = require("dbus.made.org_freedesktop_UPower_Device")
-local looked_again = require("services.looked_again")
+local looked_again = require("services.polling")
 local results = require("results")
 local services = require("dbus.service")
 local supplies = require("power.power_supply")

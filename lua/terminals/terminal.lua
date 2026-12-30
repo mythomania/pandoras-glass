@@ -39,7 +39,7 @@
 --     ending: nil while it runs. What was seen last stays
 --   Row: goes_on: the next one is still the same line. shown_columns: up to where there's anything to see
 --   Line: as it was written, however wide the terminal was
---   Stretch, Mark, Look: as terminals.rows and terminals.looks have them. link: only http, https and mailto. The text over it can say anything, so whoever
+--   Stretch, Mark, Look: as terminals.cell_rows and terminals.looks have them. link: only http, https and mailto. The text over it can say anything, so whoever
 --     opens it has to show where it leads
 --   Color: "numbered": from the terminal's 256; the first 16 are a matter of taste. "exact": 0 to 255 each. Those of a Screen are 0xRRGGBB
 --   Press: a character is what the key types without Ctrl, Alt and Super, so "A" for Shift+A

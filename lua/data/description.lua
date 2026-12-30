@@ -1,4 +1,4 @@
--- What can be in a file with data, for data.structure: a type (net.types) with explanations and limits, and what holds where nothing is said. A text whose format is "color" is one such as #1d2127, one with "font" or "code font" the name of a font or the path of its file.
+-- What can be in a file with data, for data.data_outline: a type (net.service_types) with explanations and limits, and what holds where nothing is said. A text whose format is "color" is one such as #1d2127, one with "font" or "code font" the name of a font or the path of its file.
 --
 --   description.plain(type, names) -> the type as it is once names are followed and "all" is joined: never "named", and "all" only where that can't be said otherwise. What the others here take is that
 --   description.within(type, names, kind, look) -> what the inside of a record or list of that type is, as such a type. kind: which of the two is there. look(name) -> what is there with that name, if that is one value; of several types, those that this rules out don't count. nil: nothing is said of it
@@ -7,7 +7,7 @@
 --   description.fields(within) -> those that it knows. choices(type): the only ones there are, as people see them; nil: there's no such list
 --   description.wrong(type, kind, said) -> what is wrong with this value by itself, or nil. kind: that of an Entry. said: as people see it
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

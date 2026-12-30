@@ -4,7 +4,7 @@
 --
 -- What a text says is the device's, so it decides neither what is read on this computer nor what is downloaded: of the schemas, only the list that ships and those that were already downloaded from the
 -- internet are used. The user's own choices for files aren't, as they can name files here.
-local helping = require("data.helping")
+local helping = require("data.completion")
 local languages = require("data.languages")
 local named_schema = require("data.named_schema")
 local results = require("results")

@@ -1,5 +1,5 @@
 -- A file: content with metadata and properties. It has no name or location, because one file can have several or none. What holds files is in lua/files/collection.lua and
--- lua/folders/folder.lua, and what is inside a file in lua/files/inside.lua. docs/interfaces.md, "Files", has the reasons.
+-- lua/folders/folder.lua, and what is inside a file in lua/files/container_formats.lua. docs/interfaces.md, "Files", has the reasons.
 --
 --   File: a snapshot, which later events don't change
 --     is_same_as(other): the same file, possibly at another time or found through another path. Only true if that's known; most servers don't say that two names are one file
@@ -16,7 +16,7 @@
 --       size fails at the end
 --     set_changed_at(unix_seconds, told): likewise; what changed_at_unix_seconds is from then on, for a copy that keeps the time of its original
 --     delete_everywhere(told): deletes the file at all of its places. nil if they aren't all known
---     Properties: tags and other metadata, as in finding.property. list_properties(told)
+--     Properties: tags and other metadata, as in search.property. list_properties(told)
 --       set_property(property, told): replaces all properties of that name. add_another_property(property, told): keeps them; done if it already exists, and fails if the storage allows
 --         a name only once. remove_property(property, told): removes exactly this one; done if it doesn't exist. This File remains usable
 --   Writing: write(piece, told): sequential; wait for each result. finish(told): only this makes the file visible, and only if nothing prevents it by then. give_up(told): discards
@@ -31,7 +31,7 @@
 --   file.read_whole(file, told): implements `read` with read_part
 --   file.find_size(file, told): size_bytes, or else reads everything to find it
 --   file.problem_of_size(bytes) -> why this is too much to read at once, or nil
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 local M = {}

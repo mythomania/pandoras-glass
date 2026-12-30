@@ -2,17 +2,17 @@
 --
 --   commands(opts) -> { place, open }; opts: { c, memory, socket, now_ms, environment, shut_in, watch_process }: as linux.system has them.
 --     environment: "NAME=value", what every program gets; shut_in: a Wall, or nil: programs may then do all that the user may
---     watch_process: linux.watching's process, which tells when a program has ended, for those that run for long. nil: it's asked again and again
---   what it gives is commands.running's Commands
+--     watch_process: linux.watcher's process, which tells when a program has ended, for those that run for long. nil: it's asked again and again
+--   what it gives is commands.process_runner's Commands
 local libc = require("c.libc")
 local descriptors_of = require("linux.descriptors")
 local files_of = require("linux.files")
 local memories = require("bind.memory")
 local path = require("path")
-local places_of = require("commands.places")
-local running = require("commands.running")
+local places_of = require("commands.path_capabilities")
+local running = require("commands.process_runner")
 local sockets = require("linux.sockets")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: local Call = words.Call
 --: local Place = places_of.Place
@@ -51,7 +51,7 @@ end
 return function(opts)
 	--: is(opts, Options)
 	local c, socket = opts.c, opts.socket
-	local ending = require("linux.ending")(c)
+	local ending = require("linux.termination_signals")(c)
 	local descriptors = descriptors_of(c, opts.memory, socket.watch)
 	local files = files_of(c, opts.memory)
 	local places = places_of()

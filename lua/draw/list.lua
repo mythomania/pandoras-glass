@@ -8,21 +8,21 @@
 -- All that a look can say (docs/screens.md, "What the window draws today") comes from
 -- two of its operations: a shape filled with a paint, and a group, another list that
 -- is turned, cut, let through or blended as a whole.
-local bends = require("draw.bend")
+local bends = require("draw.distortion")
 local blends = require("draw.blend")
-local boxes = require("draw.boxes")
+local boxes = require("draw.bounding_box_index")
 local fonts = require("text.fonts")
-local outlines = require("text.outline")
+local outlines = require("text.glyph_rasterizer")
 local filters = require("draw.filter")
 local images = require("text.glyphs")
 local layouts = require("text.layout")
-local on_processor = require("draw.on_processor")
+local on_processor = require("draw.cpu_painter")
 local painters = require("draw.painter")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
-local movables = require("draw.movable")
-local covers = require("draw.cover")
-local paints = require("draw.paint")
+local movables = require("draw.movable_group")
+local covers = require("draw.shape_coverage")
+local paints = require("draw.gradients_and_images")
 local shapes = require("draw.shape")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
@@ -51,7 +51,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Shape = { discriminator = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
 -- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
 --: Group = { discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.What }
--- at: as draw.bend has it, in logical pixels
+-- at: as draw.distortion has it, in logical pixels
 --: At = Function({ Number, Number }, { Number, Number })
 --: Bent = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, map_to_source = At, is_moving = Boolean }
 -- edge: the content's box, in logical pixels; beyond it, its outermost pixels go on
@@ -219,7 +219,7 @@ function DisplayList:image(img, x, y, w, h, is_opaque)
 	if is_opaque then self.contents.has_opaque = true end
 end
 
--- A shape (draw.shape) filled with a color or a paint (draw.paint).
+-- A shape (draw.shape) filled with a color or a paint (draw.gradients_and_images).
 function DisplayList:shape(shape, paint)
 	--: is(shape, shapes.Shape)
 	--: is(paint, Paint)
@@ -235,7 +235,7 @@ end
 --   within  { x, y, w, h }: clips to this box
 --   map     a transformation { a, b, c, d, e, f }: x to a x + c y + e and
 --           y to b x + d y + f
---   movable a transformation that can change (draw.movable); whoever displays the
+--   movable a transformation that can change (draw.movable_group); whoever displays the
 --           list must be notified. An enclosing group limits how far it moves
 --   cut     clips to a shape, before all of the above
 --   solid   opacity, from 0 to 1
@@ -285,7 +285,7 @@ function DisplayList:group(list, as)
 	if list.contents.has_opaque then self.contents.has_opaque = true end
 end
 
--- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.bend). is_moving: it changes with each frame, so it may be less sharp
+-- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.distortion). is_moving: it changes with each frame, so it may be less sharp
 function DisplayList:bend(list, box, at, is_moving)
 	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
 	--: returns()

@@ -1,13 +1,13 @@
--- What is shown of a document in a window (lua/pages/viewing.lua, window.lua), used as a person does, without a window: the same tests for a Document and for a page of HTML that say the same.
-local borrowing = require("pages.borrowed")
+-- What is shown of a document in a window (lua/pages/document_view.lua, window.lua), used as a person does, without a window: the same tests for a Document and for a page of HTML that say the same.
+local borrowing = require("pages.engine_element")
 local documents = require("documents.document")
 local fonts = require("pages.fonts")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local neighbors = require("pdog_tests.neighbors")
-local persons = require("ui.person")
-local trials = require("ui.trial")
-local viewings = require("pages.viewing")
-local parts = require("pages.part")
+local persons = require("ui.user_preferences")
+local trials = require("ui.test_window")
+local viewings = require("pages.document_view")
+local parts = require("pages.document_element")
 local support = ...
 
 local samples = require("pdog_tests.document_samples")(support)
@@ -235,7 +235,7 @@ function CHECKS.as_a_web_page(world, source, eq)
 	local version, done = own.viewing.version, false
 	world.tools.schedule(function() done = true end, 20)
 	world.run(function() return done end)
-	local text, links = require("pages.framed").html(own.viewing:html(), "/shown/abc/")
+	local text, links = require("pages.sandboxed_iframe").html(own.viewing:html(), "/shown/abc/")
 	eq(text:find("data:image/png;base64,iVBORw0KGgoaCiBhbmQgc28gb24=", 1, true) ~= nil or text:find("data:image/png;base64,", 1, true) ~= nil, true, "the picture is in it")
 	eq(text:find("document.title", 1, true), nil, "no script")
 	eq(text:find('href="javascript', 1, true), nil, "nor in an address")
@@ -313,11 +313,11 @@ function CHECKS.searched(world, source, eq)
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
-	local page = { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = {}, main = { discriminator = "group", key = "all", children = {
+	local page = { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = {}, main = { discriminator = "group", key = "all", children = {
 		{ discriminator = "document", key = "one", document = "bulbs", label = "Bulbs" }, { discriminator = "document", key = "two", document = "long", label = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
-		root = require("ui.shown").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
+		root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
 	local function status()
 		local found = nil
 		local function look(node)
@@ -385,13 +385,13 @@ function CHECKS.searched(world, source, eq)
 	eq(trial.ui.hub.focus:find("two", 1, true) ~= nil, true, "back in the other one")
 end
 
--- As a thing of a page (ui.things): in a window with a bar beside it, and in a web page as a frame. The same page for both.
+-- As a thing of a page (ui.page_description): in a window with a bar beside it, and in a web page as a frame. The same page for both.
 function CHECKS.in_a_page_of_ours(world, source, eq)
 	local names = {}
 	local function page_of(is_main)
 		local text = { discriminator = "text", key = "text", text = "Beside it" }
 		local document = { discriminator = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
-		return { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = { text }, main = is_main and document or { discriminator = "group", key = "all", children = { document } } }
+		return { title = "Notes", style_sheet = require("ui.style_sheets").sheet({}), top = { text }, main = is_main and document or { discriminator = "group", key = "all", children = { document } } }
 	end
 	for _, is_main in ipairs({ true, false }) do
 		-- Where one is in it is kept, so each gets its own.
@@ -399,7 +399,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		local all = support.fonts("C")
 		local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
 		local kept = keeping.new(nil)
-		local root = require("ui.shown").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name)
+		local root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name)
 			names[#names + 1] = name
 			return own.part
 		end })

@@ -1,4 +1,4 @@
--- The parts of a ZIP archive as they're written (APPNOTE.TXT 6.3.10 of PKWARE). For files.formats.zip, which reads and changes archives, and files.packing, which writes new ones.
+-- The parts of a ZIP archive as they're written (APPNOTE.TXT 6.3.10 of PKWARE). For files.formats.zip, which reads and changes archives, and files.archive_writer, which writes new ones.
 --
 --   parts.two(value), four(value), eight(value) -> the number in so many bytes, the lowest first
 --   parts.written_time(unix) -> time and date as in 4.4.6. parts.utf8_flag(path) -> IS_UTF8 if the name has to say that it's UTF-8, else 0

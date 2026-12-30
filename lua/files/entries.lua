@@ -1,10 +1,10 @@
 -- Random access to the entries of an archive that can only be read sequentially (files.libarchive). All readers share one pass, so reading the files in order needs only one. Going back,
 -- or reading two at the same time, starts again from the beginning.
 --
---   entries(tools, open) -> stream(index) -> a files.unpacked Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
+--   entries(tools, open) -> stream(index) -> a files.decompressed_random_access Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
 local libarchives = require("files.libarchive")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 return function(tools, open)
 	--: is(tools, results.EventLoop)

@@ -1,15 +1,15 @@
--- What keeps the indexes of folders up to date, in the process that writes them (finding.keeping, folders.indexed): it lists the folders, reads their texts and hears of changes there, so that the app's
+-- What keeps the indexes of folders up to date, in the process that writes them (search.index_maintenance, folders.folder_index): it lists the folders, reads their texts and hears of changes there, so that the app's
 -- own process does none of it. pdog/index_start.lua is that process.
 --
---   index_keeping(sys) -> filing.serve's `keeping`. sys: companions.lua's Inside
-local companions = require("companions")
-local finding_indexed = require("finding.indexed")
-local folder_indexed = require("folders.indexed")
-local keeping = require("finding.keeping")
-local metadata = require("picture.metadata.reading")
+--   index_keeping(sys) -> filing.serve's `keeping`. sys: worker_process.lua's Inside
+local companions = require("worker_process")
+local finding_indexed = require("search.indexed_source")
+local folder_indexed = require("folders.folder_index")
+local keeping = require("search.index_maintenance")
+local metadata = require("image.metadata.image_metadata")
 local png_chunk = require("draw.png_chunk")
 local text_files = require("pdog.text_files")
-local executables = require("executables.reading").new({})
+local executables = require("executable_files.executable_metadata").new({})
 local file_properties = require("pdog.file_properties")
 
 return function(sys)

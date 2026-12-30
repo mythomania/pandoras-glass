@@ -1,13 +1,13 @@
--- Writes a description (ui.things) and its look as a page: HTML and CSS as one would write them by hand. It's the same
--- description that ui.shown shows in a window.
+-- Writes a description (ui.page_description) and its look as a page: HTML and CSS as one would write them by hand. It's the same
+-- description that ui.window_renderer shows in a window.
 --
 --   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
 --   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
 --     loaded first.
-local filling_css = require("ui.filling_css")
+local filling_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local styles = require("ui.styles")
-local things = require("ui.things")
+local things = require("ui.page_description")
 
 local M = {}
 

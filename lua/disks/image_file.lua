@@ -6,19 +6,19 @@
 -- What is on its volumes can't be reached: only the kernel or a program for each format could do that, so `open` is nil. A virtual computer that runs with the same file would lose its
 -- files, and nothing here can see that.
 local blkid = require("commands.made.blkid")
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local disks = require("disks.disk")
 local division = require("disks.division")
 local json = require("web.json")
 local mke2fs = require("commands.made.mke2fs")
 local mkfs_fat = require("commands.made.mkfs_fat")
-local places = require("commands.places")
-local plans = require("plans.plan")
+local places = require("commands.path_capabilities")
+local plans = require("change_plans.change_plan")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local sfdisk = require("commands.made.sfdisk")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.Place, image = places.Place, name = String, size_bytes = Number }
 -- number: in the table, nil for a disk that isn't divided

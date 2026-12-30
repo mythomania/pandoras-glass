@@ -1,27 +1,27 @@
 -- Shows a PDF file (pdf.pdf) as an element (ui.elements): its pages one below the other. Only what is seen is drawn, always for the pixels that it has on the screen, so it's sharp at any zoom.
 --
---   view.new({ document, kept, name, screen, follow, copy, said }) -> a View. kept: ui.kept's, for where it's scrolled to and for time. name(): what it's called. screen(): its size in logical pixels, and
+--   view.new({ document, kept, name, screen, follow, copy, said }) -> a View. kept: ui.persistent_state's, for where it's scrolled to and for time. name(): what it's called. screen(): its size in logical pixels, and
 --     its density. follow(address): a link was pressed. copy(offered): to the clipboard. said(why): a page can't be shown
---   View, which ui.shown takes as it is:
+--   View, which ui.window_renderer takes as it is:
 --     element(key), bar, searched. ask(): it wants the keyboard. changes: "" when the page or the zoom changes
 --     zoom(by): multiplies the scale; nil: as wide as the window again. scale(), set_scale(scale): logical pixels per point; nil: as wide as the window
 --     page() -> the one that is read. go(page, y): scrolls there. y: how far down on it, from 0 to 1. follow_target(target): goes there
 --     select_all(). close()
 -- One thing at a time is asked of the document while something is seen that isn't there yet: the tiles first, then the links, and then the letters, which are needed for selecting.
-local arrange = require("ui.arrange")
+local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local documents = require("documents.document")
 local elements = require("ui.elements")
-local kept_of = require("ui.kept")
-local letters = require("pdf.letters")
+local kept_of = require("ui.persistent_state")
+local letters = require("pdf.pdf_text")
 local lists = require("draw.list")
 local pdfs = require("pdf.pdf")
-local places = require("ui.place")
+local places = require("ui.scroll_position")
 local raster = require("draw.raster")
 local searching = require("ui.search")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local timers = require("ui.timer")
 
 local M = {}

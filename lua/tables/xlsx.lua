@@ -13,8 +13,8 @@ local files = require("files.file")
 local number_format = require("tables.number_format")
 local results = require("results")
 local tables = require("tables.table")
-local tags = require("documents.tags")
-local walked = require("tables.walked")
+local tags = require("documents.source_mapped_xml")
+local walked = require("tables.sequential_table")
 local zips = require("files.formats.zip")
 
 local M = {}

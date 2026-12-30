@@ -6,11 +6,11 @@
 --     palette: the colors that are offered
 --     ask(label, text, typing, got): asks for a text. typing(text): after each change; typing(nil): canceled. got(text): it's done
 --     dialog(now, trying, got): the color dialog of the system, instead of ask. trying(color): what it shows at the moment, nil: canceled. nil: there is none
---     pick_color(got): as in pdog.way; nil: not supported
+--     pick_color(got): as in pdog.viewer; nil: not supported
 --     tries(color): shows a color that isn't chosen yet; nil: what is set is shown again. nil: that isn't possible
 --     say(text): tells the user something
 local choosers = require("ui.chooser")
-local looks = require("ui.looks")
+local looks = require("ui.style_sheets")
 
 local M = {}
 

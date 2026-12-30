@@ -18,7 +18,7 @@
 --     "unknown": something that is there, name: as those who made the board call it
 --   File: a board as it's kept: content: what it was read from, or is to be written
 --
---   Edit, by `discriminator`. Each only says what is the case afterwards; what else has to change with it, such as lines that go along, is up to boards.changing
+--   Edit, by `discriminator`. Each only says what is the case afterwards; what else has to change with it, such as lines that go along, is up to boards.dependent_edits
 --     "add": above: the id of the item right below it, "" for behind all, nil for in front of all. "remove"
 --     "place", "what", "look", "belongs": another one for the item with this id. "order": puts it above another one, as for "add"
 --   board.change(board, edits) -> Changed: board: after them. back: the edits that undo them. unfit: those that were left out, as what they are about isn't there (any more) or is there already
@@ -27,7 +27,7 @@
 --   board.numbers(board) -> where each item is in `items`, by id
 --   board.ends(from, to) -> two points: where a straight line between the middles of two places crosses their edges
 local results = require("results")
-local weak = require("web.weak")
+local weak = require("web.weak_map")
 
 local M = {}
 

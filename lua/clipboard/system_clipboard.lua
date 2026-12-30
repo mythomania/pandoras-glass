@@ -1,4 +1,4 @@
--- The clipboard of the whole desktop, for a program that has to know about every copy and to put something back without a window. Its implementations are wayland.selections (data control) and
+-- The clipboard of the whole desktop, for a program that has to know about every copy and to put something back without a window. Its implementations are wayland.data_exchange (data control) and
 -- x11.clipboard, which linux.clipboards chooses from.
 --
 --   SystemClipboard: follow(hear): hear(change) is called with the current state first, and then for each change, also for those made with offer
@@ -6,7 +6,7 @@
 --   Change: given: what is on it now, nil: it's empty. find_program(told): told(id, is_guess): of the program that copied it, nil if nothing is known. is_guess: it's only the one that had the focus
 --
 --   clipboards.marked(offered, mark) -> the same with one more type, by which this program recognizes its own copies in what follow reports
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 
 local M = {}
 

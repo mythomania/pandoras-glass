@@ -2,7 +2,7 @@
 -- refuses what the text of xdg-shell calls an error.
 local list = require("draw.list")
 local support = ...
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick

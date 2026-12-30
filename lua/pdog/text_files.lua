@@ -13,16 +13,16 @@
 --   text_files.reader({ id, is_guess, language }) -> Reader. id: the encoding, or nil to recognize it. is_guess: nobody has said it, so one that is certain counts instead
 --     add(bytes, is_last) -> "more"; or "again": it's in another encoding than its beginning looked like, so it has to be read from the beginning again, by a reader with next_id() as its id; or
 --       "none": it isn't a text
---     finish() -> Read: content (a Version of ui.field), form, written, id, is_guess, sample. After the last part
+--     finish() -> Read: content (a Version of ui.text_field), form, written, id, is_guess, sample. After the last part
 --   text_files.PART: how long the parts are: a file of no more is read and written at once. text_files.is_long(content): whether it's to be written in parts
 --   text_files.writer(content, form, written) -> next() -> the next bytes; nil after the last; or nil and why: as encoded, with the letter "" if there is none to tell of
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
---   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
+--   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.piece_tree, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
 local json = require("web.json")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -291,7 +291,7 @@ end
 
 -- How long a digest is.
 local DIGEST = 32
--- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.pieces).
+-- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.piece_tree).
 local WINDOW = 262144
 -- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
 local function hashed(content)

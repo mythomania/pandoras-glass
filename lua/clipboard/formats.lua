@@ -7,7 +7,7 @@
 --   formats.LINK: a file that holds only an address (files.link_files)
 --   formats.label(type) -> what people call it, or nil if it's of no use to them
 --   formats.line(text, most_bytes) -> the first line that isn't empty, shortened, or nil. formats.file_name(text, ending): the same as a name that is valid everywhere
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 
 local M = {}
 

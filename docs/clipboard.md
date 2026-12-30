@@ -3,7 +3,7 @@
 | Part | State |
 |---|---|
 | Permanent deletion in the store | built, [store.md](store.md) |
-| Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/pdog/copies.lua` |
+| Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/pdog/clipboard_history.lua` |
 | Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control, as Mutter doesn't report an empty clipboard |
 | Copies made in other programs, on from the first start | built with data control (both protocols), and through X11 for GNOME; not for Windows |
 | Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |
@@ -87,9 +87,9 @@ All formats are kept, except:
 - formats are read one after another, the most useful first: our own types, files, text, HTML, images, then the rest in the order in which they're offered;
 - reading a format stops at the size limit or after 10 seconds, and `left out` says so;
 - if something else is copied meanwhile, what was read completely is kept. If that's nothing, there is no entry;
-- for our own cells, only `application/x-pdog-cells` is kept. HTML and text are made from it again (`lua/tables/copied.lua`).
+- for our own cells, only `application/x-pdog-cells` is kept. HTML and text are made from it again (`lua/tables/clipboard_cells.lua`).
 
-**Files** are kept as references: their addresses, not their content. If a file has been moved or deleted, the entry says so. There's one exception: a file that our program only created so that others could paste something (`files/passing.lua`)
+**Files** are kept as references: their addresses, not their content. If a file has been moved or deleted, the entry says so. There's one exception: a file that our program only created so that others could paste something (`files/temporary_files.lua`)
 is kept as content, because it doesn't last.
 
 **Cut** becomes Copy once it's in the history. Otherwise, pasting an old entry would move files again.
@@ -101,13 +101,13 @@ A rule has conditions (`property.Condition`, as in finding.md), and says what ha
     { conditions, remember = "no" | "until the program ends" | "on disk", days, most_bytes }
 
 - **Conditions** can use `program`, `format`, `size`, `origin`, `is secret`, and the time of day. A new property needs no change to the rules.
-- **The first rule in the user's order wins.** So "nothing from this program" can stand above "everything", and an exception above that. `finding/conditions_by.lua` finds the matching rules without going through all of them, and the one with the
+- **The first rule in the user's order wins.** So "nothing from this program" can stand above "everything", and an exception above that. `search/condition_matching.lua` finds the matching rules without going through all of them, and the one with the
   lowest position is used.
 - **The decision is made before anything is read,** as far as possible: program, formats and marks are known before the content. If a rule says no, the content is never requested. Only the size is unknown until it's read, so reading stops at the limit.
 - **Pause** is a rule without conditions at the top, for 10 minutes, for an hour, or until it's turned off. While paused, nothing is read. The state is visible in the history, and is kept across restarts.
 - "Don't remember copies from this program" is an action on every entry that has a program. It adds a rule, and like every action it can be undone.
 
-What ships is data like everything else in `shipped.lua`:
+What ships is data like everything else in `default_configuration.lua`:
 
 | Rule | Default |
 |---|---|
@@ -135,7 +135,7 @@ Entries that expire are always deleted permanently.
 **The store can't do this yet.** store.md lists erasing under "Not built". It's required before anything from other programs is written to disk:
 
 1. `erase(ids)` removes the current statements, their history, links, index entries and list entries in one change, and the contents that nothing else refers to.
-2. SQLite overwrites what is deleted (`secure_delete`, which `finding/filed.lua` already uses), and the WAL is emptied afterwards.
+2. SQLite overwrites what is deleted (`secure_delete`, which `search/index_file.lua` already uses), and the WAL is emptied afterwards.
 3. When stores are synced one day, the erasure has to reach the other devices.
 
 **What this can't promise:** SSDs and file systems such as btrfs write to new places, so old bytes can remain until they're reused. Snapshots and backups keep what they have.
@@ -205,7 +205,7 @@ One interface, `lua/clipboard/system_clipboard.lua`:
     }
     Change = { given = Optional(Given), program = Optional(Program), is_secret = Boolean }
 
-`Offered` and `Given` are those of `window/selections.lua`. `given` is nil if the clipboard is empty. `offer` fails if the implementation can only do it with a focused window. `coverage` is shown to the user in the settings, because
+`Offered` and `Given` are those of `window/data_exchange.lua`. `given` is nil if the clipboard is empty. `offer` fails if the implementation can only do it with a focused window. `coverage` is shown to the user in the settings, because
 "remember everything" isn't true everywhere.
 
 | Implementation | Where | Coverage | Knows the program |
@@ -230,7 +230,7 @@ The first one that works is used, in this order. For the versions that have to w
 
 ### Wayland with data control
 
-The two protocols are the same apart from their names, so they're one implementation with two sets of names, as `KINDS` in `wayland/selections.lua` already does for the clipboard and the primary selection. It uses a connection of its own, which
+The two protocols are the same apart from their names, so they're one implementation with two sets of names, as `KINDS` in `wayland/data_exchange.lua` already does for the clipboard and the primary selection. It uses a connection of its own, which
 isn't tied to a window. `offer` works without focus. Programs in a sandbox such as Flatpak are refused by some compositors (security-context), and then core Wayland is what's left.
 
 ### GNOME
@@ -274,7 +274,7 @@ the settings say that such rules don't work reliably on this desktop.
 
 ## Putting copies back
 
-**Our own copies while the program runs.** An agent is changing `wayland/selections.lua` so that a window's connection stays open after the window closes, for as long as it owns the clipboard. All formats remain then, and are still only produced when they're
+**Our own copies while the program runs.** An agent is changing `wayland/data_exchange.lua` so that a window's connection stays open after the window closes, for as long as it owns the clipboard. All formats remain then, and are still only produced when they're
 requested. This design builds on that and doesn't replace it. It adds the entry in the history, which is read at the moment of copying.
 
 **After a restart.** When the program starts and the clipboard is empty, the last remembered copy is offered again. If there's something on the clipboard, it's left alone.

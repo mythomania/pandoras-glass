@@ -1,5 +1,5 @@
--- From lua/pdog/remote_files.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/pdog/remote_files.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 local folder_types = require("folders.folder_types")
 
 local own = {

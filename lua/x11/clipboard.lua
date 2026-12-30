@@ -7,9 +7,9 @@
 --   Nothing waits here. If the server refuses or the connection ends, it's logged, and no change is reported any more
 --   clipboards.cookie_in(authority, display) -> the cookie for a display ("0") in the content of an authority file (Xau), or ""
 local bit = require("bit")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local system_clipboard = require("clipboard.system_clipboard")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local M = {}
 

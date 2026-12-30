@@ -1,5 +1,5 @@
--- Questions whose answers come at once, later or never (ui.asking), and that what waits for them keeps its order.
-local askings = require("ui.asking")
+-- Questions whose answers come at once, later or never (ui.item_queries), and that what waits for them keeps its order.
+local askings = require("ui.item_queries")
 local controls = require("ui.control")
 
 local function eq(got, want, what)

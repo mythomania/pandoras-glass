@@ -3,7 +3,7 @@ local days = require("times.days")
 local documents = require("documents.document")
 local neighbors = require("pdog_tests.neighbors")
 local notebooks = require("notes.notebook")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 
@@ -85,7 +85,7 @@ local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
 	local function start()
-		return world.value(function(told) return open({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return open({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	return { notebook = start(), again = start, path = own.path, beside = beside.path, raw = files_of(own.path), put = function(name, content) put(own, name, content) end, own = own }
 end
@@ -132,7 +132,7 @@ function IMPLS.our_store(world)
 		world.tools.wake(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.wake, files = support.files,
+	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.wake, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
@@ -142,7 +142,7 @@ function IMPLS.our_store(world)
 			keeper.notice()
 			f()
 		end, at) end }
-		return require("notes.own").open({ tools = tools, clock = clock(), name = "made up", store = keeper.person }), keeper
+		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.person }), keeper
 	end
 	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
 	local keeper
@@ -181,7 +181,7 @@ function IMPLS.notion(world)
 	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/notion.json"), 100))))
 	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
 	local function start()
-		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	local own = { again = start, moving_loses = ": a link Not yet\n: the part that a link points to the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
 	own.notebook = start()
@@ -584,7 +584,7 @@ end
 
 -- A canvas is a note among the others: what it shows is a link, and goes along.
 function CHECKS_OF.canvases(world, own, eq)
-	local book, properties = own.notebook, require("finding.property")
+	local book, properties = own.notebook, require("search.property")
 	own.put("in/Pears.md", "# Sorts\n\nMany. ^m\n")
 	own.put("pic.png", "\137PNG")
 	local content = '{\n\t"nodes":[\n\t\t{"id":"a","type":"file","file":"in/Pears.md","subpath":"#Sorts","x":0,"y":0,"width":1,"height":1,"its":[1.0]},\n\t\t{"id":"b","type":"text","text":"\\u00e4 \\"see\\" [[Pears#Sorts|the]] and\\n[[Pears]]","x":5,"y":0,"width":1,"height":1},\n\t\t{"id":"c","type":"file","file":"pic.png","x":0,"y":9,"width":1,"height":1}\n\t],\n\t"edges":[{"id":"e","fromNode":"a","toNode":"b"}]\n}'
@@ -607,7 +607,7 @@ function CHECKS_OF.canvases(world, own, eq)
 	-- Changed as a board, and as nothing else.
 	page = page_of(world, book, "Plan")
 	assert(not page.document.change, "it's no text")
-	local board = assert(canvas_reader(world).change(page.board.content, require("boards.changing").removed(page.board.board, { page.board.board.items[3].id })))
+	local board = assert(canvas_reader(world).change(page.board.content, require("boards.dependent_edits").removed(page.board.board, { page.board.board.items[3].id })))
 	change(world, book, { { discriminator = "new board", page = page, board = board } })
 	eq(#page_of(world, own.again(), "Plan").board.board.items, 2, "one is gone")
 	eq(world.ask(function(told) return book.change({ { discriminator = "new board", page = goal, board = board } }, told) end).discriminator, "failed", "a text is no board")
@@ -764,7 +764,7 @@ function CHECKS_OF.notion(world, own, eq)
 	local function set(title, one) return world.ask(function(told) return notebooks.set(book, called(world, book, title), one, told) end) end
 	for _, one in ipairs({ { discriminator = "text", name = "When", text = "2026-02-30" }, { discriminator = "text", name = "Count", text = "3" }, { discriminator = "text", name = "Stage", text = "a, b" }, { discriminator = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).discriminator, "failed", one.name) end
 	set("Sub", { discriminator = "time", name = "When", unix_seconds = NOW })
-	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.dates").write(NOW), "a time")
+	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.timestamps").write(NOW), "a time")
 	local long = ("ä"):rep(3000)
 	eq(set("Sub", { discriminator = "text", name = "Kind", text = long }).discriminator, "done", "a long text")
 	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.Kind, long, "all of it")
@@ -807,7 +807,7 @@ local MOVED = {
 	["a pear.png"] = "\137PNG\r\n\26\n made up",
 }
 function CHECKS.moving(world, own, eq)
-	local moving = require("notes.moving")
+	local moving = require("notes.notebook_migration")
 	local vault = IMPLS.obsidian(world)
 	for name, content in pairs(MOVED) do vault.put(name, content) end
 	local before, there = own.raw(), vault.raw()

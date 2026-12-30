@@ -4,7 +4,7 @@ local brackets = require("text.brackets")
 local edits = require("text.edit")
 local editor = require("text.editor")
 local line_edits = require("text.line_edits")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 

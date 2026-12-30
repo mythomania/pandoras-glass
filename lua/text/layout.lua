@@ -848,7 +848,7 @@ function M.new(text, style, emphasis)
 	return self
 end
 
--- A layout of a part of a longer text, still empty. Whoever makes it (text.long) fills pars with M.paragraph, says at which byte of the text
+-- A layout of a part of a longer text, still empty. Whoever makes it (text.virtualized_layout) fills pars with M.paragraph, says at which byte of the text
 -- and at which y the first one is (from_byte, from_y), and then calls assemble. All positions it takes and gives are those in the longer
 -- text. It has no text itself, so replace can't be used.
 function M.create_partial_layout(style)

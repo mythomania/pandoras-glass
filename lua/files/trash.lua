@@ -11,7 +11,7 @@
 --     folders() -> the folders that have the items directly in them now, for following changes
 --     list, noted, folders: nil where the trash can only be put into
 --   Noted: path: where it is in the trash. origin: the path that it had. trashed_at_unix_seconds: nil: unknown
--- Paths: as in files.on_disk. seen: the entity_tag of the folder.Entry when the user saw it; fails if another item is there now. nil: any item
+-- Paths: as in files.file_system. seen: the entity_tag of the folder.Entry when the user saw it; fails if another item is there now. nil: any item
 
 local results = require("results")
 

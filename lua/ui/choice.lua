@@ -1,5 +1,5 @@
 -- The selection of a list, by key, and its active item, which keys act on. It's independent of elements,
--- so several UIs can share one. Get one from ui.kept.
+-- so several UIs can share one. Get one from ui.persistent_state.
 --
 --   choice.changes: a key is written when it's selected, deselected, or becomes active or inactive; "active" when the active item may have
 --     changed, or has to be scrolled into view again
@@ -7,7 +7,7 @@
 --   Keys stay selected while their item doesn't exist, so an item that reappears is still selected.
 --   Selections that are too large to list are stored as a set, with a name given by the owner of the items, and the keys that are excluded from it: choice.many,
 --     choice.but. choice.is_in(name, key) says whether a key is in the set; code that uses such sets has to assign it
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 
 local M = {}
 

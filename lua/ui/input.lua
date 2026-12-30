@@ -19,11 +19,11 @@
 --   input:hover(): has to be called after drawing, because a different element may be under the pointer; -> whether that's the case
 --   input:field() -> the focused field and the position of its text on the screen; or nil
 local controls = require("ui.control")
-local fields = require("ui.field")
-local tree = require("ui.tree")
+local fields = require("ui.text_field")
+local tree = require("ui.element_tree")
 local timers = require("ui.timer")
-local typing = require("ui.typing")
-local selections = require("window.selections")
+local typing = require("ui.text_field_renderer")
+local selections = require("window.data_exchange")
 
 local abs, floor, max, min, huge = math.abs, math.floor, math.max, math.min, math.huge
 
@@ -57,7 +57,7 @@ Input.__index = Input
 -- Items are being chosen with a frame. x, y: where it began, which moves along with the items. boxes: where they were the last time. has: those that it touches; one that has been scrolled out of sight stays as it was.
 --: Framing = { path = String, x = Number, y = Number, boxes = Map(String, controls.Box), has = Map(String, Boolean), timer = Optional(timers.Timer) }
 -- A value is being painted (below, "Painting a value"). path: the element that was pressed; so: the value. within: the element whose rows it goes by, once the pointer has reached one, and rest: the path of the pressed element
--- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.kept's, of where it's made.
+-- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.persistent_state's, of where it's made.
 --: Painting = { path = String, so = Boolean, within = Optional(String), rest = String, x = Number, y = Number, was = Map(String, String), order = List(String), stroke = Function({ String }, {}) }
 --: Gesture = { painting = Optional(Painting), framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
@@ -522,7 +522,7 @@ end
 -- own siblings, or the same control in the other rows of its list, which are in the siblings of its row. Only elements with a key count as being around it, as only they are part of a path.
 -- Which of these it is, is settled by the first one that the pointer reaches, the innermost first. The pointer needn't be on the control itself: its row counts, which is that sibling, and where
 -- no other row is beside it, all that is beside it in what the rows are in. One that stands for several values ("mixed") is left alone, as `set` couldn't put it back.
--- Escape puts everything back (Input:give_up). What keeps undo steps hears of the stroke through ui.kept's stroke.
+-- Escape puts everything back (Input:give_up). What keeps undo steps hears of the stroke through ui.persistent_state's stroke.
 
 --: Row = { path = String, x = Number, y = Number, w = Number, h = Number }
 

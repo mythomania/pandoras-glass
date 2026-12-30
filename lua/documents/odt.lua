@@ -5,12 +5,12 @@
 -- What a program calculates, such as a table of contents or a page number, is in the text. A text in a frame comes after the paragraph that has the frame. Headers, footers, drawings and charts aren't told, but the
 -- picture of a chart that is in the file is.
 local archives = require("documents.archive")
-local dates = require("documents.dates")
+local dates = require("documents.timestamps")
 local documents = require("documents.document")
 local percent = require("web.percent")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
 local zips = require("files.formats.zip")
 
 local M = {}

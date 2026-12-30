@@ -1,7 +1,7 @@
--- Reads PDF files, each in a locked process (locked.process, pdf.work), which gets that one file and nothing else. All that it answers is checked here, as a broken file may have taken it over.
+-- Reads PDF files, each in a locked process (sandboxed_process.process, pdf.sandboxed_pdf_reader), which gets that one file and nothing else. All that it answers is checked here, as a broken file may have taken it over.
 -- Whatever shows PDF files only knows this interface, so that another reader can take PDFium's place, or a program that is installed.
 --
---   pdf.reader({ start, files, memory, root, wake, now_ms, library }) -> a Reader. start: a locked.process'. library(): what lua/linux.lua takes for PDFium, or nil if it isn't there
+--   pdf.reader({ start, files, memory, root, wake, now_ms, library }) -> a Reader. start: a sandboxed_process.process'. library(): what lua/linux.lua takes for PDFium, or nil if it isn't there
 --   Reader:
 --     open(path, password, fonts, told): told(document), or told(nil, why, needs_password): once, while the program waits for something. password: nil at first. fonts: for text whose font isn't
 --       in the file. script: ISO 15924, one of M.SCRIPTS; file: its path; face: which of its faces, from 0
@@ -19,11 +19,11 @@
 --   Letters: codes: code points. boxes: four numbers per letter: left, top, right, bottom, as parts of the size of the page. is_soft: the letter is the hyphen at the end of a line within a word
 --   Link: box: as above. address, or target. Entry: title, depth from 0, target: nil if it leads nowhere
 -- What is asked is answered in this order, one after the other, so whoever wants many tiles asks for the next when it has one.
-local files = require("files.on_disk")
+local files = require("files.file_system")
 local json = require("web.json")
 local memories = require("bind.memory")
-local message = require("locked.message")
-local processes = require("locked.process")
+local message = require("sandboxed_process.message")
+local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
 
 local M = {}
@@ -35,7 +35,7 @@ local MOST_MEMORY, MOST_FILE = 2 ^ 30, 2 ^ 26
 local MOST_PAGES, MOST_LETTERS, MOST_LINKS, MOST_ENTRIES, MOST_TEXT = 200000, 1000000, 10000, 20000, 2 ^ 24
 -- The largest page that a PDF file can have is 200 inches, which its UserUnit can multiply. Points.
 local MOST_SIZE = 1e6
--- As in pdf.work.
+-- As in pdf.sandboxed_pdf_reader.
 local PASSWORD, NO_PDF = 1, 2
 local GENERATED, SOFT = 2 ^ 21, 2 ^ 22
 local USUAL_W, USUAL_H = 612, 792
@@ -91,7 +91,7 @@ function M.reader(o)
 			end
 			if charset then asks[#asks + 1] = { charset, number, font.face } end
 		end
-		local work = { directory = o.root .. "/lua/", module = "pdf/work", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		local work = { directory = o.root .. "/lua/", module = "pdf/sandboxed_pdf_reader", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
 		--: is(work, processes.SandboxedProcessOptions)
 		local process, cause = o.start(work)
 		if not process then

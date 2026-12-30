@@ -14,7 +14,7 @@
 -- A configuration elsewhere (a flake in a home folder, given to nixos-rebuild by hand) isn't found: nothing on a running system records where it was built from.
 --
 -- A file of /etc/nixos that was changed after the system was built makes the whole answer nil: the system that runs was built from something else.
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 local M = {}
 

@@ -28,18 +28,18 @@ What `~/git/qti/app/screenshot-editor/screenshot-editor.qml` (665 lines) and `pl
 
 | # | qti | The app today | Gap |
 |---|---|---|---|
-| 1 | **It's started as a program of its own**, by whatever the person bound to it. The binding isn't in the editor's folder; I didn't read the shell's configuration. | A second start of `bin/pdog` reaches the running one, but only with files to open (`pdog/asked.lua`). A key from anywhere exists as an interface (`keys/keys.lua`) with one implementation (the portal GlobalShortcuts, `keys/portal_keys.lua`) and one wish, "find" (`program.lua:755`). | **A.** An action "Take a screenshot". **B.** A second start can name an action to run. **C.** A second wish for the key from anywhere. |
+| 1 | **It's started as a program of its own**, by whatever the person bound to it. The binding isn't in the editor's folder; I didn't read the shell's configuration. | A second start of `bin/pdog` reaches the running one, but only with files to open (`pdog/open_requests.lua`). A key from anywhere exists as an interface (`keys/global_shortcuts.lua`) with one implementation (the portal GlobalShortcuts, `keys/portal_keys.lua`) and one wish, "find" (`program.lua:755`). | **A.** An action "Take a screenshot". **B.** A second start can name an action to run. **C.** A second wish for the key from anywhere. |
 | 2 | **At once, before any window, it takes a picture of every screen** (`Screenshot.capture(Qt.application.screens, …)`): `zwlr_screencopy_manager_v1` `capture_output` per screen, without the pointer (`captureCursor = false`); where the compositor lacks it, Qt's `QScreen::grabWindow`. If that fails, it quits. | `wayland/screen_pictures.lua` does the same call: one picture per screen by name, upright, without the pointer, 8- and 10-bit formats. Only the eyedropper uses it (`linux/system.lua:549`, `pdog/eyedropper.lua`). Nothing else on any other desktop or OS. | **D.** An interface for capturing, and the existing code as its first implementation. **E.** The other implementations (section 2). |
 | 3 | **Several screens become one picture**, each drawn into its logical rectangle (`painter.drawImage(screen->geometry(), image)`). A screen with a scale above 1 is thereby reduced to logical pixels. | The eyedropper keeps one picture per screen and never joins them. | **F.** Joining, without losing pixels (section 2, "Several screens"). |
-| 4 | **The picture is shown in a window**, scaled to fit, centered. It lives in memory (an image provider), not in a file. | A picture window shows a file (`ways/picture.lua`: `around.thing` is a `files.file.File`). There is no picture without a file. | **G.** A thing without a place (section 3). |
-| 5 | **The first tool is crop.** Press and drag sets a new area; the rest is darkened; a click without a drag keeps the previous area. | Built: `crop` is the first tool, Edit begins with it (`thing_window.lua:540`), the rest is darkened (`left_out`), edges can be dragged. A picture opens in view mode; Edit is a toggle. | **H.** A capture opens with Edit on. |
-| 6 | **Tools:** pointer (does nothing), crop, eraser (removes whole shapes under the pointer while dragging), pen, ellipse, rectangle, arrow, text (typed in place). Buttons on top. | Built in `drawings/tools.lua`: select (which also moves shapes and deletes the selected one), eraser, pen, rectangle, ellipse, arrow, text. Buttons beside the window. | none |
+| 4 | **The picture is shown in a window**, scaled to fit, centered. It lives in memory (an image provider), not in a file. | A picture window shows a file (`viewers/image.lua`: `around.thing` is a `files.file.File`). There is no picture without a file. | **G.** A thing without a place (section 3). |
+| 5 | **The first tool is crop.** Press and drag sets a new area; the rest is darkened; a click without a drag keeps the previous area. | Built: `crop` is the first tool, Edit begins with it (`resource_window.lua:540`), the rest is darkened (`left_out`), edges can be dragged. A picture opens in view mode; Edit is a toggle. | **H.** A capture opens with Edit on. |
+| 6 | **Tools:** pointer (does nothing), crop, eraser (removes whole shapes under the pointer while dragging), pen, ellipse, rectangle, arrow, text (typed in place). Buttons on top. | Built in `drawings/drawing_tools.lua`: select (which also moves shapes and deletes the selected one), eraser, pen, rectangle, ellipse, arrow, text. Buttons beside the window. | none |
 | 7 | **Stroke color, fill color** (Qt's color dialog), **size** (a number field). | Built: Color, Fill, Size (`stroke_color`, `fill_color`, `stroke_size`), with a palette, "Other…" and "Pick from screen". | none |
 | 8 | **Font family for text**: typed into a field, with a preview "AaBbCc". | Not there: the drawing gets one style for letters (`tools.new`'s `style`). | **I.** A font for the text tool. |
-| 9 | **The wheel** changes the line width, or the font size with the text tool. **Ctrl+wheel** goes to the next or previous tool. | The wheel has no meaning for a drawing. Ctrl+wheel zooms (`larger`, `smaller`). Bindings are data (`shipped.lua`, and the person's own in `open.json`). | **J.** Actions "Next tool", "Previous tool", "Thicker", "Thinner", so that they can be bound; which defaults is a question. |
+| 9 | **The wheel** changes the line width, or the font size with the text tool. **Ctrl+wheel** goes to the next or previous tool. | The wheel has no meaning for a drawing. Ctrl+wheel zooms (`larger`, `smaller`). Bindings are data (`default_configuration.lua`, and the person's own in `open.json`). | **J.** Actions "Next tool", "Previous tool", "Thicker", "Thinner", so that they can be bound; which defaults is a question. |
 | 10 | **Undo, redo:** Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, for crop, shapes and erasing. | Built, same keys, and the steps survive a restart. | none |
-| 11 | **Escape:** leaves the font field or a text; else, with nothing done, quits; with something done, shows "Press Escape again to discard your changes" for 2.5 s, and the second Escape quits. | Escape unselects a shape or cancels a tool. Closing a window loses nothing, since unsaved edits are kept by the thing's address and restored (`written.lua`). A capture has no address yet. | part of **G**: what closing an unsaved capture means. |
-| 12 | **Ctrl+C:** draws the cropped area with the shapes at the picture's own resolution (`grabToImage` at scale 1), puts it on the clipboard as an image, closes the window, and **stays alive without a window until another program copies something** (`copyDetection`), since a Wayland clipboard dies with its owner. | Copy of an edited picture offers the edited version as `image/png`, made when somebody pastes (`given` in `ways/picture.lua:378`). An unedited one is offered as its file. What happens after the window closes depends on the desktop and on the clipboard history (`docs/clipboard.md`). | **K.** Section 3, "Ctrl+C". |
+| 11 | **Escape:** leaves the font field or a text; else, with nothing done, quits; with something done, shows "Press Escape again to discard your changes" for 2.5 s, and the second Escape quits. | Escape unselects a shape or cancels a tool. Closing a window loses nothing, since unsaved edits are kept by the thing's address and restored (`edited_texts.lua`). A capture has no address yet. | part of **G**: what closing an unsaved capture means. |
+| 12 | **Ctrl+C:** draws the cropped area with the shapes at the picture's own resolution (`grabToImage` at scale 1), puts it on the clipboard as an image, closes the window, and **stays alive without a window until another program copies something** (`copyDetection`), since a Wayland clipboard dies with its owner. | Copy of an edited picture offers the edited version as `image/png`, made when somebody pastes (`given` in `viewers/image.lua:378`). An unedited one is offered as its file. What happens after the window closes depends on the desktop and on the clipboard history (`docs/clipboard.md`). | **K.** Section 3, "Ctrl+C". |
 | 13 | **Ctrl+S:** Qt's file dialog (save, `.png` by default), writes the same picture there, quits. | `save` (Ctrl+S) replaces the file's content and only exists for a changed PNG or JPEG that has a file. "Save a copy" (Ctrl+Shift+S) and "Convert…" write beside the original under a made-up name. Nothing asks where. | **L.** Section 3, "Ctrl+S". |
 | 14 | **After Copy or Save it's gone.** | Windows stay until closed. | **M.** Closing after Copy or Save: a question. |
 
@@ -63,7 +63,7 @@ For a capture there are two candidates, and which one is the user's (question 1)
 - **a. Like pasting today:** the capture is written as a PNG into that same folder and opened. Nothing new is needed: it has a file, Ctrl+S saves edits into it, "Move to
   folder…" gives it a place. Cost: every screenshot leaves a file that the person didn't ask to keep, and "save" then never asks where, which is what the user named ("ctrl+s which
   requires save dialogs").
-- **b. A draft:** the picture is kept in the app's state, next to the unsaved texts and undo steps (`pdog/journal.lua`, `written.lua`), under an address that only says
+- **b. A draft:** the picture is kept in the app's state, next to the unsaved texts and undo steps (`pdog/journal.lua`, `edited_texts.lua`), under an address that only says
   "draft" and a number. It's restored after a restart like any unsaved change ("i want to quit the app and have it bring back all the windows next time"), and it's not among the
   person's files until they save it ("files are only written when the user saves"). Save asks for a place; after that it's an ordinary file and the draft is gone.
 
@@ -72,7 +72,7 @@ folder. A new text, a pasted picture and a conversion result can use it later; w
 it already works on content (`Opener.of_content`), and what it calls on `around` (`replace`, `add`, `put_in_trash`, `thing.name`) is what a draft implements differently: `replace`
 writes the draft, `add` and `save` need a place.
 
-What a draft must not become is a store of its own with its own settings. It's kept by what keeps unsaved texts, and it's forgotten by the same rule: `written.lua` forgets what
+What a draft must not become is a store of its own with its own settings. It's kept by what keeps unsaved texts, and it's forgotten by the same rule: `edited_texts.lua` forgets what
 wasn't opened for a number of days unless it has unsaved changes. A draft is by definition unsaved, so that rule would keep it forever; for drafts the rule has to be "after that
 many days since its window was closed", and how many is the existing setting, not a new one (question 2).
 
@@ -80,10 +80,10 @@ many days since its window was closed", and how many is the existing setting, no
 
 What exists: `copy` on a picture offers the edited version as `image/png`, encoded when somebody pastes [C]. What is missing for an unsaved picture:
 
-1. **A draft always offers pixels, edited or not.** Today an unedited picture is offered as its file (a path, and the file's bytes under its image type, `handed.lua:39`). A
+1. **A draft always offers pixels, edited or not.** Today an unedited picture is offered as its file (a path, and the file's bytes under its image type, `item_transfer.lua:39`). A
    draft has no path, so `given` must return the PNG also when nothing was cropped or drawn.
 2. **The copy has to outlive the window**, since the usual sequence is copy, close, paste elsewhere. qti solves it by staying alive until the clipboard changes [Q]. The app has
-   three partial answers [C, `docs/clipboard.md`]: with data control (`wayland/selections.lua`, wlroots, Hyprland, KWin, niri, COSMIC) it can own the clipboard without a window;
+   three partial answers [C, `docs/clipboard.md`]: with data control (`wayland/data_exchange.lua`, wlroots, Hyprland, KWin, niri, COSMIC) it can own the clipboard without a window;
    on GNOME, Mutter itself keeps one image format when the owner goes away; and an agent was changing `selections.lua` so that a window's connection stays until the clipboard
    is taken over. None of them holds if the picture is still to be encoded when the window is already closed. So: **closing a window that owns the clipboard with something not
    yet made makes it first** (encode, then close), and the app doesn't end while it owns the clipboard and nothing else keeps the content (the loop in `start.lua:993` already
@@ -96,16 +96,16 @@ What exists: `copy` on a picture offers the edited version as `image/png`, encod
 ### Ctrl+S, and the dialog
 
 What exists: `save` replaces the content of the thing's file; "Convert…" writes next to the original under a name the app makes up [C]. Nothing takes a
-place. For asking, the app has: a text (`asks = "…"` in `shipped.lua`), one of a few values (`choosing.lua`, in the search window), and a folder (`pick_folder`: the search
-window with only folders, and while that question is open, a click on a folder in any folder window answers it, `thing_window.lua:1271`).
+place. For asking, the app has: a text (`asks = "…"` in `default_configuration.lua`), one of a few values (`value_picker.lua`, in the search window), and a folder (`pick_folder`: the search
+window with only folders, and while that question is open, a click on a folder in any folder window answers it, `resource_window.lua:1271`).
 
-All of these are the same mechanism [C, `actions/invoking.lua`]: an action declares `needs`, a list of `Param` with `wants` (the kind of value); an `Ask` is a function that
+All of these are the same mechanism [C, `actions/action.lua`]: an action declares `needs`, a list of `Param` with `wants` (the kind of value); an `Ask` is a function that
 gets a param of a kind from the person. What isn't given is asked for; what is given (from a key binding with arguments, the command line, HTTP) isn't.
 
 **So the save dialog is an `Ask` for a new kind, and the open dialog an `Ask` for another:**
 
 ```
--- lua/actions/places.lua (types only, as keys/keys.lua is)
+-- lua/actions/new_item_location.lua (types only, as keys/global_shortcuts.lua is)
 --   Place: folder: the address of a folder. name: of what is to be there. replaces: Boolean: the person agreed that what has this name there is replaced
 --   wants = "place": a Place as JSON. The param can say: name (the suggestion), folder (where to begin), kinds: List({ label, endings }) and which is current
 --   wants = "things": a list of addresses of existing things. The param can say: only_one, folders (folders are the answer, not a way to go on), kinds, folder
@@ -115,7 +115,7 @@ New actions, on every thing that has content: **"Save as…"** (`needs = { place
 general, **"Open…"** (`needs = { things }`), which today is the search window and stays that. "Convert…" keeps asking for the format and gains nothing here; whether its
 format question moves into the place question (the `kinds`) is a detail for building.
 
-**The Ask for a place is a folder window**, the ordinary one (`ways/folder.lua`), with a question attached:
+**The Ask for a place is a folder window**, the ordinary one (`viewers/folder.lua`), with a question attached:
 
 - It opens at the param's folder, else where the thing came from, else the folder last answered with. It's the same view with the same sort, filter, layout, previews, typed
   search, path field (`show_path`) and shelf. No listing code, no navigation code and no view is added.
@@ -124,7 +124,7 @@ format question moves into the place question (the `kinds`) is a detail for buil
   folder goes on.
 - **Any folder window can answer**, as today for "Move to folder…": the bar is offered on the folder window in front, so a folder that is already open is one click away. And the
   search window can answer too: a folder found by anything it's found by ("folders are wrong": a place is found, not only walked to).
-- **A name that is taken** asks "Replace “name”?" with what will happen (`pdog/confirm.lua`), as GNOME, Windows and macOS do. This is the one place where something is
+- **A name that is taken** asks "Replace “name”?" with what will happen (`pdog/confirmation_dialog.lua`), as GNOME, Windows and macOS do. This is the one place where something is
   overwritten, and by the person's word. What is replaced goes to the trash first, as `save` does today.
 - It isn't modal within the app: the question is pending on the window that asked, which says so where "Unsaved changes" stands; other windows go on working.
 
@@ -144,7 +144,7 @@ client on Linux, `IFileSaveDialog`/`IFileOpenDialog` on Windows, `NSSavePanel`/`
 
 ### The interface
 
-One interface, in `lua/screens/` beside the screens themselves, with the shape of `keys/keys.lua` (types and a comment, no code):
+One interface, in `lua/screens/` beside the screens themselves, with the shape of `keys/global_shortcuts.lua` (types and a comment, no code):
 
 ```
 -- lua/screens/capturing.lua
@@ -187,7 +187,7 @@ the first in an order that prefers "free" over "asked once" over "asked each tim
 | **GNOME** | Only through portals. `org.freedesktop.portal.Screenshot` (below). `org.gnome.Shell.Screenshot` is closed to all but GNOME's own media keys and portal backend (an allowlist of bus names) [S]. `org.gnome.Mutter.ScreenCast` can be called by anyone on the session bus as of May 2026, but its authors call it private and discussed closing it [S]; I wouldn't build on it. | See "The Screenshot portal". | Decide anything without the person, except the whole screen. |
 | **KDE** | `org.kde.KWin.ScreenShot2` v5: a screen, the workspace (all screens), an area, a window, the active ones; options for the pointer, decorations, shadow and `native-resolution`; the pixels come through a pipe with their `scale` [S]. KWin only answers a program whose `.desktop` file lists the interface in `X-KDE-DBUS-Restricted-Interfaces` (secondary sources; I couldn't read the check itself). Else the portal. | With the `.desktop` entry: nothing. | HDR: "KWin and Spectacle do not support HDR screenshots right now" (bug 495111) [S]. |
 | **Any desktop with a portal** | `org.freedesktop.portal.Screenshot` v3: returns the URI of a PNG the backend wrote. Non-interactive: the whole screen (from 1.21.2 a `target`, including the active window; not in Debian 13, Ubuntu 24.04 or 26.04). `interactive`: the desktop's own tool, where the person picks screen, window or area [S]. | Non-interactive: xdg-desktop-portal itself asks once per program ("Allow … to Take Screenshots?") and remembers; a program without an id shares one answer with all such programs. Interactive: no question, the tool is the question [S]. | A given window or rectangle; the pointer; choosing a screen without the person. The picture has been through a file. |
-| **Any desktop with a portal, 2** | `org.freedesktop.portal.ScreenCast` v6: one frame of a PipeWire stream; screens, windows; pointer hidden, embedded or as metadata; `restore_token` with `persist_mode` 2 so that the question comes once [S]. | A dialog at `Start`, each time without a token [S]. | Needs a PipeWire client, which the app has for sound only [C: `sounds/pipewire*`] and not for video. Much work for one frame; last resort for GNOME windows. |
+| **Any desktop with a portal, 2** | `org.freedesktop.portal.ScreenCast` v6: one frame of a PipeWire stream; screens, windows; pointer hidden, embedded or as metadata; `restore_token` with `persist_mode` 2 so that the question comes once [S]. | A dialog at `Start`, each time without a token [S]. | Needs a PipeWire client, which the app has for sound only [C: `audio_io/pipewire*`] and not for video. Much work for one frame; last resort for GNOME windows. |
 | **X11** | `GetImage` (or MIT-SHM) on the root window; Composite's `NameWindowPixmap` for a window; XFixes `GetCursorImage` for the pointer [M]. The app speaks X11 by itself already, for the clipboard only (`x11/clipboard.lua`) [C]. | Nothing. | Without a compositing manager, covered parts of a window. The app has no windows on X11 at all today [C], so this serves XWayland-less X sessions only once that exists. |
 | **Windows 10 1903+** | `Windows.Graphics.Capture` through `IGraphicsCaptureItemInterop::CreateForMonitor`/`CreateForWindow`: one item per monitor or window, the pointer optional (2004+), HDR as `R16G16B16A16_FLOAT` [S]. | The system draws a yellow border around what is captured; removing it (Windows 11) needs a consent and a manifest capability [S]. What applies to a program without a package I couldn't find out. | One picture of all monitors (one item each). |
 | **Windows 8+** | DXGI Desktop Duplication: per output, unrotated (the app turns it), the pointer apart with its shape; `DuplicateOutput1` for the output's real format, so HDR [S]. | Nothing. | The secure desktop; at most four duplications at once [S]. Protected content: not verified. |
@@ -210,7 +210,7 @@ instead of pixels; that's cheap once `Taken.pointer` exists, and nothing has to 
 
 ### From capture to window
 
-`capture_screen` is an action like any other (`shipped.lua`), in the search as "Take a screenshot", with `needs = {}` and an optional argument `from`.
+`capture_screen` is an action like any other (`default_configuration.lua`), in the search as "Take a screenshot", with `needs = {}` and an optional argument `from`.
 
 1. What must not be in the picture goes first: the search window if the action was run from it, and its fade (the eyedropper waits `FADED_MS` = 200 ms for that [C]).
 2. `take({ from = screens, with_pointer = false })`.
@@ -240,7 +240,7 @@ Two things are missing, both general:
 - **C. One more wish.** `program.lua` follows one wish, "find". Wishes become a list that actions contribute to: an action can say that it wants to be reachable from anywhere,
   with a preferred key. `capture_screen` proposes Print. The desktop asks once for all of them (the reason `Keys.follow` takes a list [C]).
 - **B. A second start that names an action.** `bin/pdog do capture_screen` hands the action's id, and arguments as JSON, to the running instance the way paths are
-  handed today (`asked.lua`: a file in a directory only this user can write, so the signal carries nothing). This is the command line as a frontend to the same functions
+  handed today (`open_requests.lua`: a file in a directory only this user can write, so the signal carries nothing). This is the command line as a frontend to the same functions
   ("everything is just api"), and it's what a line in sway's, niri's or Hyprland's configuration calls. It is not a screenshot command: `do` runs any action that needs no
   window. Its exact form is question 10.
 
@@ -265,8 +265,8 @@ So "the app is the FileChooser backend" means: when another program wants a file
 |---|---|---|
 | **FileChooser** | `OpenFile`, `SaveFile`, `SaveFiles` `(handle, app_id, parent_window, title, options) → (response, results)`. Options: `accept_label`, `modal`, `multiple`, `directory`, `filters`, `current_filter`, `choices`, `current_name`, `current_folder`, `current_file`, `files`. Results: `uris` (only `file://`), `choices`, `current_filter`. | **Yes: it is the Ask for a place and the Ask for things of section 3,** nearly field for field (`filters` are `kinds`, `accept_label` the verb, `directory` is `folders`). `choices` (extra checkboxes and menus of the calling program) need a place in the bar. Only things with a `file://` path can be answered: something inside an archive, on another computer or a draft has to be refused or copied out first, and which is a question for building. |
 | **Screenshot** | `Screenshot(handle, app_id, parent_window, options)` with `interactive`, `modal`, `target`, `permission_store_checked` → `uri`; `PickColor` → `color (ddd)`; properties `AvailableTargets`, `version` (3). | **Yes, where the app can capture by itself.** Non-interactive: `take`, write a PNG, answer. Interactive: the capture opens as in section 2, and "Done" answers with what is left after cropping and drawing. `PickColor` is the eyedropper (alpha is dropped: the portal has three numbers). **Not on GNOME**, where the app's only capture is this same portal: it would call itself. So `Interfaces` in the `.portal` file can't be one fixed list (below). |
-| **Access** | `AccessDialog(handle, app_id, parent_window, title, subtitle, body, options)` with `grant_label`, `deny_label`, `choices`. | **Yes, and needed:** the frontend asks its permission questions through it, among them "Allow … to Take Screenshots?" before a non-interactive screenshot [S]. It is `pdog/confirm.lua`: a question, what it's about, two buttons. |
-| **AppChooser** | `ChooseApplication(handle, app_id, parent_window, choices, options)` → `choice`; `UpdateChoices`. The frontend does everything else of OpenURI itself: defaults, counting, launching [S]. | **Yes, later.** `choices` are ids of `.desktop` entries, which `lua/applications/` reads [C]; the list is shown as the search window shows a list (`choosing.lua`). It is the app's own "Open with" offered to others, and belongs with default handlers. |
+| **Access** | `AccessDialog(handle, app_id, parent_window, title, subtitle, body, options)` with `grant_label`, `deny_label`, `choices`. | **Yes, and needed:** the frontend asks its permission questions through it, among them "Allow … to Take Screenshots?" before a non-interactive screenshot [S]. It is `pdog/confirmation_dialog.lua`: a question, what it's about, two buttons. |
+| **AppChooser** | `ChooseApplication(handle, app_id, parent_window, choices, options)` → `choice`; `UpdateChoices`. The frontend does everything else of OpenURI itself: defaults, counting, launching [S]. | **Yes, later.** `choices` are ids of `.desktop` entries, which `lua/applications/` reads [C]; the list is shown as the search window shows a list (`value_picker.lua`). It is the app's own "Open with" offered to others, and belongs with default handlers. |
 | **Settings** | `ReadAll`, `Read`, `SettingChanged`: `org.freedesktop.appearance` `color-scheme`, `accent-color`, `contrast`, `reduced-motion`. The frontend merges all backends that have it [S]. | **Not now.** A backend here says what the *desktop's* appearance is. The app isn't the desktop: it reads these (or should; `docs/screens.md` lists it as missing). It fits on the day the app is the shell or the compositor ("tbf we're supposed to be a compositor ish") and when `~/git/rhizone/settings` is folded in. |
 | **Clipboard** | Only exists attached to a RemoteDesktop or InputCapture session [S]. | **No.** It isn't a clipboard API for programs; it's the clipboard of a remote-control session, which is the compositor's. The app's clipboard history has nothing to offer through it. |
 | GlobalShortcuts, ScreenCast, RemoteDesktop, InputCapture | The compositor's. | No, until the app is one. |
@@ -314,7 +314,7 @@ names the second only where it's true, and desktop-specific files (`sway-portals
 ### What the app has for D-Bus, and what a backend needs
 
 Has [C]: its own D-Bus in Lua (`lua/dbus/`: wire format, authentication, a connection that never blocks); typed client modules generated from the interfaces' XML
-(`lua/dbus/from_descriptions/write.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
+(`lua/dbus/from_descriptions/write_modules.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
 (`Bus.offer(name, serve, done)`, `RequestName` without queueing); answering calls (`connection:answer(serve)`: one function for everything that arrives, with
 `call.answer(signature, write)` and `call.refuse(name, text)`, which can be called later, so a dialog that takes minutes is possible); sending signals (`connection:signal`).
 
@@ -405,14 +405,14 @@ Where what was built differs from the above:
 - **A draft is a file,** a PNG in the state folder (`drafts/`), not an address that only says "draft". Everything that works by address (opening, restoring after a restart,
   unsaved changes) then works unchanged. `program.is_draft(at)` is the only place that knows; a view gets `around.is_draft`. Saving removes that file, with its unsaved
   changes and undo steps, as a permanent delete does. The search lists the drafts that aren't in a window. None is forgotten after a time: unsaved things never are.
-- **Several screens** become one picture at the scale of the densest screen, and the others are enlarged by nearest pixel (`screens/joined.lua`), instead of a crop being cut
+- **Several screens** become one picture at the scale of the densest screen, and the others are enlarged by nearest pixel (`screens/combined_screenshot.lua`), instead of a crop being cut
   from its own screen's pixels. The window says so when it happened.
 - **Copy** (K): a view that makes what was copied only when somebody pastes makes it before its window closes, and the program goes on without a window while a window's copy
   is on the clipboard (not for the primary selection, not for the clipboard history's own connection). It ends when another program copies.
 - **`do`** runs the actions that need no window (`program.lua`, `general_actions`), without arguments so far. `asked.action_in` reads it from the command line. An unknown one is said beside the front window.
 - **Keys from anywhere:** `desktop.global_shortcuts` lists action ids; they're asked for together with the search key. Only the portal's GlobalShortcuts implements
   `keys.Keys`, and it wasn't tried here: the trial compositor has no portal.
-- **The place** (`actions/places.lua`): a Param that wants `"place"`. While one is asked, each folder window shows the name field; Enter there answers with that folder. It
+- **The place** (`actions/new_item_location.lua`): a Param that wants `"place"`. While one is asked, each folder window shows the name field; Enter there answers with that folder. It
   begins in the thing's folder, or for a draft where the last one went, else home. Nothing is replaced: a taken name gets a number. Pictures, texts and
   tables have "Save as…", after which the window shows the new file; a folder window that was only opened for the question closes. Nothing asks for existing things (Open) yet.
 - **Not built of the gaps:** J (wheel and tool keys), I (font), and closing after Copy (question 3).

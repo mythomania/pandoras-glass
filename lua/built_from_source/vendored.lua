@@ -1,6 +1,6 @@
 -- What of bin/ and native/ is built from which pins, for .github/workflows/build-vendored.yml.
 --
--- data/built_from_source/sources.txt is the pin: the version, address and SHA-256 of each download, checked when it's fetched (lua/built_from_source/sources.lua). data/built_from_source/vendored.txt is the
+-- data/built_from_source/sources.txt is the pin: the version, address and SHA-256 of each download, checked when it's fetched (lua/built_from_source/pinned_downloads.lua). data/built_from_source/vendored.txt is the
 -- record: for each unit that is in the repository, the pin it was built from, what built it, and the SHA-256 of each of its files. A unit is one library or
 -- LuaJIT for one target.
 --
@@ -19,14 +19,14 @@
 --
 -- BY says what made the files: "by-hand" for what was in the repository before there was a record, and "run-<id>.<attempt>@<commit>" for a run of the workflow.
 --
--- A build runs in the Alpine Linux that data/built_from_source/sources.txt pins, as lua/built_from_source/films.lua and lua/built_from_source/pictures.lua do it, on a computer of the target's processor:
+-- A build runs in the Alpine Linux that data/built_from_source/sources.txt pins, as lua/built_from_source/ffmpeg_build.lua and lua/built_from_source/image_encoder_build.lua do it, on a computer of the target's processor:
 -- nothing is cross-compiled but what is for Windows (MinGW-w64) and LuaJIT for glibc (clang against Debian 8's packages). The packages that apk adds there
 -- aren't pinned beyond Alpine's version; the build prints which ones it had.
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/sources.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/platforms.lua")()(programs)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
+local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
 local hash = modules.require("web.hash")
 local fail, files, must, root = programs.fail, programs.files, programs.must, programs.root
 local RECORD = root .. "/data/built_from_source/vendored.txt"

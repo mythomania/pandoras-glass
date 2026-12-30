@@ -4,8 +4,8 @@
 --   environment(world, bash): of the programs. run(world, impl, script, name) -> a terminal in which bash runs this. screen_with(world, terminal, text): its screen once it has this text.
 --   type_text(world, terminal, text)
 local results = require("results")
-local using = require("terminals.using")
-local watched = require("terminals.terminal_watched")
+local using = require("terminals.terminal_automation")
+local watched = require("terminals.terminal_observer")
 local support = ...
 
 local LONG_MS = 20000

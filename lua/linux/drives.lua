@@ -7,7 +7,7 @@
 -- in use by nobody that is named.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
-local machine = require("linux.machine")
+local machine = require("linux.proc_and_sys")
 local memories = require("bind.memory")
 local results = require("results")
 local services = require("dbus.service")

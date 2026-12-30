@@ -2,9 +2,9 @@
 -- what it is now. As parts of a page, which its owner puts together. Nothing is changed here: applying is up to the owner.
 --
 --   edit_review.new(options) -> own. options:
---     set; now_ms; kept: from ui.kept
+--     set; now_ms; kept: from ui.persistent_state
 --     name(address) -> how a text is called in the list
---     colors(index, read) -> the text that read() returns in a writing.colorer, as the text of that index in the set; or nil
+--     colors(index, read) -> the text that read() returns in a writing.syntax_highlighter, as the text of that index in the set; or nil
 --     code(index) -> what its lines are written with (fields.Code), or nil if it isn't code
 --     open(entry): Enter or a double press on the row of that entry; nil: nothing
 --   own:active() -> the entry whose row is active, or nil
@@ -20,19 +20,19 @@
 --   own:close()
 --   edit_review.line(content, from, to, replacement) -> how the line with these bytes is called if they become that
 -- The page's look needs a rule "box", since without one a checkbox that isn't checked shows nothing.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local choices = require("ui.choice")
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local controls = require("ui.control")
 local edit_set = require("text.edit_set")
 local edits = require("text.edit")
-local fields = require("ui.field")
-local keeping = require("ui.kept")
+local fields = require("ui.text_field")
+local keeping = require("ui.persistent_state")
 local lays = require("ui.lays")
 local lists = require("ui.list")
-local looks = require("ui.looks")
-local pieces = require("text.pieces")
-local things = require("ui.things")
+local looks = require("ui.style_sheets")
+local pieces = require("text.piece_tree")
+local things = require("ui.page_description")
 
 local M = {}
 

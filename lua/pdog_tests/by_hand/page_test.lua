@@ -1,36 +1,36 @@
--- Whether a page looks as the window does: descriptions and looks, each shown in a window (ui.shown, ui.trial) and by
+-- Whether a page looks as the window does: descriptions and looks, each shown in a window (ui.window_renderer, ui.test_window) and by
 -- browsers (ui.page, data/tests/browser.js), and then every box and line of text compared.
 --
 -- CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere. PAGES: how many
 -- random descriptions each part gets (30); SEED: the first of them (1); KEEP=1 keeps the pages of a test that
 -- failed, and what was seen in the window as N.want beside N.out. A failure says the seed.
 local handed = require("pdog_tests.handed")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local lays = require("ui.lays")
 local layouts = require("text.layout")
 local lists = require("ui.list")
 local meanings = require("ui.meaning")
-local looks = require("ui.looks")
-local filling_css = require("ui.filling_css")
+local looks = require("ui.style_sheets")
+local filling_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.paint")
-local persons = require("ui.person")
-local planes = require("ui.plane")
+local paints = require("draw.gradients_and_images")
+local persons = require("ui.user_preferences")
+local planes = require("ui.zoomable_plane")
 local png = require("draw.png")
 local raster = require("draw.raster")
-local shown = require("ui.shown")
+local shown = require("ui.window_renderer")
 local styles = require("ui.styles")
-local things = require("ui.things")
-local tree = require("ui.tree")
-local trials = require("ui.trial")
-local types = require("ui.lays.types")
+local things = require("ui.page_description")
+local tree = require("ui.element_tree")
+local trials = require("ui.test_window")
+local types = require("ui.layouts.layout_interface")
 
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
@@ -1384,7 +1384,7 @@ end
 
 -- What there is to do something to.
 -- fields: whether there are fields and tiles in groups. How wide those would like to be is another matter in Firefox than in
--- Chromium, whom the window follows (ui.page's BASE; ui.lays.tiles).
+-- Chromium, whom the window follows (ui.page's BASE; ui.layouts.tile_grid).
 --: Made = { fields = Boolean, sheet = looks.Sheet, targets = List(Act), count = Number, kept = keeping.Kept }
 
 local function name_for(made, kind)

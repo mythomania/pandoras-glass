@@ -1,5 +1,5 @@
-// line_random.mjs <directory with the page> <handed.lua> <first seed> <last seed> [show]: page/line.js against lua/web/line.lua,
-// which runs in LuaJIT (computer.lua), over a network that breaks (simulated.mjs), and the program is started again, with or without what it had saved. In
+// line_random.mjs <directory with the page> <handed.lua> <first seed> <last seed> [show]: page/line.js against lua/web/page_connection.lua,
+// which runs in LuaJIT (platform.lua), over a network that breaks (simulated.mjs), and the program is started again, with or without what it had saved. In
 // the end all is quiet, and the page has to show what the computer has. show: prints all that crossed the line.
 import { resolve } from "node:path";
 import { computer, randomly, simulated } from "./simulated.mjs";
@@ -7,7 +7,7 @@ const [page, made, first, last, show] = process.argv.slice(2);
 const load = (name) => import(resolve(page, name));
 const { line } = await load("line.js");
 const { default: stand_ins } = await load("handed.js");
-const { reader, reading } = await load("things/changes.js");
+const { reader, reading } = await load("object_store/change_tracking.js");
 
 const PLACES = [
 	["p", "p"], [7, "7"], [true, "true"],
@@ -90,7 +90,7 @@ async function run(seed) {
 	for (let i = 0; i < disturbed; i++) at(pick(100_000), () => disturbances[pick(3)]());
 
 	await until(100_000);
-	// Each "late" is given up after a minute (LONGEST in web.line), and those after it wait so long: one after the other, all of them have to end.
+	// Each "late" is given up after a minute (LONGEST in web.page_connection), and those after it wait so long: one after the other, all of them have to end.
 	await until(260_000 + 61_000 * renames.filter(({ to }) => to === "late").length);
 	await tell("dump");
 	program.end();

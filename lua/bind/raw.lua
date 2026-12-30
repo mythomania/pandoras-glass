@@ -15,7 +15,7 @@ return function(outside)
 	local ffi, uncompiled = outside.ffi, outside.uncompiled
 	local cast, C_string, copy = ffi.cast, ffi.string, ffi.copy
 	local floor, tonumber, type = math.floor, tonumber, type
-	local refuse = outside.require("bind.checks").refuse
+	local refuse = outside.require("bind.argument_checks").refuse
 
 	local system = outside.require(ffi.os == "Windows" and "bind.raw_windows" or "bind.raw_linux")(ffi)
 
@@ -118,7 +118,7 @@ return function(outside)
 
 	-- Values that C passes ---------------------------------------------------------------------------------------------
 
-	-- An entry of `library.ids`, for ids.lua. describe: { name, type, size }; check(value): the library's function
+	-- An entry of `library.ids`, for handle_ids.lua. describe: { name, type, size }; check(value): the library's function
 	function raw.id_kind(library, describe, check)
 		local own_type = library.type(describe.type)
 		local kind = { name = describe.name, owner = library, known = setmetatable({}, { __mode = "v" }), size = describe.size,

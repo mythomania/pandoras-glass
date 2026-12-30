@@ -3,7 +3,7 @@
 -- new(now_ms) -> { songs, titles, done, count, turn, own }. songs: what is handed out. titles: { [id] = Song }. done: all that was ever done.
 --   count() -> how many moves. turn() answers what was asked and takes 3 s, and has "slow" there after 20 s. own(id, title): somebody else renames one, or
 --   deletes it without a title. "boom…" as a title raises an error, and "late" is never told its end.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 
 return function(now_ms)
 	local later, moved, is_slow = {}, 0, true

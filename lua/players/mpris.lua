@@ -4,15 +4,15 @@
 -- taken to be able to, as the specification has it for none of them. What isn't there is told as a program with less.
 local bus_outcomes = require("services.bus_outcomes")
 local calls = require("dbus.calls")
-local live = require("dbus.live")
+local live = require("dbus.mirrored_objects")
 local mpris = require("dbus.made.org_mpris_MediaPlayer2")
 local player_made = require("dbus.made.org_mpris_MediaPlayer2_Player")
 local players = require("players.player")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local PREFIX, PATH = "org.mpris.MediaPlayer2.", "/org/mpris/MediaPlayer2"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }

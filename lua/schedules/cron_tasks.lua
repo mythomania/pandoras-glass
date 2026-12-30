@@ -13,18 +13,18 @@
 -- that isn't logged, and if the file can't be written, there is no noting_ends. A shell that is killed says nothing: that run stays "unknown".
 --
 -- A Task is a line, and called what it runs; about: the comment just above. What is held has HELD before it, for cron a comment. Changing a line fails if somebody else changed the file just then.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local cron_times = require("schedules.cron_times")
 local files = require("files.file")
 local folders = require("folders.folder")
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
-local places = require("commands.places")
-local plans = require("plans.plan")
-local property = require("finding.property")
+local places = require("commands.path_capabilities")
+local plans = require("change_plans.change_plan")
+local property = require("search.property")
 local results = require("results")
 local tasks = require("schedules.task")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
 -- index: which of the lines that are alike

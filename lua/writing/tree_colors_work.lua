@@ -1,4 +1,4 @@
--- What a locked process does with a text that is to be colored: locked.process starts it, and writing.tree_colors asks. Nothing here can be relied on by the side that asks, since a text or a grammar may
+-- What a locked process does with a text that is to be colored: sandboxed_process.process starts it, and writing.tree_colors asks. Nothing here can be relied on by the side that asks, since a text or a grammar may
 -- have taken this over.
 --
 -- What it is to read is written into its file before it is asked. First that has the languages, from the line "count" on, seven lines for each: the path of the library, its function, whether it's shipped (1), whether the first pattern wins (1), what texts call it with
@@ -10,7 +10,7 @@
 --   "find" edits, size, from, to -> count, length. `size` bytes with this many edits are in the file (colors.h, colors_edit). Written: what stands between from and to after them, as colors_find gives it,
 --     and after that this many bytes, as colors_missing gives them: languages that parts of the text are in and that aren't there
 local c_colors = require("c.colors")
-local child = require("locked.child")
+local child = require("sandboxed_process.child")
 local memories = require("bind.memory")
 
 --: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }

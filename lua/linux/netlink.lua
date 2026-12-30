@@ -16,7 +16,7 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local codec = require("kernel.netlink")
 local sockets = require("linux.sockets")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 --: local Descriptor = libc.Descriptor
 --: local Value = values.Value

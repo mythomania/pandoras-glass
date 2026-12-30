@@ -1,9 +1,9 @@
--- Starts the program: gives pdog.starting.passing and pdog.starting.main what only LuaJIT's outside can do (sandbox.lua). Nothing checks this file, so there is nothing else in it, and each function here has to give
--- exactly what the Outside of those two says. That `computer` gives a Computer is proven where the table is made (computer.lua).
+-- Starts the program: gives pdog.startup.single_instance and pdog.startup.main what only LuaJIT's outside can do (sandbox.lua). Nothing checks this file, so there is nothing else in it, and each function here has to give
+-- exactly what the Outside of those two says. That `computer` gives a Computer is proven where the table is made (platform.lua).
 --
 --   bin/pdog           opens finding, if it runs already: something for a key of the desktop
 --   bin/pdog PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
---   bin/pdog drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as pdog.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
+--   bin/pdog drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as pdog.external_drop describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
 --   bin/pdog do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
 --                            It waits for the action and prints its result (docs/asking.md). It ends with 0: done, or the person accepted; 1: they gave up;
@@ -22,7 +22,7 @@ modules.install()
 
 -- LuaJIT's own error at Ctrl+C.
 local INTERRUPTED = "interrupted!"
-local function computer(opts) return dofile(root .. "/lua/computer.lua")(opts) end
+local function computer(opts) return dofile(root .. "/lua/platform.lua")(opts) end
 
 local outside = {
 	root = root,
@@ -62,7 +62,7 @@ local function names_of(value, depth)
 	return names
 end
 -- What a program gets that is started by its name, besides what the app does:
---   modules: of sandbox.lua, and names. programs() -> lua/programs.lua, for what starts other programs and changes files. runner: the file of LuaJIT that runs this
+--   modules: of sandbox.lua, and names. programs() -> lua/script_host.lua, for what starts other programs and changes files. runner: the file of LuaJIT that runs this
 --   clock(): processor time, in seconds. unix_time(). random(seed) -> math.random, started from the seed. collectgarbage
 --   luajit: version, os, arch, and what loads and looks at code: load(text, name, globals), globals_of(function), dump(function): its bytecode without debug information, util: jit.util,
 --     buffer: string.buffer
@@ -77,7 +77,7 @@ local function extended()
 	end
 	local programs
 	outside.programs = function()
-		programs = programs or dofile(root .. "/lua/programs.lua")(root, modules)
+		programs = programs or dofile(root .. "/lua/script_host.lua")(root, modules)
 		return programs
 	end
 	outside.luajit = {
@@ -123,10 +123,10 @@ if named then
 	table.remove(outside.arguments, 1)
 	os.exit(modules.require(named)(extended()) == true)
 end
-local start = require("pdog.starting.passing")(outside)
+local start = require("pdog.startup.single_instance")(outside)
 if start then
 	-- With LuaJIT's defaults of 1000 traces and 2 MB, all compiled code is thrown away after about every eleventh step of the wheel in a text, and compiled again.
 	-- That takes a third of the time (docs/screens.md, "From the input to the picture").
 	require("jit.opt").start("maxmcode=65536", "maxtrace=8000")
-	require("pdog.starting.main")(outside, start)
+	require("pdog.startup.main")(outside, start)
 end

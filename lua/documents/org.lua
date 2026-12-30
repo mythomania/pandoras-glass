@@ -12,9 +12,9 @@
 local documents = require("documents.document")
 local html = require("documents.html")
 local markdown = require("documents.markdown")
-local nesting = require("documents.nesting")
+local nesting = require("documents.nested_markup")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 

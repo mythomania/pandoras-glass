@@ -9,8 +9,8 @@
 local results = require("results")
 local screens = require("screens.screens")
 local streams = require("net.streams")
-local turns = require("screens.turns")
-local wire = require("wayland.wire")
+local turns = require("screens.output_transforms")
+local wire = require("wayland.wire_format")
 
 -- wlr-output-management-unstable-v1.xml, version 4: what is said to an object, and what it says, by their numbers.
 local INTERFACE, VERSION = "zwlr_output_manager_v1", 4

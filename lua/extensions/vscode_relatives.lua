@@ -2,7 +2,7 @@
 -- are: `--extensions-dir` in a wrapper, VSCODE_EXTENSIONS, a portable installation and code-server's settings can all put them elsewhere.
 --
 --   relatives.KNOWN: the names of their commands, and what people call them
---   relatives.new({ relative, own_command, runs_in, handed_environment, command_event_loop, disk_files, pack_folder }) -> an ExtensibleProgram. relative: one of KNOWN. own_command: of commands.running. runs_in: where it runs
+--   relatives.new({ relative, own_command, runs_in, handed_environment, command_event_loop, disk_files, pack_folder }) -> an ExtensibleProgram. relative: one of KNOWN. own_command: of commands.process_runner. runs_in: where it runs
 --     handed_environment: "NAME=value" for each it is to have. It mustn't have VSCODE_IPC_HOOK_CLI, by which `code` in a terminal of its own asks the window there instead
 --     pack_folder(folder, path, told): writes a new ZIP file to `path` in which the content of `folder` is called "extension"
 --
@@ -15,12 +15,12 @@
 --   --uninstall-extension ID: also what is in its "extensionPack". Fails if another extension needs it
 local json = require("web.json")
 local results = require("results")
-local running = require("commands.running")
+local running = require("commands.process_runner")
 local extensible = require("extensions.extensible")
 local manifests = require("extensions.vscode_manifest")
-local on_disk = require("files.on_disk")
-local places = require("commands.places")
-local words = require("commands.words")
+local on_disk = require("files.file_system")
+local places = require("commands.path_capabilities")
+local words = require("commands.argument_list")
 
 local M = {}
 

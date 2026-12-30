@@ -1,10 +1,10 @@
 -- Which brackets of a text belong together: ( ), [ ] and { }.
 --
 --   brackets.beside(content, at) -> where the bracket is that the caret is at: the one after it, or else the one before it. nil: none
---   brackets.partner(content, at, marks, most) -> where the other one of the bracket at `at` is, or nil if there is none within `most` bytes. marks: a writing.coloring, so that brackets in strings and
+--   brackets.partner(content, at, marks, most) -> where the other one of the bracket at `at` is, or nil if there is none within `most` bytes. marks: a writing.live_highlighting, so that brackets in strings and
 --     comments don't count for those outside of them; nil: all count
-local colorings = require("writing.coloring")
-local pieces = require("text.pieces")
+local colorings = require("writing.live_highlighting")
+local pieces = require("text.piece_tree")
 
 local M = {}
 

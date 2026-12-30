@@ -13,7 +13,7 @@
 --   devices:finish(id): its key counts no more
 --   devices:close(): no word that was given out works any more
 --   devices.changes: "list" is written when one comes or goes
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local hash = require("web.hash")
 local json = require("web.json")
 

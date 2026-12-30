@@ -1,7 +1,7 @@
 -- Editing a text (text.editor).
 local edits = require("text.edit")
 local editor = require("text.editor")
-local kept_json = require("ui.kept_json")
+local kept_json = require("ui.persistent_state_json")
 local layout = require("text.layout")
 local support = ...
 
@@ -242,7 +242,7 @@ function T.several_places_are_one_edit()
 	ed.edited_text:change({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
 	ed.edited_text:change({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
 	eq(ed.edited_text:text(), "one two\nthree two") eq(#ed.edited_text.undo_stack, 2)
-	eq(require("text.pieces").get_text(edits.taken_back(ed.edited_text.content, ed.edited_text.undo_stack[2])), all)
+	eq(require("text.piece_tree").get_text(edits.taken_back(ed.edited_text.content, ed.edited_text.undo_stack[2])), all)
 	-- What is written down, and what was before edits had several places.
 	local read = kept_json.read_edits(kept_json.write_edits(ed.edited_text.undo_stack))
 	eq(#read, 2) eq(#read[2].replacements, 2) eq(read[2].replacements[2].removed, "ab") eq(read[2].selections_after[1].caret, 13) eq(read[2].edit_category, "delete_before")

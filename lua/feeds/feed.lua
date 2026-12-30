@@ -9,13 +9,13 @@
 --     list_media(told): what there is to hear or see with it, such as the sound of a podcast; the same thing several times if there's a choice, the best first
 --   Medium.save(place, told): into a new file there. size_bytes, seconds, height_pixels: nil: it isn't said
 --
---   feed.source(tools, feed) -> a finding.sources Source of the same, for finding.indexed
+--   feed.source(tools, feed) -> a search.index_source Source of the same, for search.indexed_source
 --   feed.properties_of(entry), feed.findable(tools, feed) -> for finding (docs/finding.md)
-local finding = require("finding.finding")
+local finding = require("search.searchable")
 local folders = require("folders.folder")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

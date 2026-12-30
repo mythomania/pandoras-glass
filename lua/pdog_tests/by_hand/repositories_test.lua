@@ -35,7 +35,7 @@ end
 local watched
 function watched(world, own)
 	local plain, other = own.again, own.other
-	own.again = function() return require("repositories.repository_watched").Repository(plain(), world.watcher) end
+	own.again = function() return require("repositories.repository_observer").Repository(plain(), world.watcher) end
 	own.repository = own.again()
 	own.other = other and function() return watched(world, other()) end
 	return own
@@ -467,7 +467,7 @@ local function git_over_http(world)
 						local value = head:match("\r\n" .. name .. ": ([^\r]*)")
 						if value then environment[#environment + 1] = variable .. "=" .. value end
 					end
-					local own = assert(program:run(require("commands.words").call("git", { "http-backend" }, {}), { directory = world.commands.place(there.path, "write"), environment = environment, input = true }, { output = function(bytes) output = output .. bytes end, ended = function()
+					local own = assert(program:run(require("commands.argument_list").call("git", { "http-backend" }, {}), { directory = world.commands.place(there.path, "write"), environment = environment, input = true }, { output = function(bytes) output = output .. bytes end, ended = function()
 						sent = "HTTP/1.1 " .. (output:match("^Status: ([^\r]*)") or "200 OK") .. "\r\nConnection: close\r\n" .. output
 						connection:watch(handle, "both")
 					end }))

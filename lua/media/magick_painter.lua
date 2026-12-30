@@ -1,18 +1,18 @@
 -- Paints with ImageMagick 7 (docs/making.md). Built with HDRI, as it usually is, it calculates with floats.
 --
---   magick_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `magick`
-local by_formula = require("media.by_formula")
+--   magick_painter(workshop, memory) -> a Painter (media.rendering). workshop: media.media_tool_sandbox's, with the program `magick`
+local by_formula = require("media.formula_compositing")
 local formulas = require("media.formulas")
 local formula_text = require("media.formula_text")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local floor = math.floor
 

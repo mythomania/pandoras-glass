@@ -9,8 +9,8 @@
 local ROOT = arg[0]:match("^(.*)/lua/gpu/from_khronos/[^/]*$") or "."
 package.path = ROOT .. "/lua/?.lua"
 local interface = require("gpu.interface")
-local shading = require("model.shading")
-local solid = require("gpu.solid")
+local shading = require("model_3d.shading")
+local solid = require("gpu.triangle_pipeline")
 local spirv = require("gpu.spirv")
 local compiler, validator, directory, compare = assert(arg[1]), assert(arg[2]), assert(arg[3]), arg[4] == "compare"
 

@@ -6,7 +6,7 @@ local folders = require("folders.folder")
 local formats = require("clipboard.formats")
 local histories = require("clipboard.history")
 local results = require("results")
-local shelves = require("clipboard.shelf")
+local shelves = require("clipboard.clipboard_history_store")
 
 local M = {}
 

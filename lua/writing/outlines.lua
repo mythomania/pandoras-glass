@@ -4,7 +4,7 @@
 --   outlines.languages(all) -> those of these languages that have such a query, for a writing.tree_colors of its own
 --   outlines.read(colorer, name, text, bytes, told): bytes: its size. told(marks) later, once, in the order of the text; never if the text can't be read. Returns what stops it, or nil if nothing is known about the language
 --   outlines.label(name) -> what people call this kind
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local languages = require("writing.languages")
 
 local M = {}

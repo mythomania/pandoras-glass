@@ -12,9 +12,9 @@
 --   enabled: whether anything is remembered at all; the switch of the whole history
 --   record_other_programs: whether copies made in other programs are remembered at all; the rules apply to them as well
 --   excluded_programs: ids of programs of which nothing is remembered; they come before the rules
-local by = require("finding.conditions_by")
+local by = require("search.condition_matching")
 local declared = require("data.declared")
-local property = require("finding.property")
+local property = require("search.property")
 local rule_kind = require("clipboard.rule_kind")
 
 local M = {}

@@ -7,7 +7,7 @@
 --   packets.type(fields, others) -> a record
 -- A field is only there if its flag is set in "flags", which write works out itself. Fields that are repeated become "each", a list of records.
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

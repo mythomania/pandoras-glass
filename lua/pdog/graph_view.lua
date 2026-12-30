@@ -3,22 +3,22 @@
 --   graph_view.find(doc, chain) -> the entry that is a graph: the first in chain, or else in the file, preferably with positions. nil: none
 --   graph_view.read(doc, entry) -> the Graph, or nil and why not
 --   graph_view.new({ around, graph, name, wrote }) -> GraphView. wrote(): the page is another one
---     page(sheet, colors, top) -> a ui.things Page; top: what is above it. large(): for its picture
---     plane: ui.plane's. ask(): the outline gets the focus. search(): shows the search field. end_search() -> whether it was shown. copy_value(): of what is selected
-local around_ = require("pdog.way")
-local changes = require("things.changes")
+--     page(sheet, colors, top) -> a ui.page_description Page; top: what is above it. large(): for its picture
+--     plane: ui.zoomable_plane's. ask(): the outline gets the focus. search(): shows the search field. end_search() -> whether it was shown. copy_value(): of what is selected
+local around_ = require("pdog.viewer")
+local changes = require("object_store.change_tracking")
 local comfyui = require("graphs.comfyui")
 local controls = require("ui.control")
 local drawings = require("graphs.drawing")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local graphs = require("graphs.graph")
 local language = require("data.language")
 local lists = require("ui.list")
-local looks = require("ui.looks")
-local planes = require("ui.plane")
-local selections = require("window.selections")
-local shown = require("ui.shown")
-local things = require("ui.things")
+local looks = require("ui.style_sheets")
+local planes = require("ui.zoomable_plane")
+local selections = require("window.data_exchange")
+local shown = require("ui.window_renderer")
+local things = require("ui.page_description")
 
 local M = {}
 

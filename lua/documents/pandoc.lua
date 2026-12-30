@@ -1,27 +1,27 @@
 -- Documents by pandoc (https://pandoc.org, 3.x).
 --
 --   pandoc.reader(options), pandoc.writer(options), pandoc.converter(options). options: { tools, program, work, typst, reader }
---     program: pandoc. work: where files can be that it needs while it runs (documents.working). typst: the path of Typst, with which it makes PDFs; nil: then it makes none
+--     program: pandoc. work: where files can be that it needs while it runs (documents.temporary_files). typst: the path of Typst, with which it makes PDFs; nil: then it makes none
 --     reader: with which the original and what was made of it are compared, if it knows both formats. nil: pandoc's own, which can't miss what it doesn't know, such as a citation in HTML
 --
 -- What it reads can't be changed in place: it doesn't say where something came from. It's told to read nothing but the document, as one from a stranger can name any file. Pictures beside it come
 -- from order.pictures, and those that are in the document come along.
 -- It says little of what it leaves out itself. So the converter reads what was made again and compares.
-local commands = require("commands.running")
-local comparing = require("documents.comparing")
-local converters = require("documents.converter")
+local commands = require("commands.process_runner")
+local comparing = require("documents.document_diff")
+local converters = require("documents.document_converter")
 local documents = require("documents.document")
 local folders = require("folders.folder")
 local formats = require("documents.formats")
 local hash = require("web.hash")
 local json = require("web.json")
 local made_pandoc = require("commands.made.pandoc")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local tree = require("documents.pandoc_tree")
-local working = require("documents.working")
+local working = require("documents.temporary_files")
 
 local pandoc = made_pandoc.itself
 local M = {}

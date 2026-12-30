@@ -1,5 +1,5 @@
 -- The interface for drawing a list (draw.list), implemented for the processor
--- (draw.on_processor) and the graphics card (draw.on_card). Both get the same
+-- (draw.cpu_painter) and the graphics card (draw.gpu_painter). Both get the same
 -- calls in device pixels, so positions are only calculated in draw.list and
 -- draw.shape. This file only has the types.
 --
@@ -9,7 +9,7 @@
 --   on:mask(image, x, y, color), on:image(px, w, h, x, y, is_opaque): images of glyphs or
 --     pictures whose top left corner is at a whole pixel. is_opaque: no pixel of it is transparent
 --   on:color(source, color), on:paint(source, paint, by): fills what a source of
---     draw.cover covers. by: from device pixels to the paint's coordinates
+--     draw.shape_coverage covers. by: from device pixels to the paint's coordinates
 --   on:whole(as, contents): composites a group. Calls contents with a painter, and
 --     shows the result where as.source covers it, with opacity `solid`, or
 --     blended, within the clip. alone: the group is isolated. open: its content
@@ -21,20 +21,20 @@
 --     show that transformed. what: identifies the group; equal for equal contents.
 --     now: from the group's coordinates to device pixels; rest: its place, or
 --     nil while it's moving; x0 to y1: its bounds, in its own coordinates
---   on:bent(bend, is_coarse, contents): draws a distorted group (draw.bend) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
+--   on:bent(bend, is_coarse, contents): draws a distorted group (draw.distortion) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
 --   on:filtered(plan, x0, y0, x1, y1, contents): draws a filtered group (draw.filter) at these pixels, which are the plan's target. contents(painter) draws the plan's first picture, whose first pixel is 0, 0 there
 --   on.is_slow: whether distorting many pixels takes too long for each frame
 --   on.is_going_on, on.is_bending: whether the current content is inside a movable
---     for which this is true (draw.movable)
---   on.cover: creates sources (draw.cover)
-local bends = require("draw.bend")
-local covers = require("draw.cover")
+--     for which this is true (draw.movable_group)
+--   on.cover: creates sources (draw.shape_coverage)
+local bends = require("draw.distortion")
+local covers = require("draw.shape_coverage")
 local filters = require("draw.filter")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
-local movables = require("draw.movable")
-local outlines = require("text.outline")
-local paints = require("draw.paint")
+local movables = require("draw.movable_group")
+local outlines = require("text.glyph_rasterizer")
+local paints = require("draw.gradients_and_images")
 
 --: local Affine = harfbuzz.Affine
 -- by: from the group's coordinates to device pixels. snap: set if boxes are to be aligned to whole pixels:

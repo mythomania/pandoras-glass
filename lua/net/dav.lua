@@ -15,7 +15,7 @@ local routes = require("net.routes")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 local xml = require("net.xml")
 local xml_values = require("net.xml_values")
 

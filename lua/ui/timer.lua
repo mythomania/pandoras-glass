@@ -1,7 +1,7 @@
 -- Timers for a UI. The caller provides the time, so it works the same in a window,
 -- in a page and in tests.
 --
---   timer.new() -> timers; get the one of a UI from ui.kept
+--   timer.new() -> timers; get the one of a UI from ui.persistent_state
 --   timers:after(ms, f) -> timer: runs f once, this long after the next call of run
 --   timers:at(time, f) -> timer: runs f once at this time of the clock of run, or with the next call of run if that has passed
 --   timers.added: nil, or a function that is called whenever there is a new timer, also from within run: for whoever isn't sure to call run after everything that could add one

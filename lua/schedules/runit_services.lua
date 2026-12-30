@@ -6,9 +6,9 @@
 -- folder of the service. A service whose runsv doesn't run, or that isn't there yet, can't be asked.
 -- follow: runsv(8) writes how the service is into `supervise/status` in the folder of the service whenever that changes, and the service is asked again then. It's
 -- interrupted where that folder isn't there or can't be followed, and doesn't begin by itself again.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local folders = require("folders.folder")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
 local schedules = require("schedules.service")
 local sv = require("commands.made.sv")

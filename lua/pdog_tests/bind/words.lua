@@ -21,7 +21,7 @@ local TRUE = { "keeps_nothing(o)", "is_kept_by(q, o)", "keeps_nothing(a)", "is_l
 	"is_called_until(c, o)", "is_data_for(d, c)", "is_data_for(c.data, c)", "takes_any_answer(c)", "is_answer_after_error(c, 0)",
 	"is_valid_during(c.it, c)", "is_new(c.it)", "keeps_nothing(w)", "only_writes(w)", "is_one(w)", "points_into(result, o)",
 	"never_fails()" }
--- What each letter of a word's shape stands for, see WORDS in derive.lua.
+-- What each letter of a word's shape stands for, see WORDS in call_plan_builder.lua.
 local PLACES = { s = { "o", "q", "a", "n", "r", "r.p", "r.a", "k", "t", "c", "c.it", "c.number", "c.data", "d", "w", "result" },
 	p = { "o", "q", "a", "n", "t", "c", "w", "result" }, v = { "0" }, f = { "fr", "mk" }, t = { '"row_t"', '"int"' }, c = { "NULL", "0" },
 	x = { "o" }, a = { "o", "fr" }, k = { "ob_t" }, e = { "row_t.a" } }
@@ -93,7 +93,7 @@ for _, one in ipairs(TRUE) do
 		needed[#needed + 1] = one
 	end
 end
-local words = outside.read(outside.root .. "/lua/bind/derive.lua"):match("for word, question, shape in %(%[%[(.-)%]%]%)")
+local words = outside.read(outside.root .. "/lua/bind/call_plan_builder.lua"):match("for word, question, shape in %(%[%[(.-)%]%]%)")
 for word, shape in words:gmatch("([%w_]+):%w*:([%l*]*)") do
 	fill(word, shape:gsub("%*", ""):sub(1, 3), 1, {})
 end

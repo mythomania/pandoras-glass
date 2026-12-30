@@ -4,7 +4,7 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq = support.eq
 local json = require("web.json")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 
 local NAMESPACED = { ["xml:lang"] = "xml lang", ["xml:space"] = "xml space", ["xmlns:xlink"] = "xmlns xlink", ["xlink:actuate"] = "xlink actuate", ["xlink:arcrole"] = "xlink arcrole",
 	["xlink:href"] = "xlink href", ["xlink:role"] = "xlink role", ["xlink:show"] = "xlink show", ["xlink:title"] = "xlink title", ["xlink:type"] = "xlink type" }

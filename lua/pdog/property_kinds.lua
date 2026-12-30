@@ -1,14 +1,14 @@
--- The kinds of the properties that people set (finding.property_kind), where a person meets them: the question for a value of a kind, and the action that declares one.
+-- The kinds of the properties that people set (search.property_type), where a person meets them: the question for a value of a kind, and the action that declares one.
 --
 --   property_kinds.value_param(kind, name, recent) -> the invoking.Param that asks for a value of this kind: its choices where the kind has them, and of what is typed only
 --     what is of the kind. recent: values that were set for names lately, the newest first
---   property_kinds.action(kinds, names, told, changed) -> "set_property_kind": takes `name` and `type`, a type as finding.property_kind reads it, or "" for none.
---     One step for Undo. names: the names to offer besides the declared ones. told: pdog.doing's Done. changed(): a declaration is another one now
-local doing = require("pdog.doing")
-local invoking = require("actions.invoking")
-local kinds_in_store = require("finding.kinds_in_store")
-local property = require("finding.property")
-local property_kind = require("finding.property_kind")
+--   property_kinds.action(kinds, names, told, changed) -> "set_property_kind": takes `name` and `type`, a type as search.property_type reads it, or "" for none.
+--     One step for Undo. names: the names to offer besides the declared ones. told: pdog.undoable_actions's Done. changed(): a declaration is another one now
+local doing = require("pdog.undoable_actions")
+local invoking = require("actions.action")
+local kinds_in_store = require("search.stored_property_types")
+local property = require("search.property")
+local property_kind = require("search.property_type")
 
 local M = {}
 
@@ -52,7 +52,7 @@ function M.value_param(kind, name, recent)
 	return own
 end
 
-local OFFERED = { "String", "Number", "Boolean", "times.days.Day", "pdog.thing.Thing", "List(String)", "List(Number)", "List(times.days.Day)" }
+local OFFERED = { "String", "Number", "Boolean", "times.days.Day", "pdog.resource.Thing", "List(String)", "List(Number)", "List(times.days.Day)" }
 
 function M.action(kinds, names, told, changed)
 	--: is(kinds, kinds_in_store.PropertyTypeStore); is(names, List(Choice)); is(told, doing.Done); is(changed, Function({}, {}))

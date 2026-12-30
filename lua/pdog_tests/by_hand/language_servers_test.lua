@@ -1,13 +1,13 @@
--- Help with code (lua/pdog/starting/code_help.lua) by servers that are shut in by bwrap: from a field as the app has it to what the server says, and back.
+-- Help with code (lua/pdog/startup/code_help.lua) by servers that are shut in by bwrap: from a field as the app has it to what the server says, and back.
 --
 -- The type checker of this repository, and one that misbehaves (lua/pdog_tests/late_language_server.lua). Those of others are only tried if the environment says where they are, so that nobody needs them: CLANGD, TSC, NIXD, each with the path of the program.
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local languages = require("writing.languages")
-local code_help = require("pdog.starting.code_help")
+local code_help = require("pdog.startup.code_help")
 local text_help = require("pdog.text_help")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local ROOT = assert(support.files.realpath(support.root))
 
 local tests = {}
@@ -78,7 +78,7 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	local own = app(world, { bwrap = world.need("bwrap", "BWRAP") })
 	-- Others of this checkout can run, too, such as in the person's editor.
 	local before = count_running(world, ROOT)
-	local field = own.open(ROOT .. "/lua/pdog/jumps.lua")
+	local field = own.open(ROOT .. "/lua/pdog/text_navigation.lua")
 	pause(world, 600)
 	eq(count_running(world, ROOT), before, "opening starts nothing")
 	put_caret(field, "local function ", "trail_of")
@@ -94,7 +94,7 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	own.said = {}
 	field.help:go_to_definition()
 	wait(world, function() return #own.opened > 0 or #own.said > 0 end, "definition")
-	eq(own.opened[1] and own.opened[1].path, ROOT .. "/lua/ui/field.lua", table.concat(own.said, "; "))
+	eq(own.opened[1] and own.opened[1].path, ROOT .. "/lua/ui/text_field.lua", table.concat(own.said, "; "))
 	-- A mistake that is typed.
 	field:let_change(true)
 	field.edited_text:select(#field:text(), #field:text())

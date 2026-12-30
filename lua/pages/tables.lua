@@ -4,10 +4,10 @@
 --   widths(box) -> least, most: of the table with its border, without margins
 --   width(box, avail) -> how wide it is. avail: how much room there is
 --   lay(box, avail) -> Placed
-local boxes = require("pages.boxes")
-local placed = require("pages.placed")
+local boxes = require("pages.box_tree")
+local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
-local values = require("pages.values")
+local values = require("pages.css_values")
 
 local M = {}
 

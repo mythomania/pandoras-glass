@@ -4,9 +4,9 @@
 --   ServedInterface: interface_name; served_properties(): all of them, as they are now. None can be set. described_members: the XML of its methods and signals
 --     served_methods: by name: each answers or refuses the call
 local connections = require("dbus.connection")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local DBUS = "org.freedesktop.DBus."
 local ERROR = DBUS .. "Error."

@@ -1,5 +1,5 @@
 -- A title bar with a close button, for windows whose compositor doesn't draw one. title_bar(person) -> for ui.window's option frame.
-local arrange = require("ui.arrange")
+local arrange = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
 

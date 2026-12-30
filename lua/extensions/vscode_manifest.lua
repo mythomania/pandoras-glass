@@ -13,7 +13,7 @@
 -- extension without being in its activationEvents is in the source of VS Code, at each `activationEventsGenerator`. VS Code runs the script "vscode:uninstall" with Node.js once the extension is
 -- removed (src/vs/platform/extensionManagement/node/extensionLifecycle.ts).
 local json = require("web.json")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 

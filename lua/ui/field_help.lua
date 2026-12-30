@@ -1,11 +1,11 @@
--- Help while typing in a field (ui.field): marked problems, suggestions for how it goes on, and explanations, from any number of Helpers (writing.helper). This is its state and what the keys do;
--- ui.help_popup shows the popup, and ui.tree the marks.
+-- Help while typing in a field (ui.text_field): marked problems, suggestions for how it goes on, and explanations, from any number of Helpers (writing.language_assistant). This is its state and what the keys do;
+-- ui.help_popup shows the popup, and ui.element_tree the marks.
 --
---   field_help.new({ on, tools, name, wants, say, told, visit }) -> help, for ui.field's help_with. on: the text (text.edit). name: what the Helpers call it, as in their changes. wants(): the settings now
+--   field_help.new({ on, tools, name, wants, say, told, visit }) -> help, for ui.text_field's help_with. on: the text (text.edit). name: what the Helpers call it, as in their changes. wants(): the settings now
 --     say(text): tells the user. told(): the marks or the popup have changed
 --     elsewhere(changes): makes changes in several files, which the user sees first; nil: such changes aren't offered. They have the paths of other files as names, if the folder of the Helper is known
 --     visit(spots, title): goes to the only TextSpot, or lets the user choose one of several; nil: only what is in this text can be gone to
---   help:add(helper, name, folder, waits) -> remove(). name: what this Helper calls the text; nil: as all do. The rest is as writing.helped's, as is help:ask_again(helper)
+--   help:add(helper, name, folder, waits) -> remove(). name: what this Helper calls the text; nil: as all do. The rest is as writing.assisted_text's, as is help:ask_again(helper)
 --   help:edits(): the text is going to be edited
 --   help:marks(from, to) -> the problems to mark in these bytes, sorted. {}: the user doesn't want any
 --   help:can(what) -> whether this command makes sense now: "problems", "complete", "explain", "fix", "definitions", "uses"
@@ -17,11 +17,11 @@
 --     help:hover(at, text): the pointer is over this byte, nil: over none. text: what stands there instead, as Markdown, if it's more than its own words, such as folded lines. help:hold(whether): the pointer is over the popup, which stays then
 --   help:says() -> the popup in words, for a screen reader; "": there is none. field_help.plain(text): Markdown as text. field_help.said(one): one of texts with its kind
 --   help.changes: whoever shows the popup reads it. help:close()
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local edits = require("text.edit")
-local helped = require("writing.helped")
-local helpers = require("writing.helper")
-local pieces = require("text.pieces")
+local helped = require("writing.assisted_text")
+local helpers = require("writing.language_assistant")
+local pieces = require("text.piece_tree")
 local results = require("results")
 local short_markdown = require("documents.short_markdown")
 

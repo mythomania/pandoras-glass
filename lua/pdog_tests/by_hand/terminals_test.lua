@@ -1,7 +1,7 @@
 -- The terminals that a process of its own keeps: lua/pdog_tests/terminal_checks.lua, and what becomes of them when either side ends. It takes long as each test starts such a process and waits for its end.
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local using = require("terminals.using")
+local using = require("terminals.terminal_automation")
 local support = ...
 local checks = support.load("terminal_checks.lua")
 local own_environment, run, screen_with, type_text = checks.environment, checks.run, checks.screen_with, checks.type_text
@@ -10,13 +10,13 @@ local IMPLS = {}
 
 -- In a process of its own, which goes on without this one.
 local function reach_keeper(world, directory, environment)
-	local watching = require("linux.watching")({ c = support.libc, memory = support.memory, socket = world.sockets })
-	local reach = require("linux.keepers")({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = world.sockets, now_ms = world.tools.now_ms }, watching.process, "terminals",
+	local watching = require("linux.watcher")({ c = support.libc, memory = support.memory, socket = world.sockets })
+	local reach = require("linux.daemon_launcher")({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = world.sockets, now_ms = world.tools.now_ms }, watching.process, "terminals",
 		{ private_directory = directory, stays_ms = 300, keeper_numbers = { 4 * 1048576 } })
 	local list = {}
 	for i, entry in ipairs(environment) do list[i] = { name = entry:match("^[^=]+"), value = entry:match("=(.*)$") } end
 	local reach_broken, cut, mend = world.breakable(reach)
-	local terminals, close = require("terminals.reaching")({ tools = world.tools, reach = reach_broken, environment = list })
+	local terminals, close = require("terminals.client")({ tools = world.tools, reach = reach_broken, environment = list })
 	return { terminals = terminals, cut = cut, mend = mend, close = function()
 		close()
 		watching.close()

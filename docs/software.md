@@ -8,7 +8,7 @@ The first step: one list of what is installed, from every source, and (below) wh
 
 ### A source
 
-`lua/software/source.lua` is the interface: a table with functions, one implementation per source, none special.
+`lua/software/software_source.lua` is the interface: a table with functions, one implementation per source, none special.
 
 - `list(told)`: the installed packages. Each has a key, a name, and as far as the source says: version, a description, size, when installed, whether a person asked for it (`true`), it was pulled in (`false`) or the source doesn't say (`nil`), whether that is a guess, where it came from, its folders, its settings folder, the keys of what it needs.
 - `find_owner(path)`: the package a file belongs to. The join below rests on it.
@@ -28,7 +28,7 @@ Every source takes a root that stands before the system's paths, as `--root` of 
 | dpkg (apt) | `software/dpkg.lua` | `/var/lib/dpkg/status`, `/var/lib/dpkg/info/NAME[:ARCH].list`, `/var/lib/apt/extended_states` | made-up only |
 | pacman | `software/pacman.lua` | `/var/lib/pacman/local/NAME-VERSION/desc` and `files` | made-up only |
 | apk | `software/apk.lua` | `/lib/apk/db/installed` (or `/usr/lib/apk/db/installed`), `/etc/apk/world` | made-up only |
-| Files only | `software/loose.lua` | the desktop entries in `$XDG_DATA_HOME/applications` whose program exists and that no package has: AppImages (ELF with "AI" at bytes 9 and 10) and unpacked folders | this computer, and made-up |
+| Files only | `software/unmanaged_apps.lua` | the desktop entries in `$XDG_DATA_HOME/applications` whose program exists and that no package has: AppImages (ELF with "AI" at bytes 9 and 10) and unpacked folders | this computer, and made-up |
 | rpm (dnf, zypper), Snap, Homebrew, winget, MSI, Steam and other shops, pipx, cargo, npm | none | | described only, below |
 
 "Made-up" is the system that `data/tests/software/trial_root.js` writes: a root with a Nix store and database, a system and a profile, a Flatpak installation, a dpkg, a pacman and an apk database, programs that are only files, and settings, all with invented names. The records of dpkg, pacman and apk were written by that script from what I know of the formats, by the same person who wrote the readers: they agree with each other, which doesn't show they agree with a real system. Not one of the three was run against a database that its own tool wrote.

@@ -4,10 +4,10 @@
 --   pandoc_tree.DEEPEST: for json.read
 --   pandoc_tree.pictures(value) -> the pictures in that JSON, as they are in it: changing them changes it
 --   pandoc_tree.write(blocks, title, lose) -> the JSON. lose(what, why, content): something for which there is no place in it, as in a Loss of results
-local dates = require("documents.dates")
+local dates = require("documents.timestamps")
 local documents = require("documents.document")
 local json = require("web.json")
-local nesting = require("documents.nesting")
+local nesting = require("documents.nested_markup")
 local schema = require("net.schema")
 
 local M = {}

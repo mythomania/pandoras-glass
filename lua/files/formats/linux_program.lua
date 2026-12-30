@@ -1,10 +1,10 @@
--- Programs and libraries of Linux and other Unix systems (ELF; System V ABI, gABI 4.1, chapters 4 and 5): a Format of lua/files/inside.lua. What is behind the end of the
+-- Programs and libraries of Linux and other Unix systems (ELF; System V ABI, gABI 4.1, chapters 4 and 5): a Format of lua/files/container_formats.lua. What is behind the end of the
 -- program is a part like the others: an AppImage has a file system there.
 --
 --   linux_program(tools) -> the Format. The parts have these properties: kind: "section" or "appended". name: of a section
 local files = require("files.file")
-local parts = require("files.parts")
-local property = require("finding.property")
+local parts = require("files.embedded_parts")
+local property = require("search.property")
 local results = require("results")
 
 local MAGIC, NOTHING_IN_FILE, MOST_BYTES = "\127ELF", 8, 2 ^ 24

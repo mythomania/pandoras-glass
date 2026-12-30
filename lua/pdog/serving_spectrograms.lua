@@ -1,19 +1,19 @@
--- sound.spectrograms for a device, from what pdog.sound_spectrograms measures: the picture as a window sees it first, in one piece.
+-- audio_analysis.spectrograms for a device, from what pdog.sound_spectrograms measures: the picture as a window sees it first, in one piece.
 --
 --   serving_spectrograms.new({ path_of, open, tiles, look, written, tools }) -> a Spectrograms
 --     path_of(file): where one of the files that the device got is, or nil. open: linux.system's open_film. tiles: pdog.sound_spectrograms' Service
---     look() -> scale, colors: what the settings say. written: a picture.written. tools: now_ms and wake
+--     look() -> scale, colors: what the settings say. written: a image.encoded_image_cache. tools: now_ms and wake
 --
 -- A file stays open for STAYS_MS after it was last asked for, so that the picture follows its look without the file being opened twice. Nobody's window gives the
 -- turns here (pdog.sound_spectrograms), so timers of its own do, which the system's clock runs: several of them can come in a turn of the app's loop.
 local files = require("files.file")
-local films = require("film.film")
+local films = require("video.video")
 local raster = require("draw.raster")
 local results = require("results")
 local sound_spectrograms = require("pdog.sound_spectrograms")
-local spectrograms = require("sound.spectrograms")
+local spectrograms = require("audio_analysis.spectrograms")
 local timers = require("ui.timer")
-local writtens = require("picture.written")
+local writtens = require("image.encoded_image_cache")
 
 local M = {}
 

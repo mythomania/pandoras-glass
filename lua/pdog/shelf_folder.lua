@@ -1,9 +1,9 @@
 -- The shelf as a folder that is only read: what the person put there (clipboard.history), each under a name. A file or folder is what is at its path now. docs/shelf.md
 --
 --   shelf_folder.new({ history, folder_at, path_of, find, tools }) -> ShelfFolder
---     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. now(path) -> where what was at this path is by now (pdog.kept_on_disk's
+--     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. now(path) -> where what was at this path is by now (pdog.disk_references's
 --       now_at), or nil if nothing is known of it; without it, everything is where its entry says. tools: results.Tools
---     find(address, told): pdog.things_at's: what is at an address that has no path
+--     find(address, told): pdog.address_resolution's: what is at an address that has no path
 --   ShelfFolder:
 --     folder: a folders.Folder. What isn't at its path anymore is a link that leads nowhere. What is kept by an address without a path, such as a row of a list or a
 --       web address, is a link to that address: looked for each time the shelf is listed, not followed
@@ -13,13 +13,13 @@
 --     name: stays the same while the program runs
 local files = require("files.file")
 local folders = require("folders.folder")
-local handed = require("pdog.handed")
+local handed = require("pdog.item_transfer")
 local histories = require("clipboard.history")
 local history_folder = require("clipboard.history_folder")
 local results = require("results")
-local shelves = require("clipboard.shelf")
-local things_at = require("pdog.things_at")
-local thing = require("pdog.thing")
+local shelves = require("clipboard.clipboard_history_store")
+local things_at = require("pdog.address_resolution")
+local thing = require("pdog.resource")
 
 local M = {}
 

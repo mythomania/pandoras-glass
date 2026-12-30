@@ -1,9 +1,9 @@
 -- Reads boards for other devices (pdog.board_views).
 --
 --   reading_boards({ tools, readers, side }) -> a BoardViews. tools: of results. readers: boards.reader's, by format. side: of the device
-local board_carried = require("boards.board_carried")
+local board_codec = require("boards.board_codec")
 local board_views = require("pdog.board_views")
-local carried = require("web.carried")
+local carried = require("web.codec")
 local json = require("web.json")
 local opening_boards = require("pdog.opening_boards")
 local readers = require("boards.reader")
@@ -16,7 +16,7 @@ local MOST, AGAIN_MS = 4, 1000
 
 return function(o)
 	--: is(o, Options)
-	local count, kind = 0, board_carried.Item(o.side)
+	local count, kind = 0, board_codec.Item(o.side)
 	local own = { change = function(what, told)
 		local reader = o.readers[what.format]
 		if not reader or count >= MOST then

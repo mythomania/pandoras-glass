@@ -3,23 +3,23 @@
 --
 --   joplin.open({ tools, clock, name, connection, folder, poll_ms, unfinished }, told): tells the notebook.Notebook
 --     connection: with joplin.sign(token) as net.routes' sign. The token is what Joplin shows once its web clipper is switched on
---     folder: where new notes go, by its path "a/b". nil: the first one there is, or else "Inbox". unfinished: as in notes.kept
+--     folder: where new notes go, by its path "a/b". nil: the first one there is, or else "Inbox". unfinished: as in notes.notebook_implementation
 --
--- A note is in exactly one folder. Beside that and its tags, which are in small letters, it has an author and a source_url, and it can be a task as a whole, due at a time (notes.by_id).
+-- A note is in exactly one folder. Beside that and its tags, which are in small letters, it has an author and a source_url, and it can be a task as a whole, due at a time (notes.id_linked_notes).
 -- Links lead to notes and headings. The API can't change a note only if it's still the same, so it's looked at right before, and right after in the list of what was changed; if somebody else was in between, that's told
 -- as unclear. What was there before may be in Joplin's own history of the note then, which has a version every few minutes, unless that's switched off.
 -- Left out: encrypted notes that Joplin couldn't read yet, and those in HTML. Copies that its sync made of two versions are told with "conflict".
-local by_id = require("notes.by_id")
+local by_id = require("notes.id_linked_notes")
 local day_names = require("notes.day_names")
 local header = require("notes.header")
 local http = require("net.http")
-local keepings = require("notes.keeping")
-local kept = require("notes.kept")
+local keepings = require("notes.notebook_backend")
+local kept = require("notes.notebook_implementation")
 local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
-local outcomes = require("services.outcomes")
-local property = require("finding.property")
+local outcomes = require("services.results_from_responses")
+local property = require("search.property")
 local json = require("web.json")
 local results = require("results")
 local service = require("services.joplin")

@@ -8,7 +8,7 @@ local folders = require("folders.folder")
 local http = require("net.http")
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local times = require("services.times")
 

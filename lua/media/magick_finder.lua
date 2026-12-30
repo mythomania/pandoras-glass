@@ -1,12 +1,12 @@
 -- Finds with ImageMagick 7.
 --
---   magick_finder(workshop, memory) -> a PictureFinder (media.finding). workshop: media.workshop's, with the program `magick`
-local finding = require("media.finding")
-local images = require("media.images")
+--   magick_finder(workshop, memory) -> a PictureFinder (media.media_analysis). workshop: media.media_tool_sandbox's, with the program `magick`
+local finding = require("media.media_analysis")
+local images = require("media.pixel_buffer")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 --: Arguments = List(magick.OfMagick)
 

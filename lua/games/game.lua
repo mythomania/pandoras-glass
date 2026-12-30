@@ -17,15 +17,15 @@
 --     key: which one of its library it is, also after a new start and with another title
 --   Library: list_games(told): in no particular order. Lost is what is there, but can't be understood. find_one(key, told): the Entry with this key, as it is now, or nil if there is none
 --
---   game.properties_of(about) -> as finding.property has them, with the names "title", "tag", "note", "played_seconds" and "last_played_at"
---   game.source(tools, library) -> a finding.sources Source of the same, for finding.indexed
+--   game.properties_of(about) -> as search.property has them, with the names "title", "tag", "note", "played_seconds" and "last_played_at"
+--   game.source(tools, library) -> a search.index_source Source of the same, for search.indexed_source
 --   game.findable(library) -> a finding.Findable of its Entries
-local finding = require("finding.finding")
+local finding = require("search.searchable")
 local folders = require("folders.folder")
 local people = require("people.people")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

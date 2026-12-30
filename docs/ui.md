@@ -2,8 +2,8 @@
 
 `lua/ui/` is a retained UI library: a program describes what to show, and the layer does layout, drawing, input, focus and accessibility.
 
-Normally a program describes its UI with `ui.things` (buttons, tables, headings) and styles it with `ui.looks`. This works in windows and web pages and is documented in web.md. In a window, `ui.shown` converts it to the elements of `ui.elements`, which this document is about.
-Use elements directly only for something `ui.things` can't express, such as a terminal; this works only in windows.
+Normally a program describes its UI with `ui.page_description` (buttons, tables, headings) and styles it with `ui.style_sheets`. This works in windows and web pages and is documented in web.md. In a window, `ui.window_renderer` converts it to the elements of `ui.elements`, which this document is about.
+Use elements directly only for something `ui.page_description` can't express, such as a terminal; this works only in windows.
 
 ## Elements
 
@@ -20,7 +20,7 @@ Add a new kind only if a function that returns existing ones can't do it.
 
 ## Updates
 
-Data objects report reads and writes, using `things/changes.lua`:
+Data objects report reads and writes, using `object_store/change_tracking.lua`:
 
 ```lua
 function Songs:get(id)
@@ -39,7 +39,7 @@ If an item isn't loaded yet, the source's `key_at(index)` returns `nil` and star
 
 ## State and identity
 
-If another view of the same data should show it too, it belongs to the data. Otherwise it belongs to the UI and is stored in `ui.kept` under a name: scroll position, focus, selection, active item, half-typed text with its undo history.
+If another view of the same data should show it too, it belongs to the data. Otherwise it belongs to the UI and is stored in `ui.persistent_state` under a name: scroll position, focus, selection, active item, half-typed text with its undo history.
 
 - `kept:out()` returns everything as plain data, `kept.new(saved)` restores it. The program decides where to store it. Passwords are never included.
 - A second presentation of the same view uses the same names and so shares the state. An independent view uses `kept:under("name")`.
@@ -48,7 +48,7 @@ If another view of the same data should show it too, it belongs to the data. Oth
 
 Undo isn't part of the layer. Text fields undo typing; everything else is up to the program.
 
-**Guests:** a part of a tree can have a `ui.kept` of its own (`kept:guest`, `Part.guest`), so that its paths, state, focus and timers are apart from those around it and stay valid when it's shown elsewhere. `pdog/nested.lua` shows whole things that way.
+**Guests:** a part of a tree can have a `ui.persistent_state` of its own (`kept:guest`, `Part.guest`), so that its paths, state, focus and timers are apart from those around it and stay valid when it's shown elsewhere. `pdog/embedded_viewer.lua` shows whole things that way.
 
 ## Layout
 
@@ -64,7 +64,7 @@ Layout takes one pass. An arrangement asks each child for its minimum and prefer
 - When scrolling by more than one view at once, heights are estimated, and scrolling back may end a few pixels off.
 
 **Overlays.** A group with `above` is drawn over everything else but keeps its place in the tree for focus, keys and accessibility. Its `put` function chooses the position and `away` handles clicks outside. Unhandled keys don't leave an overlay, so Delete in a song's menu can't delete the song.
-The context menu of a whole window opens in its own popup (`ui/popped.lua`) and can be larger than the window. Other menus can't.
+The context menu of a whole window opens in its own popup (`ui/menu_popup.lua`) and can be larger than the window. Other menus can't.
 
 ## Input
 
@@ -81,7 +81,7 @@ The UI is brought up to date before each event, so an event never acts on an out
 
 **Painting a value.** A press on a control that holds a yes or no (an `is` with `set`: every checkbox, and the entries of a chooser's group "any"), dragged on by 4 px, is a stroke. The pressed control gets the value a click would give it, and every control like it that the pointer then crosses is set to that value, not switched. The controls like it are those at the same place in a sibling of a keyed element around it: the other checkboxes of its group, or the same checkbox in the other rows of its list; the first one the pointer reaches settles which. The pointer needn't be on the control: its row counts. Escape puts everything back. `kept:stroke` tells the text fields where a stroke begins and ends, so that the edits it makes in a text are one undo step. Nothing else that can be painted has undo steps yet (a chooser's choices aren't undone at all), so nothing else is told. Controls showing "mixed" aren't painted, and neither are radio buttons or menu items. The view doesn't scroll when the pointer reaches its edge.
 
-Commands and their keys are data (`ui/bindings.lua`): code refers to commands, never to keys. The key `character` stands for any that types one. A binding with `if_unused` only applies to a key that neither what has the focus nor another binding has a use for.
+Commands and their keys are data (`ui/input_bindings.lua`): code refers to commands, never to keys. The key `character` stands for any that types one. A binding with `if_unused` only applies to a key that neither what has the focus nor another binding has a use for.
 
 **Not supported:** touch in windows (the window reports it, but the layer ignores it), pinch gestures on touchpads (`zwp_pointer_gestures_v1`), and selecting text across several elements.
 
@@ -120,7 +120,7 @@ With 100,000 songs in a window of 900×1200 pixels, including drawing: selecting
 
 ## Testing
 
-`ui/trial.lua` runs a UI without a window and is used like a person would: `trial:press("button", "Undo")`. After each step it checks whether the UI shows the current state. This finds mistakes the type checker can't: a missing `changes:read`, a duplicate key, a function created inside a part.
+`ui/test_window.lua` runs a UI without a window and is used like a person would: `trial:press("button", "Undo")`. After each step it checks whether the UI shows the current state. This finds mistakes the type checker can't: a missing `changes:read`, a duplicate key, a function created inside a part.
 
 ## Modules
 

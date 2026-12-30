@@ -7,7 +7,7 @@
 --   Table: name. columns: id: which one it is, and what conditions call it: its name, or with more to it if that is "" or there twice. name: as it's written there. letter: what formulas call it. reads: "number" or "moment": all its
 --     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. holds: "text": it makes a text of each number. A row can have more values than there are columns
 --     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed. are_keys_places: a key says where a row is, so another one is called so once something is put before it
---     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
+--     read_rows(asked, told): conditions: all of search.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
 --       "before", "from" a row: that many next to it, or beginning with it, or next to where it would be if it doesn't meet the conditions; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
 --     count_rows(conditions, told): can take long where nothing but going through them tells
 --     read_shape(told): how it's laid out, where the file says so. Known once the table is open, so it can be used for the first frame. nil: the file has no layout
@@ -15,7 +15,7 @@
 --     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
 --   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
 --   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
---     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
+--     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.table_edits)
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
 --   Look: text: the value as the format there writes it. typing: what somebody finds there to change, such as 1.0, if it isn't as tables.typing has it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
 --   Shape: widths: of columns, in letters. rows_in_sight, columns_in_sight: how many of the first ones are frozen. hidden: columns
@@ -44,7 +44,7 @@
 --   tables.kind(value), tables.problem_of(name, kinds, values) -> why this can't be a row of it, or nil
 --   tables.columns(names, letters) -> Columns with ids of their own. tables.letters(number): 28 is "AB"
 --   tables.read(value, reads) -> what it's compared as, where a column reads as numbers or moments
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 local M = {}

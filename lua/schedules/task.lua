@@ -27,7 +27,7 @@
 --     "unknown": none that is known to be missed, but nobody can say it of due
 --     What is due less than slack_seconds before the end of span can still come, and isn't told. That a task is newer than span nobody knows: it looks missed then
 --   Both fail for a task without list_runs
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 local results = require("results")
 
 local M = {}

@@ -1,20 +1,20 @@
 -- What runs on this computer, as a list that can be followed.
 --
---   running_rows({ c, memory, socket, now_ms, root }) -> rows(interval_ms) -> a running.program_rows.Listing of all processes that /proc shows (running.process_rows), as linux.system has it.
+--   running_rows({ c, memory, socket, now_ms, root }) -> rows(interval_ms) -> a processes.program_rows.Listing of all processes that /proc shows (processes.process_rows), as linux.system has it.
 --     interval_ms(): between two times of looking. root: where the program's files are, of which it reads data/kernel/facts.tsv. Nothing is opened before the first call
 --
 -- A file of /proc is read with one buffer in three calls where it's shorter than that, which `stat`, `status` and `io` of a process are.
 -- Names of users are those of /etc/passwd; one that only a directory service knows is said by its number.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
-local machine = require("linux.machine")
+local machine = require("linux.proc_and_sys")
 local memories = require("bind.memory")
-local process_rows = require("running.process_rows")
-local processes = require("running.processes")
+local process_rows = require("processes.process_rows")
+local processes = require("processes.processes")
 local results = require("results")
-local signals = require("running.signals")
+local signals = require("processes.signals")
 local sockets = require("linux.sockets")
-local watching = require("linux.watching")
+local watching = require("linux.watcher")
 
 --: Options = {
 --:   c = libc.Library,

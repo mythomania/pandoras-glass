@@ -112,5 +112,5 @@ function CHECKS.stopping_an_answer(world, own)
 end
 
 
-neighbors.add_watched(IMPLS, "anthropic", require("language_models.model_watched").Models, "models")
+neighbors.add_watched(IMPLS, "anthropic", require("language_models.model_observer").Models, "models")
 return neighbors.each(support, IMPLS, CHECKS)

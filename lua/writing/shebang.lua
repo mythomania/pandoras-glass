@@ -6,8 +6,8 @@
 --   shebang.find(line, installed) -> what a run of the line would start: the path of the program, or nil; then words: the arguments before the file. nil, nil if nobody would be started
 --   shebang.helper({ tools, installed, path }) -> a helper.Helper that marks the line if nothing would be started, and says if the file can't be executed. path(): the file's, nil if it has none yet
 --     It looks when a text is opened, when its first line is another one, and when the same text is asked about again (helped's ask_again), not for edits below the line.
-local helpers = require("writing.helper")
-local installs = require("commands.installed")
+local helpers = require("writing.language_assistant")
+local installs = require("commands.installed_programs")
 local results = require("results")
 
 local M = {}

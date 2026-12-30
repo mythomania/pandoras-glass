@@ -44,12 +44,12 @@
 -- What is made of these:
 --   session.only_reading(session) -> the same without `talk` and answers
 --   session.describe(doing) -> a text for people, with all of what it does
---   session.source(tools, saved) -> a finding.sources Source of the same, for finding.indexed
+--   session.source(tools, saved) -> a search.index_source Source of the same, for search.indexed_source
 --   session.properties_of(session), session.findable(saved) -> for finding (docs/finding.md). It finds by title and directory, not by what was said
-local finding = require("finding.finding")
-local property = require("finding.property")
+local finding = require("search.searchable")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 

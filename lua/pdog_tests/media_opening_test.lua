@@ -1,9 +1,9 @@
--- Opening pictures and films: the same tests for each impl of media.opening's PictureOpener and FilmOpener. lua/pdog_tests/film_test.lua and lua/pdog_tests/picture_test.lua say what the files are.
-local films_of = require("media.films")
-local images = require("media.images")
-local mixing = require("media.mixing")
+-- Opening pictures and films: the same tests for each impl of media.open_media's PictureOpener and FilmOpener. lua/pdog_tests/film_test.lua and lua/pdog_tests/picture_test.lua say what the files are.
+local films_of = require("media.videos")
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local results = require("results")
 local sounds = require("media.sounds")
 local support = ...
@@ -37,7 +37,7 @@ local function file_of(world, path)
 end
 local function open(world, opener, path) return world.value(function(told) return opener.open(file_of(world, path), told) end) end
 local function paint(world, picture, at)
-	return world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = require("media.own_painter")(world.tools, memory, support.hb) }, { picture = picture, scale = 1, at_seconds = at or 0 }, told) end)
+	return world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = require("media.lua_renderer")(world.tools, memory, support.hb) }, { picture = picture, scale = 1, at_seconds = at or 0 }, told) end)
 end
 local function near(image, x, y, wanted, most, what)
 	for channel, value in ipairs(wanted) do
@@ -111,7 +111,7 @@ end
 
 local FOLDER = support.root .. "/data/tests/film/"
 local function samples(world, sound, first, count, rate)
-	return world.value(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = require("media.own_mixer")(world.tools, memory) }, { sound = sound, samples_per_second = rate, channels = 1, first = first, count = count }, told) end)
+	return world.value(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = require("media.lua_mixer")(world.tools, memory) }, { sound = sound, samples_per_second = rate, channels = 1, first = first, count = count }, told) end)
 end
 local function lines(world, texts, from, to) return world.value(function(told) return films_of.lines_between(world.tools, texts, from, to, told) end) end
 
@@ -245,7 +245,7 @@ local function each(impls, checks)
 	return neighbors.each(support, made, wrapped)
 end
 
-local opening_watched = require("media.opening_watched")
-local tests = each(neighbors.watched(PICTURES, opening_watched.PictureOpener), OF_PICTURES)
-for name, test in pairs(each(neighbors.watched(FILMS, opening_watched.FilmOpener), OF_FILMS)) do tests["film_" .. name] = test end
+local open_media_observer = require("media.open_media_observer")
+local tests = each(neighbors.watched(PICTURES, open_media_observer.PictureOpener), OF_PICTURES)
+for name, test in pairs(each(neighbors.watched(FILMS, open_media_observer.FilmOpener), OF_FILMS)) do tests["film_" .. name] = test end
 return tests

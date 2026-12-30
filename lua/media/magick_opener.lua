@@ -1,18 +1,18 @@
 -- Opens pictures with ImageMagick 7: also SVG, and with what the file says of itself.
 --
---   magick_opener(workshop, memory) -> a PictureOpener (media.opening). workshop: media.workshop's, with the program `magick`
+--   magick_opener(workshop, memory) -> a PictureOpener (media.open_media). workshop: media.media_tool_sandbox's, with the program `magick`
 --   The program has to be shut in (linux.commands), as a file can be from anybody: it gets that one file and no network, so an SVG that names others shows nothing there
-local films = require("media.films")
+local films = require("media.videos")
 local files = require("files.file")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
-local opening = require("media.opening")
-local pictures = require("media.pictures")
-local profiles = require("media.profiles")
-local recognizing = require("media.recognizing")
+local opening = require("media.open_media")
+local pictures = require("media.images")
+local profiles = require("media.embedded_profiles")
+local recognizing = require("media.format_detection")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 --: Arguments = List(magick.OfMagick)
 -- seconds: how long this one is seen, or 0 if there's only one

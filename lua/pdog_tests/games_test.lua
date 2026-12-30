@@ -1,13 +1,13 @@
 -- Games: the same tests for each library, with made-up games. Steam is a stand-in: its files are made up as the real ones look, and what takes its addresses is in
 -- here, but starts a real process that looks like Steam's.
-local built_in = require("games.built_in")
+local built_in = require("games.built_in_games")
 local desktop_entries = require("games.desktop_entries")
 local games = require("games.game")
 local mines = require("games.mines")
 local mods = require("games.mods")
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local running = require("games.running")
+local running = require("games.running_games")
 local saves = require("games.saves")
 local steam = require("games.steam")
 local vdf = require("games.vdf")
@@ -110,8 +110,8 @@ function CHECKS.launching(world, own)
 	world.value(world.value(game.launch).quit)
 end
 
-neighbors.add_watched(IMPLS, "from_the_menu", require("games.game_watched").Library, "library")
-neighbors.add_watched(IMPLS, "built_in", require("games.game_watched").Library, "library")
+neighbors.add_watched(IMPLS, "from_the_menu", require("games.game_observer").Library, "library")
+neighbors.add_watched(IMPLS, "built_in", require("games.game_observer").Library, "library")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.what_steam_knows()

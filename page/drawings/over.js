@@ -1,4 +1,4 @@
-// What is drawn over a plane (ui/plane.lua's Over), as the elements of an SVG: a display list as far as drawings use one.
+// What is drawn over a plane (ui/zoomable_plane.lua's Over), as the elements of an SVG: a display list as far as drawings use one.
 /** @typedef {{ x: number, y: number, w: number, h: number, corners?: number[] | undefined, border?: number }} Box */
 /** node: made and kept by whoever draws it. */
 /** @typedef {{ tag: string, all: Record<string, string>, node?: Element }} Piece */

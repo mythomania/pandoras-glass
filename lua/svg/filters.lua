@@ -1,15 +1,15 @@
--- The filters of SVG (Filter Effects Module Level 1) on a svg.layers' Layer.
+-- The filters of SVG (Filter Effects Module Level 1) on a svg.pixel_layers' Layer.
 --
 --   filters.apply(layers, given, steps, o) -> a new Layer as large as `given`, which stays the caller's
 --     o: sx, sy: pixels per unit of the numbers in the steps, across and down; base_x, base_y, base_w, base_h: what `x` and `width` of a step count from, in pixels, with is_box; region: that of the filter
 --   filters.reach(steps, sx, sy) -> how far away a pixel can be that changes another one, in pixels
 -- Steps that aren't in scene.FILTERS leave everything as it is.
 local blending = require("draw.blend")
-local layering = require("svg.layers")
+local layering = require("svg.pixel_layers")
 local memories = require("bind.memory")
 local paths = require("svg.paths")
 local scenes = require("svg.scene")
-local style = require("svg.style")
+local style = require("svg.css_cascade")
 
 local M = {}
 

@@ -1,16 +1,16 @@
 -- What a folder's view says of the repository that the folder is in (repositories.folder_state): a sign on each thing that isn't as in the last version, the same as a
 -- property to show, sort and filter by, and where the folder stands, as a line beside its name. This file has what any view needs of it; who reads the repository is
--- handed in as a Following (pdog.starting.repositories has the one for folders of this computer).
+-- handed in as a Following (pdog.startup.repositories has the one for folders of this computer).
 --
 --   Following: follow(folder_at, changed) -> a Signs, or nil if nothing can be known of that folder. changed(keys, is_all): these things have another status now;
 --     is_all: any of them may. With no keys: where the folder stands is known, or different
 --   Signs: status(key), place(): as they're known now; nil: as in the last version, or not known. is_there(): the folder is in a repository
 --     look(): the folder may be different now. What was known stays until all of it is read again. stop()
---   repository_signs.PART: the id of the Part of pdog.arranging that this is; its property is repository_signs.NAME
+--   repository_signs.PART: the id of the Part of pdog.list_sorting that this is; its property is repository_signs.NAME
 --   repository_signs.sign(status) -> a Sign: text: one character. label: the status for people. state: the state that the look colors it by
 --   repository_signs.says(place) -> "main · 2 ahead, 1 behind origin/main"; nil: nothing is known
 --   repository_signs.supply(supply, signs) -> the same Supply with the status of each thing
-local arranging = require("pdog.arranging")
+local arranging = require("pdog.list_sorting")
 local states = require("repositories.folder_state")
 
 local M = {}

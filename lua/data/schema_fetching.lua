@@ -1,11 +1,11 @@
 -- Downloads one schema: over TLS, and never from this computer or the local network, whatever a name turns out to lead to, unless the person entered that address themselves.
 --
 --   fetching({ to, secure, tools, most_bytes }) -> fetch, as data.schemas takes it. to, secure, tools: linux.network's
-local addresses = require("net.addresses")
+local addresses = require("net.urls")
 local dns = require("net.dns")
 local results = require("results")
 local streams = require("net.streams")
-local visiting = require("net.visiting")
+local visiting = require("net.fetch_url")
 
 --: Allowed = Optional(Function({ String }, { Boolean }))
 --: Options = { create_tcp_connector = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), dependencies = visiting.UrlFetcherDependencies, most_bytes = Number }

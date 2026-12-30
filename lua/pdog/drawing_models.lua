@@ -1,22 +1,22 @@
 -- Has the ModelViews (pdog.model_views) for the models of this computer: what a browser draws them from, and previews.
 --
---   drawing_models.new({ tools, memory, opening, on_disk, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model.opening's. on_disk: pdog.model_files'. written: picture.written's
+--   drawing_models.new({ tools, memory, opening, on_disk, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model_3d.open_model's. on_disk: pdog.model_files'. written: image.encoded_image_cache's
 --     path_of(file): where one of the files that the device got is, or nil. is_alone: only that file is shared with it, and not those that it names
 --     kept: of M.kept(), what this device's models are sent from: it stays when the page is loaded again
 --     most_bytes(): of the buffers of one model, which are in memory while it's sent
 --     page_limits(): what the settings say a web page loads and holds of one model
---     set_of(path), opens(set): the settings of a model, and how it opens with them (pdog.ways.model), for previews
-local cameras = require("model.camera")
+--     set_of(path), opens(set): the settings of a model, and how it opens with them (pdog.viewers.model), for previews
+local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
-local model_opening = require("model.opening")
-local declared_settings = require("pdog.declared_settings")
+local model_opening = require("model_3d.open_model")
+local declared_settings = require("pdog.settings_schema")
 local raster = require("draw.raster")
 local results = require("results")
-local scenes = require("model.scene")
-local sent = require("model.sent")
-local smaller = require("model.smaller")
+local scenes = require("model_3d.scene")
+local sent = require("model_3d.sent")
+local smaller = require("model_3d.texture_downscaling")
 local views = require("pdog.model_views")
-local written_of = require("picture.written")
+local written_of = require("image.encoded_image_cache")
 local files = require("files.file")
 
 local M = {}

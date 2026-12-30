@@ -1,13 +1,13 @@
 -- cable_lights(runner, look) -> the screens.screen_light.ScreenLights of monitors, which are told over their cable (DDC/CI) by ddcutil.
 --
---   runner: runs ddcutil (repositories.running). There is one for the whole computer: one monitor after the other is spoken to, as graphics cards have crashed from several at once
+--   runner: runs ddcutil (repositories.command_queue). There is one for the whole computer: one monitor after the other is spoken to, as graphics cards have crashed from several at once
 --   Listing them speaks to none: only what is asked of one is said to that one. So the list has also those that don't listen.
 --   look(told): the monitors there are: linux.panels.cables. ddcutil would find them, too, but with three or more it speaks to all at the same time (ddcutil 3.0.2, base/parms.h,
 --     DEFAULT_DDC_CHECK_ASYNC_THRESHOLD), so it's always told which one is meant
 local ddcutil = require("commands.made.ddcutil")
 local lights = require("screens.screen_light")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 
 --: Cable = { plug_name = String, screen_name = String, bus = Number }
 --: Level = { now = Number, most = Number }

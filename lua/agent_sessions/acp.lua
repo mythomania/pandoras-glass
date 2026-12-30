@@ -3,7 +3,7 @@
 --
 --   acp.open(tools, known, options, told) -> Running: an AcpAgent, once the program has said what it can do. known: agent_sessions.known's: the same one as for the agent's files, if those are
 --     read too: then it goes on with sessions from there. options:
---     agent_sessions.kept's AgentBasics. Each session has a program of its own, so ending it ends all that it started. its_saved_sessions: only of use for an agent that has_resume and not has_load
+--     agent_sessions.persistent_sessions's AgentBasics. Each session has a program of its own, so ending it ends all that it started. its_saved_sessions: only of use for an agent that has_resume and not has_load
 --     acp_program_path, acp_program_words: what to start. people_call_it: no two agents have the same
 --     version_said: of this program, which the agent is told
 --   AcpAgent: acp_agent: without go_on if it can't go on with a session. It never has go_on_from, as version 1 doesn't have that. acp_saved_ones: nil if it doesn't list its sessions
@@ -14,19 +14,19 @@
 local acp_abilities = require("agent_sessions.acp_abilities")
 local acp_forms = require("agent_sessions.acp_forms")
 local acp_items = require("agent_sessions.acp_items")
-local acp_saved = require("agent_sessions.acp_saved")
+local acp_saved = require("agent_sessions.acp_saved_sessions")
 local acp_updates = require("agent_sessions.acp_updates")
 local json = require("web.json")
-local kept = require("agent_sessions.kept")
-local kept_programs = require("kept_programs.kept_program")
+local kept = require("agent_sessions.persistent_sessions")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local rpc = require("net.rpc")
-local rpc_talking = require("kept_programs.rpc_talking")
-local running = require("agent_sessions.running")
+local rpc_talking = require("persistent_processes.json_rpc_client")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
-local talking = require("kept_programs.talking")
+local talking = require("persistent_processes.message_client")
 
 local M = {}
 

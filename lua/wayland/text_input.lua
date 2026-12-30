@@ -12,7 +12,7 @@
 local libc = require("c.libc")
 local input_methods = require("input.input_method")
 local text_input = require("window.text_input")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 

@@ -1,10 +1,10 @@
 -- Recording what is live: the same tests for each impl of media.recording's Recorder, with sources that are made up. What they make is opened by FFmpeg, as the library.
 -- With RECORD_INTO in the environment it's what one of these tests runs: it records into this folder, and kills itself in the middle.
-local images = require("media.images")
-local mixing = require("media.mixing")
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
-local pieces = require("media.pieces")
+local painting = require("media.rendering")
+local pieces = require("media.chunked_files")
 local recording = require("media.recording")
 local results = require("results")
 local wav = require("media.wav")
@@ -12,8 +12,8 @@ local support = ...
 local memory, eq = support.memory, support.eq
 
 local RATE, PICTURES = 16000, 20
-local function painter(world) return require("media.own_painter")(world.tools, memory, nil) end
-local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
+local function painter(world) return require("media.lua_renderer")(world.tools, memory, nil) end
+local function mixer(world) return require("media.lua_mixer")(world.tools, memory) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 -- Red says which picture of ten it is; a tone of 500 Hz and half of 1.
 local function live(world, seconds)
@@ -21,7 +21,7 @@ local function live(world, seconds)
 	-- It changes in the middle between two pictures, so that rounding doesn't matter.
 	for i = 0, seconds * PICTURES do parts[i + 1] = { seconds = (i == 0 and 0.5 or 1) / PICTURES, picture = { discriminator = "framed", picture = { discriminator = "color", color = { red = i % 10 / 10, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 40, height_px = 20 } } end
 	local film = { seconds = seconds, picture = { discriminator = "sequence", parts = parts }, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {} }
-	return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = PICTURES, samples_per_second = RATE, channels = 2 }))
+	return assert(require("media.live_video")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = PICTURES, samples_per_second = RATE, channels = 2 }))
 end
 
 -- They leave what else a check needs in world.with: a cutter for its files, and how they end.
@@ -169,4 +169,4 @@ if is_told then return neighbors.each(support, { here = IMPLS.of_our_own }, { un
 	end)
 end }) end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.recording_watched").Recorder), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.recording_observer").Recorder), CHECKS)

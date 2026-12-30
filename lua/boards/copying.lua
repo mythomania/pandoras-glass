@@ -1,6 +1,6 @@
 -- Items of a board (boards.board) on the clipboard, and on their way to another board, which may be of another kind.
 --
---   copying.TYPE: the type under which they're offered to this program: a Board with only them, as boards.board_carried writes it. What an item has that no Board says, such as Excalidraw's hand-drawn look, isn't copied;
+--   copying.TYPE: the type under which they're offered to this program: a Board with only them, as boards.board_codec writes it. What an item has that no Board says, such as Excalidraw's hand-drawn look, isn't copied;
 --     a duplicate doesn't have it either
 --   copying.write(board) -> the text of that type. copying.read(text) -> the Board, or nil if it isn't one
 --   copying.text_of(board) -> the texts on it, for other programs, or nil if it has none
@@ -9,11 +9,11 @@
 --     What the board can't have (its holds) is left out, or loses what it can't keep: a shape with a text becomes that text, a turned item is upright. Lines hold on to the copies, as changing.copies has it
 --     Colors stay between boards that both have fills or both have none: where there are none, as in JSON Canvas, the color is that of the whole card, and the black of a line would make a black card
 local boards = require("boards.board")
-local board_carried = require("boards.board_carried")
-local carried = require("web.carried")
-local changing = require("boards.changing")
+local board_codec = require("boards.board_codec")
+local carried = require("web.codec")
+local changing = require("boards.dependent_edits")
 local json = require("web.json")
-local painting = require("boards.painting")
+local painting = require("boards.item_renderer")
 local saved_board = require("boards.saved_board")
 
 local M = {}
@@ -26,7 +26,7 @@ M.TYPE = "application/x-pdog-board"
 -- In units of the board: what a card is larger than the text in it.
 local CARD_EDGE = 32
 
-local kind = board_carried.Board(carried.DATA)
+local kind = board_codec.Board(carried.DATA)
 
 function M.write(board)
 	--: is(board, Board)

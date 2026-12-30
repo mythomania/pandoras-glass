@@ -1,0 +1,157 @@
+-- The view "Sound connections" (pdog.viewers.sound_connections): its address, the line in `begins` that hands out what gives and takes sound, the action that opens it, and
+-- what its Way gets of this computer.
+--
+--   sound_connections.places({ sys, open, saving, state, log }) -> { begins, tools, listed }, as pdog.startup.lists has them. open(at, title): shows what is at an address.
+--     saving: files.save_queue's, and state: the folder of the app's state, where the remembered connections are kept (KEPT)
+--     listed: nil without a sound server. Else listing(): the same things as a list (pdog.sound_stream_list), which pdog.startup.lists gives an address
+--   sound_connections.AT: the address of the view
+--   sound_connections.said(sys) -> the options of the Way: the icons of programs, what their desktop entries call them, and the windows of all programs
+--
+-- The graph is linux.system's sound_graph: the user's PipeWire server, with what its session manager lets this user connect. A system without one has the view too, which
+-- then says that it can't show anything.
+-- The connections that a person made in the view are remembered from the start on, with or without a window (audio_io.remembered_connections): its keeper follows the graph
+-- only while something is remembered, so the server isn't looked for before that.
+-- Icons are read from the desktop entries and icon folders of $XDG_DATA_HOME and $XDG_DATA_DIRS (XDG Base Directory Specification 0.8), which are files that any program
+-- of the user can read. Windows are what sway or Hyprland tell every program of the session: titles, process numbers and application ids.
+local abilities = require("computer.platform_interface")
+local connection_keeper = require("audio_io.connection_keeper")
+local icon_files = require("applications.icon_files")
+local programs = require("pdog.program")
+local savings = require("files.save_queue")
+local json = require("web.json")
+local results = require("results")
+local sound_rows = require("pdog.sound_rows")
+local view = require("pdog.viewers.sound_connections")
+local values = require("web.argument_validation")
+
+local M = {}
+
+--: local Json = json.Json
+--: local Identity = connection_keeper.Identity
+--: local Remembered = connection_keeper.SavedConnection
+
+local AT = "sound_connections"
+M.AT = AT
+-- Pixels: as large as a tile shows an icon on a screen of twice the density.
+local ICON = 64
+-- The file in the state folder: { "remembered": [ { "from": Identity, "to": Identity } ] }, an Identity as audio_io.remembered_connections has it.
+local KEPT = "sound_connections.json"
+-- What the app itself is called there (its app_id, pdog.startup.main), and was before its name changed.
+local OWN, EARLIER_OWN = "pdog", "^everything$"
+
+
+local function identity_out(one)
+	--: is(one, Identity)
+	--: returns(Json)
+	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
+	if one.stream_description then fields.about = one.stream_description end
+	if one.program_file then fields.program_file = one.program_file end
+	if one.icon_name then fields.icon_name = one.icon_name end
+	if one.last_stream_description then fields.said = one.last_stream_description end
+	return { discriminator = "object", fields = fields }
+end
+local function identity_in(value)
+	--: is(value, Optional(Json))
+	--: returns(Identity)
+	local f = values.fields(value)
+	local function text(given)
+		--: is(given, Optional(Json))
+		--: returns(Optional(String))
+		return type(given) == "string" and given or nil
+	end
+	return { is_source = values.boolean(f.gives), endpoint_type = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), stream_description = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
+end
+-- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
+local function kept(saving, path, log)
+	--: is(saving, savings.Saving); is(path, String); is(log, Function({ String }, {}))
+	--: returns(Function({}, { List(Remembered) }), Function({ List(Remembered) }, {}))
+	return function()
+		local all = {} --: is(all, List(Remembered))
+		local text = saving.read(path)
+		local read = text and json.read_any(text)
+		pcall(function()
+			for _, one in ipairs(values.items(values.fields(read).remembered)) do
+				pcall(function()
+					local f = values.fields(one)
+					all[#all + 1] = { source = identity_in(f.from), destination = identity_in(f.to) }
+				end)
+			end
+		end)
+		return all
+	end, function(all)
+		--: is(all, List(Remembered))
+		local items = {} --: is(items, List(Json))
+		for i, one in ipairs(all) do items[i] = { discriminator = "object", fields = { from = identity_out(one.source), to = identity_out(one.destination) } } end
+		saving.replace(path, json.write_any({ discriminator = "object", fields = { remembered = { discriminator = "list", items = items } } }), function(ok, why)
+			if not ok then log("Can't save the remembered sound connections: " .. (why or "unknown")) end
+		end)
+	end
+end
+
+--: Sounds = { listing = Function({}, { sound_rows.Listing }) }
+--: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.Saving, state = String, log = Function({ String }, {}) }
+
+local function create_sound_connection_roots(o)
+	--: is(o, Options)
+	local sys = o.sys
+	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
+	local graph = sys.sound_graph
+	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
+	local keeper = graph and require("audio_io.remembered_connections").create_connection_store({ graph = graph, event_loop = tools, read = read, write = write })
+	if not keeper then
+		-- Without a sound server: a keeper of a graph that can't be looked at, so that the view opens and says so.
+		local function refuse(told) return results.deliver_later(tools, told, results.failed("PipeWire is required")) end
+		local function refuse_change(_, told) return refuse(told) end
+		local function follow()
+			--: returns(results.Operation)
+			return { cancel = function() end }
+		end
+		keeper = { graph = { read_graph = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, read_connections = refuse, follow = follow, remember = refuse_change, add_connection = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.ConnectionStore)
+	end
+	local listing = nil --: is(listing, Optional(sound_rows.Listing))
+	local listed = graph and { listing = function()
+		local told = M.get_viewer_options(sys)
+		local all = listing or require("pdog.sound_stream_list").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
+		listing = all
+		return all
+	end } or nil --: is(listed, Optional(Sounds))
+	local kept_by = keeper
+	local tool = { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } --: is(tool, programs.General)
+	return { listed = listed, begins = { [AT] = function(side) return require("audio_io.connection_keeper_codec").ConnectionStore(side).write(kept_by, AT) end },
+		tools = { tool } }
+end
+
+-- One for each system, so that the desktop entries are read once for the view and the list.
+local saids = weak_map() --: is(saids, Map(abilities.Computer, view.Options))
+function M.get_viewer_options(sys)
+	--: is(sys, abilities.Computer)
+	--: returns(view.Options)
+	local made = saids[sys]
+	if made then return made end
+	local icons = nil --: is(icons, Optional(icon_files.Icons))
+	local function icons_now()
+		if icons then return icons end
+		local home, own, others = sys.getenv("HOME"), sys.getenv("XDG_DATA_HOME"), sys.getenv("XDG_DATA_DIRS")
+		if not own or own == "" then own = home and home .. "/.local/share" end
+		if not others or others == "" then others = "/usr/local/share:/usr/share" end
+		local folders = { own }
+		for one in others:gmatch("[^:]+") do if one:sub(1, 1) == "/" then folders[#folders + 1] = (one:gsub("(.)/+$", "%1")) end end
+		local found = icon_files.new({ data_folders = folders, list = function(path)
+			local names = {}
+			for i, one in ipairs(sys.files.list(path) or {}) do names[i] = one.name end
+			return names
+		end, read_file = function(path) return (sys.files.read_file(path)) end, find_file_type = function(path) return sys.files.find_file_type(path) end })
+		icons = found
+		return found
+	end
+	local options = { icon = function(names, told)
+		local path = icons_now().find_icon_path(names)
+		if not path then return told(nil) end
+		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
+	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
+	saids[sys] = options
+	return options
+end
+
+M.places = create_sound_connection_roots
+return M

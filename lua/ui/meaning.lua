@@ -11,10 +11,10 @@
 --   meaning:focus() -> the id of the focused element; in a view, that of the active item
 --   meaning:at(x, y) -> the id of the innermost element there
 --   meaning:press(id), meaning:show(id), meaning:take_focus(id) -> whether that was possible
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local tree = require("ui.tree")
+local tree = require("ui.element_tree")
 
 local M = {}
 

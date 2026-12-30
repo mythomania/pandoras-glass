@@ -4,7 +4,7 @@
 --   header.written(properties, body) -> the content. header.read(content) -> the properties, and how many bytes come before the body. header.title(properties)
 --   header.name: "title", which is always there, and only once
 local json = require("web.json")
-local property = require("finding.property")
+local property = require("search.property")
 local schema = require("net.schema")
 
 local M = {}

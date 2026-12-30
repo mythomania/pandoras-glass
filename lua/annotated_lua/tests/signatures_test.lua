@@ -7,7 +7,7 @@ local syntax = require("annotated_lua.syntax")
 local source_edits = outside.library("text.source_edits")
 local top_signatures = require("annotated_lua.top_signatures")
 outside.library("results")
-outside.library("writing.helper")
+outside.library("writing.language_assistant")
 
 -- { what it is about, before, after }; without `after` nothing is wrong with it
 local MOVED = {

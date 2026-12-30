@@ -3,7 +3,7 @@
 --   opencode_saved(options) -> a session.SavedSessions. options:
 --     tools. known: agent_sessions.known's
 --     folder, name: the folder.Folder where the file is, and what it's called: "opencode.db"
---     open() -> a things.rows Database of this file that can only be read, or nil and why. Each reading has its own, for as long as it takes
+--     open() -> a object_store.sqlite_database Database of this file that can only be read, or nil and why. Each reading has its own, for as long as it takes
 --
 -- The forms are what version 2.3.0 wrote, and those before it, whose table was called "session" and had fewer columns. A message can have several things in it: each is an entry.
 -- What a session delegated isn't in the list, as it's found in the session.
@@ -11,7 +11,7 @@ local folders = require("folders.folder")
 local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
-local rows = require("things.rows")
+local rows = require("object_store.sqlite_database")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 

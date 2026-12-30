@@ -1,9 +1,9 @@
 -- The names that items, edits and boards have where they're saved and on the clipboard. They stay as they are when the fields of boards.board get other names, so what people have saved stays readable, and
 -- another version of the program can read what this one copies.
 --
---   saved_board.write_text(json) -> the text of what boards.board_carried made, with the saved names
+--   saved_board.write_text(json) -> the text of what boards.board_codec made, with the saved names
 --   saved_board.to_saved(json) -> the same as Json
---   saved_board.from_saved(json) -> what boards.board_carried reads
+--   saved_board.from_saved(json) -> what boards.board_codec reads
 local json = require("web.json")
 
 local M = {}

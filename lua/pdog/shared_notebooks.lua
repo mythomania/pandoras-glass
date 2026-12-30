@@ -1,19 +1,19 @@
 -- The notebooks that a device can search in what is shared with it, for pdog.notes_source and pdog.task_source: those in the shared folder, or the shared folder itself if it's in one.
 --
 --   shared_notebooks.of(all, path, name, is_single) -> the Shared ones. all: note_files.Folder of every notebook. path, name: of the shared folder. is_single: only one of its files is shared
---   shared_notebooks.new(tools, reach, root, list) -> Places. root: pdog.looking's, without a path. list() -> the Shared ones now
+--   shared_notebooks.new(tools, reach, root, list) -> Places. root: pdog.open_folder_search's, without a path. list() -> the Shared ones now
 --   Shared: names: the folders that lead to it from the shared one, outermost first. path: where it is on disk, for its index; nil: an index would find what isn't shared
---   Places: folders, roots, path_of and read as the two sources and pdog.looking take them. Paths begin at the shared folder, so nothing says where that is
+--   Places: folders, roots, path_of and read as the two sources and pdog.open_folder_search take them. Paths begin at the shared folder, so nothing says where that is
 -- Everything is reached through root's folder, one name after the other, so that nothing is found which the device couldn't open.
 local folders = require("folders.folder")
-local in_folder = require("notes.in_folder")
-local looking = require("pdog.looking")
+local in_folder = require("notes.note_folder")
+local looking = require("pdog.open_folder_search")
 local note_files = require("pdog.note_files")
 local notes_source = require("pdog.notes_source")
 local percent = require("web.percent")
-local reaching = require("pdog.reach")
+local reaching = require("pdog.resource_client")
 local results = require("results")
-local thing = require("pdog.thing")
+local thing = require("pdog.resource")
 
 local M = {}
 

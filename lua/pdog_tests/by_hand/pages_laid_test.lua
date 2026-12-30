@@ -1,20 +1,20 @@
--- Where lua/pages/laid.lua puts everything, against where Chromium does with the same font: fixed pages, and random ones.
+-- Where lua/pages/page_layout.lua puts everything, against where Chromium does with the same font: fixed pages, and random ones.
 --
 -- PAGES: how many random ones (150); SEED: the first of them (1). NEAR: how far something may be off, in pixels (1). SHRINK: how many of
 -- the random ones that differ are made as small as they can be (0).
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 local support = ...
-local boxes = require("pages.boxes")
+local boxes = require("pages.box_tree")
 local fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
 local html = require("pages.html")
-local inline = require("pages.inline")
+local inline = require("pages.inline_formatting")
 local json = require("web.json")
-local laid = require("pages.laid")
-local outside = require("pages.outside")
+local laid = require("pages.page_layout")
+local outside = require("pages.unsupported_features")
 local styles = require("pages.styles")
 local system_fonts = require("text.system_fonts")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 
 local T = {}
 -- All of it in the one font that is here.

@@ -4,7 +4,7 @@
 --
 -- A source that can't be listed is a loss of the list, and the others are shown; if none can, listing fails with the reason of the first.
 -- It follows the sources only while it's followed itself.
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local rows = require("schedules.service_rows")
 local schedules = require("schedules.service")

@@ -7,12 +7,12 @@ local css = require("pages.css")
 local eq = support.eq
 local html = require("pages.html")
 local json = require("web.json")
-local known_values = require("pages.known_values")
+local known_values = require("pages.browser_css_values")
 local media = require("pages.media")
 local properties = require("pages.properties")
 local styles = require("pages.styles")
-local tree = require("pages.tree")
-local values = require("pages.values")
+local tree = require("pages.dom_tree")
+local values = require("pages.css_values")
 
 local T = {}
 

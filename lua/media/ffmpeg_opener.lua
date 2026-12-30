@@ -1,25 +1,25 @@
 -- Opens films with the programs FFmpeg and ffprobe, as they are installed.
 --
---   ffmpeg_opener({ tools, memory, ffmpeg, ffprobe, place, folder, environment }) -> a FilmOpener (media.opening). ffmpeg, ffprobe: the programs. place and folder: the same one, which is
+--   ffmpeg_opener({ tools, memory, ffmpeg, ffprobe, place, folder, environment }) -> a FilmOpener (media.open_media). ffmpeg, ffprobe: the programs. place and folder: the same one, which is
 --     only for this
 --   It starts a program for each picture and each piece of sound, which takes 50 ms or more: it's for a few, and not for playing. The programs have to be shut in (linux.commands), as a file can
 --   be from anybody: they get that one file, which they can't change, and no network
-local copies_of = require("media.copies")
-local commands = require("commands.running")
+local copies_of = require("media.temporary_copies")
+local commands = require("commands.process_runner")
 local ffmpeg = require("commands.made.ffmpeg")
-local films = require("media.films")
+local films = require("media.videos")
 local folders = require("folders.folder")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local opening = require("media.opening")
-local pictures = require("media.pictures")
-local places = require("commands.places")
-local probed = require("media.probed")
+local mixing = require("media.audio_mixing")
+local opening = require("media.open_media")
+local pictures = require("media.images")
+local places = require("commands.path_capabilities")
+local probed = require("media.ffprobe_output")
 local results = require("results")
 local sounds = require("media.sounds")
 local srt = require("media.srt")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local floor, max = math.floor, math.max
 

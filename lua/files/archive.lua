@@ -1,6 +1,6 @@
 -- The part that all archive formats share: presents a File as a Folder. Every change writes a new File. For formats that store files with paths.
 --
---   archive({ tools, codec }) -> a Format of lua/files/inside.lua. The codec implements one format:
+--   archive({ tools, codec }) -> a Format of lua/files/container_formats.lua. The codec implements one format:
 --     name, recognize: as in the Format
 --     list(steps, file, fail, next_): next_(listing), with everything at once. Item: path: as stored; items that lead outside aren't shown. file_id: equal for entries that are the
 --       same file. items: in the order of unpacking
@@ -15,10 +15,10 @@
 -- A Writing into an archive doesn't block other changes. It fails at the end if there were any, because it would undo them.
 local files = require("files.file")
 local folders = require("folders.folder")
-local insides = require("files.inside")
-local places_of = require("folders.places")
+local insides = require("files.container_formats")
+local places_of = require("folders.path_locations")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 local M = {}
 

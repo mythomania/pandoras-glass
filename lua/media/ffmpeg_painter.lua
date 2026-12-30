@@ -1,19 +1,19 @@
 -- Paints with the program FFmpeg (docs/making.md), in 16 bits for each number.
 --
---   ffmpeg_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_painter(workshop, memory) -> a Painter (media.rendering). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   It can't paint SVG, as most builds can't. Its own gblur, overlay and rotate aren't used, as they mean something else: gblur is up to 19 of 255 off.
-local by_formula = require("media.by_formula")
+local by_formula = require("media.formula_compositing")
 local ffmpeg = require("commands.made.ffmpeg")
 local formulas = require("media.formulas")
 local formula_text = require("media.formula_text")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local ceil, max, min = math.ceil, math.max, math.min
 

@@ -10,8 +10,8 @@
 --   menu:sub(item) -> the submenu of an item, to be described inside of the item in the same way
 --   The active item is the one that has the focus. Hovering over an item makes it active. After a delay, its submenu opens, or
 --   that of another item closes. A submenu opened by the pointer has no active item until one is hovered over.
-local asking = require("ui.asking")
-local changes = require("things.changes")
+local asking = require("ui.item_queries")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local timers = require("ui.timer")
 local type_ahead = require("ui.type_ahead")

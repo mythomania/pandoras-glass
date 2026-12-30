@@ -10,7 +10,7 @@
 --       Found: entry, type: what only the description finds has the entry, and its type unless there can't be such a name
 local descriptions = require("data.description")
 local language = require("data.language")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

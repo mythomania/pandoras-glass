@@ -1,6 +1,6 @@
-// Asks Chromium and Firefox which single words, and which kinds of numbers, each property takes, for lua/pages/known_values.lua. In: the names of the properties, with spaces.
+// Asks Chromium and Firefox which single words, and which kinds of numbers, each property takes, for lua/pages/browser_css_values.lua. In: the names of the properties, with spaces.
 //
-//   CHROMIUM=... FIREFOX=... bin/luajit lua/pdog_tests/apart.lua node data/browsers/words.mjs names.txt > lua/pages/known_values.lua
+//   CHROMIUM=... FIREFOX=... bin/luajit lua/pdog_tests/apart.lua node data/browsers/words.mjs names.txt > lua/pages/browser_css_values.lua
 import { launch } from "./driver.js";
 import fs from "node:fs";
 

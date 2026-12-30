@@ -1,7 +1,7 @@
 -- What a control is to the user, and the input that it receives. Independent of appearance, position, fonts and drawing, so it's the same in a window, in a page and in tests.
 local bars = require("ui.bar")
-local field = require("ui.field")
-local selections = require("window.selections")
+local field = require("ui.text_field")
+local selections = require("window.data_exchange")
 
 local M = {}
 

@@ -2,9 +2,9 @@
 --
 --   checking_backgrounds.new({ read, home, told }) -> { check, check_all }. read: linux.system's read_picture. told(text, why): why is for the log
 --     check(file): this one, even if it could be read before. check_all(layers): those of these layers of the settings that couldn't be read or weren't looked at yet
-local declared_settings = require("pdog.declared_settings")
-local pictures = require("picture.picture")
-local sources = require("film.source")
+local declared_settings = require("pdog.settings_schema")
+local pictures = require("image.image")
+local sources = require("video.video_source")
 
 local M = {}
 

@@ -5,7 +5,7 @@
 --   content_lines.parse(format, text) -> values, notes, names. A list, one for each "VCALENDAR" or "VCARD" in it. notes: what isn't as the grammar says.
 --     names: which component each of the values is, as some hand around a lone "VEVENT"
 --   content_lines.write(format, value, name) -> text. name: which component it is, or nil for the outermost
---   Format: names: its Types (net.types), by the names of the components. top: which component is the outermost
+--   Format: names: its Types (net.service_types), by the names of the components. top: which component is the outermost
 --
 -- A component is a record. Its properties are fields under their own names, { value, parameters }, and a list of these if there can be several; the
 -- components in it are lists. The value is a text without its escapes, a number, or as it's written: "20260102T100000". What the grammar separates with
@@ -14,7 +14,7 @@
 local abnf = require("net.abnf")
 local json = require("web.json")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 

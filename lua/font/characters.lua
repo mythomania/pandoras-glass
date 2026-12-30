@@ -1,6 +1,6 @@
 -- The characters of a font by the blocks of Unicode. A character's place counts from 1, in the order of the code points.
 --
---   characters.sections(ranges, blocks) -> those blocks that the font has something of: name, first: the place of its first character, count. ranges: as in font.reading's Face; blocks: of unicode.names
+--   characters.sections(ranges, blocks) -> those blocks that the font has something of: name, first: the place of its first character, count. ranges: as in font.font_reader's Face; blocks: of unicode.names
 --   characters.at(ranges, place) -> its code point
 local names = require("unicode.names")
 

@@ -1,15 +1,15 @@
--- The unfinished tasks that are written in the person's notes, as a source of the search window (pdog.sources). Picking one opens its note.
+-- The unfinished tasks that are written in the person's notes, as a source of the search window (pdog.palette_sources). Picking one opens its note.
 --
 --   task_source({ id, label, scope, folders, look, path_of, read, open, tasks_of }) -> a sources.Source: all as pdog.notes_source has them. tasks_of: note_files.tasks'
 --   Nothing knows the tasks of a notebook without reading its notes, so only the note files that the search finds for the typed words are read, the first MOST_NOTES, and of their
 --   tasks those are listed whose own text has the words. Nothing that was read is kept.
-local looking = require("pdog.looking")
-local keepings = require("notes.keeping")
+local looking = require("pdog.open_folder_search")
+local keepings = require("notes.notebook_backend")
 local note_files = require("pdog.note_files")
 local notes_source = require("pdog.notes_source")
 local results = require("results")
-local sources = require("pdog.sources")
-local texts = require("unicode.texts")
+local sources = require("pdog.palette_sources")
+local texts = require("unicode.text_operations")
 
 --: local Folder = note_files.Folder
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, path_of = Function({ String }, { Optional(String) }), read = notes_source.Read, open = Function({ String, String }, {}), tasks_of = note_files.TasksOf }

@@ -1,17 +1,17 @@
--- All commands for editing text, except typing itself. ui.typing runs them by their shortcuts, and programs offer those with a label in menus and the command palette (typing.actions).
+-- All commands for editing text, except typing itself. ui.text_field_renderer runs them by their shortcuts, and programs offer those with a label in menus and the command palette (typing.actions).
 --
 --   text_commands.list: Command:
---     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.bindings
---     changes: only for editable texts. moves: only moves the caret, so with several lines also only for editable ones: elsewhere no caret is seen, and the key scrolls lines: only for texts with several lines. code: only for texts with a ui.field Code. compares: only while the text is compared with another version
+--     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.input_bindings
+--     changes: only for editable texts. moves: only moves the caret, so with several lines also only for editable ones: elsewhere no caret is seen, and the key scrolls lines: only for texts with several lines. code: only for texts with a ui.text_field Code. compares: only while the text is compared with another version
 --     swaps: only if that other version can be edited too (ui.compared)
 --     helps: only where the field's help can do this now (ui.field_help's can)
 --     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
 --   text_commands.bindings: the shortcuts, for bindings.bind, with the scope "text"
-local bindings = require("ui.bindings")
+local bindings = require("ui.input_bindings")
 local brackets = require("text.brackets")
 local controls = require("ui.control")
 local editor = require("text.editor")
-local field = require("ui.field")
+local field = require("ui.text_field")
 local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local line_edits = require("text.line_edits")

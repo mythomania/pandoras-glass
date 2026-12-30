@@ -28,7 +28,7 @@
 --   Not software: paths that are single files (units, scripts, patches) are left out.
 local json = require("web.json")
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 local sqlite = require("tables.sqlite")
 
 --: Options = {

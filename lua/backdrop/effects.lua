@@ -1,4 +1,4 @@
--- What is done to what lies behind a surface: a list of effects, applied one after another. Without drawing: that's in backdrop.behind.
+-- What is done to what lies behind a surface: a list of effects, applied one after another. Without drawing: that's in backdrop.backdrop_renderer.
 --
 --   effects.KINDS, effects.kind(id). effects.SURFACES: which surfaces have a list of their own
 --   effects.usual(): what windows have if the settings don't say
@@ -8,18 +8,18 @@
 --   effects.css(list) -> CSS's backdrop-filter
 --   effects.noise(list) -> how strong its noise is, for a page, which draws that itself
 --   effects.key(list) -> a text that is the same for lists that do the same
-local blur = require("backdrop.kinds.blur")
-local color = require("backdrop.kinds.color")
-local noise = require("backdrop.kinds.noise")
-local fisheye = require("lens.kinds.fisheye")
-local glass = require("lens.kinds.glass")
-local gravity = require("lens.kinds.gravity")
-local magnifier = require("lens.kinds.magnifier")
+local blur = require("backdrop.effect_types.blur")
+local color = require("backdrop.effect_types.color")
+local noise = require("backdrop.effect_types.noise")
+local fisheye = require("lens.lens_types.fisheye")
+local glass = require("lens.lens_types.glass")
+local gravity = require("lens.lens_types.gravity")
+local magnifier = require("lens.lens_types.magnifier")
 local declared = require("data.declared")
 local json = require("web.json")
-local kinds = require("backdrop.kind")
+local kinds = require("backdrop.effect_interface")
 local lenses = require("lens.lens")
-local types = require("net.types")
+local types = require("net.service_types")
 
 --: local Json = json.Json
 --: local Effect = kinds.Effect
@@ -31,7 +31,7 @@ M.SURFACES = { "window", "finder", "menu", "marking", "panel" } --: is(M.SURFACE
 -- A blur with a smaller radius leaves the shapes behind letters as distracting as they were (logical pixels).
 local BLURRED = 4
 
--- backdrop.behind stretches a lens over the box.
+-- backdrop.backdrop_renderer stretches a lens over the box.
 local function of_lens(lens)
 	--: is(lens, lenses.LensType)
 	--: returns(Kind)

@@ -1,6 +1,6 @@
--- A text as a tree of pieces (text.pieces), against the same edits on a string.
+-- A text as a tree of pieces (text.piece_tree), against the same edits on a string.
 local handed = require("pdog_tests.handed")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 local brackets = require("data.brackets")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)

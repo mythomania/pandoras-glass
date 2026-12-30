@@ -5,7 +5,7 @@
 --     pages: id -> { id, values: name -> what a property has for its type, text, is_in_trash, edited }
 --     refuse_next: how many requests from now on hear that there were too many
 local server = require("pdog_tests.net_server")
-local dates = require("documents.dates")
+local dates = require("documents.timestamps")
 local json = require("web.json")
 
 local M = {}

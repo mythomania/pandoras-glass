@@ -1,13 +1,13 @@
--- SVG files for picture.picture, as its Drawings: what the program does for the process that draws them (svg.work).
+-- SVG files for image.image, as its Drawings: what the program does for the process that draws them (svg.sandboxed_svg_renderer).
 --
 --   drawings({ fonts, wake, now_ms }) -> a Drawings. fonts: of the system, as text.fonts has them; wake, now_ms: as linux.system has them
 local fonts = require("text.fonts")
-local letters = require("svg.letters")
-local pictures = require("picture.picture")
-local prepared = require("svg.prepared")
-local processes = require("locked.process")
-local recognizing = require("media.recognizing")
-local texts = require("svg.texts")
+local letters = require("svg.text_outlines")
+local pictures = require("image.image")
+local prepared = require("svg.resolved_svg")
+local processes = require("sandboxed_process.process")
+local recognizing = require("media.format_detection")
+local texts = require("svg.text_layout")
 
 --: Options = { fonts = letters.FontProvider, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
@@ -53,10 +53,10 @@ return function(o)
 			end
 			look(1)
 		end
-		-- Never before picture.picture is done with what it does now.
+		-- Never before image.image is done with what it does now.
 		o.schedule(some, 0)
 	end
 
-	local own = { module = "svg/work", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
+	local own = { module = "svg/sandboxed_svg_renderer", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
 	return own
 end

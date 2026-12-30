@@ -1,5 +1,5 @@
--- The waveform of whole audio files on a disk (film.film's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
--- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (film.peaks), gives way
+-- The waveform of whole audio files on a disk (video.video's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
+-- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (video.peaks), gives way
 -- to files of which nothing is known yet: its measuring is ended and begun anew when no such file waits, and what is shown of it meanwhile stays.
 --
 --   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, unix_time, log }) -> Service
@@ -13,11 +13,11 @@
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. Until is_complete it may cover only the beginning of the file, or all of it coarsely (is_whole). The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
-local films = require("film.film")
+local films = require("video.video")
 local hash = require("web.hash")
-local indexed = require("finding.indexed")
+local indexed = require("search.indexed_source")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local raster = require("draw.raster")
 local toolbars = require("ui.toolbar")
 
@@ -59,7 +59,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 -- How many files' peaks stay in memory (25 kB each).
 local KEPT = 256
--- 3: after the pairs a bit for each (film.film's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
+-- 3: after the pairs a bit for each (video.video's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
 local HEAD = "pdog peaks 3"
 -- A tile's waveform is enlarged so that its loudest stretch just reaches the tile's edge, so nothing of it is cut off. Only where that stretch is more than
 -- CUT_FROM times as loud as what all stretches but SHARE_ABOVE of them stay below, such as a click in quiet material, the scale is by those, and what is

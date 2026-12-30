@@ -1,16 +1,16 @@
--- Reads and packs the formats that only libarchive supports. It's C code that processes untrusted data, so each open archive has its own process (lua/apart/archives.lua), which only
+-- Reads and packs the formats that only libarchive supports. It's C code that processes untrusted data, so each open archive has its own process (lua/library_process/archives.lua), which only
 -- receives the bytes that it requests.
 --
---   libarchive(tools, start) -> { read, packer }. start() -> a new process of lua/apart/libraries.lua, or nil and why
+--   libarchive(tools, start) -> { read, packer }. start() -> a new process of lua/library_process/libraries.lua, or nil and why
 --     read(file, size, formats, filters) -> an Archive: size: nil if unknown, which some formats don't support. formats, filters: such as { "7zip" }, { "zstd" }
---     packer(filter) -> a files.one_content's Packer
+--     packer(filter) -> a files.single_file_compression's Packer
 --   Archive: next_entry(told): the next entry, or nothing after the last. read(told): the next part of its content, "" at the end. One call at a time. close(): optional, because it closes
 --     by itself after IDLE_MS without use. is_closed()
 local files = require("files.file")
-local libraries = require("apart.libraries")
-local one_content = require("files.one_content")
+local libraries = require("library_process.libraries")
+local one_content = require("files.single_file_compression")
 local results = require("results")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 --: local Running = results.Operation
 -- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to

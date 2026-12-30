@@ -1,5 +1,5 @@
--- The mixers: the same tests for each impl of media.mixing's Mixer. What is meant is calculated here; docs/making.md says why it is that.
-local mixing = require("media.mixing")
+-- The mixers: the same tests for each impl of media.audio_mixing's Mixer. What is meant is calculated here; docs/making.md says why it is that.
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
 local sounds = require("media.sounds")
@@ -9,7 +9,7 @@ local memory = support.memory
 local sin, pi = math.sin, math.pi
 
 local IMPLS, CHECKS = {}, {}
-function IMPLS.of_our_own(world) return require("media.own_mixer")(world.tools, memory) end
+function IMPLS.of_our_own(world) return require("media.lua_mixer")(world.tools, memory) end
 local RATE = 48000
 -- A given sound whose sample n in each channel is at(n / rate, channel), channel from 1.
 local function given(world, rate, channels, seconds, at)
@@ -211,4 +211,4 @@ function CHECKS.what_makes_no_sense(world, mixer)
 	support.eq(result.discriminator, "stopped", result.why)
 end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.mixing_watched").Mixer), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.audio_mixing_observer").Mixer), CHECKS)

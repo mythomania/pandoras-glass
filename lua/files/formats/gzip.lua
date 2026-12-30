@@ -1,4 +1,4 @@
--- gzip files (RFC 1952): a Format of lua/files/inside.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
+-- gzip files (RFC 1952): a Format of lua/files/container_formats.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
 --
 --   gzip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }
 --
@@ -9,11 +9,11 @@ local gzip_packer = require("files.formats.gzip_packer")
 local files = require("files.file")
 local inflates = require("inflate")
 local memories = require("bind.memory")
-local property = require("finding.property")
-local property = require("finding.property")
+local property = require("search.property")
+local property = require("search.property")
 local results = require("results")
-local one_content = require("files.one_content")
-local unpacked = require("files.unpacked")
+local one_content = require("files.single_file_compression")
+local unpacked = require("files.decompressed_random_access")
 
 --: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
 --: extends(GzipFormatDependencies, unpacked.Tools)

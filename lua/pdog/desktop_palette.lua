@@ -1,14 +1,14 @@
 -- The window of the command palette on the desktop.
 --
 --   desktop_palette({ windows, person, bindings, blurs, log }) -> pdog.presentation's open_palette
-local bindings = require("ui.bindings")
+local bindings = require("ui.input_bindings")
 local controls = require("ui.control")
-local edged = require("ui.edged")
+local edged = require("ui.window_border")
 local effects = require("backdrop.effects")
 local elements = require("ui.elements")
 local presentations = require("pdog.presentation")
-local selections = require("window.selections")
-local shown = require("ui.shown")
+local selections = require("window.data_exchange")
+local shown = require("ui.window_renderer")
 local ui_windows = require("ui.window")
 
 --: Options = { windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, blurs = Function({ Boolean }, {}), log = Function({ String }, {}) }

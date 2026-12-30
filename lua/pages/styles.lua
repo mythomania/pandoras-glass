@@ -12,7 +12,7 @@ local defaults = require("pages.defaults")
 local media = require("pages.media")
 local properties = require("pages.properties")
 local selectors = require("pages.selectors")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 
 local M = {}
 

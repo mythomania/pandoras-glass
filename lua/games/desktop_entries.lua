@@ -1,7 +1,7 @@
 -- The games among the programs that a desktop has in its menu (Desktop Entry Specification 1.5): the .desktop files with "Game" among their Categories.
 --
 --   desktop_entries(options) -> a game.Library. options:
---     tools, runner: games.running's. folders: where the files are; what an earlier one has takes the place of what has the same name in a later one
+--     tools, runner: games.running_games's. folders: where the files are; what an earlier one has takes the place of what has the same name in a later one
 --     find_program(name) -> the path of a program, or nil: as PATH says it, or for a path whether it's there
 --     directory: a Place, where a game runs that doesn't say so. place_of(path) -> a Place, or nil: for one that does. languages: { "de" }: for names and
 --       descriptions, in this order
@@ -9,9 +9,9 @@
 local entries = require("programs.desktop_entry")
 local folders = require("folders.folder")
 local games = require("games.game")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("games.running")
+local running = require("games.running_games")
 
 --: Options = { tools = results.EventLoop, runner = running.Runner, folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), directory = places.Place, place_of = Function({ String }, { Optional(places.Place) }), languages = List(String) }
 

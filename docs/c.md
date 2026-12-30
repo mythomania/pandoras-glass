@@ -24,8 +24,8 @@ A header contains the types of a function, but not what makes a call safe: how l
 
 - Shipped libraries are listed in `lua/bind/libraries.lua`, their headers are in `data/c/`, their claims in `data/c/claims/`. `bind.all(libraries.libc)` opens a library with every callable function, `bind.load(libraries.libc, { "open" })` with some.
 - `lua/c/*.lua` declares the generated types: `--: is(c, libc.Library)` with `local libc = require("c.libc")`. A function that can't be called is missing there.
-- `lua/bind/from_headers/keep.lua why libc mmap` shows which facts a function lacks.
-- **After changing a header, claim, library or anything in `lua/bind/`, run `lua/bind/from_headers/keep.lua`.**
+- `lua/bind/from_headers/write_bindings.lua why libc mmap` shows which facts a function lacks.
+- **After changing a header, claim, library or anything in `lua/bind/`, run `lua/bind/from_headers/write_bindings.lua`.**
 - Load all libraries at startup. After the first call into C, `bind.load` refuses to read files (see "Security").
 
 ## Writing claims
@@ -44,7 +44,7 @@ Look the fact up in the documentation or the source code, and name the place tha
 - The place must prove the claim. For "C doesn't keep it", that usually means checking every field that could store the pointer. **If nothing proves it, don't write the claim.**
 - A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, function)`.
 
-Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`lua/bind/from_headers/readers.lua`), and assertions in Box3D (`checks.lua`). Rules for these readers:
+Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`lua/bind/from_headers/claim_extractors.lua`), and assertions in Box3D (`c_assertions.lua`). Rules for these readers:
 
 1. They read notation and a fixed list of sentences, never free prose.
 2. The number and types of the parameters must match the header, because functions with the same name can differ.
@@ -55,7 +55,7 @@ Little can be generated: of 121 functions the library used at first, 12 were cal
 
 ## Claims
 
-`WORDS` in `lua/bind/derive.lua` lists all of them. In the tables, "required" means that the function can't be called without an answer.
+`WORDS` in `lua/bind/call_plan_builder.lua` lists all of them. In the tables, "required" means that the function can't be called without an answer.
 
 ### Pointer parameters
 
@@ -162,7 +162,7 @@ Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)`
 
 ## What the rules assume
 
-Every object and piece of memory that C may use is a *cell* (`lua/bind/cells.lua`), and one relation connects them: *a needs b* if C may reach b through a (`is_kept_by`, `points_into`, `is_called_until`). A cell that is needed isn't freed. Identity is decided by address and declaration, never by name.
+Every object and piece of memory that C may use is a *cell* (`lua/bind/lifetimes.lua`), and one relation connects them: *a needs b* if C may reach b through a (`is_kept_by`, `points_into`, `is_called_until`). A cell that is needed isn't freed. Identity is decided by address and declaration, never by name.
 
 Seven conditions hold before each call. Every rule in `derive` and every check in a wrapper exists for one of them:
 
@@ -205,7 +205,7 @@ LuaJIT is built for musl, so it can't load libraries built for glibc, which incl
 - Libraries we ship are built from source with `lua/built_from_source/native.lua`, from the downloads that `data/built_from_source/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `data/built_from_source/vendored.txt` records the pin, the run and the SHA-256 of each; `lua/built_from_source/vendored.lua` explains it.
 - LuaJIT's own Lua files are in `bin/lua/jit`, unchanged, and recorded with each executable. So `bin/luajit -jdump`, `-jv`, `-jp` and `-b` work from any folder, and so does `bin/luajit-gnu` for the LuaJIT for glibc. A script that requires `jit.p` itself finds it if an option stands before the script, such as `bin/luajit -ljit.p SCRIPT`. Code inside (`lua/sandbox.lua`) can't require them.
 - Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
-- Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/apart/loaders.lua`).
+- Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/library_process/loaders.lua`).
 
 ### Noticing the wrong library
 
@@ -218,7 +218,7 @@ Everything else relies on these being correct:
 - LuaJIT, the kernel and the libraries, and every claim.
 - The type checker (`lua/annotated_lua/`) and the sandbox (`lua/sandbox.lua`), which keeps `ffi` and `debug` away from checked code. Nothing verifies at run time that a program was checked.
 - `raw.lua`, `raw_linux.lua` and `raw_windows.lua`, the only files using `ffi`, which can't be type-checked. They only do what's impossible without it, and `core.lua` decides when.
-- The rules in `core.lua`, `cells.lua`, `derive.lua` and `wrappers.lua`. They're type-checked, which doesn't rule out a wrong rule.
+- The rules in `core.lua`, `lifetimes.lua`, `call_plan_builder.lua` and `wrappers.lua`. They're type-checked, which doesn't rule out a wrong rule.
 - Floating-point numbers returned by C. LuaJIT stores other types as NaNs, so a NaN with chosen bits could forge a value. Numbers read from memory are checked; those returned directly by C can't be.
 
 A checked program can still end the process, by using up memory or the stack, or with an endless loop.
@@ -279,7 +279,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Not built
 
-- Claims that are recognized but make a function uncallable: `UNBUILT` in `derive.lua`, such as `releases_on_success` (`realloc`), `is_failure_if` and `is_ready_after`. So are libraries that must be started, `is_list_of_strings` for results, and failure addresses such as `MAP_FAILED`.
+- Claims that are recognized but make a function uncallable: `UNBUILT` in `call_plan_builder.lua`, such as `releases_on_success` (`realloc`), `is_failure_if` and `is_ready_after`. So are libraries that must be started, `is_list_of_strings` for results, and failure addresses such as `MAP_FAILED`.
 - `is_kept_in` for memory that Lua can write to, and `is_place_in` for a cursor that C reads as well (`unsigned char **p` with an end, as Mbed TLS reads ASN.1). Bytes that C allocated and Lua has to free with a function of the library, such as `ts_node_string` and `WebPDecodeRGBA`.
 - Reading claims from compiled code. LLVM's attributes would answer 45% of the questions about keeping pointers, but only for libraries we build, and the other questions would remain.
 - Tests on aarch64. They ran in an emulator until December 2026; the development shell has neither that nor a compiler for it.

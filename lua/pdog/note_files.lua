@@ -1,5 +1,5 @@
 -- Notes as the files that they are, for the search window (pdog.notes_source, pdog.task_source): which files of a notebook's folder are notes, what a note is called, and what tasks it has.
--- No notebook (notes.kept) is opened for this: one keeps every note read and parsed, about 50 times the notes' size, for links and changes, which a search doesn't ask for.
+-- No notebook (notes.notebook_implementation) is opened for this: one keeps every note read and parsed, about 50 times the notes' size, for links and changes, which a search doesn't ask for.
 --
 --   Kind: "obsidian": files of Markdown, as Obsidian has them. "logseq": a graph of Logseq. "org": files of Org
 --   note_files.is_note(kind, path): path: from the notebook's folder. What is hidden is left out by whoever lists
@@ -9,8 +9,8 @@
 --   note_files.tasks(tools, clock, boards) -> tasks_of(kind, path, content) -> the title of the note and its tasks; nil if it can't be read as a note
 --     What the notebook's own settings say isn't asked: in Obsidian and Logseq they're about links, days and new notes, not about what a task is
 local day_names = require("notes.day_names")
-local known_names = require("pdog.known_names")
-local keepings = require("notes.keeping")
+local known_names = require("pdog.file_name_cache")
+local keepings = require("notes.notebook_backend")
 local readers = require("boards.reader")
 local results = require("results")
 
@@ -67,7 +67,7 @@ function M.title(folder, path, content)
 	return (name:gsub("%.[^.]*$", ""))
 end
 
--- pdog.known_names' Titled for the notes of a folder, or nil where every note is called as its file: paths are from the folder.
+-- pdog.file_name_cache' Titled for the notes of a folder, or nil where every note is called as its file: paths are from the folder.
 function M.titled(folder)
 	--: is(folder, Folder)
 	--: returns(Optional(known_names.Titled))

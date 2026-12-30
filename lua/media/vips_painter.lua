@@ -1,18 +1,18 @@
--- Paints with the library libvips (docs/making.md), which runs in a process of its own (apart.libraries). It calculates with floats of 32 bits.
+-- Paints with the library libvips (docs/making.md), which runs in a process of its own (library_process.libraries). It calculates with floats of 32 bits.
 --
---   vips_painter(tools, memory, library) -> a Painter (media.painting). library: libvips, started from its typelib. It's the caller's to close, or to start again when it's gone
+--   vips_painter(tools, memory, library) -> a Painter (media.rendering). library: libvips, started from its typelib. It's the caller's to close, or to start again when it's gone
 --   Its own gaussblur isn't used: it takes the curve in the middle of each pixel, and leaves out what is below a fifth of the middle.
-local by_formula = require("media.by_formula")
+local by_formula = require("media.formula_compositing")
 local formulas = require("media.formulas")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
-local libraries = require("apart.libraries")
+local libraries = require("library_process.libraries")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 local max = math.max
 

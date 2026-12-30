@@ -1,13 +1,13 @@
 -- Has the FontViews (pdog.font_views) for the font files of this computer: what a page needs besides the file, which its browser reads itself.
 --
---   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.reading's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
+--   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.font_reader's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
 local characters = require("font.characters")
-local faces = require("font.face")
+local faces = require("font.font_face")
 local files = require("files.file")
 local harfbuzz = require("text.harfbuzz")
-local letters = require("font.letters")
+local letters = require("font.font_thumbnail")
 local names = require("unicode.names")
-local readings = require("font.reading")
+local readings = require("font.font_reader")
 local results = require("results")
 local views = require("pdog.font_views")
 
@@ -36,7 +36,7 @@ local function path_of_letters(placed, scale)
 				out[#out + 1] = "M" .. at(first)
 				for i = 2, #contour + 1 do
 					local point = contour[i] or first
-					-- On the curve, or a control point: font.reading has checked that there are one or two of these before the next one on it.
+					-- On the curve, or a control point: font.font_reader has checked that there are one or two of these before the next one on it.
 					if i > #contour or point[3] == 1 or point[3] == 3 then
 						local word = #controls == 0 and "L" or #controls == 1 and "Q" or "C"
 						controls[#controls + 1] = at(point)

@@ -29,10 +29,10 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local messages = require("dbus.messages")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local sockets = require("linux.sockets")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local BUS, BUS_PATH = "org.freedesktop.DBus", "/org/freedesktop/DBus"
 local CALL, RETURN, ERROR, SIGNAL = 1, 2, 3, 4

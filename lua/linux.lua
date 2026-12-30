@@ -1,4 +1,4 @@
--- What the library needs of LuaJIT's outside, for Linux (computer.lua loads it): the one file that
+-- What the library needs of LuaJIT's outside, for Linux (platform.lua loads it): the one file that
 -- takes the FFI, files and the environment from it. It hands the FFI and
 -- compiling to bind.bind, and the C libraries which that opens to
 -- linux.system, which makes everything else of them. It is outside
@@ -6,14 +6,14 @@
 -- installs the library's modules, loads this file with dofile, and hands the
 -- program what it needs.
 --
---   open(opts) -> a computer.abilities Computer, as linux.system makes it, untouched. opts: linux.system's without c,
+--   open(opts) -> a computer.platform_interface Computer, as linux.system makes it, untouched. opts: linux.system's without c,
 --     hb, memory, getenv and architecture. opts.libraries: names of others in
 --     native/ (bind.libraries) which the program uses itself, or nil; "sqlite" for sys.open_store;
 --     with only_c and companion_of, sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
---     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil.
---     With the library "harfbuzz", sys then also has open_pictures: linux.companion_pictures'.
---     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (pdog.starting.process_names)
+--     (sandboxed_process/child_start.lua). opts.companion_of: sys is an Inside of worker_process.lua, with libraries, or nil.
+--     With the library "harfbuzz", sys then also has open_pictures: linux.worker_images'.
+--     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 
 return function(opts)
@@ -49,11 +49,11 @@ return function(opts)
 	if opts.process_name then given.c.prctl_PR_SET_NAME(opts.process_name) end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
 	if opts.companion_of then
-		local inside, socket = require("linux.companions").inside(given.c, given.memory, tonumber(opts.companion_of), arch, opts.root)
+		local inside, socket = require("linux.worker_process").inside(given.c, given.memory, tonumber(opts.companion_of), arch, opts.root)
 		if inside then inside.libraries = own end
 		if inside and own.harfbuzz then
 			inside.open_pictures = function(how)
-				return require("linux.companion_pictures")({ c = given.c, own_harfbuzz = own.harfbuzz, memory = given.memory, architecture = arch, root = opts.root, socket = socket, now_ms = inside.now_ms, seconds_since_1970 = inside.unix_time }, how)
+				return require("linux.worker_images")({ c = given.c, own_harfbuzz = own.harfbuzz, memory = given.memory, architecture = arch, root = opts.root, socket = socket, now_ms = inside.now_ms, seconds_since_1970 = inside.unix_time }, how)
 			end
 		end
 		return inside

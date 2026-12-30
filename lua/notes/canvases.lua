@@ -9,12 +9,12 @@ local readers = require("boards.reader")
 local documents = require("documents.document")
 local json = require("web.json")
 local json_places = require("boards.json_places")
-local keepings = require("notes.keeping")
+local keepings = require("notes.notebook_backend")
 local markdown = require("documents.markdown")
 local noted = require("notes.markdown")
 local results = require("results")
 local schema = require("net.schema")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 

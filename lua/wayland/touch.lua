@@ -10,7 +10,7 @@
 local popups = require("wayland.popup")
 local surfaces = require("wayland.surface")
 local windows = require("window.window")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local read_u32, read_i32, read_fixed = wire.read_u32, wire.read_i32, wire.read_fixed
 

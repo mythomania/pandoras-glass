@@ -3,7 +3,7 @@
 --   opened_address(service, address, told): service: "org.freedesktop.portal.Desktop" on the session's bus. told(nil), or told(why). Not opening it when the desktop asks isn't a failure
 local bus_outcomes = require("services.bus_outcomes")
 local open_made = require("dbus.made.org_freedesktop_portal_OpenURI")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local request_made = require("dbus.made.org_freedesktop_portal_Request")
 local results = require("results")
 local services = require("dbus.service")

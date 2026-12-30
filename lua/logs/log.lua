@@ -10,7 +10,7 @@
 --   log.at_least(severity) -> the condition that it's at least that bad
 -- For impls:
 --   log.span(conditions) -> from, before: outside of these seconds nothing fits; nil: no limit
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 --: local Running = results.Operation

@@ -17,7 +17,7 @@ local is_formatted = programs.run(programs.checking({ "format.lua", "--all", unp
 local jobs = {}
 -- The last one guards conventions.lua. The three before it guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known way, and whether what it keeps
 -- between runs, or other processes, change what it prints. After them, tests/planted_test.lua. lua/annotated_lua/tests/all.lua has the rest.
-for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(programs.get("CHECK_WORKERS")) or 1), "--all" }, { "check_names.lua" }, { "to_js.lua", "--page", "--check", "entry=lua/in_vscode/extension.lua:activate" },
+for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(programs.get("CHECK_WORKERS")) or 1), "--all" }, { "check_names.lua" }, { "to_js.lua", "--page", "--check", "entry=lua/vscode_extension/extension.lua:activate" },
 	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" }, { "tests/conventions_test.lua" } }) do
 	jobs[#jobs + 1] = { name = words[1], words = programs.checking(words), how = { at = programs.root, input = files, output = "text", said = "output" } }
 end

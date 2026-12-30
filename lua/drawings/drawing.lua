@@ -7,16 +7,16 @@
 --       size: the width of the lines, which lay inside of the corners. Texts don't say how large they are: measure(text, size of the letters) -> width, height
 --   drawing.size_for(w, h) -> the width of lines that suits something of this size: one of drawing.SIZES, which are offered
 local boards = require("boards.board")
-local board_carried = require("boards.board_carried")
-local carried = require("web.carried")
-local changing = require("boards.changing")
+local board_codec = require("boards.board_codec")
+local carried = require("web.codec")
+local changing = require("boards.dependent_edits")
 local choosers = require("ui.chooser")
 local clipboards = require("drawings.clipboard")
 local json = require("web.json")
-local looks = require("ui.looks")
-local planes = require("ui.plane")
+local looks = require("ui.style_sheets")
+local planes = require("ui.zoomable_plane")
 local saved_board = require("boards.saved_board")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -25,7 +25,7 @@ local abs, max, min = math.abs, math.max, math.min
 --: local Json = json.Json
 --: local Item = boards.Item
 --: local Edit = boards.Edit
--- What the tools for drawing are for whoever has something to draw on (drawings.on_picture).
+-- What the tools for drawing are for whoever has something to draw on (drawings.image_drawing).
 --: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
 --: Ask = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
 --: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), create_overlay = Function({ Number, Number }, { planes.PlaneOverlay }), choosers = Function({}, { List(choosers.Chooser) }), serialize_state = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard, handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }) }
@@ -45,7 +45,7 @@ function M.board(items)
 	return { items = items, supported_features = HOLDS, background = nil }
 end
 
-local item_kind, edit_kind = board_carried.Item(carried.DATA), board_carried.Edit(carried.DATA)
+local item_kind, edit_kind = board_codec.Item(carried.DATA), board_codec.Edit(carried.DATA)
 local function saved(text)
 	--: is(text, String)
 	--: returns(Optional(Json))

@@ -82,7 +82,7 @@ return song and play(song, 0.5) or why
 - `is_function(f, { A, B }, { R })` says the same of something that has no body here, such as a field, a C function or a local that gets several functions. For a function with a body it's an error, as is
   `is(f, Function(...))`. The error shows the lines to write; the editor offers to write them, and `bin/pdog start=annotated_lua.run move_signatures.lua <file>...` does it for whole files.
 - `is_whole(x, T)` is `is(x, T)` for a local with a table literal that has to name every field of `T`, also the optional ones: `year = nil` says that it's left out on purpose. When `T` gets a new
-  optional field, the literal is an error until somebody has decided. `lua/in_page/program.lua` uses it for what a page doesn't have.
+  optional field, the literal is an error until somebody has decided. `lua/browser_client/program.lua` uses it for what a page doesn't have.
 
 | Type | Meaning |
 |---|---|
@@ -585,7 +585,7 @@ The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_
 
 ## In an editor
 
-`lua/annotated_lua/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/helper.lua`): problems with their other places, types, definitions and uses, also in other files. What the
+`lua/annotated_lua/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/language_assistant.lua`): problems with their other places, types, definitions and uses, also in other files. What the
 editor has counts, not the file on disk, also for the files that require it.
 
 - **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `lua/annotated_lua/language_server.lua` hands it the checker, and an editor starts
@@ -599,7 +599,7 @@ editor has counts, not the file on disk, also for the files that require it.
 
 ### VS Code
 
-`lua/in_vscode/extension.lua` is an extension for VS Code 1.100 or later, compiled by `lua/annotated_lua/to_js.lua` (docs/javascript.md, "For other programs"). It uses no packages. For each opened folder that has
+`lua/vscode_extension/extension.lua` is an extension for VS Code 1.100 or later, compiled by `lua/annotated_lua/to_js.lua` (docs/javascript.md, "For other programs"). It uses no packages. For each opened folder that has
 `lua/annotated_lua/serving_editor.lua`, it starts that folder's own server, so each checkout is checked by its own rules. As this runs a program of the folder, it does nothing until VS Code
 is told to trust the folder.
 
@@ -629,12 +629,12 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
   file is walked. Only if many files wait are processes started.
 - A file with an error is never kept, so every process that needs it walks it, and so does the starting process, which reports the error.
 - A process takes up to 0.6 GB in a full check, as it unpacks the types of all that its files require.
-- A process is a companion (`lua/companions.lua`), started with `start=annotated_lua.worker`, that is told files and answers over the connection to it (`workers_apart.lua`). There are none on Windows.
+- A process is a companion (`lua/worker_process.lua`), started with `start=annotated_lua.worker`, that is told files and answers over the connection to it (`workers_apart.lua`). There are none on Windows.
 
 ## Writing types in
 
-    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua lua/ui/state.lua                     # writes these files
-    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua --check --say all lua/ui/state.lua   # only says what it would write, and what it leaves out
+    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua lua/ui/interaction_state.lua                     # writes these files
+    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua --check --say all lua/ui/interaction_state.lua   # only says what it would write, and what it leaves out
 
 `write_types.lua` writes the types that the checker infers for the parameters and results of functions with a name into a file that has none for them, so that from then on each check compares
 them. Locals and what is written already stay as they are. `inferred.lua` says how a type is found: from what the function does with a parameter, from what it is called with if it is a local
@@ -652,17 +652,17 @@ or a few fixed texts, are left to a person too, as either could be meant. What i
     bin/pdog start=annotated_lua.run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
 `lua/annotated_lua/all.lua` does the first with all files before it checks them, and `lua/annotated_lua/all.lua --check` the second, once `formatting.is_on` in `lua/pdog/conventions.lua` is true. It is false
-until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write.lua`, `lua/gpu/from_khronos/write.lua` and `lua/bind/from_headers/keep.lua` have to
+until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write_codecs.lua`, `lua/gpu/from_khronos/write_bindings.lua` and `lua/bind/from_headers/write_bindings.lua` have to
 run, as what they write has hashes of sources. The generators format what they write by `lua/pdog/formatted_text.lua`, under the same setting.
 
 **Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed
 it meanwhile (`lua/text/source_edits.lua`; on Windows, which can't exchange two names, a change in the last instant before the rename would be lost). Any other file is named, with why.
 
-A style is a value of `lua/formatting/style.lua` that says how each place of the grammar is written. `lua/formatting/repository.lua` is this repository's, made of `pieces.lua`; no
+A style is a value of `lua/formatting/style.lua` that says how each place of the grammar is written. `lua/formatting/repository.lua` is this repository's, made of `style_components.lua`; no
 part is built into the engine (`layout.lua` for white space, `spelling.lua` for `and` or `&&`, quotes and the like). Before it formats, it names every place that the style leaves
 unanswered or answers in two ways, so a style fails at once and not at the first file that has such a place.
 
-`bin/pdog start=annotated_lua.run places.lua` finds the places in what the parser reads, in about three minutes, and compares them with `listed_places.lua`. After a change of the syntax it says which
+`bin/pdog start=annotated_lua.run places.lua` finds the places in what the parser reads, in about three minutes, and compares them with `grammar_position_list.lua`. After a change of the syntax it says which
 places are new, which of them only a general rule of the style answers, and which ways to write one program no style is asked about.
 `bin/pdog start=annotated_lua.run tests/formatting_test.lua 1 200` holds random styles against random programs. For an editor, `formatter.lua` gives the separate edits of one text.
 

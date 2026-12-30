@@ -1,4 +1,4 @@
--- JSON Schema as net.types, for all that describes itself with it: OpenAPI, MCP, OpenRPC, Google's discovery documents. Its drafts
+-- JSON Schema as net.service_types, for all that describes itself with it: OpenAPI, MCP, OpenRPC, Google's discovery documents. Its drafts
 -- 4 to 2020-12, and what OpenAPI 2.0 and 3.0 made of it, are read alike, as no keyword means two different things in them but
 -- exclusiveMinimum, which is told apart by its value.
 --
@@ -10,8 +10,8 @@
 --   reader.follow(value) -> what a { "$ref" } leads to, for other parts of a document; value itself if it's none; or nil
 --   schema.at(document, pointer) -> what is there (RFC 6901), or nil
 local json = require("web.json")
-local addresses = require("net.addresses")
-local types = require("net.types")
+local addresses = require("net.urls")
+local types = require("net.service_types")
 
 local M = {}
 

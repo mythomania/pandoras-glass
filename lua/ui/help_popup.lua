@@ -1,20 +1,20 @@
 -- Shows the popup of a field's help (ui.field_help) below the word that it's about, in a popup of its own, as a window can be smaller than a list of suggestions. The field keeps the keyboard focus.
 --
---   help_popup.new({ person, colors, scale, open }) -> popup; one for each window. colors() -> ui.marking's. scale() -> device pixels per logical pixel
---     open(root, place, pointer) -> a ui.near, or nil
+--   help_popup.new({ person, colors, scale, open }) -> popup; one for each window. colors() -> ui.marking_menu's. scale() -> device pixels per logical pixel
+--     open(root, place, pointer) -> a ui.attached_popup, or nil
 --   popup:show(field, x, y, w, h): call it before each frame. field: the one that has the focus, or nil; x, y: where its text begins; w, h: of the window (logical pixels)
 --   popup:event(e) -> whether it was for it. popup:is_drawn(), popup:next_ms(), popup:close()
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local field_help = require("ui.field_help")
-local fields = require("ui.field")
-local marked_up = require("ui.marked_up")
-local markings = require("ui.marking")
-local behinds = require("backdrop.behind")
-local nears = require("ui.near")
-local typing = require("ui.typing")
+local fields = require("ui.text_field")
+local marked_up = require("ui.markdown_elements")
+local markings = require("ui.marking_menu")
+local behinds = require("backdrop.backdrop_renderer")
+local nears = require("ui.attached_popup")
+local typing = require("ui.text_field_renderer")
 local windows = require("window.window")
 
 local M = {}

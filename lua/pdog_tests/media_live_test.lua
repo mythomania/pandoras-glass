@@ -1,13 +1,13 @@
--- What is live: the same tests for each impl of media.live's Live, with sources that are made up.
-local live = require("media.live")
-local mixing = require("media.mixing")
+-- What is live: the same tests for each impl of media.live_media's Live, with sources that are made up.
+local live = require("media.live_media")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local support = ...
 local memory, eq = support.memory, support.eq
 
-local function painter(world) return require("media.own_painter")(world.tools, memory, nil) end
-local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
+local function painter(world) return require("media.lua_renderer")(world.tools, memory, nil) end
+local function mixer(world) return require("media.lua_mixer")(world.tools, memory) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 local WIDTH, HEIGHT = 40, 20
 
@@ -18,7 +18,7 @@ function IMPLS.of_our_own(world)
 		local film = { seconds = seconds, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {},
 			picture = { discriminator = "sequence", parts = { { seconds = 100, picture = { discriminator = "laid", below = { discriminator = "framed", picture = { discriminator = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH, height_px = HEIGHT },
 				above = { discriminator = "framed", picture = { discriminator = "color", color = { red = 1, green = 0, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH / 2, height_px = HEIGHT / 2 } } } } } }
-		return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = 20, samples_per_second = 16000, channels = 2 }))
+		return assert(require("media.live_video")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = 20, samples_per_second = 16000, channels = 2 }))
 	end
 end
 function CHECKS.comes_as_it_happens(world, of)
@@ -101,4 +101,4 @@ function CHECKS.is_kept(world, of)
 	near(both.value.seconds, 0.5, 1e-6)
 	eq(#both.losses <= 1, true)
 end
-return neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_watched").Live(of(seconds), watcher) end end), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_media_observer").Live(of(seconds), watcher) end end), CHECKS)

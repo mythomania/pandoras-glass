@@ -1,19 +1,19 @@
--- The finders: the same tests for each impl of media.finding's SoundFinder, PictureFinder and SceneFinder.
-local images = require("media.images")
-local mixing = require("media.mixing")
+-- The finders: the same tests for each impl of media.media_analysis's SoundFinder, PictureFinder and SceneFinder.
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local sounds = require("media.sounds")
 local support = ...
 local memory, eq = support.memory, support.eq
 
-local function own(world) return require("media.own_finder")(world.tools, memory) end
+local function own(world) return require("media.lua_analyzer")(world.tools, memory) end
 local SOUND = { of_our_own = function(world) return own(world).sounds end }
 local PICTURE = { of_our_own = function(world) return own(world).pictures end }
 local SCENE = { of_our_own = function(world) return own(world).scenes end }
 local ON_SOUND, ON_PICTURE, ON_SCENE = {}, {}, {}
 
-local function source(world, sound, rate, channels) return mixing.source({ tools = world.tools, memory = memory, mixer = require("media.own_mixer")(world.tools, memory) }, sound, rate, channels) end
+local function source(world, sound, rate, channels) return mixing.source({ tools = world.tools, memory = memory, mixer = require("media.lua_mixer")(world.tools, memory) }, sound, rate, channels) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 -- Tones of so many seconds, each with its largest value in decibels below 1.
 local function tones(list)
@@ -116,7 +116,7 @@ function ON_SCENE.scene_changes(world, finder)
 	local bar = { discriminator = "moved", right_px = { discriminator = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = 3, value = 24, to_next = "straight" } } }, down_px = 0, mixing = "sRGB", picture = { discriminator = "framed", picture = gray(1), left_px = 0, top_px = 0, width_px = 4, height_px = 18 } }
 	local first = framed({ discriminator = "laid", below = framed(gray(0.2)), above = bar })
 	local film = { discriminator = "sequence", parts = { { picture = first, seconds = 1.2 }, { picture = framed({ discriminator = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 32, to_y_px = 0, stops = { { at = 0, color = { red = 1, green = 0, blue = 0, opacity = 1 } }, { at = 1, color = { red = 1, green = 1, blue = 0, opacity = 1 } } } }), seconds = 0.8 }, { picture = first, seconds = 1 } } }
-	local its = painting.source({ tools = world.tools, memory = memory, painter = require("media.own_painter")(world.tools, memory, nil) }, film, 1, 3)
+	local its = painting.source({ tools = world.tools, memory = memory, painter = require("media.lua_renderer")(world.tools, memory, nil) }, film, 1, 3)
 	local found = world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.1, pictures_per_second = 10 }, told) end)
 	eq(#found, 2, finder.name)
 	near(found[1].at_seconds, 1.2, 1e-9)
@@ -124,8 +124,8 @@ function ON_SCENE.scene_changes(world, finder)
 	eq(#world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.9, pictures_per_second = 10 }, told) end), 0)
 end
 
-local finding_watched = require("media.finding_watched")
-SOUND, PICTURE, SCENE = neighbors.watched(SOUND, finding_watched.SoundFinder), neighbors.watched(PICTURE, finding_watched.PictureFinder), neighbors.watched(SCENE, finding_watched.SceneFinder)
+local media_analysis_observer = require("media.media_analysis_observer")
+SOUND, PICTURE, SCENE = neighbors.watched(SOUND, media_analysis_observer.SoundFinder), neighbors.watched(PICTURE, media_analysis_observer.PictureFinder), neighbors.watched(SCENE, media_analysis_observer.SceneFinder)
 local tests = {}
 for _, one in ipairs({ { SOUND, ON_SOUND }, { PICTURE, ON_PICTURE }, { SCENE, ON_SCENE } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
 return tests

@@ -1,4 +1,4 @@
--- tar archives: a Format of lua/files/inside.lua. POSIX ustar and pax (IEEE Std 1003.1-2024, "pax"), and the long names and large numbers of GNU tar.
+-- tar archives: a Format of lua/files/container_formats.lua. POSIX ustar and pax (IEEE Std 1003.1-2024, "pax"), and the long names and large numbers of GNU tar.
 --
 --   tar(tools) -> the Format. tools: { now_ms, wake, unix_time() }. An empty file is an archive with nothing in it
 --

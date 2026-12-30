@@ -1,4 +1,4 @@
--- Popups on Windows: windows without a title bar that lie over their window and never have the keyboard, placed by window.placing.
+-- Popups on Windows: windows without a title bar that lie over their window and never have the keyboard, placed by window.popup_positioning.
 --
 --   popups(sys, looks, tell, later) -> popups, those of a window. looks: of win.h, that each has besides its own; tell(what, popup): "resize" or "popup_done", or "open" as soon as
 --     there is one, and "gone" once there isn't; later(fn): runs it from within the next poll
@@ -6,8 +6,8 @@
 --   popups:open(parent, place), popups:own(popup), popups:close(told): as those of wayland.popup
 --   popups:follow(): their window lies elsewhere. popups:pressed_elsewhere(): a press that none of this program's windows gets
 local lists = require("draw.list")
-local panes = require("windows.pane")
-local placing = require("window.placing")
+local panes = require("windows.native_window")
+local placing = require("window.popup_positioning")
 local popups = require("window.popup")
 local region = require("draw.region")
 

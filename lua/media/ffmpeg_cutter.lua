@@ -1,16 +1,16 @@
 -- Cuts and joins files with FFmpeg, without encoding anything again.
 --
---   ffmpeg_cutter({ workshop, looking }) -> a FilmCutter (media.saving). workshop, looking: media.workshop's in the same folder, with the programs `ffmpeg` and `ffprobe`
+--   ffmpeg_cutter({ workshop, looking }) -> a FilmCutter (media.saving). workshop, looking: media.media_tool_sandbox's in the same folder, with the programs `ffmpeg` and `ffprobe`
 --   It can only begin at pictures that stand for themselves, and ends before one of these, or at the end. So what was cut can be joined again. Files with sound alone are cut between
 --   packets, mostly 20 to 30 ms. The programs have to be shut in (linux.commands), as a file can be from anybody: they get copies of these files in an empty folder, and no network
 local ffmpeg = require("commands.made.ffmpeg")
 local ffprobe = require("commands.made.ffprobe")
 local files = require("files.file")
-local pieces = require("media.pieces")
-local recognizing = require("media.recognizing")
+local pieces = require("media.chunked_files")
+local recognizing = require("media.format_detection")
 local results = require("results")
 local saving = require("media.saving")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local M = {}
 

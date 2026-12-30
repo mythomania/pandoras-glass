@@ -1,9 +1,9 @@
--- Displays a grid (ui.grid) in a window, as a document for ui.shown: drawing, and the pointer.
+-- Displays a grid (ui.grid) in a window, as a document for ui.window_renderer: drawing, and the pointer.
 --
 --   shown.new(grid, { person, kept, colors, name }) -> Shown. colors(): the current colors. name: its label
 --     size: the text size; nil: the default
 --     small: for a preview; the Grid has to be a small one. It doesn't react to the pointer or the keyboard
---   shown:element(key, grows), shown.bar, shown.searched: as in ui.shown. grows: it's as high as its rows, up to the available height
+--   shown:element(key, grows), shown.bar, shown.searched: as in ui.window_renderer. grows: it's as high as its rows, up to the available height
 --   shown.menu(): the cell that a context menu applies to: grid.active. Set by the code that provides menus; nil: no menu
 --   shown:resize(size): sets the text size, in logical pixels. shown:natural() -> w, h: the size of the whole table, as far as it's known
 --   shown:offered(cut) -> the selection for the clipboard, or nil. cut: pasting it in a grid moves the cells; until then they are shown dimmed
@@ -12,27 +12,27 @@
 --   Colors: ink; ground: 0 if it's transparent; halo: around text, if the contrast is too low otherwise; solid: an opaque version of the ground; accent: for the selection
 --
 -- Text colors from the file keep their hue, but are made lighter or darker until they're readable on their background.
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
-local copied = require("tables.copied")
-local copied_page = require("tables.copied_page")
+local copied = require("tables.clipboard_cells")
+local copied_page = require("tables.html_cells")
 local display = require("draw.list")
-local dresses = require("ui.dress")
+local dresses = require("ui.window_styles")
 local elements = require("ui.elements")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local grids = require("ui.grid")
 local highlights = require("ui.highlight")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local searching = require("ui.search")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local tables = require("tables.table")
 local timers = require("ui.timer")
-local typing = require("ui.typing")
+local typing = require("ui.text_field_renderer")
 
 local M = {}
 

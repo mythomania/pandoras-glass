@@ -1,8 +1,8 @@
 -- Saves the program's state so that it can be restored however the program ends: the open windows in one small file, and each edited text in its own append-only file.
 --
 --   journal.new(disk, log) -> journal
---     disk: the files in one directory. Nothing waits for the disk (files.saving), so failures are reported later. read(name) -> bytes or nil. replace(name, bytes, done): atomic. done(ok, why)
---       begin(name, failed) -> writer: creates the file or empties it. failed(why): not all of it could be written. writer: files.saving's Writer. remove(name). list() -> all names
+--     disk: the files in one directory. Nothing waits for the disk (files.save_queue), so failures are reported later. read(name) -> bytes or nil. replace(name, bytes, done): atomic. done(ok, why)
+--       begin(name, failed) -> writer: creates the file or empties it. failed(why): not all of it could be written. writer: files.save_queue's Writer. remove(name). list() -> all names
 --       part(name, from, count) -> bytes, or nil if they can't be read: where it's missing, the long texts that only undo needs stay in memory
 --       is_behind(): much is still to be written, so more should wait; optional
 --       freed(): called when much isn't needed in memory any more; optional
@@ -16,10 +16,10 @@
 --   journal:others(known) -> the texts that aren't in `known`, for example because the program ended right after creating one
 local edits = require("text.edit")
 local json = require("web.json")
-local pieces = require("text.pieces")
-local savings = require("files.saving")
-local kept_json = require("ui.kept_json")
-local values = require("web.values")
+local pieces = require("text.piece_tree")
+local savings = require("files.save_queue")
+local kept_json = require("ui.persistent_state_json")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -39,7 +39,7 @@ local M = {}
 --: GoOn = Function({}, { Boolean, Optional(String), Boolean })
 
 local PREFIX = "written."
--- How much of a text is written at once: takes about 2 ms. Of more than 128 KB, as in text.pieces.
+-- How much of a text is written at once: takes about 2 ms. Of more than 128 KB, as in text.piece_tree.
 local PART = 262144
 
 -- A file of a text: a line that says how it began, then a line for each step. What is too long for JSON follows its line as it is, and then a "\n", without which the program ended while it was

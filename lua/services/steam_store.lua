@@ -1,4 +1,4 @@
--- From steam-store.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From steam-store.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")

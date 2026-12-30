@@ -1,5 +1,5 @@
 -- Writers of documents (lua/documents): the same test for each impl. What the reader finds in what was written is what was there before, or the writer has said that it's lost.
-local comparing = require("documents.comparing")
+local comparing = require("documents.document_diff")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local neighbors = require("pdog_tests.neighbors")

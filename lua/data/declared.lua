@@ -1,4 +1,4 @@
--- Settings that are declared once, in functions that read them (pdog.declared_settings): the checker knows the type of each from there, and so does everything else that needs to know what there is.
+-- Settings that are declared once, in functions that read them (pdog.settings_schema): the checker knows the type of each from there, and so does everything else that needs to know what there is.
 --
 --   A table of settings is a function read(at) -> a record with a Setting for each line, made with these:
 --     setting(at, name, kind, usual, about, more) -> Setting. optional(at, name, kind, about, more) -> the same, whose value is nil if it isn't set
@@ -16,13 +16,13 @@
 --
 --   declared.read(read, layers, names, wrong, said) -> the record. layers: tables of the file; what is in a later one counts more. names: where they are in the file
 --     wrong(why): told of what isn't valid, which doesn't count, and of names that aren't known; or nil. said: gets each value as people see it, by declared.path(names); or nil
---   declared.type(read, known) -> the net.types Type with what can be there. known: lists of names that a declaration takes from at.known
+--   declared.type(read, known) -> the net.service_types Type with what can be there. known: lists of names that a declaration takes from at.known
 --   declared.rules(read), declared.over(under, over, rules) -> one table that reads like both as layers
 --   declared.applied(fields, changes) -> new fields. declared.at(fields, names) -> what is there, or nil. declared.fields_at(fields, names) -> the same for a table; {} if there is none
 --   declared.differences(before, after) -> the Changes from one to the other, each for one line
 local json = require("web.json")
-local looks = require("ui.looks")
-local types = require("net.types")
+local looks = require("ui.style_sheets")
+local types = require("net.service_types")
 
 local M = {}
 

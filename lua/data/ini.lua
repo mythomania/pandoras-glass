@@ -6,12 +6,12 @@
 --     continues: a \ at the end of a line goes on in the next. is_indented: a line further in than the name goes on with its value
 --
 -- All values are texts, as the files don't say more. A name can be there several times, as in systemd's ExecStart.
-local cuts = require("data.cuts")
+local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local language = require("data.language")
-local parts = require("data.parts")
-local split = require("data.split")
-local tree = require("data.tree")
+local parts = require("data.edit_parts")
+local split = require("data.incremental_tree")
+local tree = require("data.syntax_tree")
 
 --: local Entry = language.Entry
 --: local New = language.New

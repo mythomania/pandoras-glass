@@ -1,7 +1,7 @@
 -- Plays the sounds of a sound pack when keys are pressed and released. Sounds can overlap.
 --
 --   typed_sounds.new(output, pack, decoded_pack, random_integer) -> KeySoundPlayer
---     output: sounds.sound_output.SoundOutput. pack: mechvibes_pack.KeySoundPack. decoded_pack: decoded_sounds.DecodedSounds
+--     output: audio_io.sound_output.SoundOutput. pack: mechvibes_pack.KeySoundPack. decoded_pack: decoded_sounds.DecodedSounds
 --     random_integer(count) -> random integer from 1 to count
 --   KeySoundPlayer:
 --     press_key(w3c_code) -> whether a sound is played. Ignored if the key is already down
@@ -14,7 +14,7 @@
 -- The variant of a key is random, but never the same twice in a row. With four or more variants, the last two aren't repeated. Same behavior as in Mechvibes (KeyPlayback.event in src/libs/audio/key_playback.rs).
 local decoded_sounds = require("key_sounds.decoded_sounds")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
-local sound_outputs = require("sounds.sound_output")
+local sound_outputs = require("audio_io.sound_output")
 
 local M = {}
 
