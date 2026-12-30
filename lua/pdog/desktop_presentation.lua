@@ -897,7 +897,8 @@ local function open_window(o, options, over, is_added)
 			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
-			local is_in_text = given.input:types(key)
+			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
+			if uses_key and not is_in_text and uses_key(key, not win.no_key_up) then return true end
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
 		end
@@ -939,6 +940,15 @@ local function open_window(o, options, over, is_added)
 			local keep = options.view.keep_still
 			if keep then keep(now) end
 		end
+		-- way.View's key_moved.
+		local function tell_moved(kernel_number, is_down)
+			--: is(kernel_number, Optional(Number)); is(is_down, Boolean)
+			--: returns()
+			local hear = options.view.key_moved
+			if not hear or not kernel_number then return end
+			-- One that is let go counts everywhere, or it would stay down.
+			if not is_down or not (marks:is_open() or panel or shown_now:near("typed") or given.input:types(nil)) then hear(kernel_number, is_down) end
+		end
 		return { holes = function()
 			local all, tag = o.states, win.tag
 			return all and tag and all.of(tag).holes or {}
@@ -967,11 +977,15 @@ local function open_window(o, options, over, is_added)
 					shown_now:moved()
 				end
 				return false
-			elseif e.type == "key" then return key_event(e)
+			elseif e.type == "key" then
+				if not e["repeat"] then tell_moved(e.kernel_number, true) end
+				return key_event(e)
 			elseif e.type == "key_up" then
+				tell_moved(e.kernel_number, false)
 				bindings.release(holding, e.key)
 				return true
 			elseif e.type == "modifier" then
+				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:near("typed") then return true end
 				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
@@ -982,6 +996,8 @@ local function open_window(o, options, over, is_added)
 					options.came_forward()
 				else
 					bindings.release(holding, nil)
+					local hear = options.view.key_moved
+					if hear then hear(nil, false) end
 					local asked = control("typed")
 					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()

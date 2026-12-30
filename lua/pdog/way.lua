@@ -48,6 +48,9 @@
 --     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
 --       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
+--     key_moved(kernel_number, is_down): a key went down or came up while the window has the keyboard and nothing over the view does, such as a menu, by the kernel_number of window.window's events. It does the
+--       same as without this, unless uses_key says otherwise. kernel_number nil: all came up without the view being told, as the window lost the keyboard
+--     uses_key(key, tells_moved) -> whether it uses this key, before it's asked what is bound to it. tells_moved: key_moved is told of keys here; false: the system can't
 --     keep_still(is_still): a pointer button is down in it or a menu about it is open (true), or neither any more (false): what moves by itself, such as the rows of a list that
 --       sorts itself again, stays where it is meanwhile. Whoever shows the view calls it, and only when the value is another one. It can be closed while it's true
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
@@ -365,6 +368,8 @@ M.STOPPED = "It was stopped."
 --:   says = Optional(Function({}, { Optional(String) })),
 --:   hold = Optional(Function({ String, Boolean, Optional(String) }, { Boolean })),
 --:   keep_still = Optional(Function({ Boolean }, {})),
+--:   key_moved = Optional(Function({ Optional(Number), Boolean }, {})),
+--:   uses_key = Optional(Function({ controls.Key, Boolean }, { Boolean })),
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),
 --:   large = Optional(Function({ String }, { Optional(shown.Large) })),
