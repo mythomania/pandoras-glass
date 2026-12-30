@@ -14,6 +14,7 @@
 local checker = require("annotated_lua.checker")
 local describe = require("annotated_lua.describing")
 local new_naming = require("annotated_lua.naming")
+local read_declared = require("annotated_lua.declared_library")
 local new_recent = require("annotated_lua.recent")
 local new_texts = require("annotated_lua.texts")
 local repository = require("pdog.conventions")
@@ -58,6 +59,15 @@ return function(outside, options)
 		return put(...)
 	end
 	local cache = new_recent(disk, MOST_BYTES, texts.is_saved)
+
+	-- library: as naming.lua takes it. texts[first byte of the name] = the declaration as it is written
+	local library = { path = outside.names.library.path, places = {}, texts = {} }
+	for _, one in ipairs(read_declared(outside.names.library.source)) do
+		local name = one.name.type == "Index" and one.name.key or one.name
+		library.places[one.path] = library.places[one.path] or {}
+		table.insert(library.places[one.path], { from = name.from, to = name.to })
+		library.texts[name.from] = one.text
+	end
 
 	-- What runs -------------------------------------------------------------------------------------------------------
 	local queues, is_awake, slice_start, pause_now = { {}, {}, {} }, false, 0, nil
@@ -246,7 +256,7 @@ return function(outside, options)
 		local known = new_parts[path] or old_parts[path]
 		if not known or known[1] ~= hash then
 			local chunk = text and syntax.parse(text)
-			local parts = chunk and new_naming(path, chunk, (texts.find_names(path, chunk)), { parts_of = parts_of }).parts or false
+			local parts = chunk and new_naming(path, chunk, (texts.find_names(path, chunk)), { parts_of = parts_of, library = library }).parts or false
 			for _, record in pairs(parts and parts.records or {}) do
 				-- It would keep the whole tree.
 				record.node = nil
@@ -326,9 +336,9 @@ return function(outside, options)
 			local known, known_still, of_still
 			view = { path = path, state = state, chunk = chunk, names = names, facts = facts, naming = function(still)
 				if still and still ~= known_still then
-					known_still, of_still = still, new_naming(path, chunk, names, { facts = facts, file_of = file_of, parts_of = parts_of, still = still })
+					known_still, of_still = still, new_naming(path, chunk, names, { facts = facts, file_of = file_of, parts_of = parts_of, library = library, still = still })
 				elseif not still and not known then
-					known = new_naming(path, chunk, names, { facts = facts, file_of = file_of, parts_of = parts_of })
+					known = new_naming(path, chunk, names, { facts = facts, file_of = file_of, parts_of = parts_of, library = library })
 				end
 				return still and of_still or known
 			end }
@@ -437,6 +447,13 @@ return function(outside, options)
 		elseif one.kind == "file" then
 			local origin = naming.origins(one)[1]
 			return origin and in_lua("-- " .. origin.path) or ""
+		end
+		local declared = {}
+		for _, origin in ipairs(naming.origins(one)) do
+			declared[#declared + 1] = origin.path == library.path and library.texts[origin.from] or nil
+		end
+		if #declared > 0 then
+			return in_lua(table.concat(declared, "\n"))
 		end
 		local found = naming.type(one)
 		if found then
@@ -599,7 +616,7 @@ return function(outside, options)
 			end
 			return nil
 		end
-		local naming = new_naming(path, chunk, (texts.find_names(path, chunk)), { parts_of = parts_of })
+		local naming = new_naming(path, chunk, (texts.find_names(path, chunk)), { parts_of = parts_of, library = library })
 		-- Without types, those that have none are left.
 		local needs_types = false
 		for _, one in ipairs(naming.list()) do
@@ -624,7 +641,7 @@ return function(outside, options)
 				return not found
 			end)
 			if not found and facts then
-				local whole = new_naming(path, facts.chunk, (texts.find_names(path, facts.chunk)), { facts = facts, file_of = check.file_of, parts_of = parts_of })
+				local whole = new_naming(path, facts.chunk, (texts.find_names(path, facts.chunk)), { facts = facts, file_of = check.file_of, parts_of = parts_of, library = library })
 				local list = list_fields(path, whole)
 				if at then
 					cache.put(cache.key("uses", at), list)
@@ -649,7 +666,8 @@ return function(outside, options)
 	local function find_uses(path, at_byte)
 		local naming, one, still = name_at(USES, path, at_byte)
 		local origins = one and naming.origins(one) or {}
-		if #origins == 0 then
+		-- Those of the library aren't looked for: any file can have some.
+		if #origins == 0 or origins[1].path == library.path then
 			return none_for(path, naming, one, still)
 		end
 		-- is_own: whether no other file can name it
@@ -673,7 +691,7 @@ return function(outside, options)
 					if not chunk then
 						return other .. " can't be read as it is now, so nobody knows what is used there"
 					end
-					for _, use in ipairs(new_naming(other, chunk, (texts.find_names(other, chunk)), { parts_of = parts_of }).list()) do
+					for _, use in ipairs(new_naming(other, chunk, (texts.find_names(other, chunk)), { parts_of = parts_of, library = library }).list()) do
 						if use.kind == "file" and texts.resolve(other, use.name) == origins[1].path then
 							places[#places + 1] = place_of(other, use.from, use.to)
 						end

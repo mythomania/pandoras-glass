@@ -32,7 +32,7 @@
 --   program_files() -> the paths of the files that decide what the program does with what it reads: the LuaJIT that runs it, and the sources that were
 --     loaded so far, which is all of them once `cache` was called
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
---     sandbox.lua's names()
+--     sandbox.lua's names(). names.library = { path, source }: lua_library.lua, its path from the root of the repository
 local new_cache = require("annotated_lua.cache")
 local sha256 = require("web.hash").sha256
 local start_workers = require("annotated_lua.workers_apart").start
@@ -138,6 +138,10 @@ return function(outside, how)
 	end
 	local function globals() return luajit.globals_of(modules.load(directory .. "starting.lua")) end
 	local inside = globals()
+	-- What nobody runs, but every result depends on
+	local names, declared = outside.names(), directory .. "lua_library.lua"
+	loaded[declared] = assert(read(declared), "cannot read " .. declared)
+	names.library = { path = "lua/annotated_lua/lua_library.lua", source = loaded[declared] }
 
 	local given = {
 		arguments = how.arguments, directory = directory, files = files, root = root,
@@ -170,7 +174,7 @@ return function(outside, how)
 			local place = usual_place(outside)
 			return start_workers(outside.programs(), count, place and place.directory or "", how.program, arguments)
 		end,
-		names = outside.names(),
+		names = names,
 		inside = { globals = names_of(inside, 2), modules = { bit = names_of(inside.require("bit"), 1) } },
 		luajit = luajit.has(),
 	}

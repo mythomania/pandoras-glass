@@ -416,6 +416,21 @@ Both read the list of files from the standard input, as `check.lua` does: `git l
 How it works: each place has a label, and "if all of these can be changed, that one has to be" is kept as a clause between labels (`readonly.lua`). What a changeable table needs in addition, that its items are of
 exactly one type, is compared under the condition that it gets changeable.
 
+## Lua's library
+
+What Lua and `lua/sandbox.lua` provide is declared in `lua/annotated_lua/lua_library.lua`, as our own functions are, with empty bodies. Only the checker reads that file, nobody runs it.
+Hover and "go to definition" lead there.
+
+```lua
+function string.rep(text, count, separator)
+	--: is(text, String); is(count, Number); is(separator, Optional(String))
+	--: returns(String)
+end
+```
+
+A function with several signatures is declared several times, each with another number of parameters. What no signature can say, such as that `error` never returns or that the pattern
+in a call decides what `string.match` gives, is in `lua/annotated_lua/library.lua` with the reason. `tests/library_test.lua` calls LuaJIT's own functions and compares what they take and give with the declarations.
+
 ## Unsupported Lua
 
 | | Instead |

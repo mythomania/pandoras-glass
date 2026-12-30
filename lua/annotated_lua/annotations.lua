@@ -92,14 +92,18 @@ return function(types)
 					fail(nodes[index], messages.other_count(#line, #list[1], line.rest ~= nil))
 					return { rest = types.wrong() }
 				end
-				line.is_exact = true
+				line.is_exact = text ~= nil or nil
 			end
-			local first, second = lines.find_same(list)
+			-- A letter of the library is never nil, which can't be seen from its type. A line that nothing tells from another is only never ruled out.
+			local first, second = nil, nil
+			if text then
+				first, second = lines.find_same(list)
+			end
 			if first then
 				fail(nodes[second], messages.same_lines(text(nodes[first]), text(nodes[second])))
 			end
 			local results = lines.together(list)
-			results.is_stated, results.is_exact, results.lines = true, true, list
+			results.is_stated, results.is_exact, results.lines = true, text ~= nil or nil, list
 			return results
 		end
 		local function results_type(calls)
@@ -166,7 +170,7 @@ return function(types)
 				for index, node in ipairs(nodes) do
 					list[index] = pack(node, "result")
 				end
-				func.params.is_partial, func.results = true, several(list, nodes)
+				func.params.is_partial, func.results = text ~= nil or nil, several(list, nodes)
 				return func
 			end
 			func.results = pack(nodes[1], "result")

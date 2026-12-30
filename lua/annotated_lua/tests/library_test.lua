@@ -1,9 +1,9 @@
--- library_test.lua <seed> <calls>: whether the types of lua/annotated_lua/library.lua hold for what LuaJIT does. Calls the functions
+-- library_test.lua <seed> <calls>: whether the types of lua/annotated_lua/lua_library.lua hold for what LuaJIT does. Calls the functions
 -- with random arguments, unusual ones among them. What the checker accepts, of a call and of the types of its results,
--- has to hold when it runs. The other way around, each argument that LuaJIT looks at has to be a parameter in library.lua.
+-- has to hold when it runs. The other way around, each argument that LuaJIT looks at has to be a parameter there.
 local outside = ...
 local library = require("annotated_lua.library")
-local syntax = require("annotated_lua.syntax")
+local declared = require("annotated_lua.declared_library")(outside.names.library.source)
 local run = require("annotated_lua.tests.runner")(outside)
 
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
@@ -55,31 +55,27 @@ QUESTIONS[#QUESTIONS + 1] = "local r = { list, %s } --: is(r[1], List(Number))"
 
 -- { path, params: for each form a list of names of types, `rest`? } of all functions
 local functions = {}
-local function read(path, text)
-	local chunk = syntax.parse("return " .. text)
-	local node = chunk.body[1].values[1]
-	local params = {}
-	if node.type ~= "Call" then
-		return
-	end
-	for _, item in ipairs(node.args[1].items) do
-		local value, is_rest, is_optional = item.value, false, false
-		while value.type == "Call" and (value.callee.name == "Rest" or value.callee.name == "Optional") do
-			is_rest, is_optional = is_rest or value.callee.name == "Rest", is_optional or value.callee.name == "Optional"
-			value = value.args[1]
+-- What a use of those can be made from that take and give only Numbers and Strings: { path, takes, gives }, both a list of "n" and "s"
+local simple = {}
+local LETTER = { Number = "n", String = "s" }
+for _, one in ipairs(declared) do
+	local params, takes, gives = {}, {}, {}
+	for index, param in ipairs(one.params or {}) do
+		local value, is_optional = param.type, false
+		while value.type == "Call" and value.callee.name == "Optional" do
+			value, is_optional = value.args[1], true
 		end
-		params[#params + 1] = { from = value.type == "Call" and value.callee.name or value.name, is_rest = is_rest, is_optional = is_optional }
+		params[index] = { from = value.type == "Call" and value.callee.name or value.name, is_rest = param.is_rest, is_optional = is_optional }
+		takes[index] = not is_optional and LETTER[param.type.name] or nil
 	end
-	functions[#functions + 1] = { path = path, params = params }
-end
-for path, text in pairs(library.types) do
-	for _, form in ipairs(type(text) == "table" and text or { text }) do
-		read(path, form)
+	for index, item in ipairs(one.func and one.type.args[2].items or {}) do
+		gives[index] = LETTER[item.value.name]
 	end
-end
-for text, paths in pairs(library.groups) do
-	for path in paths:gmatch("%S+") do
-		read(path, text)
+	if one.func then
+		functions[#functions + 1] = { path = one.path, params = params }
+		if #params > 0 and #takes == #params and #gives == 1 and #one.type.args[2].items == 1 then
+			simple[#simple + 1] = { path = one.path, takes = takes, gives = gives[1] }
+		end
 	end
 end
 table.sort(functions, function(a, b) return a.path .. #a.params < b.path .. #b.params end)
@@ -154,20 +150,13 @@ local WRONG = {
 	"in_pieces(function(pause) n = pause() end)", "in_pieces(function(pause) pause.x = 1 end)", "s = in_pieces(function() end)()", "in_pieces(n)",
 	"local x = setmetatable(n, {})",
 }
--- Of those that share a type.
-for text, paths in pairs(library.groups) do
-	local arguments = text:match("%b{}"):gsub("Rest%(Number%)", "Number"):gsub("Number", "n"):gsub("String", "s"):sub(2, -2)
-	local result, other = "n", "s"
-	if text:find("{ String }%)$") then
-		result, other = "s", "n"
-	end
-	local swapped = arguments:gsub("%a", { n = "s", s = "n" })
-	for path in paths:gmatch("%S+") do
-		RIGHT[#RIGHT + 1] = result .. " = " .. path .. "(" .. arguments .. ")"
-		WRONG[#WRONG + 1] = other .. " = " .. path .. "(" .. arguments .. ")"
-		WRONG[#WRONG + 1] = "local x = " .. path .. "(" .. swapped .. ")"
-		WRONG[#WRONG + 1] = "local x = " .. path .. "()"
-	end
+for _, one in ipairs(simple) do
+	local arguments = table.concat(one.takes, ", ")
+	RIGHT[#RIGHT + 1] = one.gives .. " = " .. one.path .. "(" .. arguments .. ")"
+	WRONG[#WRONG + 1] = (one.gives == "n" and "s" or "n") .. " = " .. one.path .. "(" .. arguments .. ")"
+	WRONG[#WRONG + 1] = "local x = " .. one.path .. "(" .. arguments:gsub("%a", { n = "s", s = "n" }) .. ")"
+	-- `string.char` takes any number of them.
+	WRONG[#WRONG + 1] = one.path ~= "string.char" and "local x = " .. one.path .. "()" or nil
 end
 for name in pairs(library.instead) do
 	WRONG[#WRONG + 1] = "local x = " .. name
@@ -177,20 +166,17 @@ local failures = 0
 local SURROUNDING = [[
 local function f(n, s, ns, ss, m) --: is(n, Number); is(s, String); is(ns, List(Number)); is(ss, List(String)); is(m, Map(String, Number))
 ]]
--- What LuaJIT has and library.lua doesn't: random numbers depend on when they are asked for, and the others are old.
+-- What LuaJIT has and lua_library.lua doesn't: random numbers depend on when they are asked for, and the others are old.
 local ABSENT = { ["math.random"] = true, ["math.randomseed"] = true, ["string.dump"] = true, ["table.foreach"] = true,
 	["table.foreachi"] = true, ["table.getn"] = true, ["table.maxn"] = true }
 local has = {}
-for path in pairs(library.types) do
-	has[path] = true
-end
-for _, one in ipairs(functions) do
+for _, one in ipairs(declared) do
 	has[one.path] = true
 end
 for _, of in ipairs({ "bit", "math", "string", "table" }) do
 	for name in pairs(require("annotated_lua.luajit").globals[of]) do
 		if (has[of .. "." .. name] or false) == (ABSENT[of .. "." .. name] or false) then
-			outside.print("FAIL library.lua and " .. of .. "." .. name)
+			outside.print("FAIL lua_library.lua and " .. of .. "." .. name)
 			failures = failures + 1
 		end
 	end
@@ -244,14 +230,14 @@ for path, form in pairs(forms) do
 			ran, failed = ran or is_run, failed or not is_run
 		end
 		if ran and failed then
-			outside.print("FAIL library.lua: " .. path .. " takes an argument #" .. at)
+			outside.print("FAIL lua_library.lua: " .. path .. " takes an argument #" .. at)
 			failures = failures + 1
 		end
 	end
 	for at = 1, #params do
 		local is_needed = not (params[at].is_optional or params[at].is_rest or params[at].from == "Top")
 		if (is_needed and runs(#params, at, nil) or at <= form.least and runs(at - 1)) and not REFUSED[path .. " " .. at] then
-			outside.print("FAIL library.lua: " .. path .. " doesn't need argument #" .. at)
+			outside.print("FAIL lua_library.lua: " .. path .. " doesn't need argument #" .. at)
 			failures = failures + 1
 		end
 	end

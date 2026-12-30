@@ -61,6 +61,7 @@
 --     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name. is_unread: surely nothing else has the type of an entry
+--   library: of the tables of Lua's library, as "string", and of what the methods of strings are read of
 --   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
 --   copy_of: what it was instantiated from, for javascript/proof.lua. One that a declared type is made of has none.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
