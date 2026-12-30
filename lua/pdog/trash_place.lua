@@ -129,7 +129,7 @@ function M.new(o)
 		if not list then return from.show_message("Can't empty the trash here.") end
 		list(function(all)
 			local items = {} --: is(items, List(deleting.Item))
-			for i, one in ipairs(all) do items[i] = { path = one.path, told_by = nil, through = nil } end
+			for i, one in ipairs(all) do items[i] = { path = one.path, entity_tag = nil, through = nil } end
 			if #items == 0 then return from.show_message("The trash is empty.") end
 			o.delete(items, from, { question = "Empty trash?", yes = "Empty trash", first = #items == 1 and "The 1 item in the trash is deleted permanently." or "All " .. #items .. " items in the trash are deleted permanently." })
 		end)

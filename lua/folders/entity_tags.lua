@@ -1,7 +1,7 @@
--- What two told_by of folders.folder say about the items that they're of. Those of a disk are made by folders.on_disk, and for a file they also change with the content.
+-- What two entity tags of folders.folder say about the items that they're of. Those of a disk are made by folders.on_disk, and for a file they also change with the content.
 --
---   told_by.is_same_item(one, other): whether both are of the same item, possibly with another content. Also for the texts of other storages, which are only the same if they're equal
---   told_by.is_of_file(text) -> whether it's of a file; nil: it isn't of a disk, so that isn't known
+--   entity_tags.is_same_item(one, other): whether both are of the same item, possibly with another content. Also for the texts of other storages, which are only the same if they're equal
+--   entity_tags.is_of_file(text) -> whether it's of a file; nil: it isn't of a disk, so that isn't known
 --
 -- The device number doesn't count here: on btrfs it changes at every start of the computer (docs/kept.md), and steps of undo last longer. So only compare what was at one path.
 -- Without a time of birth, a new item can have the inode number of a deleted one. Files then have to have the same content, too; two folders or links can't be told apart.

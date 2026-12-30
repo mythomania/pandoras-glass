@@ -253,7 +253,7 @@ local function look_inside(options, archive_file, listing)
 	end
 	-- Includes the original version of the archive, because the numbers start again whenever the archive is opened.
 	local at_first = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
-	local function told_by(version)
+	local function entity_tag_from_version(version)
 		--: is(version, Number)
 		--: returns(String)
 		return ("%s %.0f"):format(at_first, version)
@@ -610,7 +610,7 @@ local function look_inside(options, archive_file, listing)
 		--: returns(folders.PlacedFile)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
 		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
-		local placed = { discriminator = "file", entity_tag = told_by(latest.version), name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
+		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
 		if can_change then
 			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.success(placed_there(there))) end) end
 			placed.move_to = function(place, told) return rename(path, false, latest.version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(placed_there(there))) end) end
@@ -638,7 +638,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		--: returns(folders.Subfolder)
 		local name, version = name_of(path), came_at[path] or 0
-		local more = { entity_tag = told_by(version), is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.SubfolderOnlyFields)
+		local more = { entity_tag = entity_tag_from_version(version), is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.SubfolderOnlyFields)
 		if can_change then
 			more.remove_if_empty = function(told)
 				return change(function()
@@ -663,7 +663,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		--: is(item, Item)
 		--: returns(folders.Link)
-		return { discriminator = "link", entity_tag = told_by(came_at[path] or 0), name = name_of(path), link_target = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
+		return { discriminator = "link", entity_tag = entity_tag_from_version(came_at[path] or 0), name = name_of(path), link_target = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
 	end
 
 	-- version: nil for the outermost
@@ -684,7 +684,7 @@ local function look_inside(options, archive_file, listing)
 			if not item then return own.subfolder(one) end
 			if item.discriminator == "file" then return own.placed(one, item) end
 			if item.discriminator == "link" then return link(one, item) end
-			return { discriminator = "other", entity_tag = told_by(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
+			return { discriminator = "other", entity_tag = entity_tag_from_version(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
 		end
 		-- next_: called once it's certain that the archive is unchanged.
 		local function looking(told, next_)

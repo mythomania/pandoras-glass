@@ -7,7 +7,7 @@ local own = {
 		fields = {
 			{ name = "folder", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
-			{ name = "told_by", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "entity_tag", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -21,7 +21,7 @@ local own = {
 		fields = {
 			{ name = "folder", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
-			{ name = "told_by", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "entity_tag", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "to", data_type = { discriminator = "type", name = "folders.folder.Folder" } },
 			{ name = "to_name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},

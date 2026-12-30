@@ -76,7 +76,7 @@ tests.goes_on_after_a_break = with_keeper(function(world, impl, reach)
 	impl.terminals = one.terminals
 	local own = run(world, impl, [=[echo ready; read x; echo "got:$x"; read y]=])
 	local heard, last = {}, nil
-	local following = own.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_some) end, interrupted = function() heard[#heard + 1] = "interrupted" end,
+	local following = own.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, interrupted = function() heard[#heard + 1] = "interrupted" end,
 		heard = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
 	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	local result

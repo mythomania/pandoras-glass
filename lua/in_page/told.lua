@@ -97,9 +97,9 @@ function M.new(browser)
 		if not one then return end
 		if is == "started" then
 			-- What was said while nobody was connected, the computer doesn't know of.
-			local can_have_missed_some = one.has_started or f.can_have_missed_some == true
+			local can_have_missed_events = one.has_started or f.can_have_missed_events == true
 			one.has_started, one.is_interrupted = true, false
-			one.hear({ discriminator = "started", can_have_missed_events = can_have_missed_some })
+			one.hear({ discriminator = "started", can_have_missed_events = can_have_missed_events })
 		elseif is == "heard" and value ~= nil then one.hear({ discriminator = "heard", value = value })
 		elseif is == "interrupted" and type(why) == "string" then interrupt(one, why) end
 	end

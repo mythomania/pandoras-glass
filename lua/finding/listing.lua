@@ -4,7 +4,7 @@
 --     list(told): all of it, as it is now
 --     find_one(key, told): the row with this key; nil: there is none now
 --     follow_changes(follower): rows that are new or have other properties, and the keys of those that are gone, together as they happened. After `started` with
---       can_have_missed_some, list again. nil: it can only be listed again. A listing may measure only while somebody follows it
+--       can_have_missed_events, list again. nil: it can only be listed again. A listing may measure only while somebody follows it
 --   Row:
 --     key: the same one for the same thing in every listing and change, and never that of another. name: for people
 --     properties: finding.property's, the unit at the end of each name (memory_bytes). What is unknown isn't among them. parent_key: the key of the row that this one belongs under

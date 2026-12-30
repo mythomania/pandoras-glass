@@ -7,7 +7,7 @@
 --   telling:turn() -> after how many ms it has to be called again, or nil. telling:forget(device), telling:stop()
 --
 -- A page says, each as JSON:
---   { discriminator = "follow", id, at, name }: from then on it hears { discriminator = "started", id, can_have_missed_some }, { discriminator = "heard", id, value }, { discriminator = "interrupted", id, why }
+--   { discriminator = "follow", id, at, name }: from then on it hears { discriminator = "started", id, can_have_missed_events }, { discriminator = "heard", id, value }, { discriminator = "interrupted", id, why }
 --   { discriminator = "leave", id }
 --   { discriminator = "wait", call }: how far a call is, { discriminator = "progress", call, done, total, unit }, and once { discriminator = "ready", call }: it can be asked for
 --   { discriminator = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
@@ -95,7 +95,7 @@ local function follow(self, id, at, name)
 	local begun = self.calls:follow(at, name, function(heard)
 		--: is(heard, carried.EncodedSubscriptionEvent)
 		if self.is_over or not self.followed[id] then return end
-		if heard.discriminator == "started" then say(self, '{"discriminator":"started"' .. begins .. ',"can_have_missed_some":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
+		if heard.discriminator == "started" then say(self, '{"discriminator":"started"' .. begins .. ',"can_have_missed_events":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
 		elseif heard.discriminator == "interrupted" then say(self, '{"discriminator":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.error_message) .. "}")
 		else say(self, '{"discriminator":"heard"' .. begins .. ',"value":' .. heard.value .. "}") end
 	end)

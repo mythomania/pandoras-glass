@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "f7ce0443"
+local VERSION = "458da75b"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local RemoteFiles_of = weak.create() --: is(RemoteFiles_of, weak.WeakTable(carried.Entry, remote_files.RemoteFiles))
@@ -20,13 +20,13 @@ function M.What(side)
 		--: is(value, remote_files.What)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }) .. "}"
+		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.What)
 		local f = values.fields(value)
-		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), told_by = carried.text.read(f.told_by) }
+		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -64,13 +64,13 @@ function M.ToCopy(side)
 		--: is(value, remote_files.ToCopy)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("to", folder_carried.Folder(side).write(value.to, way .. "/to")), carried.field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
+		return "{" .. carried.join({ carried.field("folder", folder_carried.Folder(side).write(value.folder, way .. "/folder")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("to", folder_carried.Folder(side).write(value.to, way .. "/to")), carried.field("to_name", carried.text.write(value.to_name, way .. "/to_name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(remote_files.ToCopy)
 		local f = values.fields(value)
-		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), told_by = carried.text.read(f.told_by), to = folder_carried.Folder(side).read(f.to), to_name = carried.text.read(f.to_name) }
+		return { folder = folder_carried.Folder(side).read(f.folder), name = carried.text.read(f.name), entity_tag = carried.text.read(f.entity_tag), to = folder_carried.Folder(side).read(f.to), to_name = carried.text.read(f.to_name) }
 	end
 	local function key()
 		--: returns(Optional(String))

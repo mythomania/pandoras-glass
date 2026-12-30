@@ -7,7 +7,7 @@
 --
 --   thing.read(types, name, json) -> a Thing of that type, or of the case that it specifies; nil if it isn't one
 --   thing.part(types, thing, wanted) -> the thing itself, or the part of it, that has this type; nil if there is none. For example, an entry of a folder contains a file
---   thing.place(address) -> the address without the hash. thing.told_by(thing) -> what identifies its version, or nil
+--   thing.place(address) -> the address without the hash. thing.entity_tag(thing) -> what identifies its version, or nil
 --   thing.record(types, thing) -> its type's definition, or nil
 --   thing.place_of(at) -> the address of its folder and its name there, or nil
 --   thing.list(reach, types, folder_at, told): told(all current entries), or told(nil, why)

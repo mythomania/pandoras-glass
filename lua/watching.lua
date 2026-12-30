@@ -38,7 +38,8 @@ local M = {}
 --: Content = OneOf(Kept, LeftOut)
 --: RedactedCredentials = { user_name = String }
 --: function ObservedListPage(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
---: HeardStarted = { discriminator = "started", can_have_missed_some = Boolean }
+--: HeardStarted = { discriminator = "started", can_have_missed_events = Boolean }
+--: extends(HeardStarted, results.Gap)
 --: function HeardOne(T) return { discriminator = "heard", value = T } end
 --: HeardInterrupted = { discriminator = "interrupted", why = String }
 --: HeardStopped = { discriminator = "stopped" }
@@ -201,7 +202,7 @@ function M.followed_in_part(follow, kind, began, make, is_watched)
 	return function(follower)
 		local went_on, is_over = began(make(nil)), false
 		local running = follow({ started = function(gap)
-			went_on(make({ discriminator = "started", can_have_missed_some = gap.can_have_missed_events }))
+			went_on(make({ discriminator = "started", can_have_missed_events = gap.can_have_missed_events }))
 			follower.started(gap)
 		end, on_event = function(value)
 			local wrapped = kind.wrap(value)
@@ -431,7 +432,7 @@ function M.heard_text(to_text)
 	--: returns(Function({ Optional(SubscriptionEvent(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
-	if value.discriminator == "started" then return " -> started" .. (value.can_have_missed_some and ", and can have missed some" or "") end
+	if value.discriminator == "started" then return " -> started" .. (value.can_have_missed_events and ", and can have missed some" or "") end
 	if value.discriminator == "heard" then return " -> heard " .. to_text(value.value) end
 	if value.discriminator == "interrupted" then return " -> interrupted: " .. value.why end
 	return " -> stopped"

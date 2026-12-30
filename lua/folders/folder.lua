@@ -11,7 +11,7 @@
 --   Entry, distinguished by `discriminator`; a snapshot:
 --     Operations on an entry apply to exactly what was returned, and fail with "NAME has changed since it was loaded" if something else has its name now. Files must also have the same content. This
 --       also holds for entries that were found, added or followed. Looking up the name again before an operation loses this protection
---     told_by: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
+--     entity_tag: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
 --       operations apply to any entry of this kind and name. Implementations document the remaining race conditions
 --     is_hidden: the system marks it as one that people aren't to come across, as Windows does; nil: it doesn't. A name that begins with a dot says so by itself
 --     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there now
@@ -32,9 +32,9 @@
 --     most_bytes: fails before exceeding this; nil: no limit. After a failure, what was copied remains
 --   folder.move_by_copying(placed, place, told): copies, then removes. If it's interrupted in between, both exist, and the result is "failed" or "unclear"
 --   folder.find(folder, name, told): as find_one, but "failed" if there is none
---   folder.remove_with_contents(subfolder, told): removes recursively, and stops at the first failure; what was already removed is gone. It removes the current content, so with a told_by of
+--   folder.remove_with_contents(subfolder, told): removes recursively, and stops at the first failure; what was already removed is gone. It removes the current content, so with a entity_tag of
 --     "" that can be the content of a different folder
---   folder.find_seen(folder, name, seen, told): as find, but "failed" unless the entry's told_by equals seen. nil: any
+--   folder.find_seen(folder, name, seen, told): as find, but "failed" unless the entry's entity_tag equals seen. nil: any
 --   folder.remove_at(folder, name, seen, told): removes that entry, folders recursively
 --   folder.leads_out(path, leads_to): whether a link in the folder `path` ("" or "a/b") leads out of the whole
 -- For implementations:

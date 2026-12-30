@@ -36,7 +36,7 @@ return function(reach, files_at, removed_at)
 		if not folder_at or not name then return told(nil, "Only items in a folder can be moved to the trash.") end
 		given_folder(folder_at, function(folder, why)
 			if folder == nil then return told(nil, why) end
-			reach.call(files_at, "put_in_trash", object({ folder = folder, name = name, told_by = thing.find_entity_tag(one) or "" }), function(put)
+			reach.call(files_at, "put_in_trash", object({ folder = folder, name = name, entity_tag = thing.find_entity_tag(one) or "" }), function(put)
 				if put.discriminator ~= "done" then return told(nil, results.error_message_from_result(put)) end
 				told(thing.in_folder(reach, removed_at, values.text(values.fields(put.value.value).name)), "")
 			end)
@@ -54,7 +54,7 @@ return function(reach, files_at, removed_at)
 			given_folder(thing.strip_version(folder_at), function(to, trouble)
 				if to == nil then return told(trouble, {}, nil) end
 				if steps.is_stopped() then return told("Copying was stopped.", {}, nil) end
-				local running = reach.call(files_at, "copy", object({ folder = from, name = own_name, told_by = thing.find_entity_tag(one) or "", to = to, to_name = name }), function(copied)
+				local running = reach.call(files_at, "copy", object({ folder = from, name = own_name, entity_tag = thing.find_entity_tag(one) or "", to = to, to_name = name }), function(copied)
 					local losses = {} --: is(losses, List(results.DataLoss))
 					if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), losses, name .. ".part") end
 					for _, each in ipairs(values.items(values.fields(copied.value.value).losses)) do

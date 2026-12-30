@@ -5,7 +5,7 @@
 -- Writes go to a temporary file ".NAME.part-..." in the same folder and are then moved, because servers may keep incomplete uploads. If the connection is lost at that moment, the file remains.
 -- Removing a folder removes its content, so it's first renamed to such a name, which prevents others from adding anything after it was checked to be empty.
 -- Files are removed and renamed only if their ETag is unchanged (If-Match). What can't be detected:
---   Most servers provide nothing that identifies a folder, so another folder in its place counts as the same (told_by)
+--   Most servers provide nothing that identifies a folder, so another folder in its place counts as the same (entity_tag)
 --   Some servers, such as rclone, ignore the condition, and others provide no ETag or a weak one. There, a file that appears between checking and removing is removed, and a file that is
 --     renamed by mistake only gets its name back if its size differs
 --   What others write just before a file is replaced is lost: some servers always refuse a condition for the target of a MOVE ("If")

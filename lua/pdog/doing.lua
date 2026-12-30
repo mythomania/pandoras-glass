@@ -41,7 +41,7 @@ local reaching = require("pdog.reach")
 local property = require("finding.property")
 local results = require("results")
 local thing = require("pdog.thing")
-local told_bys = require("folders.told_by")
+local entity_tags = require("folders.entity_tags")
 local trashes = require("files.trash")
 local values = require("web.values")
 local way = require("pdog.way")
@@ -71,11 +71,11 @@ local M = {}
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
 --: UndoableActions = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Operation }), pack = Function({ List(Thing), String, String, String, Done }, { results.Operation }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Operation }), copy = Function({ List(Thing), String, Done }, { results.Operation }), remove = Function({ List(Thing), Done }, {}), create_file = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), note_files_written = Function({ String, List(way.Brought), Done }, {}), add_all = Function({ List(NewItem), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
--- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
+-- is_back: it was already moved back when undoing the others failed. entity_tag: its version after the last move; nil: unknown.
 -- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.
---: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), told_by = Optional(String), noted = Optional(Noted) }
--- told(nil, told_by, what the other file system couldn't keep) or told(why)
---: NewLink = { name = String, leads_to = String, told_by = String }
+--: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), entity_tag = Optional(String), noted = Optional(Noted) }
+-- told(nil, entity_tag, what the other file system couldn't keep) or told(why)
+--: NewLink = { name = String, leads_to = String, entity_tag = String }
 --: Moved = Function({ Optional(String), Optional(String), Optional(String) }, {})
 
 local function object(fields)
@@ -84,11 +84,11 @@ local function object(fields)
 	return { discriminator = "object", fields = fields }
 end
 
--- told_by: a version, as below; nil: unknown.
-local function with_mark(fields, told_by)
-	--: is(fields, Map(String, Json)); is(told_by, Optional(String))
+-- entity_tag: a version, as below; nil: unknown.
+local function with_mark(fields, entity_tag)
+	--: is(fields, Map(String, Json)); is(entity_tag, Optional(String))
 	--: returns(Map(String, Json))
-	if told_by then fields.told_by = told_by end
+	if entity_tag then fields.told_by = entity_tag end
 	return fields
 end
 
@@ -186,9 +186,9 @@ function M.new(o)
 	local function version_of(one, told)
 		--: is(one, Thing); is(told, Function({ String }, {}))
 		--: returns()
-		local told_by = thing.find_entity_tag(one)
-		if not told_by or not thing.find_part_of_type(types, one, "folders.folder.Folder") then return told(one.versioned_address) end
-		look(thing.strip_version(one.address), function(now) told(now and thing.find_entity_tag(now) == told_by and now.versioned_address or one.versioned_address) end)
+		local entity_tag = thing.find_entity_tag(one)
+		if not entity_tag or not thing.find_part_of_type(types, one, "folders.folder.Folder") then return told(one.versioned_address) end
+		look(thing.strip_version(one.address), function(now) told(now and thing.find_entity_tag(now) == entity_tag and now.versioned_address or one.versioned_address) end)
 	end
 
 	-- Why an action on the displayed thing failed: `why`, or that something else is there now.
@@ -218,8 +218,8 @@ function M.new(o)
 
 	-- Finds something that was moved, added or renamed earlier, for undo: told(the address with its version), or told(nil, why). is_own: only if it hasn't changed since.
 	-- called: what people know it as; its name in the trash can be another one.
-	local function find_again(folder_at, name, told_by, is_own, called, told)
-		--: is(folder_at, String); is(name, String); is(told_by, Optional(String)); is(is_own, Boolean); is(called, String)
+	local function find_again(folder_at, name, entity_tag, is_own, called, told)
+		--: is(folder_at, String); is(name, String); is(entity_tag, Optional(String)); is(is_own, Boolean); is(called, String)
 		--: is(told, Function({ Optional(String), String }, {}))
 		--: returns()
 		local at = thing.in_folder(reach, folder_at, name)
@@ -229,12 +229,12 @@ function M.new(o)
 			local now, is_folder = thing.find_entity_tag(one), thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil
 			local is_file = not is_folder and thing.find_part_of_type(types, one, "files.file.File") ~= nil
 			-- Some servers have nothing to tell items apart by, and then don't for the one that is there now either.
-			if not told_by and (now or is_in_trash) then return told(nil, "Can't tell whether “" .. called .. "” is still the same item.") end
+			if not entity_tag and (now or is_in_trash) then return told(nil, "Can't tell whether “" .. called .. "” is still the same item.") end
 			if is_in_trash then
-				if not told_by or not now or not told_bys.is_same_item(told_by, now) then return told(nil, "“" .. called .. "” is no longer in the trash. Another item has its name there now.") end
-			elseif told_by and now ~= told_by and (is_file and is_own or not (now and told_bys.is_same_item(told_by, now))) then
+				if not entity_tag or not now or not entity_tags.is_same_item(entity_tag, now) then return told(nil, "“" .. called .. "” is no longer in the trash. Another item has its name there now.") end
+			elseif entity_tag and now ~= entity_tag and (is_file and is_own or not (now and entity_tags.is_same_item(entity_tag, now))) then
 				if is_folder then return told(nil, "“" .. called .. "” was replaced by another folder.") end
-				if not is_file or told_bys.is_of_file(told_by) == false then return told(nil, "“" .. called .. "” was replaced by another item.") end
+				if not is_file or entity_tags.is_of_file(entity_tag) == false then return told(nil, "“" .. called .. "” was replaced by another item.") end
 				if is_own then return told(nil, "“" .. called .. "” has changed on disk. To remove it, move it to the trash.") end
 			end
 			told(one.versioned_address, "")
@@ -323,7 +323,7 @@ function M.new(o)
 				o.on_folder_content_changed(folder_at)
 				o.on_folder_content_changed(to_folder_at)
 				-- It's the item that was looked at, or put_in_trash would have failed. What has the name by now can be another one.
-				local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = thing.find_entity_tag(one) } --: is(step, Step)
+				local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, entity_tag = thing.find_entity_tag(one) } --: is(step, Step)
 				told(step, "")
 			end, as)
 		end)
@@ -377,7 +377,7 @@ function M.new(o)
 			for i, one in ipairs(steps) do 
 				local fields = { folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name } --: is(fields, Map(String, Json))
 				if one.is_back then fields.is_back = true end
-				if one.told_by then fields.told_by = one.told_by end
+				if one.entity_tag then fields.told_by = one.entity_tag end
 				local noted = one.noted
 				if noted then
 					local of = { path = noted.path, origin = noted.origin } --: is(of, Map(String, Json))
@@ -394,17 +394,17 @@ function M.new(o)
 				local one = steps[#steps + 1 - i]
 				if not one or one.is_back then return done(nil) end
 				if is_stopped then return done(way.STOPPED) end
-				find_again(one.to_folder_at, one.to_name, one.told_by, false, files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) and one.name or one.to_name, function(seen, trouble)
+				find_again(one.to_folder_at, one.to_name, one.entity_tag, false, files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) and one.name or one.to_name, function(seen, trouble)
 					if not seen then return done(trouble) end
 					-- It came out of the trash: the trash takes it again, under a name that it chooses, with what it had noted.
 					if one.noted then
 						return throw_away(seen, one.to_folder_at, one.to_name, function(again, why)
-							if again then one.folder_at, one.name, one.told_by, one.is_back = again.to_folder_at, again.to_name, again.told_by, true end
+							if again then one.folder_at, one.name, one.entity_tag, one.is_back = again.to_folder_at, again.to_name, again.entity_tag, true end
 							done(not again and why or nil)
 						end, one.noted)
 					end
-					relocate(seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, told_by)
-						if not why then one.is_back, one.told_by = true, told_by end
+					relocate(seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, entity_tag)
+						if not why then one.is_back, one.entity_tag = true, entity_tag end
 						done(why)
 					end)
 				end)
@@ -415,16 +415,16 @@ function M.new(o)
 				local one = steps[i]
 				if not one or not one.is_back then return done(nil) end
 				if is_stopped then return done(way.STOPPED) end
-				find_again(one.folder_at, one.name, one.told_by, false, files.is_in_trash(thing.in_folder(reach, one.folder_at, one.name)) and one.to_name or one.name, function(seen, trouble)
+				find_again(one.folder_at, one.name, one.entity_tag, false, files.is_in_trash(thing.in_folder(reach, one.folder_at, one.name)) and one.to_name or one.name, function(seen, trouble)
 					if not seen then return done(trouble) end
 					if files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) then
 						return throw_away(seen, one.folder_at, one.name, function(again, why)
-							if again then one.to_folder_at, one.to_name, one.told_by, one.is_back = again.to_folder_at, again.to_name, again.told_by, nil end
+							if again then one.to_folder_at, one.to_name, one.entity_tag, one.is_back = again.to_folder_at, again.to_name, again.entity_tag, nil end
 							done(not again and why or nil)
 						end)
 					end
-					relocate(seen, one.folder_at, one.name, one.to_folder_at, one.to_name, nil, function(why, told_by)
-						if not why then one.is_back, one.told_by = nil, told_by end
+					relocate(seen, one.folder_at, one.name, one.to_folder_at, one.to_name, nil, function(why, entity_tag)
+						if not why then one.is_back, one.entity_tag = nil, entity_tag end
 						done(why)
 					end)
 				end)
@@ -570,10 +570,10 @@ function M.new(o)
 			local noted = files.trashed(one.address)
 			free_name(to_place, name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
-				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, inner, function(trouble, told_by, lost)
+				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, inner, function(trouble, entity_tag, lost)
 					if trouble then return done(trouble) end
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
-					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
+					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, entity_tag = entity_tag, noted = noted }
 					moved[#moved + 1] = one
 					if #all > 1 then running.report_progress({ completed_count = i, total = #all, unit = "files" }) end
 					done(nil)
@@ -596,9 +596,9 @@ function M.new(o)
 			local noted = files.trashed(one.address)
 			free_name(to_place, place.name, thing.find_part_of_type(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
-				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, nil, function(trouble, told_by)
+				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, nil, function(trouble, entity_tag)
 					if trouble then return done(trouble) end
-					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
+					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, entity_tag = entity_tag, noted = noted }
 					moved[#moved + 1] = { address = one.address, versioned_address = one.versioned_address, type_name = one.type_name, name = free, value = one.value, can = one.can }
 					done(nil)
 				end) end)
@@ -628,11 +628,11 @@ function M.new(o)
 	end
 
 	-- Undo moves the added things to the trash.
-	-- gone: the change that did so. told_by: the version of each when it was added; "": unknown.
+	-- gone: the change that did so. entity_tag: the version of each when it was added; "": unknown.
 	-- folders: the folder of each; nil: all are in folder_at.
-	local function added(text, folder_at, names, told_by, gone, folders)
+	local function added(text, folder_at, names, entity_tag, gone, folders)
 		--: is(text, String); is(folder_at, String)
-		--: is(names, List(String)); is(told_by, List(String)); is(gone, Optional(Change)); is(folders, Optional(List(String)))
+		--: is(names, List(String)); is(entity_tag, List(String)); is(gone, Optional(Change)); is(folders, Optional(List(String)))
 		--: returns(Change)
 		local function folder_of(i)
 			--: is(i, Number)
@@ -645,7 +645,7 @@ function M.new(o)
 			return out
 		end, kept = function()
 			local items, last, marks = {}, gone and gone.kept, {} --: is(items, List(Json)); is(marks, List(Json))
-			for i, name in ipairs(names) do items[i], marks[i] = name, told_by[i] or "" end
+			for i, name in ipairs(names) do items[i], marks[i] = name, entity_tag[i] or "" end
 						local fields = { is = "added", text = text, at = folder_at, names = list(items), told_by = list(marks) } --: is(fields, Map(String, Json))
 			if folders then
 				local places = {} --: is(places, List(Json))
@@ -659,7 +659,7 @@ function M.new(o)
 			-- Check all of them first, so that either all or none are removed.
 			in_turn(#names, function(i, done)
 				local name = names[i] or ""
-				find_again(folder_of(i), name, told_by[i] ~= "" and told_by[i] or nil, true, name, function(seen, why)
+				find_again(folder_of(i), name, entity_tag[i] ~= "" and entity_tag[i] or nil, true, name, function(seen, why)
 					if not seen then return done(why) end
 					all[#all + 1] = { address = thing.strip_version(seen), versioned_address = seen, type_name = "", name = name, value = {}, can = {} }
 					done(nil)
@@ -902,38 +902,38 @@ function M.new(o)
 		return out
 	end
 
-	-- told_by: the version of the renamed thing, after the renaming or its undo; nil: unknown.
-	local function renamed(folder_at, old, new, told_by)
-		--: is(folder_at, String); is(old, String); is(new, String); is(told_by, Optional(String))
+	-- entity_tag: the version of the renamed thing, after the renaming or its undo; nil: unknown.
+	local function renamed(folder_at, old, new, entity_tag)
+		--: is(folder_at, String); is(old, String); is(new, String); is(entity_tag, Optional(String))
 		--: returns(Change)
 		local function rename(from, to, told)
 			--: is(from, String); is(to, String)
 			--: is(told, Told)
 			--: returns()
 			local at, to_at = thing.in_folder(reach, folder_at, from), thing.in_folder(reach, folder_at, to)
-			find_again(folder_at, from, told_by, false, from, function(seen, trouble)
+			find_again(folder_at, from, entity_tag, false, from, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "rename", to, function(result)
 					if result.discriminator ~= "done" then return why_not(folder_at, to, results.error_message_from_result(result), function(why) why_with(seen, from, why or "", told) end) end
 					o.on_resource_moved(at, to_at, to)
 					o.on_folder_content_changed(folder_at)
 					look(to_at, function(one)
-						told_by = one and thing.find_entity_tag(one)
+						entity_tag = one and thing.find_entity_tag(one)
 						told(nil)
 					end)
 				end)
 			end)
 		end
-		return { text = "rename “" .. old .. "”", brought = function(is_forth) return all_in(folder_at, { is_forth and new or old }) end, kept = function() return object(with_mark({ is = "renamed", at = folder_at, old = old, new = new }, told_by)) end,
+		return { text = "rename “" .. old .. "”", brought = function(is_forth) return all_in(folder_at, { is_forth and new or old }) end, kept = function() return object(with_mark({ is = "renamed", at = folder_at, old = old, new = new }, entity_tag)) end,
 			back = function(told) rename(new, old, function(why) told(why) end) end, forth = function(told) rename(old, new, function(why) told(why) end) end }
 	end
 
-	local function new_folder(at, name, told_by)
-		--: is(at, String); is(name, String); is(told_by, Optional(String))
+	local function new_folder(at, name, entity_tag)
+		--: is(at, String); is(name, String); is(entity_tag, Optional(String))
 		--: returns(Change)
-		return { text = "create folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object(with_mark({ is = "new folder", at = at, name = name }, told_by)) end, back = function(told)
+		return { text = "create folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object(with_mark({ is = "new folder", at = at, name = name }, entity_tag)) end, back = function(told)
 			local own = thing.in_folder(reach, at, name)
-			find_again(at, name, told_by, true, name, function(seen, trouble)
+			find_again(at, name, entity_tag, true, name, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "remove_if_empty", nil, function(result)
 					o.on_folder_content_changed(at)
@@ -949,7 +949,7 @@ function M.new(o)
 				o.on_folder_content_changed(at)
 				if result.discriminator ~= "done" then return told(results.error_message_from_result(result)) end
 				look(thing.in_folder(reach, at, name), function(one)
-					told_by = one and thing.find_entity_tag(one)
+					entity_tag = one and thing.find_entity_tag(one)
 					told(nil)
 				end)
 			end)
@@ -962,10 +962,10 @@ function M.new(o)
 		--: returns()
 		reach.call(folder_at, "add_link", object({ name = name, link_target = leads_to }), function(result)
 			if result.discriminator ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
-			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, told_by = there and thing.find_entity_tag(there) or "" }, nil) end)
+			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, entity_tag = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)
 	end
-	-- links: what is or was created in the folder. told_by: "": unknown.
+	-- links: what is or was created in the folder. entity_tag: "": unknown.
 	local function linked(text, folder_at, links)
 		--: is(text, String); is(folder_at, String); is(links, List(NewLink))
 		--: returns(Change)
@@ -973,7 +973,7 @@ function M.new(o)
 		for i, one in ipairs(links) do names[i] = one.name end
 		return { text = text, brought = function(is_forth) return is_forth and all_in(folder_at, names) or {} end, kept = function()
 			local items = {} --: is(items, List(Json))
-			for i, one in ipairs(links) do items[i] = object({ name = one.name, leads_to = one.leads_to, told_by = one.told_by }) end
+			for i, one in ipairs(links) do items[i] = object({ name = one.name, leads_to = one.leads_to, told_by = one.entity_tag }) end
 			return object({ is = "linked", text = text, at = folder_at, links = list(items) })
 		end, back = function(told)
 			local all = {} --: is(all, List(String))
@@ -981,7 +981,7 @@ function M.new(o)
 			in_turn(#links, function(i, done)
 				local one = links[i]
 				if not one then return done(nil) end
-				find_again(folder_at, one.name, one.told_by ~= "" and one.told_by or nil, true, one.name, function(seen, why)
+				find_again(folder_at, one.name, one.entity_tag ~= "" and one.entity_tag or nil, true, one.name, function(seen, why)
 					if not seen then return done(why) end
 					all[#all + 1] = seen
 					done(nil)
@@ -1005,7 +1005,7 @@ function M.new(o)
 				local one = links[i]
 				if not one then return done(nil) end
 				add_link(folder_at, one.name, one.leads_to, function(made, why)
-					if made then one.leads_to, one.told_by = made.leads_to, made.told_by end
+					if made then one.leads_to, one.entity_tag = made.leads_to, made.entity_tag end
 					done(why)
 				end)
 			end, function(why)
@@ -1046,7 +1046,7 @@ function M.new(o)
 		-- A View's own changes don't have it.
 		local kind = f.is
 		-- Earlier versions of the program didn't store it.
-		local function told_by(value)
+		local function read_entity_tag(value)
 			--: is(value, Optional(Json))
 			--: returns(Optional(String))
 			return type(value) == "string" and value ~= "" and value or nil
@@ -1062,7 +1062,7 @@ function M.new(o)
 					if type(at) == "number" then time = at end
 					noted = { path = values.text(of.path), origin = values.text(of.origin), trashed_at_unix_seconds = time }
 				end
-				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name), is_back = s.is_back == true or nil, told_by = told_by(s.told_by), noted = noted }
+				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name), is_back = s.is_back == true or nil, entity_tag = read_entity_tag(s.told_by), noted = noted }
 			end
 			return moves(values.text(f.text), steps)
 		elseif kind == "moves of many" then
@@ -1075,7 +1075,7 @@ function M.new(o)
 			local names = {} --: is(names, List(String))
 			for i, name in ipairs(values.items(f.names)) do names[i] = values.text(name) end
 			local marks = {} --: is(marks, List(String))
-			for i, one in ipairs(values.is_list(f.told_by) and values.items(f.told_by) or {}) do marks[i] = told_by(one) or "" end
+			for i, one in ipairs(values.is_list(f.told_by) and values.items(f.told_by) or {}) do marks[i] = read_entity_tag(one) or "" end
 			local folders = nil --: is(folders, Optional(List(String)))
 			if values.is_list(f.folders) then
 				local places = {} --: is(places, List(String))
@@ -1088,11 +1088,11 @@ function M.new(o)
 			local links = {} --: is(links, List(NewLink))
 			for i, one in ipairs(values.items(f.links)) do
 				local s = values.fields(one)
-				links[i] = { name = values.text(s.name), leads_to = values.text(s.leads_to), told_by = values.text(s.told_by) }
+				links[i] = { name = values.text(s.name), leads_to = values.text(s.leads_to), entity_tag = values.text(s.told_by) }
 			end
 			return linked(values.text(f.text), values.text(f.at), links)
-		elseif kind == "renamed" then return renamed(values.text(f.at), values.text(f.old), values.text(f.new), told_by(f.told_by))
-		elseif kind == "new folder" then return new_folder(values.text(f.at), values.text(f.name), told_by(f.told_by)) end
+		elseif kind == "renamed" then return renamed(values.text(f.at), values.text(f.old), values.text(f.new), read_entity_tag(f.told_by))
+		elseif kind == "new folder" then return new_folder(values.text(f.at), values.text(f.name), read_entity_tag(f.told_by)) end
 		return nil
 	end
 

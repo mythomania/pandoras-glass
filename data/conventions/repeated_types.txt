@@ -491,7 +491,7 @@ lua/folders/remote_address.lua: Address
 lua/folders/s3.lua: Options
 lua/folders/sftp.lua: Tools Options Latest Names
 lua/folders/ssh_questions.lua: Question
-lua/folders/told_by.lua: Parts
+lua/folders/entity_tags.lua: Parts
 lua/folders/webdav.lua: Tools Options Found Latest
 lua/font/characters.lua: Section
 lua/font/face.lua: Axis Style Feature Face

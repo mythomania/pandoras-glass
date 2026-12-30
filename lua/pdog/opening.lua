@@ -11,7 +11,7 @@ local opener = require("pdog.opener")
 local results = require("results")
 
 --: Options = { place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.EventLoop, formats = List(insides.Format) }
---: Kept = { told_by = String, folder = folders.Folder }
+--: Kept = { entity_tag = String, folder = folders.Folder }
 
 local KEPT = 8
 -- How many times a single content can be packed again, as in "a.tar.gz.xz".
@@ -40,11 +40,11 @@ local function opening(o)
 	end
 
 	local kept, order = {}, {} --: is(kept, Map(String, Kept)); is(order, List(String))
-	local function keep(key, told_by, folder)
-		--: is(key, String); is(told_by, String); is(folder, folders.Folder)
+	local function keep(key, entity_tag, folder)
+		--: is(key, String); is(entity_tag, String); is(folder, folders.Folder)
 		--: returns()
 		for i, one in ipairs(order) do if one == key then table.remove(order, i) break end end
-		order[#order + 1], kept[key] = key, { told_by = told_by, folder = folder }
+		order[#order + 1], kept[key] = key, { entity_tag = entity_tag, folder = folder }
 		if #order > KEPT then kept[table.remove(order, 1) or ""] = nil end
 	end
 
@@ -108,7 +108,7 @@ local function opening(o)
 			if found.discriminator ~= "done" then return told(found) end
 			local entry = found.value
 			if entry.discriminator ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end
-			local told_by = entry.entity_tag
+			local entity_tag = entry.entity_tag
 			-- at: how many of `within` the folder is in. key: of that one.
 			local function go_on(folder, at, key)
 				--: is(folder, folders.Folder); is(at, Number); is(key, String)
@@ -117,18 +117,18 @@ local function opening(o)
 				if not inner then return told(results.success(folder)) end
 				local own = key .. "\0" .. inner
 				local known = kept[own]
-				if known and known.told_by == told_by and told_by ~= "" then return go_on(known.folder, at + 1, own) end
+				if known and known.entity_tag == entity_tag and entity_tag ~= "" then return go_on(known.folder, at + 1, own) end
 				find_file(steps, folder, inner, told, function(file)
 					look(steps, file, inner:match("[^/]*$") or inner, 0, told, function(inside)
-						keep(own, told_by, inside)
+						keep(own, entity_tag, inside)
 						go_on(inside, at + 1, own)
 					end)
 				end)
 			end
 			local known = kept[path]
-			if known and known.told_by == told_by and told_by ~= "" then return go_on(known.folder, 0, path) end
+			if known and known.entity_tag == entity_tag and entity_tag ~= "" then return go_on(known.folder, 0, path) end
 			look(steps, entry.file, name, 0, told, function(inside)
-				keep(path, told_by, inside)
+				keep(path, entity_tag, inside)
 				go_on(inside, 0, path)
 			end)
 		end))

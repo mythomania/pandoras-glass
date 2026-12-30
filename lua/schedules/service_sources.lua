@@ -2,7 +2,7 @@
 --
 --   Source:
 --     list(told): all services that it knows, also those that don't run, each as it is now
---     follow(follower): those that are new or other than before, and the names of those that are gone. After `started` with can_have_missed_some, list again.
+--     follow(follower): those that are new or other than before, and the names of those that are gone. After `started` with can_have_missed_events, list again.
 --       nil: it can only be listed again. A source hears of changes only while it's followed
 --   Seen: service: the schedules.service Service. phase: nil: nobody says. since_unix_seconds: since when it's in that phase; nil: nobody knows.
 --     starts: what its at_start says; nil: that can't be chosen, or nobody says

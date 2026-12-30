@@ -7,7 +7,7 @@
 -- the size isn't detected. Changes can't be followed.
 -- SFTP has no conditional operations, so an item is renamed to such a temporary name before it's removed, and then checked. If it's another item, it gets its name back. If the connection is
 -- lost at that moment, it keeps the temporary name. Renamed items are also checked afterwards. What can't be detected:
---   The protocol has nothing that identifies a folder, so another folder in its place counts as the same (told_by). A link to a folder doesn't
+--   The protocol has nothing that identifies a folder, so another folder in its place counts as the same (entity_tag). A link to a folder doesn't
 --   What others write just before a file is replaced is lost. Avoiding that would require a moment without any file of that name
 --   Where the server doesn't allow renaming, a file that appears between checking and removing is removed. Likewise, reading and setting the executable flag can affect a new file
 -- To rename without overwriting, OpenSSH links the file to its new name before it removes the old one. For folders it only checks beforehand.
@@ -81,7 +81,7 @@ return function(options)
 		local kind = kind_of(before)
 		return kind_of(now) == kind and (kind == FOLDER or now.size == before.size and now.mtime == before.mtime)
 	end
-	local function told_by(attributes)
+	local function entity_tag_from_attributes(attributes)
 		--: is(attributes, Attributes)
 		--: returns(String)
 		local mtime, size = attributes.mtime, attributes.size or 0
@@ -337,7 +337,7 @@ return function(options)
 			return rename(path, name, latest.attributes, to, to_name, told, function(now) told(results.success(M.placed(to, to_name, now))) end)
 		end
 		return places.register_placed_file(path, {
-			discriminator = "file", entity_tag = told_by(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
+			discriminator = "file", entity_tag = entity_tag_from_attributes(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
 			remove = function(told) return remove(path, name, latest.attributes, told) end,
 			rename = function(to, told) return renamed(beside .. to, to, told) end,
 			move_to = function(place, told)
@@ -352,14 +352,14 @@ return function(options)
 		--: is(attributes, Attributes)
 		--: is(leads_to, String)
 		--: returns(folders.Link)
-		return { discriminator = "link", entity_tag = told_by(attributes), name = name, link_target = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "link", entity_tag = entity_tag_from_attributes(attributes), name = name, link_target = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
 	end
 	local function other(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
 		--: returns(folders.OtherEntry)
-		return { discriminator = "other", entity_tag = told_by(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "other", entity_tag = entity_tag_from_attributes(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
 	end
 
 	function M.subfolder(path, name)

@@ -969,7 +969,7 @@ lua/pdog/copies.lua Others: is_on set name_of leaves_out
 lua/pdog/copies.lua Options: history reach path_of shown read_file file_with open_list open confirm settings say front place_of mark switch others small now_ms wake unix_time
 lua/pdog/copies.lua Copies: known offered_of tools show is_on clear heard watch offered actions_of restore
 lua/pdog/copies.lua -: copy offered
-lua/pdog/deleting.lua Item: path told_by through
+lua/pdog/deleting.lua Item: path entity_tag through
 lua/pdog/deleting.lua From: show_message
 lua/pdog/deleting.lua Options: folder trash file_system_of confirm shown deleted busy cancel_key now_ms wake
 lua/pdog/deleting.lua As: question yes first
@@ -991,8 +991,8 @@ lua/pdog/doing.lua Files: trashed carry key is_in_trash put_in_trash put_back co
 lua/pdog/doing.lua NewItem: name is_folder write
 lua/pdog/doing.lua Options: files resource_client types path_of many move_all
 lua/pdog/doing.lua UndoableActions: link unpack pack actions_of move copy remove create_file add_all put_in_trash put_back again
-lua/pdog/doing.lua Step: folder_at name to_name is_back told_by noted
-lua/pdog/doing.lua NewLink: name leads_to told_by
+lua/pdog/doing.lua Step: folder_at name to_name is_back entity_tag noted
+lua/pdog/doing.lua NewLink: name leads_to entity_tag
 lua/pdog/drafted.lua Draft: text base
 lua/pdog/drafted.lua Options: tools look field
 lua/pdog/drafted.lua Drafted: look text set clear compare out back
@@ -1200,7 +1200,7 @@ lua/pdog/opener.lua Inside: path within
 lua/pdog/opener.lua Place: address
 lua/pdog/opener.lua Opener: open_inside open_place
 lua/pdog/opening.lua Options: place at kind home tools formats
-lua/pdog/opening.lua Kept: told_by folder
+lua/pdog/opening.lua Kept: entity_tag folder
 lua/pdog/opening_boards.lua Embedded: image why
 lua/pdog/opening_boards.lua Options: palette random tools readers read_picture picture_of font kind read_file things
 lua/pdog/opening_fonts.lua Options: reader path_of names
@@ -1267,9 +1267,9 @@ lua/pdog/recently_closed.lua ReopenClosedAction: name run
 lua/pdog/recently_closed.lua Options: saved_state unix_time
 lua/pdog/recently_closed.lua ClosedWindowHistory: list_entries update_moved_addresses forget serialize_state address name requested_viewer_id state
 lua/pdog/recognized.lua Format: id check
-lua/pdog/remote_files.lua What: folder name told_by
+lua/pdog/remote_files.lua What: folder name entity_tag
 lua/pdog/remote_files.lua Put: name
-lua/pdog/remote_files.lua ToCopy: folder name told_by to to_name
+lua/pdog/remote_files.lua ToCopy: folder name entity_tag to to_name
 lua/pdog/remote_files.lua Copied: losses
 lua/pdog/remote_files.lua RemoteFiles: put_in_trash copy
 lua/pdog/remote_pictures.lua Wanted: may
@@ -1331,7 +1331,7 @@ lua/pdog/set_properties.lua Step: key on taken put
 lua/pdog/settings.lua Options: description read write problem told now_ms wake
 lua/pdog/settings.lua Settings: now follow fields is_readable change again applied out restore changed
 lua/pdog/settings.lua Change: names value added
-lua/pdog/shared_folder.lua Thrown: path told_by
+lua/pdog/shared_folder.lua Thrown: path entity_tag
 lua/pdog/shared_folder.lua History: written count
 lua/pdog/shared_folder.lua Change: copy trash at keep
 lua/pdog/shared_folder.lua Options: folder path history tools change
@@ -1964,7 +1964,7 @@ lua/folders/sftp.lua Tools: random
 lua/folders/sftp.lua Options: tools connection path
 lua/folders/sftp.lua Latest: attributes
 lua/folders/ssh_questions.lua Question: title description yes field is_hidden
-lua/folders/told_by.lua Parts: kind item content
+lua/folders/entity_tags.lua Parts: kind item content
 lua/folders/webdav.lua Tools: random
 lua/folders/webdav.lua Options: tools connection path
 lua/folders/webdav.lua Found: path is_folder size changed_at tag

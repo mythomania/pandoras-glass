@@ -2432,13 +2432,13 @@ function M.new(o)
 			local items = {} --: is(items, List(deleting.Item))
 			for _, one in ipairs(things) do
 				local path = disk.path_from_address(one.address)
-				if path then items[#items + 1] = { path = path, told_by = thing.find_entity_tag(one), through = one.address == own.resource.address and own.through or nil } end
+				if path then items[#items + 1] = { path = path, entity_tag = thing.find_entity_tag(one), through = one.address == own.resource.address and own.through or nil } end
 				local remote, around = o.remote, thing.split_entry_address(one.address)
 				local there, address = remote and remote.shown(one.address), remote and around and remote.address_of(around)
 				local folder, key = remote and address and remote.folder(address), there and there:match("^(.*)/[^/]+$")
 				if not path and there and folder and key then
 					far_folders[key] = folder
-					items[#items + 1] = { path = there, told_by = thing.find_entity_tag(one), through = nil }
+					items[#items + 1] = { path = there, entity_tag = thing.find_entity_tag(one), through = nil }
 				end
 			end
 			if deletes and #items == #things then deletes.ask(items, own) end

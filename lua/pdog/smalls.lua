@@ -158,13 +158,13 @@ return function(o)
 		local folder = thing.find_part_of_type(o.types, one, "folders.folder.Folder")
 		local own = thing.find_part_of_type(o.types, one, "files.file.File") or folder
 		if not own then return one.address .. " " .. one.versioned_address end
-		local told_by = thing.find_entity_tag(one)
+		local entity_tag = thing.find_entity_tag(one)
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.address --: is(key, String)
-		if told_by then key = key .. " " .. told_by end
-		-- For a folder, told_by doesn't tell whether its content has changed.
+		if entity_tag then key = key .. " " .. entity_tag end
+		-- For a folder, entity_tag doesn't tell whether its content has changed.
 		if folder then changed = one.value.changed_at_unix_seconds end
-		if not told_by or folder then
+		if not entity_tag or folder then
 			if type(changed) == "number" then key = key .. " " .. changed end
 			if type(size) == "number" then key = key .. " " .. size .. " B" end
 		end

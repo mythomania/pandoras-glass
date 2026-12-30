@@ -84,8 +84,8 @@ return function(options)
 		return (one.status.hard_link_count > 1 or other.status.hard_link_count > 1) and one.status.number == other.status.number and one.status.device == other.status.device
 	end
 
-	-- Must use the same fields as disk_work's comparison. folders.told_by reads it.
-	local function told_by(status)
+	-- Must use the same fields as disk_work's comparison. folders.entity_tags reads it.
+	local function entity_tag_from_status(status)
 		--: is(status, Status)
 		--: returns(String)
 		local own = ("%s %.0f %.0f %s"):format(status.file_type, status.device, status.number, status.born)
@@ -396,7 +396,7 @@ return function(options)
 					return M.placed(full, name, now)
 				end), told) end
 			end
-			local own = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, file = file, count_places = status.hard_link_count, make_separate = make_separate,
+			local own = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, file = file, count_places = status.hard_link_count, make_separate = make_separate,
 				is_same_place = function(other) return known_places[other] == full end,
 				remove = function(told)
 					ask("remove", { full, disk_work.to_value(latest.status) }, true, told, function()
@@ -417,7 +417,7 @@ return function(options)
 			--: is(status, Status)
 			--: returns(folders.Subfolder)
 			local known = { identity = identities.get_identity(full), status = status } --: is(known, KnownFolder)
-			local own = folders.subfolder(name, M.folder({ discriminator = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = told_by(status), is_same_as = function(other)
+			local own = folders.subfolder(name, M.folder({ discriminator = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = entity_tag_from_status(status), is_same_as = function(other)
 				local known_other = known_folders[other]
 				return known_other ~= nil and known_other.identity == known.identity and disk_work.is_same(known_other.status, status)
 			end, is_same_place = function(other)
@@ -519,8 +519,8 @@ return function(options)
 				if met then met(full, status) end
 				if status.file_type == "file" then return M.placed(full, name, status) end
 				if status.file_type == "dir" then return M.subfolder(full, name, status) end
-				if status.file_type == "link" then return { discriminator = "link", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, link_target = leads_to, remove = removable(full, status) } end
-				return { discriminator = "other", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, remove = removable(full, status) }
+				if status.file_type == "link" then return { discriminator = "link", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, link_target = leads_to, remove = removable(full, status) } end
+				return { discriminator = "other", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, remove = removable(full, status) }
 			end
 			local function entry(one)
 				--: is(one, Value)
@@ -645,7 +645,7 @@ return function(options)
 						ask("add_link", { path, was, link.name, link.link_target }, true, told, function(values)
 							local now = disk_work.to_status(values[1])
 							if not now then return end
-							local made = { discriminator = "link", entity_tag = told_by(now), name = link.name, link_target = link.link_target, remove = removable(below(where, link.name), now) } --: is(made, folders.Link)
+							local made = { discriminator = "link", entity_tag = entity_tag_from_status(now), name = link.name, link_target = link.link_target, remove = removable(below(where, link.name), now) } --: is(made, folders.Link)
 							told(results.success(made))
 						end)
 						return { cancel = function() end }

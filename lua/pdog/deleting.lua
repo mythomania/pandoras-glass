@@ -8,7 +8,7 @@
 --   Deleting: ask(items, from, as): asks, and deletes them if that's what the user wants. While it's asking, another ask is ignored, so a held key asks once
 --     as: how it's asked when the items aren't named one by one, as for emptying the trash: the question, the button that does it, and the first line below the question; nil: as for these items
 --     stop(from): stops what was started in that window -> whether there was anything. What is already deleted is gone
---   Item: path, and told_by as displayed: it fails if something else is there now. nil: what is there when it's counted for the question, and nothing else later. through: the path of a link that it was opened by
+--   Item: path, and entity_tag as displayed: it fails if something else is there now. nil: what is there when it's counted for the question, and nothing else later. through: the path of a link that it was opened by
 --
 --   Links are deleted themselves, never their targets. Folders that contain a mount point aren't deleted, since that may be a whole disk.
 local changes = require("things.changes")
@@ -20,7 +20,7 @@ local words = require("pdog.words")
 
 local M = {}
 
---: Item = { path = String, told_by = Optional(String), through = Optional(String) }
+--: Item = { path = String, entity_tag = Optional(String), through = Optional(String) }
 -- The window that asked.
 --: From = { show_message = Function({ String }, {}) }
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
@@ -47,7 +47,7 @@ end
 local function seen_of(item)
 	--: is(item, Item)
 	--: returns(Optional(String))
-	return item.told_by ~= "" and item.told_by or nil
+	return item.entity_tag ~= "" and item.entity_tag or nil
 end
 
 local function number_of(count, one, several)
@@ -107,7 +107,7 @@ function M.new(o)
 				if found.discriminator == "stopped" then return end
 				if found.discriminator ~= "done" then return counted(results.error_message_from_result(found)) end
 				local entry = found.value
-				seen[i] = { path = item.path, told_by = entry.entity_tag, through = item.through }
+				seen[i] = { path = item.path, entity_tag = entry.entity_tag, through = item.through }
 				sum.kind, sum.leads_to = entry.discriminator, entry.discriminator == "link" and entry.link_target or ""
 				local why = add(entry, item.path, o.file_system_of(parent))
 				if why then return counted(why) end

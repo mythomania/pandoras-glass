@@ -1,7 +1,7 @@
 -- Moves items by path, for implementations of files.trash.
 --
 --   moving({ at, files }) -> move(from, to, seen, told). at(path) -> a folder.Folder; files: files.on_disk's Files
---     from and to: paths on the same disk; `to` must be free. seen: the entry's told_by when the user saw it; nil: any item. told(nil), or told(why)
+--     from and to: paths on the same disk; `to` must be free. seen: the entry's entity_tag when the user saw it; nil: any item. told(nil), or told(why)
 local folder = require("folders.folder")
 local on_disk = require("files.on_disk")
 local paths = require("path")

@@ -30,7 +30,7 @@ listing.of({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -
 - **`listing.of` takes the record that `sources.listed` takes.** One description per kind gives both: the window's rows, and the index source for the search. Nothing else is written per library.
 - **`properties`** are `finding.property` values, the one format for saying things about anything (finding.md). The title is the property `title`. A number's unit is the end of its name (`memory_bytes`), which `pdog.words` already formats by. A row that belongs under another has the text property `parent_key`.
 - **`thing`** is the library's own object (a `RunningProgram`, a `Service`), with its functions. Over HTTP it gets an address and `can` like any object in an answer; a row is addressed by its key, as a folder's entry is.
-- **`follow_changes`** tells rows whose properties changed, new rows, and keys that are gone, in one batch. After `started` with `can_have_missed_some`, the window lists again. nil: the list can only be looked at again ("Reload", and `again_ms`).
+- **`follow_changes`** tells rows whose properties changed, new rows, and keys that are gone, in one batch. After `started` with `can_have_missed_events`, the window lists again. nil: the list can only be looked at again ("Reload", and `again_ms`).
 - **A listing only works while somebody follows it.** No window, no sampling.
 - **Why properties are in the row,** instead of the window calling `properties_of` on the thing: a page only has values; measured values (processor use) aren't fields of the thing; and it's the format that columns, sorting, the filter and the search all read.
 

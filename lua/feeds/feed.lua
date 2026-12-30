@@ -4,7 +4,7 @@
 --     read_about(told)
 --     list_entries(told): the newest first, as far back as the source has them
 --     find_one(key, told): the Entry with this key, or nil if the source doesn't have it any more. No source can be asked for one alone, so it takes as long as list_entries
---     follow_new_entries(follower): each that is published from then on, the oldest first. can_have_missed_some: more came in between than the source still has
+--     follow_new_entries(follower): each that is published from then on, the oldest first. can_have_missed_events: more came in between than the source still has
 --   Entry: key: which one of its feed it is, also after a new start and once its text was changed. text: what it says itself, which is often only the beginning; page_address: where all of it is, or ""
 --     list_media(told): what there is to hear or see with it, such as the sound of a podcast; the same thing several times if there's a choice, the best first
 --   Medium.save(place, told): into a new file there. size_bytes, seconds, height_pixels: nil: it isn't said

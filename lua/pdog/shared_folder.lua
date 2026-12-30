@@ -23,7 +23,7 @@ local trashes = require("files.trash")
 local M = {}
 
 --: local Running = results.Operation
---: Thrown = { path = String, told_by = String }
+--: Thrown = { path = String, entity_tag = String }
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
 --: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
@@ -268,14 +268,14 @@ function M.new(o)
 		return change.at(place).find_one(name, function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local there = result.value
-			if not there or there.entity_tag ~= one.told_by then return told(results.success(nil)) end
+			if not there or there.entity_tag ~= one.entity_tag then return told(results.success(nil)) end
 			local function back(to, hear)
 				--: is(to, folders.EntryDestination); is(hear, results.ResultCallback(Back))
 				--: returns(Running)
 				local target = places[to.folder]
 				if not target then return results.deliver_later(o.tools, hear, results.failed(NOT_HERE)) end
 				if folders.problem_of_name(to.name) then return results.deliver_later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
-				change.trash.restore_from_trash(one.path, below(target.path, to.name), one.told_by, function(why)
+				change.trash.restore_from_trash(one.path, below(target.path, to.name), one.entity_tag, function(why)
 					if why then return hear(results.failed(why)) end
 					history.thrown[id] = nil
 					local now = { path = target.path, name = to.name } --: is(now, Back)
@@ -321,7 +321,7 @@ function M.new(o)
 		if not from or not to then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
 		if folders.problem_of_name(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
 		local steps = results.steps_with_progress()
-		steps.set_current_operation(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
+		steps.set_current_operation(folders.find_seen(from.folder, what.name, what.entity_tag ~= "" and what.entity_tag or nil, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
@@ -348,13 +348,13 @@ function M.new(o)
 	return { folder = folder, removed = { list = function(told) return results.deliver_later(o.tools, told, results.list_page_result({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
 		local place = places[what.folder]
 		if not place then return results.deliver_later(o.tools, told, results.failed(NOT_HERE)) end
-		if what.told_by == "" or folders.problem_of_name(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end
-		change.trash.move_path_to_trash(below(place.path, what.name), what.told_by, function(now, why)
+		if what.entity_tag == "" or folders.problem_of_name(what.name) then return results.deliver_later(o.tools, told, results.failed("It can't be moved to the trash.")) end
+		change.trash.move_path_to_trash(below(place.path, what.name), what.entity_tag, function(now, why)
 			if not now then return told(results.failed(why)) end
 			history.count = history.count + 1
 			local id = ("%d"):format(history.count)
 			-- Not what has the name in the trash by now, which can be another item.
-			history.thrown[id] = { path = now, told_by = what.told_by }
+			history.thrown[id] = { path = now, entity_tag = what.entity_tag }
 			local put = { name = id } --: is(put, remote_files.Put)
 			told(results.success(put))
 		end)
