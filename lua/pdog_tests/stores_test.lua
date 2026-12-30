@@ -105,13 +105,13 @@ function tests.what_somebody_has_on_steam()
 		return answer_json(is_private and '{"response":{}}' or '{"response":{"game_count":1,"games":[{"appid":10,"name":"Tea","playtime_forever":90,"rtime_last_played":1772438400}]}}')
 	end)
 	local connection = connect(world, site, "steam-web.json")
-	local owned = require("games.steam_owned")
-	local all = world.value(owned(connection, "made up", "1"))
+	local steam_owned_games = require("games.steam_owned_games")
+	local all = world.value(steam_owned_games(connection, "made up", "1"))
 	eq(all[1].app_id, "10")
-	eq(all[1].about.played_seconds, 5400)
+	eq(all[1].metadata.played_seconds, 5400)
 	is_private = true
-	eq(world.ask(owned(connection, "made up", "1")).discriminator, "failed")
-	eq(world.ask(owned(connection, "wrong", "1")).discriminator, "failed")
+	eq(world.ask(steam_owned_games(connection, "made up", "1")).discriminator, "failed")
+	eq(world.ask(steam_owned_games(connection, "wrong", "1")).discriminator, "failed")
 	world.close()
 end
 

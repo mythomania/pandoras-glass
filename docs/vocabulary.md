@@ -210,6 +210,8 @@ From reading their declarations. Other files use them, so everyone has to use th
 | ui.element_tree.Hub | `TreeState` | state shared by all nodes of an element tree |
 | media.live_media.On | `LiveMediaListener` | `on_image`, `on_sound`, `on_samples_lost` |
 | agent_sessions.running_session.Live | `RunningSession` | a session whose program runs, for the implementation that feeds it |
+| games.game.Play | `GameSession` | one run of a game, from its launch to its end |
+| games.game.Entry | `LibraryEntry` | a game in a library, whether or not it's installed |
 
 **Type names declared in many files** are vague in each: `Options`, `Found`, `Known`, `Shown`, `Seen`, `Held`, `Kept`, `Own`, `Said`, `Heard`, `Asked`, `Wanted`, `Drawn`, `Laid`, `Place`, `Spot`, `At`, `On`, `Look`, `How`, `What`, `One`, `Whole`,
 `Work`, `Waiting`. Name each for its content with the noun of its module: `Options` → `<Constructor>Options`; `Found` → `SearchResult` or the noun; `Place` → `Position`, `Rectangle` or `Location`; `Shown` → `RenderedElement` or the noun; `Wanted` → `<Noun>Request`.

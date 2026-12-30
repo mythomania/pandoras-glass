@@ -1,72 +1,74 @@
--- Valve's text form for data, as in Steam's appmanifest_*.acf: "key" "value" and "key" { ... }.
---
---   vdf(text) -> a Block, or nil if it isn't one. Keys are compared in small letters there, so all are small here
---   Block: texts: by key. blocks: by key. order: all keys as they stand
---: Block = { texts = Map(String, String), blocks = Map(String, Block), order = List(String) }
+-- Parses VDF, Valve's text format of nested key-value pairs, which Steam uses for appmanifest_*.acf files, for example.
+
+-- Keys are case-insensitive in VDF, so all are lowercase here. keys_in_order: the keys of both maps, in the order of the text. If a key is
+-- repeated, the maps have its last value, and keys_in_order has it each time.
+--: VdfBlock = { strings_by_key = Map(String, String), blocks_by_key = Map(String, VdfBlock), keys_in_order = List(String) }
 
 local ESCAPES = { n = "\n", t = "\t" }
 --: is(ESCAPES, Map(String, String))
-local DEEPEST = 50
+local MAX_DEPTH = 50
 
-local function vdf(text)
+-- Returns nil if the text isn't valid or is nested deeper than MAX_DEPTH.
+local function parse_vdf(text)
 	--: is(text, String)
-	--: returns(Optional(Block))
-	local at = 1
-	local function token()
+	--: returns(Optional(VdfBlock))
+	local position = 1
+	-- Returns "{", "}" or "text" with the text. Returns nil at the end, or if a quote isn't closed.
+	local function read_next_token()
 		--: returns(Optional(String), Optional(String))
 		while true do
-			at = text:match("^%s*()", at) or at
-			if text:sub(at, at + 1) ~= "//" then break end
-			at = text:match("^[^\n]*()", at) or at
+			position = text:match("^%s*()", position) or position
+			if text:sub(position, position + 1) ~= "//" then break end
+			position = text:match("^[^\n]*()", position) or position
 		end
-		local sign = text:sub(at, at)
-		if sign == "{" or sign == "}" then
-			at = at + 1
-			return sign, nil
-		elseif sign == '"' then
+		local character = text:sub(position, position)
+		if character == "{" or character == "}" then
+			position = position + 1
+			return character, nil
+		elseif character == '"' then
 			local parts = {}
 			--: is(parts, List(String))
-			at = at + 1
+			position = position + 1
 			while true do
-				local some, stop = text:match('^([^"\\]*)()', at)
-				parts[#parts + 1] = some
-				at = stop or at
-				local mark = text:sub(at, at)
-				if mark ~= "\\" then break end
-				local escaped = text:sub(at + 1, at + 1)
-				parts[#parts + 1] = ESCAPES[escaped] or escaped
-				at = at + 2
+				local unescaped_text, next_position = text:match('^([^"\\]*)()', position)
+				parts[#parts + 1] = unescaped_text
+				position = next_position or position
+				local next_character = text:sub(position, position)
+				if next_character ~= "\\" then break end
+				local escaped_character = text:sub(position + 1, position + 1)
+				parts[#parts + 1] = ESCAPES[escaped_character] or escaped_character
+				position = position + 2
 			end
-			if text:sub(at, at) ~= '"' then return nil, nil end
-			at = at + 1
+			if text:sub(position, position) ~= '"' then return nil, nil end
+			position = position + 1
 			return "text", table.concat(parts)
 		end
-		local word, stop = text:match('^([^%s"{}]+)()', at)
-		if not word or not stop then return nil, nil end
-		at = stop
-		return "text", word
+		local unquoted_text, next_position = text:match('^([^%s"{}]+)()', position)
+		if not unquoted_text or not next_position then return nil, nil end
+		position = next_position
+		return "text", unquoted_text
 	end
-	local function block(depth)
+	local function parse_block(depth)
 		--: is(depth, Number)
-		--: returns(Optional(Block))
-		local own = { texts = {}, blocks = {}, order = {} } --: is(own, Block)
+		--: returns(Optional(VdfBlock))
+		local parsed_block = { strings_by_key = {}, blocks_by_key = {}, keys_in_order = {} } --: is(parsed_block, VdfBlock)
 		while true do
-			local kind, key = token()
-			if kind == "}" then return depth > 0 and own or nil end
-			if not kind then return depth == 0 and at > #text and own or nil end
+			local token_type, key = read_next_token()
+			if token_type == "}" then return depth > 0 and parsed_block or nil end
+			if not token_type then return depth == 0 and position > #text and parsed_block or nil end
 			if not key then return nil end
-			local small = key:lower()
-			local next_kind, value = token()
-			if next_kind == "{" and depth < DEEPEST then
-				local inner = block(depth + 1)
-				if not inner then return nil end
-				own.blocks[small] = inner
-			elseif value then own.texts[small] = value
+			local lowercase_key = key:lower()
+			local value_token_type, value = read_next_token()
+			if value_token_type == "{" and depth < MAX_DEPTH then
+				local child_block = parse_block(depth + 1)
+				if not child_block then return nil end
+				parsed_block.blocks_by_key[lowercase_key] = child_block
+			elseif value then parsed_block.strings_by_key[lowercase_key] = value
 			else return nil end
-			own.order[#own.order + 1] = small
+			parsed_block.keys_in_order[#parsed_block.keys_in_order + 1] = lowercase_key
 		end
 	end
-	return block(0)
+	return parse_block(0)
 end
 
-return { read = vdf }
+return { parse = parse_vdf }

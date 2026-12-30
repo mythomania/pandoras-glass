@@ -1,10 +1,6 @@
--- YAML as a person has it in a file, for looking and changing (data.language). How it's read is in data.yaml_read.
+-- Reads and edits YAML files, and preserves all bytes that an edit doesn't affect. data.yaml_read has the parser.
 --
---   yaml.language: a Language
---   yaml.text_source(text, like, in_brackets) -> how a text is written: plain where nobody can take it for something else, or in the quotes of `like` (tree.Node's styles). nil and why: YAML can't have it
---   yaml.name_source(name) -> how a name is written
---   yaml.inline: a tree.Inline, which always can
---   yaml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't YAML; and the text that its places are of
+-- Offsets are in bytes and start at 0. A range doesn't include its end offset.
 local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local json = require("web.json")
@@ -24,10 +20,13 @@ local M = {}
 local find, sub = string.find, string.sub
 local part, FAILED = parts.create_part, parts.FAILED
 local is_holder = tree.is_holder
+-- Default number of spaces per indentation level. Block scalars always use it.
 local STEP = 2
 
--- Texts --------------------------------------------------------------------------------------------
+-- Strings --------------------------------------------------------------------------------------------
 
+-- Returns whether a string can be written without quotes. Returns false for dates, and for strings that YAML 1.1 parsers read as
+-- another type, such as `no`.
 local function is_plain(text, in_brackets)
 	--: is(text, String); is(in_brackets, Boolean)
 	--: returns(Boolean)
@@ -37,6 +36,10 @@ local function is_plain(text, in_brackets)
 	return not in_brackets or not find(text, "[,%[%]{}]") and not find(text, "^[-?:]")
 end
 
+-- Returns the YAML source of a string, or nil and an error message if it isn't valid UTF-8.
+-- like: The preferred style: "plain", or a quoting style of tree.Node ('"', "'", "|", ">"). Another style is used if the string can't
+--   be written in this one. ">" is written as "|".
+-- in_brackets: Whether the string is inside a flow collection ([…] or {…}), where more characters need quotes.
 function M.text_source(text, like, in_brackets)
 	--: is(text, String); is(like, String); is(in_brackets, Boolean)
 	--: returns(Optional(String), Optional(String))
@@ -52,21 +55,25 @@ function M.text_source(text, like, in_brackets)
 	if like == "'" and can_be_single then return single, nil end
 	if like ~= '"' and is_plain(text, in_brackets) then return text, nil end
 	if like ~= '"' and can_be_single and find(text, '["\\]') and not find(text, "'", 1, true) then return single, nil end
-	-- A text of JSON is one of YAML.
+	-- A JSON string is also a valid YAML string.
 	return parts.quoted(text), nil
 end
 local text_source = M.text_source
 
--- like: a name beside it, as it's written.
+-- Returns the YAML source of a mapping key.
+-- like: The source of the key that is replaced or of a key in the same mapping, whose quoting style is used if possible. "" if there
+--   is none.
 local function name_as(name, like, in_brackets)
 	--: is(name, String); is(like, String); is(in_brackets, Boolean)
 	--: returns(String)
 	local first = like:sub(1, 1)
 	local is_quoted = first == '"' or first == "'"
-	-- `8080:` beside `9090:`, and `on:`, which has always been written so.
+	-- Keep the key unquoted if the existing key is unquoted and is also a number (`8080` next to `9090`) or a date, or is the same
+	-- word, ignoring case (`on`, which YAML 1.1 parsers read as a boolean).
 	if not is_quoted and name ~= "" and (reader.node_type_from_plain_scalar(like) ~= "text" and reader.node_type_from_plain_scalar(like) == reader.node_type_from_plain_scalar(name) or like:lower() == name:lower() or reader.is_date(like) and reader.is_date(name)) then return name end
 	return text_source(name, is_quoted and first or "plain", in_brackets) or parts.quoted(name)
 end
+-- Returns the YAML source of a mapping key outside of a flow collection.
 function M.name_source(name)
 	--: is(name, String)
 	--: returns(String)
@@ -88,12 +95,13 @@ local function inline(node)
 	elseif node.node_type == "nothing" then return "null" end
 	return node.value
 end
+-- Returns the YAML source of a node on one line, in flow style. Never fails, unlike other functions of the type tree.Inline.
 function M.inline(node) return inline(node), nil end
 --: is(M.inline, tree.Inline)
 
--- Places ----------------------------------------------------------------------------------------------
+-- Positions and indentation ----------------------------------------------------------------------------------------------
 
--- How far into its line a place is.
+-- Returns the distance of an offset from the start of its line, in bytes.
 local function column(text, at)
 	--: is(text, String); is(at, Number)
 	--: returns(Number)
@@ -101,7 +109,7 @@ local function column(text, at)
 	return at - from
 end
 
--- All lines but the first further in, or less.
+-- Indents all lines except the first by `by` spaces. If `by` is negative, removes up to that many spaces from each instead.
 local function shifted(source, by)
 	--: is(source, String); is(by, Number)
 	--: returns(String)
@@ -113,7 +121,8 @@ local function shifted(source, by)
 	end))
 end
 
--- From where on what is behind the name or the "-" counts, where that line ends without its comment, and where with it.
+-- Returns three offsets in the line of a node's key or "-": the end of the ":" or "-", the end of the text before a trailing comment,
+-- and the end of the line.
 local function head_of(text, node)
 	--: is(text, String); is(node, Node)
 	--: returns(Number, Number, Number)
@@ -127,7 +136,8 @@ local function head_of(text, node)
 	return from, ends, last
 end
 
--- A value that begins in the line of its name, in the place of what is there now.
+-- Returns the text replacements that replace a node's value with `source`, which starts on the line of its key or "-". If the old
+-- value starts on a later line, a comment after the key is kept.
 local function replaced(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
 	--: returns(List(Part))
@@ -136,7 +146,7 @@ local function replaced(text, node, source)
 		local _, ends, last = head_of(text, node)
 		if entry.value_from > last then return { part(text, ends, ends, " " .. source), part(text, last, entry.value_to, "") } end
 	end
-	-- Where nothing is written there is no space before it either.
+	-- An empty value has no space before it, so add one.
 	local gap = entry.value_from == entry.value_to and find(sub(text, entry.value_from, entry.value_from), "[^%s%[{,]") and " " or ""
 	return { part(text, entry.value_from, entry.value_to, gap .. source) }
 end
@@ -152,7 +162,7 @@ local function value(source)
 	return one, nil, #read.comments
 end
 
--- How texts are written there: as the first one that is.
+-- Returns the style of the first string in a list or mapping that is plain or in quotes, or "plain" if there is none.
 local function style_in(holder)
 	--: is(holder, Optional(Node))
 	--: returns(String)
@@ -166,7 +176,8 @@ local function is_in_brackets(node)
 	return node ~= nil and (node.style == "flow" or node.style == "pair")
 end
 
--- Whether days are written there without quotes, which nearly everybody wants to be read as days.
+-- Returns whether a node or one of its items is a date without quotes. The parser reads these as strings, but many programs read them
+-- as dates, and that is usually intended.
 local function has_date(node)
 	--: is(node, Optional(Node))
 	--: returns(Boolean)
@@ -176,7 +187,8 @@ local function has_date(node)
 	return false
 end
 
--- A source as it's written among these.
+-- Returns the source of a new value in the style of the existing ones, or nil and an error message if it isn't one valid value.
+-- holder: The list or mapping that will contain it. old: The node that it replaces, or nil if it's added.
 local function fitted(source, holder, old)
 	--: is(source, String); is(holder, Optional(Node)); is(old, Optional(Node))
 	--: returns(Optional(String), Optional(String))
@@ -188,7 +200,7 @@ local function fitted(source, holder, old)
 		local is_quoted = new.style == '"' or new.style == "'"
 		if not is_quoted and reader.is_date(new.value) and has_date(old or holder) then return new.value, nil end
 		local like = was_text and old and old.style or style_in(holder)
-		-- Whoever types quotes wants them.
+		-- Keep quotes that the user typed, unless the value replaces a string without quotes.
 		if like == "plain" and not was_text and is_quoted then like = new.style end
 		return text_source(new.value, like, in_brackets)
 	end
@@ -200,27 +212,30 @@ local function fitted(source, holder, old)
 	return source, nil
 end
 
--- A list or record in brackets as lines, as it's written among others in lines.
+-- Returns the source of a list or mapping in block style, with one line per item. Nested lists and mappings stay in flow style.
 local function in_lines(node)
 	--: is(node, Node)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(node.items) do
 		local source = inline(one)
-		-- Nothing stands around it now that a text would have to be told from.
+		-- Outside of a flow collection, fewer strings need quotes.
 		if one.node_type == "text" and one.tag == "" then source = text_source(one.value, one.style == "'" and "'" or "plain", false) or source end
 		out[i] = (node.node_type == "record" and name_as(one.entry.name or "", "", false) .. ": " or "- ") .. source
 	end
 	return table.concat(out, "\n")
 end
 
--- How much further in what is below a name begins, as the first time in the file: lists, for which that can be 0, and records.
+-- Returns how many spaces a list is indented relative to its key, taken from the first such list in the file. This can be 0.
+-- Returns STEP if there is none.
 local function dash_in(text)
 	--: is(text, String)
 	--: returns(Number)
 	for space, inner in ("\n" .. text):gmatch("\n( *)[^%s#%-][^\n]*:[ \t]*\r?\n( *)%-[ \t]") do return math.max(0, #inner - #space) end
 	return STEP
 end
+-- Returns how many spaces a mapping is indented relative to its key, taken from the first such mapping in the file.
+-- Returns STEP if there is none.
 local function step_in(text)
 	--: is(text, String)
 	--: returns(Number)
@@ -228,7 +243,8 @@ local function step_in(text)
 	return STEP
 end
 
--- An entry of a list or record whose entries begin `col` bytes into their lines. name: as it's written, or nil.
+-- Returns the source of an entry of a list or mapping, without the indentation of its first line.
+-- name: The source of its key, or nil for a list item. col: The indentation of the entries, in spaces.
 local function entry_source(text, name, source, col)
 	--: is(text, String); is(name, Optional(String)); is(source, String); is(col, Number)
 	--: returns(String)
@@ -248,17 +264,19 @@ local function name_like(text, holder)
 	return first and first.entry.name and sub(text, first.entry.name_from + 1, first.entry.name_to) or ""
 end
 
--- A piece of a text by itself, as if its first line began at 0.
+-- Returns a range of the text, with its other lines unindented by the column at which the range starts.
 local function lifted(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
 	--: returns(String)
 	return shifted(sub(text, from + 1, to), -column(text, from))
 end
 
+-- Parses pasted text. Returns the tree.Read and the text that its offsets refer to, which is without the common indentation. The
+-- first result is nil if the text isn't valid YAML.
 local function nodes_of(pasted)
 	--: is(pasted, String)
 	--: returns(Optional(tree.Read), String)
-	-- What was taken from further in.
+	-- Text that was copied from a nested level is indented. Remove the indentation of its first line from all lines.
 	local space = pasted:match("^\n*( +)[^%s]")
 	if space then pasted = ("\n" .. pasted):gsub("\n" .. space, "\n"):sub(2) end
 	local read = reader.read(pasted, nil)
@@ -267,6 +285,7 @@ local function nodes_of(pasted)
 end
 M.nodes = nodes_of
 
+-- tree.Spec in data.syntax_tree describes these functions.
 local spec = { read = reader.read, value = value, set = function(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
 	local over = node.over
@@ -302,7 +321,7 @@ end, remove = function(text, holder, gone)
 		if not gone[one.entry.key] then continue end
 		local _, begins = parts.margin(text, one.entry.first)
 		if begins or not stays or stays.entry.start_byte < one.entry.start_byte then out[#out + 1] = parts.gone_from(text, one.entry.first, one.entry.full_end_byte)
-		-- In the line of a "-", the next one takes its place.
+		-- The first entry is on the line of a "-", so the first remaining entry moves there.
 		elseif one == first then out[#out + 1] = part(text, one.entry.first, stays.entry.first, "") end
 	end
 	return out, nil
@@ -349,7 +368,7 @@ end, add = function(text, holder, after, new)
 end, goes_with = function(node) return node end, source_of = function(typed, kind)
 	--: is(typed, String); is(kind, String)
 	local as_text, no = text_source(typed, "plain", false)
-	-- How it's written is settled where it goes.
+	-- A date is returned without quotes. fitted() adds them when the value is inserted, unless it replaces or joins unquoted dates.
 	if kind == "text" then return as_text and reader.is_date(typed) and typed or as_text, as_text and "text" or no end
 	local bare = typed:match("^%s*(.-)%s*$") or typed
 	if kind == "number" then
@@ -362,14 +381,15 @@ end, goes_with = function(node) return node end, source_of = function(typed, kin
 		if new.node_type == "text" and new.style == "plain" and new.tag == "" then return bare, "text" end
 		return bare, new.node_type
 	end
-	-- What looks like more than a text was meant as more.
+	-- Input that starts with a bracket or a quote is meant as YAML, so report the error instead of making it a string.
 	if find(bare, "^[%[{\"']") then return nil, why or "Invalid YAML." end
 	return as_text, as_text and "text" or no
 end, typed_of = function(text, entry)
 	--: is(text, String); is(entry, Entry)
 	local source = sub(text, entry.value_from + 1, entry.value_to)
 	if entry.node_type ~= "text" then return source, true end
-	-- An entry ends before its last line break, which counts in a text in lines that keeps those at its end.
+	-- The range of an entry doesn't include its last line break, but that belongs to the value of a block scalar with "+", which
+	-- keeps trailing line breaks.
 	local is_lines = find(source, "^[|>]") ~= nil
 	local node = value(is_lines and source .. "\n" or source)
 	if not node or node.tag ~= "" then return source, true end
@@ -398,7 +418,8 @@ end, pieces = function(given, needs_names)
 		--: returns()
 		local entry = node.entry
 		local is_lines = node.style == "|" or node.style == ">"
-		-- Such a text has to be further in than its name, and not than where it begins.
+		-- The lines of a block scalar are indented relative to its key, not to the position of the "|" or ">", so unindent them by
+		-- the column of the key.
 		local source = is_lines and shifted(sub(pasted, entry.value_from + 1, entry.value_to), -column(pasted, entry.start_byte)) or lifted(pasted, entry.value_from, entry.value_to)
 		out[#out + 1] = { name = needs_names and entry.name or nil, source = source == "" and "null" or source }
 	end

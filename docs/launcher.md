@@ -43,7 +43,7 @@ A design; "As built" at the end says what of it exists. The user asked: "launche
 | Source in the reference | Interface and implementations here | In search | Missing |
 |---|---|---|---|
 | Files, by name | folders, with index; also by content and by image metadata, which the reference doesn't have | yes, in folders the user opened | whole disks: a Folder can only be listed (program.md, known limit 3) |
-| Applications | none. `games/desktop_entries.lua` reads .desktop files but keeps only those with the category Game and leaves out `Terminal=true`. `linux/program_names.lua` reads their names | no | an interface for an installed application that can be started; Windows' Start Menu and packaged apps |
+| Applications | none. `games/desktop_entry_games.lua` reads .desktop files but keeps only those with the category Game and leaves out `Terminal=true`. `linux/program_names.lua` reads their names | no | an interface for an installed application that can be started; Windows' Start Menu and packaged apps |
 | Open windows | the app's own: "Switch between open windows", a separate list (`pdog/open_windows.lua`) | own: partly, not in Ctrl+K itself | other programs' windows. `wayland/hyprland_ipc.lua` talks to Hyprland's socket for our own windows only |
 | Calculator, ratios | none | no | all |
 | Unit conversion | none | no | all |
@@ -403,7 +403,7 @@ What each further one costs, from the app's own code:
 | Joplin, Notion | medium, and they ask a server | an address and a secret to keep; nothing is built for keeping secrets of a source |
 | Agent sessions | small for a row that opens the session's folder; large for showing the session | `agent_sessions.findable` over saved sessions exists; no way shows a session |
 | People, calendars | medium each | something to ask is a file or folder the person names, as with notes; a way to show a person or an event is missing, and without one Enter can only open the file as text |
-| Games | medium | libraries exist; `games/running_games.lua` starts them through the general way to run programs, which would have to become as narrow as the applications' first |
+| Games | medium | libraries exist; `games/game_launcher.lua` starts them through the general way to run programs, which would have to become as narrow as the applications' first |
 | Marks, money, cards to learn | medium each | each needs what it's kept in named, and a way to show one |
 | Feeds, mail, chats | large | accounts, secrets, a server, and ways to show them; chats have no Findable |
 

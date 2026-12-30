@@ -890,7 +890,7 @@ return function(c)
 		local name, letters, type = name_node.name, writer.letters(facts.declaration(name_node))
 		local lines = {}
 		for _, line in ipairs(lead) do
-			lines[#lines + 1] = line
+			lines[#lines + 1] = line or ""
 		end
 		lines[#lines + 1] = #letters > 0 and "@template " .. table.concat(letters, ", ") or nil
 		if type.kind == "table" and shapes.shape(type) == "record" then

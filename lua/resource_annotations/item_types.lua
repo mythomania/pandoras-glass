@@ -81,8 +81,8 @@ function M.games(tools, libraries)
 		local name, key = split(note)
 		local library = by_name[name]
 		if not library then return results.deliver_later(tools, told, gone("the library")) end
-		return library.find_one(key, found_as("the game", function(entry)
-			--: is(entry, games.Entry)
+		return library.find_game(key, found_as("the game", function(entry)
+			--: is(entry, games.LibraryEntry)
 			local own = { discriminator = "game", library_name = name, game = entry } --: is(own, things.Game)
 			return own
 		end, told))

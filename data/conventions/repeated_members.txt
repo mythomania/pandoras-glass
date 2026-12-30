@@ -495,7 +495,7 @@ lua/worker_process.lua WorkerContext: disk_folders memory files random now_ms un
 lua/computer/platform_interface.lua Graphics: list choose
 lua/computer/platform_interface.lua PreviewStoreOptions: staying most_bytes
 lua/computer/platform_interface.lua OpenWith: set
-lua/computer/platform_interface.lua Computer: now_ms unix_time zone random memory schedule wait create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file saving disk_folders trash get_storage_properties room open_index open_database libarchive open_picture read_picture open_film play_film pdf read_model languages colorer fonts glyphs open_window problem_with_window get_desktop_window_service windows take_screens pick_color keys sound bus network addresses web open_address open_with installed commands power choose
+lua/computer/platform_interface.lua Computer: now_ms unix_time zone random memory schedule wait create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file saving disk_folders trash get_storage_properties room open_index open_database libarchive open_picture read_picture open_film play_film pdf read_model languages colorer fonts glyphs open_window problem_with_window get_desktop_window_service windows take_screens pick_color keys sound bus network addresses web open_with installed commands power choose
 lua/computer/idle_garbage_collection.lua Collector: count step all
 lua/computer/idle_garbage_collection.lua Garbage: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
@@ -1623,7 +1623,7 @@ lua/pdog/viewers/sound_connections.lua Of: id shows at
 lua/pdog/viewers/sound_connections.lua Rules: of sheet
 lua/pdog/viewers/spectrogram.lua Playing: view changes open track length position is_playing go
 lua/pdog/viewers/spectrogram.lua Options: tiles look path_of peaks_of view_of
-lua/pdog/viewers/spectrogram.lua Spectrograms: other plays
+lua/pdog/viewers/spectrogram.lua Spectrograms: other
 lua/pdog/viewers/table.lua Options: tools open_database path_of coloring view_of
 lua/pdog/viewers/table.lua One: name changed grid shown choosers
 lua/pdog/viewers/table.lua Choice: has_names reads
@@ -2025,34 +2025,30 @@ lua/formatting/style.lua Fault: about message
 lua/formatting/style.lua Known: place next last
 lua/formatting/style.lua Join: parent field child
 lua/formatting/style.lua Questions: places joins names blocks
-lua/games/built_in_games.lua BuiltIn: about start
-lua/games/built_in_games.lua Options: tools name list
-lua/games/desktop_entries.lua Options: tools runner folders find_program directory place_of languages
-lua/games/game.lua Play: quit
+lua/games/built_in_games.lua BuiltInGame: metadata start
+lua/games/built_in_games.lua BuiltInGamesOptions: event_loop library_name
+lua/games/desktop_entry_games.lua DesktopEntryGamesOptions: event_loop launcher find_program
+lua/games/game.lua GameSession: quit
 lua/games/game.lua Game: launch
 lua/games/game.lua GameMetadata: title description tags size_bytes
 lua/games/game.lua Mod: name description is_on turn_off
-lua/games/game.lua Language: tag choose
+lua/games/game.lua Language: choose
 lua/games/game.lua LaunchOption: name is_chosen choose
-lua/games/game.lua Entry: key about game install language ways
-lua/games/game.lua Library: name find_one
-lua/games/itch.lua Options: tools connect
-lua/games/mines.lua Closed: discriminator
-lua/games/mines.lua Flag: discriminator
-lua/games/mines.lua Open: discriminator around
-lua/games/mines.lua Mine: discriminator
-lua/games/mines.lua Board: columns rows state at open flag
-lua/games/mods.lua Found: name description is_on from_byte to_byte
-lua/games/mods.lua Form: read write
-lua/games/run_game_folder.lua Options: tools program runner path environment place folder folder_at
-lua/games/running_games.lua Options: tools open environment
-lua/games/running_games.lua Start: key path words directory
-lua/games/running_games.lua Runner: launch plays
-lua/games/steam.lua Seen: app_id process_id
-lua/games/steam.lua Plays: list
-lua/games/steam.lua Owned: app_id about
-lua/games/steam.lua Options: tools folder_at open_address plays start_ms
-lua/games/vdf.lua Block: texts blocks order
+lua/games/game.lua LibraryEntry: key metadata install language
+lua/games/game.lua Library: name
+lua/games/itch.lua ItchOptions: event_loop connect
+lua/games/minesweeper.lua ClosedField: discriminator
+lua/games/minesweeper.lua FlaggedField: discriminator
+lua/games/minesweeper.lua OpenField: discriminator
+lua/games/minesweeper.lua RevealedMine: discriminator
+lua/games/mods.lua ParsedMod: name description is_on
+lua/games/run_game_folder.lua RunGameFolderOptions: event_loop launcher environment find_folder
+lua/games/game_launcher.lua GameLauncherOptions: event_loop environment
+lua/games/game_launcher.lua LaunchRequest: working_directory
+lua/games/game_launcher.lua GameLauncher: launch
+lua/games/steam.lua RunningSteamGame: app_id process_id
+lua/games/steam.lua OwnedGame: app_id metadata
+lua/games/steam.lua SteamOptions: event_loop find_folder
 lua/gpu/vulkan_device.lua Shaders: vertex fragment
 lua/gpu/vulkan_device.lua Listed: name kind device nodes
 lua/gpu/vulkan_device.lua Export: fd offset pitch modifier most_w most_h
@@ -2410,7 +2406,7 @@ lua/sandboxed_process/message.lua Message: kind numbers text
 lua/sandboxed_process/process.lua Limits: memory file
 lua/sandboxed_process/process.lua ProcessHandle: read write progress close
 lua/sandboxed_process/process.lua Options: start schedule now_ms log
-lua/sandboxed_process/process.lua SandboxedProcessOptions: directory module libraries film readable limits start_ms
+lua/sandboxed_process/process.lua SandboxedProcessOptions: directory module libraries film readable limits
 lua/sandboxed_process/process.lua Question: bytes most_ms done
 lua/logs/journal.lua Options: tools program place environment directory
 lua/logs/journal.lua Raw: fields
@@ -2468,7 +2464,7 @@ lua/resource_annotations/mark.lua NewMark: thing properties
 lua/resource_annotations/mark.lua Shelf: name
 lua/resource_annotations/mark.lua Kind: name note find
 lua/resource_annotations/combined_shelf.lua Page: discriminator page
-lua/resource_annotations/combined_shelf.lua Game: discriminator library_name game
+lua/resource_annotations/combined_shelf.lua Game: discriminator library_name
 lua/resource_annotations/combined_shelf.lua Mail: discriminator mail
 lua/resource_annotations/combined_shelf.lua Message: discriminator message
 lua/resource_annotations/combined_shelf.lua File: discriminator folder_names file
@@ -3531,7 +3527,7 @@ lua/repositories/repository_implementation.lua Branches: list add switch remove 
 lua/repositories/repository_implementation.lua Merges: open settle finish give_up
 lua/repositories/repository_implementation.lua Sources: list add remove get send
 lua/repositories/repository_implementation.lua Program: log unsaved files content check restore save save_parts has_lines lines take_in undo names branches sources
-lua/repositories/repository_implementation.lua Options: runner folder is_seen_by_others
+lua/repositories/repository_implementation.lua Options: folder is_seen_by_others
 lua/repositories/pijul.lua Options: tools program place folder identity environment
 lua/repositories/pijul.lua Entry: discriminator content
 lua/repositories/pijul.lua Logged: hash state found is_first
