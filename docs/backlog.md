@@ -73,10 +73,12 @@ From December 30. Quotes are the user's, the rest is the assistant's.
 4. **An icon for Edit:** a pencil.
 5. **The rest of the type checking,** "also pretty critical". The order is the assistant's.
    - **Subtyping instead of `OneOf` in our own code:** `Shape`, with `extends(Circle, Shape)` and `extends(Rectangle, Shape)`, and "exhaustiveness for subtyping": an error where a case is forgotten. The error comes first, then our code is changed. It doesn't wait longer because of "context poisoning": whoever reads our code writes more of it.
-     Open: fixed texts such as `OneOf("left", "right")`, which are most of them; subtypes that an extension adds after our code was checked.
+     Enums are the same without data, and never strings ("eww strings"): `Left`, `Right` and `Center` are each a `TextAlignment`, a value declared once and referred to. Text is only used where something leaves the program, such as in a saved file, and is converted there.
+     In the way: such a value is an empty table, and the checker lets any `{}` pass as one. Most `OneOf`s in our code are enums. Open: subtypes that an extension adds after our code was checked.
    - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
    - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
    - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
+   - **Linear types,** after `Mutable`: used at most once, for a table that is filled and then put somewhere, which can also become immutable that way; and exactly once, for what has to be closed. See "What can't change, and who owns a value".
    - **Checking names** isn't designed yet.
 6. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
    - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
@@ -481,7 +483,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
 - **`OneOf`, enums, DUs and literal types** "can be a thing, HOWEVER we want to avoid using them ourselves imo", and "ideally sooner rather than later",
   like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
-  texts, 151 only types of ours. What takes their place is subtyping ("Next, in this order"); for fixed texts it's open. An earlier candidate, "worth evaluating as one potential solution with tradeoffs":
+  texts, 151 only types of ours. What takes their place is subtyping, also for enums ("Next, in this order"). An earlier candidate, "worth evaluating as one potential solution with tradeoffs":
   `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
   what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
