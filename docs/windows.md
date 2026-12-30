@@ -142,6 +142,7 @@ Run it again after a large update of Windows.
 | Screens | `SetDisplayConfig`; DDC/CI for their light | |
 | Screen readers | UI Automation: a provider for each window (COM), of what `ui/atspi.lua` tells | |
 | Keys from anywhere | `RegisterHotKey` | |
+| The icon in the notification area | `Shell_NotifyIcon`: written (`data/c/win/source/tray.c`, `lua/windows/notification_icon.lua`), but not connected | `win.dll` has to be built anew by the workflow "Build vendored binaries"; then `desktop_tray` in `lua/windows/system.lua` gets the line in its comment. Tried in Wine with a DLL built here and a made-up taskbar: a press, and “Quit” chosen from the menu. How it looks, and that it comes back when Explorer starts anew, was seen nowhere |
 | Drawing with the GPU | a DXGI swap chain with DirectComposition | in C, as it's COM |
 
 - Libraries of the system in a process of their own (`lua/apart`) stay on Linux: what they serve there (ALSA, GObject's descriptions, disks) doesn't exist on Windows.

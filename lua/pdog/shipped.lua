@@ -383,6 +383,10 @@ M.people = {
 	licenses = { label = "Licenses" },
 	open_with = { label = "Add Pandora's Glass to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Pandora's Glass from “Open with” menus", is_here = true },
+	add_to_applications = { label = "Add Pandora's Glass to the applications menu", words = "desktop entry launcher install register shortcut start icon", is_here = true },
+	remove_from_applications = { label = "Remove Pandora's Glass from the applications menu", words = "desktop entry launcher uninstall unregister icon", is_here = true },
+	show_tray_icon = { label = "Show tray icon", words = "notification area status bar panel indicator", is_here = true },
+	hide_tray_icon = { label = "Hide tray icon", words = "notification area status bar panel indicator remove", is_here = true },
 	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
 	back = { label = "Skip back 5 seconds", words = "rewind seek", is_here = true },
 	forward = { label = "Skip forward 5 seconds", words = "seek", is_here = true },
@@ -834,6 +838,9 @@ M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color =
 M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
 	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
 --: is(M.anywhere, Map(String, global_keys.Preferred))
+-- The menu of the tray icon, in groups: actions that need no window, and "find".
+M.tray = { { "find", "shelf", "capture_screen", "hide_all_windows" }, { "hide_tray_icon", "quit" } }
+--: is(M.tray, List(List(String)))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
 	{ label = "Edit", ids = [[
@@ -1153,6 +1160,10 @@ M.groups = {
 		import_bookmarks_edge
 		open_with
 		not_open_with
+		add_to_applications
+		remove_from_applications
+		show_tray_icon
+		hide_tray_icon
 		licenses
 		new_tab
 		next_tab

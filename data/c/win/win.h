@@ -341,3 +341,17 @@ int win_drag_take(int would);
 int win_drag_done(void);
 // The pointer, whose button is pressed in a window of ours, takes that along. along: a window that goes with it, or NULL
 int win_drag(const double *formats, size_t count, win_window *along);
+
+// The icon in the notification area, of which there is one for this process --------------------------------------------------
+
+// Adds it, or gives it another picture and title. bytes: side * side pixels, each blue, green, red and alpha, not multiplied by it, from the top left. If the taskbar starts anew, the icon is added again by itself
+int win_tray_show(const unsigned char *bytes, size_t length, int side, const char *title);
+void win_tray_remove(void);
+// What the person did with it since this was asked last, the oldest first; WIN_TRAY_NOTHING when that was all. What happens ends win_wait
+int win_tray_next(void);
+#define WIN_TRAY_NOTHING 0
+#define WIN_TRAY_PRESSED 1
+#define WIN_TRAY_MENU 2 // the menu is wanted: win_tray_menu shows it
+#define WIN_TRAY_CHOSEN 16 // this and more: the item of the menu, counted from 0
+// Shows a menu where the person asked for it. items: each followed by a line break; an empty one is a line between two others, and is counted, too
+int win_tray_menu(const char *items);

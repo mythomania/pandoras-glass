@@ -1,12 +1,13 @@
 -- What the person can do so that a key opens search, or does an action that needs no window, while another program has the focus.
 --
---   anywhere({ sys, source, is_hyprland }) -> keys: linux.system's, or nil; hint(what, action, preferred) -> what is said where the desktop gives programs no keys
+--   can_add_entry(): whether the app could be added to the applications menu and isn't there: without it, GNOME gives it no keys
+--   anywhere({ sys, source, is_hyprland, can_add_entry }) -> keys: linux.system's, or nil; hint(what, action, preferred) -> what is said where the desktop gives programs no keys
 --     what: what the key does, for people. action: the id of the action, nil for search. preferred: the key that is proposed (keys.keys' Preferred), or nil
 local abilities = require("computer.abilities")
 local global_keys = require("keys.keys")
 local programs = require("pdog.program")
 
---: Options = { sys = abilities.Computer, source = String, is_hyprland = Boolean }
+--: Options = { sys = abilities.Computer, source = String, is_hyprland = Boolean, can_add_entry = Function({}, { Boolean }) }
 
 return function(o)
 	--: is(o, Options)
@@ -18,7 +19,7 @@ return function(o)
 		local line = command .. (action and " do " .. action or "")
 		local first = "To use “" .. what .. "” from anywhere, "
 		-- Hyprland reads hyprland.lua from 0.55, and hyprland.conf no more from 0.57 (hypr.land/news/update55, update57).
-		if not o.is_hyprland or not preferred then return first .. "bind a key to this command in your desktop's keyboard settings: " .. line end
+		if not o.is_hyprland or not preferred then return first .. "bind a key to this command in your desktop's keyboard settings: " .. line .. (o.can_add_entry() and "\nOn GNOME, you can use “Add Pandora's Glass to the applications menu” instead. GNOME then asks you for the key." or "") end
 		local held = {}
 		for _, one in ipairs({ { preferred.super, "SUPER" }, { preferred.ctrl, "CTRL" }, { preferred.alt, "ALT" }, { preferred.shift, "SHIFT" } }) do if one[1] then held[#held + 1] = one[2] end end
 		local key = #preferred.key == 1 and preferred.key:upper() or preferred.key == "print" and "Print" or preferred.key

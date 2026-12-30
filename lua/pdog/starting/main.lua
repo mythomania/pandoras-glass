@@ -42,6 +42,9 @@ local set_properties_of = require("pdog.set_properties")
 local shipped = require("pdog.shipped")
 local starting_kept = require("pdog.starting.kept")
 local starting_remote = require("pdog.starting.remote")
+local starting_tray = require("pdog.starting.tray")
+local switches = require("pdog.switches")
+local trays = require("tray.tray")
 local thing_windows = require("pdog.thing_window")
 local things_at = require("pdog.things_at")
 local ui_windows = require("ui.window")
@@ -439,7 +442,13 @@ return function(outside, start)
 	require("pdog.starting.popups")({ sys = sys, settings = settings })
 	-- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
 	require("pdog.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, function() settings.again() end)
-	sys.hear_shade(look.by_desktop)
+	local tray_early = nil --: is(tray_early, Optional(starting_tray.TrayStart))
+	local is_dark_early = nil --: is(is_dark_early, Optional(Boolean))
+	sys.hear_shade(function(is_dark)
+		look.by_desktop(is_dark)
+		is_dark_early = is_dark
+		if tray_early then tray_early.shade_changed(is_dark) end
+	end)
 	sys.hear_stillness(function(is_still)
 		fonts.be_still(is_still)
 		look.redress()
@@ -643,8 +652,36 @@ return function(outside, start)
 	local open_with_system = sys.open_with and sys.open_with(endings)
 	local open_with = nil --: is(open_with, Optional(thing_windows.OpenWith))
 	if open_with_system then open_with = { is_on = open_with_system.is_on, set = open_with_system.set } end
+	local switched = {} --: is(switched, List(switches.ActionSwitch))
+	local entry = outside.is_linux and require("pdog.starting.own_entry")(sys.files, sys.getenv, home, source, tools_, log, function() app().follow_keys() end) or nil
+	if entry then switched[1] = entry end
+	local desktop_tray = sys.desktop_tray
+	if desktop_tray then
+		-- Nobody waits for what the menu starts: what went wrong is said beside a window.
+		local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then app().say(why) end end } --: is(nobody, asking.Asker)
+		local tray = starting_tray(desktop_tray(), settings, "Pandora's Glass", function()
+			local out = {} --: is(out, List(trays.TrayItem))
+			for i, group in ipairs(shipped.tray) do
+				for place, one in ipairs(app().offered_without_window(group)) do
+					if one.offered_id ~= "hide_all_windows" or sys.set_windows_hidden then out[#out + 1] = { item_id = one.offered_id, item_label = one.offered_label, begins_group = i > 1 and place == 1 } end
+				end
+			end
+			return out
+		end, function(token) app().asked({}, token) end, function(id, token)
+			if id == "find" then return app().asked({}, token) end
+			app().act(id, "", token, nobody, function() end)
+		end)
+		if is_dark_early ~= nil then tray.shade_changed(is_dark_early) end
+		tray_early, switched[#switched + 1] = tray, tray.icon_switch
+	end
+	local hiding = require("pdog.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end })
 	local versions = versions_of.new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) outside.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
-	local made_program = require("pdog.program").new({ loses_changes = loses, history = listings.history, versions = versions, stands = sys.stands, hiding = require("pdog.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
+	local made_program = require("pdog.program").new({ loses_changes = loses, history = listings.history, versions = versions, stands = sys.stands, hiding = { set = function(is_hidden, done)
+		hiding.set(is_hidden, function(ok, why)
+			done(ok, why)
+			if tray_early then tray_early.menu_changed() end
+		end)
+	end }, action_switches = switched, origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
 		download = sys.network and require("pdog.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
 			places_known = all
 			return saved_searches and saved_searches.named(all) or all
@@ -669,7 +706,7 @@ return function(outside, start)
 			return table.concat(all, " ") .. (" %g %s %g"):format(how.field or 0, how.file_camera and "camera" or "free", how.smooth or 0)
 		end }),
 		notebooks = notebooks,
-		anywhere = require("pdog.starting.anywhere")({ sys = sys, source = source, is_hyprland = sys.getenv("HYPRLAND_INSTANCE_SIGNATURE") ~= nil }),
+		anywhere = require("pdog.starting.anywhere")({ sys = sys, source = source, is_hyprland = sys.getenv("HYPRLAND_INSTANCE_SIGNATURE") ~= nil, can_add_entry = function() return entry ~= nil and not entry.is_turned_on() end }),
 		sources = (function()
 			local out = sources.readings()
 			do
@@ -763,6 +800,7 @@ return function(outside, start)
 				-- Before the start, so that the search window isn't opened beside it.
 				-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
 				hear_asked(true, function() made_program.start() end)
+				if tray_early then tray_early.begin_showing() end
 				local said = early
 				if said then sys.wake(function() made_program.say(said) end, sys.now_ms() + 1000) end
 				if #taken_over > 0 then sys.wake(function() made_program.say(table.concat(taken_over, "\n")) end, sys.now_ms() + 1000) end

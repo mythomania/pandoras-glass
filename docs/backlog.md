@@ -166,8 +166,8 @@ might as well think carefully about it".
   - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. Each key can have a sound of its own, which gives passwords away
     as well. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
   - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
-- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
-  The D-Bus types for it and its menu are there, unused.
+- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes, and it has one
+  ([screens.md](screens.md), "The tray icon").
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
   login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
 - **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". `lua/agent_sessions/`
