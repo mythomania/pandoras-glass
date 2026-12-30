@@ -277,8 +277,12 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     The trial's own rules cause about 1,900 in our code: a local that begins with a table that is written out and later gets another one; a
     result that is `Mutable` as a whole because what it brings is; and a list in a new table, which its maker can't fill without a word.
   - Built on December 30, switched off (types.md, "Readonly"): one pass finds what is missing, `find_mutable.lua`. On that day's code the trial's rules needed 38,256 `Mutable`,
-    23,181 of them in our own code; now it's 18,068 and 12,708. Not built: writing them in, and the generators. To decide with the user: that locals, `self` and parameters
-    whose function has a signature need no word, although "what an annotation names" could be read as including them. Taking out single writes hardly helps: most places have several causes.
+    23,181 of them in our own code; now it's 18,068 and 12,708. Not built: writing them in, and the generators. Taking out single writes hardly helps: most places have several causes.
+  - Settled with the user on December 30: `Mutable` is there so that one can tell, without reading the code, whether something that is handed over can be changed. So every signature says it, also of
+    functions that only their own file uses. "if external functions need to change it it kinda needs to be mutable": then the place it comes from says it, too, a local as well. What only
+    the function that made it changes needs no word. Filling a table is making it: after that `List(String)` isn't changed, which may be "about eventually immutable".
+  - How a signature is written is open again, and comes before writing `Mutable` in: it stands at the top of the function, with the names beside their types, and says the results there, too.
+    `params` and `returns`, as in an earlier project of the user's, "clearly wasnt final".
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
