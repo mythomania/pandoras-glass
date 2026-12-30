@@ -2240,3 +2240,6 @@ lua/ui/looks.lua:81 most_h max_height_rem
 lua/ui/looks.lua:81 round corner_radius_rem
 lua/ui/looks.lua:81 behind background_layers
 lua/ui/looks.lua:81 cut clip_shape
+lua/ui/things.lua:43 look style_rule
+lua/ui/things.lua:45 look style_rule
+lua/ui/things.lua:69 look style_rule
