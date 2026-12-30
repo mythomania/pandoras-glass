@@ -33,7 +33,7 @@ local tables_of = require("font.tables")
 local woff = require("font.woff")
 local woff2 = require("font.woff2")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
 -- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
 --: Own = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, given = Set(Number) }
 --: local Json = json.Json
@@ -95,7 +95,7 @@ end
 local function work(sys)
 	--: is(sys, System)
 	--: returns(child.Prepare)
-	local memory, place = sys.memory, sys.place
+	local memory, shared_memory = sys.memory, sys.shared_memory
 	local hb, inflater = harfbuzz(sys.libraries.harfbuzz, memory), inflate(memory)
 	local outlines = outline(memory)
 	local painter = paint(memory, outlines, png(memory, inflater))
@@ -114,7 +114,7 @@ local function work(sys)
 		--: returns()
 		local room = memory.Doubles(math.max(1, #numbers))
 		for i, value in ipairs(numbers) do room:set(i - 1, value) end
-		if #numbers > 0 and not place.write(0, room:subarray(0, #numbers):bytes()) then error("the shared memory can't be written", 0) end
+		if #numbers > 0 and not shared_memory.write(0, room:subarray(0, #numbers):bytes()) then error("the shared memory can't be written", 0) end
 	end
 
 	local function now()
@@ -279,7 +279,7 @@ local function work(sys)
 		local text = described(one)
 		local room = memory.Bytes(#text)
 		room:write_string(0, text)
-		if not place.write(0, room) then error("the shared memory can't be written", 0) end
+		if not shared_memory.write(0, room) then error("the shared memory can't be written", 0) end
 		return { #text }
 	end
 	asked.names = function()
@@ -294,7 +294,7 @@ local function work(sys)
 		local text = json.write({ is = "list", items = out })
 		local room = memory.Bytes(#text)
 		room:write_string(0, text)
-		if not place.write(0, room) then error("the shared memory can't be written", 0) end
+		if not shared_memory.write(0, room) then error("the shared memory can't be written", 0) end
 		return { #text }
 	end
 	local function changed(is_outline)
@@ -380,7 +380,7 @@ local function work(sys)
 		local image = painter.glyph(one.face, gid, size, 0, color)
 		local pixels = image and image.px
 		if not image or not pixels or image.w == 0 or image.h == 0 then return { 0 } end
-		if not place.write(0, pixels:bytes()) then error("the shared memory can't be written", 0) end
+		if not shared_memory.write(0, pixels:bytes()) then error("the shared memory can't be written", 0) end
 		return { image.w, image.h, image.left, image.top }
 	end
 

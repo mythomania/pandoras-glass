@@ -13,7 +13,7 @@ local git_objects = require("repositories.git_objects")
 local inflates = require("inflate")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
 --: Said = { what = Number, text = String, from = Number, count = Number }
 
 return function(sys)
@@ -45,7 +45,7 @@ return function(sys)
 		if #one.text > 0 then
 			local room = memory.Bytes(#one.text)
 			room:write_string(0, one.text)
-			if not sys.place.write(0, room) then error("the shared memory can't be written", 0) end
+			if not sys.shared_memory.write(0, room) then error("the shared memory can't be written", 0) end
 		end
 		return { one.what, #one.text, one.from, one.count }, ""
 	end

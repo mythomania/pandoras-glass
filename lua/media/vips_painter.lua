@@ -405,7 +405,7 @@ return function(tools, memory, library)
 				told(image and results.success(image) or results.failed("libvips made something of another size"))
 			end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if stopping.is_stopped then return end
 			stopping.is_stopped = true
 			library:cancel_call(stopping.number)

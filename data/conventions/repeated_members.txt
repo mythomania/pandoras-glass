@@ -248,12 +248,12 @@ lua/bind/library.lua Trouble: file at message
 lua/annotated_lua/source_file.lua CodePlace: file from to text
 lua/annotated_lua/source_file.lua CodeProblem: file from to message text places
 lua/bind/library_file.lua File: system machine name needs symbols build
-lua/bind/memory.lua Int16s: size get set fill copy part bytes
+lua/bind/memory.lua Int16s: size get set fill copy subarray bytes
 lua/bind/memory.lua UInt16s: size get set fill copy subarray bytes
-lua/bind/memory.lua Int32s: size get set fill copy part bytes
+lua/bind/memory.lua Int32s: size get set fill copy subarray bytes
 lua/bind/memory.lua UInt32s: size get set fill copy subarray bytes floats
-lua/bind/memory.lua Int64s: size get set fill copy part bytes
-lua/bind/memory.lua UInt64s: size get set fill copy part bytes
+lua/bind/memory.lua Int64s: size get set fill copy subarray bytes
+lua/bind/memory.lua UInt64s: size get set fill copy subarray bytes
 lua/bind/memory.lua Floats: size get set fill copy subarray bytes
 lua/bind/memory.lua Doubles: size get set fill copy subarray bytes
 lua/bind/memory.lua Bytes: set fill copy subarray bytes
@@ -2000,7 +2000,7 @@ lua/font/view.lua Row: is size section first count
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
-lua/font/work.lua System: film readable place memory now_ms libraries harfbuzz
+lua/font/work.lua System: film readable shared_memory memory now_ms libraries harfbuzz
 lua/font/work.lua Own: index tables face list ranges count given
 lua/formatting/formatter.lua Tools: reader compile
 lua/formatting/formatter.lua Formatter: edits
@@ -2722,7 +2722,7 @@ lua/model/sent.lua Range: buffer first last at
 lua/model/vrm.lua Range: at size
 lua/model/vrm.lua Facts: version name authors
 lua/model/vrm.lua Read: facts entries open
-lua/model/work.lua System: film place memory
+lua/model/work.lua System: film shared_memory memory
 lua/money/accounts.lua Said: on amount with text
 lua/money/accounts.lua Booking: key
 lua/money/accounts.lua Balance: amount on
@@ -3286,7 +3286,7 @@ lua/pdf/view.lua Range: from to
 lua/pdf/view.lua Match: page nth said
 lua/pdf/view.lua Drawn: layers wanted links stamp
 lua/pdf/view.lua -: page layer bytes
-lua/pdf/work.lua System: film readable place memory now_ms libraries harfbuzz
+lua/pdf/work.lua System: film readable shared_memory memory now_ms libraries harfbuzz
 lua/pdf/work.lua Font: file face bytes
 lua/pdf/work.lua Open: document pages index page
 lua/pdf/work.lua Turned: a b c d e f
@@ -3425,7 +3425,7 @@ lua/picture/work.lua Found: source alpha w h format
 lua/picture/work.lua Pending: stream context
 lua/picture/work.lua Piece: number x y w h is_stored is_deep
 lua/picture/write_work.lua Libraries: write
-lua/picture/write_work.lua System: film place now_ms memory libraries
+lua/picture/write_work.lua System: film shared_memory now_ms memory libraries
 lua/picture/writing.lua Options: files memory root start library
 lua/picture/writing.lua What: format width height quality effort exif
 lua/picture/writing.lua Job: add finish drop
@@ -3512,7 +3512,7 @@ lua/repositories/git_objects.lua Source: read list
 lua/repositories/git_objects.lua Found: is id bytes why
 lua/repositories/git_objects.lua Object: kind bytes
 lua/repositories/git_objects.lua Pack: name count
-lua/repositories/git_objects_work.lua System: film place memory
+lua/repositories/git_objects_work.lua System: film shared_memory memory
 lua/repositories/git_objects_work.lua Said: what text from count
 lua/repositories/jj.lua Author: name address
 lua/repositories/jj.lua Options: tools program place folder author ssh
@@ -3865,7 +3865,7 @@ lua/svg/texts.lua Run: text style x y dx dy rotate from length
 lua/svg/texts.lua Lists: first x y dx dy rotate
 lua/svg/texts.lua Placed: path piece x y turn advance size
 lua/svg/texts.lua Paragraph: text style
-lua/svg/work.lua System: film readable place memory now_ms
+lua/svg/work.lua System: film readable shared_memory memory now_ms
 lua/tables/changed.lua Options: event_loop tables table saved_state
 lua/tables/changed.lua Entry: was values others is_removed is_gone
 lua/tables/changed.lua New: key values
@@ -4296,7 +4296,7 @@ lua/things/store.lua Issued: things words contents
 lua/things/store.lua Content: hash size read
 lua/things/store.lua Named: hash size
 lua/things/store.lua Coming: write finish cancel
-lua/things/store.lua Look: id text number flag content link links parts is_gone
+lua/things/store.lua Look: id text number flag content link links list_child_objects is_deleted
 lua/things/store.lua Said: value link content author
 lua/things/store.lua Was: value link content author change time says ended
 lua/things/store.lua Entry: change time author says
@@ -4304,10 +4304,10 @@ lua/things/store.lua Left: id field why
 lua/things/store.lua Back: changed left change
 lua/things/store.lua Doing: change says step
 lua/things/store.lua Doings: says step
-lua/things/store.lua StoredObject: id text number flag link links content said look set delete restore before after change doing was at log put_back
+lua/things/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted said look set delete restore before after change doing was at log put_back
 lua/things/store.lua Query: links with_parts conditions order
-lua/things/store.lua Then: thing find
-lua/things/store.lua Store: receive find_object named change doing within log at put_back
+lua/things/store.lua Then: find_object find_objects
+lua/things/store.lua Store: receive find_object named change doing find_objects within log at put_back
 lua/things/store.lua StoreManager: person notice work take_in path_of erase waiting settle close
 lua/things/store.lua Options: library memory path random clock contents now_ms log later helper
 lua/things/store.lua Helper: take tidy settle is_there close
@@ -4945,7 +4945,7 @@ lua/writing/shipped_languages.lua Said: name label endings files programs also l
 lua/writing/tree_colors.lua Options: files memory root schedule now_ms start languages log
 lua/writing/tree_colors.lua Run: process film titles taken names edits own length rounds back is_busy is_over
 lua/writing/tree_colors.lua Asked: from_byte to_byte told is_new
-lua/writing/tree_colors_work.lua System: film place memory libraries colors
+lua/writing/tree_colors_work.lua System: film shared_memory memory libraries colors
 lua/writing/tree_colors_work.lua Asked: path symbol is_shipped first_wins names colors inner
 lua/writing/unclosed.lua Patch: at was is from to
 lua/writing/unpacking.lua Options: start files folder log

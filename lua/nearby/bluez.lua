@@ -213,7 +213,7 @@ return function(tools, bus, radio)
 			tell_new()
 		end)
 		begin()
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped then return end
 			is_stopped = true
 			following.stop()

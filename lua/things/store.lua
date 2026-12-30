@@ -49,7 +49,7 @@ local M = {}
 -- content: nil if there's none in this field. parts(with_deleted)
 --: Look = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
 --:     content = Function({ String }, { Optional(Content) }),
---:     link = Function({ String }, { Optional(Look) }), links = Function({ String }, { List(Look) }), parts = Function({ Optional(Boolean) }, { List(Look) }), is_gone = Function({}, { Boolean }) }
+--:     link = Function({ String }, { Optional(Look) }), links = Function({ String }, { List(Look) }), list_child_objects = Function({ Optional(Boolean) }, { List(Look) }), is_deleted = Function({}, { Boolean }) }
 -- What a thing says in one field, as somebody says it. link: an id
 --: Said = { value = Optional(Plain), link = Optional(String), content = Optional(Content), author = Author }
 -- One value that a field had, looked up when it's asked for. says: nil if it was somebody else's change and a program is asking.
@@ -102,7 +102,7 @@ local M = {}
 --       everything as it was before
 -- receive() -> where the bytes of a new content go, or nil and why
 -- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
---: Then = { thing = Function({ String }, { Optional(Look) }), find = Function({ Query }, { found.Result }) }
+--: Then = { find_object = Function({ String }, { Optional(Look) }), find_objects = Function({ Query }, { found.Result }) }
 --: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), find_object = Function({ String }, { Optional(StoredObject) }), create_object = Function({}, { StoredObject }), named = Function({ String }, { StoredObject }),
 --:     change = Function({ List(Word), Function({}, {}), Optional(CompletionCallback) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find_objects = Function({ Query }, { found.Result }),
 --:     within = Function({ StoredObject }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
@@ -1038,8 +1038,8 @@ function look_at(scope, id)
 		end,
 		links = function(field) return looks(links(scope, id, field)) end,
 		content = function(field) return content_of(scope, read(scope, id, field)) end,
-		parts = function(with_deleted) return looks(parts(scope, id, with_deleted)) end,
-		is_gone = function() return flag(scope, id, "gone") == true end,
+		list_child_objects = function(with_deleted) return looks(parts(scope, id, with_deleted)) end,
+		is_deleted = function() return flag(scope, id, "gone") == true end,
 	}
 end
 
@@ -1374,8 +1374,8 @@ function store_of(scope)
 		at = function(change)
 			local past = scope_at(scope, change)
 			return {
-				thing = function(id) return is_here(id) and look_at(past, id) or nil end,
-				find = function(query) return scope.shared.lists:past(asked(scope, query), change) end,
+				find_object = function(id) return is_here(id) and look_at(past, id) or nil end,
+				find_objects = function(query) return scope.shared.lists:past(asked(scope, query), change) end,
 			}
 		end,
 		put_back = function(change)

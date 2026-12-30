@@ -175,7 +175,7 @@ return function(options)
 				begin(own)
 			end, tools.now_ms())
 			followers[own] = true
-			return { stop = function() followers[own] = nil end }
+			return { cancel = function() followers[own] = nil end }
 		end,
 	}
 end

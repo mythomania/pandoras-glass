@@ -137,7 +137,7 @@ return function(options, inputs, wanted)
 			end })
 		if not run then return results.deliver_later(tools, told, refusal == "not_now" and { is = "not now", error_message = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
 		local own = run
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped or is_over then return end
 			is_stopped = true
 			own:stop()

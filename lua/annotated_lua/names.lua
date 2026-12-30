@@ -11,7 +11,7 @@
 --   annotation_names = { [name] = true }: what only annotations may use besides
 --   module_roots = { { under, directories... }... }: a file whose path starts with `under` finds its modules in the
 --     directories, the first that has it. The first entry that fits counts. All end in "/".
---   outside = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
+--   unrestricted_files = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
 -- result:
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
 --     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or

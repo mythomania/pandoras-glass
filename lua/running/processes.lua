@@ -299,7 +299,7 @@ return function(options)
 			tools.schedule(go_on, tools.now_ms())
 		end
 		tools.schedule(go_on, tools.now_ms())
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
 			tools.schedule(go_on, nil)

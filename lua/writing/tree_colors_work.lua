@@ -13,7 +13,7 @@ local c_colors = require("c.colors")
 local child = require("locked.child")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.
@@ -83,7 +83,7 @@ return function(sys)
 		local function write(bytes, where)
 			--: is(bytes, memories.Bytes); is(where, Number)
 			--: returns()
-			if not sys.place.write(where, bytes) then error("cannot write", 0) end
+			if not sys.shared_memory.write(where, bytes) then error("cannot write", 0) end
 		end
 		local found, missing = memory.Bytes(MOST * 12), memory.Bytes(MOST_MISSING)
 

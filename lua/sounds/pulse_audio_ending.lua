@@ -52,6 +52,6 @@ return function(options)
 				if answer then finish(results.success_without_value) else finish(results.failed(reason or "the sound server refuses it")) end
 			end)
 		end
-		return { stop = function() if not is_asked then finish({ is = "stopped" }) end end }
+		return { cancel = function() if not is_asked then finish({ is = "stopped" }) end end }
 	end
 end

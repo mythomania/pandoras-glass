@@ -444,7 +444,7 @@ return function(tools, reach)
 			end })
 		end
 		tools.schedule(again, tools.now_ms())
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
 			tools.schedule(again, nil)
 			local own = connection

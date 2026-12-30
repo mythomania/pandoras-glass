@@ -95,6 +95,6 @@ return function(options, film, wanted)
 			paint(0)
 			mix(0)
 		end, tools.now_ms())
-		return { stop = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+		return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
 	end }, nil
 end

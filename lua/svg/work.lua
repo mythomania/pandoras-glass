@@ -15,7 +15,7 @@ local prepared = require("svg.prepared")
 local scenes = require("svg.scene")
 local texts = require("svg.texts")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -27,7 +27,7 @@ local DEEP = 257
 
 return function(sys)
 	--: is(sys, System)
-	local memory, place, film = sys.memory, sys.place, sys.film
+	local memory, shared_memory, film = sys.memory, sys.shared_memory, sys.film
 	local function read_all()
 		--: returns(String)
 		if not film then error("there is no file", 0) end
@@ -88,7 +88,7 @@ return function(sys)
 				local wants = prepared.encode_required_resources(now) or ""
 				local room = memory.Bytes(#said + #wants)
 				room:write_string(0, said .. wants)
-				if not place.write(0, room) then error("there isn't enough room", 0) end
+				if not shared_memory.write(0, room) then error("there isn't enough room", 0) end
 				return { #said, 0, 0, #wants, FINEST }, ""
 			elseif question == "enlarge" then
 				local wide, high, now = numbers[1] or 0, numbers[2] or 0, scene
@@ -122,7 +122,7 @@ return function(sys)
 					end
 					part = wide:bytes()
 				end
-				if not place.write(done * to_w * size, part) then error("there isn't enough room", 0) end
+				if not shared_memory.write(done * to_w * size, part) then error("there isn't enough room", 0) end
 				done = done + rows
 			end
 			return { count * to_w * size }, ""

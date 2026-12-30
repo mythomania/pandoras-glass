@@ -222,7 +222,7 @@ return function(tools, service)
 			asked = asked + 1
 			steady.interrupted(problem and problem.text or "the desktop has ended")
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
 			stop_hearing()
 			stop_hearing_of_power()

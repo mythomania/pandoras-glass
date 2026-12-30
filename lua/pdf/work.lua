@@ -23,7 +23,7 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pdfium = require("c.pdfium")
 
---: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
 -- bytes: the font as PDFium gets it, once it was needed; "" if it can't be read
 --: Font = { file = child.Readable, face = Number, bytes = Optional(String) }
 --: Open = { document = pdfium.FPDF_DOCUMENT, pages = List({ index = Number, page = pdfium.FPDF_PAGE }) }
@@ -43,7 +43,7 @@ local WIDE = 2 ^ 20
 local function work(sys)
 	--: is(sys, System)
 	--: returns(child.Prepare)
-	local c, memory, place = sys.libraries.pdfium, sys.memory, sys.place
+	local c, memory, shared_memory = sys.libraries.pdfium, sys.memory, sys.shared_memory
 	local file_size, opened = 0, nil --: is(opened, Optional(Open))
 	local fonts = {} --: is(fonts, Map(Number, Font))
 	local shaping = harfbuzz(sys.libraries.harfbuzz, memory)
@@ -120,7 +120,7 @@ local function work(sys)
 	local function write(at, bytes)
 		--: is(at, Number); is(bytes, memories.Bytes)
 		--: returns()
-		if bytes:size() > 0 and not place.write(at, bytes) then error("the shared memory can't be written", 0) end
+		if bytes:size() > 0 and not shared_memory.write(at, bytes) then error("the shared memory can't be written", 0) end
 	end
 	local function write_all(numbers, texts)
 		--: is(numbers, List(Number)); is(texts, List(String))

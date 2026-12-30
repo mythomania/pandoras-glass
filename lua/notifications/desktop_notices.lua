@@ -146,7 +146,7 @@ return function(tools, connection)
 			end)
 		end
 		tools.schedule(try, tools.now_ms())
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped then return end
 			is_stopped = true
 			tools.schedule(try, nil)

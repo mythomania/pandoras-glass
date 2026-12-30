@@ -88,7 +88,7 @@ return function(tools, conversation)
 			end)
 		end
 		again()
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
 			stop()
 			tools.schedule(again, nil)

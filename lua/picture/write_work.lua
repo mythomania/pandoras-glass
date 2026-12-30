@@ -8,7 +8,7 @@ local memories = require("bind.memory")
 local write = require("c.write")
 
 --: Libraries = { write = write.Library }
---: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
 
 -- What the library's failures mean to the person.
 local WHY = { [-1] = "this build can't write such a file", [-2] = "the picture is too large for this format, or a number is out of range", [-3] = "there isn't enough memory", [-4] = "the encoder refused it" }
@@ -67,7 +67,7 @@ return function(sys)
 			local size = check(c.write_end())
 			local out = memory.Bytes(size)
 			check(c.write_take(out))
-			if not sys.place.write(0, out) then error("the file is larger than what can be handed back", 0) end
+			if not sys.shared_memory.write(0, out) then error("the file is larger than what can be handed back", 0) end
 			return { size }, ""
 		end
 	end

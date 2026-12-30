@@ -199,7 +199,7 @@ return function(options)
 		end
 		hearing[lost] = true
 		begin()
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped then return end
 			is_stopped = true
 			hearing[lost] = nil

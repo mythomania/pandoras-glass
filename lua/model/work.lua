@@ -14,7 +14,7 @@ local flat = require("model.flat")
 local gltf = require("model.gltf")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20
@@ -22,13 +22,13 @@ local TOO_LARGE = "Can't read this model: its JSON is too large."
 
 return function(sys)
 	--: is(sys, System)
-	local memory, place = sys.memory, sys.place
+	local memory, shared_memory = sys.memory, sys.shared_memory
 
 	local function write(at, bytes)
 		--: is(at, Number)
 		--: is(bytes, memories.Bytes)
 		--: returns()
-		if not place.write(at, bytes) then error("the shared memory can't be written", 0) end
+		if not shared_memory.write(at, bytes) then error("the shared memory can't be written", 0) end
 	end
 
 	-- Writes texts one after the other from byte `at`, and returns where they end.

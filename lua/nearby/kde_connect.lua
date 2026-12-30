@@ -188,7 +188,7 @@ return function(tools, service)
 		-- It says once more to the whole network that it's there, which the others answer.
 		daemon_made.call.forceOnNetworkChange(daemon, OPTIONS, function() end)
 		look()
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped then return end
 			is_stopped = true
 			for _, stop in ipairs(stops) do stop() end

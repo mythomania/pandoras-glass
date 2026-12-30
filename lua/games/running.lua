@@ -81,7 +81,7 @@ return function(options)
 			is_told = true
 			told(results.success(play))
 		end, tools.now_ms() + options.moment_ms)
-		return { stop = function()
+		return { cancel = function()
 			is_told = true
 			started:stop()
 		end }
