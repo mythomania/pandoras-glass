@@ -13,23 +13,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfGsettings)
 		return { is = "gsettings", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfGsettings })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfGsettings))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("gsettings", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfGsettings) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfGsettings })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfGsettings })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfGsettings })
-	function command.print_paths() return made({ "--print-paths" }, {}) end
-	--: is_function(command.print_paths, {  }, { OfGsettings })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfGsettings)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfGsettings)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfGsettings)
+		return made({ words.text(value) }, {})
+	end
+	function command.print_paths()
+		--: returns(OfGsettings)
+		return made({ "--print-paths" }, {})
+	end
 	M.itself = command
 end
 

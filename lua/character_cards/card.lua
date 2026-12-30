@@ -43,12 +43,13 @@ local PNG = "\137PNG\r\n\26\n"
 
 function M.is_png(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return begins:sub(1, #PNG) == PNG
 end
---: is_function(M.is_png, { String }, { Boolean })
 
 function M.begins_json(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	if not begins:find("^\239?\187?\191?%s*{") then return false end
 	if begins:find('"spec"%s*:%s*"chara_card_v%d"') then return true end
 	if not begins:find('"name"%s*:%s*"') then return false end
@@ -56,38 +57,38 @@ function M.begins_json(begins)
 	for i = 3, #V1 do if begins:find('"' .. (V1[i] or "") .. '"%s*:%s*"') then return true end end
 	return false
 end
---: is_function(M.begins_json, { String }, { Boolean })
 
 function M.words(text)
 	--: is(text, String)
+	--: returns(Number)
 	local _, count = text:gsub("%S+", "")
 	return count
 end
---: is_function(M.words, { String }, { Number })
 
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(Map(String, json.Json)))
 	return type(value) == "table" and value.is == "object" and value.fields or nil
 end
---: is_function(fields_of, { Optional(json.Json) }, { Optional(Map(String, json.Json)) })
 
 -- With LF where the card has CR LF or a lone CR, as cards written on other systems do.
 local function text_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value ~= "" and (value:gsub("\r\n?", "\n")) or nil
 end
---: is_function(text_of, { Optional(json.Json) }, { Optional(String) })
 
 local function texts_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(type(value) == "table" and value.is == "list" and value.items or {}) do out[#out + 1] = text_of(one) end
 	return out
 end
---: is_function(texts_of, { Optional(json.Json) }, { List(String) })
 
 function M.of_json(text)
 	--: is(text, String)
+	--: returns(Optional(Card), Optional(String))
 	text = text:gsub("^\239\187\191", "")
 	if #text > MOST then return nil, "the card is larger than " .. MOST / 2 ^ 20 .. " MB" end
 	if not json.is_utf8(text) then return nil, "the card isn't UTF-8" end
@@ -102,12 +103,12 @@ function M.of_json(text)
 	local texts = {} --: is(texts, List(Text))
 	local function add(pairs_of)
 		--: is(pairs_of, List(List(String)))
+		--: returns()
 		for _, pair in ipairs(pairs_of) do
 			local id, found = pair[1] or "", text_of(data[pair[1] or ""])
 			if found then texts[#texts + 1] = { id = id, label = pair[2] or id, text = found } end
 		end
 	end
-	--: is_function(add, { List(List(String)) }, {})
 	add(BEFORE)
 	add(AFTER)
 	local name = data.name
@@ -115,10 +116,10 @@ function M.of_json(text)
 		greetings = texts_of(data.alternate_greetings), group_greetings = texts_of(data.group_only_greetings), examples = text_of(data.mes_example) or "" } --: is(card, Card)
 	return card, nil
 end
---: is_function(M.of_json, { String }, { Optional(Card), Optional(String) })
 
 function M.json_in_png(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(String), Optional(String))
 	if not M.is_png(bytes) then return nil, "not a PNG file" end
 	local found = {} --: is(found, Map(String, String))
 	-- A chunk: its size in 4 bytes, its kind in 4, the data, and 4 bytes of a checksum (PNG, 5.3). picture.metadata.in_png walks them the same way, but
@@ -146,25 +147,25 @@ function M.json_in_png(bytes)
 	if not encoded then return nil, is_cut and "the file is truncated" or "no character card in this PNG" end
 	return hash.from_base64(encoded), nil
 end
---: is_function(M.json_in_png, { String }, { Optional(String), Optional(String) })
 
 function M.read(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Card), Optional(String))
 	if not M.is_png(bytes) then return M.of_json(bytes) end
 	local text, why = M.json_in_png(bytes)
 	if not text then return nil, why end
 	return M.of_json(text)
 end
---: is_function(M.read, { String }, { Optional(Card), Optional(String) })
 
 local function trimmed(text)
 	--: is(text, String)
+	--: returns(String)
 	return text:match("^%s*(.-)%s*$") or ""
 end
---: is_function(trimmed, { String }, { String })
 
 function M.exchanges(text)
 	--: is(text, String)
+	--: returns(List(List(Message)))
 	local out = {} --: is(out, List(List(Message)))
 	local at, low = 1, text:lower()
 	local parts = {} --: is(parts, List(String))
@@ -197,6 +198,5 @@ function M.exchanges(text)
 	end
 	return out
 end
---: is_function(M.exchanges, { String }, { List(List(Message)) })
 
 return M

@@ -92,6 +92,8 @@ end
 
 local function whole(high, low, is_signed)
 	--: is(is_signed, Boolean)
+	--: is(high, Number); is(low, Number)
+	--: returns(Whole)
 	local is_negative = is_signed and high >= 2 ^ 31
 	if is_negative then
 		high, low = 2 ^ 32 - 1 - high, 2 ^ 32 - low
@@ -103,12 +105,12 @@ local function whole(high, low, is_signed)
 	end
 	return (is_negative and "-" or "") .. digits(high, low)
 end
---: is_function(whole, { Number, Number, Boolean }, { Whole })
 
 -- The two halves of a number that is written, or an error.
 local function halves(value, is_signed)
 	--: is(value, Whole)
 	--: is(is_signed, Boolean)
+	--: returns(Number, Number)
 	local high, low, is_negative = 0, 0, false
 	if type(value) == "number" then
 		if value % 1 ~= 0 or value ~= value then error("a whole number is needed, not " .. value, 0) end
@@ -134,7 +136,6 @@ local function halves(value, is_signed)
 	end
 	return high, low
 end
---: is_function(halves, { Whole, Boolean }, { Number, Number })
 
 -- Reading -------------------------------------------------------------------
 
@@ -215,15 +216,15 @@ function Reader:i()
 	return value >= 2 ^ 31 and value - 2 ^ 32 or value
 end
 function Reader:t()
+	--: returns(Whole)
 	local high, low = eight(self)
 	return whole(high, low, false)
 end
---: is_function(Reader.t, { Reader }, { Whole })
 function Reader:x()
+	--: returns(Whole)
 	local high, low = eight(self)
 	return whole(high, low, true)
 end
---: is_function(Reader.x, { Reader }, { Whole })
 
 function Reader:b()
 	local value = four(self)
@@ -256,6 +257,7 @@ function Reader:g() return counted(self, self:y()) end
 
 -- A message can name a descriptor twice, but only one can close it.
 function Reader:h()
+	--: returns(Descriptor)
 	local index = four(self) + 1
 	local descriptor = self.fds.list[index]
 	if not descriptor then error("a message names a file descriptor that didn't come with it", 0) end
@@ -263,7 +265,6 @@ function Reader:h()
 	self.fds.taken[index] = true
 	return descriptor
 end
---: is_function(Reader.h, { Reader }, { Descriptor })
 
 function Reader:struct() self:align(8) end
 

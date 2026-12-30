@@ -20,32 +20,33 @@ local MOST = 50
 local trails = weak_map() --: is(trails, Map(fields.Field, Trail))
 local function trail_of(field)
 	--: is(field, fields.Field)
+	--: returns(Trail)
 	local known = trails[field]
 	if known then return known end
 	local new = { places_back = {}, places_forward = {} } --: is(new, Trail)
 	trails[field] = new
 	return new
 end
---: is_function(trail_of, { fields.Field }, { Trail })
 local function add(list, left)
 	--: is(list, List(LeftPlace)); is(left, LeftPlace)
+	--: returns()
 	list[#list + 1] = left
 	if #list > MOST then table.remove(list, 1) end
 end
---: is_function(add, { List(LeftPlace), LeftPlace }, {})
 
 -- The word at the caret, by which the place is found again after the text has changed.
 local function here(field, files)
 	--: is(field, fields.Field); is(files, Optional(way.Files))
+	--: returns(LeftPlace)
 	local on, help = field.on, field.help
 	local from, to = on.caret, on.caret
 	if help then from, to = help:word_at(on.caret) end
 	return { of_path = files and files.path or "", left_place = { from_byte = from, to_byte = to, text = on:between(from, to) } }
 end
---: is_function(here, { fields.Field, Optional(way.Files) }, { LeftPlace })
 
 local function go(field, files, spot)
 	--: is(field, fields.Field); is(files, Optional(way.Files)); is(spot, field_help.TextSpot)
+	--: returns()
 	local path, place, left = spot.spot_path, spot.spot_place, here(field, files)
 	local function arrived(there)
 		--: is(there, fields.Field)
@@ -62,10 +63,10 @@ local function go(field, files, spot)
 		files.open(path, { from_byte = place.from_byte, to_byte = place.from_byte + #text, text = text }, arrived)
 	end
 end
---: is_function(go, { fields.Field, Optional(way.Files), field_help.TextSpot }, {})
 
 function M.visit(field, around, spots, title)
 	--: is(field, fields.Field); is(around, way.Around); is(spots, List(field_help.TextSpot)); is(title, String)
+	--: returns()
 	local first, choose, files = spots[1], around.choose_among, around.files
 	if not first then return end
 	if #spots == 1 or not choose then return go(field, files, first) end
@@ -77,10 +78,10 @@ function M.visit(field, around, spots, title)
 	end
 	choose(title, items)
 end
---: is_function(M.visit, { fields.Field, way.Around, List(field_help.TextSpot), String }, {})
 
 function M.revisit(field, files, is_forth)
 	--: is(field, fields.Field); is(files, Optional(way.Files)); is(is_forth, Boolean)
+	--: returns(Optional(Function({}, {})))
 	local own = trail_of(field)
 	local list = is_forth and own.places_forward or own.places_back
 	local to = list[#list]
@@ -100,6 +101,5 @@ function M.revisit(field, files, is_forth)
 		else files.open(to.of_path, to.left_place, arrived) end
 	end
 end
---: is_function(M.revisit, { fields.Field, Optional(way.Files), Boolean }, { Optional(Function({}, {})) })
 
 return M

@@ -63,25 +63,25 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
@@ -94,33 +94,35 @@ end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.NewFile, NewFile))
 	local function note(value)
 		--: is(value, folder.NewFile)
+		--: returns(NewFile)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "NewFile.content")).note(value.content) } --: is(own, NewFile)
 		return own
 	end
-	--: is_function(note, { folder.NewFile }, { NewFile })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewFile, { Watcher }, { watching.Kind(folder.NewFile, NewFile) })
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.ComingFile(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(folder.ComingFile, folder.ComingFile))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ComingFile, { Watcher }, { watching.Kind(folder.ComingFile, folder.ComingFile) })
 function texts.ComingFile(value)
 	--: is(value, folder.ComingFile)
 	return watching.fields("ComingFile", watching.field("name", watching.quoted(value.name)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
 function kinds.NewLink(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(folder.NewLink, folder.NewLink))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.NewLink, { Watcher }, { watching.Kind(folder.NewLink, folder.NewLink) })
 function texts.NewLink(value)
 	--: is(value, folder.NewLink)
 	return watching.fields("NewLink", watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
@@ -128,22 +130,22 @@ end
 
 function kinds.NewPlace(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.NewPlace, folder.NewPlace))
 	local function unwrap(value)
 		--: is(value, folder.NewPlace)
+		--: returns(folder.NewPlace)
 		return { folder = kinds.Folder(watcher).unwrap(value.folder), name = value.name }
 	end
-	--: is_function(unwrap, { folder.NewPlace }, { folder.NewPlace })
 	local function wrap(value)
 		--: is(value, folder.NewPlace)
+		--: returns(folder.NewPlace)
 		return {
 			folder = kinds.Folder(watcher).wrap(value.folder),
 			name = value.name,
 		}
 	end
-	--: is_function(wrap, { folder.NewPlace }, { folder.NewPlace })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NewPlace, { Watcher }, { watching.Kind(folder.NewPlace, folder.NewPlace) })
 function texts.NewPlace(value)
 	--: is(value, folder.NewPlace)
 	return watching.fields("NewPlace", watching.field("folder", texts.Folder(value.folder)) .. watching.field("name", watching.quoted(value.name)))
@@ -156,22 +158,22 @@ end
 
 function kinds.NewPlaceOfFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.NewPlaceOfFile, folder.NewPlaceOfFile))
 	local function unwrap(value)
 		--: is(value, folder.NewPlaceOfFile)
+		--: returns(folder.NewPlaceOfFile)
 		return { file = kind_file_File(watcher).unwrap(value.file), name = value.name }
 	end
-	--: is_function(unwrap, { folder.NewPlaceOfFile }, { folder.NewPlaceOfFile })
 	local function wrap(value)
 		--: is(value, folder.NewPlaceOfFile)
+		--: returns(folder.NewPlaceOfFile)
 		return {
 			file = kind_file_File(watcher).wrap(value.file),
 			name = value.name,
 		}
 	end
-	--: is_function(wrap, { folder.NewPlaceOfFile }, { folder.NewPlaceOfFile })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NewPlaceOfFile, { Watcher }, { watching.Kind(folder.NewPlaceOfFile, folder.NewPlaceOfFile) })
 function texts.NewPlaceOfFile(value)
 	--: is(value, folder.NewPlaceOfFile)
 	return watching.fields("NewPlaceOfFile", watching.field("file", file_watched.texts.File(value.file)) .. watching.field("name", watching.quoted(value.name)))
@@ -184,13 +186,15 @@ end
 
 function kinds.NewFileWriting(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.NewFileWriting, folder.NewFileWriting))
 	local function unwrap(value)
 		--: is(value, folder.NewFileWriting)
+		--: returns(folder.NewFileWriting)
 		return NewFileWriting_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.NewFileWriting }, { folder.NewFileWriting })
 	local function wrap(value)
 		--: is(value, folder.NewFileWriting)
+		--: returns(folder.NewFileWriting)
 		local own_write = value.write
 		local own_finish = value.finish
 		local own_give_up = value.give_up
@@ -217,10 +221,8 @@ function kinds.NewFileWriting(watcher)
 		NewFileWriting_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.NewFileWriting }, { folder.NewFileWriting })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NewFileWriting, { Watcher }, { watching.Kind(folder.NewFileWriting, folder.NewFileWriting) })
 function texts.NewFileWriting(_)
 	--: is(_, folder.NewFileWriting)
 	return "NewFileWriting"
@@ -234,13 +236,15 @@ end
 
 function kinds.PlacedFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.PlacedFile, folder.PlacedFile))
 	local function unwrap(value)
 		--: is(value, folder.PlacedFile)
+		--: returns(folder.PlacedFile)
 		return PlacedFile_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.PlacedFile }, { folder.PlacedFile })
 	local function wrap(value)
 		--: is(value, folder.PlacedFile)
+		--: returns(folder.PlacedFile)
 		local own_remove = value.remove
 		local own_rename = value.rename
 		local own_move_to = value.move_to
@@ -282,10 +286,8 @@ function kinds.PlacedFile(watcher)
 		PlacedFile_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.PlacedFile }, { folder.PlacedFile })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.PlacedFile, { Watcher }, { watching.Kind(folder.PlacedFile, folder.PlacedFile) })
 function texts.PlacedFile(value)
 	--: is(value, folder.PlacedFile)
 	return watching.fields("PlacedFile", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
@@ -300,13 +302,15 @@ end
 
 function kinds.Folder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Folder, folder.Folder))
 	local function unwrap(value)
 		--: is(value, folder.Folder)
+		--: returns(folder.Folder)
 		return Folder_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.Folder }, { folder.Folder })
 	local function wrap(value)
 		--: is(value, folder.Folder)
+		--: returns(folder.Folder)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_add_file = value.add_file
@@ -373,10 +377,8 @@ function kinds.Folder(watcher)
 		Folder_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.Folder }, { folder.Folder })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Folder, { Watcher }, { watching.Kind(folder.Folder, folder.Folder) })
 function texts.Folder(_)
 	--: is(_, folder.Folder)
 	return "Folder"
@@ -389,18 +391,20 @@ function walks.Folder(value, visitor)
 end
 
 function kinds.ToMove(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(folder.ToMove, folder.ToMove))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ToMove, { Watcher }, { watching.Kind(folder.ToMove, folder.ToMove) })
 function texts.ToMove(value)
 	--: is(value, folder.ToMove)
 	return watching.fields("ToMove", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)) .. watching.field("to_name", watching.quoted(value.to_name)))
 end
 
 function kinds.MovedItem(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(folder.MovedItem, folder.MovedItem))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.MovedItem, { Watcher }, { watching.Kind(folder.MovedItem, folder.MovedItem) })
 function texts.MovedItem(value)
 	--: is(value, folder.MovedItem)
 	return watching.fields("MovedItem", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)))
@@ -408,13 +412,15 @@ end
 
 function kinds.Subfolder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Subfolder, folder.Subfolder))
 	local function unwrap(value)
 		--: is(value, folder.Subfolder)
+		--: returns(folder.Subfolder)
 		return Subfolder_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.Subfolder }, { folder.Subfolder })
 	local function wrap(value)
 		--: is(value, folder.Subfolder)
+		--: returns(folder.Subfolder)
 		local own_remove_if_empty = value.remove_if_empty
 		local own_rename = value.rename
 		local own_move_to = value.move_to
@@ -510,10 +516,8 @@ function kinds.Subfolder(watcher)
 		Folder_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.Subfolder }, { folder.Subfolder })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Subfolder, { Watcher }, { watching.Kind(folder.Subfolder, folder.Subfolder) })
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
 	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
@@ -527,13 +531,15 @@ end
 
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Link, folder.Link))
 	local function unwrap(value)
 		--: is(value, folder.Link)
+		--: returns(folder.Link)
 		return Link_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.Link }, { folder.Link })
 	local function wrap(value)
 		--: is(value, folder.Link)
+		--: returns(folder.Link)
 		local own_remove = value.remove
 		local kept = {} --: is(kept, List(folder.Link))
 		local function on() return kept[1] or value end
@@ -552,10 +558,8 @@ function kinds.Link(watcher)
 		Link_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.Link }, { folder.Link })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Link, { Watcher }, { watching.Kind(folder.Link, folder.Link) })
 function texts.Link(value)
 	--: is(value, folder.Link)
 	return watching.fields("Link", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
@@ -569,13 +573,15 @@ end
 
 function kinds.Other(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Other, folder.Other))
 	local function unwrap(value)
 		--: is(value, folder.Other)
+		--: returns(folder.Other)
 		return Other_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.Other }, { folder.Other })
 	local function wrap(value)
 		--: is(value, folder.Other)
+		--: returns(folder.Other)
 		local own_remove = value.remove
 		local kept = {} --: is(kept, List(folder.Other))
 		local function on() return kept[1] or value end
@@ -593,10 +599,8 @@ function kinds.Other(watcher)
 		Other_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.Other }, { folder.Other })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Other, { Watcher }, { watching.Kind(folder.Other, folder.Other) })
 function texts.Other(value)
 	--: is(value, folder.Other)
 	return watching.fields("Other", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
@@ -610,6 +614,7 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.Entry, folder.Entry))
 	local function unwrap(value)
 		--: is(value, folder.Entry)
 		if value.is == "file" then return kinds.PlacedFile(watcher).unwrap(value)
@@ -626,7 +631,6 @@ function kinds.Entry(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Entry, { Watcher }, { watching.Kind(folder.Entry, folder.Entry) })
 function texts.Entry(value)
 	--: is(value, folder.Entry)
 		if value.is == "file" then return texts.PlacedFile(value)
@@ -645,13 +649,15 @@ end
 
 function kinds.InAnother(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(folder.InAnother, folder.InAnother))
 	local function unwrap(value)
 		--: is(value, folder.InAnother)
+		--: returns(folder.InAnother)
 		return InAnother_originals[value] or value
 	end
-	--: is_function(unwrap, { folder.InAnother }, { folder.InAnother })
 	local function wrap(value)
 		--: is(value, folder.InAnother)
+		--: returns(folder.InAnother)
 		local own_remove_if_empty = value.remove_if_empty
 		local own_rename = value.rename
 		local own_move_to = value.move_to
@@ -686,10 +692,8 @@ function kinds.InAnother(watcher)
 		InAnother_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { folder.InAnother }, { folder.InAnother })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.InAnother, { Watcher }, { watching.Kind(folder.InAnother, folder.InAnother) })
 function texts.InAnother(value)
 	--: is(value, folder.InAnother)
 	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)))
@@ -704,51 +708,51 @@ end
 function M.NewFileWriting(value, watcher)
 	--: is(value, folder.NewFileWriting)
 	--: is(watcher, Watcher)
+	--: returns(folder.NewFileWriting)
 	return kinds.NewFileWriting(watcher).wrap(value)
 end
---: is_function(M.NewFileWriting, { folder.NewFileWriting, Watcher }, { folder.NewFileWriting })
 
 function M.PlacedFile(value, watcher)
 	--: is(value, folder.PlacedFile)
 	--: is(watcher, Watcher)
+	--: returns(folder.PlacedFile)
 	return kinds.PlacedFile(watcher).wrap(value)
 end
---: is_function(M.PlacedFile, { folder.PlacedFile, Watcher }, { folder.PlacedFile })
 
 function M.Folder(value, watcher)
 	--: is(value, folder.Folder)
 	--: is(watcher, Watcher)
+	--: returns(folder.Folder)
 	return kinds.Folder(watcher).wrap(value)
 end
---: is_function(M.Folder, { folder.Folder, Watcher }, { folder.Folder })
 
 function M.Subfolder(value, watcher)
 	--: is(value, folder.Subfolder)
 	--: is(watcher, Watcher)
+	--: returns(folder.Subfolder)
 	return kinds.Subfolder(watcher).wrap(value)
 end
---: is_function(M.Subfolder, { folder.Subfolder, Watcher }, { folder.Subfolder })
 
 function M.Link(value, watcher)
 	--: is(value, folder.Link)
 	--: is(watcher, Watcher)
+	--: returns(folder.Link)
 	return kinds.Link(watcher).wrap(value)
 end
---: is_function(M.Link, { folder.Link, Watcher }, { folder.Link })
 
 function M.Other(value, watcher)
 	--: is(value, folder.Other)
 	--: is(watcher, Watcher)
+	--: returns(folder.Other)
 	return kinds.Other(watcher).wrap(value)
 end
---: is_function(M.Other, { folder.Other, Watcher }, { folder.Other })
 
 function M.InAnother(value, watcher)
 	--: is(value, folder.InAnother)
 	--: is(watcher, Watcher)
+	--: returns(folder.InAnother)
 	return kinds.InAnother(watcher).wrap(value)
 end
---: is_function(M.InAnother, { folder.InAnother, Watcher }, { folder.InAnother })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -877,6 +881,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -971,7 +976,6 @@ function M.to_text(call)
 		return texts.InAnother(call.on) .. ": move_to(" .. texts.NewPlace(call.given) .. ")" .. watching.result_text(texts.Subfolder)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

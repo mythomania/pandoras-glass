@@ -31,10 +31,10 @@ Reader.__index = Reader
 
 local function reader(view, from, size)
 	--: is(view, View); is(from, Number); is(size, Number)
+	--: returns(Reader)
 	if from < 0 or size < 0 or from + size > view:size() then fail() end
 	return setmetatable({ view = view, at = from, stop = from + size }, Reader)
 end
---: is_function(reader, { View, Number, Number }, { Reader })
 
 function Reader:byte()
 	local at = self.at
@@ -86,9 +86,9 @@ Writer.__index = Writer
 
 local function writer(memory, room)
 	--: is(memory, memories.Memory); is(room, Number)
+	--: returns(Writer)
 	return setmetatable({ memory = memory, bytes = memory.Bytes(room), room = room, at = 0 }, Writer)
 end
---: is_function(writer, { memories.Memory, Number }, { Writer })
 
 function Writer:need(count)
 	--: is(count, Number)
@@ -118,9 +118,9 @@ end
 
 local function u16(value)
 	--: is(value, Number)
+	--: returns(String)
 	return string.char(math.floor(value / 256) % 256, value % 256)
 end
---: is_function(u16, { Number }, { String })
 
 -- glyf, loca: the tables. first_x: the xMin of each glyph, from 0 on
 --: Outlines = { glyf = String, loca = String, first_x = memories.Int32s, count = Number }
@@ -128,13 +128,14 @@ end
 -- Section 5.2: the sign of what follows from the flag.
 local function signed(flag, value)
 	--: is(flag, Number); is(value, Number)
+	--: returns(Number)
 	return band(flag, 1) == 1 and value or -value
 end
---: is_function(signed, { Number, Number }, { Number })
 
 -- Section 5.1. The table that it makes repeats no flags, so it's larger than the original, and its offsets are always long.
 local function outlines(memory, table_)
 	--: is(memory, memories.Memory); is(table_, String)
+	--: returns(Outlines)
 	local view = memory.view(table_)
 	local head = reader(view, 0, #table_)
 	head:short()
@@ -144,10 +145,10 @@ local function outlines(memory, table_)
 	for i = 1, 7 do sizes[i] = head:long() end
 	local function next_stream(size)
 		--: is(size, Number)
+		--: returns(Reader)
 		at = at + size
 		return reader(view, at - size, size)
 	end
-	--: is_function(next_stream, { Number }, { Reader })
 	local contours, points, flags, places, parts = next_stream(sizes[1] or 0), next_stream(sizes[2] or 0), next_stream(sizes[3] or 0), next_stream(sizes[4] or 0), next_stream(sizes[5] or 0)
 	local bitmap_size = 4 * math.floor((count + 31) / 32)
 	local bitmap, boxes, instructions = next_stream(bitmap_size), next_stream((sizes[6] or 0) - bitmap_size), next_stream(sizes[7] or 0)
@@ -157,19 +158,19 @@ local function outlines(memory, table_)
 	local xs, ys, on, room = memory.Int32s(256), memory.Int32s(256), memory.Bytes(256), 256
 	local function bit_of(stream, glyph)
 		--: is(stream, Reader); is(glyph, Number)
+		--: returns(Boolean)
 		return band(rshift(stream.view:get(stream.at + rshift(glyph, 3)), 7 - band(glyph, 7)), 1) == 1
 	end
-	--: is_function(bit_of, { Reader, Number }, { Boolean })
 	local function end_glyph()
+		--: returns()
 		out:need(3)
 		while out.at % 4 ~= 0 do out:byte(0) end
 	end
-	--: is_function(end_glyph, {}, {})
 	local function offset()
+		--: returns()
 		loca:short(math.floor(out.at / 65536))
 		loca:short(out.at % 65536)
 	end
-	--: is_function(offset, {}, {})
 
 	for glyph = 0, count - 1 do
 		offset()
@@ -272,11 +273,11 @@ local function outlines(memory, table_)
 	offset()
 	return { glyf = out.bytes:text(0, out.at), loca = loca.bytes:text(0, loca.at), first_x = first_x, count = count }
 end
---: is_function(outlines, { memories.Memory, String }, { Outlines })
 
 -- Section 5.4. wide: how many glyphs have a width of their own, numberOfHMetrics of the hhea table
 local function metrics(memory, table_, of, wide)
 	--: is(memory, memories.Memory); is(table_, String); is(of, Outlines); is(wide, Number)
+	--: returns(String)
 	local all = reader(memory.view(table_), 0, #table_)
 	local flags, count = all:byte(), of.count
 	if flags == 0 or flags > 3 or wide < 1 or wide > count then fail() end
@@ -289,13 +290,13 @@ local function metrics(memory, table_, of, wide)
 	end
 	return out.bytes:text(0, out.at)
 end
---: is_function(metrics, { memories.Memory, String, Outlines, Number }, { String })
 
 -- version: of its transform. size: in the data
 --: Entry = { tag = String, version = Number, size = Number }
 
 function M.read(bytes, brotli, memory)
 	--: is(bytes, View); is(brotli, brotli_of.brotli); is(memory, memories.Memory)
+	--: returns(Optional(String), Optional(String))
 	return attempt(function()
 		local all = reader(bytes, 0, bytes:size())
 		all:long()
@@ -383,6 +384,5 @@ function M.read(bytes, brotli, memory)
 		return font_file.join(first)
 	end)
 end
---: is_function(M.read, { View, brotli_of.brotli, memories.Memory }, { Optional(String), Optional(String) })
 
 return M

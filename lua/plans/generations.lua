@@ -19,6 +19,7 @@ function M.list(runner, profile, steps, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ List(Generation) }, {}))
+	--: returns()
 	running.look(runner, steps, nix_env.call({ nix_env.raw("--profile"), nix_env.raw(profile), nix_env.list_generations() }), fail, function(output)
 		local all = {} --: is(all, List(Generation))
 		for line in output:gmatch("[^\n]+") do
@@ -30,12 +31,11 @@ function M.list(runner, profile, steps, fail, next_)
 		next_(all)
 	end)
 end
---: is_function(M.list, { running.Runner, String, results.Steps, Function({ results.Trouble }, {}), Function({ List(Generation) }, {}) }, {})
 
 function M.is_busy(said)
 	--: is(said, String)
+	--: returns(Boolean)
 	return said:find("database is locked", 1, true) ~= nil or said:find("is busy", 1, true) ~= nil
 end
---: is_function(M.is_busy, { String }, { Boolean })
 
 return M

@@ -24,48 +24,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -76,37 +77,37 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, GetAppDetails_gives_value_data_genres_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.description
 	if v1 ~= nil then fields.description = M.write_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetAppDetails_gives_value_data_genres_item, { GetAppDetails_gives_value_data_genres_item }, { Json })
 function M.read_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetAppDetails_gives_value_data_genres_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.description)
 	if v1 == nil and M.is_something(fields.description) then return nil end
 	return { description = v1 }
 end
---: is_function(M.read_GetAppDetails_gives_value_data_genres_item, { Optional(Json) }, { Optional(GetAppDetails_gives_value_data_genres_item) })
 
 function M.write_List_of_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, List(GetAppDetails_gives_value_data_genres_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetAppDetails_gives_value_data_genres_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_GetAppDetails_gives_value_data_genres_item, { List(GetAppDetails_gives_value_data_genres_item) }, { Json })
 function M.read_List_of_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(GetAppDetails_gives_value_data_genres_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(GetAppDetails_gives_value_data_genres_item))
 	if not items then return nil end
@@ -117,10 +118,10 @@ function M.read_List_of_GetAppDetails_gives_value_data_genres_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_GetAppDetails_gives_value_data_genres_item, { Optional(Json) }, { Optional(List(GetAppDetails_gives_value_data_genres_item)) })
 
 function M.write_GetAppDetails_gives_value_data_price_overview(value)
 	--: is(value, GetAppDetails_gives_value_data_price_overview)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.currency = M.write_text(value.currency)
@@ -128,9 +129,9 @@ function M.write_GetAppDetails_gives_value_data_price_overview(value)
 	fields.initial = M.write_number(value.initial)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetAppDetails_gives_value_data_price_overview, { GetAppDetails_gives_value_data_price_overview }, { Json })
 function M.read_GetAppDetails_gives_value_data_price_overview(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetAppDetails_gives_value_data_price_overview))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.currency)
@@ -141,10 +142,10 @@ function M.read_GetAppDetails_gives_value_data_price_overview(value)
 	if v3 == nil then return nil end
 	return { currency = v1, final = v2, initial = v3 }
 end
---: is_function(M.read_GetAppDetails_gives_value_data_price_overview, { Optional(Json) }, { Optional(GetAppDetails_gives_value_data_price_overview) })
 
 function M.write_GetAppDetails_gives_value_data_release_date(value)
 	--: is(value, GetAppDetails_gives_value_data_release_date)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.coming_soon
@@ -153,9 +154,9 @@ function M.write_GetAppDetails_gives_value_data_release_date(value)
 	if v2 ~= nil then fields.date = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetAppDetails_gives_value_data_release_date, { GetAppDetails_gives_value_data_release_date }, { Json })
 function M.read_GetAppDetails_gives_value_data_release_date(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetAppDetails_gives_value_data_release_date))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.coming_soon)
@@ -164,10 +165,10 @@ function M.read_GetAppDetails_gives_value_data_release_date(value)
 	if v2 == nil and M.is_something(fields.date) then return nil end
 	return { coming_soon = v1, date = v2 }
 end
---: is_function(M.read_GetAppDetails_gives_value_data_release_date, { Optional(Json) }, { Optional(GetAppDetails_gives_value_data_release_date) })
 
 function M.write_GetAppDetails_gives_value_data(value)
 	--: is(value, GetAppDetails_gives_value_data)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.about_the_game
@@ -192,9 +193,9 @@ function M.write_GetAppDetails_gives_value_data(value)
 	if v10 ~= nil then fields.short_description = M.write_text(v10) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetAppDetails_gives_value_data, { GetAppDetails_gives_value_data }, { Json })
 function M.read_GetAppDetails_gives_value_data(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetAppDetails_gives_value_data))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.about_the_game)
@@ -219,10 +220,10 @@ function M.read_GetAppDetails_gives_value_data(value)
 	if v10 == nil and M.is_something(fields.short_description) then return nil end
 	return { about_the_game = v1, developers = v2, genres = v3, header_image = v4, is_free = v5, name = v6, price_overview = v7, publishers = v8, release_date = v9, short_description = v10 }
 end
---: is_function(M.read_GetAppDetails_gives_value_data, { Optional(Json) }, { Optional(GetAppDetails_gives_value_data) })
 
 function M.write_GetAppDetails_gives_value(value)
 	--: is(value, GetAppDetails_gives_value)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.data
@@ -230,9 +231,9 @@ function M.write_GetAppDetails_gives_value(value)
 	fields.success = M.write_boolean(value.success)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetAppDetails_gives_value, { GetAppDetails_gives_value }, { Json })
 function M.read_GetAppDetails_gives_value(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetAppDetails_gives_value))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_GetAppDetails_gives_value_data(fields.data)
@@ -241,18 +242,18 @@ function M.read_GetAppDetails_gives_value(value)
 	if v2 == nil then return nil end
 	return { data = v1, success = v2 }
 end
---: is_function(M.read_GetAppDetails_gives_value, { Optional(Json) }, { Optional(GetAppDetails_gives_value) })
 
 function M.write_Map_of_GetAppDetails_gives_value(value)
 	--: is(value, Map(String, GetAppDetails_gives_value))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_GetAppDetails_gives_value(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_GetAppDetails_gives_value, { Map(String, GetAppDetails_gives_value) }, { Json })
 function M.read_Map_of_GetAppDetails_gives_value(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, GetAppDetails_gives_value)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, GetAppDetails_gives_value))
 	if not fields then return nil end
@@ -263,10 +264,10 @@ function M.read_Map_of_GetAppDetails_gives_value(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_GetAppDetails_gives_value, { Optional(Json) }, { Optional(Map(String, GetAppDetails_gives_value)) })
 
 function M.write_SearchStore_gives_items_item_price(value)
 	--: is(value, SearchStore_gives_items_item_price)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.currency = M.write_text(value.currency)
@@ -274,9 +275,9 @@ function M.write_SearchStore_gives_items_item_price(value)
 	fields.initial = M.write_number(value.initial)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SearchStore_gives_items_item_price, { SearchStore_gives_items_item_price }, { Json })
 function M.read_SearchStore_gives_items_item_price(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SearchStore_gives_items_item_price))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.currency)
@@ -287,10 +288,10 @@ function M.read_SearchStore_gives_items_item_price(value)
 	if v3 == nil then return nil end
 	return { currency = v1, final = v2, initial = v3 }
 end
---: is_function(M.read_SearchStore_gives_items_item_price, { Optional(Json) }, { Optional(SearchStore_gives_items_item_price) })
 
 function M.write_SearchStore_gives_items_item(value)
 	--: is(value, SearchStore_gives_items_item)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.id = M.write_number(value.id)
@@ -303,9 +304,9 @@ function M.write_SearchStore_gives_items_item(value)
 	if v5 ~= nil then fields.type = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SearchStore_gives_items_item, { SearchStore_gives_items_item }, { Json })
 function M.read_SearchStore_gives_items_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SearchStore_gives_items_item))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -320,18 +321,18 @@ function M.read_SearchStore_gives_items_item(value)
 	if v5 == nil and M.is_something(fields.type) then return nil end
 	return { id = v1, name = v2, price = v3, tiny_image = v4, type = v5 }
 end
---: is_function(M.read_SearchStore_gives_items_item, { Optional(Json) }, { Optional(SearchStore_gives_items_item) })
 
 function M.write_List_of_SearchStore_gives_items_item(value)
 	--: is(value, List(SearchStore_gives_items_item))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SearchStore_gives_items_item(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_SearchStore_gives_items_item, { List(SearchStore_gives_items_item) }, { Json })
 function M.read_List_of_SearchStore_gives_items_item(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(SearchStore_gives_items_item)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(SearchStore_gives_items_item))
 	if not items then return nil end
@@ -342,19 +343,19 @@ function M.read_List_of_SearchStore_gives_items_item(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_SearchStore_gives_items_item, { Optional(Json) }, { Optional(List(SearchStore_gives_items_item)) })
 
 function M.write_SearchStore_gives(value)
 	--: is(value, SearchStore_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.items = M.write_List_of_SearchStore_gives_items_item(value.items)
 	fields.total = M.write_number(value.total)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SearchStore_gives, { SearchStore_gives }, { Json })
 function M.read_SearchStore_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SearchStore_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_SearchStore_gives_items_item(fields.items)
@@ -363,13 +364,13 @@ function M.read_SearchStore_gives(value)
 	if v2 == nil then return nil end
 	return { items = v1, total = v2 }
 end
---: is_function(M.read_SearchStore_gives, { Optional(Json) }, { Optional(SearchStore_gives) })
 
 function M.getAppDetails(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetAppDetails_takes)
 	--: is(done, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.appids = M.write_text(arguments.appids)
@@ -381,13 +382,13 @@ function M.getAppDetails(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Map_of_GetAppDetails_gives_value(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.getAppDetails, { services.Connection, GetAppDetails_takes, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.searchStore(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchStore_takes)
 	--: is(done, Function({ Optional(SearchStore_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.term = M.write_text(arguments.term)
@@ -399,6 +400,5 @@ function M.searchStore(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_SearchStore_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.searchStore, { services.Connection, SearchStore_takes, Function({ Optional(SearchStore_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

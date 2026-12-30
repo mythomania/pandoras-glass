@@ -28,17 +28,18 @@ local KEPT = 1000
 -- A number that a thing has itself, or its file.
 local function number_of(one, name)
 	--: is(one, Thing); is(name, String)
+	--: returns(Optional(Number))
 	local own, file = one.value[name], one.value.file
 	if own == nil and type(file) == "table" then
 		if file.is == "object" then own = file.fields[name] else own = nil end
 	end
 	return type(own) == "number" and own or nil
 end
---: is_function(number_of, { Thing, String }, { Optional(Number) })
 
 function M.new(known, make, before, with_hidden)
 	--: is(with_hidden, Optional(Boolean))
 	--: is(known, Known); is(make, Function({ Number }, { Optional(Thing) })); is(before, Optional(Listed))
+	--: returns(Listed)
 	local names, marks, is_folder, sizes, times, index = {}, {}, {}, {}, {}, {}
 	--: is(names, List(String)); is(marks, List(String)); is(is_folder, Map(Number, Boolean)); is(sizes, Map(Number, Number)); is(times, Map(Number, Number)); is(index, Map(String, Number))
 	-- The numbers that make knows, when they are different.
@@ -54,9 +55,9 @@ function M.new(known, make, before, with_hidden)
 	local had = before and before.had
 	local function kept(name)
 		--: is(name, String)
+		--: returns(Optional(Thing))
 		return new[name] or old[name]
 	end
-	--: is_function(kept, { String }, { Optional(Thing) })
 	local listed = { status = function(i) return marks[i] or "" end, names = names, index = index, is_folder = function(i) return is_folder[i] == true end, size = function(i) return sizes[i] end, changed_at = function(i) return times[i] end,
 		mark = function(i) return marks[i] or "" end, had = function(name, mark)
 			local i = index[name]
@@ -79,10 +80,10 @@ function M.new(known, make, before, with_hidden)
 		end } --: is(listed, Listed)
 	return listed
 end
---: is_function(M.new, { Known, Function({ Number }, { Optional(Thing) }), Optional(Listed), Optional(Boolean) }, { Listed })
 
 function M.of(all, with_hidden)
 	--: is(all, List(Thing)); is(with_hidden, Optional(Boolean))
+	--: returns(Listed)
 	local names, marks, is_folder, sizes, times, index, seen = {}, {}, {}, {}, {}, {}, {}
 	--: is(names, List(String)); is(marks, List(String)); is(is_folder, Map(Number, Boolean)); is(sizes, Map(Number, Number)); is(times, Map(Number, Number)); is(index, Map(String, Number)); is(seen, List(Thing))
 	for _, one in ipairs(all) do
@@ -94,9 +95,9 @@ function M.of(all, with_hidden)
 	end
 	local function own(name)
 		--: is(name, String)
+		--: returns(Optional(Thing))
 		return seen[index[name] or 0]
 	end
-	--: is_function(own, { String }, { Optional(Thing) })
 	local listed = { names = names, index = index, is_folder = function(i) return is_folder[i] == true end, size = function(i) return sizes[i] end, changed_at = function(i) return times[i] end,
 		mark = function(i) return marks[i] or "" end, thing = own, had = function(name, mark)
 			local one = own(name)
@@ -104,7 +105,6 @@ function M.of(all, with_hidden)
 		end } --: is(listed, Listed)
 	return listed
 end
---: is_function(M.of, { List(Thing), Optional(Boolean) }, { Listed })
 
 function M.list(reach, types, folder_at, told, with_hidden)
 	--: is(with_hidden, Optional(Boolean))

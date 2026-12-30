@@ -26,18 +26,19 @@ end
 
 local function amount_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(amount_watched.Watcher)
 	return {  }
 end
---: is_function(amount_watcher, { Watcher }, { amount_watched.Watcher })
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
 end
 
 function kinds.Price(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(store.Price, store.Price))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Price, { Watcher }, { watching.Kind(store.Price, store.Price) })
 function texts.Price(value)
 	--: is(value, store.Price)
 	return watching.fields("Price", watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("usual", watching.optional_text(amount_watched.texts.Amount)(value.usual)))
@@ -45,15 +46,15 @@ end
 
 function kinds.Details(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(store.Details, Details))
 	local function note(value)
 		--: is(value, store.Details)
+		--: returns(Details)
 		local own = { text = watching.content(keeps(watcher, "Details.text")).note(value.text), tags = value.tags, released = value.released } --: is(own, Details)
 		return own
 	end
-	--: is_function(note, { store.Details }, { Details })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Details, { Watcher }, { watching.Kind(store.Details, Details) })
 function texts.Details(value)
 	--: is(value, Details)
 	return watching.fields("Details", watching.field("text", watching.content_text(value.text)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("released", watching.quoted(value.released)))
@@ -61,13 +62,15 @@ end
 
 function kinds.Offer(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(store.Offer, store.Offer))
 	local function unwrap(value)
 		--: is(value, store.Offer)
+		--: returns(store.Offer)
 		return Offer_originals[value] or value
 	end
-	--: is_function(unwrap, { store.Offer }, { store.Offer })
 	local function wrap(value)
 		--: is(value, store.Offer)
+		--: returns(store.Offer)
 		local own_look = value.look
 		local kept = {} --: is(kept, List(store.Offer))
 		local function on() return kept[1] or value end
@@ -86,10 +89,8 @@ function kinds.Offer(watcher)
 		Offer_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { store.Offer }, { store.Offer })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Offer, { Watcher }, { watching.Kind(store.Offer, store.Offer) })
 function texts.Offer(value)
 	--: is(value, store.Offer)
 	return watching.fields("Offer", watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("makers", watching.list_text(watching.quoted)(value.makers)) .. watching.field("price", watching.optional_text(texts.Price)(value.price)) .. watching.field("page_address", watching.quoted(value.page_address)))
@@ -103,13 +104,15 @@ end
 
 function kinds.Store(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(store.Store, store.Store))
 	local function unwrap(value)
 		--: is(value, store.Store)
+		--: returns(store.Store)
 		return Store_originals[value] or value
 	end
-	--: is_function(unwrap, { store.Store }, { store.Store })
 	local function wrap(value)
 		--: is(value, store.Store)
+		--: returns(store.Store)
 		local own_search = value.search
 		local kept = {} --: is(kept, List(store.Store))
 		local function on() return kept[1] or value end
@@ -127,10 +130,8 @@ function kinds.Store(watcher)
 		Store_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { store.Store }, { store.Store })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Store, { Watcher }, { watching.Kind(store.Store, store.Store) })
 function texts.Store(value)
 	--: is(value, store.Store)
 	return watching.fields("Store", watching.field("name", watching.quoted(value.name)))
@@ -145,16 +146,16 @@ end
 function M.Offer(value, watcher)
 	--: is(value, store.Offer)
 	--: is(watcher, Watcher)
+	--: returns(store.Offer)
 	return kinds.Offer(watcher).wrap(value)
 end
---: is_function(M.Offer, { store.Offer, Watcher }, { store.Offer })
 
 function M.Store(value, watcher)
 	--: is(value, store.Store)
 	--: is(watcher, Watcher)
+	--: returns(store.Store)
 	return kinds.Store(watcher).wrap(value)
 end
---: is_function(M.Store, { store.Store, Watcher }, { store.Store })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -169,13 +170,13 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "store.Offer.look" then
 		return texts.Offer(call.on) .. ": look()" .. watching.result_text(texts.Details)(call.result)
 	else
 		return texts.Store(call.on) .. ": search(" .. watching.quoted(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Offer))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -19,18 +19,19 @@ local NO_NAMES = {}
 
 local function word(value)
 	--: is(value, Json)
+	--: returns(String)
 	if type(value) == "string" then return value end
 	if type(value) == "number" then return json.number(value) end
 	if type(value) == "boolean" then return value and "true" or "false" end
 	return value.is == "null" and "" or json.write(value)
 end
---: is_function(word, { Json }, { String })
 M.word = word
 
 -- What "either" and nullable types are at heart, as XML has no null.
 local function heart(type_, names)
 	--: is(type_, Type)
 	--: is(names, types.Names)
+	--: returns(Type)
 	local own = types.flat(type_, names)
 	local either = types.as_either(own)
 	if either then
@@ -45,7 +46,6 @@ local function heart(type_, names)
 	end
 	return own
 end
---: is_function(heart, { Type, types.Names }, { Type })
 
 local function name_of(field)
 	--: is(field, types.Field)
@@ -59,6 +59,7 @@ function M.write(value, type_, names, name, space)
 	--: is(names, types.Names)
 	--: is(name, String)
 	--: is(space, String)
+	--: returns(Element)
 	local element = xml.element(name, space)
 	local own = heart(type_, names)
 	if type(value) ~= "table" or value.is == "null" then
@@ -106,10 +107,10 @@ function M.write(value, type_, names, name, space)
 	end
 	return element
 end
---: is_function(M.write, { Json, Type, types.Names, String, String }, { Element })
 
 function M.free(element)
 	--: is(element, Element)
+	--: returns(Json)
 	-- lists: of the names that come more than once.
 	local fields, lists, is_plain = {}, {}, true
 	--: is(fields, Map(String, Json)); is(lists, Map(String, List(Json)))
@@ -132,24 +133,24 @@ function M.free(element)
 	end
 	return { is = "object", fields = fields }
 end
---: is_function(M.free, { Element }, { Json })
 
 local function read_word(text, own)
 	--: is(text, String)
 	--: is(own, Type)
+	--: returns(Json)
 	if own.is == "number" then return tonumber(text) or text end
 	local is_boolean = own.is == "boolean"
 	if is_boolean and (text == "true" or text == "1") then return true end
 	if is_boolean and (text == "false" or text == "0") then return false end
 	return text
 end
---: is_function(read_word, { String, Type }, { Json })
 M.read_word = read_word
 
 function M.read(element, type_, names)
 	--: is(element, Element)
 	--: is(type_, Type)
 	--: is(names, types.Names)
+	--: returns(Json)
 	local own = heart(type_, names)
 	if own.is == "list" then
 		local items = {}
@@ -199,6 +200,5 @@ function M.read(element, type_, names)
 	end
 	return { is = "object", fields = fields }
 end
---: is_function(M.read, { Element, Type, types.Names }, { Json })
 
 return M

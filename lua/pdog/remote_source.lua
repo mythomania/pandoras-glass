@@ -18,27 +18,27 @@ return function(o)
 	--: is(o, Options)
 	local function saved_item(one)
 		--: is(one, remote_places.Saved)
+		--: returns(palettes.Item)
 		local read = addresses.read(one.address, true)
 		local item = { key = "server " .. one.name, label = one.name, note = "Saved server · " .. (read and addresses.shown(read) or one.address), run = function() o.open(one.address, one.name) end } --: is(item, palettes.Item)
 		return item
 	end
-	--: is_function(saved_item, { remote_places.Saved }, { palettes.Item })
 	local function typed_item(text, is_named)
 		--: is(text, String); is(is_named, Boolean)
+		--: returns(Optional(palettes.Item))
 		local read = addresses.read(text, is_named)
 		if not read then return nil end
 		local written = addresses.write(read)
 		local item = { key = "connect " .. written, label = "Connect to " .. addresses.shown(read), note = "Folder on a server · SFTP", is_first = true, run = function() o.open(written, addresses.name_of(read)) end } --: is(item, palettes.Item)
 		return item
 	end
-	--: is_function(typed_item, { String, Boolean }, { Optional(palettes.Item) })
 	local function fitting(words)
 		--: is(words, String)
+		--: returns(List(palettes.Item))
 		local out = {} --: is(out, List(palettes.Item))
 		for _, one in ipairs(o.saved()) do if finders.matches(one.name .. " " .. one.address, words) then out[#out + 1] = saved_item(one) end end
 		return out
 	end
-	--: is_function(fitting, { String }, { List(palettes.Item) })
 	local source = { id = o.id, label = o.label, scope = o.scope, asked = "always", is_at_once = true, open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))

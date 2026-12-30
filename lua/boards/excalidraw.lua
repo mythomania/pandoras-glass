@@ -37,34 +37,35 @@ local HOLDS = { "text", "shape", "address", "group", "picture", "stroke", "line"
 
 local function text_in(fields, name)
 	--: is(fields, Fields); is(name, String)
+	--: returns(Optional(String))
 	return schema.text(fields[name])
 end
---: is_function(text_in, { Fields, String }, { Optional(String) })
 local function number_in(fields, name)
 	--: is(fields, Fields); is(name, String)
+	--: returns(Number)
 	return schema.number(fields[name]) or 0
 end
---: is_function(number_in, { Fields, String }, { Number })
 local function place_of(fields)
 	--: is(fields, Fields)
+	--: returns(Place)
 	return { x = number_in(fields, "x"), y = number_in(fields, "y"), width = number_in(fields, "width"), height = number_in(fields, "height"), turned_radians = number_in(fields, "angle") }
 end
---: is_function(place_of, { Fields }, { Place })
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 local NOTHING = { is = "null" } --: is(NOTHING, Json)
 
 -- How much room a text takes.
 local function measured(text, font_pixels)
 	--: is(text, String); is(font_pixels, Number)
+	--: returns(Number, Number)
 	local longest, count = 0, 0
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		local _, letters = line:gsub("[^\128-\191]", "")
@@ -72,11 +73,11 @@ local function measured(text, font_pixels)
 	end
 	return longest * font_pixels * WIDE, count * font_pixels * LINE
 end
---: is_function(measured, { String, Number }, { Number, Number })
 
 -- The points of a line on the board, turned as the element is, since no line is turned here.
 local function points_of(fields)
 	--: is(fields, Fields)
+	--: returns(List(Point))
 	local all, x, y = {}, number_in(fields, "x"), number_in(fields, "y") --: is(all, List(Point))
 	for _, one in ipairs(schema.items(fields.points) or {}) do
 		local own = schema.items(one) or {}
@@ -84,9 +85,9 @@ local function points_of(fields)
 	end
 	return all
 end
---: is_function(points_of, { Fields }, { List(Point) })
 local function turned(points, radians)
 	--: is(points, List(Point)); is(radians, Number)
+	--: returns(List(Point))
 	if radians == 0 then return points end
 	local around, all, c, s = changing.boxed(points), {}, math.cos(radians), math.sin(radians) --: is(all, List(Point))
 	local middle_x, middle_y = around.x + around.width / 2, around.y + around.height / 2
@@ -96,21 +97,21 @@ local function turned(points, radians)
 	end
 	return all
 end
---: is_function(turned, { List(Point), Number }, { List(Point) })
 
 -- Reading ----------------------------------------------------------------------------------------------
 
 local function look_of(fields)
 	--: is(fields, Fields)
+	--: returns(boards.Look)
 	local fill = text_in(fields, "backgroundColor")
 	return { color = text_in(fields, "strokeColor"), fill = fill ~= "transparent" and fill or nil, line_width = schema.number(fields.strokeWidth), opacity = fields.opacity ~= nil and number_in(fields, "opacity") / 100 or nil,
 		text_size = schema.number(fields.fontSize), dash = DASHES[text_in(fields, "strokeStyle") or ""], align = ALIGNS[text_in(fields, "textAlign") or ""], is_rounded = schema.fields(fields.roundness) ~= nil }
 end
---: is_function(look_of, { Fields }, { boards.Look })
 
 -- thing: also if there's no such element, which is only known at the end.
 local function end_of(fields, binding, arrow)
 	--: is(fields, Fields); is(binding, String); is(arrow, String)
+	--: returns(boards.End)
 	local own, is_aimed = schema.fields(fields[binding]), false
 	if own then
 		local fixed = schema.items(own.fixedPoint)
@@ -121,18 +122,18 @@ local function end_of(fields, binding, arrow)
 	end
 	return { thing = own and text_in(own, "elementId"), has_arrow = text_in(fields, arrow) ~= nil, is_aimed = is_aimed }
 end
---: is_function(end_of, { Fields, String, String }, { boards.End })
 
 local function sign_in(fields, number)
 	--: is(fields, Fields); is(number, Number)
+	--: returns(Boolean)
 	local scale = schema.items(fields.scale)
 	return scale ~= nil and (schema.number(scale[number]) or 1) < 0
 end
---: is_function(sign_in, { Fields, Number }, { Boolean })
 
 -- Without the text that is in it, and with the names of files instead of the pictures, until all is read.
 local function item_of(id, kind, fields)
 	--: is(id, String); is(kind, String); is(fields, Fields)
+	--: returns(Optional(Item))
 	local at, shape, what = place_of(fields), SHAPES[kind], nil --: is(what, Optional(boards.What))
 	if shape then what = { is = "shape", shape = shape, text = nil }
 	elseif kind == "text" then what = { is = "text", text = text_in(fields, "originalText") or text_in(fields, "text") or "", is_markdown = false, is_wrapped = fields.autoResize ~= nil and fields.autoResize ~= true }
@@ -157,10 +158,10 @@ local function item_of(id, kind, fields)
 	for _, one in ipairs(schema.items(fields.groupIds) or {}) do groups[#groups + 1] = schema.text(one) end
 	return { id = id, place = at, look = look_of(fields), what = what, belongs = { groups = groups, frame = text_in(fields, "frameId"), link = what.is ~= "address" and text_in(fields, "link") or nil, is_locked = fields.locked == true } }
 end
---: is_function(item_of, { String, String, Fields }, { Optional(Item) })
 
 local function read_all(content, pause)
 	--: is(content, String); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(Read), Optional(String))
 	local there, order, inside, items = {}, {}, {}, {} --: is(there, Map(String, Element)); is(order, List(Element)); is(inside, List(Words)); is(items, List(Item))
 	local root, why = json_places.outline(content, { elements = function(number, value)
 		local fields = schema.fields(value)
@@ -204,29 +205,29 @@ local function read_all(content, pause)
 	local board = { items = items, holds = HOLDS, background = shown and text_in(shown, "viewBackgroundColor") } --: is(board, boards.Board)
 	return { root = root, file = { format = M.FORMAT, content = content, board = board }, elements = there }, nil
 end
---: is_function(read_all, { String, Optional(Function({}, {})) }, { Optional(Read), Optional(String) })
 
 local function read(content, pause)
 	--: is(content, String); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(boards.File), Optional(String))
 	local all, why = read_all(content, pause)
 	return all and all.file, why
 end
---: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
 -- Writing ----------------------------------------------------------------------------------------------
 
 -- Points as an element has them, with where it begins.
 local function put_points(fields, points)
 	--: is(fields, Fields); is(points, List(Point))
+	--: returns()
 	local first, items = points[1] or { x = 0, y = 0 }, {} --: is(items, List(Json))
 	for i, one in ipairs(points) do items[i] = list({ one.x - first.x, one.y - first.y }) end
 	fields.x, fields.y, fields.points = first.x, first.y, list(items)
 end
---: is_function(put_points, { Fields, List(Point) }, {})
 
 -- What is there of an item in the fields of its element. Of `was` and of what it's now, only the difference is written, so nothing here has to be as Excalidraw would say it.
 local function fields_of(item)
 	--: is(item, Item)
+	--: returns(Fields)
 	local place, look, belongs, what, groups = item.place, item.look, item.belongs, item.what, {} --: is(groups, List(Json))
 	for i, one in ipairs(belongs.groups) do groups[i] = one end
 	local fields = { x = place.x, y = place.y, width = place.width, height = place.height, angle = place.turned_radians, backgroundColor = look.fill or "transparent", strokeStyle = look.dash or "solid", groupIds = list(groups), frameId = belongs.frame or NOTHING,
@@ -243,11 +244,11 @@ local function fields_of(item)
 		put_points(fields, changing.points(item))
 		local function put_end(own, binding, arrow)
 			--: is(own, boards.End); is(binding, String); is(arrow, String)
+			--: returns()
 			-- The way that Excalidraw converts when it reads it, as it knows the font and so how large everything is.
 			fields[binding] = own.thing and object({ elementId = own.thing, focus = 0, gap = 1 }) or NOTHING
 			fields[arrow] = own.has_arrow and "arrow" or NOTHING
 		end
-		--: is_function(put_end, { boards.End, String, String }, {})
 		put_end(what.from, "startBinding", "startArrowhead")
 		put_end(what.to, "endBinding", "endArrowhead")
 	elseif what.is == "picture" then
@@ -257,35 +258,38 @@ local function fields_of(item)
 	else return fields end
 	return fields
 end
---: is_function(fields_of, { Item }, { Fields })
 
 local function words_of(item)
 	--: is(item, Item)
+	--: returns(Optional(String))
 	local what = item.what
 	if what.is == "shape" or what.is == "line" then return what.text ~= "" and what.text or nil else return nil end
 end
---: is_function(words_of, { Item }, { Optional(String) })
 
 local function type_of(item)
 	--: is(item, Item)
+	--: returns(Optional(String))
 	local what = item.what
 	if what.is == "text" then return not what.is_markdown and "text" or nil elseif what.is == "shape" then return what.shape elseif what.is == "address" then return "embeddable" elseif what.is == "group" then return "frame"
 	elseif what.is == "picture" then return "image" elseif what.is == "stroke" then return what.is_free and "freedraw" or "line" elseif what.is == "line" then return "arrow" else return nil end
 end
---: is_function(type_of, { Item }, { Optional(String) })
 
 function M.reader(tools)
 	--: is(tools, readers.Tools)
+	--: returns(readers.Reader)
 	local function random_number()
+		--: returns(Number)
 		local a, b, c, d = tools.random(4):byte(1, 4)
 		return ((a or 0) % 128) * 16777216 + (b or 0) * 65536 + (c or 0) * 256 + (d or 0)
 	end
-	--: is_function(random_number, {}, { Number })
-	local function now_ms() return math.floor(tools.unix_time() * 1000) end
-	--: is_function(now_ms, {}, { Number })
+	local function now_ms()
+		--: returns(Number)
+		return math.floor(tools.unix_time() * 1000)
+	end
 
 	local function element(id, kind, fields)
 		--: is(id, String); is(kind, String); is(fields, Fields)
+		--: returns(Fields)
 		local all = { id = id, type = kind, angle = 0, strokeColor = "#1e1e1e", backgroundColor = "transparent", fillStyle = "solid", strokeWidth = 2, strokeStyle = "solid", roughness = 1, opacity = 100,
 			groupIds = list({}), frameId = NOTHING, roundness = NOTHING, seed = random_number(), version = 1, versionNonce = random_number(), isDeleted = false, boundElements = list({}), updated = now_ms(), link = NOTHING, locked = false } --: is(all, Fields)
 		if kind == "text" then
@@ -297,29 +301,29 @@ function M.reader(tools)
 		for name, value in pairs(fields) do all[name] = value end
 		return all
 	end
-	--: is_function(element, { String, String, Fields }, { Fields })
 
 	-- was: what read_all made of content.
 	local function write_over(was, content, board, pause)
 		--: is(was, Read); is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+		--: returns(Optional(boards.File), Optional(String))
 		local list_there = was.root.fields.elements
 		-- All fields that an element has in the file.
 		local function fields_in(number)
 			--: is(number, Number)
+			--: returns(Fields)
 			local place = list_there and list_there.items[number]
 			return place and schema.fields(json_places.open(content, place).value) or {}
 		end
-		--: is_function(fields_in, { Number }, { Fields })
 		local there, now, wanted, dropped, pictures, needs = was.elements, {}, {}, {}, {}, {}
 		--: is(now, Set(String)); is(wanted, List(json_items.Wanted)); is(dropped, List(Number)); is(pictures, List({ id = String, address = String })); is(needs, Map(String, Map(String, String)))
 		-- What each thing says that refers to it: lines and texts, by id. "": not any more.
 		local function refer(thing, id, kind)
 			--: is(thing, Optional(String)); is(id, String); is(kind, String)
+			--: returns()
 			if not thing then return end
 			local own = needs[thing] or {}
 			needs[thing], own[id] = own, kind
 		end
-		--: is_function(refer, { Optional(String), String, String }, {})
 		for _, item in ipairs(board.items) do now[item.id] = true end
 		for id, own in pairs(there) do
 			local item = own.item
@@ -334,10 +338,10 @@ function M.reader(tools)
 		end
 		local function changed(fields)
 			--: is(fields, Fields)
+			--: returns()
 			-- By these Excalidraw knows which of two is the newer one.
 			fields.versionNonce, fields.updated = random_number(), now_ms()
 		end
-		--: is_function(changed, { Fields }, {})
 		local by_id, versions = {}, {} --: is(by_id, Map(String, json_items.Wanted)); is(versions, Map(Number, Number))
 		for _, one in pairs(there) do versions[one.number] = one.version end
 		for _, item in ipairs(board.items) do
@@ -451,16 +455,16 @@ function M.reader(tools)
 		if not new then return nil, problem end
 		return { format = M.FORMAT, content = new, board = board }, nil
 	end
-	--: is_function(write_over, { Read, String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 	local function write(content, board, pause)
 		--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+		--: returns(Optional(boards.File), Optional(String))
 		local was, why = read_all(content, pause)
 		if not was then return nil, why end
 		return write_over(was, content, board, pause)
 	end
-	--: is_function(write, { String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 	local function change(content, edits, pause)
 		--: is(content, String); is(edits, List(boards.Edit)); is(pause, Optional(Function({}, {})))
+		--: returns(Optional(boards.File), List(boards.Edit), Optional(String))
 		local none = {} --: is(none, List(boards.Edit))
 		local was, why = read_all(content, pause)
 		if not was then return nil, none, why end
@@ -469,9 +473,7 @@ function M.reader(tools)
 		local file, problem = write_over(was, content, new.board, pause)
 		return file, file and new.unfit or none, problem
 	end
-	--: is_function(change, { String, List(boards.Edit), Optional(Function({}, {})) }, { Optional(boards.File), List(boards.Edit), Optional(String) })
 	return { format = M.FORMAT, read = read, write = write, change = change, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n', nil) or error("it can be read") end }
 end
---: is_function(M.reader, { readers.Tools }, { readers.Reader })
 
 return M

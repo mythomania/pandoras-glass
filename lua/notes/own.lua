@@ -41,23 +41,25 @@ M.TEXTS = { parts = noted.parts({ noted.comment_block }, { noted.block_name, not
 
 local function key_of(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	return address:match("^note:(%x+)$") or address:match("^file:(%x+)$")
 end
---: is_function(key_of, { String }, { Optional(String) })
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(notebooks.Notebook)
 	local tools, store = options.tools, options.store
 
 	local function there(id)
 		--: is(id, String)
+		--: returns(Optional(stores.Thing))
 		local thing = store.thing(id)
 		if not thing or thing.is_gone() then return nil end
 		return thing
 	end
-	--: is_function(there, { String }, { Optional(stores.Thing) })
 	local function said_by(part)
 		--: is(part, stores.Thing)
+		--: returns(Optional(property.Property))
 		local name, text, number, time, flag = part.text("name"), part.text("text"), part.number("number"), part.number("time"), part.flag("flag")
 		if part.text("kind") ~= "property" or not name then return nil
 		elseif text then return { is = "text", name = name, text = text }
@@ -66,10 +68,10 @@ function M.open(options)
 		elseif flag ~= nil then return { is = "yes or no", name = name, is_so = flag }
 		else return nil end
 	end
-	--: is_function(said_by, { stores.Thing }, { Optional(property.Property) })
 	-- All that is said about a note, as one text.
 	local function content_of(thing)
 		--: is(thing, stores.Thing)
+		--: returns(String)
 		local all, day = { property.title(thing.text("title") or "") }, thing.text("day")
 		--: is(all, List(property.Property))
 		if day then all[2] = { is = "text", name = by_id.names.day, text = day } end
@@ -83,11 +85,11 @@ function M.open(options)
 		end
 		return header.written(all, thing.text("text") or "")
 	end
-	--: is_function(content_of, { stores.Thing }, { String })
 
 	-- Within a change.
 	local function put(thing, content)
 		--: is(thing, stores.Thing); is(content, String)
+		--: returns()
 		local said, body_from = header.read(content)
 		local function set(field, value)
 			--: is(field, String); is(value, Optional(stores.Plain))
@@ -132,11 +134,11 @@ function M.open(options)
 		end
 		set("day", day)
 	end
-	--: is_function(put, { stores.Thing, String }, {})
 
 	-- do_it: writes, or says why it can't, and then it has written nothing. It runs when nobody else writes, perhaps again from its beginning.
 	local function change(words, do_it, told, next_)
 		--: is(words, String); is(do_it, Function({}, { Optional(String) })); is(told, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+		--: returns(Running)
 		local problem, is_over = nil, false
 		--: is(problem, Optional(String))
 		local function ended(why)
@@ -152,10 +154,10 @@ function M.open(options)
 		if store.change({ words }, function() problem = do_it() end, ended) then ended(nil) end
 		return { stop = function() end }
 	end
-	--: is_function(change, { String, Function({}, { Optional(String) }), Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
 
 	local function write_all(changes, told)
 		--: is(changes, List(Write)); is(told, results.Told(List(keepings.Wrote)))
+		--: returns(Running)
 		local keys, words = {}, "changed notes"
 		--: is(keys, List(keepings.Wrote))
 		local first = changes[1]
@@ -198,15 +200,16 @@ function M.open(options)
 			return nil
 		end, told, function() told(results.done(keys)) end)
 	end
-	--: is_function(write_all, { List(Write), results.Told(List(keepings.Wrote)) }, { Running })
 
 	local function read_file(id)
 		--: is(id, String)
+		--: returns(Function({ results.Told(String) }, { Running }))
 		return function(told)
 			--: is(told, results.Told(String))
 			local steps, pieces, count = results.steps(), {}, 0
 			--: is(pieces, List(String))
 			local function go_on()
+				--: returns()
 				local thing = there(id)
 				local content = thing and thing.content("content")
 				if steps.is_stopped() then return told({ is = "stopped" }) end
@@ -218,15 +221,14 @@ function M.open(options)
 				if #piece < PIECE then return told(results.done(table.concat(pieces))) end
 				tools.wake(go_on, tools.now_ms())
 			end
-			--: is_function(go_on, {}, {})
 			tools.wake(go_on, tools.now_ms())
 			return steps.running
 		end
 	end
-	--: is_function(read_file, { String }, { Function({ results.Told(String) }, { Running }) })
 
 	local function listed_as(id)
 		--: is(id, String)
+		--: returns(Optional(keepings.Listed))
 		local thing = there(id)
 		local kind = thing and thing.text("kind")
 		if thing and kind == "note" then
@@ -235,11 +237,12 @@ function M.open(options)
 		elseif thing and kind == "file" and thing.content("content") then return { key = id, is_note = false, version = "", name = thing.text("title"), read = read_file(id) } end
 		return nil
 	end
-	--: is_function(listed_as, { String }, { Optional(keepings.Listed) })
 	local function list(told)
 		--: is(told, results.Told(List(keepings.Listed)))
+		--: returns(Running)
 		local steps, notes, others = results.steps(), store.find({ kind = "note" }), store.find({ kind = "file" })
 		local function look()
+			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if not notes.is_done() or not others.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end
 			local all = {}
@@ -247,15 +250,14 @@ function M.open(options)
 			for _, ids in ipairs({ notes.ids(), others.ids() }) do for _, id in ipairs(ids) do all[#all + 1] = listed_as(id) end end
 			told(results.done(all))
 		end
-		--: is_function(look, {}, {})
 		tools.wake(look, tools.now_ms())
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(keepings.Listed)) }, { Running })
 
 	-- The notes and files that these changes were about, or nil if it can be any, as a tag that is called differently is so on each note that has it.
 	local function changed_since(change, newest)
 		--: is(change, Number); is(newest, Number)
+		--: returns(Optional(List(String)))
 		local keys, seen = {}, {}
 		--: is(keys, List(String)); is(seen, Set(String))
 		if newest - change > MOST_CHANGES then return nil end
@@ -274,7 +276,6 @@ function M.open(options)
 		end
 		return keys
 	end
-	--: is_function(changed_since, { Number, Number }, { Optional(List(String)) })
 
 	local keeping = { find_one = function(id, told) return results.later(tools, told, results.done(listed_as(id))) end, list = list, write = function(one, told)
 		return write_all({ one }, function(done) if done.is == "done" then told(results.done(done.value[1] or keepings.wrote(""))) else told(done) end end)
@@ -304,6 +305,7 @@ function M.open(options)
 		--: is(tell, Function({ Optional(String) }, {}))
 		local is_over, last = false, store.log(nil, 1)[1]
 		local function look()
+			--: returns()
 			if is_over then return end
 			local now = store.log(nil, 1)[1]
 			if (now and now.change) ~= (last and last.change) then
@@ -313,7 +315,6 @@ function M.open(options)
 			end
 			tools.wake(look, tools.now_ms() + LOOK_MS)
 		end
-		--: is_function(look, {}, {})
 		tools.wake(look, tools.now_ms() + LOOK_MS)
 		return { stop = function() is_over = true end }
 	end } --: is(keeping, keepings.Keeping)
@@ -324,6 +325,5 @@ function M.open(options)
 	end } --: is(scheme, by_id.Scheme)
 	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, has_parts = true, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
 end
---: is_function(M.open, { Options }, { notebooks.Notebook })
 
 return M

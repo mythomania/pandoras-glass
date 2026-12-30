@@ -22,36 +22,40 @@ local Service_originals = weak_map() --: is(Service_originals, Map(service.Servi
 local Services_originals = weak_map() --: is(Services_originals, Map(service.Services, service.Services))
 
 function kinds.Phase(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(service.Phase, service.Phase))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Phase, { Watcher }, { watching.Kind(service.Phase, service.Phase) })
 function texts.Phase(value)
 	--: is(value, service.Phase)
 	return watching.quoted(value)
 end
 
 function kinds.Counted(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(service.Counted, service.Counted))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Counted, { Watcher }, { watching.Kind(service.Counted, service.Counted) })
 function texts.Counted(value)
 	--: is(value, service.Counted)
 	return watching.fields("Counted", watching.field("count", watching.number_text(value.count)))
 end
 
 function kinds.Uncounted(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(service.Uncounted, service.Uncounted))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Uncounted, { Watcher }, { watching.Kind(service.Uncounted, service.Uncounted) })
 function texts.Uncounted(_)
 	--: is(_, service.Uncounted)
 	return "Uncounted"
 end
 
 function kinds.Failures(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(service.Failures, service.Failures))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Failures, { Watcher }, { watching.Kind(service.Failures, service.Failures) })
 function texts.Failures(value)
 	--: is(value, service.Failures)
 		if value.is == "counted" then return texts.Counted(value)
@@ -59,9 +63,10 @@ function texts.Failures(value)
 end
 
 function kinds.ServiceState(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(service.ServiceState, service.ServiceState))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ServiceState, { Watcher }, { watching.Kind(service.ServiceState, service.ServiceState) })
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
 	return watching.fields("ServiceState", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)) .. watching.field("since_unix_seconds", watching.optional_text(watching.number_text)(value.since_unix_seconds)) .. watching.field("failures", texts.Failures(value.failures)))
@@ -69,13 +74,15 @@ end
 
 function kinds.AtStart(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(service.AtStart, service.AtStart))
 	local function unwrap(value)
 		--: is(value, service.AtStart)
+		--: returns(service.AtStart)
 		return AtStart_originals[value] or value
 	end
-	--: is_function(unwrap, { service.AtStart }, { service.AtStart })
 	local function wrap(value)
 		--: is(value, service.AtStart)
+		--: returns(service.AtStart)
 		local own_find_whether = value.find_whether
 		local own_change = value.change
 		local kept = {} --: is(kept, List(service.AtStart))
@@ -97,10 +104,8 @@ function kinds.AtStart(watcher)
 		AtStart_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { service.AtStart }, { service.AtStart })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.AtStart, { Watcher }, { watching.Kind(service.AtStart, service.AtStart) })
 function texts.AtStart(_)
 	--: is(_, service.AtStart)
 	return "AtStart"
@@ -114,13 +119,15 @@ end
 
 function kinds.Service(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(service.Service, service.Service))
 	local function unwrap(value)
 		--: is(value, service.Service)
+		--: returns(service.Service)
 		return Service_originals[value] or value
 	end
-	--: is_function(unwrap, { service.Service }, { service.Service })
 	local function wrap(value)
 		--: is(value, service.Service)
+		--: returns(service.Service)
 		local own_find_state = value.find_state
 		local own_start = value.start
 		local own_stop = value.stop
@@ -157,10 +164,8 @@ function kinds.Service(watcher)
 		Service_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { service.Service }, { service.Service })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Service, { Watcher }, { watching.Kind(service.Service, service.Service) })
 function texts.Service(value)
 	--: is(value, service.Service)
 	return watching.fields("Service", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("at_start", watching.optional_text(texts.AtStart)(value.at_start)))
@@ -175,13 +180,15 @@ end
 
 function kinds.Services(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(service.Services, service.Services))
 	local function unwrap(value)
 		--: is(value, service.Services)
+		--: returns(service.Services)
 		return Services_originals[value] or value
 	end
-	--: is_function(unwrap, { service.Services }, { service.Services })
 	local function wrap(value)
 		--: is(value, service.Services)
+		--: returns(service.Services)
 		local own_list = value.list
 		local kept = {} --: is(kept, List(service.Services))
 		local function on() return kept[1] or value end
@@ -195,10 +202,8 @@ function kinds.Services(watcher)
 		Services_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { service.Services }, { service.Services })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Services, { Watcher }, { watching.Kind(service.Services, service.Services) })
 function texts.Services(_)
 	--: is(_, service.Services)
 	return "Services"
@@ -213,23 +218,23 @@ end
 function M.AtStart(value, watcher)
 	--: is(value, service.AtStart)
 	--: is(watcher, Watcher)
+	--: returns(service.AtStart)
 	return kinds.AtStart(watcher).wrap(value)
 end
---: is_function(M.AtStart, { service.AtStart, Watcher }, { service.AtStart })
 
 function M.Service(value, watcher)
 	--: is(value, service.Service)
 	--: is(watcher, Watcher)
+	--: returns(service.Service)
 	return kinds.Service(watcher).wrap(value)
 end
---: is_function(M.Service, { service.Service, Watcher }, { service.Service })
 
 function M.Services(value, watcher)
 	--: is(value, service.Services)
 	--: is(watcher, Watcher)
+	--: returns(service.Services)
 	return kinds.Services(watcher).wrap(value)
 end
---: is_function(M.Services, { service.Services, Watcher }, { service.Services })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -256,6 +261,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "service.AtStart.find_whether" then
 		return texts.AtStart(call.on) .. ": find_whether()" .. watching.result_text(watching.boolean_text)(call.result)
 	elseif call.does == "service.AtStart.change" then
@@ -274,7 +280,6 @@ function M.to_text(call)
 		return texts.Services(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Service))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

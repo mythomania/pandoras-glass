@@ -13,8 +13,11 @@ local eq = support.eq
 local style = support.style(16)
 local T = {}
 
-local function part(text, from, to, replacement) return { text = text, from_byte = from, to_byte = to, replacement = replacement } end
---: is_function(part, { Number, Number, Number, String }, { edit_set.EditPart })
+local function part(text, from, to, replacement)
+	--: is(text, Number); is(from, Number); is(to, Number); is(replacement, String)
+	--: returns(edit_set.EditPart)
+	return { text = text, from_byte = from, to_byte = to, replacement = replacement }
+end
 
 local function start(set)
 	local kept, clock = keeping.new(nil), { now = 0 } --: is(clock, trials.Clock)

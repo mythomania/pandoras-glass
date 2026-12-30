@@ -62,6 +62,7 @@ end
 
 function M.changed(text, how, language, before)
 	--: is(before, String); is(text, String); is(how, String); is(language, Optional(String))
+	--: returns(String)
 	if how == "none" then return text end
 	local own = main(language)
 	local is_dotted = own == "tr" or own == "az"
@@ -80,6 +81,5 @@ function M.changed(text, how, language, before)
 	end
 	return table.concat(out)
 end
---: is_function(M.changed, { String, String, Optional(String), String }, { String })
 
 return M

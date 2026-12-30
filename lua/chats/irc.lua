@@ -97,6 +97,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local follow = connection.follow
 		if follow and not is_followed then
 			is_followed = true
@@ -117,7 +118,6 @@ return function(options)
 			next_()
 		end))
 	end
-	--: is_function(join, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	return {
 		can_have_lines = false,

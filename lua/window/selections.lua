@@ -29,18 +29,18 @@ local TEXT_TYPES = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "T
 
 local function text_of(text)
 	--: is(text, String)
+	--: returns(Offered)
 	return { types = TEXT_TYPES, write = function(mime, give) give(mime == "STRING" and latin1.from_utf8(text) or text) end }
 end
---: is_function(text_of, { String }, { Offered })
 
 local function text_type(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(Optional(String))
 	for _, t in ipairs(TEXT_TYPES) do
 		if types[t] then return t end
 	end
 	return nil
 end
---: is_function(text_type, { Map(String, Boolean) }, { Optional(String) })
 
 local function read_text(given, fn)
 	--: is(given, Given)
@@ -57,6 +57,7 @@ local function nothing() end
 function M.from_here(offered, later)
 	--: is(offered, Offered)
 	--: is(later, Function({ Function({}, {}) }, {}))
+	--: returns(Given)
 	local types = {} --: is(types, Map(String, Boolean))
 	for _, mime in ipairs(offered.types) do types[mime] = true end
 	return { types = types, read = function(mime, fn)
@@ -64,7 +65,6 @@ function M.from_here(offered, later)
 		offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
 	end, take = nothing, done = nothing }
 end
---: is_function(M.from_here, { Offered, Function({ Function({}, {}) }, {}) }, { Given })
 
 M.text, M.text_type, M.read_text = text_of, text_type, read_text
 

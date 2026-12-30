@@ -16,9 +16,11 @@ local count = 0
 function M.with_files(work, files, steps, told, start)
 	--: is(work, Work); is(files, Map(String, String)); is(steps, results.Steps); is(told, results.Told(T))
 	--: is(start, Function({ folders.Folder, places.Place, Function({ results.Result(T) }, {}) }, {}))
+	--: returns()
 	local tries = 0
 	local add_folder = work.folder.add_folder
 	local function begin()
+		--: returns()
 		if not add_folder then return told(results.failed("there is no place to work in")) end
 		count, tries = count + 1, tries + 1
 		local name = "working-" .. count
@@ -29,10 +31,10 @@ function M.with_files(work, files, steps, told, start)
 			local own, place = added.value, work.place:child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
+				--: returns()
 				-- What became of the work is what counts, also if the folder can't be removed.
 				folders.remove_with_contents(own, function() told(result) end)
 			end
-			--: is_function(finish, { results.Result(T) }, {})
 			if not place then return finish(results.failed("this place can't be given to a program")) end
 			local add_file = own.add_file
 			if not add_file then return finish(results.failed("there is no place to work in")) end
@@ -42,6 +44,7 @@ function M.with_files(work, files, steps, told, start)
 			table.sort(names)
 			local function write(i)
 				--: is(i, Number)
+				--: returns()
 				local one = names[i]
 				if steps.is_stopped() then return finish({ is = "stopped" }) end
 				if not one then return start(own, place, finish) end
@@ -50,17 +53,15 @@ function M.with_files(work, files, steps, told, start)
 					write(i + 1)
 				end))
 			end
-			--: is_function(write, { Number }, {})
 			write(1)
 		end))
 	end
-	--: is_function(begin, {}, {})
 	begin()
 end
---: is_function(M.with_files, { Work, Map(String, String), results.Steps, results.Told(T), Function({ folders.Folder, places.Place, Function({ results.Result(T) }, {}) }, {}) }, {})
 
 function M.read(folder, name, steps, fail, next_)
 	--: is(folder, folders.Folder); is(name, String); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
+	--: returns()
 	steps.now(folders.find(folder, name, function(found)
 		if found.is ~= "done" then return fail(found) end
 		local entry = found.value
@@ -71,6 +72,5 @@ function M.read(folder, name, steps, fail, next_)
 		end))
 	end))
 end
---: is_function(M.read, { folders.Folder, String, results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 return M

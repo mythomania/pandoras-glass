@@ -31,9 +31,10 @@ local function keeps(watcher, place)
 end
 
 function kinds.Urgency(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notices.Urgency, notices.Urgency))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Urgency, { Watcher }, { watching.Kind(notices.Urgency, notices.Urgency) })
 function texts.Urgency(value)
 	--: is(value, notices.Urgency)
 	return watching.quoted(value)
@@ -41,20 +42,22 @@ end
 
 function kinds.Notice(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.Notice, Notice))
 	local function note(value)
 		--: is(value, notices.Notice)
+		--: returns(Notice)
 		local own = { sender_name = value.sender_name, title = watching.content(keeps(watcher, "Notice.title")).note(value.title), text = watching.content(keeps(watcher, "Notice.text")).note(value.text), urgency = value.urgency, answers = value.answers, sent_at_unix_seconds = value.sent_at_unix_seconds, choose = value.choose, dismiss = value.dismiss, is_same_as = value.is_same_as } --: is(own, Notice)
 		if keeps(watcher, "Notice.text") and keeps(watcher, "Notice.title") then Notice_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { notices.Notice }, { Notice })
 	local function unwrap(value)
 		--: is(value, notices.Notice)
+		--: returns(notices.Notice)
 		return Notice_originals[value] or value
 	end
-	--: is_function(unwrap, { notices.Notice }, { notices.Notice })
 	local function wrap(value)
 		--: is(value, notices.Notice)
+		--: returns(notices.Notice)
 		local own_choose = value.choose
 		local own_dismiss = value.dismiss
 		local kept = {} --: is(kept, List(notices.Notice))
@@ -83,10 +86,8 @@ function kinds.Notice(watcher)
 		Notice_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notices.Notice }, { notices.Notice })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Notice, { Watcher }, { watching.Kind(notices.Notice, Notice) })
 function texts.Notice(value)
 	--: is(value, Notice)
 	return watching.fields("Notice", watching.field("sender_name", watching.optional_text(watching.quoted)(value.sender_name)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
@@ -100,28 +101,28 @@ end
 
 function kinds.Came(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.Came, Came))
 	local function note(value)
 		--: is(value, notices.Came)
+		--: returns(Came)
 		local own = { is = "came", notice = kinds.Notice(watcher).note(value.notice) } --: is(own, Came)
 		return own
 	end
-	--: is_function(note, { notices.Came }, { Came })
 	local function unwrap(value)
 		--: is(value, notices.Came)
+		--: returns(notices.Came)
 		return { is = "came", notice = kinds.Notice(watcher).unwrap(value.notice) }
 	end
-	--: is_function(unwrap, { notices.Came }, { notices.Came })
 	local function wrap(value)
 		--: is(value, notices.Came)
+		--: returns(notices.Came)
 		return {
 			is = "came",
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	--: is_function(wrap, { notices.Came }, { notices.Came })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Came, { Watcher }, { watching.Kind(notices.Came, Came) })
 function texts.Came(value)
 	--: is(value, Came)
 	return watching.fields("Came", watching.field("notice", texts.Notice(value.notice)))
@@ -134,28 +135,28 @@ end
 
 function kinds.ChangedNotice(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.ChangedNotice, ChangedNotice))
 	local function note(value)
 		--: is(value, notices.ChangedNotice)
+		--: returns(ChangedNotice)
 		local own = { is = "changed", notice = kinds.Notice(watcher).note(value.notice) } --: is(own, ChangedNotice)
 		return own
 	end
-	--: is_function(note, { notices.ChangedNotice }, { ChangedNotice })
 	local function unwrap(value)
 		--: is(value, notices.ChangedNotice)
+		--: returns(notices.ChangedNotice)
 		return { is = "changed", notice = kinds.Notice(watcher).unwrap(value.notice) }
 	end
-	--: is_function(unwrap, { notices.ChangedNotice }, { notices.ChangedNotice })
 	local function wrap(value)
 		--: is(value, notices.ChangedNotice)
+		--: returns(notices.ChangedNotice)
 		return {
 			is = "changed",
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	--: is_function(wrap, { notices.ChangedNotice }, { notices.ChangedNotice })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.ChangedNotice, { Watcher }, { watching.Kind(notices.ChangedNotice, ChangedNotice) })
 function texts.ChangedNotice(value)
 	--: is(value, ChangedNotice)
 	return watching.fields("ChangedNotice", watching.field("notice", texts.Notice(value.notice)))
@@ -168,28 +169,28 @@ end
 
 function kinds.TakenBack(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.TakenBack, TakenBack))
 	local function note(value)
 		--: is(value, notices.TakenBack)
+		--: returns(TakenBack)
 		local own = { is = "taken back", notice = kinds.Notice(watcher).note(value.notice) } --: is(own, TakenBack)
 		return own
 	end
-	--: is_function(note, { notices.TakenBack }, { TakenBack })
 	local function unwrap(value)
 		--: is(value, notices.TakenBack)
+		--: returns(notices.TakenBack)
 		return { is = "taken back", notice = kinds.Notice(watcher).unwrap(value.notice) }
 	end
-	--: is_function(unwrap, { notices.TakenBack }, { notices.TakenBack })
 	local function wrap(value)
 		--: is(value, notices.TakenBack)
+		--: returns(notices.TakenBack)
 		return {
 			is = "taken back",
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	--: is_function(wrap, { notices.TakenBack }, { notices.TakenBack })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TakenBack, { Watcher }, { watching.Kind(notices.TakenBack, TakenBack) })
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
 	return watching.fields("TakenBack", watching.field("notice", texts.Notice(value.notice)))
@@ -202,28 +203,28 @@ end
 
 function kinds.SeenElsewhere(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.SeenElsewhere, SeenElsewhere))
 	local function note(value)
 		--: is(value, notices.SeenElsewhere)
+		--: returns(SeenElsewhere)
 		local own = { is = "seen elsewhere", notice = kinds.Notice(watcher).note(value.notice) } --: is(own, SeenElsewhere)
 		return own
 	end
-	--: is_function(note, { notices.SeenElsewhere }, { SeenElsewhere })
 	local function unwrap(value)
 		--: is(value, notices.SeenElsewhere)
+		--: returns(notices.SeenElsewhere)
 		return { is = "seen elsewhere", notice = kinds.Notice(watcher).unwrap(value.notice) }
 	end
-	--: is_function(unwrap, { notices.SeenElsewhere }, { notices.SeenElsewhere })
 	local function wrap(value)
 		--: is(value, notices.SeenElsewhere)
+		--: returns(notices.SeenElsewhere)
 		return {
 			is = "seen elsewhere",
 			notice = kinds.Notice(watcher).wrap(value.notice),
 		}
 	end
-	--: is_function(wrap, { notices.SeenElsewhere }, { notices.SeenElsewhere })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.SeenElsewhere, { Watcher }, { watching.Kind(notices.SeenElsewhere, SeenElsewhere) })
 function texts.SeenElsewhere(value)
 	--: is(value, SeenElsewhere)
 	return watching.fields("SeenElsewhere", watching.field("notice", texts.Notice(value.notice)))
@@ -236,6 +237,7 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.Happening, Happening))
 	local function note(value)
 		--: is(value, notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).note(value)
@@ -259,7 +261,6 @@ function kinds.Happening(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Happening, { Watcher }, { watching.Kind(notices.Happening, Happening) })
 function texts.Happening(value)
 	--: is(value, Happening)
 		if value.is == "came" then return texts.Came(value)
@@ -278,13 +279,15 @@ end
 
 function kinds.Notices(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notices.Notices, notices.Notices))
 	local function unwrap(value)
 		--: is(value, notices.Notices)
+		--: returns(notices.Notices)
 		return Notices_originals[value] or value
 	end
-	--: is_function(unwrap, { notices.Notices }, { notices.Notices })
 	local function wrap(value)
 		--: is(value, notices.Notices)
+		--: returns(notices.Notices)
 		local own_follow = value.follow
 		local kept = {} --: is(kept, List(notices.Notices))
 		local function on() return kept[1] or value end
@@ -298,10 +301,8 @@ function kinds.Notices(watcher)
 		Notices_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notices.Notices }, { notices.Notices })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Notices, { Watcher }, { watching.Kind(notices.Notices, notices.Notices) })
 function texts.Notices(_)
 	--: is(_, notices.Notices)
 	return "Notices"
@@ -316,22 +317,22 @@ end
 function M.Notice(value, watcher)
 	--: is(value, notices.Notice)
 	--: is(watcher, Watcher)
+	--: returns(notices.Notice)
 	return kinds.Notice(watcher).wrap(value)
 end
---: is_function(M.Notice, { notices.Notice, Watcher }, { notices.Notice })
 
 function M.Notices(value, watcher)
 	--: is(value, notices.Notices)
 	--: is(watcher, Watcher)
+	--: returns(notices.Notices)
 	return kinds.Notices(watcher).wrap(value)
 end
---: is_function(M.Notices, { notices.Notices, Watcher }, { notices.Notices })
 
 function M.whole_Notice(value)
 	--: is(value, Notice)
+	--: returns(Optional(notices.Notice))
 	return Notice_whole[value]
 end
---: is_function(M.whole_Notice, { Notice }, { Optional(notices.Notice) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -348,6 +349,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "notices.Notice.choose" then
 		return texts.Notice(call.on) .. ": choose(" .. watching.number_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "notices.Notice.dismiss" then
@@ -356,7 +358,6 @@ function M.to_text(call)
 		return texts.Notices(call.on) .. ": follow()" .. watching.heard_text(texts.Happening)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -11,6 +11,7 @@ local M = {}
 
 function M.read(document)
 	--: is(document, Json)
+	--: returns(services.Service)
 	local all = schema.fields(document)
 	local definitions = all and schema.fields(all.definitions)
 	if not all or not definitions then error("this isn't the description of Codex's app server", 0) end
@@ -28,6 +29,5 @@ function M.read(document)
 	reader.finish()
 	return { name = "codex", about = "", operations = operations, names = reader.names, gaps = gaps }
 end
---: is_function(M.read, { Json }, { services.Service })
 
 return M

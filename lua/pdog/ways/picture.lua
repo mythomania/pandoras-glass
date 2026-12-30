@@ -64,9 +64,9 @@ local NEAR = 4
 -- Converts the visible part of a picture to JSON and back.
 local function part_json(part)
 	--: is(part, pictures.Part)
+	--: returns(Json)
 	return { is = "object", fields = { x = part.x, y = part.y, width = part.width, height = part.height } }
 end
---: is_function(part_json, { pictures.Part }, { Json })
 
 return function(o)
 	--: is(o, Options)
@@ -81,6 +81,7 @@ return function(o)
 				--: is(whole, pictures.Part); is(gone, Optional(String)); is(token, Number)
 				local function part_of(value)
 					--: is(value, Optional(Json))
+					--: returns(pictures.Part)
 					local part = attempt(function()
 						local f = values.fields(value)
 						local x, y, w, h = math.floor(values.number(f.x)), math.floor(values.number(f.y)), math.floor(values.number(f.width)), math.floor(values.number(f.height))
@@ -90,9 +91,9 @@ return function(o)
 					end)
 					return part or whole
 				end
-				--: is_function(part_of, { Optional(Json) }, { pictures.Part })
 				local function step_of(value)
 					--: is(value, Optional(Json))
+					--: returns(Optional(Json))
 					local step = attempt(function()
 						local f = values.fields(value)
 						-- The file has a different picture now.
@@ -102,11 +103,13 @@ return function(o)
 					-- Earlier versions of the program stored the part directly.
 					return step == nil and value or step
 				end
-				--: is_function(step_of, { Optional(Json) }, { Optional(Json) })
 				local part, showing, is_cropping = part_of(step_of(around.saved)), nil, false
 				-- Without the size of the interface: a picture has its own.
-				local function style(size) return { fonts = around.person.style(16).fonts, size = size } end
-				--: is_function(style, { Number }, { layouts.Wanted })
+				local function style(size)
+					--: is(size, Number)
+					--: returns(layouts.Wanted)
+					return { fonts = around.person.style(16).fonts, size = size }
+				end
 				local painter = drawn.new(style, around.now_ms)
 				local function measure(text, size) return painter.measure(text, size) end
 				--: is(measure, drawings.Measure)
@@ -120,13 +123,19 @@ return function(o)
 				local solid_number, is_closed = 0, false
 				local placed = on_plane.new(around, "picture", o.opener.fill_behind)
 				local plane = placed.plane
-				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
-				--: is_function(is_cropped, {}, { Boolean })
-				local function is_changed() return is_cropped() or #shapes > 0 end
-				--: is_function(is_changed, {}, { Boolean })
+				local function is_cropped()
+					--: returns(Boolean)
+					return part.width ~= whole.width or part.height ~= whole.height
+				end
+				local function is_changed()
+					--: returns(Boolean)
+					return is_cropped() or #shapes > 0
+				end
 				-- While cropping, the whole picture is visible, and `part` is what will be left.
-				local function visible() return is_cropping and whole or part end
-				--: is_function(visible, {}, { pictures.Part })
+				local function visible()
+					--: returns(pictures.Part)
+					return is_cropping and whole or part
+				end
 				local function ask_area()
 					plane:give(function() end, { x = part.x, y = part.y, w = part.width, h = part.height }, picture.grid, function(area) if crop_to then crop_to(area) end end)
 				end
@@ -154,16 +163,17 @@ return function(o)
 				-- Gives the edits that undo these.
 				local function put(edits)
 					--: is(edits, List(boards.Edit))
+					--: returns(List(boards.Edit))
 					local out = boards.change(drawings.board(shapes), edits)
 					shapes = out.board.items
 					noted:wrote("")
 					around.note()
 					return out.back
 				end
-				--: is_function(put, { List(boards.Edit) }, { List(boards.Edit) })
 				-- A change that isn't saved to the file: of the visible part, of the drawing, or of both.
 				local function change_of(text, before, new, edit)
 					--: is(text, String); is(before, pictures.Part); is(new, pictures.Part); is(edit, Optional(drawings.Change))
+					--: returns(way.Change)
 					local function go(to, change, done)
 						--: is(to, pictures.Part); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
 						if change then put(change) end
@@ -176,7 +186,6 @@ return function(o)
 						return { is = "object", fields = fields }
 					end, back = function(done) go(before, edit and edit.back, done) end, forth = function(done) go(new, edit and edit.forth, done) end }
 				end
-				--: is_function(change_of, { String, pictures.Part, pictures.Part, Optional(drawings.Change) }, { way.Change })
 				local function crop(new)
 					--: is(new, pictures.Part)
 					local before = part
@@ -197,6 +206,8 @@ return function(o)
 				end
 				crop_to = function(area) crop({ x = area.x, y = area.y, width = area.w, height = area.h }) end
 				local function again(data)
+					--: is(data, Json)
+					--: returns(way.Change)
 					local f = values.fields(data)
 					local edit, own = f.edit, nil --: is(own, Optional(drawings.Change))
 					if f.edits then
@@ -205,7 +216,6 @@ return function(o)
 					elseif edit then own = drawings.of_change(edit, measure) end
 					return change_of(values.text(f.text), part_of(f.before), part_of(f.after), own)
 				end
-				--: is_function(again, { Json }, { way.Change })
 				-- The part that is to be left of the file's next content.
 				local next_part = nil --: is(next_part, Optional(pictures.Part))
 				local function look_again(is_anew, done)
@@ -236,27 +246,30 @@ return function(o)
 					end)
 				end
 				-- A copy of a picture without pixels, such as an SVG, is as large as it's shown.
-				local function enlargement() return steps.enlargement(picture.finest, plane:shows(), part, whole.width, whole.height) end
-				--: is_function(enlargement, {}, { Number })
+				local function enlargement()
+					--: returns(Number)
+					return steps.enlargement(picture.finest, plane:shows(), part, whole.width, whole.height)
+				end
 				local function copy_size()
+					--: returns(Optional(String))
 					if picture.finest >= 0 then return nil end
 					local by = enlargement()
 					return ("%d × %d"):format(math.floor(part.width * by + 0.5), math.floor(part.height * by + 0.5))
 				end
-				--: is_function(copy_size, {}, { Optional(String) })
 				-- The name of a copy: that of the file, what was done to it, and the ending of what it became. If it's taken, the folder adds a number.
 				local function new_name(new_ending)
 					--: is(new_ending, Optional(String))
+					--: returns(String)
 					local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
 					local done = #shapes > 0 and " edited" or is_cropped() and " cropped" or ""
 					new_ending = new_ending or ending
 					return (stem or around.thing.name) .. done .. (new_ending and "." .. new_ending or "")
 				end
-				--: is_function(new_name, { Optional(String) }, { String })
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, new_shapes, done)
 					--: is(to, String); is(new_part, pictures.Part); is(new_shapes, List(boards.Item))
 					--: is(done, Function({ Optional(String) }, {}))
+					--: returns()
 					around.replace(to, function(result)
 						if result.is ~= "done" then return done(results.why(result)) end
 						o.opener.of_content(to, function(new)
@@ -271,9 +284,9 @@ return function(o)
 						end)
 					end)
 				end
-				--: is_function(write, { String, pictures.Part, List(boards.Item), Function({ Optional(String) }, {}) }, {})
 				local function replace(old, new, old_part, old_shapes)
 					--: is(old, String); is(new, String); is(old_part, pictures.Part); is(old_shapes, List(boards.Item))
+					--: returns()
 					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.Part)
 					-- Move the original to the trash first, so that it can always be restored.
 					around.put_in_trash(old, function(why)
@@ -285,14 +298,15 @@ return function(o)
 						end)
 					end)
 				end
-				--: is_function(replace, { String, String, pictures.Part, List(boards.Item) }, {})
 				-- The same if the new content is on the computer of the file.
 				local function replace_there(put, old_part, old_shapes)
 					--: is(put, Replace); is(old_part, pictures.Part); is(old_shapes, List(boards.Item))
+					--: returns()
 					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.Part)
 					local before, after, said = nil, nil, "" --: is(before, Optional(Replace)); is(after, Optional(Replace))
 					local function run(one, new, new_shapes, done)
 						--: is(one, Optional(Replace)); is(new, pictures.Part); is(new_shapes, List(boards.Item)); is(done, Function({ Optional(Replace), Optional(String) }, {}))
+						--: returns()
 						if not one then return done(nil, "The other version no longer exists.") end
 						next_part = new
 						one(function(other, why)
@@ -308,7 +322,6 @@ return function(o)
 							end)
 						end)
 					end
-					--: is_function(run, { Optional(Replace), pictures.Part, List(boards.Item), Function({ Optional(Replace), Optional(String) }, {}) }, {})
 					run(put, new_part, {}, function(other, why)
 						if not other then return around.say("Not saved: " .. (why or "")) end
 						before = other
@@ -322,7 +335,6 @@ return function(o)
 						end) end })
 					end)
 				end
-				--: is_function(replace_there, { Replace, pictures.Part, List(boards.Item) }, {})
 				local function save()
 					local old, old_part, old_shapes, its = picture.content, part, shapes, picture
 					around.say("Saving…")
@@ -331,11 +343,11 @@ return function(o)
 						local lost, confirm, content, there = new.lost, around.confirm, new.content, new.replace
 						-- It may have been closed or changed meanwhile, or while the question was open.
 						local function has_changed()
+							--: returns(Boolean)
 							if not is_closed and picture == its and part == old_part and shapes == old_shapes then return false end
 							around.say("Not saved: the image changed. Try again.")
 							return true
 						end
-						--: is_function(has_changed, {}, { Boolean })
 						local function go()
 							if has_changed() then return end
 							if there then replace_there(there, old_part, old_shapes) elseif type(content) == "string" then replace(old, content, old_part, old_shapes) end
@@ -349,6 +361,7 @@ return function(o)
 				end
 				-- What is left out, as marks over the picture.
 				local function left_out()
+					--: returns(List(planes.Mark))
 					local area, out = plane:area(), {} --: is(out, List(planes.Mark))
 					if not is_cropping or not area then return out end
 					local function add(key, x, y, w, h)
@@ -362,9 +375,10 @@ return function(o)
 					add("below", 0, bottom, whole.width, whole.height - bottom)
 					return out
 				end
-				--: is_function(left_out, {}, { List(planes.Mark) })
-				local function behind() return around.tried_background() and "color" or around.seen("picture", around.thing).behind end
-				--: is_function(behind, {}, { String })
+				local function behind()
+					--: returns(String)
+					return around.tried_background() and "color" or around.seen("picture", around.thing).behind
+				end
 				local crops = { id = "crop", stays = true, says = "", begin = function() end, finish = function()
 					is_cropping = false
 					plane:leave()
@@ -389,18 +403,21 @@ return function(o)
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
 				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
-				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
-				--: is_function(is_drawing, {}, { Boolean })
+				local function is_drawing()
+					--: returns(Boolean)
+					return drawing ~= nil and drawing.is_drawing()
+				end
 				look_at(part)
 				-- How it fills its window. While it's edited, all of it is seen as it is.
 				local function mode()
+					--: returns(String)
 					noted:read("")
 					return (is_cropping or is_drawing()) and "fit" or around.seen("picture", around.thing).picture_mode
 				end
-				--: is_function(mode, {}, { String })
 				local last_mode, is_settled = "fit", false
 				local function settle(now)
 					--: is(now, String)
+					--: returns()
 					if now == last_mode then return end
 					last_mode = now
 					local rest = now == "cover" and "cover" or now == "center" and "original" or "whole"
@@ -414,7 +431,6 @@ return function(o)
 						if not is_cropping and not is_drawing() then placed.hug(seen_now.width, seen_now.height) end
 					elseif is_settled or plane.fits and plane.fits ~= rest then plane:fit(rest) end
 				end
-				--: is_function(settle, { String }, {})
 				-- filled: what is seen. coming: what takes its place once it's there.
 				local filled, coming, filled_with = nil, nil, nil --: is(filled, Optional(fillings.Filled)); is(coming, Optional(fillings.Filled)); is(filled_with, Optional(FilledWith))
 				local function empty()
@@ -425,6 +441,7 @@ return function(o)
 				end
 				local function fill(now)
 					--: is(now, String)
+					--: returns(Optional(fillings.Filled))
 					local is_mirrored, last = now == "mirrored_tile", filled_with
 					-- The file of the one before is closed, so its animation can't go on. It's seen until the new one is there.
 					if last and last.picture ~= picture and filled then filled.stop() end
@@ -441,7 +458,6 @@ return function(o)
 					end
 					return filled
 				end
-				--: is_function(fill, { String }, { Optional(fillings.Filled) })
 				told({ about = function()
 						noted:read("")
 						return ("%d × %d"):format(part.width, part.height)
@@ -556,6 +572,7 @@ return function(o)
 						-- While something is drawn, how wide its lines are: for the wheel, as in other programs that draw.
 						local function with_sizes(list)
 							--: is(list, List(invoking.Action))
+							--: returns(List(invoking.Action))
 							local now = drawing
 							if not now or not now.is_drawing() then return list end
 							list[#list + 1] = { id = "thicker", needs = {}, run = function(_, context)
@@ -593,7 +610,6 @@ return function(o)
 							end
 							return list
 						end
-						--: is_function(with_sizes, { List(invoking.Action) }, { List(invoking.Action) })
 						local add_to, save_as = around.add_to, around.save_as
 						local place = places.param(function(given)
 							local how, name = picture_formats.read(given.format), around.thing.name
@@ -602,6 +618,7 @@ return function(o)
 						end)
 						local function save_to(given, context, moves)
 							--: is(given, invoking.Args); is(context, invoking.Context); is(moves, Boolean)
+							--: returns()
 							local folder, written = places.read(given.to)
 							if not folder or not written then return context.finish() end
 							local name = written
@@ -618,7 +635,6 @@ return function(o)
 								if add_to then add_to(name, new.content, folder, false, function() context.finish() end) else context.finish() end
 							end)
 						end
-						--: is_function(save_to, { invoking.Args, invoking.Context, Boolean }, {})
 						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.
 						if around.is_draft then
 							local only = {} --: is(only, List(invoking.Action))

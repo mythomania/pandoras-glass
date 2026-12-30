@@ -24,6 +24,7 @@ local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "
 local function environment_of(base, new)
 	--: is(base, List(String))
 	--: is(new, terminal.NewTerminal)
+	--: returns(List(String))
 	local values, order = {}, {}
 	--: is(values, Map(String, String)); is(order, List(String))
 	local function set(name, value)
@@ -43,7 +44,6 @@ local function environment_of(base, new)
 	for _, name in ipairs(order) do out[#out + 1] = name .. "=" .. (values[name] or "") end
 	return out
 end
---: is_function(environment_of, { List(String), terminal.NewTerminal }, { List(String) })
 
 function M.new(options)
 	--: is(options, Options)
@@ -52,12 +52,12 @@ function M.new(options)
 	--: is(all, List(Terminal)); is(listening, List(results.Follower(List(Terminal)))); is(ends, List(Function({}, {})))
 
 	local function listed()
+		--: returns(List(Terminal))
 		local out = {}
 		--: is(out, List(Terminal))
 		for i, one in ipairs(all) do out[i] = one end
 		return out
 	end
-	--: is_function(listed, {}, { List(Terminal) })
 	local function tell_list()
 		local now = {}
 		--: is(now, List(results.Follower(List(Terminal))))
@@ -68,6 +68,7 @@ function M.new(options)
 
 	local function begin(new)
 		--: is(new, terminal.NewTerminal)
+		--: returns(Optional(Terminal), Optional(String))
 		local size = new.size
 		-- As the screen has it.
 		local columns, rows = math.max(2, math.min(1000, math.floor(size.columns))), math.max(1, math.min(1000, math.floor(size.rows)))
@@ -100,7 +101,6 @@ function M.new(options)
 		ends[#ends + 1] = function() if not is_over then started:end_now() end end
 		return running.terminal
 	end
-	--: is_function(begin, { terminal.NewTerminal }, { Optional(Terminal), Optional(String) })
 
 	local terminals = {
 		list = function(told) return results.later(tools, told, results.done(listed())) end,

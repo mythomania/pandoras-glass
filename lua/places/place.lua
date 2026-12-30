@@ -33,10 +33,10 @@ local M = {}
 function M.meters(from, to)
 	--: is(from, Position)
 	--: is(to, Position)
+	--: returns(Number)
 	local rad = math.pi / 180
 	local a = math.sin((to.latitude - from.latitude) * rad / 2) ^ 2 + math.cos(from.latitude * rad) * math.cos(to.latitude * rad) * math.sin((to.longitude - from.longitude) * rad / 2) ^ 2
 	return 2 * 6371008.8 * math.asin(math.min(1, math.sqrt(a)))
 end
---: is_function(M.meters, { Position, Position }, { Number })
 
 return M

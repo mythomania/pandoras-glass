@@ -25,13 +25,14 @@ local M = {}
 
 local function number_of(all, name)
 	--: is(all, List(property.Property)); is(name, String)
+	--: returns(Optional(Number))
 	for _, one in ipairs(all) do if one.name == name then if one.is == "number" then return one.number else return nil end end end
 	return nil
 end
---: is_function(number_of, { List(property.Property), String }, { Optional(Number) })
 
 local function with_megapixels(others)
 	--: is(others, file_finding.ReadProperties)
+	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
 		return others.read(file, name, function(got)
 			local all = got.is == "done" and got.value or nil
@@ -45,12 +46,11 @@ local function with_megapixels(others)
 	local own = { version = others.version .. ", megapixels 1", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
---: is_function(with_megapixels, { file_finding.ReadProperties }, { file_finding.ReadProperties })
 
 function M.chain(o)
 	--: is(o, Parts)
+	--: returns(file_finding.ReadProperties)
 	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.find_by({ memory = o.memory }, film_facts.found_by(o.pictures)))))))
 end
---: is_function(M.chain, { Parts }, { file_finding.ReadProperties })
 
 return M

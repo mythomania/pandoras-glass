@@ -20,12 +20,13 @@ local T = {}
 
 local function setting_of(w)
 	--: is(w, Number)
+	--: returns(media.Setting)
 	return { w = w, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = function(families) return families[1] == "monospace" and 0.602 or 0.5 end }
 end
---: is_function(setting_of, { Number }, { media.Setting })
 
 local function random_from(seed)
 	--: is(seed, Number)
+	--: returns(Function({ Number }, { Number }))
 	local state = seed % 2147483646 + 1
 	return function(most)
 		--: is(most, Number)
@@ -33,24 +34,23 @@ local function random_from(seed)
 		return state % most + 1
 	end
 end
---: is_function(random_from, { Number }, { Function({ Number }, { Number }) })
 
 local function words_of(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for one in text:gmatch("%S+") do all[#all + 1] = one end
 	return all
 end
---: is_function(words_of, { String }, { List(String) })
 
 -- As a browser writes it -----------------------------------------------------------------------------------------------------
 
 local function number(value)
 	--: is(value, Number)
+	--: returns(String)
 	return ("%.10g"):format(math.floor(value * 100 + 0.5) / 100 + 0)
 end
---: is_function(number, { Number }, { String })
 local function length(value, none)
 	--: is(value, Optional(values.Length)); is(none, String)
 	if not value then return none end
@@ -64,6 +64,7 @@ local function color(value)
 end
 local function shadows(all, own)
 	--: is(all, List(properties.Shadow)); is(own, Style)
+	--: returns(String)
 	if #all == 0 then return "none" end
 	local out = {}
 	--: is(out, List(String))
@@ -72,7 +73,6 @@ local function shadows(all, own)
 	end
 	return table.concat(out, ", ")
 end
---: is_function(shadows, { List(properties.Shadow), Style }, { String })
 local function corner(value)
 	--: is(value, properties.Corner)
 	local across, down = length(value.across, ""), length(value.down, "")
@@ -81,13 +81,13 @@ end
 
 local function pieces(style, is_beside)
 	--: is(style, Optional(Style)); is(is_beside, Boolean)
+	--: returns(String)
 	if not style or not style.pieces then return is_beside and "none" or "normal" end
 	local out = {}
 	--: is(out, List(String))
 	for i, one in ipairs(style.pieces) do out[i] = one.is == "text" and '"' .. one.text:gsub('[\\"]', "\\%0") .. '"' or one.is .. "-quote" end
 	return table.concat(out, " ")
 end
---: is_function(pieces, { Optional(Style), Boolean }, { String })
 
 local function families(all)
 	--: is(all, List(String))
@@ -108,6 +108,7 @@ end
 
 local function written(style)
 	--: is(style, Style)
+	--: returns(Map(String, String))
 	local plain = number
 	return { ["margin-top"] = length(style.margin_top, "auto"), ["margin-right"] = length(style.margin_right, "auto"), ["margin-bottom"] = length(style.margin_bottom, "auto"), ["margin-left"] = length(style.margin_left, "auto"),
 		["padding-top"] = length(style.padding_top, ""), ["padding-right"] = length(style.padding_right, ""), ["padding-bottom"] = length(style.padding_bottom, ""), ["padding-left"] = length(style.padding_left, ""),
@@ -129,7 +130,6 @@ local function written(style)
 		["border-left-style"] = style.border_left.style, ["border-top-width"] = plain(style.border_top.width) .. "px", ["border-left-width"] = plain(style.border_left.width) .. "px",
 		["box-shadow"] = shadows(style.shadows, style), content = pieces(style, false) }
 end
---: is_function(written, { Style }, { Map(String, String) })
 
 -- What a mark is about, so that a difference there is no surprise. nil: it can be anything.
 local function about(mark, into)
@@ -176,11 +176,12 @@ local SELECTORS = words_of(".a .b .c.d #x div span p>b li:first-child *:not(.a) 
 
 local function random_value(name, random)
 	--: is(name, String); is(random, Function({ Number }, { Number }))
+	--: returns(String)
 	local function one_of(all)
 		--: is(all, List(String))
+		--: returns(String)
 		return all[random(#all)] or ""
 	end
-	--: is_function(one_of, { List(String) }, { String })
 	local taken = {}
 	--: is(taken, List(String))
 	for word in pairs(known_values.taken[name] or {}) do if not word:find("^<") then taken[#taken + 1] = word end end
@@ -200,12 +201,12 @@ local function random_value(name, random)
 	while random(3) == 1 and #out < 5 do out[#out + 1] = part() end
 	return table.concat(out, " ")
 end
---: is_function(random_value, { String, Function({ Number }, { Number }) }, { String })
 
 local NAMES = properties.names()
 
 local function random_declarations(random, most)
 	--: is(random, Function({ Number }, { Number })); is(most, Number)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i = 1, random(most) do
@@ -218,10 +219,10 @@ local function random_declarations(random, most)
 	if random(8) == 1 then out[#out + 1] = "--x:" .. (random(2) == 1 and "5px" or "red") end
 	return table.concat(out, ";")
 end
---: is_function(random_declarations, { Function({ Number }, { Number }), Number }, { String })
 
 local function random_page(random)
 	--: is(random, Function({ Number }, { Number }))
+	--: returns(String)
 	local out = { random(4) == 1 and "" or "<!doctype html>", "<style>" }
 	--: is(out, List(String))
 	for _ = 1, random(8) do
@@ -260,11 +261,11 @@ local function random_page(random)
 	end
 	return table.concat(out)
 end
---: is_function(random_page, { Function({ Number }, { Number }) }, { String })
 
 -- Whether two values only differ by how the numbers in them were rounded.
 local function is_near(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(Boolean)
 	if (a:gsub("%-?[%d.]+", "#")) ~= (b:gsub("%-?[%d.]+", "#")) then return false end
 	local others = {}
 	--: is(others, List(Number))
@@ -276,20 +277,19 @@ local function is_near(a, b)
 	end
 	return true
 end
---: is_function(is_near, { String, String }, { Boolean })
 
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Map(String, json.Json))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return {}
 end
---: is_function(fields_of, { Optional(json.Json) }, { Map(String, json.Json) })
 local function items_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(json.Json))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return {}
 end
---: is_function(items_of, { Optional(json.Json) }, { List(json.Json) })
 
 -- PAGES=5000 SEED=2 for more and others.
 function T.random_styles_are_what_chromium_says()

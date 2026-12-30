@@ -12,6 +12,7 @@ local ESCAPES = { s = " ", n = "\n", t = "\t", r = "\r", ["\\"] = "\\" }
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Map(String, String))
 	local all, is_own = {}, false
 	--: is(all, Map(String, String))
 	for line in text:gmatch("[^\r\n]+") do
@@ -24,11 +25,11 @@ function M.read(text)
 	end
 	return all
 end
---: is_function(M.read, { String }, { Map(String, String) })
 
 -- The words of Exec, without its field codes, as no file is given (section "The Exec key").
 function M.words(exec)
 	--: is(exec, String)
+	--: returns(Optional(List(String)))
 	local all, word, is_quoted, at = {}, nil, false, 1
 	--: is(all, List(String)); is(word, Optional(String))
 	while at <= #exec do
@@ -53,12 +54,12 @@ function M.words(exec)
 	if word then all[#all + 1] = word end
 	return all
 end
---: is_function(M.words, { String }, { Optional(List(String)) })
 
 --: Given = { files = List(String), name = Optional(String), icon = Optional(String), location = Optional(String) }
 
 function M.arguments(exec, given)
 	--: is(exec, String); is(given, Given)
+	--: returns(Optional(List(String)))
 	local all, word, is_quoted, at = {}, nil, false, 1
 	--: is(all, List(String)); is(word, Optional(String))
 	while at <= #exec do
@@ -92,6 +93,5 @@ function M.arguments(exec, given)
 	if word then all[#all + 1] = word end
 	return all
 end
---: is_function(M.arguments, { String, Given }, { Optional(List(String)) })
 
 return M

@@ -34,19 +34,19 @@ local writing = {}
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, String))
 	local map = wire.map(from, calls.reading.s, calls.reading.s)
 	--: is(map, Map(String, String))
 	return map
 end
---: is_function(reading.aDssE, { wire.Reader }, { Map(String, String) })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
@@ -320,6 +320,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -333,7 +334,6 @@ local function read_onto(old, from)
 		customDevices = calls.newer(all.customDevices, old.customDevices)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

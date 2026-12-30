@@ -28,6 +28,7 @@ return function(sys)
 
 	local function read(size)
 		--: is(size, Number)
+		--: returns(String)
 		local film = sys.film
 		if size == 0 then return "" end
 		local room, got = memory.Bytes(size), 0
@@ -38,9 +39,9 @@ return function(sys)
 		end
 		return room:text(0, size)
 	end
-	--: is_function(read, { Number }, { String })
 	local function say(one)
 		--: is(one, Said)
+		--: returns(List(Number), String)
 		if #one.text > 0 then
 			local room = memory.Bytes(#one.text)
 			room:put(0, one.text)
@@ -48,7 +49,6 @@ return function(sys)
 		end
 		return { one.what, #one.text, one.from, one.count }, ""
 	end
-	--: is_function(say, { Said }, { List(Number), String })
 
 	return function()
 		-- given: what came for the last thing that was needed.
@@ -56,14 +56,15 @@ return function(sys)
 		--: is(go_on, Optional(Function({}, { Boolean }))); is(said, Optional(Said)); is(given, Optional(String))
 		local function begin(known, path, most)
 			--: is(known, String); is(path, String); is(most, Number)
+			--: returns()
 			go_on = in_pieces(function(pause)
 				local function need(what, name, from, count)
 					--: is(what, Number); is(name, String); is(from, Number); is(count, Number)
+					--: returns(Optional(String))
 					said = { what = what, text = name, from = from, count = count }
 					pause()
 					return given
 				end
-				--: is_function(need, { Number, String, Number, Number }, { Optional(String) })
 				local source = { read = function(name, from, count) return need(1, name, from, count) end, list = function(name)
 					local all, names = need(2, name, 0, 0), {} --: is(names, List(String))
 					if not all then return nil end
@@ -76,7 +77,6 @@ return function(sys)
 				else said = { what = 5, text = found.why, from = 0, count = 0 } end
 			end)
 		end
-		--: is_function(begin, { String, String, Number }, {})
 		return function(numbers, text)
 			--: is(numbers, List(Number)); is(text, String)
 			local size = numbers[1] or 0

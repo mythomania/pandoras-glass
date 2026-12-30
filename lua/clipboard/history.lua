@@ -49,6 +49,7 @@ local PAUSED, FOREVER = "paused until", 2 ^ 52
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(History)
 	local memory, latest, secret, hearing, count = o.memory, nil, nil, {}, 0
 	--: is(latest, Optional(Copy)); is(secret, Optional(String)); is(hearing, Map(Number, Function({ Optional(String) }, {}))); is(count, Number)
 	local disk = o.disk
@@ -57,22 +58,23 @@ function M.new(o)
 	local copied = 0 --: is(copied, Number)
 	local function tell(name)
 		--: is(name, Optional(String))
+		--: returns()
 		local all = {} --: is(all, List(Function({ Optional(String) }, {})))
 		for _, one in pairs(hearing) do all[#all + 1] = one end
 		for _, one in ipairs(all) do one(name) end
 	end
-	--: is_function(tell, { Optional(String) }, {})
 
 	local function paused()
+		--: returns(Optional(Number))
 		local till = lasting.noted(PAUSED)
 		if not till then return nil end
 		if till >= FOREVER then return math.huge end
 		return till > o.unix_time() and till or nil
 	end
-	--: is_function(paused, {}, { Optional(Number) })
 
 	local function hash_of(bytes, told)
 		--: is(bytes, String); is(told, Function({ String }, {}))
+		--: returns()
 		if #bytes <= PIECE then return told(hash.hex(hash.sha256(bytes))) end
 		local hashing, at = hash.sha256_in_pieces(), 0
 		local function go_on()
@@ -83,19 +85,21 @@ function M.new(o)
 		end
 		go_on()
 	end
-	--: is_function(hash_of, { String, Function({ String }, {}) }, {})
 
 	-- told: what was read, and what wasn't and why.
 	local function read_all(source, types, most_bytes, told)
 		--: is(source, Source); is(types, List(String)); is(most_bytes, Number)
 		--: is(told, Function({ List(shelves.NewFormat), List(String) }, {}))
+		--: returns()
 		local out, left_out = {}, {} --: is(out, List(shelves.NewFormat)); is(left_out, List(String))
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local type_, is_over = types[i], false
 			if not type_ then return told(out, left_out) end
 			local function came(bytes, why)
 				--: is(bytes, Optional(String)); is(why, String)
+				--: returns()
 				if is_over then return end
 				is_over = true
 				if not bytes then left_out[#left_out + 1] = type_ .. ": " .. why
@@ -103,19 +107,17 @@ function M.new(o)
 				elseif #bytes > 0 then out[#out + 1] = { type = type_, bytes = bytes } end
 				o.wake(function() go_on(i + 1) end, o.now_ms())
 			end
-			--: is_function(came, { Optional(String), String }, {})
 			o.wake(function() came(nil, "the app didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
 			source.read(type_, function(bytes) came(bytes, "the app didn't provide it") end)
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(read_all, { Source, List(String), Number, Function({ List(shelves.NewFormat), List(String) }, {}) }, {})
 
 	-- how: it's put on the shelf; nil: it was copied. days: until it expires
 	local function new_of(source, all, left_out, days, how, told)
 		--: is(source, Source); is(all, List(shelves.NewFormat)); is(left_out, List(String)); is(days, Optional(Number)); is(how, Optional(How))
 		--: is(told, Function({ shelves.New }, {}))
+		--: returns()
 		local text, kept = nil, {}
 		--: is(text, Optional(String)); is(kept, List(shelves.NewFormat))
 		for _, one in ipairs(all) do if one.type == formats.TEXT then text = one.bytes end end
@@ -143,12 +145,12 @@ function M.new(o)
 				is_on_shelf = how ~= nil, only_copies = how ~= nil and how.only_copies, expires = days and now + days * DAY or nil, program = source.program, is_guess = source.is_guess, origin = source.origin, left_out = #left_out > 0 and table.concat(left_out, "\n") or nil })
 		end)
 	end
-	--: is_function(new_of, { Source, List(shelves.NewFormat), List(String), Optional(Number), Optional(How), Function({ shelves.New }, {}) }, {})
 
 	-- The settings can change at any time, and the rules are only prepared again when they have.
 	local decided_for, decide = nil, nil --: is(decided_for, Optional(rules.Settings)); is(decide, Optional(Function({ List(property.Property) }, { Optional(rule_kind.Rule) })))
 	local function rule_for(source, is_secret)
 		--: is(source, Source); is(is_secret, Boolean)
+		--: returns(Optional(rule_kind.Rule), rules.Settings)
 		local settings = o.settings()
 		local own = decide
 		if not own or settings ~= decided_for then
@@ -157,9 +159,9 @@ function M.new(o)
 		end
 		return own(rules.properties({ types = source.types, origin = source.origin, program = source.program, is_secret = is_secret, is_encrypted = source.is_encrypted, is_removable = source.is_removable, hour = o.hour() })), settings
 	end
-	--: is_function(rule_for, { Source, Boolean }, { Optional(rule_kind.Rule), rules.Settings })
 
 	local function tidy()
+		--: returns()
 		local most = o.settings().most_bytes
 		for _, shelf in ipairs({ memory, disk or memory }) do
 			shelf.tidy(o.unix_time(), most, function(why)
@@ -168,17 +170,17 @@ function M.new(o)
 			end)
 		end
 	end
-	--: is_function(tidy, {}, {})
 
 	-- Whether the settings allow copies like this one at all.
 	local function is_wanted(source)
 		--: is(source, Source)
+		--: returns(Boolean)
 		local settings = o.settings()
 		return settings.is_on and (settings.other_programs or source.origin ~= rules.ANOTHER)
 	end
-	--: is_function(is_wanted, { Source }, { Boolean })
 	local function heard(source)
 		--: is(source, Source)
+		--: returns()
 		copied = copied + 1
 		local mine, is_secret = copied, formats.is_secret(source.types)
 		latest = nil
@@ -211,18 +213,18 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(heard, { Source }, {})
 
 	-- Each shelf only knows its own.
 	local function split(copies)
 		--: is(copies, List(Copy))
+		--: returns(List(Copy), List(Copy))
 		local here, there = {}, {} --: is(here, List(Copy)); is(there, List(Copy))
 		for _, one in ipairs(copies) do if one.id:find("^memory ") then here[#here + 1] = one else there[#there + 1] = one end end
 		return here, there
 	end
-	--: is_function(split, { List(Copy) }, { List(Copy), List(Copy) })
 	local function on_both(copies, f, told)
 		--: is(copies, List(Copy)); is(f, Function({ shelves.Shelf, List(Copy), shelves.Ended }, {})); is(told, shelves.Ended)
+		--: returns()
 		local here, there = split(copies)
 		f(memory, here, function(why)
 			if why or not disk then
@@ -235,15 +237,15 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(on_both, { List(Copy), Function({ shelves.Shelf, List(Copy), shelves.Ended }, {}), shelves.Ended }, {})
 	local function forget(copies)
 		--: is(copies, List(Copy))
+		--: returns()
 		local own = latest
 		for _, one in ipairs(copies) do if own and one.id == own.id then latest = nil lasting.note("last", nil) end end
 	end
-	--: is_function(forget, { List(Copy) }, {})
 	local function find(words, told)
 		--: is(words, String); is(told, Function({ List(Copy) }, {}))
+		--: returns()
 		memory.find(words, function(here)
 			if not disk then return told(here) end
 			disk.find(words, function(there)
@@ -255,7 +257,6 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(find, { String, Function({ List(Copy) }, {}) }, {})
 
 	local function each_hour()
 		tidy()
@@ -325,6 +326,5 @@ function M.new(o)
 		return function() hearing[mine] = nil end
 	end, tidy = tidy, is_last_secret = function(text) return secret ~= nil and secret == hash.sha256(text) end }
 end
---: is_function(M.new, { Options }, { History })
 
 return M

@@ -38,54 +38,54 @@ local reading = {}
 
 function reading.SusssdoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_usssdo)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:d(), item6 = from:o() }
 	--: is(struct, Struct_usssdo)
 	return struct
 end
---: is_function(reading.SusssdoE, { wire.Reader }, { Struct_usssdo })
 
 function reading.aSusssdoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_usssdo))
 	local list = wire.items(from, 8, reading.SusssdoE)
 	--: is(list, List(Struct_usssdo))
 	return list
 end
---: is_function(reading.aSusssdoE, { wire.Reader }, { List(Struct_usssdo) })
 
 function reading.SussssdoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ussssdo)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:s(), item6 = from:d(), item7 = from:o() }
 	--: is(struct, Struct_ussssdo)
 	return struct
 end
---: is_function(reading.SussssdoE, { wire.Reader }, { Struct_ussssdo })
 
 function reading.aSussssdoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ussssdo))
 	local list = wire.items(from, 8, reading.SussssdoE)
 	--: is(list, List(Struct_ussssdo))
 	return list
 end
---: is_function(reading.aSussssdoE, { wire.Reader }, { List(Struct_ussssdo) })
 
 function reading.SssssbttttttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ssssbtttttt)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:b(), item6 = from:t(), item7 = from:t(), item8 = from:t(), item9 = from:t(), item10 = from:t(), item11 = from:t() }
 	--: is(struct, Struct_ssssbtttttt)
 	return struct
 end
---: is_function(reading.SssssbttttttE, { wire.Reader }, { Struct_ssssbtttttt })
 
 function reading.aSssssbttttttE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ssssbtttttt))
 	local list = wire.items(from, 8, reading.SssssbttttttE)
 	--: is(list, List(Struct_ssssbtttttt))
 	return list
 end
---: is_function(reading.aSssssbttttttE, { wire.Reader }, { List(Struct_ssssbtttttt) })
 
 function call.ImportTar(object, fd, local_name, force, read_only, options, done)
 	--: is(object, services.Object)

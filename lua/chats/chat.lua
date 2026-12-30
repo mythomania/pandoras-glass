@@ -53,6 +53,7 @@ function M.send_in_several(chat, text, told)
 	--: is(chat, Chat)
 	--: is(text, String)
 	--: is(told, results.Told(Several))
+	--: returns(Running)
 	local steps, left, sent = results.steps(), {}, {}
 	--: is(left, List(String)); is(sent, List(Message))
 	for line in text:gmatch("[^\r\n]+") do if line:find("%S") then left[#left + 1] = line end end
@@ -63,6 +64,7 @@ function M.send_in_several(chat, text, told)
 		told(results.done(several))
 	end
 	local function send_next()
+		--: returns()
 		local line = left[1]
 		if not line then return tell(nil, nil) end
 		steps.now(chat.send_text(line, function(result)
@@ -77,11 +79,9 @@ function M.send_in_several(chat, text, told)
 			tell(line, result.why)
 		end))
 	end
-	--: is_function(send_next, {}, {})
 	if #left == 0 then left[1] = text end
 	send_next()
 	return steps.running
 end
---: is_function(M.send_in_several, { Chat, String, results.Told(Several) }, { Running })
 
 return M

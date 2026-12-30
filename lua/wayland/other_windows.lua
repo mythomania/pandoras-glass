@@ -16,9 +16,11 @@ local M = {}
 
 function M.of_sway(text)
 	--: is(text, String)
+	--: returns(List(Window))
 	local out = {} --: is(out, List(Window))
 	local function gather(node)
 		--: is(node, Optional(Json))
+		--: returns()
 		if type(node) ~= "table" or node.is ~= "object" then return end
 		local f = node.fields
 		local pid, name, id, kind = f.pid, f.name, f.app_id, f.type
@@ -32,14 +34,13 @@ function M.of_sway(text)
 			if values.is_list(part) then for _, one in ipairs(values.items(part)) do gather(one) end end
 		end
 	end
-	--: is_function(gather, { Optional(Json) }, {})
 	gather(json.read_any(text))
 	return out
 end
---: is_function(M.of_sway, { String }, { List(Window) })
 
 function M.of_hyprland(text)
 	--: is(text, String)
+	--: returns(List(Window))
 	local out, all = {}, json.read_any(text) --: is(out, List(Window))
 	for _, one in ipairs(values.is_list(all) and values.items(all) or {}) do
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
@@ -48,6 +49,5 @@ function M.of_hyprland(text)
 	end
 	return out
 end
---: is_function(M.of_hyprland, { String }, { List(Window) })
 
 return M

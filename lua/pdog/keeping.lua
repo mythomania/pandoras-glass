@@ -47,12 +47,13 @@ local M = {}
 
 function M.is_key(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text:sub(1, #kept_on_disk.PREFIX) == kept_on_disk.PREFIX
 end
---: is_function(M.is_key, { String }, { Boolean })
 
 function M.on_disk(kept, path_of, at_of)
 	--: is(kept, kept_on_disk.Kept); is(path_of, Function({ String }, { Optional(String) })); is(at_of, Function({ String }, { String }))
+	--: returns(Source)
 	local own = { key = function(at)
 		local path = path_of(thing.place(at))
 		return path and kept.key_for(path) or nil
@@ -82,10 +83,10 @@ function M.on_disk(kept, path_of, at_of)
 	end, hold = kept.hold } --: is(own, Source)
 	return own
 end
---: is_function(M.on_disk, { kept_on_disk.Kept, Function({ String }, { Optional(String) }), Function({ String }, { String }) }, { Source })
 
 function M.new(sources)
 	--: is(sources, List(Source))
+	--: returns(Keeping)
 	local own = { key = function(at)
 		for _, one in ipairs(sources) do
 			local key = one.key(at)
@@ -122,6 +123,5 @@ function M.new(sources)
 	end, moved = function(from, to) for _, one in ipairs(sources) do one.moved(from, to) end end, hold = function(keys) for _, one in ipairs(sources) do one.hold(keys) end end } --: is(own, Keeping)
 	return own
 end
---: is_function(M.new, { List(Source) }, { Keeping })
 
 return M

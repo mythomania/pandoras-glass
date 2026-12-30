@@ -36,9 +36,9 @@ for name in ("summary ai-title custom-title agent-name agent-color agent-setting
 
 local function read_json(text)
 	--: is(text, String)
+	--: returns(Optional(Fields))
 	return fields_of((json.read(text, 200)))
 end
---: is_function(read_json, { String }, { Optional(Fields) })
 
 return function(options)
 	--: is(options, Options)
@@ -50,12 +50,14 @@ return function(options)
 		--: is(source, lines.Source)
 		--: is(id, String)
 		--: is(told, results.Told(Delegated))
+		--: returns(Running)
 		local steps, all = results.steps(), {}
 		--: is(all, Delegated)
 		local function inside(at, name, next_)
 			--: is(at, folders.Folder)
 			--: is(name, String)
 			--: is(next_, Function({ folders.Folder }, {}))
+			--: returns()
 			steps.now(folders.find(at, name, function(found)
 				if found.is == "done" and found.value.is == "folder" then return next_(found.value) end
 				-- Most have none.
@@ -63,9 +65,9 @@ return function(options)
 				told(found)
 			end))
 		end
-		--: is_function(inside, { folders.Folder, String, Function({ folders.Folder }, {}) }, {})
 		local function read_all(at)
 			--: is(at, folders.Folder)
+			--: returns()
 			steps.now(results.list_all(at.list, function(result)
 				--: is(result, results.Result(List(folders.Entry)))
 				if result.is ~= "done" then return told(result) end
@@ -76,6 +78,7 @@ return function(options)
 					if file and file.name:find("^agent%-.*%.meta%.json$") then left[#left + 1] = file end
 				end
 				local function next_one()
+					--: returns()
 					local one = table.remove(left)
 					if not one then return told(results.done(all)) end
 					steps.now(one.file.read(function(content)
@@ -89,15 +92,12 @@ return function(options)
 						next_one()
 					end))
 				end
-				--: is_function(next_one, {}, {})
 				next_one()
 			end))
 		end
-		--: is_function(read_all, { folders.Folder }, {})
 		inside(source.folder, id, function(own) inside(own, "subagents", read_all) end)
 		return steps.running
 	end
-	--: is_function(find_delegated, { lines.Source, String, results.Told(Delegated) }, { Running })
 
 	-- delegated: for one that was delegated itself: those of the whole session. nil: they're looked up
 	function open(source, id, about, delegated)
@@ -105,15 +105,16 @@ return function(options)
 		--: is(id, String)
 		--: is(about, sessions.About)
 		--: is(delegated, Optional(Delegated))
+		--: returns(sessions.Session)
 		local read, is_side = claude_lines.new(known, id), delegated ~= nil
 		local function with_delegated(steps, told, next_)
 			--: is(steps, results.Steps)
 			--: is(told, results.Told(T))
 			--: is(next_, Function({ Delegated }, {}))
+			--: returns()
 			if delegated then return next_(delegated) end
 			steps.now(find_delegated(source, id, function(result) if result.is == "done" then next_(result.value) else told(result) end end))
 		end
-		--: is_function(with_delegated, { results.Steps, results.Told(T), Function({ Delegated }, {}) }, {})
 
 		-- Adds what a line says to `all`, the last first.
 		local function look(state, line, theirs, all)
@@ -121,6 +122,7 @@ return function(options)
 			--: is(line, lines.Line)
 			--: is(theirs, Delegated)
 			--: is(all, List(sessions.Entry))
+			--: returns()
 			if state.is_over then return end
 			local own = read_json(line.text)
 			local place = { session = id, id = "byte " .. ("%d"):format(line.from_byte) } --: is(place, known_ones.Id)
@@ -165,12 +167,12 @@ return function(options)
 				end
 			end
 		end
-		--: is_function(look, { State, lines.Line, Delegated, List(sessions.Entry) }, {})
 		local function list(before, end_byte, theirs, told)
 			--: is(before, State)
 			--: is(end_byte, Optional(Number))
 			--: is(theirs, Delegated)
 			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: returns(Running)
 			local steps, all = results.steps(), {}
 			--: is(all, List(sessions.Entry))
 			-- Whoever asks for the same part twice gets the same.
@@ -179,6 +181,7 @@ return function(options)
 			for key in pairs(before.recent) do state.recent[key] = true end
 			local function go(stop)
 				--: is(stop, Optional(Number))
+				--: returns()
 				steps.now(lines.before(source, stop, function(result)
 					if result.is ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do look(state, line, theirs, all) end
@@ -191,25 +194,25 @@ return function(options)
 					told(results.part(all, nil))
 				end))
 			end
-			--: is_function(go, { Optional(Number) }, {})
 			go(end_byte)
 			return steps.running
 		end
-		--: is_function(list, { State, Optional(Number), Delegated, results.Told(results.Part(sessions.Entry)) }, { Running })
 		local function list_entries(told)
 			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: returns(Running)
 			local steps = results.steps()
 			with_delegated(steps, told, function(theirs) steps.now(list({ has_begun = false, is_after_result = false, is_over = false, ends = {}, recent = {} }, nil, theirs, told)) end)
 			return steps.running
 		end
-		--: is_function(list_entries, { results.Told(results.Part(sessions.Entry)) }, { Running })
 
 		local function find_usage(told)
 			--: is(told, results.Told(sessions.Usage))
+			--: returns(Running)
 			local steps, uses, cost, counted = results.steps(), {}, nil, { input = 0, cached = 0, output = 0 }
 			--: is(uses, Map(String, Use)); is(cost, Optional(Number)); is(counted, Use)
 			local function take(text)
 				--: is(text, String)
+				--: returns()
 				local own = read_json(text)
 				if not own then return end
 				-- From the end on, so the first one is the last.
@@ -235,9 +238,9 @@ return function(options)
 				use.cached, use.output = math.max(use.cached, cached), math.max(use.output, number_of(usage.output_tokens) or 0)
 				uses[of] = use
 			end
-			--: is_function(take, { String }, {})
 			local left = { source } --: is(left, List(lines.Source))
 			local function next_one()
+				--: returns()
 				local one = table.remove(left)
 				if one then
 					steps.now(lines.each(one, take, function(result) if result.is == "done" then next_one() else told(result) end end))
@@ -250,7 +253,6 @@ return function(options)
 				usage.input_tokens, usage.cached_input_tokens, usage.output_tokens = math.max(usage.input_tokens, counted.input), math.max(usage.cached_input_tokens, counted.cached), math.max(usage.output_tokens, counted.output)
 				told(results.done(usage))
 			end
-			--: is_function(next_one, {}, {})
 			if is_side then next_one() else
 				steps.now(folders.find(source.folder, id, function(own)
 					local inner = own.is == "done" and own.value.is == "folder" and own.value
@@ -264,17 +266,18 @@ return function(options)
 			end
 			return steps.running
 		end
-		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
 		local folder_changes = source.folder.follow_changes
 		local function follow(changes, follower)
 			--: is(changes, Function({ results.Follower(String) }, { Running }))
 			--: is(follower, results.Follower(sessions.Happening))
+			--: returns(Running)
 			local steps, running, is_over = results.steps(), {}, false
 			--: is(running, Map(String, sessions.Entry))
 			local theirs = delegated or {}
 			local function hear(line)
 				--: is(line, lines.Line)
+				--: returns()
 				local all, own = {}, read_json(line.text)
 				--: is(all, List(sessions.Entry))
 				local kind = own and text_of(own.type)
@@ -296,7 +299,6 @@ return function(options)
 					end
 				end
 			end
-			--: is_function(hear, { lines.Line }, {})
 			-- What is running already is needed for what becomes of it.
 			steps.now(lines.before(source, nil, function(result)
 				if is_over then return end
@@ -318,7 +320,6 @@ return function(options)
 				steps.running.stop()
 			end }
 		end
-		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
 		local session = { key = id, about = about, list_entries = list_entries, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
@@ -326,11 +327,11 @@ return function(options)
 		known.session(id, session)
 		return session
 	end
-	--: is_function(open, { lines.Source, String, sessions.About, Optional(Delegated) }, { sessions.Session })
 
 	local function find_about(found, told)
 		--: is(found, listing.Found)
 		--: is(told, results.Told(listing.Made(sessions.Session)))
+		--: returns(Running)
 		local steps, source = results.steps(), found.source
 		local about = { program_name = "Claude Code", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
 		local given, made = nil, nil
@@ -366,7 +367,6 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
 	return { find_one = function(key, told)
 		if not key:find("^%x+%-[%x%-]+$") then return results.later(tools, told, results.done(nil)) end

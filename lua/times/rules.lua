@@ -20,6 +20,7 @@ local function numbers(text, least, most, is_signed)
 	--: is(least, Number)
 	--: is(most, Number)
 	--: is(is_signed, Boolean)
+	--: returns(List(Number))
 	local all = {}
 	--: is(all, List(Number))
 	for one in (text or ""):gmatch("[^,]+") do
@@ -31,11 +32,11 @@ local function numbers(text, least, most, is_signed)
 	end
 	return all
 end
---: is_function(numbers, { Optional(String), Number, Number, Boolean }, { List(Number) })
 
 function M.read(words, clock_of)
 	--: is(words, Words)
 	--: is(clock_of, Function({ String }, { Optional(Number) }))
+	--: returns(Optional(repeats.Repeats), Optional(String))
 	return attempt(function()
 		local unit = UNITS[(words.FREQ or ""):upper()]
 		if not unit then error("it doesn't specify how often it repeats", 0) end
@@ -59,11 +60,11 @@ function M.read(words, clock_of)
 		return own
 	end)
 end
---: is_function(M.read, { Words, Function({ String }, { Optional(Number) }) }, { Optional(repeats.Repeats), Optional(String) })
 
 function M.write(rule, until_)
 	--: is(rule, repeats.Repeats)
 	--: is(until_, Function({ Number }, { String }))
+	--: returns(Words)
 	local words = {}
 	--: is(words, Words)
 	for name, unit in pairs(UNITS) do if unit == rule.unit then words.FREQ = name end end
@@ -93,6 +94,5 @@ function M.write(rule, until_)
 	if rule.week_starts_on ~= 1 then words.WKST = WEEKDAYS[rule.week_starts_on] or "MO" end
 	return words
 end
---: is_function(M.write, { repeats.Repeats, Function({ Number }, { String }) }, { Words })
 
 return M

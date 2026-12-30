@@ -42,6 +42,7 @@ M.NONE = { names = {}, is_unfocused = false, is_over = false, holes = {}, key = 
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(States)
 	local noted, members, states, focused = changes.new(), {}, {}, {}
 	--: is(members, Map(String, Member)); is(states, Map(String, State)); is(focused, Map(String, Boolean))
 	-- is_wanted: another look follows the one under way. until_ms: a move goes on until then; 0: none. last: where all windows were at the last look.
@@ -49,6 +50,7 @@ function M.new(o)
 
 	local function set(tag, is_over, holes)
 		--: is(tag, String); is(is_over, Boolean); is(holes, List(Hole))
+		--: returns()
 		local parts = { focused[tag] == false and "u" or "", is_over and "o" or "" } --: is(parts, List(String))
 		for _, hole in ipairs(holes) do parts[#parts + 1] = ("%g %g %g %g %g"):format(hole.x, hole.y, hole.w, hole.h, hole.fade) end
 		local key, before = table.concat(parts, ";"), states[tag]
@@ -59,11 +61,11 @@ function M.new(o)
 		states[tag] = { names = names, is_unfocused = focused[tag] == false, is_over = is_over, holes = holes, key = key }
 		noted:wrote(tag)
 	end
-	--: is_function(set, { String, Boolean, List(Hole) }, {})
 
 	-- Takes the states from where the windows are, and returns that as a text.
 	local function apply(standing)
 		--: is(standing, Optional(stands.Standing))
+		--: returns(String)
 		local windows, places, overs, holes = standing and standing.windows or {}, {}, {}, {}
 		--: is(places, List(String)); is(overs, Set(String)); is(holes, Map(String, List(Hole)))
 		for i, win in ipairs(windows) do
@@ -95,7 +97,6 @@ function M.new(o)
 		for tag in pairs(members) do set(tag, overs[tag] == true, holes[tag] or {}) end
 		return table.concat(places, ";")
 	end
-	--: is_function(apply, { Optional(stands.Standing) }, { String })
 
 	local look = function() end --: is(look, Function({}, {}))
 	look = function()
@@ -141,6 +142,7 @@ function M.new(o)
 
 	local function focus(tag, is_focused)
 		--: is(tag, String); is(is_focused, Boolean)
+		--: returns()
 		if focused[tag] == is_focused then return end
 		focused[tag] = is_focused
 		-- What a window shows may join after the window has heard of the keyboard.
@@ -149,7 +151,6 @@ function M.new(o)
 		set(tag, before ~= nil and before.is_over, before and before.holes or {})
 		look()
 	end
-	--: is_function(focus, { String, Boolean }, {})
 
 	return { join = function(tag, member)
 		if members[tag] == member then return end
@@ -169,6 +170,5 @@ function M.new(o)
 		look()
 	end }
 end
---: is_function(M.new, { Options }, { States })
 
 return M

@@ -21,18 +21,24 @@ M.BASE, M.css = styles.BASE, styles.css
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
 --: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
 
-local function escape(text) return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
---: is_function(escape, { String }, { String })
-local function quoted(text) return (text:gsub("&", "&amp;"):gsub('"', "&quot;")) end
---: is_function(quoted, { String }, { String })
+local function escape(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+local function quoted(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("&", "&amp;"):gsub('"', "&quot;"))
+end
 
 local function element(tag, attributes, children)
 	--: is(tag, String)
 	--: is(attributes, List(Attribute))
 	--: is(children, List(Piece))
+	--: returns(Piece)
 	return { kind = "element", tag = tag, attributes = attributes, children = children }
 end
---: is_function(element, { String, List(Attribute), List(Piece) }, { Piece })
 
 local VOID = { input = true, meta = true, link = true, img = true }
 --: is(VOID, Map(String, Boolean))
@@ -47,6 +53,7 @@ local function write(piece, out, ids, indent)
 	--: is(out, List(String))
 	--: is(ids, Map(String, Boolean))
 	--: is(indent, Optional(String))
+	--: returns()
 	if piece.kind == "words" then
 		out[#out + 1] = escape(piece.text)
 		return
@@ -74,11 +81,11 @@ local function write(piece, out, ids, indent)
 	if deep and indent then out[#out + 1] = indent end
 	out[#out + 1] = "</" .. piece.tag .. ">"
 end
---: is_function(write, { Piece, List(String), Map(String, Boolean), Optional(String) }, {})
 
 function M.html(page, o)
 	--: is(page, things.Page)
 	--: is(o, Options)
+	--: returns(String)
 	local head = { element("meta", { { "charset", "utf-8" } }, {}), element("meta", { { "name", "viewport" }, { "content", "width=device-width" } }, {}),
 		element("title", {}, { { kind = "words", text = page.title } }) }
 	--: is(head, List(Piece))
@@ -93,6 +100,5 @@ function M.html(page, o)
 	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), out, ids, "\n")
 	return table.concat(out) .. "\n"
 end
---: is_function(M.html, { things.Page, Options }, { String })
 
 return M

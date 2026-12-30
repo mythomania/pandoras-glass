@@ -9,8 +9,11 @@ local results = require("results")
 
 local MAGIC, NOTHING_IN_FILE, MOST_BYTES = "\127ELF", 8, 2 ^ 24
 
-local function text_property(name, text) return { is = "text", name = name, text = text } end
---: is_function(text_property, { String, String }, { property.Text })
+local function text_property(name, text)
+	--: is(name, String); is(text, String)
+	--: returns(property.Text)
+	return { is = "text", name = name, text = text }
+end
 
 return function(tools)
 	--: is(tools, results.Tools)

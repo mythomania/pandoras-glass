@@ -32,41 +32,42 @@ local DEEPEST = 400
 local function object(is, fields)
 	--: is(is, String)
 	--: is(fields, Fields)
+	--: returns(Json)
 	fields.is = is
 	return { is = "object", fields = fields }
 end
---: is_function(object, { String, Fields }, { Json })
 local function list_of(all, write)
 	--: is(all, List(T))
 	--: is(write, Function({ T }, { Json }))
+	--: returns(Json)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do items[i] = write(one) end
 	return { is = "list", items = items }
 end
---: is_function(list_of, { List(T), Function({ T }, { Json }) }, { Json })
 
 local function moving(value)
 	--: is(value, values.Moving)
+	--: returns(Json)
 	return object("moving", { points = list_of(value.points, function(point)
 		--: is(point, values.Point)
 		return { is = "object", fields = { at_seconds = point.at_seconds, value = point.value, to_next = point.to_next } }
 	end) })
 end
---: is_function(moving, { values.Moving }, { Json })
 local function written_value(value)
 	--: is(value, values.Value)
+	--: returns(Json)
 	if type(value) == "number" then return value end
 	return moving(value)
 end
---: is_function(written_value, { values.Value }, { Json })
 local function written_color(color)
 	--: is(color, images.Color)
+	--: returns(Json)
 	return { is = "object", fields = { red = color.red, green = color.green, blue = color.blue, opacity = color.opacity } }
 end
---: is_function(written_color, { images.Color }, { Json })
 
 local function written_formula(formula)
 	--: is(formula, Formula)
+	--: returns(Json)
 	if type(formula) == "number" then return formula
 	elseif formula.is == "moving" then return moving(formula)
 	elseif formula.is == "color of" then return object("color of", { picture = formula.picture, channel = formula.channel })
@@ -77,14 +78,17 @@ local function written_formula(formula)
 	elseif formula.is == "sine" then return object("sine", { of_radians = written_formula(formula.of_radians) })
 	else return object("if less", { a = written_formula(formula.a), b = written_formula(formula.b), then_ = written_formula(formula.then_), otherwise = written_formula(formula.otherwise) }) end
 end
---: is_function(written_formula, { Formula }, { Json })
 
 local function written_picture(picture, names, fail)
 	--: is(picture, Picture)
 	--: is(names, Names)
 	--: is(fail, Function({ String }, {}))
-	local function inside(one) return written_picture(one, names, fail) end
-	--: is_function(inside, { Picture }, { Json })
+	--: returns(Json)
+	local function inside(one)
+		--: is(one, Picture)
+		--: returns(Json)
+		return written_picture(one, names, fail)
+	end
 	local value, fields = written_value, {}
 	--: is(fields, Fields)
 	if picture.is == "given" then
@@ -141,14 +145,17 @@ local function written_picture(picture, names, fail)
 	end
 	return object(picture.is, fields)
 end
---: is_function(written_picture, { Picture, Names, Function({ String }, {}) }, { Json })
 
 local function written_sound(sound, names, fail)
 	--: is(sound, Sound)
 	--: is(names, Names)
 	--: is(fail, Function({ String }, {}))
-	local function inside(one) return written_sound(one, names, fail) end
-	--: is_function(inside, { Sound }, { Json })
+	--: returns(Json)
+	local function inside(one)
+		--: is(one, Sound)
+		--: returns(Json)
+		return written_sound(one, names, fail)
+	end
 	local fields = {} --: is(fields, Fields)
 	if sound.is == "given" then
 		local name = names.sound(sound.source)
@@ -178,12 +185,12 @@ local function written_sound(sound, names, fail)
 	end
 	return object(sound.is, fields)
 end
---: is_function(written_sound, { Sound, Names, Function({ String }, {}) }, { Json })
 
 local function written_texts(texts, names, fail)
 	--: is(texts, films.Texts)
 	--: is(names, Names)
 	--: is(fail, Function({ String }, {}))
+	--: returns(Json)
 	local fields = {} --: is(fields, Fields)
 	if texts.is == "given" then
 		local name = names.texts(texts)
@@ -201,27 +208,30 @@ local function written_texts(texts, names, fail)
 	end) end
 	return object(texts.is, fields)
 end
---: is_function(written_texts, { films.Texts, Names, Function({ String }, {}) }, { Json })
 
 function M.write(film, names)
 	--: is(film, films.Film)
 	--: is(names, Names)
+	--: returns(Optional(String), Optional(String))
 	local problem = films.problem_of(film)
-	local function fail(why) problem = problem or why end
-	--: is_function(fail, { String }, {})
+	local function fail(why)
+		--: is(why, String)
+		--: returns()
+		problem = problem or why
+	end
 	if problem then return nil, problem end
 	local function track(what, own, language, title)
 		--: is(what, String)
 		--: is(own, Json)
 		--: is(language, Optional(String))
 		--: is(title, Optional(String))
+		--: returns(Json)
 		local fields = {} --: is(fields, Fields)
 		fields[what] = own
 		if language then fields.language = language end
 		if title then fields.title = title end
 		return { is = "object", fields = fields }
 	end
-	--: is_function(track, { String, Json, Optional(String), Optional(String) }, { Json })
 	local about = {} --: is(about, Fields)
 	for name, value in pairs(film.about) do about[name] = value end
 	local fields = { version = VERSION, seconds = film.seconds, about = { is = "object", fields = about },
@@ -235,7 +245,6 @@ function M.write(film, names)
 	if problem then return nil, problem end
 	return json.write(object("film", fields)), nil
 end
---: is_function(M.write, { films.Film, Names }, { Optional(String), Optional(String) })
 
 -- Reading ---------------------------------------------------------------------
 
@@ -245,69 +254,70 @@ end
 local function fields_of(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Fields)
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	reader.fail("something is missing")
 	local none = {} --: is(none, Fields)
 	return none
 end
---: is_function(fields_of, { Reader, Optional(Json) }, { Fields })
 local function items_of(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	reader.fail("a list is missing")
 	local none = {} --: is(none, List(Json))
 	return none
 end
---: is_function(items_of, { Reader, Optional(Json) }, { List(Json) })
 local function number(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Number)
 	if type(value) == "number" then return value end
 	reader.fail("a number is missing")
 	return 1
 end
---: is_function(number, { Reader, Optional(Json) }, { Number })
 local function maybe_number(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	if value == nil then return nil end
 	return number(reader, value)
 end
---: is_function(maybe_number, { Reader, Optional(Json) }, { Optional(Number) })
 local function text(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	if type(value) == "string" then return value end
 	reader.fail("a text is missing")
 	return ""
 end
---: is_function(text, { Reader, Optional(Json) }, { String })
 local function maybe_text(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	if value == nil then return nil end
 	return text(reader, value)
 end
---: is_function(maybe_text, { Reader, Optional(Json) }, { Optional(String) })
 local function word(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns()
 	reader.fail("what is " .. (type(value) == "string" and value or "missing") .. " isn't known here")
 end
---: is_function(word, { Reader, Optional(Json) }, {})
 
 local function mixing(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Optional(pictures.Mixing))
 	if value == nil then return nil elseif value == "light" then return "light" elseif value == "sRGB" then return "sRGB" end
 	word(reader, value)
 	return nil
 end
---: is_function(mixing, { Reader, Optional(Json) }, { Optional(pictures.Mixing) })
 local function read_moving(reader, fields)
 	--: is(reader, Reader)
 	--: is(fields, Fields)
+	--: returns(values.Moving)
 	local points = {} --: is(points, List(values.Point))
 	for i, one in ipairs(items_of(reader, fields.points)) do
 		local own = fields_of(reader, one)
@@ -318,32 +328,35 @@ local function read_moving(reader, fields)
 	end
 	return { is = "moving", points = points }
 end
---: is_function(read_moving, { Reader, Fields }, { values.Moving })
 local function value_of(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(values.Value)
 	if type(value) == "number" then return value end
 	local fields = fields_of(reader, value)
 	if fields.is ~= "moving" then reader.fail("a number is missing") end
 	return read_moving(reader, fields)
 end
---: is_function(value_of, { Reader, Optional(Json) }, { values.Value })
 local function color_of(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(images.Color)
 	local fields = fields_of(reader, value)
 	return { red = number(reader, fields.red), green = number(reader, fields.green), blue = number(reader, fields.blue), opacity = number(reader, fields.opacity) }
 end
---: is_function(color_of, { Reader, Optional(Json) }, { images.Color })
 
 local function formula_of(reader, value)
 	--: is(reader, Reader)
 	--: is(value, Optional(Json))
+	--: returns(Formula)
 	if type(value) == "number" then return value end
 	local fields = fields_of(reader, value)
 	local is = fields.is
-	local function part(name) return formula_of(reader, fields[name]) end
-	--: is_function(part, { String }, { Formula })
+	local function part(name)
+		--: is(name, String)
+		--: returns(Formula)
+		return formula_of(reader, fields[name])
+	end
 	local all = {} --: is(all, List(Formula))
 	if is == "sum" or is == "product" or is == "least" or is == "greatest" then for i, one in ipairs(items_of(reader, fields.of)) do all[i] = formula_of(reader, one) end end
 	if is == "moving" then return read_moving(reader, fields)
@@ -367,20 +380,29 @@ local function formula_of(reader, value)
 	word(reader, is)
 	return 0
 end
---: is_function(formula_of, { Reader, Optional(Json) }, { Formula })
 
 local function picture_of(reader, json_value)
 	--: is(reader, Reader)
 	--: is(json_value, Optional(Json))
+	--: returns(Picture)
 	local fields = fields_of(reader, json_value)
 	local is, nothing = fields.is, { is = "color", color = { red = 0, green = 0, blue = 0, opacity = 0 } }
 	--: is(nothing, Picture)
-	local function n(name) return number(reader, fields[name]) end
-	--: is_function(n, { String }, { Number })
-	local function v(name) return value_of(reader, fields[name]) end
-	--: is_function(v, { String }, { values.Value })
-	local function p(name) return picture_of(reader, fields[name]) end
-	--: is_function(p, { String }, { Picture })
+	local function n(name)
+		--: is(name, String)
+		--: returns(Number)
+		return number(reader, fields[name])
+	end
+	local function v(name)
+		--: is(name, String)
+		--: returns(values.Value)
+		return value_of(reader, fields[name])
+	end
+	local function p(name)
+		--: is(name, String)
+		--: returns(Picture)
+		return picture_of(reader, fields[name])
+	end
 	local mixed = mixing(reader, fields.mixing)
 	if is == "given" then
 		local source = reader.things.picture(text(reader, fields.name))
@@ -453,16 +475,18 @@ local function picture_of(reader, json_value)
 	word(reader, is)
 	return nothing
 end
---: is_function(picture_of, { Reader, Optional(Json) }, { Picture })
 
 local function sound_of(reader, json_value)
 	--: is(reader, Reader)
 	--: is(json_value, Optional(Json))
+	--: returns(Sound)
 	local fields = fields_of(reader, json_value)
 	local is, nothing = fields.is, { is = "silence" }
 	--: is(nothing, Sound)
-	local function s() return sound_of(reader, fields.sound) end
-	--: is_function(s, {}, { Sound })
+	local function s()
+		--: returns(Sound)
+		return sound_of(reader, fields.sound)
+	end
 	if is == "given" then
 		local source = reader.things.sound(text(reader, fields.name))
 		if source then return { is = "given", source = source } end
@@ -501,11 +525,11 @@ local function sound_of(reader, json_value)
 	word(reader, is)
 	return nothing
 end
---: is_function(sound_of, { Reader, Optional(Json) }, { Sound })
 
 local function texts_of(reader, json_value)
 	--: is(reader, Reader)
 	--: is(json_value, Optional(Json))
+	--: returns(films.Texts)
 	local fields = fields_of(reader, json_value)
 	local is, lines = fields.is, {}
 	--: is(lines, List(films.Line))
@@ -529,11 +553,11 @@ local function texts_of(reader, json_value)
 	else word(reader, is) end
 	return { is = "lines", lines = lines }
 end
---: is_function(texts_of, { Reader, Optional(Json) }, { films.Texts })
 
 function M.read(content, things)
 	--: is(content, String)
 	--: is(things, Things)
+	--: returns(Optional(films.Film), Optional(String))
 	if not json.is_utf8(content) then return nil, "this isn't text" end
 	local value, why = json.read(content, DEEPEST)
 	if value == nil then return nil, why end
@@ -563,6 +587,5 @@ function M.read(content, things)
 	if problem then return nil, problem end
 	return film, nil
 end
---: is_function(M.read, { String, Things }, { Optional(films.Film), Optional(String) })
 
 return M

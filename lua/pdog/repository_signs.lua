@@ -37,15 +37,16 @@ local SIGNS = {
 
 function M.sign(status)
 	--: is(status, states.Status)
+	--: returns(Optional(Sign))
 	local one = SIGNS[status]
 	if not one then return nil end
 	local sign = { text = one.text, label = one.label, state = one.state } --: is(sign, Sign)
 	return sign
 end
---: is_function(M.sign, { states.Status }, { Optional(Sign) })
 
 function M.says(place)
 	--: is(place, Optional(states.Place))
+	--: returns(Optional(String))
 	if not place then return nil end
 	local branch, version = place.branch, place.version
 	local name = branch or version and "No branch, at " .. version
@@ -57,10 +58,10 @@ function M.says(place)
 	if behind > 0 then far[#far + 1] = ("%d behind"):format(behind) end
 	return name .. " · " .. table.concat(far, ", ") .. " " .. upstream
 end
---: is_function(M.says, { Optional(states.Place) }, { Optional(String) })
 
 function M.supply(supply, signs)
 	--: is(supply, arranging.Supply); is(signs, Signs)
+	--: returns(arranging.Supply)
 	local own = { keys = supply.keys, mark = function(key)
 		local mark, status = supply.mark(key), signs.status(key)
 		-- Another mark with another status, so that it's filed again.
@@ -90,6 +91,5 @@ function M.supply(supply, signs)
 	end } --: is(own, arranging.Supply)
 	return own
 end
---: is_function(M.supply, { arranging.Supply, Signs }, { arranging.Supply })
 
 return M

@@ -26,6 +26,7 @@ local WORDS = { [101] = "Switching Protocols", [200] = "OK", [202] = "Accepted",
 function M.read(text, most_of)
 	--: is(text, String)
 	--: is(most_of, Optional(Function({ Request }, { Number })))
+	--: returns(Optional(Request), Optional(Number))
 	local stop = text:find("\r\n\r\n", 1, true)
 	if not stop then
 		if #text > MOST then error("a request that is too long", 0) end
@@ -60,12 +61,12 @@ function M.read(text, most_of)
 	if missing > 0 then return nil end
 	return request, 0
 end
---: is_function(M.read, { String, Optional(Function({ Request }, { Number })) }, { Optional(Request), Optional(Number) })
 
 local function head(status, headers, last)
 	--: is(status, Number)
 	--: is(headers, List(Header))
 	--: is(last, String)
+	--: returns(String)
 	local out = { ("HTTP/1.1 %d %s\r\n"):format(status, WORDS[status] or "") }
 	--: is(out, List(String))
 	for _, header in ipairs(headers) do
@@ -75,7 +76,6 @@ local function head(status, headers, last)
 	out[#out + 1] = last .. "\r\n"
 	return table.concat(out)
 end
---: is_function(head, { Number, List(Header), String }, { String })
 
 function M.answer(status, headers, body, without_body)
 	--: is(status, Number)
@@ -90,20 +90,21 @@ end
 
 function M.head(status, headers, size)
 	--: is(status, Number); is(headers, List(Header)); is(size, Optional(Number))
+	--: returns(String)
 	return head(status, headers, (size and ("Content-Length: %.0f"):format(size) or "Transfer-Encoding: chunked") .. "\r\nConnection: close\r\n")
 end
---: is_function(M.head, { Number, List(Header), Optional(Number) }, { String })
 
 M.LAST_CHUNK = "0\r\n\r\n"
 -- One without anything in it would end the body.
 function M.chunk(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	return bytes == "" and "" or ("%x\r\n"):format(#bytes) .. bytes .. "\r\n"
 end
---: is_function(M.chunk, { String }, { String })
 
 function M.range(request, size, tag)
 	--: is(request, Request); is(size, Number); is(tag, Optional(String))
+	--: returns(Optional(Number), Optional(OneOf(Number, Boolean)))
 	local said, only_if = request.headers.range, request.headers["if-range"]
 	if not said or only_if and only_if ~= tag then return nil end
 	-- Several at once may be answered with all of it (RFC 9110, section 14.2).
@@ -120,21 +121,21 @@ function M.range(request, size, tag)
 	if first >= size then return nil, true end
 	return first, last and math.min(size, last + 1) or size
 end
---: is_function(M.range, { Request, Number, Optional(String) }, { Optional(Number), Optional(OneOf(Number, Boolean)) })
 
 function M.takes(request, encoding)
 	--: is(request, Request)
 	--: is(encoding, String)
+	--: returns(Boolean)
 	for part in (request.headers["accept-encoding"] or ""):lower():gmatch("[^,]+") do
 		if part:match("^%s*([^;%s]*)") == encoding then return (tonumber(part:match(";%s*q=([%d.]*)") or "1") or 0) > 0 end
 	end
 	return false
 end
---: is_function(M.takes, { Request, String }, { Boolean })
 
 function M.cookies(request, name)
 	--: is(request, Request)
 	--: is(name, String)
+	--: returns(List(String))
 	local values = {}
 	--: is(values, List(String))
 	for part in (request.headers.cookie or ""):gmatch("[^;]+") do
@@ -143,6 +144,5 @@ function M.cookies(request, name)
 	end
 	return values
 end
---: is_function(M.cookies, { Request, String }, { List(String) })
 
 return M

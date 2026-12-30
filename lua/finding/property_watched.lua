@@ -28,15 +28,15 @@ end
 
 function kinds.Text(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Text, Text))
 	local function note(value)
 		--: is(value, property.Text)
+		--: returns(Text)
 		local own = { is = "text", name = value.name, text = watching.content(keeps(watcher, "Text.text")).note(value.text) } --: is(own, Text)
 		return own
 	end
-	--: is_function(note, { property.Text }, { Text })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Text, { Watcher }, { watching.Kind(property.Text, Text) })
 function texts.Text(value)
 	--: is(value, Text)
 	return watching.fields("Text", watching.field("name", watching.quoted(value.name)) .. watching.field("text", watching.content_text(value.text)))
@@ -44,13 +44,15 @@ end
 
 function kinds.UnreadText(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.UnreadText, property.UnreadText))
 	local function unwrap(value)
 		--: is(value, property.UnreadText)
+		--: returns(property.UnreadText)
 		return UnreadText_originals[value] or value
 	end
-	--: is_function(unwrap, { property.UnreadText }, { property.UnreadText })
 	local function wrap(value)
 		--: is(value, property.UnreadText)
+		--: returns(property.UnreadText)
 		local own_read = value.read
 		local kept = {} --: is(kept, List(property.UnreadText))
 		local function on() return kept[1] or value end
@@ -65,10 +67,8 @@ function kinds.UnreadText(watcher)
 		UnreadText_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { property.UnreadText }, { property.UnreadText })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.UnreadText, { Watcher }, { watching.Kind(property.UnreadText, property.UnreadText) })
 function texts.UnreadText(value)
 	--: is(value, property.UnreadText)
 	return watching.fields("UnreadText", watching.field("name", watching.quoted(value.name)))
@@ -81,27 +81,30 @@ function walks.UnreadText(value, visitor)
 end
 
 function kinds.OwnNumber(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.OwnNumber, property.OwnNumber))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.OwnNumber, { Watcher }, { watching.Kind(property.OwnNumber, property.OwnNumber) })
 function texts.OwnNumber(value)
 	--: is(value, property.OwnNumber)
 	return watching.fields("OwnNumber", watching.field("name", watching.quoted(value.name)) .. watching.field("number", watching.number_text(value.number)))
 end
 
 function kinds.Time(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.Time, property.Time))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Time, { Watcher }, { watching.Kind(property.Time, property.Time) })
 function texts.Time(value)
 	--: is(value, property.Time)
 	return watching.fields("Time", watching.field("name", watching.quoted(value.name)) .. watching.field("unix_seconds", watching.number_text(value.unix_seconds)))
 end
 
 function kinds.YesOrNo(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.YesOrNo, property.YesOrNo))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.YesOrNo, { Watcher }, { watching.Kind(property.YesOrNo, property.YesOrNo) })
 function texts.YesOrNo(value)
 	--: is(value, property.YesOrNo)
 	return watching.fields("YesOrNo", watching.field("name", watching.quoted(value.name)) .. watching.field("is_so", watching.boolean_text(value.is_so)))
@@ -109,6 +112,7 @@ end
 
 function kinds.Property(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Property, Property))
 	local function note(value)
 		--: is(value, property.Property)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
@@ -118,7 +122,6 @@ function kinds.Property(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Property, { Watcher }, { watching.Kind(property.Property, Property) })
 function texts.Property(value)
 	--: is(value, Property)
 		if value.is == "text" then return texts.Text(value)
@@ -128,9 +131,10 @@ function texts.Property(value)
 end
 
 function kinds.Has(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.Has, property.Has))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Has, { Watcher }, { watching.Kind(property.Has, property.Has) })
 function texts.Has(value)
 	--: is(value, property.Has)
 	return watching.fields("Has", watching.field("name", watching.quoted(value.name)))
@@ -138,15 +142,15 @@ end
 
 function kinds.TextHas(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.TextHas, TextHas))
 	local function note(value)
 		--: is(value, property.TextHas)
+		--: returns(TextHas)
 		local own = { is = "text has", name = value.name, text = watching.content(keeps(watcher, "TextHas.text")).note(value.text) } --: is(own, TextHas)
 		return own
 	end
-	--: is_function(note, { property.TextHas }, { TextHas })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextHas, { Watcher }, { watching.Kind(property.TextHas, TextHas) })
 function texts.TextHas(value)
 	--: is(value, TextHas)
 	return watching.fields("TextHas", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("text", watching.content_text(value.text)))
@@ -154,42 +158,45 @@ end
 
 function kinds.TextIs(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.TextIs, TextIs))
 	local function note(value)
 		--: is(value, property.TextIs)
+		--: returns(TextIs)
 		local own = { is = "text is", name = value.name, text = watching.content(keeps(watcher, "TextIs.text")).note(value.text) } --: is(own, TextIs)
 		return own
 	end
-	--: is_function(note, { property.TextIs }, { TextIs })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextIs, { Watcher }, { watching.Kind(property.TextIs, TextIs) })
 function texts.TextIs(value)
 	--: is(value, TextIs)
 	return watching.fields("TextIs", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.NumberFromTo(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.NumberFromTo, property.NumberFromTo))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.NumberFromTo, { Watcher }, { watching.Kind(property.NumberFromTo, property.NumberFromTo) })
 function texts.NumberFromTo(value)
 	--: is(value, property.NumberFromTo)
 	return watching.fields("NumberFromTo", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("from", watching.optional_text(watching.number_text)(value.from)) .. watching.field("to", watching.optional_text(watching.number_text)(value.to)))
 end
 
 function kinds.TimeFromBefore(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.TimeFromBefore, property.TimeFromBefore))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.TimeFromBefore, { Watcher }, { watching.Kind(property.TimeFromBefore, property.TimeFromBefore) })
 function texts.TimeFromBefore(value)
 	--: is(value, property.TimeFromBefore)
 	return watching.fields("TimeFromBefore", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("from_unix_seconds", watching.optional_text(watching.number_text)(value.from_unix_seconds)) .. watching.field("before_unix_seconds", watching.optional_text(watching.number_text)(value.before_unix_seconds)))
 end
 
 function kinds.IsSo(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(property.IsSo, property.IsSo))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.IsSo, { Watcher }, { watching.Kind(property.IsSo, property.IsSo) })
 function texts.IsSo(value)
 	--: is(value, property.IsSo)
 	return watching.fields("IsSo", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("is_so", watching.boolean_text(value.is_so)))
@@ -197,15 +204,15 @@ end
 
 function kinds.Not(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Not, Not))
 	local function note(value)
 		--: is(value, property.Not)
+		--: returns(Not)
 		local own = { is = "not", condition = kinds.Condition(watcher).note(value.condition) } --: is(own, Not)
 		return own
 	end
-	--: is_function(note, { property.Not }, { Not })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Not, { Watcher }, { watching.Kind(property.Not, Not) })
 function texts.Not(value)
 	--: is(value, Not)
 	return watching.fields("Not", watching.field("condition", texts.Condition(value.condition)))
@@ -213,15 +220,15 @@ end
 
 function kinds.AnyOf(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.AnyOf, AnyOf))
 	local function note(value)
 		--: is(value, property.AnyOf)
+		--: returns(AnyOf)
 		local own = { is = "any of", conditions = watching.list(kinds.Condition(watcher)).note(value.conditions) } --: is(own, AnyOf)
 		return own
 	end
-	--: is_function(note, { property.AnyOf }, { AnyOf })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.AnyOf, { Watcher }, { watching.Kind(property.AnyOf, AnyOf) })
 function texts.AnyOf(value)
 	--: is(value, AnyOf)
 	return watching.fields("AnyOf", watching.field("conditions", watching.list_text(texts.Condition)(value.conditions)))
@@ -229,6 +236,7 @@ end
 
 function kinds.Condition(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(property.Condition, Condition))
 	local function note(value)
 		--: is(value, property.Condition)
 		if value.is == "has" then return kinds.Has(watcher).note(value)
@@ -242,7 +250,6 @@ function kinds.Condition(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Condition, { Watcher }, { watching.Kind(property.Condition, Condition) })
 function texts.Condition(value)
 	--: is(value, Condition)
 		if value.is == "has" then return texts.Has(value)
@@ -258,9 +265,9 @@ end
 function M.UnreadText(value, watcher)
 	--: is(value, property.UnreadText)
 	--: is(watcher, Watcher)
+	--: returns(property.UnreadText)
 	return kinds.UnreadText(watcher).wrap(value)
 end
---: is_function(M.UnreadText, { property.UnreadText, Watcher }, { property.UnreadText })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -270,9 +277,9 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	return texts.UnreadText(call.on) .. ": read()" .. watching.result_text(watching.optional_text(watching.content_text))(call.result)
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

@@ -14,15 +14,16 @@ return function(sys)
 	local c, room = sys.c, 64
 	local function scale_of(screens)
 		--: is(screens, List(desks.Screen))
+		--: returns(Optional(Number))
 		local first = screens[1]
 		for _, one in ipairs(screens) do if first and one.scale ~= first.scale then return nil end end
 		return first and first.scale
 	end
-	--: is_function(scale_of, { List(desks.Screen) }, { Optional(Number) })
 	if not scale_of(sys.desk.screens()) then return nil end
 
 	local function look(told)
 		--: is(told, Function({ Optional(stands.Standing) }, {}))
+		--: returns()
 		local screens = sys.desk.screens()
 		local scale = scale_of(screens)
 		if not scale then return told(nil) end
@@ -47,7 +48,6 @@ return function(sys)
 		end
 		told(standing)
 	end
-	--: is_function(look, { Function({ Optional(stands.Standing) }, {}) }, {})
 
 	local out = { look = look, focus = function(tag)
 		for window in pairs(sys.windows) do if window.tag == tag then window:go_to() end end

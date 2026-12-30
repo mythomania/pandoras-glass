@@ -70,6 +70,7 @@ local PROP, WANTED = dtd.name(DAV, "prop"), "properties by name"
 function M.service(texts, methods)
 	--: is(texts, Texts)
 	--: is(methods, String)
+	--: returns(Read)
 	local reader = dtd.reader()
 	reader.read(texts.dav, DAV)
 	reader.read(texts.kinds, DAV)
@@ -102,6 +103,7 @@ function M.service(texts, methods)
 	-- What is asked for are names; what is set, and what comes back, are values.
 	local function asking(type_)
 		--: is(type_, Type)
+		--: returns(Type)
 		local record = types.as_record(types.flat(type_, names))
 		if not record then return type_ end
 		local own = {}
@@ -112,7 +114,6 @@ function M.service(texts, methods)
 		end
 		return { is = "record", fields = own, others = nil }
 	end
-	--: is_function(asking, { Type }, { Type })
 
 	-- From the registry of IANA: "PROPFIND yes yes": safe, and the same if done twice.
 	local effects = {}
@@ -202,13 +203,13 @@ function M.service(texts, methods)
 	end
 	return { about = { name = "WebDAV", about = "", operations = operations, names = names, gaps = {} }, routes = list }
 end
---: is_function(M.service, { Texts, String }, { Read })
 
 function M.connect(tools, reach, read, options)
 	--: is(tools, routes.Tools)
 	--: is(reach, streams.Reach)
 	--: is(read, Read)
 	--: is(options, routes.Options)
+	--: returns(services.Connection)
 	local below = routes.connect(tools, reach, read.about, read.routes, options)
 	return { about = below.about, call = function(name, arguments, hearing)
 		-- The path is escaped again on its way.
@@ -219,6 +220,5 @@ function M.connect(tools, reach, read, options)
 		return below.call(name, own, hearing)
 	end }
 end
---: is_function(M.connect, { routes.Tools, streams.Reach, Read, routes.Options }, { services.Connection })
 
 return M

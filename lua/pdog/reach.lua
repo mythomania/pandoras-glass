@@ -29,6 +29,7 @@ local WRONG = "Invalid response."
 function M.here(reached, types)
 	--: is(reached, reaching.Reached)
 	--: is(types, described.Types)
+	--: returns(Reach)
 	return { types = types, way_of = function(at, name, given) return reached:way_of(at, name, given) end,
 		way_beside = function(at, key) return reached:way_beside(at, key) end,
 		find = function(at, told)
@@ -56,6 +57,5 @@ function M.here(reached, types)
 		end,
 		follow = function(at, name, hear) return reached:follow(at, name, hear) end }
 end
---: is_function(M.here, { reaching.Reached, described.Types }, { Reach })
 
 return M

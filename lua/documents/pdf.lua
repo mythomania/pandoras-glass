@@ -27,6 +27,7 @@ end
 
 function M.reader(options)
 	--: is(options, Options)
+	--: returns(documents.Reader)
 	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, environment = {}, is_busy = function() return false end })
 	return { formats = { formats.pdf }, read = function(original, told)
 		--: is(original, documents.Original)
@@ -66,6 +67,7 @@ function M.reader(options)
 				end
 				local function look(element)
 					--: is(element, tags.Element)
+					--: returns()
 					for _, one in ipairs(children(element, nil)) do
 						if one.name == "page" then page(one)
 						elseif one.name == "title" then
@@ -75,7 +77,6 @@ function M.reader(options)
 						else look(one) end
 					end
 				end
-				--: is_function(look, { tags.Element }, {})
 				look(top)
 				if not has_text then return done(results.failed("there is no text in it, only pictures")) end
 				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil }
@@ -87,6 +88,5 @@ function M.reader(options)
 		end, told)
 	end }
 end
---: is_function(M.reader, { Options }, { documents.Reader })
 
 return M

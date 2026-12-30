@@ -37,11 +37,11 @@ function M.new(on, where, w, h)
 	--: is(on, On)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
+	--: returns(Tagged)
 	local self = setmetatable({ on = on }, Tagged)
 	self:change(where, w, h)
 	return self
 end
---: is_function(M.new, { On, places.Pinned, Number, Number }, { Tagged })
 
 function Tagged:change(where, w, h)
 	--: is(where, places.Pinned)

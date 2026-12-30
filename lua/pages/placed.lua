@@ -28,10 +28,10 @@ local M = {}
 
 function M.new(x, y, w, h)
 	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns(Placed)
 	return { x = x, y = y, w = w, h = h, style = nil, fills = {}, element = nil, content = nil, content_x = 0, content_y = 0, content_w = w, content_h = h, children = {}, has_top = true, has_bottom = true, is_cut = false, opacity = 1, first = nil, last = nil,
 		is_visible = true }
 end
---: is_function(M.new, { Number, Number, Number, Number }, { Placed })
 
 function M.edge(edge)
 	--: is(edge, Edge)
@@ -48,9 +48,9 @@ end
 -- Border and padding. of: what percentages are of.
 function M.edges(style, of)
 	--: is(style, Style); is(of, Number)
+	--: returns(Edges)
 	return { top = M.edge(style.border_top) + math.max(0, M.at(style.padding_top, of)), right = M.edge(style.border_right) + math.max(0, M.at(style.padding_right, of)),
 		bottom = M.edge(style.border_bottom) + math.max(0, M.at(style.padding_bottom, of)), left = M.edge(style.border_left) + math.max(0, M.at(style.padding_left, of)) }
 end
---: is_function(M.edges, { Style, Number }, { Edges })
 
 return M

@@ -9,6 +9,7 @@ local M = {}
 -- The comment of the YAML extension, and that of the TOML ones (Taplo, Even Better TOML).
 function M.in_file(format, text, named)
 	--: is(format, String); is(text, String); is(named, Optional(String))
+	--: returns(Optional(String))
 	if format == "yaml" then
 		for line in text:gmatch("[^\n]+") do
 			local said = line:match("^%s*#%s*yaml%-language%-server%s*:.-%$schema=(%S+)")
@@ -23,13 +24,13 @@ function M.in_file(format, text, named)
 	end
 	return named
 end
---: is_function(M.in_file, { String, String, Optional(String) }, { Optional(String) })
 
 -- Nobody writes more braces than that; a pattern may be a stranger's.
 local MOST_BRACES, MOST_STEPS = 64, 20000
 
 local function without_braces(pattern, out)
 	--: is(pattern, String); is(out, List(String))
+	--: returns()
 	local before, inner, after = pattern:match("^([^{]*){([^{}]*)}(.*)$")
 	if not before or not inner or not after or #out > MOST_BRACES then
 		out[#out + 1] = pattern
@@ -37,11 +38,11 @@ local function without_braces(pattern, out)
 	end
 	for one in (inner .. ","):gmatch("([^,]*),") do without_braces(before .. one .. after, out) end
 end
---: is_function(without_braces, { String, List(String) }, {})
 
 local steps = 0
 local function fits(pattern, p, path, at)
 	--: is(pattern, String); is(p, Number); is(path, String); is(at, Number)
+	--: returns(Boolean)
 	while p <= #pattern do
 		steps = steps + 1
 		if steps > MOST_STEPS then return false end
@@ -87,10 +88,10 @@ local function fits(pattern, p, path, at)
 	end
 	return at > #path
 end
---: is_function(fits, { String, Number, String, Number }, { Boolean })
 
 function M.fits(patterns, path)
 	--: is(patterns, List(String)); is(path, String)
+	--: returns(Boolean)
 	local is_it, rest = false, path:gsub("^/", "")
 	for _, one in ipairs(patterns) do
 		local is_out = one:sub(1, 1) == "!"
@@ -106,10 +107,10 @@ function M.fits(patterns, path)
 	end
 	return is_it
 end
---: is_function(M.fits, { List(String), String }, { Boolean })
 
 function M.listed(list, path)
 	--: is(list, String); is(path, String)
+	--: returns(List(String))
 	local out, name = {}, path:match("[^/]*$") or path --: is(out, List(String))
 	for line in list:gmatch("[^\n]+") do
 		local address, rest = line:match("^([^#\t][^\t]*)\t(.*)$")
@@ -125,6 +126,5 @@ function M.listed(list, path)
 	end
 	return out
 end
---: is_function(M.listed, { String, String }, { List(String) })
 
 return M

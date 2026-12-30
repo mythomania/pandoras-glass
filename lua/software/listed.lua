@@ -67,18 +67,19 @@ local PART = 128
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
 local function key_of(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end))
 end
---: is_function(key_of, { String }, { String })
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 
 local function need_of(need)
 	--: is(need, Optional(sources.Need))
+	--: returns(String)
 	if not need then return "no" end
 	local words = {} --: is(words, List(String))
 	if need.privileges then words[#words + 1] = "privileges" end
@@ -87,10 +88,10 @@ local function need_of(need)
 	if restart then words[#words + 1] = "restart=" .. restart end
 	return table.concat(words, "\t")
 end
---: is_function(need_of, { Optional(sources.Need) }, { String })
 
 function M.listing(o)
 	--: is(o, Options)
+	--: returns(Listed)
 	local tools, disk = o.tools, o.disk
 	local known = nil --: is(known, Optional(List(Joined)))
 	local by_key, by_member = {}, {} --: is(by_key, Map(String, Joined)); is(by_member, Map(String, Joined))
@@ -99,6 +100,7 @@ function M.listing(o)
 	-- The row that a file belongs to, by the first source that claims it.
 	local function owner_of(path, but)
 		--: is(path, String); is(but, Optional(sources.Source))
+		--: returns(Optional(Joined))
 		for _, source in ipairs(o.sources) do
 			local key = source ~= but and source.find_owner(path) or nil
 			local joined = key and by_member[source.id .. "/" .. key]
@@ -106,10 +108,10 @@ function M.listing(o)
 		end
 		return nil
 	end
-	--: is_function(owner_of, { String, Optional(sources.Source) }, { Optional(Joined) })
 
 	local function take_entry(joined, path)
 		--: is(joined, Joined); is(path, String)
+		--: returns()
 		local own = entries.read(disk.read_file(path) or "")
 		if own.Type ~= "Application" then return end
 		joined.ids[#joined.ids + 1] = (path:match("([^/]+)%.desktop$")) or path
@@ -120,10 +122,10 @@ function M.listing(o)
 		joined.shown = joined.shown + 1
 		joined.name = joined.shown == 1 and title or (joined.members[1] and joined.members[1].package.name or joined.name)
 	end
-	--: is_function(take_entry, { Joined, String }, {})
 
 	local function join(lists)
 		--: is(lists, List(List(Member)))
+		--: returns(List(Joined))
 		local all, by_folder = {}, {} --: is(all, List(Joined)); is(by_folder, Map(String, Joined))
 		by_key, by_member = {}, {}
 		local launchers = {} --: is(launchers, List(Member))
@@ -194,19 +196,19 @@ function M.listing(o)
 		end
 		return all
 	end
-	--: is_function(join, { List(List(Member)) }, { List(Joined) })
 
 	local function lines_of(all)
 		--: is(all, List(Joined))
+		--: returns(String)
 		local lines = {} --: is(lines, List(String))
 		for i, one in ipairs(all) do lines[i] = one.key .. "\t" .. one.name end
 		table.sort(lines)
 		return table.concat(lines, "\n")
 	end
-	--: is_function(lines_of, { List(Joined) }, { String })
 
 	local function settings_of(joined)
 		--: is(joined, Joined)
+		--: returns(Optional(String), Boolean)
 		local names = {} --: is(names, List(String))
 		for _, member in ipairs(joined.members) do
 			local settings = member.package.settings
@@ -224,10 +226,10 @@ function M.listing(o)
 		end
 		return nil, false
 	end
-	--: is_function(settings_of, { Joined }, { Optional(String), Boolean })
 
 	local function running_of(joined)
 		--: is(joined, Joined)
+		--: returns(String)
 		local lines = {} --: is(lines, List(String))
 		for _, process in ipairs(o.running()) do
 			local owner = owner_of(process.program, nil)
@@ -241,10 +243,10 @@ function M.listing(o)
 		end
 		return table.concat(lines, "\n")
 	end
-	--: is_function(running_of, { Joined }, { String })
 
 	local function row_of(joined, is_whole)
 		--: is(joined, Joined); is(is_whole, Boolean)
+		--: returns(rows.Row)
 		local all = {} --: is(all, List(property.Property))
 		local first = joined.members[1]
 		local package = first and first.package
@@ -293,13 +295,14 @@ function M.listing(o)
 		local row = { key = joined.key, name = joined.name, properties = all } --: is(row, rows.Row)
 		return row
 	end
-	--: is_function(row_of, { Joined, Boolean }, { rows.Row })
 
 	-- Reads all sources, one after the other; done() once what is known is what they have.
 	local function read(done)
 		--: is(done, Function({}, {}))
+		--: returns(Running)
 		local steps, lists, losses, at = results.steps(), {}, {}, 0 --: is(lists, List(List(Member))); is(losses, List(results.Loss))
 		local function next_source()
+			--: returns()
 			at = at + 1
 			local source = o.sources[at]
 			if not source then
@@ -317,14 +320,13 @@ function M.listing(o)
 				next_source()
 			end))
 		end
-		--: is_function(next_source, {}, {})
 		next_source()
 		return steps.running
 	end
-	--: is_function(read, { Function({}, {}) }, { Running })
 
 	local function part(all, from)
 		--: is(all, List(Joined)); is(from, Number)
+		--: returns(results.Done(results.Part(rows.Row)))
 		local items = {} --: is(items, List(rows.Row))
 		for i = from, math.min(#all, from + PART - 1) do
 			local one = all[i]
@@ -334,11 +336,11 @@ function M.listing(o)
 		if from + PART <= #all then more = function(hear) return results.later(tools, hear, part(all, from + PART)) end end
 		return results.part(items, more, from == 1 and known_losses or {})
 	end
-	--: is_function(part, { List(Joined), Number }, { results.Done(results.Part(rows.Row)) })
 
 	-- told once; stopping tells "stopped".
 	local function after_reading(told, answer)
 		--: is(told, results.Told(T)); is(answer, Function({}, { results.Result(T) }))
+		--: returns(Running)
 		local is_over = false
 		local running = read(function()
 			if is_over then return end
@@ -352,21 +354,20 @@ function M.listing(o)
 			told({ is = "stopped" })
 		end }
 	end
-	--: is_function(after_reading, { results.Told(T), Function({}, { results.Result(T) }) }, { Running })
 
 	local function list(told)
 		--: is(told, results.Told(results.Part(rows.Row)))
+		--: returns(Running)
 		return after_reading(told, function() return part(known or {}, 1) end)
 	end
-	--: is_function(list, { results.Told(results.Part(rows.Row)) }, { Running })
 
 	local listing = { list = list, find_one = function(key, told)
 		--: is(key, String); is(told, results.Told(Optional(rows.Row)))
 		local function answer()
+			--: returns(results.Done(Optional(rows.Row)))
 			local one = by_key[key]
 			return results.done(one and row_of(one, true) or nil)
 		end
-		--: is_function(answer, {}, { results.Done(Optional(rows.Row)) })
 		if known then return results.later(tools, told, answer()) end
 		return after_reading(told, answer)
 	end, follow_changes = function(follower)
@@ -382,6 +383,5 @@ function M.listing(o)
 	end } --: is(own, Listed)
 	return own
 end
---: is_function(M.listing, { Options }, { Listed })
 
 return M

@@ -65,30 +65,31 @@ local M = {}
 
 function M.ends(from, to)
 	--: is(from, Place); is(to, Place)
+	--: returns(Point, Point)
 	local x, y, far_x, far_y = from.x + from.width / 2, from.y + from.height / 2, to.x + to.width / 2, to.y + to.height / 2
 	local dx, dy = far_x - x, far_y - y
 	local function out_of(place, sign)
 		--: is(place, Place); is(sign, Number)
+		--: returns(Point)
 		local scale = 1
 		if dx ~= 0 then scale = math.min(scale, place.width / 2 / math.abs(dx)) end
 		if dy ~= 0 then scale = math.min(scale, place.height / 2 / math.abs(dy)) end
 		return { x = place.x + place.width / 2 + sign * dx * scale, y = place.y + place.height / 2 + sign * dy * scale }
 	end
-	--: is_function(out_of, { Place, Number }, { Point })
 	return out_of(from, 1), out_of(to, -1)
 end
---: is_function(M.ends, { Place, Place }, { Point, Point })
 
 function M.can_have(board, name)
 	--: is(board, Board); is(name, String)
+	--: returns(Boolean)
 	for _, one in ipairs(board.holds) do if one == name then return true end end
 	return false
 end
---: is_function(M.can_have, { Board, String }, { Boolean })
 
 local known = weak.create() --: is(known, weak.Weak(Board, Map(String, Number)))
 function M.numbers(board)
 	--: is(board, Board)
+	--: returns(Map(String, Number))
 	local all = known.get(board)
 	if not all then
 		all = {}
@@ -97,11 +98,11 @@ function M.numbers(board)
 	end
 	return all
 end
---: is_function(M.numbers, { Board }, { Map(String, Number) })
 
 -- Only one part of an item is another one after any of these edits.
 local function with(item, edit)
 	--: is(item, Item); is(edit, OneOf(NewPlace, NewWhat, NewLook, NewBelongs))
+	--: returns(Item, Edit)
 	local new = { id = item.id, place = item.place, look = item.look, belongs = item.belongs, what = item.what } --: is(new, Item)
 	if edit.is == "place" then
 		new.place = edit.place
@@ -116,10 +117,10 @@ local function with(item, edit)
 	new.belongs = edit.belongs
 	return new, { is = "belongs", id = item.id, belongs = item.belongs }
 end
---: is_function(with, { Item, OneOf(NewPlace, NewWhat, NewLook, NewBelongs) }, { Item, Edit })
 
 function M.change(board, edits)
 	--: is(board, Board); is(edits, List(Edit))
+	--: returns(Changed)
 	-- What is above and below each, by id, where "" is behind and in front of all.
 	local all, above, below, last = {}, {}, {}, ""
 	--: is(all, Map(String, Item)); is(above, Map(String, String)); is(below, Map(String, String))
@@ -129,18 +130,18 @@ function M.change(board, edits)
 	above[last], below[""] = "", last
 	local function take_out(id)
 		--: is(id, String)
+		--: returns(String)
 		local up, down = above[id] or "", below[id] or ""
 		above[down], below[up] = up, down
 		return down
 	end
-	--: is_function(take_out, { String }, { String })
 	local function put_in(id, down)
 		--: is(id, String); is(down, Optional(String))
+		--: returns()
 		if not down or down ~= "" and not all[down] or down == id then down = below[""] or "" end
 		local up = above[down] or ""
 		above[down], below[id], above[id], below[up] = id, down, up, id
 	end
-	--: is_function(put_in, { String, Optional(String) }, {})
 	local undone, unfit = {}, {} --: is(undone, List(Edit)); is(unfit, List(Edit))
 	for _, edit in ipairs(edits) do
 		if edit.is == "add" then
@@ -174,10 +175,10 @@ function M.change(board, edits)
 	end
 	return { board = { items = items, holds = board.holds, background = board.background }, back = back, unfit = unfit }
 end
---: is_function(M.change, { Board, List(Edit) }, { Changed })
 
 function M.merged(edits)
 	--: is(edits, List(Edit))
+	--: returns(List(Edit))
 	local later, back, out = {}, {}, {} --: is(later, Set(String)); is(back, List(Edit)); is(out, List(Edit))
 	for i = #edits, 1, -1 do
 		local one = edits[i]
@@ -195,6 +196,5 @@ function M.merged(edits)
 	end
 	return out
 end
---: is_function(M.merged, { List(Edit) }, { List(Edit) })
 
 return M

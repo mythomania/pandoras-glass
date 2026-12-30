@@ -36,9 +36,9 @@ local declarations = {}
 
 local function new_type(kind, size, unsigned)
 	--: is(kind, String); is(size, Number); is(unsigned, Boolean)
+	--: returns(Type)
 	return { kind = kind, size = size, unsigned = unsigned, variadic = false, const = false }
 end
---: is_function(new_type, { String, Number, Boolean }, { Type })
 
 local function other(name)
 	--: is(name, String)

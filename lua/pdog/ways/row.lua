@@ -41,6 +41,7 @@ local TIME = "_unix_seconds"
 -- The text of one of a row's properties, or nil.
 local function text_of(row, name)
 	--: is(row, Json); is(name, String)
+	--: returns(Optional(String))
 	if type(row) ~= "table" or row.is ~= "object" then return nil end
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
 		local own = type(one) == "table" and one.is == "object" and one.fields or nil
@@ -49,11 +50,11 @@ local function text_of(row, name)
 	end
 	return nil
 end
---: is_function(text_of, { Json, String }, { Optional(String) })
 
 -- left_out: properties that get no line. last: a label and a text for one more line, or nil.
 local function write(kind, written, row, left_out, last)
 	--: is(kind, arranging.Kind); is(written, Optional(arranging.Written)); is(row, Json); is(left_out, Set(String)); is(last, Optional(List(String)))
+	--: returns(Optional(String))
 	if type(row) ~= "table" or row.is ~= "object" then return nil end
 	local named, names, is_time = {}, {}, {} --: is(named, Map(String, OneOf(String, Number))); is(names, List(String)); is(is_time, Set(String))
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
@@ -72,11 +73,11 @@ local function write(kind, written, row, left_out, last)
 	-- name: as pdog.words reads it, with the unit at its end.
 	local function add(label, name, value)
 		--: is(label, String); is(name, String); is(value, OneOf(String, Number))
+		--: returns()
 		if has[label] then label = name end
 		has[label] = true
 		lines[#lines + 1] = "\t" .. json.text(label) .. ": " .. json.text(written and written(name, value) or tostring(value))
 	end
-	--: is_function(add, { String, String, OneOf(String, Number) }, {})
 	for _, part in ipairs(kind.parts) do
 		local value = named[part.id]
 		if value == nil then continue end
@@ -92,7 +93,6 @@ local function write(kind, written, row, left_out, last)
 	if #lines == 0 then return EMPTY end
 	return "{\n" .. table.concat(lines, ",\n") .. "\n}\n"
 end
---: is_function(write, { arranging.Kind, Optional(arranging.Written), Json, Set(String), Optional(List(String)) }, { Optional(String) })
 
 return function(of)
 	--: is(of, Of)
@@ -101,6 +101,7 @@ return function(of)
 	if parent then left_out[parent.property] = true end
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local reach, at = around.reach, around.at()
 		local list_at, key = thing.place_of(at)
 		if not list_at or not key then return told(nil) end
@@ -108,16 +109,17 @@ return function(of)
 		local text, read, is_gone, is_closed = EMPTY, EMPTY, false, false --: is(text, String); is(read, String)
 		local shown = nil --: is(shown, Optional(way.View))
 		local function show()
+			--: returns()
 			local view = shown
 			if view and text ~= read then view.looked() end
 		end
-		--: is_function(show, {}, {})
 		-- Whether it's a row. What can be done with it is another thing from time to time (a paused program can't be paused), so the window's thing gets the row's functions.
 		-- The row that the parent's property names, once it was found: its key, and itself as a thing. now: the row that is shown.
 		local parent_key, parent_thing, now = nil, nil, nil --: is(parent_key, Optional(String)); is(parent_thing, Optional(thing.Thing)); is(now, Optional(Json))
 		local take = function(_) return false end --: is(take, Function({ Json }, { Boolean }))
 		local function find_parent(row)
 			--: is(row, Json)
+			--: returns()
 			local named = parent and text_of(row, parent.property)
 			if named == parent_key then return end
 			parent_key, parent_thing = named, nil
@@ -134,8 +136,9 @@ return function(of)
 				if shown_row ~= nil and take(shown_row) then show() end
 			end)
 		end
-		--: is_function(find_parent, { Json }, {})
 		take = function(row)
+			--: is(row, Json)
+			--: returns(Boolean)
 			find_parent(row)
 			local by = parent_thing
 			local new = write(of.kind, around.written, row, left_out, parent and by and { parent.label, by.name } or nil)
@@ -146,15 +149,15 @@ return function(of)
 			text, is_gone, around.thing.can = new, false, can
 			return true
 		end
-		--: is_function(take, { Json }, { Boolean })
 		local function miss()
+			--: returns()
 			local none = {} --: is(none, Set(String))
 			text, is_gone, around.thing.can = EMPTY, true, none
 		end
-		--: is_function(miss, {}, {})
 		-- The row as the list has it now.
 		local function look(done)
 			--: is(done, Function({}, {}))
+			--: returns()
 			reach.find(at, function(found)
 				if is_closed then return end
 				local row = found.is == "done" and found.value.value or nil
@@ -162,7 +165,6 @@ return function(of)
 				done()
 			end)
 		end
-		--: is_function(look, { Function({}, {}) }, {})
 		local following = reach.follow(list_at, "follow_changes", function(event)
 			if is_closed then return end
 			if event.is == "started" then
@@ -189,17 +191,17 @@ return function(of)
 			end
 			local function hear_text(hear)
 				--: is(hear, results.Told(String))
+				--: returns()
 				read = text
 				hear(results.done(text))
 			end
-			--: is_function(hear_text, { results.Told(String) }, {})
 			local saved = around.saved --: is(saved, Optional(json.Json))
 			if saved == nil then saved = { is = "object", fields = { as = "tree" } } end
 			local function part_of(one)
 				--: is(one, thing.Thing)
+				--: returns(thing.Thing)
 				return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
 			end
-			--: is_function(part_of, { thing.Thing }, { thing.Thing })
 			local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
 				log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = hear_text, read_again = hear_text,
 				replace = function(_, hear) hear(results.failed("Properties can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
@@ -239,7 +241,6 @@ return function(of)
 			end)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local own = { id = of.id, shows = of.shows, open = open } --: is(own, way.Way)
 	return own
 end

@@ -28,6 +28,7 @@ local UNITS = { bytes = "bytes", files = "files", pages = "pages", versions = "v
 
 function M.new(browser)
 	--: is(browser, browsers.Window)
+	--: returns(Told)
 	local document, performance = browser.document, browser.performance
 	local followed, waiting = {}, {} --: is(followed, Map(Number, Followed)); is(waiting, Map(String, List(Waiting)))
 	local socket = nil --: is(socket, Optional(browsers.WebSocket))
@@ -53,11 +54,11 @@ function M.new(browser)
 	end
 	local function waiting_for(call)
 		--: is(call, String)
+		--: returns(List(Waiting))
 		local all = {} --: is(all, List(Waiting))
 		for i, one in ipairs(waiting[call] or {}) do all[i] = one end
 		return all
 	end
-	--: is_function(waiting_for, { String }, { List(Waiting) })
 	-- Whoever waits looks for itself.
 	local function ready_all()
 		local calls = {} --: is(calls, List(String))
@@ -194,6 +195,5 @@ function M.new(browser)
 		look()
 	end }
 end
---: is_function(M.new, { browsers.Window }, { Told })
 
 return M

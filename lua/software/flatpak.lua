@@ -35,29 +35,30 @@ local sources = require("software.source")
 -- flatpak writes this file on; where a container's members end is written at its end, in numbers as wide as its size needs.
 local function number(bytes, at, wide)
 	--: is(bytes, String); is(at, Number); is(wide, Number)
+	--: returns(Number)
 	local value = 0
 	for i = wide, 1, -1 do value = value * 256 + (bytes:byte(at + i - 1) or 0) end
 	return value
 end
---: is_function(number, { String, Number, Number }, { Number })
 local function wide_of(size)
 	--: is(size, Number)
+	--: returns(Number)
 	return size <= 0xff and 1 or size <= 0xffff and 2 or size <= 0xffffffff and 4 or 8
 end
---: is_function(wide_of, { Number }, { Number })
 local function text_at(bytes, from, to)
 	--: is(bytes, String); is(from, Number); is(to, Number)
+	--: returns(String)
 	return (bytes:sub(from, to):match("^[^%z]*")) or ""
 end
---: is_function(text_at, { String, Number, Number }, { String })
 local function aligned(at)
 	--: is(at, Number)
+	--: returns(Number)
 	return math.ceil(at / 8) * 8
 end
---: is_function(aligned, { Number }, { Number })
 
 local function deployed(bytes)
 	--: is(bytes, String)
+	--: returns(Deployed)
 	local own = { origin = nil, size_bytes = nil, named = {} } --: is(own, Deployed)
 	local size = #bytes
 	local wide = wide_of(size)
@@ -92,11 +93,11 @@ local function deployed(bytes)
 	end
 	return own
 end
---: is_function(deployed, { String }, { Deployed })
 
 -- The keys of a key file, as "Group.key".
 local function keys_of(text)
 	--: is(text, String)
+	--: returns(Map(String, String))
 	local all, group = {}, "" --: is(all, Map(String, String))
 	for line in text:gmatch("[^\r\n]+") do
 		local named = line:match("^%s*%[(.*)%]%s*$")
@@ -108,7 +109,6 @@ local function keys_of(text)
 	end
 	return all
 end
---: is_function(keys_of, { String }, { Map(String, String) })
 
 return function(o)
 	--: is(o, Options)
@@ -117,6 +117,7 @@ return function(o)
 	local owners = {} --: is(owners, Map(String, String))
 
 	local function read()
+		--: returns(List(sources.Package))
 		local remotes = keys_of(disk.read_file(place .. "/repo/config") or "")
 		local all, needed, extends, has = {}, {}, {}, {}
 		--: is(all, List(sources.Package)); is(needed, List(String)); is(extends, List(String)); is(has, Map(String, sources.Package))
@@ -162,7 +163,6 @@ return function(o)
 		end
 		return all
 	end
-	--: is_function(read, {}, { List(sources.Package) })
 
 	-- The system's installation is changed through flatpak's helper, which asks polkit; a person's own needs nothing. A running app keeps its version until it's started again.
 	local need = { privileges = o.is_system, declaration = nil, restart = "program" } --: is(need, sources.Need)

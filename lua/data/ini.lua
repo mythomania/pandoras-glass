@@ -42,6 +42,7 @@ return function(o)
 	-- In .env: where the value at p ends in its line, what it says, and how it's written.
 	local function shell_value(text, p, last)
 		--: is(text, String); is(p, Number); is(last, Number)
+		--: returns(Number, String, String, Optional(String))
 		local mark = sub(text, p, p)
 		if mark == '"' or mark == "'" then
 			local at = p + 1
@@ -63,10 +64,10 @@ return function(o)
 		local ends = trimmed_end(text, p, comment and comment <= last and comment - 1 or last)
 		return ends, sub(text, p, ends), "plain", nil
 	end
-	--: is_function(shell_value, { String, Number, Number }, { Number, String, String, Optional(String) })
 
 	local function read(text, pause)
 		--: is(text, String); is(pause, Optional(Function({}, {})))
+		--: returns(tree.Read)
 		local root, top, comments = tree.new("file", 0, #text), tree.new("record", 0, #text), {}
 		--: is(comments, List(Span))
 		top.style = "root"
@@ -83,6 +84,7 @@ return function(o)
 		-- The comments right above the line at `from` belong to it, the others to what is above.
 		local function first_of(from)
 			--: is(from, Number)
+			--: returns(Number)
 			local first, attached = from, #waiting + 1
 			for i = #waiting, 1, -1 do
 				local one = waiting[i]
@@ -98,7 +100,6 @@ return function(o)
 			end
 			return first
 		end
-		--: is_function(first_of, { Number }, { Number })
 		local function hand_out(over)
 			--: is(over, Node)
 			for _, one in ipairs(waiting) do over.comments[#over.comments + 1] = one end
@@ -187,30 +188,30 @@ return function(o)
 		end_section()
 		return tree.finish(text, root, comments, nil, pause)
 	end
-	--: is_function(read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 	local function shell_source(text, style)
 		--: is(text, String); is(style, String)
+		--: returns(String)
 		if style == "'" and not find(text, "'", 1, true) then return "'" .. text .. "'" end
 		if style == "plain" and not find(text, "[%s#'\"\\$`]") then return text end
 		if style == "plain" and not find(text, "['\n\r]") then return "'" .. text .. "'" end
 		return '"' .. text:gsub('["\\$`]', "\\%0"):gsub("\n", "\\n"):gsub("\r", "\\r") .. '"'
 	end
-	--: is_function(shell_source, { String, String }, { String })
 	-- Why a value can't be written so that it's read again as it was.
 	local function trouble(text)
 		--: is(text, String)
+		--: returns(Optional(String))
 		if o.is_shell then return nil end
 		if find(text, "[\r\n]") then return "Multiline values aren't supported here." end
 		if find(text, "^%s") or find(text, "%s$") then return "Leading and trailing spaces aren't kept in this format." end
 		if o.continues and find(text, "\\$") then return "A value here can't end with \\." end
 		return nil
 	end
-	--: is_function(trouble, { String }, { Optional(String) })
 
 	-- A source is what is typed: only when it goes into a file does it get its quotes. A section is SECTION with its lines.
 	local function value(source)
 		--: is(source, String)
+		--: returns(Optional(Node), Optional(String), Number)
 		if source:sub(1, #SECTION) == SECTION then
 			local inner = read(source:sub(#SECTION + 1))
 			local top = inner.root.items[1]
@@ -222,11 +223,11 @@ return function(o)
 		node.value = source
 		return node, nil, 0
 	end
-	--: is_function(value, { String }, { Optional(Node), Optional(String), Number })
 
 	-- What stands between a name and its value: as beside it, or as first in the file.
 	local function gap_in(text, holder)
 		--: is(text, String); is(holder, Node)
+		--: returns(String)
 		local top = holder.style == "root" and holder or holder.over or holder
 		for _, over in ipairs({ holder, top, unpack(top.items) }) do
 			for _, one in ipairs(over.items) do
@@ -236,7 +237,6 @@ return function(o)
 		end
 		return o.equals
 	end
-	--: is_function(gap_in, { String, Node }, { String })
 
 	local spec = { read = read, value = value, set = function(text, node, source)
 		--: is(text, String); is(node, Node); is(source, String)
@@ -360,11 +360,11 @@ return function(o)
 	if not o.sections then return tree.language(spec) end
 	local function names_of(text)
 		--: is(text, String)
+		--: returns(List(String))
 		local out, top = {}, read(text).root.items[1] --: is(out, List(String))
 		for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
 		return out
 	end
-	--: is_function(names_of, { String }, { List(String) })
 	local cut = cuts.ini(o.comments)
 	return split.language(tree.language(spec), { cut = function(text, pause) return cut(text, names_of, pause) end, form = cuts.ini_form(o.comments), has_sections = true, is_alone = function(_) return true end })
 end

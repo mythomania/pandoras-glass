@@ -17,12 +17,13 @@ return function(helper_of, tools)
 
 	local function choices_of(all)
 		--: is(all, List(text_helping.Choice))
+		--: returns(results.Result(text_helping.Choices))
 		local new = { choices = all } --: is(new, text_helping.Choices)
 		return results.done(new)
 	end
-	--: is_function(choices_of, { List(text_helping.Choice) }, { results.Result(text_helping.Choices) })
 	local function read(about)
 		--: is(about, String)
+		--: returns(List(text_helping.Part))
 		local out = {} --: is(out, List(text_helping.Part))
 		for i, one in ipairs(short_markdown.parts(about, MOST_ABOUT)) do
 			local runs = {} --: is(runs, List(text_helping.Run))
@@ -31,17 +32,17 @@ return function(helper_of, tools)
 		end
 		return out
 	end
-	--: is_function(read, { String }, { List(text_helping.Part) })
 	local function explained(about)
 		--: is(about, String)
+		--: returns(results.Result(text_helping.Explanation))
 		local new = { about = read(about) } --: is(new, text_helping.Explanation)
 		return results.done(new)
 	end
-	--: is_function(explained, { String }, { results.Result(text_helping.Explanation) })
 
 	-- Opens the text, lets `ask` tell something about it, and closes it.
 	local function with(name, content, told, ask)
 		--: is(name, String); is(content, String); is(told, results.Told(T)); is(ask, Function({ helpers.OpenText, results.Told(T) }, { results.Running }))
+		--: returns(results.Running)
 		if #content > LONGEST then return results.later(tools, told, results.failed("The file is too large.")) end
 		if count >= MOST_AT_ONCE then return results.later(tools, told, { is = "not now", why = "Too many files are being checked.", again_in_ms = AGAIN_MS }) end
 		local helper = helper_of(name)
@@ -59,8 +60,10 @@ return function(helper_of, tools)
 			told(result)
 		end
 		--: is(finish, results.Told(T))
-		function too_long() finish(results.failed("Timed out.")) end
-		--: is_function(too_long, {}, {})
+		function too_long()
+			--: returns()
+			finish(results.failed("Timed out."))
+		end
 		tools.wake(too_long, tools.now_ms() + LONGEST_MS)
 		local opening = helper.open({ name = name, content = content }, function(opened)
 			if is_over then return end
@@ -70,11 +73,11 @@ return function(helper_of, tools)
 		if not is_over and not running then running = opening end
 		return { stop = function() finish({ is = "stopped" }) end }
 	end
-	--: is_function(with, { String, String, results.Told(T), Function({ helpers.OpenText, results.Told(T) }, { results.Running }) }, { results.Running })
 
 	-- Changes in other files are for who can open those.
 	local function changes_in(name, all)
 		--: is(name, String); is(all, List(helpers.TextChange))
+		--: returns(Optional(List(text_helping.Change)))
 		local out = {} --: is(out, List(text_helping.Change))
 		for i, one in ipairs(all) do
 			if one.name ~= name then return nil end
@@ -83,10 +86,10 @@ return function(helper_of, tools)
 		table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
 		return out
 	end
-	--: is_function(changes_in, { String, List(helpers.TextChange) }, { Optional(List(text_helping.Change)) })
 
 	local function list_problems(what, told)
 		--: is(what, text_helping.NewText); is(told, results.Told(text_helping.Problems))
+		--: returns(results.Running)
 		return with(what.name, what.text, told, function(text, told_one) return text.list_problems(function(result)
 			if result.is ~= "done" then return told_one(results.failed("Can't list the problems.")) end
 			local out = {} --: is(out, List(text_helping.Problem))
@@ -98,10 +101,10 @@ return function(helper_of, tools)
 			told_one(results.done(new))
 		end) end)
 	end
-	--: is_function(list_problems, { text_helping.NewText, results.Told(text_helping.Problems) }, { results.Running })
 
 	local function list_fixes(place, told)
 		--: is(place, text_helping.Place); is(told, results.Told(text_helping.Choices))
+		--: returns(results.Running)
 		return with(place.name, place.text, told, function(text, told_one)
 			local current, is_stopped = nil, false --: is(current, Optional(results.Running))
 			current = text.list_problems(function(result)
@@ -112,6 +115,7 @@ return function(helper_of, tools)
 				end
 				local function next_(i)
 					--: is(i, Number)
+					--: returns()
 					local one = here[i]
 					if is_stopped then return end
 					if not one or #out >= MOST then return told_one(choices_of(out)) end
@@ -125,7 +129,6 @@ return function(helper_of, tools)
 						next_(i + 1)
 					end)
 				end
-				--: is_function(next_, { Number }, {})
 				next_(1)
 			end)
 			return { stop = function()
@@ -134,10 +137,10 @@ return function(helper_of, tools)
 			end }
 		end)
 	end
-	--: is_function(list_fixes, { text_helping.Place, results.Told(text_helping.Choices) }, { results.Running })
 
 	local function complete(place, told)
 		--: is(place, text_helping.Place); is(told, results.Told(text_helping.Choices))
+		--: returns(results.Running)
 		return with(place.name, place.text, told, function(text, told_one)
 			local ask = text.complete
 			if not ask then return results.later(tools, told_one, choices_of({})) end
@@ -153,10 +156,10 @@ return function(helper_of, tools)
 			end)
 		end)
 	end
-	--: is_function(complete, { text_helping.Place, results.Told(text_helping.Choices) }, { results.Running })
 
 	local function explain(place, told)
 		--: is(place, text_helping.Place); is(told, results.Told(text_helping.Explanation))
+		--: returns(results.Running)
 		return with(place.name, place.text, told, function(text, told_one)
 			local ask = text.explain
 			if not ask then return results.later(tools, told_one, explained("")) end
@@ -165,7 +168,6 @@ return function(helper_of, tools)
 			end)
 		end)
 	end
-	--: is_function(explain, { text_helping.Place, results.Told(text_helping.Explanation) }, { results.Running })
 
 	local own = { list_problems = list_problems, list_fixes = list_fixes, complete = complete, explain = explain } --: is(own, text_helping.TextHelping)
 	return own

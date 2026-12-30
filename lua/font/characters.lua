@@ -12,14 +12,15 @@ local UNKNOWN = "Other"
 
 function M.sections(ranges, blocks)
 	--: is(ranges, List(Number)); is(blocks, List(names.Block))
+	--: returns(List(Section))
 	local out, place, block = {}, 1, 1 --: is(out, List(Section)); is(place, Number)
 	local function add(name, count)
 		--: is(name, String); is(count, Number)
+		--: returns()
 		local last = out[#out]
 		if last and last.name == name then last.count = last.count + count else out[#out + 1] = { name = name, first = place, count = count } end
 		place = place + count
 	end
-	--: is_function(add, { String, Number }, {})
 	for i = 1, #ranges, 2 do
 		local from, to = ranges[i] or 0, ranges[i + 1] or -1
 		while from <= to do
@@ -43,10 +44,10 @@ function M.sections(ranges, blocks)
 	end
 	return out
 end
---: is_function(M.sections, { List(Number), List(names.Block) }, { List(Section) })
 
 function M.at(ranges, place)
 	--: is(ranges, List(Number)); is(place, Number)
+	--: returns(Number)
 	local passed = 0
 	for i = 1, #ranges, 2 do
 		local from, to = ranges[i] or 0, ranges[i + 1] or -1
@@ -55,6 +56,5 @@ function M.at(ranges, place)
 	end
 	return 0
 end
---: is_function(M.at, { List(Number), Number }, { Number })
 
 return M

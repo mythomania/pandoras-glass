@@ -97,6 +97,7 @@ end
 -- All of a piece, or without what is around it.
 local function drawer(self, key, is_behind, is_body)
 	--: is(self, Part); is(key, String); is(is_behind, Boolean); is(is_body, Boolean)
+	--: returns(elements.Draw)
 	local name = key .. (is_behind and "b" or "") .. (is_body and "c" or "")
 	local made = self.draws[name]
 	if not made then
@@ -109,7 +110,6 @@ local function drawer(self, key, is_behind, is_body)
 	end
 	return made
 end
---: is_function(drawer, { Part, String, Boolean, Boolean }, { elements.Draw })
 
 -- Selecting -----------------------------------------------------------------------------------------------------------------------
 
@@ -125,6 +125,7 @@ end
 -- The letter at a height of the view; x: from the piece's edge.
 local function point_at(self, x, y)
 	--: is(self, Part); is(x, Number); is(y, Number)
+	--: returns(Optional(viewings.Point))
 	local best, nearest, at = nil, huge, 0
 	--: is(best, Optional(String))
 	for key, spot in pairs(self.spots) do
@@ -133,7 +134,6 @@ local function point_at(self, x, y)
 	end
 	return best and self.viewing:point(best, x, at)
 end
---: is_function(point_at, { Part, Number, Number }, { Optional(viewings.Point) })
 
 local function scroll(self, by)
 	--: is(self, Part); is(by, Number)
@@ -193,6 +193,7 @@ end
 -- One letter or line further, from where the selection ends.
 local function extend(self, how)
 	--: is(self, Part); is(how, String)
+	--: returns(Boolean)
 	local viewing = self.viewing
 	local from, to = viewing.from, viewing.to
 	if not from or not to then return false end
@@ -204,7 +205,6 @@ local function extend(self, how)
 	end
 	return true
 end
---: is_function(extend, { Part, String }, { Boolean })
 
 local function set_asks(self, so)
 	--: is(self, Part); is(so, Boolean)
@@ -235,6 +235,7 @@ end
 -- Where one is: at what is selected, or else at the first text that is seen.
 local function here(self)
 	--: is(self, Part)
+	--: returns(viewings.Point)
 	local viewing = self.viewing
 	local point = viewing:begins() or { text = 1, byte = 0 }
 	--: is(point, viewings.Point)
@@ -251,11 +252,11 @@ local function here(self)
 	end
 	return point
 end
---: is_function(here, { Part }, { viewings.Point })
 
 -- Looks through some more of it, now and in what follows, and goes to the first from where one was as soon as that is known.
 local function look(self)
 	--: is(self, Part)
+	--: returns()
 	self.looking = nil
 	local viewing = self.viewing
 	local is_done, from = viewing:find_more(), self.seeks
@@ -266,21 +267,22 @@ local function look(self)
 	end
 	if not is_done then self.looking = self.options.kept:timers():after(0, function() look(self) end) end
 end
---: is_function(look, { Part }, {})
 
 function searched(self)
 	--: is(self, Part)
+	--: returns(searching.Searched)
 	local wanted = ""
 	-- What is searched is what is seen: our own, or an engine's.
 	local function engine()
+		--: returns(Optional(searching.Searched))
 		local borrowed = self.options.borrowed
 		return borrowed and borrowed:is_shown() and borrowed.searched or nil
 	end
-	--: is_function(engine, {}, { Optional(searching.Searched) })
 	local before = nil
 	--: is(before, Optional(searching.Searched))
 	local function find(text)
 		--: is(text, String)
+		--: returns()
 		local other = engine()
 		wanted, before = text, other
 		if other then return other.find(text) end
@@ -292,7 +294,6 @@ function searched(self)
 		if looking then self.options.kept:timers():stop(looking) end
 		look(self)
 	end
-	--: is_function(find, { String }, {})
 	return { find = find, go = function(by)
 		local other = engine()
 		if other then return other.go(by) end
@@ -314,7 +315,6 @@ function searched(self)
 		return { count = count, at = at, is_done = is_done, said = at and self.viewing:around_found(at) or "" }
 	end }
 end
---: is_function(searched, { Part }, { searching.Searched })
 
 function Part:go(name)
 	--: is(name, String)
@@ -328,11 +328,13 @@ end
 -- The rows and cells of a table, with their places in the piece; nil: it isn't one, or too large.
 local function rows_of(one)
 	--: is(one, viewings.Piece)
+	--: returns(Optional(List(Row)))
 	if one.said.role ~= "table" then return nil end
 	local rows, count = {}, 0
 	--: is(rows, List(Row))
 	local function walk(own, x, y, row)
 		--: is(own, placed.Placed); is(x, Number); is(y, Number); is(row, Optional(Row))
+		--: returns()
 		x, y = x + own.x, y + own.y
 		local element = own.element
 		if element and element.name == "tr" then
@@ -349,17 +351,16 @@ local function rows_of(one)
 		end
 		for _, child in ipairs(own.children) do walk(child, x, y, row) end
 	end
-	--: is_function(walk, { placed.Placed, Number, Number, Optional(Row) }, {})
 	walk(one.body, 0, one.above, nil)
 	if count == 0 or count > MOST_CELLS then return nil end
 	return rows
 end
---: is_function(rows_of, { viewings.Piece }, { Optional(List(Row)) })
 
 --: Area = { x = Number, y = Number, w = Number, h = Number }
 -- Each at its place; the size is that of the first.
 local function at_places(areas)
 	--: is(areas, Function({}, { List(Area) }))
+	--: returns(elements.Arrange)
 	return {
 		widths = function() return 0, 0 end,
 		place = function(children, room)
@@ -377,11 +378,11 @@ local function at_places(areas)
 		end,
 	}
 end
---: is_function(at_places, { Function({}, { List(Area) }) }, { elements.Arrange })
 
 -- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
 local function arranged(self, key, name, areas)
 	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
+	--: returns(elements.Arrange)
 	local one, arranges = self.viewing:piece(key), self.arranges
 	local own = arranges[key]
 	if not own or own.of ~= one then
@@ -396,11 +397,11 @@ local function arranged(self, key, name, areas)
 	end
 	return made
 end
---: is_function(arranged, { Part, String, String, Function({}, { List(Area) }) }, { elements.Arrange })
 
 -- What is wider than its room can be moved from side to side by itself.
 local function sideways(wide, high)
 	--: is(wide, Function({}, { Number })); is(high, Function({}, { Number }))
+	--: returns(elements.Fill)
 	return { fill = function(items, room)
 		--: is(items, elements.Items); is(room, elements.Room)
 		local w, h = max(room.w, wide()), high()
@@ -416,40 +417,44 @@ local function sideways(wide, high)
 		return 1, 0
 	end, by = function() return nil end }
 end
---: is_function(sideways, { Function({}, { Number }), Function({}, { Number }) }, { elements.Fill })
 
 -- For a view of a single thing.
 -- What is in such a view is given to it as `only`.
-local function nobody() return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
---: is_function(nobody, { String }, { elements.Element })
+local function nobody()
+	--: returns(elements.Element)
+	return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} }
+end
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
 --: is(ONE, controls.Source)
 
 -- The box that all of a link is in.
 local function around(lead)
 	--: is(lead, Optional(viewings.Lead))
+	--: returns(Area)
 	local x0, y0, x1, y1 = huge, huge, 0, 0
 	for _, rect in ipairs(lead and lead.rects or {}) do x0, y0, x1, y1 = min(x0, rect.x), min(y0, rect.y), max(x1, rect.x + rect.w), max(y1, rect.y + rect.h) end
 	if x0 == huge then return { x = 0, y = 0, w = 0, h = 0 } end
 	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
 end
---: is_function(around, { Optional(viewings.Lead) }, { Area })
 
 local function item(self, key)
 	--: is(self, Part); is(key, String)
+	--: returns(elements.Element)
 	local viewing = self.viewing
 	local one = viewing:piece(key)
 	if not one then return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
 	local stamp, room = viewing:stamp(key), viewing.room.w
 	local is_wide = one.wide > room + 1
 	-- Whatever is kept from here has to go by what the piece is then.
-	local function now() return viewing:piece(key) or one end
-	--: is_function(now, {}, { viewings.Piece })
+	local function now()
+		--: returns(viewings.Piece)
+		return viewing:piece(key) or one
+	end
 	local function whole()
+		--: returns(Area)
 		local own = now()
 		return { x = 0, y = 0, w = viewing.room.w, h = own.h }
 	end
-	--: is_function(whole, {}, { Area })
 	local children = {}
 	--: is(children, List(elements.Element))
 	if is_wide then
@@ -489,8 +494,10 @@ local function item(self, key)
 		end) }
 	end
 	for i, lead in ipairs(one.leads) do
-		local function area() return around(now().leads[i]) end
-		--: is_function(area, {}, { Area })
+		local function area()
+			--: returns(Area)
+			return around(now().leads[i])
+		end
 		local name = key .. "\0" .. i
 		local ring = self.draws[name]
 		if not ring then
@@ -529,13 +536,13 @@ local function item(self, key)
 	end), is = { role = rows and "group" or one.said.role, name = rows and "" or one.said.name, cursor = one.to >= one.from and "text" or nil,
 		press = function(p) press(self, key, p) end, drag = function(d) drag(self, key, d) end } }
 end
---: is_function(item, { Part, String }, { elements.Element })
 
 local EXTENDS = { left = "before", right = "after", up = "above", down = "below", home = "first", ["end"] = "last" }
 --: is(EXTENDS, Map(String, String))
 
 function Part:element(key, grows)
 	--: is(key, String); is(grows, Boolean)
+	--: returns(elements.Element)
 	-- Always the same one for a key: what's in it is made anew by itself.
 	local name = key .. (grows and "\0grows" or "")
 	local known = self.known[name]
@@ -629,7 +636,6 @@ function Part:element(key, grows)
 	self.known[name] = shown
 	return shown
 end
---: is_function(Part.element, { Part, String, Boolean }, { elements.Element })
 
 M.Part = Part
 

@@ -22,13 +22,14 @@ local FAR = "This font can't be read here."
 -- The outlines as an SVG path, with one digit after the point: a hundredth of the size at which they're seen in a preview.
 local function path_of_letters(placed, scale)
 	--: is(placed, List(letters.Placed)); is(scale, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(placed) do
 		local function at(point)
 			--: is(point, harfbuzz.Point)
+			--: returns(String)
 			return ("%.1f %.1f"):format(one.x + point[1] * scale, one.y - point[2] * scale)
 		end
-		--: is_function(at, { harfbuzz.Point }, { String })
 		for _, contour in ipairs(one.glyph.contours or {}) do
 			local first, controls = contour[1], {} --: is(controls, List(String))
 			if first then
@@ -51,40 +52,43 @@ local function path_of_letters(placed, scale)
 	end
 	return table.concat(out)
 end
---: is_function(path_of_letters, { List(letters.Placed), Number }, { String })
 
 -- Each file is read by a process of its own.
 local MOST_AT_ONCE = 2
 
-function M.line() return { running = 0, waits = {} } end
---: is_function(M.line, {}, { Line })
+function M.line()
+	--: returns(Line)
+	return { running = 0, waits = {} }
+end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(views.FontViews)
 	local tools, line = o.tools, o.line
 	local function next_one()
+		--: returns()
 		while line.running < MOST_AT_ONCE and #line.waits > 0 do
 			local begin = table.remove(line.waits, 1)
 			line.running = line.running + 1
 			if begin then begin() end
 		end
 	end
-	--: is_function(next_one, {}, {})
 	-- Tells one of the two, later. then_(font, face, its text, close): close() comes before what is told, as the font can't be used after it.
 	local function with_face(file, index, steps, lost, then_)
 		--: is(file, files.File); is(index, Number); is(steps, results.Steps); is(lost, Function({ results.Trouble }, {})); is(then_, Function({ readings.Font, faces.Face, String, Function({}, {}) }, {}))
+		--: returns()
 		line.waits[#line.waits + 1] = function()
 			local function over()
+				--: returns()
 				line.running = line.running - 1
 				tools.wake(next_one, tools.now_ms())
 			end
-			--: is_function(over, {}, {})
 			local function fail(why)
 				--: is(why, String)
+				--: returns()
 				over()
 				lost(results.failed("Can't show this font: " .. why .. "."))
 			end
-			--: is_function(fail, { String }, {})
 			local path = o.path_of(file)
 			if steps.is_stopped() then
 				over()
@@ -95,10 +99,10 @@ function M.new(o)
 				if not font then return fail(why or "it can't be read") end
 				local own = font
 				local function close()
+					--: returns()
 					own.close()
 					over()
 				end
-				--: is_function(close, {}, {})
 				if index % 1 ~= 0 or index < 1 or index > own.faces then
 					own.close()
 					return fail("there's no such font in this file")
@@ -112,20 +116,19 @@ function M.new(o)
 		end
 		tools.wake(next_one, tools.now_ms())
 	end
-	--: is_function(with_face, { files.File, Number, results.Steps, Function({ results.Trouble }, {}), Function({ readings.Font, faces.Face, String, Function({}, {}) }, {}) }, {})
 
 	local own = { describe = function(wanted, told)
 		local steps = results.steps()
 		with_face(wanted.file, wanted.index, steps, told, function(font, face, text, close)
 			local function tell(all)
 				--: is(all, List(String))
+				--: returns()
 				local sections = {} --: is(sections, List(views.Section))
 				for i, one in ipairs(characters.sections(face.ranges, o.names().blocks)) do sections[i] = { name = one.name, first = one.first, count = one.count } end
 				local out = { faces = font.faces, names = all, face = text, sections = sections } --: is(out, views.Described)
 				close()
 				told(results.done(out))
 			end
-			--: is_function(tell, { List(String) }, {})
 			if font.faces > 1 then font.names(tell) else tell({}) end
 		end)
 		return steps.running
@@ -149,6 +152,5 @@ function M.new(o)
 	end } --: is(own, views.FontViews)
 	return own
 end
---: is_function(M.new, { Options }, { views.FontViews })
 
 return M

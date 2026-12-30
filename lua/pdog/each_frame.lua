@@ -13,6 +13,7 @@ local FRAME = 4
 
 function M.new(all, changed)
 	--: is(all, timers.Timers); is(changed, Function({}, {}))
+	--: returns(Function({ Optional(Number) }, {}))
 	local is_waiting = false
 	local function tick()
 		is_waiting = false
@@ -20,13 +21,12 @@ function M.new(all, changed)
 	end
 	local function pace(after_ms)
 		--: is(after_ms, Optional(Number))
+		--: returns()
 		if is_waiting then return end
 		is_waiting = true
 		all:after(math.max(FRAME, after_ms or 0), tick)
 	end
-	--: is_function(pace, { Optional(Number) }, {})
 	return pace
 end
---: is_function(M.new, { timers.Timers, Function({}, {}) }, { Function({ Optional(Number) }, {}) })
 
 return M

@@ -29,10 +29,12 @@ local FAR = 100 * 366 * 86400
 
 function M.task_list(options)
 	--: is(options, Options)
+	--: returns(tasks.TaskList)
 	local tools, cards, format, here = options.tools, options.cards, options.format, options.here
 
 	local function read(own)
 		--: is(own, card.Card)
+		--: returns(Optional(Read))
 		local whole = schema.fields(content_lines.parse(format, own.text)[1])
 		local todo = whole and fields.inner(whole, "VTODO")[1]
 		if not whole or not todo then return nil end
@@ -43,7 +45,6 @@ function M.task_list(options)
 		end
 		return { card = own, whole = whole, own = todo, uid = fields.text(todo, "UID"), part_of = part_of, moments = fields.moments(options.zones_of, whole) }
 	end
-	--: is_function(read, { card.Card }, { Optional(Read) })
 
 	local function stamp(own)
 		--: is(own, Component)
@@ -56,6 +57,7 @@ function M.task_list(options)
 		--: is(whole, Component)
 		--: is(own, Component)
 		--: is(due, tasks.Due)
+		--: returns(Optional(String))
 		local moment
 		if due.is == "day" then
 			if not days.is_real(due.day) then return "there is no such day" end
@@ -78,11 +80,11 @@ function M.task_list(options)
 		fields.put(own, "DTSTART", nil)
 		return nil
 	end
-	--: is_function(set_due, { Component, Component, tasks.Due }, { Optional(String) })
 	local function apply(whole, own, changes)
 		--: is(whole, Component)
 		--: is(own, Component)
 		--: is(changes, tasks.TaskChanges)
+		--: returns(Optional(String))
 		local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
 		if title then fields.put_text(own, "SUMMARY", title) end
 		if notes then fields.put_text(own, "DESCRIPTION", notes) end
@@ -97,7 +99,6 @@ function M.task_list(options)
 		if due then return set_due(whole, own, due) end
 		return nil
 	end
-	--: is_function(apply, { Component, Component, tasks.TaskChanges }, { Optional(String) })
 	local function set_done(own, is_done)
 		--: is(own, Component)
 		--: is(is_done, Boolean)
@@ -109,6 +110,7 @@ function M.task_list(options)
 	local function go_on(found, own)
 		--: is(found, Read)
 		--: is(own, Component)
+		--: returns(Boolean)
 		local rule_property, due, start = fields.first(own, "RRULE"), fields.first(own, "DUE"), fields.first(own, "DTSTART")
 		local base = start or due
 		local first = base and found.moments(base)[1]
@@ -134,20 +136,19 @@ function M.task_list(options)
 		end
 		return true
 	end
-	--: is_function(go_on, { Read, Component }, { Boolean })
 	local function text_of(whole)
 		--: is(whole, Component)
+		--: returns(String)
 		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
 	end
-	--: is_function(text_of, { Component }, { String })
 	local function no(told, why)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(why, String)
+		--: returns(Running)
 		local trouble = results.failed(why)
 		tools.wake(function() told(trouble) end, tools.now_ms())
 		return { stop = function() end }
 	end
-	--: is_function(no, { Function({ results.Trouble }, {}), String }, { Running })
 
 	local make, add
 	local cards_add = cards.add
@@ -156,6 +157,7 @@ function M.task_list(options)
 		--: is(found, Read)
 		--: is(parts, Map(String, List(Read)))
 		--: is(depth, Number)
+		--: returns(Task)
 		local own, whole, replace, remove = found.own, found.whole, found.card.replace, found.card.remove
 		local inner = {}
 		--: is(inner, List(Task))
@@ -164,6 +166,7 @@ function M.task_list(options)
 		local function edited(edit, told)
 			--: is(edit, Function({ Component, Component }, { Optional(String) }))
 			--: is(told, results.Told(Task))
+			--: returns(Running)
 			if not replace then return no(told, "it's read-only") end
 			local new_whole = fields.copy(whole)
 			local new = fields.inner(new_whole, "VTODO")[1] or {}
@@ -176,7 +179,6 @@ function M.task_list(options)
 				if now then told(results.done(make(now, parts, depth))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 			end)
 		end
-		--: is_function(edited, { Function({ Component, Component }, { Optional(String) }), results.Told(Task) }, { Running })
 		local said, due = fields.first(own, "DUE"), nil
 		--: is(due, Optional(tasks.Due))
 		local moment = said and found.moments(said)[1]
@@ -216,12 +218,12 @@ function M.task_list(options)
 				return steps.running
 			end or nil }
 	end
-	--: is_function(make, { Read, Map(String, List(Read)), Number }, { Task })
 
 	add = function(task, part_of, told)
 		--: is(task, tasks.NewTask)
 		--: is(part_of, String)
 		--: is(told, results.Told(Task))
+		--: returns(Running)
 		if not cards_add then return no(told, "it's read-only") end
 		local own, whole, uid, comes_back = {}, {}, hash.hex(tools.random(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
@@ -250,10 +252,12 @@ function M.task_list(options)
 			if found then told(results.done(make(found, {}, 0))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 		end)
 	end
-	--: is_function(add, { tasks.NewTask, String, results.Told(Task) }, { Running })
 
-	local function look(told) return cards.list({ component = "VTODO", from_unix_seconds = nil, before_unix_seconds = nil }, told) end
-	--: is_function(look, { results.Told(List(card.Card)) }, { Running })
+	local function look(told)
+		--: is(told, results.Told(List(card.Card)))
+		--: returns(Running)
+		return cards.list({ component = "VTODO", from_unix_seconds = nil, before_unix_seconds = nil }, told)
+	end
 	-- What is part of these, and of those, by the uid of what they are part of.
 	local function put_parts(parts, all)
 		--: is(parts, Map(String, List(Read))); is(all, List(Read))
@@ -266,6 +270,7 @@ function M.task_list(options)
 	end
 	local function read_all(listed)
 		--: is(listed, List(card.Card))
+		--: returns(List(Read), List(results.Loss))
 		local all, losses = {}, {}
 		--: is(all, List(Read)); is(losses, List(results.Loss))
 		for _, one in ipairs(listed) do
@@ -274,9 +279,9 @@ function M.task_list(options)
 		end
 		return all, losses
 	end
-	--: is_function(read_all, { List(card.Card) }, { List(Read), List(results.Loss) })
 	local function find_one(key, told)
 		--: is(key, String); is(told, results.Told(Optional(Task)))
+		--: returns(Running)
 		local steps, parts, list_parts = results.steps(), {}, cards.list_parts
 		--: is(parts, Map(String, List(Read)))
 		steps.now(cards.find_one(key, function(got)
@@ -296,6 +301,7 @@ function M.task_list(options)
 			local ask, left, seen = list_parts, { outer.uid }, { [outer.uid] = true }
 			--: is(left, List(String)); is(seen, Set(String))
 			local function go_on()
+				--: returns()
 				local uid = table.remove(left)
 				if not uid then return told(results.done(make(outer, parts, 0))) end
 				steps.now(ask(uid, function(listed)
@@ -311,12 +317,10 @@ function M.task_list(options)
 					go_on()
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 		return steps.running
 	end
-	--: is_function(find_one, { String, results.Told(Optional(Task)) }, { Running })
 	local list = { name = options.name, find_one = find_one, list_tasks = function(told)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -343,6 +347,5 @@ function M.task_list(options)
 	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds(options.here, clock) end) end })
 	return list
 end
---: is_function(M.task_list, { Options }, { tasks.TaskList })
 
 return M

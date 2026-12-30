@@ -39,18 +39,18 @@ local M = {}
 -- "\0" is kept, because HTML can't contain it.
 local function id_of(key)
 	--: is(key, String)
+	--: returns(String)
 	if key == "" then return "%" end
 	if not key:find("[%s%c%%/:+]") then return key end
 	return (key:gsub("%%", "%%25"):gsub("/", "%%2F"):gsub(":", "%%3A"):gsub("%+", "%%2B"):gsub(" ", "+")
 		:gsub("\t", "%%09"):gsub("\n", "%%0A"):gsub("\v", "%%0B"):gsub("\f", "%%0C"):gsub("\r", "%%0D"))
 end
---: is_function(id_of, { String }, { String })
 local function dialog_id(o, key)
 	--: is(o, Options)
 	--: is(key, String)
+	--: returns(String)
 	return (o.prefix or "") .. "dialog:" .. id_of(key)
 end
---: is_function(dialog_id, { Options, String }, { String })
 
 local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", delete = "Delete", enter = "Enter", escape = "Escape",
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
@@ -75,9 +75,9 @@ end
 
 local function words(text)
 	--: is(text, String)
+	--: returns(Piece)
 	return { kind = "words", text = text }
 end
---: is_function(words, { String }, { Piece })
 
 
 local function element(tag, attributes, children, from)
@@ -85,9 +85,9 @@ local function element(tag, attributes, children, from)
 	--: is(attributes, List(Attribute))
 	--: is(children, List(Piece))
 	--: is(from, Optional(From))
+	--: returns(Piece)
 	return { kind = "element", tag = tag, attributes = attributes, children = children, from = from }
 end
---: is_function(element, { String, List(Attribute), List(Piece), Optional(From) }, { Piece })
 
 local Attributes = {}
 Attributes.__index = Attributes
@@ -100,6 +100,7 @@ end
 function Attributes:add(name, value)
 	--: is(name, String)
 	--: is(value, Optional(String))
+	--: returns(Attributes)
 	if value then
 		local one = { name, value }
 		--: is(one, Attribute)
@@ -107,14 +108,13 @@ function Attributes:add(name, value)
 	end
 	return self
 end
---: is_function(Attributes.add, { Attributes, String, Optional(String) }, { Attributes })
 
 function Attributes:on(name, so)
 	--: is(name, String)
 	--: is(so, Optional(Boolean))
+	--: returns(Attributes)
 	return self:add(name, so and "" or nil)
 end
---: is_function(Attributes.on, { Attributes, String, Optional(Boolean) }, { Attributes })
 
 -- The class attribute: the names of the rule and the states.
 local function class(look, states)
@@ -136,6 +136,7 @@ local function field_of(on, el, id)
 	--: is(on, Writing)
 	--: is(el, things.Field)
 	--: is(id, String)
+	--: returns(Piece)
 	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
 	all:on("readonly", not el.field:can_change())
 	if el.field.asks then on.asks = all end
@@ -143,7 +144,6 @@ local function field_of(on, el, id)
 	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el, before = on.before })
 	return el.search and element("search", {}, { input }) or input
 end
---: is_function(field_of, { Writing, things.Field, String }, { Piece })
 
 -- from: nil if it belongs to something else.
 local function picture_of(on, name, all, label, from)
@@ -152,11 +152,11 @@ local function picture_of(on, name, all, label, from)
 	--: is(all, Attributes)
 	--: is(label, String)
 	--: is(from, Optional(From))
+	--: returns(Piece)
 	local pictures = on.options.pictures
 	local picture = pictures and pictures(name) or error("nobody handed over the picture " .. name, 0)
 	return element("img", all:add("src", picture.address):add("alt", label):add("width", ("%d"):format(picture.w)):add("height", ("%d"):format(picture.h)).list, {}, from)
 end
---: is_function(picture_of, { Writing, String, Attributes, String, Optional(From) }, { Piece })
 
 -- The content of something that can be pressed. The text only gets its own element if there's something beside it.
 local function written_on(on, text, picture, mark)
@@ -164,12 +164,12 @@ local function written_on(on, text, picture, mark)
 	--: is(text, String)
 	--: is(picture, Optional(String))
 	--: is(mark, Boolean)
+	--: returns(List(Piece))
 	if not picture and not mark then return { words(text) } end
 	if picture and text == "" and not mark then return { picture_of(on, picture, attributes(), "", nil) } end
 	local span = element("span", {}, { words(text) })
 	return picture and { picture_of(on, picture, attributes(), "", nil), span } or { span }
 end
---: is_function(written_on, { Writing, String, Optional(String), Boolean }, { List(Piece) })
 
 -- id: of the menu; top: of the outermost menu. Without a script, choosing an item closes all of them, unless
 -- it's disabled.
@@ -179,6 +179,7 @@ local function menu_of(on, items, name, id, top)
 	--: is(name, String)
 	--: is(id, String)
 	--: is(top, String)
+	--: returns(Piece)
 	local out, first = {}, true
 	--: is(out, List(Piece))
 	for _, one in ipairs(items) do
@@ -199,7 +200,6 @@ local function menu_of(on, items, name, id, top)
 	end
 	return element("menu", { { "id", id }, { "role", "menu" }, { "aria-label", name }, { "popover", "" } }, out)
 end
---: is_function(menu_of, { Writing, List(things.Item), String, String, String }, { Piece })
 
 -- The elements of a menu, next to the one it belongs to.
 local function with_menu(on, piece, items, name, id)
@@ -208,10 +208,10 @@ local function with_menu(on, piece, items, name, id)
 	--: is(items, Optional(Function({}, { List(things.Item) })))
 	--: is(name, String)
 	--: is(id, String)
+	--: returns(List(Piece))
 	if not items then return { piece } end
 	return { piece, menu_of(on, items(), name, "menu:" .. id, "menu:" .. id) }
 end
---: is_function(with_menu, { Writing, Piece, Optional(Function({}, { List(things.Item) })), String, String }, { List(Piece) })
 
 
 -- The style of a plane's element, which base.css uses: its size, and the width at which it's shown.
@@ -225,6 +225,7 @@ local outlines = {} --: is(outlines, List(Outline))
 -- sound is silent or not known.
 function M.wave_shape(wave)
 	--: is(wave, toolbars.Wave)
+	--: returns(String)
 	for _, one in ipairs(outlines) do
 		if one.wave == wave then return one.shape end
 	end
@@ -232,9 +233,9 @@ function M.wave_shape(wave)
 	local count = math.floor(#columns / 2)
 	local function percent(share)
 		--: is(share, Number)
+		--: returns(String)
 		return math.floor(share * 1000 + 0.5) / 10 .. "%"
 	end
-	--: is_function(percent, { Number }, { String })
 	for i = 1, count do
 		local x = (i - 0.5) / count * wave.share
 		if x > 1 then break end
@@ -255,10 +256,10 @@ function M.wave_shape(wave)
 	outlines[#outlines + 1] = { wave = wave, shape = shape }
 	return shape
 end
---: is_function(M.wave_shape, { toolbars.Wave }, { String })
 
 function M.plane_style(el, pictures)
 	--: is(el, things.Plane); is(pictures, Optional(filling_css.Pictures))
+	--: returns(String)
 	local plane, wide = el.plane, ""
 	local inner = plane.inner
 	if inner and plane.fits then
@@ -274,7 +275,6 @@ function M.plane_style(el, pictures)
 	-- While an area is being drawn, touches draw instead of scrolling.
 	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "") .. (el.fills and pictures and "; " .. filling_css.fills(el.fills, pictures) or "")
 end
---: is_function(M.plane_style, { things.Plane, Optional(filling_css.Pictures) }, { String })
 
 -- The style that positions something on a plane.
 local function place_on(el, at)
@@ -289,6 +289,7 @@ local function mark_of(el, mark, before)
 	--: is(el, things.Plane)
 	--: is(mark, planes.Mark)
 	--: is(before, String)
+	--: returns(Piece)
 	local states, list = {}, el.list
 	--: is(states, List(String))
 	for i, state in ipairs(mark.states or {}) do states[i] = state end
@@ -296,7 +297,6 @@ local function mark_of(el, mark, before)
 	if list and list.o.choice:has(mark.key) then states[#states + 1] = "is-chosen" end
 	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", place_on(el, { x = mark.x, y = mark.y, w = mark.w, h = mark.h })).list, mark.text and mark.text ~= "" and { words(mark.text) } or {})
 end
---: is_function(mark_of, { things.Plane, planes.Mark, String }, { Piece })
 
 local function plane_of(on, el, all, from, id)
 	--: is(on, Writing)
@@ -304,6 +304,7 @@ local function plane_of(on, el, all, from, id)
 	--: is(all, Attributes)
 	--: is(from, From)
 	--: is(id, String)
+	--: returns(Piece)
 	local name, inside = el.picture, {}
 	--: is(inside, List(Piece))
 	if el.plane.asks then on.asks = all end
@@ -316,13 +317,13 @@ local function plane_of(on, el, all, from, id)
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end
 	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el, on.options.pictures)).list, { element("span", {}, inside) }, from)
 end
---: is_function(plane_of, { Writing, things.Plane, Attributes, From, String }, { Piece })
 
 local function row_of(on, el, id, index)
 	--: is(on, Writing)
 	--: is(el, things.Table)
 	--: is(id, String)
 	--: is(index, Number)
+	--: returns(Piece)
 	local cells, list, states, before = {}, el.list, el.row_states, on.before
 	--: is(cells, List(Piece))
 	local own = before .. id_of(el.key) .. "/" .. id_of(id)
@@ -346,11 +347,11 @@ local function row_of(on, el, id, index)
 	end
 	return element("tr", all.list, cells, { is = "row", table = el, id = id, before = before })
 end
---: is_function(row_of, { Writing, things.Table, String, Number }, { Piece })
 
 local function table_of(on, el)
 	--: is(on, Writing)
 	--: is(el, things.Table)
+	--: returns(List(Piece))
 	local heads, rows, count, list = {}, {}, el.source.count(), el.list
 	--: is(heads, List(Piece))
 	--: is(rows, List(Piece))
@@ -371,13 +372,13 @@ local function table_of(on, el)
 	return with_menu(on, element("table", all.list, { element("thead", {}, { element("tr", {}, heads) }), element("tbody", {}, rows) }, { is = "thing", thing = el, before = on.before }),
 		el.menu, el.name, own)
 end
---: is_function(table_of, { Writing, things.Table }, { List(Piece) })
 
 -- before: the prefix of their ids.
 local function all_of(on, children, before)
 	--: is(on, Writing)
 	--: is(children, List(things.Thing))
 	--: is(before, String)
+	--: returns(List(Piece))
 	local out, outer = {}, on.before
 	--: is(out, List(Piece))
 	on.before = before
@@ -387,7 +388,6 @@ local function all_of(on, children, before)
 	on.before = outer
 	return out
 end
---: is_function(all_of, { Writing, List(things.Thing), String }, { List(Piece) })
 
 -- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it. label: its name if it isn't the text.
 local function check_of(all, states, text, checked, off, name, value, from, label)
@@ -399,15 +399,16 @@ local function check_of(all, states, text, checked, off, name, value, from, labe
 	--: is(name, Optional(String))
 	--: is(value, Optional(String))
 	--: is(from, From); is(label, Optional(String))
+	--: returns(Piece)
 	return element("label", all.list, { element("input", attributes():add("aria-label", label):add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
 		:add("value", value):on("checked", checked):on("disabled", off).list, {}, from), element("span", {}, { words(text) }) })
 end
---: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From, Optional(String) }, { Piece })
 
 local function choose_of(on, el, id)
 	--: is(on, Writing)
 	--: is(el, things.Choose)
 	--: is(id, String)
+	--: returns(Piece)
 	local source, children, all = el.source, {}, attributes():add("id", id):add("class", class(el.look, el.states))
 	--: is(children, List(Piece))
 	if things.is_spread(el, on.look) then
@@ -429,11 +430,11 @@ local function choose_of(on, el, id)
 	end
 	return element("select", all:add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el, before = on.before })
 end
---: is_function(choose_of, { Writing, things.Choose, String }, { Piece })
 
 local function thing(on, el)
 	--: is(on, Writing)
 	--: is(el, things.Thing)
+	--: returns(List(Piece))
 	local id = on.before .. id_of(el.key)
 	local all, from = attributes():add("id", id):add("class", class(el.look, el.states)), { is = "thing", thing = el, before = on.before }
 	--: is(from, From)
@@ -507,24 +508,23 @@ local function thing(on, el)
 		return { element("iframe", all:add("src", address):add("title", el.label):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
 	else return table_of(on, el) end
 end
---: is_function(thing, { Writing, things.Thing }, { List(Piece) })
 
 local function writing(page, o, before)
 	--: is(page, things.Page)
 	--: is(o, Options)
 	--: is(before, String)
+	--: returns(Writing)
 	return { look = page.look, options = o, asks = nil, before = before, is_in_list = false, thing = thing }
 end
---: is_function(writing, { things.Page, Options, String }, { Writing })
 
 function M.thing(page, el, o, before)
 	--: is(page, things.Page)
 	--: is(el, things.Thing)
 	--: is(o, Options)
 	--: is(before, String)
+	--: returns(List(Piece))
 	return thing(writing(page, o, before), el)
 end
---: is_function(M.thing, { things.Page, things.Thing, Options, String }, { List(Piece) })
 
 function M.row(page, el, id, index, o, before)
 	--: is(page, things.Page)
@@ -533,13 +533,14 @@ function M.row(page, el, id, index, o, before)
 	--: is(index, Number)
 	--: is(o, Options)
 	--: is(before, String)
+	--: returns(Piece)
 	return row_of(writing(page, o, before), el, id, index)
 end
---: is_function(M.row, { things.Page, things.Table, String, Number, Options, String }, { Piece })
 
 function M.page(page, o)
 	--: is(page, things.Page)
 	--: is(o, Options)
+	--: returns(List(Piece))
 	local on, before = writing(page, o, ""), o.prefix or ""
 	-- A document has one main at most.
 	local out = { element("header", {}, all_of(on, page.top, before)), element(before == "" and "main" or "section", {}, all_of(on, { page.main }, before .. "main:")) }
@@ -554,6 +555,5 @@ function M.page(page, o)
 	if asks then asks:add("autofocus", "") end
 	return out
 end
---: is_function(M.page, { things.Page, Options }, { List(Piece) })
 
 return M

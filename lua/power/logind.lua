@@ -29,6 +29,7 @@ local SHORTEST_SLEEP_MS = 50
 function M.find(options, told)
 	--: is(options, Options)
 	--: is(told, results.Told(computers.Computer))
+	--: returns(results.Running)
 	local tools, object = options.tools, options.service.object(PATH)
 
 	-- what: "sleep" or "shutdown"
@@ -37,6 +38,7 @@ function M.find(options, told)
 		--: is(what, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListInhibitors(object, OPTIONS, done) end, fail, function(answer)
 			local who = {} --: is(who, List(String))
 			for _, one in ipairs(answer.inhibitors) do
@@ -46,10 +48,10 @@ function M.find(options, told)
 			next_()
 		end)
 	end
-	--: is_function(unless_kept, { results.Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function ending(start)
 		--: is(start, Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(hear)
 			--: is(hear, results.Told(results.Nothing))
 			local steps = results.steps()
@@ -57,22 +59,22 @@ function M.find(options, told)
 			return steps.running
 		end
 	end
-	--: is_function(ending, { Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function sleeping(start)
 		--: is(start, Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(hear)
 			--: is(hear, results.Told(results.Nothing))
 			local steps, is_over = results.steps(), false
 			local stop = function() end
 			local function finish(result)
 				--: is(result, results.Result(results.Nothing))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				stop()
 				hear(result)
 			end
-			--: is_function(finish, { results.Result(results.Nothing) }, {})
 			unless_kept(steps, "sleep", finish, function()
 				local slept, has_begun = options.uptime_ms() - tools.now_ms(), false
 				stop = manager.hear.PrepareForSleep(object, function(signal)
@@ -92,11 +94,11 @@ function M.find(options, told)
 			return steps.running
 		end
 	end
-	--: is_function(sleeping, { Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function keep_awake(why, hear)
 		--: is(why, String)
 		--: is(hear, results.Told(computers.Hold))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_outcomes.ask(steps, true, function(done) return manager.call.Inhibit(object, "idle:sleep:shutdown", options.name, why, "block", OPTIONS, done) end, hear, function(answer)
 			local is_held = true
@@ -111,10 +113,10 @@ function M.find(options, told)
 		end)
 		return steps.running
 	end
-	--: is_function(keep_awake, { String, results.Told(computers.Hold) }, { results.Running })
 
 	local function follow(follower)
 		--: is(follower, results.Follower(computers.Happening))
+		--: returns(results.Running)
 		local steady, is_first = results.steady(follower), true
 		local sleeps = manager.hear.PrepareForSleep(object, function(signal) if signal then steady.heard(signal.start and "goes to sleep" or "woke up") end end)
 		local turns_off = manager.hear.PrepareForShutdown(object, function(signal) if signal and signal.start then steady.heard("turns off") end end)
@@ -129,7 +131,6 @@ function M.find(options, told)
 			there()
 		end }
 	end
-	--: is_function(follow, { results.Follower(computers.Happening) }, { results.Running })
 
 	local steps = results.steps()
 	bus_outcomes.ask(steps, false, function(done) return manager.call.CanSuspend(object, OPTIONS, done) end, told, function(suspend)
@@ -148,6 +149,5 @@ function M.find(options, told)
 	end)
 	return steps.running
 end
---: is_function(M.find, { Options, results.Told(computers.Computer) }, { results.Running })
 
 return M

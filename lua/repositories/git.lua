@@ -32,12 +32,12 @@ local CONTENT = "content "
 
 local function split(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for one in text:gmatch("([^%z]*)%z") do all[#all + 1] = one end
 	return all
 end
---: is_function(split, { String }, { List(String) })
 -- For what reads lists that way.
 local function joined(paths)
 	--: is(paths, List(String))
@@ -45,6 +45,7 @@ local function joined(paths)
 end
 local function versions(output)
 	--: is(output, String)
+	--: returns(List(keeping.Found))
 	local fields, found = split(output), {}
 	--: is(found, List(keeping.Found))
 	for i = 1, #fields - 3, 4 do
@@ -52,7 +53,6 @@ local function versions(output)
 	end
 	return found
 end
---: is_function(versions, { String }, { List(keeping.Found) })
 
 return function(options)
 	--: is(options, Options)
@@ -104,9 +104,9 @@ return function(options)
 	end
 	local function commit(description)
 		--: is(description, String)
+		--: returns(words.Call)
 		return git.commit.call({ git.commit.quiet(), git.commit.cleanup("verbatim"), git.commit.message(description) })
 	end
-	--: is_function(commit, { String }, { words.Call })
 
 	-- Saves only these parts: in an index of its own, as the usual one can't have a path without all that is below it, or a file only in part.
 	local function save_parts(steps, description, parts, fail, next_)
@@ -139,6 +139,7 @@ return function(options)
 				end)
 			end
 			local function put_contents()
+				--: returns()
 				local part = table.remove(contents)
 				local content = part and part.content
 				if not part or not content then return finish() end
@@ -151,7 +152,6 @@ return function(options)
 					end)
 				end)
 			end
-			--: is_function(put_contents, {}, {})
 			head(steps, fail, function(current)
 				own(git.read_tree.call({ current == "" and git.read_tree.empty() or git.read_tree.text(current) }), nil, function()
 					own(update.call({ update.force_remove(), update.z(), update.stdin() }), joined(gone), function()
@@ -161,6 +161,7 @@ return function(options)
 			end)
 		end
 		local function sort_out()
+			--: returns()
 			local part = table.remove(left)
 			if not part then return look(steps, git.rev_parse.call({ git.rev_parse.absolute_git_dir() }), fail, function(directory) save((directory:gsub("\n$", "")) .. "/pdog-index") end) end
 			if part.content then contents[#contents + 1] = part end
@@ -171,7 +172,6 @@ return function(options)
 				sort_out()
 			end)
 		end
-		--: is_function(sort_out, {}, {})
 		unless_unmerged(steps, fail, sort_out)
 	end
 

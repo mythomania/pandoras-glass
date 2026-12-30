@@ -32,15 +32,16 @@ local M = {}
 
 function M.written(networks)
 	--: is(networks, List(Network))
+	--: returns(String)
 	local all = {} --: is(all, List(String))
 	-- In steps of a tenth, as a signal is never still.
 	for i, one in ipairs(networks) do all[i] = ("%s %s %s %s %s %d"):format(one.name, one.of_kind, one.is_joined, one.is_known, one.is_in_reach, math.floor((one.strength or 0) * 10 + 0.5)) end
 	return table.concat(all, "\n")
 end
---: is_function(M.written, { List(Network) }, { String })
 
 function M.order(networks)
 	--: is(networks, List(Network))
+	--: returns()
 	local function rank(one)
 		--: is(one, Network)
 		return (one.is_joined and 4 or 0) + (one.is_in_reach and 2 or 0) + (one.is_known and 1 or 0)
@@ -51,6 +52,5 @@ function M.order(networks)
 		return a.name < b.name
 	end)
 end
---: is_function(M.order, { List(Network) }, {})
 
 return M

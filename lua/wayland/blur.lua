@@ -24,6 +24,7 @@ Blur.__index = Blur
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Optional(Blur))
 	local conn = o.conn
 	local ext, kde = conn:global(EXT), conn:global(KDE)
 	local global = ext or kde
@@ -41,22 +42,25 @@ function M.new(o)
 	end
 	return self
 end
---: is_function(M.new, { Options }, { Optional(Blur) })
 
 function Blur:another()
+	--: returns(Blur)
 	return setmetatable({ conn = self.conn, compositor = self.compositor, manager = self.manager, is_kde = self.is_kde, effect = nil, last = nil, can = self.can }, Blur)
 end
---: is_function(Blur.another, { Blur }, { Blur })
 
 -- Regions consist of rectangles, so rounded corners need one per row of pixels.
 local function region_of(self, parts, but)
 	--: is(self, Blur)
 	--: is(parts, List(Part)); is(but, Optional(popups.Rect))
+	--: returns(Number)
 	local conn = self.conn
 	local region = conn:new_id()
 	conn:send(self.compositor, 1, u32(region)) -- create_region
-	local function add(x, y, wide, high) if wide > 0 and high > 0 then conn:send(region, 1, u32(x) .. u32(y) .. u32(wide) .. u32(high)) end end
-	--: is_function(add, { Number, Number, Number, Number }, {})
+	local function add(x, y, wide, high)
+		--: is(x, Number); is(y, Number); is(wide, Number); is(high, Number)
+		--: returns()
+		if wide > 0 and high > 0 then conn:send(region, 1, u32(x) .. u32(y) .. u32(wide) .. u32(high)) end
+	end
 	for _, one in ipairs(parts) do
 		local x, y = ceil(one.x), ceil(one.y)
 		local w, h = floor(one.x + one.w) - x, floor(one.y + one.h) - y
@@ -72,10 +76,10 @@ local function region_of(self, parts, but)
 	if but then conn:send(region, 2, u32(floor(but.x)) .. u32(floor(but.y)) .. u32(ceil(but.w)) .. u32(ceil(but.h))) end -- subtract
 	return region
 end
---: is_function(region_of, { Blur, List(Part), Optional(popups.Rect) }, { Number })
 
 function Blur:set(surface, parts, but)
 	--: is(surface, Number); is(parts, Optional(List(Part))); is(but, Optional(popups.Rect))
+	--: returns(Boolean)
 	local conn, now = self.conn, ""
 	for _, one in ipairs(parts or {}) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.w, one.h, one.round) end
 	if parts and but then now = now .. ("but %g %g %g %g"):format(but.x, but.y, but.w, but.h) end
@@ -103,7 +107,6 @@ function Blur:set(surface, parts, but)
 	conn:destroy(region, 0)
 	return true
 end
---: is_function(Blur.set, { Blur, Number, Optional(List(Part)), Optional(popups.Rect) }, { Boolean })
 
 function Blur:leave()
 	local effect = self.effect

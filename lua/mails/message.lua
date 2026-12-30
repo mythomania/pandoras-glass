@@ -35,6 +35,7 @@ local WESTERN = { ["iso-8859-1"] = true, ["windows-1252"] = true, latin1 = true,
 function M.to_utf8(text, set)
 	--: is(text, String)
 	--: is(set, String)
+	--: returns(String)
 	if not text:find("[\128-\255]") or json.is_utf8(text) and (set == "utf-8" or set == "utf8" or set == "us-ascii" or set == "") then return text end
 	if WESTERN[set] then
 		return (text:gsub("[\128-\255]", function(one)
@@ -51,7 +52,6 @@ function M.to_utf8(text, set)
 	end
 	return (text:gsub("[\128-\255]", "\239\191\189"))
 end
---: is_function(M.to_utf8, { String, String }, { String })
 
 local function from_equals(text)
 	--: is(text, String)
@@ -63,6 +63,7 @@ end
 
 function M.words(text)
 	--: is(text, String)
+	--: returns(String)
 	-- raw: of the words before, as one character can be in two of them.
 	local out, at, raw, raw_set = {}, 1, "", nil
 	--: is(out, List(String)); is(raw_set, Optional(String))
@@ -85,11 +86,11 @@ function M.words(text)
 	out[#out + 1] = M.to_utf8(text:sub(at), "")
 	return table.concat(out)
 end
---: is_function(M.words, { String }, { String })
 
 -- A header and what comes after it.
 local function split(bytes)
 	--: is(bytes, String)
+	--: returns(Headers, String)
 	local headers = {}
 	--: is(headers, Headers)
 	if bytes:find("^\r?\n") then return headers, (bytes:gsub("^\r?\n", "", 1)) end
@@ -105,11 +106,11 @@ local function split(bytes)
 	end
 	return headers, after and bytes:sub(after) or ""
 end
---: is_function(split, { String }, { Headers, String })
 
 -- The value of a header such as Content-Type, and its parameters.
 local function parameters(value)
 	--: is(value, String)
+	--: returns(String, Headers)
 	local found, pieces = {}, {}
 	--: is(found, Headers); is(pieces, Map(String, List(String)))
 	local main = value:match("^%s*([^;%s]*)") or ""
@@ -154,20 +155,20 @@ local function parameters(value)
 	end
 	return main:lower(), found
 end
---: is_function(parameters, { String }, { String, Headers })
 
 local function decoded(body, how)
 	--: is(body, String)
 	--: is(how, String)
+	--: returns(String)
 	if how == "base64" then return hash.from_base64(body) end
 	if how == "quoted-printable" then return from_equals((body:gsub("[ \t]*(\r?\n)", "%1"):gsub("=\r?\n", ""))) end
 	return body
 end
---: is_function(decoded, { String, String }, { String })
 
 local function parts_of(body, boundary)
 	--: is(body, String)
 	--: is(boundary, String)
+	--: returns(List(String))
 	local parts, from = {}, nil
 	--: is(parts, List(String)); is(from, Optional(Number))
 	local mark, at = "--" .. boundary, 1
@@ -185,10 +186,10 @@ local function parts_of(body, boundary)
 	if from then parts[#parts + 1] = body:sub(from) end
 	return parts
 end
---: is_function(parts_of, { String, String }, { List(String) })
 
 function M.take_apart(bytes)
 	--: is(bytes, String)
+	--: returns(Apart)
 	local content = { text = nil, html = nil, attachments = {} }
 	--: is(content, Apart)
 	local function read(part, depth)
@@ -215,11 +216,11 @@ function M.take_apart(bytes)
 	read(bytes, 1)
 	return content
 end
---: is_function(M.take_apart, { String }, { Apart })
 
 function M.read(tools, bytes)
 	--: is(tools, results.Tools)
 	--: is(bytes, String)
+	--: returns(mails.MailContent)
 	local apart, attachments = M.take_apart(bytes), {}
 	--: is(attachments, List(mails.Attachment))
 	for i, one in ipairs(apart.attachments) do
@@ -227,20 +228,20 @@ function M.read(tools, bytes)
 	end
 	return { text = apart.text, html = apart.html, attachments = attachments }
 end
---: is_function(M.read, { results.Tools, String }, { mails.MailContent })
 
 local function ids(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	for one in text:gmatch("<[^<>%s]+>") do all[#all + 1] = one end
 	return all
 end
---: is_function(ids, { String }, { List(String) })
 
 function M.draft(bytes, mail)
 	--: is(bytes, String)
 	--: is(mail, mails.Mail)
+	--: returns(mails.NewMail, List(results.Loss))
 	local headers, content, losses = split(bytes), M.take_apart(bytes), {}
 	--: is(losses, List(results.Loss))
 	local function lose(what)
@@ -257,17 +258,17 @@ function M.draft(bytes, mail)
 		attachments = content.attachments, replies_to = last and { message_id = last, earlier_message_ids = earlier } or nil } --: is(new, mails.NewMail)
 	return new, losses
 end
---: is_function(M.draft, { String, mails.Mail }, { mails.NewMail, List(results.Loss) })
 
 -- Nothing that somebody gives can begin another header.
 function M.one_line(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("[%c]+", " "))
 end
---: is_function(M.one_line, { String }, { String })
 local clean = M.one_line
 local function encoded(text)
 	--: is(text, String)
+	--: returns(String)
 	text = clean(text)
 	if not text:find("[\128-\255]") and not text:find("=?", 1, true) and #text < 900 then return text end
 	local out, at = {}, 1
@@ -281,9 +282,9 @@ local function encoded(text)
 	end
 	return table.concat(out, "\r\n ")
 end
---: is_function(encoded, { String }, { String })
 local function persons(list)
 	--: is(list, List(mails.Person))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, one in ipairs(list) do
@@ -294,7 +295,6 @@ local function persons(list)
 	end
 	return table.concat(out, ",\r\n ")
 end
---: is_function(persons, { List(mails.Person) }, { String })
 local function base64_lines(content)
 	--: is(content, String)
 	return (hash.base64(content):gsub(("."):rep(76), "%0\r\n"))
@@ -311,6 +311,7 @@ local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", 
 
 local function date(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	-- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days, for days after 1970.
 	local floor = math.floor
 	seconds = floor(seconds)
@@ -325,24 +326,24 @@ local function date(seconds)
 	return ("%s, %d %s %04d %02d:%02d:%02d +0000"):format(DAYS[day % 7 + 1] or "", doy - floor((153 * mp + 2) / 5) + 1, MONTHS[month] or "", yoe + era * 400 + (month <= 2 and 1 or 0),
 		floor(rest / 3600), floor(rest / 60) % 60, rest % 60)
 end
---: is_function(date, { Number }, { String })
 
 -- "1-Jan-2026", as IMAP has it.
 function M.day(seconds)
 	--: is(seconds, Number)
+	--: returns(String)
 	return (date(seconds):gsub("^%a+, (%d+) (%a+) (%d+) .*$", "%1-%2-%3"))
 end
---: is_function(M.day, { Number }, { String })
 
 function M.new_id(from, unique)
 	--: is(from, mails.Person)
 	--: is(unique, String)
+	--: returns(String)
 	return "<" .. unique .. "@" .. clean(from.address:match("@(.*)$") or "localhost") .. ">"
 end
---: is_function(M.new_id, { mails.Person, String }, { String })
 function M.reference(mail, message_id)
 	--: is(mail, mails.NewMail)
 	--: is(message_id, String)
+	--: returns(mails.Reference)
 	local earlier, answered = {}, mail.replies_to
 	--: is(earlier, List(String))
 	if answered then
@@ -351,12 +352,12 @@ function M.reference(mail, message_id)
 	end
 	return { message_id = message_id, earlier_message_ids = earlier }
 end
---: is_function(M.reference, { mails.NewMail, String }, { mails.Reference })
 
 function M.write(mail, from, stamp)
 	--: is(mail, mails.NewMail)
 	--: is(from, mails.Person)
 	--: is(stamp, Stamp)
+	--: returns(String)
 	local lines = { "Date: " .. date(stamp.unix_time), "From: " .. persons({ from }) }
 	local function add(name, value)
 		--: is(name, String)
@@ -378,9 +379,9 @@ function M.write(mail, from, stamp)
 	local function written(kind, content)
 		--: is(kind, String)
 		--: is(content, String)
+		--: returns(String)
 		return "Content-Type: " .. kind .. "; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" .. base64_lines((content:gsub("\r?\n", "\r\n")))
 	end
-	--: is_function(written, { String, String }, { String })
 	local mark, html = "part-" .. stamp.message_id:gsub("[^%w]", ""):sub(1, 40), mail.html
 	local text = written("text/plain", mail.text)
 	if html then
@@ -401,6 +402,5 @@ function M.write(mail, from, stamp)
 	end
 	return table.concat(parts, "\r\n--" .. mark .. "\r\n") .. "\r\n--" .. mark .. "--\r\n"
 end
---: is_function(M.write, { mails.NewMail, mails.Person, Stamp }, { String })
 
 return M

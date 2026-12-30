@@ -239,6 +239,7 @@ local function lay_out(on, style, revealed, before)
 	--: is(style, layout.Wanted)
 	--: is(revealed, Boolean)
 	--: is(before, Optional(long.Long))
+	--: returns(Shown, layout.Layout, Optional(long.Long))
 	if on.password and not revealed then
 		local mask = masked(on:text(), style)
 		return mask, mask.shown, nil
@@ -249,7 +250,6 @@ local function lay_out(on, style, revealed, before)
 	local plain = layout.new(on:text(), style)
 	return plain, plain, nil
 end
---: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
 -- editor.named(all, name): what a map has for the name of a mark: who has nothing for "function.call" means it as "function".
 local function named(all, name)
@@ -293,6 +293,8 @@ end
 function Editor:marks(first, last, is_seen)
 	--: is(first, Number)
 	--: is(last, Number)
+	--: is(is_seen, Boolean)
+	--: returns(List(colorers.Mark))
 	local coloring, pe, caret = self.coloring, self.preedit, self.on.caret
 	if not coloring or self.on.password then return {} end
 	local longer = pe and #pe.text or 0
@@ -302,7 +304,6 @@ function Editor:marks(first, last, is_seen)
 	local marks = coloring:between(from, to)
 	return pe and colorers.moved(marks, { { at = caret, removed = 0, added = pe.text } }) or marks
 end
---: is_function(Editor.marks, { Editor, Number, Number, Boolean }, { List(colorers.Mark) })
 
 function Editor:follow_marks()
 	local parts = self.parts
@@ -322,6 +323,7 @@ end
 -- What draw.list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
 local function color_lines(lines, first, last, marks, by, colors)
 	--: is(lines, List(layout.Line)); is(first, Number); is(last, Number); is(marks, List(colorers.Mark)); is(by, Number); is(colors, Map(String, Number))
+	--: returns(Map(Number, List(layout.Colored)))
 	local out = {} --: is(out, Map(Number, List(layout.Colored)))
 	local i = 1
 	for index = first, last do
@@ -344,40 +346,39 @@ local function color_lines(lines, first, last, marks, by, colors)
 	end
 	return out
 end
---: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 M.color_lines = color_lines
 
 function Editor:colors(first, last, colors)
 	--: is(first, Number)
 	--: is(last, Number)
 	--: is(colors, Map(String, Number))
+	--: returns(Map(Number, List(layout.Colored)))
 	local coloring, lines = self.coloring, self.layout.lines
 	local top, bottom = lines[first], lines[last]
 	if not coloring or not top or not bottom or self.on.password then return {} end
 	return color_lines(lines, first, last, self:marks(top.start, bottom.finish, true), 0, colors)
 end
---: is_function(Editor.colors, { Editor, Number, Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
 
 -- As ed:colors, for the lines of a removed row.
 function Editor:row_colors(row, colors)
 	--: is(row, RemovedLines); is(colors, Map(String, Number))
+	--: returns(Map(Number, List(layout.Colored)))
 	local coloring, lines = self.comparison and self.comparison.coloring, row.sub.seen.lines
 	local top, bottom = lines[row.first], lines[row.last]
 	if not coloring or not top or not bottom then return {} end
 	return color_lines(lines, row.first, row.last, coloring:between(row.base + top.start, row.base + bottom.finish), row.base, colors)
 end
---: is_function(Editor.row_colors, { Editor, RemovedLines, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
 -- As ed:colors, for a line that the base has too, by bytes further on; nil if nothing is known of the base's colors.
 function Editor:same_colors(index, by, colors)
 	--: is(index, Number); is(by, Number); is(colors, Map(String, Number))
+	--: returns(Optional(List(layout.Colored)))
 	local coloring, lines = self.comparison and self.comparison.coloring, self.layout.lines
 	local line = lines[index]
 	if not coloring or not line then return nil end
 	return color_lines(lines, index, index, coloring:between(line.start + by, line.finish + by), by, colors)[index]
 end
---: is_function(Editor.same_colors, { Editor, Number, Number, Map(String, Number) }, { Optional(List(layout.Colored)) })
 
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
@@ -445,6 +446,7 @@ end
 -- The lines from first to last that can be folded, or are.
 function Editor:fold_marks(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(FoldMark))
 	local out, folding, parts, lines = {}, self.folding, self.parts, self.layout.lines --: is(out, List(FoldMark))
 	if not folding or not parts or self.comparison then return out end
 	local size = parts.style.size
@@ -463,11 +465,11 @@ function Editor:fold_marks(first, last)
 	end
 	return out
 end
---: is_function(Editor.fold_marks, { Editor, Number, Number }, { List(FoldMark) })
 
 -- The start of the lines that a press there folds or opens, or nil.
 local function fold_at(self, x, y)
 	--: is(self, Editor); is(x, Number); is(y, Number)
+	--: returns(Optional(Number))
 	local parts, folding = self.parts, self.folding
 	if not parts or not folding or self.comparison then return nil end
 	local index = parts:line_at_y(y).index
@@ -479,19 +481,19 @@ local function fold_at(self, x, y)
 	local is_beside = x < 0 and x >= -parts.style.size and y >= mark.top and y < mark.y + mark.h
 	return (is_on or is_beside) and mark.at or nil
 end
---: is_function(fold_at, { Editor, Number, Number }, { Optional(Number) })
 
 function Editor:point(x, y)
 	--: is(x, Optional(Number)); is(y, Optional(Number))
+	--: returns(Boolean, Optional(foldings.Fold))
 	local at = x and y and not self:is_in_base(x) and fold_at(self, x, y) or nil
 	local is_new, folding = at ~= self.pointed_fold, self.folding
 	self.pointed_fold = at
 	return is_new, at and folding and folding:hidden(at) or nil
 end
---: is_function(Editor.point, { Editor, Optional(Number), Optional(Number) }, { Boolean, Optional(foldings.Fold) })
 
 function Editor:foldable(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(Optional(Number), Optional(Number))
 	local folding, at, lines = self.folding, self.pointed_fold, self.layout.lines
 	local final = lines[last]
 	if not folding or not at or not final or folding:hidden(at) or not folding:can_fold(at) then return nil, nil end
@@ -503,23 +505,22 @@ function Editor:foldable(first, last)
 	end
 	return top, top and bottom - top
 end
---: is_function(Editor.foldable, { Editor, Number, Number }, { Optional(Number), Optional(Number) })
 
 -- The unchanged lines of a comparison that a press there shows, by the first of them, or nil.
 local function hidden_at(self, y)
 	--: is(self, Editor); is(y, Number)
+	--: returns(Optional(Number))
 	local parts = self.parts
 	if not self.comparison or not parts then return nil end
 	for _, placed in ipairs(parts:rows_between(y, y + 1)) do if placed.row.to > placed.row.from then return placed.row.from end end
 	return nil
 end
---: is_function(hidden_at, { Editor, Number }, { Optional(Number) })
 
 function Editor:is_on_control(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns(Boolean)
 	return hidden_at(self, y) ~= nil or not self:is_in_base(x) and fold_at(self, x, y) ~= nil
 end
---: is_function(Editor.is_on_control, { Editor, Number, Number }, { Boolean })
 
 function Editor:compare(comparison)
 	--: is(comparison, Optional(comparisons.Comparison))
@@ -535,13 +536,14 @@ local FOLD = 1.5
 
 local function name_of(region)
 	--: is(region, difference.Region)
+	--: returns(String)
 	return ("%d %d"):format(region.from_before, region.to_before)
 end
---: is_function(name_of, { difference.Region }, { String })
 
 -- By how much the removed lines of a region are higher than those that replaced them.
 local function gap_of(self, parts, region)
 	--: is(self, Editor); is(parts, long.Long); is(region, difference.Region)
+	--: returns(Number)
 	local sub = self.removed[name_of(region)]
 	if not sub then return 0 end
 	local from, to = region.from_after, region.to_after
@@ -550,7 +552,6 @@ local function gap_of(self, parts, region)
 	if to > from and not self:is_open_end(to) then added = added - parts:above(to) end
 	return max(0, sub:height() - added)
 end
---: is_function(gap_of, { Editor, long.Long, difference.Region }, { Number })
 
 -- Whether this is the end of a text without a line break there, below which there can't be a row.
 function Editor:is_open_end(at)
@@ -576,13 +577,14 @@ end
 -- How much further in the base is what follows a region, or what precedes all of them.
 local function shift_of(region)
 	--: is(region, Optional(difference.Region))
+	--: returns(Number)
 	return region and region.to_before - region.to_after or 0
 end
---: is_function(shift_of, { Optional(difference.Region) }, { Number })
 
 -- The place in the base at x, y in its column, and where the unit around it begins and ends.
 local function base_at(self, x, y, unit)
 	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String)
+	--: returns(Number, Number, Number)
 	local comparison, parts = self.comparison, self.parts
 	if not comparison or not parts then return 0, 0, 0 end
 	local tl, inner_y, shift = parts, y, 0
@@ -603,10 +605,10 @@ local function base_at(self, x, y, unit)
 	if unit == "word" then from, to = tl:word_at(at) elseif unit ~= "char" then from, to = tl:paragraph_at(at) end
 	return at + shift, from + shift, to + shift
 end
---: is_function(base_at, { Editor, Number, Number, String }, { Number, Number, Number })
 
 local function press_base(self, x, y, unit, extend)
 	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String); is(extend, Boolean)
+	--: returns()
 	local comparison, on, before = self.comparison, self.on, self:chosen_in_base()
 	if not comparison then return end
 	self:drop_preedit()
@@ -616,23 +618,22 @@ local function press_base(self, x, y, unit, extend)
 	local chosen = { from = from, to = to, first = from, last = to, unit = unit, selected = on.selected, stamp = comparison.stamp } --: is(chosen, BaseChosen)
 	self.base_chosen = chosen
 end
---: is_function(press_base, { Editor, Number, Number, String, Boolean }, {})
 
 -- What is selected in the base, until something is selected or changed in the text.
 function Editor:chosen_in_base()
+	--: returns(Optional(BaseChosen))
 	local chosen, comparison = self.base_chosen, self.comparison
 	if chosen and comparison and chosen.selected == self.on.selected and chosen.stamp == comparison.stamp then return chosen end
 	return nil
 end
---: is_function(Editor.chosen_in_base, { Editor }, { Optional(BaseChosen) })
 
 -- The text that is selected, in the base or here, or nil; and whether it is in the base.
 function Editor:selected_text()
+	--: returns(Optional(String), Boolean)
 	local chosen, comparison = self:chosen_in_base(), self.comparison
 	if chosen and comparison and chosen.from < chosen.to then return pieces.between(comparison.base, chosen.from, chosen.to), true end
 	return self.on:selected_text(), false
 end
---: is_function(Editor.selected_text, { Editor }, { Optional(String), Boolean })
 
 -- The rows of the comparison, if anything of it has changed. Their names: "fold", how many lines it stands for, and where it begins; the place of a region in the base, for its removed lines; "gap" and that
 -- place for what they need below the added ones when they are beside these.
@@ -679,6 +680,7 @@ end
 -- The regions that have something between top and bottom.
 function Editor:regions_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
+	--: returns(List(difference.Region))
 	local out, comparison, parts = {}, self.comparison, self.parts
 	--: is(out, List(difference.Region))
 	if not comparison or not parts then return out end
@@ -693,11 +695,11 @@ function Editor:regions_between(top, bottom)
 	end
 	return out
 end
---: is_function(Editor.regions_between, { Editor, Number, Number }, { List(difference.Region) })
 
 -- The removed lines that are visible between top and bottom.
 function Editor:removed_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
+	--: returns(List(Block))
 	local out, parts = {}, self.parts
 	--: is(out, List(Block))
 	if not parts then return out end
@@ -712,11 +714,11 @@ function Editor:removed_between(top, bottom)
 	end
 	return out
 end
---: is_function(Editor.removed_between, { Editor, Number, Number }, { List(Block) })
 
 -- Lays out the removed lines between top and bottom, and says whether the rows are of another height by that.
 function Editor:show_removed(parts, top, bottom)
 	--: is(parts, long.Long); is(top, Number); is(bottom, Number)
+	--: returns(Boolean)
 	local high, is_other = bottom - top, false
 	for _, one in ipairs(self:removed_between(top - high, bottom + high)) do
 		local sub, region = one.sub, one.region
@@ -731,7 +733,6 @@ function Editor:show_removed(parts, top, bottom)
 	end
 	return is_other
 end
---: is_function(Editor.show_removed, { Editor, long.Long, Number, Number }, { Boolean })
 
 -- base: where its text begins in the base; number: of its first line there.
 --: RemovedLines = { is = "removed", base = Number, number = Number, y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
@@ -749,6 +750,7 @@ local MOST_COLORED = 262144
 -- What the comparison has to show between top and bottom, where the lines from first to last are.
 function Editor:changes(top, bottom, first, last)
 	--: is(top, Number); is(bottom, Number); is(first, Number); is(last, Number)
+	--: returns(Optional(Changes))
 	local comparison, parts, lines = self.comparison, self.parts, self.layout.lines
 	if not comparison or not parts then return nil end
 	local out = { base_selection = {}, rows = {}, added = {}, words = {}, same = nil } --: is(out, Changes)
@@ -770,15 +772,15 @@ function Editor:changes(top, bottom, first, last)
 	one = comparison.regions[index]
 	local function line_in(content, at)
 		--: is(content, pieces.Pieces); is(at, Number)
+		--: returns(Number)
 		return (pieces.before(content, at, pieces.lines)[1] or 0) + 1
 	end
-	--: is_function(line_in, { pieces.Pieces, Number }, { Number })
 	-- By how much the number of an unchanged line is higher in the base.
 	local function shift_after(region)
 		--: is(region, Optional(difference.Region))
+		--: returns(Number)
 		return region and line_in(comparison.base, region.to_before) - line_in(comparison.after, region.to_after) or 0
 	end
-	--: is_function(shift_after, { Optional(difference.Region) }, { Number })
 	local same = {} --: is(same, Map(Number, SameLine))
 	local base_from, base_to = math.huge, 0
 	local shift, bytes = shift_after(comparison.regions[index - 1]), shift_of(comparison.regions[index - 1])
@@ -827,11 +829,11 @@ function Editor:changes(top, bottom, first, last)
 	if coloring and base_from < base_to then coloring:seen(base_from, min(base_to, base_from + MOST_COLORED)) end
 	return out
 end
---: is_function(Editor.changes, { Editor, Number, Number, Number, Number }, { Optional(Changes) })
 
 --: ChangeMark = { kind = String, y = Number, h = Number }
 function Editor:change_marks(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(ChangeMark))
 	local out, marks, lines = {}, self.differs, self.layout.lines --: is(out, List(ChangeMark))
 	-- A comparison that is shown says more.
 	if not marks or self.comparison or #marks.regions == 0 then return out end
@@ -855,7 +857,6 @@ function Editor:change_marks(first, last)
 	end
 	return out
 end
---: is_function(Editor.change_marks, { Editor, Number, Number }, { List(ChangeMark) })
 
 function Editor:height()
 	local parts = self.parts
@@ -921,6 +922,7 @@ end
 -- What a search has found in these lines, besides what is selected.
 function Editor:found_boxes(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(layout.Rect))
 	local out, found, lines = {}, self.found, self.layout.lines --: is(out, List(layout.Rect))
 	local start, finish = lines[first], lines[last]
 	if not found or not start or not finish or self.preedit then return out end
@@ -931,11 +933,11 @@ function Editor:found_boxes(first, last)
 	end
 	return out
 end
---: is_function(Editor.found_boxes, { Editor, Number, Number }, { List(layout.Rect) })
 
 -- The tokens in these lines: where each is, and where its name is.
 function Editor:token_boxes(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(layout.Rect), List(layout.Rect))
 	local whole, names, tokens, lines = {}, {}, self.tokens, self.layout.lines --: is(whole, List(layout.Rect)); is(names, List(layout.Rect))
 	local start, finish = lines[first], lines[last]
 	if not tokens or not start or not finish or self.preedit then return whole, names end
@@ -945,15 +947,18 @@ function Editor:token_boxes(first, last)
 	end
 	return whole, names
 end
---: is_function(Editor.token_boxes, { Editor, Number, Number }, { List(layout.Rect), List(layout.Rect) })
 
 -- Text that is selected on one line is marked in other places, too, up to this many bytes. If it's a whole word, only as one.
 local MOST_SAME = 200
-local function is_word_byte(byte) return byte ~= nil and (byte >= 128 or byte == 95 or byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 97 and byte <= 122) end
---: is_function(is_word_byte, { Optional(Number) }, { Boolean })
+local function is_word_byte(byte)
+	--: is(byte, Optional(Number))
+	--: returns(Boolean)
+	return byte ~= nil and (byte >= 128 or byte == 95 or byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 97 and byte <= 122)
+end
 
 function Editor:same_boxes(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(layout.Rect))
 	local out, on, lines = {}, self.on, self.layout.lines --: is(out, List(layout.Rect))
 	local start, finish = lines[first], lines[last]
 	local from, to = on:selection()
@@ -964,9 +969,9 @@ function Editor:same_boxes(first, last)
 	local text = pieces.between(on.content, begins, min(on.content.bytes, finish.finish + 1))
 	local function is_alone(a, b)
 		--: is(a, Number); is(b, Number)
+		--: returns(Boolean)
 		return (not is_word_byte(text:byte(a)) or not is_word_byte(text:byte(a - 1))) and (not is_word_byte(text:byte(b)) or not is_word_byte(text:byte(b + 1)))
 	end
-	--: is_function(is_alone, { Number, Number }, { Boolean })
 	local around = pieces.between(on.content, max(0, from - 1), min(on.content.bytes, to + 1))
 	local shift = from > 0 and 1 or 0
 	local is_whole = not wanted:find("[^%w_\128-\255]") and not is_word_byte(from > 0 and around:byte(1) or nil) and not is_word_byte(around:byte(shift + #wanted + 1))
@@ -981,13 +986,13 @@ function Editor:same_boxes(first, last)
 		at = b + 1
 	end
 end
---: is_function(Editor.same_boxes, { Editor, Number, Number }, { List(layout.Rect) })
 
 -- Longer indentation isn't looked at (bytes).
 local MOST_INDENT = 200
 -- Where the levels of indentation begin, as vertical lines. A line without text goes along with the shallower one of its neighbors.
 function Editor:guides(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(layout.Rect))
 	-- What a text is indented with is decided by its beginning, so it's only looked at again after an edit.
 	if self.unit_of ~= self.on.content then self.unit, self.unit_of = line_edits.indentation(self.on.content) or "    ", self.on.content end
 	local unit = self.unit
@@ -1034,12 +1039,12 @@ function Editor:guides(first, last)
 	end
 	return out
 end
---: is_function(Editor.guides, { Editor, Number, Number }, { List(layout.Rect) })
 
 -- Spaces and tabs in these lines. is_tab: whether it's a tab
 --: Blank = { x = Number, y = Number, w = Number, h = Number, is_tab = Boolean }
 function Editor:blanks(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(Blank))
 	local out, lines = {}, self.layout.lines --: is(out, List(Blank))
 	if self.preedit then return out end
 	for i = first, last do
@@ -1056,12 +1061,12 @@ function Editor:blanks(first, last)
 	end
 	return out
 end
---: is_function(Editor.blanks, { Editor, Number, Number }, { List(Blank) })
 
 --: MarkBox = { x = Number, y = Number, w = Number, h = Number }
 --: Marked = { kind = String, rects = List(MarkBox) }
 function Editor:problem_marks(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(Marked))
 	local out, help, lines = {}, self.help, self.layout.lines --: is(out, List(Marked))
 	local start, finish = lines[first], lines[last]
 	if not help or not start or not finish or self.preedit then return out end
@@ -1079,11 +1084,11 @@ function Editor:problem_marks(first, last)
 	end
 	return out
 end
---: is_function(Editor.problem_marks, { Editor, Number, Number }, { List(Marked) })
 
 --: FoldedProblem = { mark = FoldMark, kind = String }
 function Editor:folded_problems(first, last)
 	--: is(first, Number); is(last, Number)
+	--: returns(List(FoldedProblem))
 	local out, help, folding = {}, self.help, self.folding --: is(out, List(FoldedProblem))
 	if not help or not folding or #folding.folded == 0 or self.comparison then return out end
 	local folds = folding:folds()
@@ -1102,7 +1107,6 @@ function Editor:folded_problems(first, last)
 	end
 	return out
 end
---: is_function(Editor.folded_problems, { Editor, Number, Number }, { List(FoldedProblem) })
 
 -- How far away the other bracket is looked for each time the caret moves.
 local NEAR = 65536
@@ -1111,6 +1115,7 @@ local NEAR = 65536
 function Editor:pair(first, last)
 	--: is(first, Number)
 	--: is(last, Number)
+	--: returns(List(layout.Rect))
 	local out, on, lines = {}, self.on, self.layout.lines
 	--: is(out, List(layout.Rect))
 	local start, finish = lines[first], lines[last]
@@ -1125,7 +1130,6 @@ function Editor:pair(first, last)
 	end
 	return out
 end
---: is_function(Editor.pair, { Editor, Number, Number }, { List(layout.Rect) })
 
 local function caret_place(self)
 	--: is(self, Editor)
@@ -1142,6 +1146,7 @@ end
 
 --: Caret = { x = Number, y = Number, h = Number }
 function Editor:carets()
+	--: returns(List(Caret))
 	local out, parts = {}, self.parts
 	--: is(out, List(Caret))
 	if not self.preedit then
@@ -1156,12 +1161,13 @@ function Editor:carets()
 	if x and y and h and self:sees_caret() then out[#out + 1] = { x = x, y = y, h = h } end
 	return out
 end
---: is_function(Editor.carets, { Editor }, { List(Caret) })
 
 -- cursor, anchor: byte offsets in text. rect: the caret, device pixels.
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Input = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String) }
 function Editor:text_input(ox, oy, scale)
+	--: is(ox, Number); is(oy, Number); is(scale, Number)
+	--: returns(Input)
 	local x, y, h = caret_place(self)
 	local rect = { x = ox + x * scale, y = oy + y * scale, w = scale, h = h * scale }
 	--: is(rect, Rect)
@@ -1172,7 +1178,6 @@ function Editor:text_input(ox, oy, scale)
 	return { text = self.on:between(a, b), cursor = self.on.caret - a, anchor = min(max(self.on.anchor, a), b) - a, rect = rect,
 		multiline = self.on.multiline }
 end
---: is_function(Editor.text_input, { Editor, Number, Number, Number }, { Input })
 
 -- Moving and selecting ----------------------------------------------------------
 
@@ -1214,6 +1219,7 @@ end
 
 function Editor:byte_under(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns(Optional(Number))
 	if y < 0 or y > self:height() then return nil end
 	local size = 0
 	local line = self.tl:line_at_y(y)
@@ -1221,16 +1227,15 @@ function Editor:byte_under(x, y)
 	if x < line.x - size / 2 or x > line.x + line.width + size / 2 then return nil end
 	return (self:position_at(x, y))
 end
---: is_function(Editor.byte_under, { Editor, Number, Number }, { Optional(Number) })
 
 function Editor:place_of(at)
 	--: is(at, Number)
+	--: returns(Optional(Number), Optional(Number), Optional(Number))
 	local parts = self.parts
 	if parts and not parts:is_seen(at) then return nil, nil, nil end
 	local x, y, _, h = self.tl:caret_rect(at, "down")
 	return x, y, h
 end
---: is_function(Editor.place_of, { Editor, Number }, { Optional(Number), Optional(Number), Optional(Number) })
 
 local function unit_at(self, pos, unit)
 	--: is(self, Editor)
@@ -1350,6 +1355,7 @@ end
 function Editor:beside(one, n)
 	--: is(one, edits.Selection)
 	--: is(n, Number)
+	--: returns(Optional(Number), String, Number)
 	local tl, affinity = self.tl, one.affinity or "down"
 	local goal = one.goal or (tl:caret_rect(one.caret, affinity))
 	local line = tl:line_from(one.caret, affinity, n)
@@ -1357,7 +1363,6 @@ function Editor:beside(one, n)
 	local pos, other = tl:hit_line(line, goal)
 	return pos, other, goal
 end
---: is_function(Editor.beside, { Editor, edits.Selection, Number }, { Optional(Number), String, Number })
 
 function Editor:move_line_start(extend)
 	move(self, extend, function(one)
@@ -1396,13 +1401,13 @@ end
 -- The first place at or after `from` where this text is; is_word: not within a longer word.
 local function next_same(content, text, from, is_word)
 	--: is(content, pieces.Pieces); is(text, String); is(from, Number); is(is_word, Boolean)
+	--: returns(Optional(Number))
 	local at = pieces.search(content, text, from)
 	while at and is_word and (pieces.between(content, at - 1, at) .. " " .. pieces.between(content, at + #text, at + #text + 1)):find("[%w_\128-\255]") do
 		at = pieces.search(content, text, at + #text)
 	end
 	return at
 end
---: is_function(next_same, { pieces.Pieces, String, Number, Boolean }, { Optional(Number) })
 
 function Editor:select_same()
 	self:drop_preedit()

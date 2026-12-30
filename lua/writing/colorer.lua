@@ -23,6 +23,7 @@ local M = {}
 
 function M.first(marks, byte)
 	--: is(marks, List(Mark)); is(byte, Number)
+	--: returns(Number)
 	local from, to = 1, #marks + 1
 	while from < to do
 		local middle = math.floor((from + to) / 2)
@@ -31,10 +32,10 @@ function M.first(marks, byte)
 	end
 	return from
 end
---: is_function(M.first, { List(Mark), Number }, { Number })
 
 function M.moved(marks, edits)
 	--: is(marks, List(Mark)); is(edits, List(Edit))
+	--: returns(List(Mark))
 	for _, edit in ipairs(edits) do
 		local at, ends, by = edit.at, edit.at + edit.removed, #edit.added - edit.removed
 		-- A new word isn't part of the one before.
@@ -55,6 +56,5 @@ function M.moved(marks, edits)
 	end
 	return marks
 end
---: is_function(M.moved, { List(Mark), List(Edit) }, { List(Mark) })
 
 return M

@@ -18,6 +18,8 @@ local Tree = {}
 Tree.__index = Tree
 
 function Tree:next(index, x0, y0, x1, y1)
+	--: is(index, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(Optional(Number))
 	while index <= self.count do
 		if (index - 1) % EACH ~= 0 then return index end
 		local on = index
@@ -35,7 +37,6 @@ function Tree:next(index, x0, y0, x1, y1)
 	end
 	return nil
 end
---: is_function(Tree.next, { Tree, Number, Number, Number, Number, Number }, { Optional(Number) })
 
 return function(list)
 	--: is(list, List(Box))

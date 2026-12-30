@@ -38,32 +38,34 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
 
 function kinds.Coming(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(file.Coming, file.Coming))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Coming, { Watcher }, { watching.Kind(file.Coming, file.Coming) })
 function texts.Coming(value)
 	--: is(value, file.Coming)
 	return watching.fields("Coming", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 
 function kinds.Range(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(file.Range, file.Range))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Range, { Watcher }, { watching.Kind(file.Range, file.Range) })
 function texts.Range(value)
 	--: is(value, file.Range)
 	return watching.fields("Range", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("count_bytes", watching.number_text(value.count_bytes)))
@@ -71,13 +73,15 @@ end
 
 function kinds.Writing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.Writing, file.Writing))
 	local function unwrap(value)
 		--: is(value, file.Writing)
+		--: returns(file.Writing)
 		return Writing_originals[value] or value
 	end
-	--: is_function(unwrap, { file.Writing }, { file.Writing })
 	local function wrap(value)
 		--: is(value, file.Writing)
+		--: returns(file.Writing)
 		local own_write = value.write
 		local own_finish = value.finish
 		local own_give_up = value.give_up
@@ -104,10 +108,8 @@ function kinds.Writing(watcher)
 		Writing_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { file.Writing }, { file.Writing })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Writing, { Watcher }, { watching.Kind(file.Writing, file.Writing) })
 function texts.Writing(_)
 	--: is(_, file.Writing)
 	return "Writing"
@@ -121,13 +123,15 @@ end
 
 function kinds.File(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(file.File, file.File))
 	local function unwrap(value)
 		--: is(value, file.File)
+		--: returns(file.File)
 		return File_originals[value] or value
 	end
-	--: is_function(unwrap, { file.File }, { file.File })
 	local function wrap(value)
 		--: is(value, file.File)
+		--: returns(file.File)
 		local own_read = value.read
 		local own_read_part = value.read_part
 		local own_replace = value.replace
@@ -223,10 +227,8 @@ function kinds.File(watcher)
 		File_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { file.File }, { file.File })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.File, { Watcher }, { watching.Kind(file.File, file.File) })
 function texts.File(value)
 	--: is(value, file.File)
 	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
@@ -241,16 +243,16 @@ end
 function M.Writing(value, watcher)
 	--: is(value, file.Writing)
 	--: is(watcher, Watcher)
+	--: returns(file.Writing)
 	return kinds.Writing(watcher).wrap(value)
 end
---: is_function(M.Writing, { file.Writing, Watcher }, { file.Writing })
 
 function M.File(value, watcher)
 	--: is(value, file.File)
 	--: is(watcher, Watcher)
+	--: returns(file.File)
 	return kinds.File(watcher).wrap(value)
 end
---: is_function(M.File, { file.File, Watcher }, { file.File })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -295,6 +297,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -327,7 +330,6 @@ function M.to_text(call)
 		return texts.File(call.on) .. ": remove_property(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

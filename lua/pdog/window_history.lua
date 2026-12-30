@@ -55,6 +55,7 @@ local BEFORE, APART = 1000000, 0.001
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Past)
 	local record = o.record
 	local stamps = weak.create() --: is(stamps, weak.Weak(Change, Stamp))
 	local count, last_order, is_restored = 0, 0, false
@@ -64,6 +65,7 @@ function M.new(o)
 
 	local function stamp(change, time)
 		--: is(change, Change); is(time, Optional(Number))
+		--: returns(Stamp)
 		local own = stamps.get(change)
 		if own then return own end
 		count = count + 1
@@ -75,7 +77,6 @@ function M.new(o)
 		stamps.set(change, new)
 		return new
 	end
-	--: is_function(stamp, { Change, Optional(Number) }, { Stamp })
 
 	-- The restored changes are the first of each list, in the order in which they were kept.
 	local function restore()
@@ -86,17 +87,18 @@ function M.new(o)
 		local done, undone = o.lists()
 		local function take(change, saved, i)
 			--: is(change, Optional(Change)); is(saved, Optional(Json)); is(i, Number)
+			--: returns()
 			local item = values.is_list(saved) and values.items(saved)[i] or nil
 			local time = item ~= nil and values.fields(item)[TIME] or nil
 			if change then stamp(change, type(time) == "number" and time or nil) end
 		end
-		--: is_function(take, { Optional(Change), Optional(Json), Number }, {})
 		for i = 1, #done do take(done[i], saved_done, i) end
 		-- The one that was undone last was done first.
 		for i = #undone, 1, -1 do take(undone[i], saved_undone, i) end
 	end
 
 	local function steps()
+		--: returns(List(histories.Step))
 		restore()
 		local out = {} --: is(out, List(histories.Step))
 		if not record then return out end
@@ -107,18 +109,18 @@ function M.new(o)
 		if list then own_done, own_undone = list() end
 		local function add_change(change, is_undone)
 			--: is(change, Change); is(is_undone, Boolean)
+			--: returns()
 			local own = stamp(change, nil)
 			local id = "c" .. own.id
 			out[#out + 1] = { id = id, text = change.text, order = own.order, time = own.time, is_undone = is_undone, trouble = failed == change and own.trouble or nil, is_left = id == left }
 		end
-		--: is_function(add_change, { Change, Boolean }, {})
 		local function add_own(one, is_undone)
 			--: is(one, way.OwnStep); is(is_undone, Boolean)
+			--: returns()
 			local number, time = record.known(one.of)
 			local id = "e" .. number
 			out[#out + 1] = { id = id, text = one.text, order = time or opened_at - BEFORE + number * APART, time = time, is_undone = is_undone, trouble = nil, is_left = id == left }
 		end
-		--: is_function(add_own, { way.OwnStep, Boolean }, {})
 		for _, change in ipairs(done) do add_change(change, false) end
 		for _, one in ipairs(own_done) do add_own(one, false) end
 		for i = #own_undone, 1, -1 do
@@ -131,7 +133,6 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(steps, {}, { List(histories.Step) })
 
 	local handle = record and record.add({ name = o.name, at = o.at, steps = steps, go = function(id, is_after, told)
 		--: is(id, String); is(is_after, Boolean); is(told, Function({ Optional(String) }, {}))
@@ -178,6 +179,5 @@ function M.new(o)
 	end } --: is(own, Past)
 	return own
 end
---: is_function(M.new, { Options }, { Past })
 
 return M

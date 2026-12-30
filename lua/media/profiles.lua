@@ -7,26 +7,34 @@ local M = {}
 
 local floor = math.floor
 
-local function long(value) return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256) end
---: is_function(long, { Number }, { String })
+local function long(value)
+	--: is(value, Number)
+	--: returns(String)
+	return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
+end
 -- s15Fixed16Number
-local function fixed(value) return long(floor(value * 65536 + 0.5) % 2 ^ 32) end
---: is_function(fixed, { Number }, { String })
+local function fixed(value)
+	--: is(value, Number)
+	--: returns(String)
+	return long(floor(value * 65536 + 0.5) % 2 ^ 32)
+end
 local function numbers(kind, ...)
 	--: is(kind, String)
+	--: is(..., Number)
+	--: returns(String)
 	local out = { kind .. "\0\0\0\0" } --: is(out, List(String))
 	for _, one in ipairs({ ... }) do out[#out + 1] = fixed(one) end
 	return table.concat(out)
 end
---: is_function(numbers, { String, Rest(Number) }, { String })
 local function said(text)
 	--: is(text, String)
+	--: returns(String)
 	return "mluc\0\0\0\0" .. long(1) .. long(12) .. "enUS" .. long(#text * 2) .. long(28) .. text:gsub(".", "\0%0")
 end
---: is_function(said, { String }, { String })
 
 local made = nil --: is(made, Optional(String))
 function M.srgb()
+	--: returns(String)
 	local before = made
 	if before then return before end
 	-- IEC 61966-2-1: to light, for what is above 0.04045, ((x + 0.055) / 1.055) ^ 2.4, and x / 12.92 below.
@@ -49,25 +57,26 @@ function M.srgb()
 	made = all
 	return all
 end
---: is_function(M.srgb, {}, { String })
 
 local SPACES = { ["RGB "] = true, GRAY = true, CMYK = true } --: is(SPACES, Set(String))
 function M.is_usable(profile)
 	--: is(profile, String)
+	--: returns(Boolean)
 	return profile:sub(37, 40) == "acsp" and SPACES[profile:sub(17, 20)] == true
 end
---: is_function(M.is_usable, { String }, { Boolean })
 
 function M.turned_right(exif)
 	--: is(exif, String)
+	--: returns(String)
 	local is_low_first = exif:sub(1, 2) == "II"
 	if not is_low_first and exif:sub(1, 2) ~= "MM" then return exif end
 	local function number(at, count)
+		--: is(at, Number); is(count, Number)
+		--: returns(Number)
 		local value = 0
 		for i = 1, count do value = value * 256 + (exif:byte(is_low_first and at + 1 + count - i or at + i) or 0) end
 		return value
 	end
-	--: is_function(number, { Number, Number }, { Number })
 	-- That of the picture, and that of the small one of it.
 	local at = number(4, 4)
 	for _ = 1, 2 do
@@ -82,6 +91,5 @@ function M.turned_right(exif)
 	end
 	return exif
 end
---: is_function(M.turned_right, { String }, { String })
 
 return M

@@ -13,17 +13,19 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Function({ String, Hear }, { Function({}, {}) }))
 	return function(path, hear)
 		--: is(path, String); is(hear, Hear)
 		local stops, said, is_over = {}, "", false --: is(stops, List(Function({}, {}))); is(said, String)
 		local function stop_all(list)
 			--: is(list, List(Function({}, {})))
+			--: returns()
 			for _, stop in ipairs(list) do stop() end
 		end
-		--: is_function(stop_all, { List(Function({}, {})) }, {})
 		-- is_replaced: a folder on the way may be another one now, which its follower doesn't notice.
 		local function again(is_replaced)
 			--: is(is_replaced, Boolean)
+			--: returns()
 			if is_over then return end
 			local all, names = leading.watched(o.files, path), {} --: is(names, List(String))
 			for i, one in ipairs(all) do names[i] = one.directory .. "\0" .. one.name end
@@ -51,7 +53,6 @@ function M.new(o)
 			end
 			if not is_replaced then stop_all(before) end
 		end
-		--: is_function(again, { Boolean }, {})
 		again(false)
 		return function()
 			is_over = true
@@ -59,6 +60,5 @@ function M.new(o)
 		end
 	end
 end
---: is_function(M.new, { Options }, { Function({ String, Hear }, { Function({}, {}) }) })
 
 return M

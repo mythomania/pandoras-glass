@@ -58,51 +58,53 @@ end
 
 function M.give(own)
 	--: is(own, Shown)
+	--: returns(shown.Large)
 	local large = own.large
 	local new = setmetatable({ changes = large and large.changes or changes.new() }, Given)
 	larges.set(new, own)
 	return new
 end
---: is_function(M.give, { Shown }, { shown.Large })
 function M.of(large)
 	--: is(large, Optional(shown.Large))
+	--: returns(Optional(Shown))
 	return large and larges.get(large) or nil
 end
---: is_function(M.of, { Optional(shown.Large) }, { Optional(Shown) })
 
 function M.load(browser, address, told)
 	--: is(browser, browsers.Window); is(address, String); is(told, Function({ Optional(browsers.HTMLImageElement), Optional(String) }, {}))
+	--: returns()
 	local image = browser.HTMLImageElement.of(browser.document.createElement("img"))
 	if not image then return end
 	image.src = address
 	image.decode()["then"](function() told(image, nil) end, function(trouble) told(nil, trouble.message) end)
 end
---: is_function(M.load, { browsers.Window, String, Function({ Optional(browsers.HTMLImageElement), Optional(String) }, {}) }, {})
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Pictures)
 	local browser, tiles, bytes, side = o.browser, o.tiles, o.bytes, o.side
 	local room = stepped.room(MOST)
 
 	local function blob_of(content)
 		--: is(content, String)
+		--: returns(browsers.Blob)
 		return browser.Blob.new({ bytes.bytes_of(content) })
 	end
-	--: is_function(blob_of, { String }, { browsers.Blob })
 	local function address_of(content)
 		--: is(content, String)
+		--: returns(String)
 		return browser.URL.createObjectURL(blob_of(content))
 	end
-	--: is_function(address_of, { String }, { String })
 	local function address_at(file, look)
 		--: is(file, File); is(look, tiles_of.Look)
+		--: returns(String)
 		return contents.address_of(browser, side, file, look.media_type)
 	end
-	--: is_function(address_at, { File, tiles_of.Look }, { String })
 
 	-- What can't be reached now is tried again, until it's stopped.
 	local function patiently(call, told)
 		--: is(call, Function({ results.Told(T) }, { results.Running })); is(told, Function({ Optional(T), Optional(String) }, {}))
+		--: returns(Stop)
 		local wait, is_over, timer, running = AGAIN_MS, false, nil, nil --: is(timer, Optional(browsers.Timer)); is(running, Optional(results.Running))
 		local go = function() end --: is(go, Function({}, {}))
 		go = function()
@@ -121,25 +123,25 @@ function M.new(o)
 			if running then running.stop() end
 		end
 	end
-	--: is_function(patiently, { Function({ results.Told(T) }, { results.Running }), Function({ Optional(T), Optional(String) }, {}) }, { Stop })
 
 	local function small(file, told)
 		--: is(file, File); is(told, ToldAddress)
+		--: returns(Stop)
 		return patiently(function(hear) return tiles.read_small(file, hear) end, function(content, why)
 			if content then told(address_of(content), nil) else told(nil, why) end
 		end)
 	end
-	--: is_function(small, { File, ToldAddress }, { Stop })
 
 	local function read_tile(file, tile, told)
 		--: is(file, File); is(tile, Tile); is(told, Function({ Optional(String), Optional(String) }, {}))
+		--: returns(Stop)
 		local wanted = { file = file, tile = { step = tile.step, column = tile.column, row = tile.row, number = tile.number } } --: is(wanted, tiles_of.Wanted)
 		return patiently(function(hear) return tiles.read_tile(wanted, hear) end, told)
 	end
-	--: is_function(read_tile, { File, Tile, Function({ Optional(String), Optional(String) }, {}) }, { Stop })
 
 	local function whole(file, look, told)
 		--: is(file, File); is(look, tiles_of.Look); is(told, ToldAddress)
+		--: returns(Stop)
 		local address, wait, left, is_over, timer = address_at(file, look), AGAIN_MS, TRIES, false, nil --: is(timer, Optional(browsers.Timer))
 		local go = function() end --: is(go, Function({}, {}))
 		go = function()
@@ -158,7 +160,6 @@ function M.new(o)
 			browser.clearTimeout(timer)
 		end
 	end
-	--: is_function(whole, { File, tiles_of.Look, ToldAddress }, { Stop })
 
 	return { small = small, open = function(file, told)
 		local stop = function() end --: is(stop, Stop)
@@ -236,6 +237,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { Pictures })
 
 return M

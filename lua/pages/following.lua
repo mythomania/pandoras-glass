@@ -29,6 +29,7 @@ Following.__index = Following
 
 function M.html(tools)
 	--: is(tools, results.Tools)
+	--: returns(Reading)
 	return function(content, told)
 		--: is(content, String); is(told, results.Told(Read))
 		local text, why = html.decoded(content, nil)
@@ -38,10 +39,10 @@ function M.html(tools)
 		return results.later(tools, told, results.done(read))
 	end
 end
---: is_function(M.html, { results.Tools }, { Reading })
 
 function M.document(reader, format)
 	--: is(reader, documents.Reader); is(format, documents.Format)
+	--: returns(Reading)
 	return function(content, told)
 		--: is(content, String); is(told, results.Told(Read))
 		return reader.read({ content = content, format = format }, function(result)
@@ -53,21 +54,21 @@ function M.document(reader, format)
 		end)
 	end
 end
---: is_function(M.document, { documents.Reader, documents.Format }, { Reading })
 
 -- The content, unless there is more of it. One byte more is asked for, as not every file says how large it is.
 local function read_at_most(file, most_bytes, told)
 	--: is(file, files.File); is(most_bytes, Number); is(told, results.Told(results.Content(String)))
+	--: returns(results.Running)
 	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
 		--: is(result, results.Result(results.Content(String)))
 		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
 		told(result)
 	end)
 end
---: is_function(read_at_most, { files.File, Number, results.Told(results.Content(String)) }, { results.Running })
 
 local function read(self)
 	--: is(self, Following)
+	--: returns()
 	local options = self.options
 	self.is_due = false
 	if self.running then
@@ -79,6 +80,7 @@ local function read(self)
 	self.running = steps.running
 	local function ended(why)
 		--: is(why, Optional(String))
+		--: returns()
 		self.running = nil
 		if self.is_closed then return end
 		if self.is_due then return read(self) end
@@ -87,7 +89,6 @@ local function read(self)
 			self.changes:wrote("")
 		end
 	end
-	--: is_function(ended, { Optional(String) }, {})
 	steps.now(folders.find(options.folder, options.name, function(found)
 		--: is(found, results.Result(folders.Entry))
 		if found.is ~= "done" then return ended(results.why(found)) end
@@ -112,7 +113,6 @@ local function read(self)
 		end))
 	end))
 end
---: is_function(read, { Following }, {})
 
 function M.new(options)
 	--: is(options, Options)
@@ -140,10 +140,10 @@ function Following:trouble()
 end
 
 function Following:losses()
+	--: returns(List(results.Loss))
 	self.changes:read("")
 	return self.lost
 end
---: is_function(Following.losses, { Following }, { List(results.Loss) })
 
 function Following:close()
 	self.is_closed = true
@@ -154,13 +154,14 @@ end
 
 function M.beside(tools, folder, most_bytes)
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(most_bytes, Number)
+	--: returns(viewings.Load)
 	return function(wanted, told)
 		--: is(wanted, outside.Wanted); is(told, results.Told(results.Content(String)))
 		local function never(why)
 			--: is(why, String)
+			--: returns(results.Running)
 			return results.later(tools, told, results.failed(why))
 		end
-		--: is_function(never, { String }, { results.Running })
 		local address = wanted.address:gsub("[?#].*$", "")
 		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.address .. " isn't in the document's folder") end
 		address = address:gsub("%%(%x%x)", function(digits)
@@ -179,6 +180,7 @@ function M.beside(tools, folder, most_bytes)
 		local steps = results.steps()
 		local function go(place, i)
 			--: is(place, folders.Folder); is(i, Number)
+			--: returns()
 			steps.now(folders.find(place, names[i] or "", function(found)
 				--: is(found, results.Result(folders.Entry))
 				if found.is ~= "done" then return told(found) end
@@ -188,11 +190,9 @@ function M.beside(tools, folder, most_bytes)
 				steps.now(read_at_most(entry.file, most_bytes, told))
 			end))
 		end
-		--: is_function(go, { folders.Folder, Number }, {})
 		go(folder, 1)
 		return steps.running
 	end
 end
---: is_function(M.beside, { results.Tools, folders.Folder, Number }, { viewings.Load })
 
 return M

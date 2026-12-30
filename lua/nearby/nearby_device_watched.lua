@@ -28,9 +28,10 @@ local Radio_originals = weak_map() --: is(Radio_originals, Map(nearby_device.Rad
 local NearbyDevices_originals = weak_map() --: is(NearbyDevices_originals, Map(nearby_device.NearbyDevices, nearby_device.NearbyDevices))
 
 function kinds.Paired(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(nearby_device.Paired, nearby_device.Paired))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Paired, { Watcher }, { watching.Kind(nearby_device.Paired, nearby_device.Paired) })
 function texts.Paired(_)
 	--: is(_, nearby_device.Paired)
 	return "Paired"
@@ -38,13 +39,15 @@ end
 
 function kinds.Compare(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.Compare, nearby_device.Compare))
 	local function unwrap(value)
 		--: is(value, nearby_device.Compare)
+		--: returns(nearby_device.Compare)
 		return Compare_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.Compare }, { nearby_device.Compare })
 	local function wrap(value)
 		--: is(value, nearby_device.Compare)
+		--: returns(nearby_device.Compare)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(nearby_device.Compare))
 		local function on() return kept[1] or value end
@@ -63,10 +66,8 @@ function kinds.Compare(watcher)
 		Compare_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.Compare }, { nearby_device.Compare })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Compare, { Watcher }, { watching.Kind(nearby_device.Compare, nearby_device.Compare) })
 function texts.Compare(value)
 	--: is(value, nearby_device.Compare)
 	return watching.fields("Compare", watching.field("code", watching.quoted(value.code)))
@@ -80,13 +81,15 @@ end
 
 function kinds.TypeThere(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.TypeThere, nearby_device.TypeThere))
 	local function unwrap(value)
 		--: is(value, nearby_device.TypeThere)
+		--: returns(nearby_device.TypeThere)
 		return TypeThere_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.TypeThere }, { nearby_device.TypeThere })
 	local function wrap(value)
 		--: is(value, nearby_device.TypeThere)
+		--: returns(nearby_device.TypeThere)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(nearby_device.TypeThere))
 		local function on() return kept[1] or value end
@@ -102,10 +105,8 @@ function kinds.TypeThere(watcher)
 		TypeThere_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.TypeThere }, { nearby_device.TypeThere })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.TypeThere, { Watcher }, { watching.Kind(nearby_device.TypeThere, nearby_device.TypeThere) })
 function texts.TypeThere(value)
 	--: is(value, nearby_device.TypeThere)
 	return watching.fields("TypeThere", watching.field("code", watching.quoted(value.code)))
@@ -119,13 +120,15 @@ end
 
 function kinds.TypeHere(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.TypeHere, nearby_device.TypeHere))
 	local function unwrap(value)
 		--: is(value, nearby_device.TypeHere)
+		--: returns(nearby_device.TypeHere)
 		return TypeHere_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.TypeHere }, { nearby_device.TypeHere })
 	local function wrap(value)
 		--: is(value, nearby_device.TypeHere)
+		--: returns(nearby_device.TypeHere)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(nearby_device.TypeHere))
 		local function on() return kept[1] or value end
@@ -143,10 +146,8 @@ function kinds.TypeHere(watcher)
 		TypeHere_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.TypeHere }, { nearby_device.TypeHere })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.TypeHere, { Watcher }, { watching.Kind(nearby_device.TypeHere, nearby_device.TypeHere) })
 function texts.TypeHere(_)
 	--: is(_, nearby_device.TypeHere)
 	return "TypeHere"
@@ -160,6 +161,7 @@ end
 
 function kinds.Pairing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.Pairing, nearby_device.Pairing))
 	local function unwrap(value)
 		--: is(value, nearby_device.Pairing)
 		if value.is == "paired" then return kinds.Paired(watcher).unwrap(value)
@@ -176,7 +178,6 @@ function kinds.Pairing(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Pairing, { Watcher }, { watching.Kind(nearby_device.Pairing, nearby_device.Pairing) })
 function texts.Pairing(value)
 	--: is(value, nearby_device.Pairing)
 		if value.is == "paired" then return texts.Paired(value)
@@ -195,13 +196,15 @@ end
 
 function kinds.NearbyDevice(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.NearbyDevice, nearby_device.NearbyDevice))
 	local function unwrap(value)
 		--: is(value, nearby_device.NearbyDevice)
+		--: returns(nearby_device.NearbyDevice)
 		return NearbyDevice_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.NearbyDevice }, { nearby_device.NearbyDevice })
 	local function wrap(value)
 		--: is(value, nearby_device.NearbyDevice)
+		--: returns(nearby_device.NearbyDevice)
 		local own_pair = value.pair
 		local own_connect = value.connect
 		local own_disconnect = value.disconnect
@@ -235,10 +238,8 @@ function kinds.NearbyDevice(watcher)
 		NearbyDevice_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.NearbyDevice }, { nearby_device.NearbyDevice })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NearbyDevice, { Watcher }, { watching.Kind(nearby_device.NearbyDevice, nearby_device.NearbyDevice) })
 function texts.NearbyDevice(value)
 	--: is(value, nearby_device.NearbyDevice)
 	return watching.fields("NearbyDevice", watching.field("name", watching.quoted(value.name)) .. watching.field("what", watching.optional_text(watching.quoted)(value.what)) .. watching.field("belongs_here", watching.boolean_text(value.belongs_here)) .. watching.field("is_connected", watching.boolean_text(value.is_connected)) .. watching.field("charge", watching.optional_text(watching.number_text)(value.charge)))
@@ -252,13 +253,15 @@ end
 
 function kinds.Radio(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.Radio, nearby_device.Radio))
 	local function unwrap(value)
 		--: is(value, nearby_device.Radio)
+		--: returns(nearby_device.Radio)
 		return Radio_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.Radio }, { nearby_device.Radio })
 	local function wrap(value)
 		--: is(value, nearby_device.Radio)
+		--: returns(nearby_device.Radio)
 		local own_find_whether_on = value.find_whether_on
 		local own_change = value.change
 		local kept = {} --: is(kept, List(nearby_device.Radio))
@@ -280,10 +283,8 @@ function kinds.Radio(watcher)
 		Radio_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.Radio }, { nearby_device.Radio })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Radio, { Watcher }, { watching.Kind(nearby_device.Radio, nearby_device.Radio) })
 function texts.Radio(_)
 	--: is(_, nearby_device.Radio)
 	return "Radio"
@@ -297,13 +298,15 @@ end
 
 function kinds.NearbyDevices(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(nearby_device.NearbyDevices, nearby_device.NearbyDevices))
 	local function unwrap(value)
 		--: is(value, nearby_device.NearbyDevices)
+		--: returns(nearby_device.NearbyDevices)
 		return NearbyDevices_originals[value] or value
 	end
-	--: is_function(unwrap, { nearby_device.NearbyDevices }, { nearby_device.NearbyDevices })
 	local function wrap(value)
 		--: is(value, nearby_device.NearbyDevices)
+		--: returns(nearby_device.NearbyDevices)
 		local own_list = value.list
 		local own_look_around = value.look_around
 		local kept = {} --: is(kept, List(nearby_device.NearbyDevices))
@@ -323,10 +326,8 @@ function kinds.NearbyDevices(watcher)
 		NearbyDevices_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { nearby_device.NearbyDevices }, { nearby_device.NearbyDevices })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NearbyDevices, { Watcher }, { watching.Kind(nearby_device.NearbyDevices, nearby_device.NearbyDevices) })
 function texts.NearbyDevices(value)
 	--: is(value, nearby_device.NearbyDevices)
 	return watching.fields("NearbyDevices", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
@@ -342,44 +343,44 @@ end
 function M.Compare(value, watcher)
 	--: is(value, nearby_device.Compare)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.Compare)
 	return kinds.Compare(watcher).wrap(value)
 end
---: is_function(M.Compare, { nearby_device.Compare, Watcher }, { nearby_device.Compare })
 
 function M.TypeThere(value, watcher)
 	--: is(value, nearby_device.TypeThere)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.TypeThere)
 	return kinds.TypeThere(watcher).wrap(value)
 end
---: is_function(M.TypeThere, { nearby_device.TypeThere, Watcher }, { nearby_device.TypeThere })
 
 function M.TypeHere(value, watcher)
 	--: is(value, nearby_device.TypeHere)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.TypeHere)
 	return kinds.TypeHere(watcher).wrap(value)
 end
---: is_function(M.TypeHere, { nearby_device.TypeHere, Watcher }, { nearby_device.TypeHere })
 
 function M.NearbyDevice(value, watcher)
 	--: is(value, nearby_device.NearbyDevice)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.NearbyDevice)
 	return kinds.NearbyDevice(watcher).wrap(value)
 end
---: is_function(M.NearbyDevice, { nearby_device.NearbyDevice, Watcher }, { nearby_device.NearbyDevice })
 
 function M.Radio(value, watcher)
 	--: is(value, nearby_device.Radio)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.Radio)
 	return kinds.Radio(watcher).wrap(value)
 end
---: is_function(M.Radio, { nearby_device.Radio, Watcher }, { nearby_device.Radio })
 
 function M.NearbyDevices(value, watcher)
 	--: is(value, nearby_device.NearbyDevices)
 	--: is(watcher, Watcher)
+	--: returns(nearby_device.NearbyDevices)
 	return kinds.NearbyDevices(watcher).wrap(value)
 end
---: is_function(M.NearbyDevices, { nearby_device.NearbyDevices, Watcher }, { nearby_device.NearbyDevices })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -417,6 +418,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "nearby_device.Compare.go_on" then
 		return texts.Compare(call.on) .. ": go_on(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(texts.Pairing)(call.result)
 	elseif call.does == "nearby_device.TypeThere.go_on" then
@@ -441,7 +443,6 @@ function M.to_text(call)
 		return texts.NearbyDevices(call.on) .. ": look_around()" .. watching.heard_text(texts.NearbyDevice)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

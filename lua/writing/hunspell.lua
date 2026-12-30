@@ -19,6 +19,7 @@ local hunspell = made.itself
 
 function M.helper(options)
 	--: is(options, Options)
+	--: returns(helpers.Helper)
 	local tools = options.tools
 	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = {}, is_busy = function() return false end })
 	local known = {}
@@ -31,6 +32,7 @@ function M.helper(options)
 		local is_old = false
 		local function list_problems(told)
 			--: is(told, results.Told(List(helpers.Problem)))
+			--: returns(results.Running)
 			if is_old then return results.later(tools, told, results.failed("this text was changed or closed since")) end
 			return running.queued(runner, function(steps, done)
 				--: is(steps, results.Steps); is(done, results.Told(List(helpers.Problem)))
@@ -73,7 +75,6 @@ function M.helper(options)
 				end)
 			end, told)
 		end
-		--: is_function(list_problems, { results.Told(List(helpers.Problem)) }, { results.Running })
 		return { name = new.name, content = new.content, list_problems = list_problems, change = function(content, told)
 			local again = open_text
 			if is_old or not again then return results.later(tools, told, results.failed("this text was changed or closed since")) end
@@ -93,6 +94,5 @@ function M.helper(options)
 		return results.later(tools, told, results.nothing)
 	end }
 end
---: is_function(M.helper, { Options }, { helpers.Helper })
 
 return M

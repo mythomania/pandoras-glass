@@ -24,32 +24,33 @@ local NONE = {} --: is(NONE, Fields)
 
 function M.kind(item)
 	--: is(item, Fields)
+	--: returns(String)
 	return ((text_of(item.type) or ""):lower():gsub("_", ""))
 end
---: is_function(M.kind, { Fields }, { String })
 
 local function either(item, one, other)
 	--: is(item, Fields)
 	--: is(one, String)
 	--: is(other, String)
+	--: returns(Optional(Json))
 	local value = item[one]
 	if value == nil then return item[other] end
 	return value
 end
---: is_function(either, { Fields, String, String }, { Optional(Json) })
 
 function M.directory(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(String))
 	if not text or not text:find("^file://") then return text end
 	return (text:gsub("^file://", ""):gsub("%%(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
 	end))
 end
---: is_function(M.directory, { Optional(String) }, { Optional(String) })
 
 local function texts_in(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(items_of(value) or {}) do
@@ -59,12 +60,12 @@ local function texts_in(value)
 	end
 	return table.concat(all, "\n")
 end
---: is_function(texts_in, { Optional(Json) }, { String })
 
 local function add_change(all, path, change)
 	--: is(all, List(sessions.FileChange))
 	--: is(path, String)
 	--: is(change, Fields)
+	--: returns()
 	local kind = fields_of(change.kind)
 	local what = kind and text_of(kind.type) or text_of(change.type) or ""
 	local diff = text_of(change.diff) or text_of(change.unified_diff) or ""
@@ -76,10 +77,10 @@ local function add_change(all, path, change)
 		if moved then all[#all + 1] = { is = "moved", path = path, to_path = moved } end
 	end
 end
---: is_function(add_change, { List(sessions.FileChange), String, Fields }, {})
 
 local function files_in(changes)
 	--: is(changes, Optional(Json))
+	--: returns(List(sessions.FileChange))
 	local all = {}
 	--: is(all, List(sessions.FileChange))
 	for _, one in ipairs(items_of(changes) or {}) do
@@ -90,11 +91,11 @@ local function files_in(changes)
 	for _, path in ipairs(schema.sorted(by_path)) do add_change(all, path, fields_of(by_path[path]) or NONE) end
 	return all
 end
---: is_function(files_in, { Optional(Json) }, { List(sessions.FileChange) })
 
 -- A command as a shell would take it, so that what is one word is seen to be one.
 local function in_words(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local whole = text_of(value)
 	if whole then return whole end
 	local all = {}
@@ -105,7 +106,6 @@ local function in_words(value)
 	end
 	return table.concat(all, " ")
 end
---: is_function(in_words, { Optional(Json) }, { String })
 
 -- What it's called in the item, and what it was given.
 local OTHERS = { mcptoolcall = "tool", dynamictoolcall = "tool", websearch = "query", imageview = "path", imagegeneration = "revisedPrompt", sleep = "durationMs", collabagenttoolcall = "tool", subagentactivity = "kind", functioncalloutput = "name" }
@@ -113,17 +113,18 @@ local OTHERS = { mcptoolcall = "tool", dynamictoolcall = "tool", websearch = "qu
 
 function M.delegated(item)
 	--: is(item, Fields)
+	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
 	if M.kind(item) ~= "collabagenttoolcall" then return all end
 	for _, one in ipairs(items_of(either(item, "receiverThreadIds", "receiver_thread_ids")) or {}) do all[#all + 1] = text_of(one) end
 	return all
 end
---: is_function(M.delegated, { Fields }, { List(String) })
 
 function M.doing(item, find_session)
 	--: is(item, Fields)
 	--: is(find_session, Function({ String }, { Optional(sessions.Session) }))
+	--: returns(Optional(sessions.Doing))
 	local kind = M.kind(item)
 	if kind == "commandexecution" then return { is = "runs", command = in_words(item.command), directory = M.directory(text_of(item.cwd)) } end
 	if kind == "filechange" then return { is = "changes", files = files_in(item.changes) } end
@@ -140,7 +141,6 @@ function M.doing(item, find_session)
 	local server = text_of(item.server) or text_of(item.namespace)
 	return { is = "other", name = tool ~= "" and (server and server .. "." or "") .. tool or text_of(item.type) or kind, given = json.write(item.arguments or { is = "object", fields = given }) }
 end
---: is_function(M.doing, { Fields, Function({ String }, { Optional(sessions.Session) }) }, { Optional(sessions.Doing) })
 
 local HOW = { inprogress = "running", completed = "done", failed = "failed", declined = "refused", interrupted = "stopped" }
 --: is(HOW, Map(String, sessions.How))
@@ -150,6 +150,7 @@ function M.entry(known, id, item, find_session)
 	--: is(id, known_ones.Id)
 	--: is(item, Fields)
 	--: is(find_session, Function({ String }, { Optional(sessions.Session) }))
+	--: returns(Optional(sessions.Entry))
 	local kind, text = M.kind(item), text_of(item.text)
 	if kind == "usermessage" then return known.text(id, "person", texts_in(item.content)) end
 	if kind == "agentmessage" or kind == "plan" then
@@ -174,11 +175,11 @@ function M.entry(known, id, item, find_session)
 	elseif not result and (fields_of(answer) or items_of(answer)) then result = json.write(answer or "") end
 	return known.action(id, does, how, result)
 end
---: is_function(M.entry, { known_ones.Known, known_ones.Id, Fields, Function({ String }, { Optional(sessions.Session) }) }, { Optional(sessions.Entry) })
 
 -- https://github.com/openai/codex, codex-rs/apply-patch/apply_patch_tool_instructions.md
 function M.files_of_patch(text)
 	--: is(text, String)
+	--: returns(List(sessions.FileChange))
 	local all, path, lines, adds = {}, nil, {}, false
 	--: is(all, List(sessions.FileChange)); is(path, Optional(String)); is(lines, List(String))
 	local function finish()
@@ -204,12 +205,12 @@ function M.files_of_patch(text)
 	finish()
 	return all
 end
---: is_function(M.files_of_patch, { String }, { List(sessions.FileChange) })
 
 function M.of_call(name, arguments, directory)
 	--: is(name, String)
 	--: is(arguments, String)
 	--: is(directory, Optional(String))
+	--: returns(sessions.Doing)
 	if name == "apply_patch" then
 		local own = fields_of((json.read(arguments, 200)))
 		return { is = "changes", files = M.files_of_patch(own and text_of(own.input) or arguments) }
@@ -220,6 +221,5 @@ function M.of_call(name, arguments, directory)
 	if name == "spawn_agent" then return { is = "delegates", task = text_of(own.message) or "" } end
 	return { is = "other", name = name, given = arguments }
 end
---: is_function(M.of_call, { String, String, Optional(String) }, { sessions.Doing })
 
 return M

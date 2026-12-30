@@ -154,6 +154,7 @@ return function(opts)
 		--: is(self, Connection)
 		--: is(head, Message)
 		--: is(write, Function({ Writer }, {}))
+		--: returns(Optional(Number), Optional(String))
 		local body = wire.writer(memory)
 		local serial = self.serial + 1
 		local bytes, why = attempt(function()
@@ -172,11 +173,11 @@ return function(opts)
 		flush(self)
 		return serial
 	end
-	--: is_function(send, { Connection, Message, Function({ Writer }, {}) }, { Optional(Number), Optional(String) })
 
 	function Connection:call(request, done)
 		--: is(request, Request)
 		--: is(done, Done)
+		--: returns(Function({}, {}))
 		local is_stopped = false
 		local function fail(kind, why)
 			soon(self, function()
@@ -220,7 +221,6 @@ return function(opts)
 		self.waiting[serial] = one
 		return stop
 	end
-	--: is_function(Connection.call, { Connection, Request, Done }, { Function({}, {}) })
 
 	-- A call of the bus itself.
 	local function ask(self, member, signature, write, done)
@@ -295,6 +295,7 @@ return function(opts)
 		--: is(self, Connection)
 		--: is(rule, Rule)
 		--: is(heard, Done)
+		--: returns(Function({}, {}))
 		local one = { rule = rule, heard = heard, text = rule_text(rule) }
 		--: is(one, Listening)
 		local place = place_of(rule.path, rule.member)
@@ -325,7 +326,6 @@ return function(opts)
 			if self.phase ~= "lost" then ask(self, "RemoveMatch", "s", function(to) to:s(one.text) end, function() end) end
 		end
 	end
-	--: is_function(add_listener, { Connection, Rule, Done }, { Function({}, {}) })
 
 	local function set_owner(owner, name)
 		--: is(owner, Owner)
@@ -340,6 +340,7 @@ return function(opts)
 	function Connection:owner(name, tell)
 		--: is(name, String)
 		--: is(tell, Function({ Optional(String), Optional(Problem) }, {}))
+		--: returns(Function({}, {}))
 		local one = { tell = tell }
 		--: is(one, Teller)
 		if self.phase == "lost" then
@@ -389,11 +390,11 @@ return function(opts)
 			end
 		end
 	end
-	--: is_function(Connection.owner, { Connection, String, Function({ Optional(String), Optional(Problem) }, {}) }, { Function({}, {}) })
 
 	function Connection:listen(rule, heard)
 		--: is(rule, Rule)
 		--: is(heard, Done)
+		--: returns(Function({}, {}))
 		if self.phase == "lost" then
 			local is_stopped = false
 			soon(self, function()
@@ -410,7 +411,6 @@ return function(opts)
 			forget_owner()
 		end
 	end
-	--: is_function(Connection.listen, { Connection, Rule, Done }, { Function({}, {}) })
 
 	function Connection:state(tell)
 		--: is(tell, Function({ String, Optional(String) }, {}))
@@ -504,6 +504,7 @@ return function(opts)
 	local function take_messages(self, input)
 		--: is(self, Connection)
 		--: is(input, String)
+		--: returns(Number, Optional(Number))
 		local at = 1
 		while true do
 			local size = message.size(input:sub(at, at + 15))
@@ -524,7 +525,6 @@ return function(opts)
 			if self.phase == "lost" then return at, nil end
 		end
 	end
-	--: is_function(take_messages, { Connection, String }, { Number, Optional(Number) })
 
 	-- "Authentication Protocol": what the server said, line by line.
 	local function say(self, text)
@@ -593,6 +593,7 @@ return function(opts)
 	-- The first socket of an address that can be reached, or nil and why none can.
 	local function reach(address)
 		--: is(address, String)
+		--: returns(Optional(sockets.Socket), Optional(String))
 		local reasons = {}
 		for entry in address:gmatch("[^;]+") do
 			local kind, rest = entry:match("^([^:]*):(.*)$")
@@ -612,7 +613,6 @@ return function(opts)
 		end
 		return nil, #reasons > 0 and table.concat(reasons, "; ") or "no address of a bus"
 	end
-	--: is_function(reach, { String }, { Optional(sockets.Socket), Optional(String) })
 
 	return function(address)
 		--: is(address, String)

@@ -42,6 +42,7 @@ end
 function M.read(bytes, at)
 	--: is(bytes, String)
 	--: is(at, Number)
+	--: returns(Number, Number)
 	local n, scale = 0, 1
 	while true do
 		local b = byte(bytes, at)
@@ -51,7 +52,6 @@ function M.read(bytes, at)
 		n, scale = n + (b - 128) * scale, scale * 128
 	end
 end
---: is_function(M.read, { String, Number }, { Number, Number })
 
 local number, read = M.number, M.read
 
@@ -61,8 +61,11 @@ local function is_text(s)
 	local at = string.find(s, "[\128-\255]")
 	while at do
 		local b, c, d, e = byte(s, at, at + 3)
-		local function follows(x) return x ~= nil and x >= 128 and x < 192 end
-		--: is_function(follows, { Optional(Number) }, { Boolean })
+		local function follows(x)
+			--: is(x, Optional(Number))
+			--: returns(Boolean)
+			return x ~= nil and x >= 128 and x < 192
+		end
 		if not b or not c or not follows(c) then return false end
 		if b >= 194 and b < 224 then
 			at = at + 2
@@ -107,15 +110,16 @@ end
 -- -> hash, size; nil if it isn't one
 function M.contained(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(String), Number)
 	if sub(bytes, 1, 1) ~= "c" then return nil, 0 end
 	local size, at = read(bytes, 2)
 	return sub(bytes, at), size
 end
---: is_function(M.contained, { String }, { Optional(String), Number })
 
 -- nil for a link, a content and nothing
 function M.plain(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Plain))
 	local kind = sub(bytes, 1, 1)
 	if kind == "s" then return sub(bytes, 2) end
 	if kind == "n" then return tonumber(sub(bytes, 2)) end
@@ -123,15 +127,14 @@ function M.plain(bytes)
 	if kind == "f" then return false end
 	return nil
 end
---: is_function(M.plain, { String }, { Optional(Plain) })
 
 -- nil if it isn't one
 function M.linked(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Number))
 	if sub(bytes, 1, 1) ~= "l" then return nil end
 	return (read(bytes, 2))
 end
---: is_function(M.linked, { String }, { Optional(Number) })
 
 function M.statements(record)
 	--: is(record, String)
@@ -210,6 +213,7 @@ end
 -- The value `old` as what is different from `new`, both whole; nil if that isn't worth it.
 function M.difference(old, new)
 	--: is(old, String); is(new, String)
+	--: returns(Optional(String))
 	if #old < WORTH_IT or sub(old, 1, 1) ~= "s" or sub(new, 1, 1) ~= "s" then return nil end
 	local most = math.min(#old, #new)
 	local start = common(old, new, most, false)
@@ -217,7 +221,6 @@ function M.difference(old, new)
 	if #old - start - rest > #old / 2 then return nil end
 	return "d" .. number(start) .. number(rest) .. sub(old, start + 1, #old - rest)
 end
---: is_function(M.difference, { String, String }, { Optional(String) })
 
 function M.is_difference(bytes)
 	--: is(bytes, String)

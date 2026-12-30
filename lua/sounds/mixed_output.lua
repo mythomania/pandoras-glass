@@ -35,6 +35,7 @@ local MIXES = { { { HALF, HALF } }, { { 1, 0 }, { 0, 1 } }, [6] = { { 1, 0 }, { 
 local function weights_for(memory, ratio)
 	--: is(memory, memories.Memory)
 	--: is(ratio, Number)
+	--: returns(Floats)
 	local cutoff, all = min(1, 1 / ratio), memory.Floats((BETWEEN + 1) * REACH * 2)
 	for step = 0, BETWEEN do
 		local sum = 0
@@ -50,7 +51,6 @@ local function weights_for(memory, ratio)
 	end
 	return all
 end
---: is_function(weights_for, { memories.Memory, Number }, { Floats })
 
 local Playing = {}
 Playing.__index = Playing
@@ -62,13 +62,14 @@ Output.__index = Output
 local function frame_heard(output, line)
 	--: is(output, Output)
 	--: is(line, sound_lines.Line)
+	--: returns(Number)
 	return output.written - (output.left and output.left.count or 0) - line.find_delay_samples()
 end
---: is_function(frame_heard, { Output, sound_lines.Line }, { Number })
 
 -- Where the sound is that comes out now: by the line, or by the clock while there is none.
 local function position(self)
 	--: is(self, Playing)
+	--: returns(Number)
 	if self.is_over then return self.highest end
 	local output = self.output
 	local line, at = output.line, self.at
@@ -90,7 +91,6 @@ local function position(self)
 	self.highest = count and min(at, max(count, self.from)) or at
 	return self.highest
 end
---: is_function(position, { Playing }, { Number })
 
 -- How loud a channel of a sound is on one of the line's.
 local function share_of(channels, channel, to_channels, to)
@@ -114,6 +114,7 @@ local function keep(self, from, wanted)
 	--: is(self, Playing)
 	--: is(from, Number)
 	--: is(wanted, Number)
+	--: returns(Boolean)
 	local channels, count = self.sound.channels, self.sound.count
 	local last = from + wanted
 	local has = self.kept_from + self.kept_count
@@ -133,7 +134,6 @@ local function keep(self, from, wanted)
 	self.kept, self.kept_from, self.kept_count = all, first, last - first
 	return true
 end
---: is_function(keep, { Playing, Number, Number }, { Boolean })
 
 -- Adds `frames` frames of the sound to what goes out; false if it has none ready.
 local function add(self, out, frames, rate)
@@ -141,6 +141,7 @@ local function add(self, out, frames, rate)
 	--: is(out, Floats)
 	--: is(frames, Number)
 	--: is(rate, Number)
+	--: returns(Boolean)
 	local sound, to_channels = self.sound, self.output.options.channels
 	local ratio, channels, volume = sound.rate / rate, sound.channels, self.volume * self.output.master
 	local first = floor(self.next)
@@ -188,7 +189,6 @@ local function add(self, out, frames, rate)
 	self.next = self.next + frames * ratio
 	return true
 end
---: is_function(add, { Playing, Floats, Number, Number }, { Boolean })
 
 local step
 
@@ -204,9 +204,9 @@ end
 local function on_its_way_ms(output, line)
 	--: is(output, Output)
 	--: is(line, sound_lines.Line)
+	--: returns(Number)
 	return ((output.left and output.left.count or 0) + line.find_delay_samples()) * 1000 / line.samples_per_second
 end
---: is_function(on_its_way_ms, { Output, sound_lines.Line }, { Number })
 
 -- What is written next is heard after what is on its way, and what the line needs besides: this finds out how much that is.
 local function time_next(output, line)
@@ -354,6 +354,7 @@ end
 
 step = function(output)
 	--: is(output, Output)
+	--: returns()
 	output.due_at = nil
 	local tools, all, is_waiting = output.options.tools, {}, false
 	--: is(all, List(Playing))
@@ -389,7 +390,6 @@ step = function(output)
 	end
 	run_at(output, now + (is_waiting and STARVED_MS or STEP_MS))
 end
---: is_function(step, { Output }, {})
 
 function Playing:heard() return position(self) end
 

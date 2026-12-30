@@ -1,10 +1,12 @@
--- The signature of a function that has a body, moved to the top of that from below its `end`: what `is_function(find, { List(Song), String }, { Optional(Song) })` there says. Only the
+-- The signature of a function that has a body, moved to the top of that from below its `end`: what `is_function(find, { List(Song), String }, { Optional(Song) })` there says, or
+-- `is(find, Function({ List(Song), String }, { Optional(Song) }))`. One that is at the top already gets the new form. Only the
 -- syntax tree is needed for it. `is(find, Finder)` stays below: the signature is that of Finder, and a function that a local is declared with doesn't know the local.
 --
 -- top_signatures(source, chunk) -> { edits, moved, left }
 --   edits: { from_byte, to_byte, replacement }[] as lua/text/source_edits.lua takes them, in the order of the source
 --   moved: { func, call, lines }[]: lines: what stands at the top for it, without the "--: ", the first line first
---   left: { call, why, name }[]: those that can't be moved, each with the reason as text
+--   left: { call, why, name }[]: those that can't be moved, each with the reason as text. An arrow has no place for its signature, so what says it isn't among them
+-- `local go = function() end` isn't meant if `go` gets another function further down: what is said of that is what the local can have, and stays.
 -- A type can't be named at the top if a parameter has the name of the module that it is from; such a function is left.
 local children = require("annotated_lua.syntax").children
 local deep = require("annotated_lua.deep")
@@ -15,6 +17,10 @@ local WIDTH = 120
 
 return function(source, chunk)
 	local edits, moved, left = {}, {}, {}
+	-- Most files say nothing of the kind, and the checker asks for each.
+	if not source:find("is_function", 1, true) and not source:find("%f[%w_]is%s*%([^(),]*,%s*Function%s*%(") then
+		return { edits = edits, moved = moved, left = left }
+	end
 
 	local function text(node)
 		return source:sub(node.from, node.to)
@@ -58,9 +64,8 @@ return function(source, chunk)
 	end
 
 	-- { "is(...)" }, { "returns(...)" } that say what the call of `is_function` does, or nil and why not. said: { [name of a parameter] = type } at the top already
-	local function converted(call, func, method, said)
-		local params, results = call.args[2], call.args[3]
-		if #call.args ~= 3 or params.type ~= "Table" or results.type ~= "Table" then
+	local function converted(params, results, func, method, said)
+		if not results or params.type ~= "Table" or results.type ~= "Table" then
 			return nil, "it isn't written as an is_function is"
 		end
 		local list, of_params = {}, {}
@@ -180,79 +185,119 @@ return function(source, chunk)
 
 	-- What was taken out of each annotation
 	local taken_from = {}
-	-- target: what the function is the value of. method: the FunctionDecl if it is one
-	local function look(func, target, statement, behind, method)
-		local name = text(target):gsub(":", ".")
-		for _, found in ipairs(calls_in(behind)) do
-			local is_about = found.args[1] and text(found.args[1]):gsub(":", ".") == name
-			if is_about and found.name == "is_function" then
+	-- What each function gets at its top, as one text
+	local written = {}
+	-- known: { [name] = { func, statement, method } }: the functions that an annotation can be about. method: the FunctionDecl if it is one
+	local function look(annotation, known)
+		for _, found in ipairs(calls_in(annotation)) do
+			local name = found.args[1] and text(found.args[1]):gsub(":", ".")
+			local own = known[name or false]
+			local params, results = found.args[2], found.args[3]
+			if found.name == "is" and #found.args == 2 and params.type == "Call" and params.callee.name == "Function" then
+				params, results = params.args[1], params.args[2]
+			end
+			if own and not own.func.arrow and (found.name == "is_function" or params ~= found.args[2]) then
+				local func, statement, method = own.func, own.statement, own.method
 				local function leave(why)
 					left[#left + 1] = { call = found.call, why = why, name = name }
 				end
 				local lines, dropped
 				local hidden
-				if func.arrow then
-					leave("the function is an arrow, which has no place for it")
-				else
-					local said = {}
-					local has_returns = false
-					for _, one in ipairs(calls_in(func.body[1])) do
-						has_returns = has_returns or one.name == "returns"
-						if one.name == "is" and #one.args == 2 then
-							said[text(one.args[1])] = on_one_line(one.args[2])
-						end
+				local said = {}
+				local has_returns = false
+				for _, one in ipairs(calls_in(func.body[1])) do
+					has_returns = has_returns or one.name == "returns"
+					if one.name == "is" and #one.args == 2 then
+						said[text(one.args[1])] = on_one_line(one.args[2])
 					end
-					local list, results, further = converted(found.call, func, method, said)
-					if has_returns then
-						leave("the function says what it returns already")
-					elseif not list then
-						leave(results)
-					else
-						dropped = further
-						hidden = hidden_by(func, method, table.concat(list, " "):gsub("%f[%w_]is%([^,]*,", "") .. " " .. results[1])
-						lines = in_lines(list, indentation(statement.from) .. "\t")
-						for _, line in ipairs(results) do
-							lines[#lines + 1] = line
-						end
+				end
+				local list, results, further = converted(params, results, func, method, said)
+				if has_returns then
+					leave("the function says what it returns already")
+				elseif not list then
+					leave(results)
+				else
+					dropped = further
+					hidden = hidden_by(func, method, table.concat(list, " "):gsub("%f[%w_]is%([^,]*,", "") .. " " .. results[1])
+					lines = in_lines(list, indentation(statement.from) .. "\t")
+					for _, line in ipairs(results) do
+						lines[#lines + 1] = line
 					end
 				end
 				if hidden then
 					leave("its parameter '" .. hidden .. "' hides what a type is named by")
+				elseif lines and written[func] and written[func] ~= table.concat(lines, "\n") then
+					leave("another annotation says something else of the function")
 				elseif lines then
+					local is_said_again = written[func] ~= nil
+					written[func] = table.concat(lines, "\n")
 					moved[#moved + 1] = { func = func, call = found.call, lines = lines, dropped = dropped, name = name }
-					taken_from[behind] = taken_from[behind] or {}
-					taken_from[behind][found.statement] = true
-					for _, edit in ipairs(top_of_body(source, func, statement, lines)) do
-						edits[#edits + 1] = edit
+					if annotation == func.body[1] then
+						-- The new lines take its place.
+						local indent = "\n" .. indentation(annotation.from) .. "--: "
+						edits[#edits + 1] = { from_byte = found.statement.from - 1, to_byte = found.statement.to, replacement = table.concat(lines, indent) }
+					else
+						taken_from[annotation] = taken_from[annotation] or {}
+						taken_from[annotation][found.statement] = true
+						for _, edit in ipairs(is_said_again and {} or top_of_body(source, func, statement, lines)) do
+							edits[#edits + 1] = edit
+						end
 					end
 				end
 			end
 		end
 	end
 
-	local walk
-	walk = deep(function(node, behind)
+	-- The names that something is assigned to. Another local of the same name counts, too: names aren't resolved here.
+	local assigned = {}
+	local find_assigned
+	find_assigned = deep(function(node)
+		for _, target in ipairs(node.type == "Assign" and node.targets or node.type == "FunctionDecl" and { node.target } or {}) do
+			assigned[target.type == "Name" and target.name or false] = true
+		end
+		for _, field in ipairs(children[node.type]) do
+			local value = node[field]
+			for _, one in ipairs(value and (value.type and { value } or value) or {}) do
+				find_assigned(one)
+			end
+		end
+	end)
+	-- What a statement gives a value: the name, and the function if it is one with a body
+	local function given(node)
 		local kind = node.type
 		if kind == "LocalFunction" then
-			look(node.func, node.name, node, behind)
+			return text(node.name), { func = node.func, statement = node }
 		elseif kind == "FunctionDecl" then
-			look(node.func, node.target, node, behind, node.method and node or nil)
-		elseif (kind == "Local" or kind == "Assign") and #node.values == 1 and node.values[1].type == "Function" then
-			look(node.values[1], (node.names or node.targets)[1], node, behind)
+			return text(node.target):gsub(":", "."), { func = node.func, statement = node, method = node.method and node or nil }
+		elseif (kind == "Local" or kind == "Assign") and #(node.names or node.targets) == 1 and #node.values == 1 and node.values[1].type == "Function"
+			and not (kind == "Local" and assigned[node.names[1].name]) then
+			return text((node.names or node.targets)[1]), { func = node.values[1], statement = node }
 		end
-		for _, field in ipairs(children[kind]) do
+	end
+	local walk
+	walk = deep(function(node)
+		for _, field in ipairs(children[node.type]) do
 			local value = node[field]
-			if value and value.type then
-				walk(value)
-			else
-				for index, one in ipairs(value or {}) do
-					if one.type ~= "Annotation" then
-						walk(one, value[index + 1])
+			local known = {}
+			for _, one in ipairs(value and (value.type and { value } or value) or {}) do
+				if one.type == "Annotation" then
+					look(one, known)
+				else
+					local name, own = given(one)
+					if name then
+						known[name] = own
+						look(own.func.body[1], { [name] = own })
+					else
+						for _, target in ipairs(one.type == "Local" and one.names or one.type == "Assign" and one.targets or {}) do
+							known[text(target)] = nil
+						end
 					end
+					walk(one)
 				end
 			end
 		end
 	end)
+	find_assigned(chunk)
 	walk(chunk)
 	for annotation, taken in pairs(taken_from) do
 		take_out(annotation, taken)

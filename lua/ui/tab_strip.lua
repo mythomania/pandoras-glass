@@ -71,14 +71,15 @@ local ROW = arranges.row(GAP)
 
 local function short(label)
 	--: is(label, String)
+	--: returns(String)
 	if #label <= LONGEST then return label end
 	-- Not within a character.
 	return (label:sub(1, LONGEST):gsub("[\192-\255]?[\128-\191]*$", "")) .. "…"
 end
---: is_function(short, { String }, { String })
 
 function M.row(o)
 	--: is(o, Options)
+	--: returns(elements.Element)
 	local colors, children = o.colors, {} --: is(children, List(elements.Element))
 	for i, one in ipairs(o.tabs) do
 		local name = (one.is_unsaved and "• " or "") .. one.label
@@ -105,6 +106,5 @@ function M.row(o)
 	end
 	return { kind = "group", key = o.label, is = { role = "tablist", name = o.label }, arrange = ROW, children = children }
 end
---: is_function(M.row, { Options }, { elements.Element })
 
 return M

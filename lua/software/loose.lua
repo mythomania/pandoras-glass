@@ -32,6 +32,7 @@ return function(o)
 
 	local function package_of(file, path)
 		--: is(file, String); is(path, String)
+		--: returns(Optional(sources.Package))
 		local own = entries.read(disk.read_file(path) or "")
 		if own.Type ~= "Application" or own.Hidden == "true" then return nil end
 		local words = entries.words(own.Exec or "")
@@ -54,7 +55,6 @@ return function(o)
 		--: is(package, sources.Package)
 		return package
 	end
-	--: is_function(package_of, { String, String }, { Optional(sources.Package) })
 
 	local own = { id = "files", name = "Files", list = function(told)
 		--: is(told, results.Told(results.WithLosses(List(sources.Package))))

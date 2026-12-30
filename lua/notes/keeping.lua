@@ -61,13 +61,14 @@ local M = {}
 -- Kept as it was given.
 function M.wrote(key)
 	--: is(key, String)
+	--: returns(Wrote)
 	return { key = key, content = nil }
 end
---: is_function(M.wrote, { String }, { Wrote })
 
 -- Small letters of Latin, Greek and Cyrillic, as apps compare names without regard to them. Accents count, unlike in unicode.folding.
 local function lowered(letter)
 	--: is(letter, String)
+	--: returns(String)
 	local first, second = letter:byte(1, 2)
 	if not first or not second or #letter ~= 2 then return letter end
 	local code = (first - 192) * 64 + second - 128
@@ -78,22 +79,22 @@ local function lowered(letter)
 	else return letter end
 	return string.char(192 + math.floor(code / 64), 128 + code % 64)
 end
---: is_function(lowered, { String }, { String })
 function M.folded(name)
 	--: is(name, String)
+	--: returns(String)
 	return (name:lower():gsub("[\194-\223][\128-\191]", lowered))
 end
---: is_function(M.folded, { String }, { String })
 
 -- One more, behind all others.
 function M.day_text(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	return ("%d-%d-%d"):format(day.year, day.month, day.day)
 end
---: is_function(M.day_text, { days.Day }, { String })
 
 function M.put_in(notation, index, head)
 	--: is(notation, Notation); is(index, Index); is(head, Head)
+	--: returns()
 	index.heads[#index.heads + 1], index.by_key[head.key] = head, head
 	index.places[head.key], index.leading = #index.heads, nil
 	local day = head.read.day
@@ -107,9 +108,9 @@ function M.put_in(notation, index, head)
 		index.called[name] = own
 	end
 end
---: is_function(M.put_in, { Notation, Index, Head }, {})
 function M.index(notation, heads, files)
 	--: is(notation, Notation); is(heads, List(Head)); is(files, List(String))
+	--: returns(Index)
 	local index = { heads = {}, by_key = {}, called = {}, files = {}, files_called = {}, of_day = {}, places = {}, leading = nil }
 	--: is(index, Index)
 	for _, head in ipairs(heads) do M.put_in(notation, index, head) end
@@ -122,10 +123,10 @@ function M.index(notation, heads, files)
 	end
 	return index
 end
---: is_function(M.index, { Notation, List(Head), List(String) }, { Index })
 
 local function put_links(notation, index, leading, head)
 	--: is(notation, Notation); is(index, Index); is(leading, Map(String, List(Leading))); is(head, Head)
+	--: returns()
 	for i, link in ipairs(head.read.links) do
 		local meaning = notation.meaning(index, head.key, link.address)
 		if meaning.is == "note" then
@@ -134,10 +135,10 @@ local function put_links(notation, index, leading, head)
 		else continue end
 	end
 end
---: is_function(put_links, { Notation, Index, Map(String, List(Leading)), Head }, {})
 
 function M.leading_to(notation, index, key)
 	--: is(notation, Notation); is(index, Index); is(key, String)
+	--: returns(List(Leading))
 	local leading = index.leading
 	if not leading then
 		local all = {}
@@ -148,10 +149,10 @@ function M.leading_to(notation, index, key)
 	end
 	return leading[key] or {}
 end
---: is_function(M.leading_to, { Notation, Index, String }, { List(Leading) })
 
 function M.instead(notation, index, was, head)
 	--: is(notation, Notation); is(index, Index); is(was, Head); is(head, Head)
+	--: returns(Optional(Index))
 	local names, place = notation.names_of(head.key, head.read), index.places[was.key]
 	local day, old_day = head.read.day, was.read.day
 	if not place or was.key ~= head.key or table.concat(names, "\0") ~= table.concat(notation.names_of(was.key, was.read), "\0") then return nil end
@@ -191,6 +192,5 @@ function M.instead(notation, index, was, head)
 	end
 	return new
 end
---: is_function(M.instead, { Notation, Index, Head, Head }, { Optional(Index) })
 
 return M

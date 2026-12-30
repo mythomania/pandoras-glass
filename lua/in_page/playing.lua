@@ -44,13 +44,14 @@ local LABEL = "position:absolute;font:11px/1 system-ui,sans-serif;color:#fff;tex
 -- A share from 0 to 1 as CSS, to a hundredth of a percent.
 local function percent(share)
 	--: is(share, Number)
+	--: returns(String)
 	local all = math.floor(share * 10000 + 0.5)
 	return ("%d.%02d%%"):format(math.floor(all / 100), all % 100)
 end
---: is_function(percent, { Number }, { String })
 
 function M.new(browser, put_there, from)
 	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.Shown })); is(from, From)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local type_ = contents.media_type(around.thing.name)
@@ -81,12 +82,12 @@ function M.new(browser, put_there, from)
 		end
 		local function action(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns(invoking.Action)
 			return { id = id, needs = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
 		end
-		--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 		local actions = { action("play_pause", toggle), action("mute", function() video.muted = not video.muted end) } --: is(actions, List(invoking.Action))
 		local is_sound = type_:find("^audio/") ~= nil
 		-- place: where the player is. figure: the spectrogram, once it's there. address: of its picture, which is this view's to revoke.
@@ -99,6 +100,7 @@ function M.new(browser, put_there, from)
 		end)
 		local function labeled(name, texts)
 			--: is(name, String); is(texts, List(Label))
+			--: returns(browsers.Element)
 			local list = browser.document.createElement("ol")
 			list.setAttribute("aria-label", name)
 			list.style.cssText = "list-style:none;margin:0;padding:0;"
@@ -110,9 +112,9 @@ function M.new(browser, put_there, from)
 			end
 			return list
 		end
-		--: is_function(labeled, { String, List(Label) }, { browsers.Element })
 		local function show(look, picture)
 			--: is(look, spectrograms.Look); is(picture, String)
+			--: returns()
 			local new, image, line = browser.document.createElement("figure"), browser.document.createElement("img"), browser.document.createElement("div")
 			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.thing.name, scales.hertz(look.rate / 2), scales.clock(look.seconds, false))
 			new.style.cssText = ("position:relative;inline-size:min(100%%,%dpx);block-size:%dpx;margin-block-start:8px;overflow:hidden;cursor:pointer;"):format(PICTURE_WIDE, PICTURE_HIGH)
@@ -123,9 +125,9 @@ function M.new(browser, put_there, from)
 			line.setAttribute("aria-hidden", "true")
 			local function place_at(hz)
 				--: is(hz, Number)
+				--: returns(Number)
 				return (1 - scales.height(look.scale, look.rate, hz)) * PICTURE_HIGH
 			end
-			--: is_function(place_at, { Number }, { Number })
 			local low, high = scales.frequency(look.scale, look.rate, 0), look.rate / 2
 			local hertz, times = {}, {} --: is(hertz, List(Label)); is(times, List(Label))
 			local values = look.scale == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * high / PICTURE_HIGH) or scales.rounds(low, high, place_at, APART_HZ)
@@ -158,10 +160,10 @@ function M.new(browser, put_there, from)
 			noted:wrote("size")
 			if place then place.append(new) end
 		end
-		--: is_function(show, { spectrograms.Look, String }, {})
 		-- Asks the computer until it answers, as it may be measuring: told(value), or nothing if there is none.
 		local function patiently(call, told)
 			--: is(call, Function({ results.Told(T) }, { results.Running })); is(told, Function({ T }, {}))
+			--: returns()
 			local function go()
 				if is_closed then return end
 				call(function(result)
@@ -176,7 +178,6 @@ function M.new(browser, put_there, from)
 			end
 			go()
 		end
-		--: is_function(patiently, { Function({ results.Told(T) }, { results.Running }), Function({ T }, {}) }, {})
 		if is_sound then
 			from.spectrograms(function(there)
 				local file = from.file_of(around.part)
@@ -192,13 +193,13 @@ function M.new(browser, put_there, from)
 			end)
 		end
 		local function size()
+			--: returns(Number, Number)
 			noted:read("size")
 			if video.videoWidth > 0 and video.videoHeight > 0 then return video.videoWidth, video.videoHeight end
 			if figure then return PICTURE_WIDE, SOUND_HIGH + PICTURE_HIGH + 8 end
 			if is_sound or video.readyState > 0 then return SOUND_WIDE, SOUND_HIGH end
 			return WIDE, HIGH
 		end
-		--: is_function(size, {}, { Number, Number })
 		told({ page = function()
 			local name = around.thing.name
 			return { title = name, look = around.seen("unknown", around.thing).unknown, top = {}, main = { kind = "document", key = "film", document = "film", label = name } }
@@ -234,6 +235,5 @@ function M.new(browser, put_there, from)
 	local own = { id = "film", shows = "files.file.File", open = open, small = nil } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { browsers.Window, Function({ Function({ browsers.Element }, {}) }, { shown.Shown }), From }, { way.Way })
 
 return M

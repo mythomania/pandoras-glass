@@ -13,14 +13,15 @@ local M = {}
 --: function Pieces(T) return { add = Function({ T, List(String) }, {}), find = Function({ List(String) }, { List(T) }) } end
 
 function M.new()
+	--: returns(Pieces(T))
 	local all, texts_of, by_piece = {}, {}, {}
 	--: is(all, List(T)); is(texts_of, List(List(String))); is(by_piece, Map(String, List(Number)))
 	local function has(texts, part)
 		--: is(texts, List(String)); is(part, String)
+		--: returns(Boolean)
 		for _, text in ipairs(texts) do if text:find(part, 1, true) then return true end end
 		return false
 	end
-	--: is_function(has, { List(String), String }, { Boolean })
 	return { add = function(what, texts)
 		--: is(what, T); is(texts, List(String))
 		local number, folded, seen = #all + 1, {}, {}
@@ -52,15 +53,14 @@ function M.new()
 		end
 		local function look(number)
 			--: is(number, Number)
+			--: returns()
 			local what, texts = all[number], texts_of[number] or {}
 			for _, part in ipairs(folded) do if not has(texts, part) then return end end
 			found[#found + 1] = what
 		end
-		--: is_function(look, { Number }, {})
 		if rarest then for _, number in ipairs(rarest) do look(number) end else for number = 1, #all do look(number) end end
 		return found
 	end }
 end
---: is_function(M.new, {}, { Pieces(T) })
 
 return M

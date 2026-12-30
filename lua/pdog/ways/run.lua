@@ -56,6 +56,7 @@ local function ignore_look() end
 -- What a run of the file at this path starts, or nil and why nothing can be.
 local function command_of(o, path)
 	--: is(o, Options); is(path, String)
+	--: returns(Optional(List(String)), Optional(String))
 	local start = o.read_start(path)
 	if not start then return nil, "the file can't be read" end
 	local line = shebang.read(start)
@@ -70,30 +71,31 @@ local function command_of(o, path)
 	words[#words + 1] = path
 	return words, nil
 end
---: is_function(command_of, { Options, String }, { Optional(List(String)), Optional(String) })
 
 -- Whether a file could be run at all, for menus: its first bytes, if somebody has them, or else only whether it can be executed.
 function M.fits(installed, path, start)
 	--: is(installed, installs.Installed); is(path, String); is(start, Optional(String))
+	--: returns(Boolean)
 	return start ~= nil and shebang.read(start) ~= nil or installed.find_state(path) == "runs"
 end
---: is_function(M.fits, { installs.Installed, String, Optional(String) }, { Boolean })
 
 local function said_of(ending)
 	--: is(ending, terminals.Ending)
+	--: returns(String)
 	if ending.is == "returned" then return ("Exit status %d"):format(ending.exit_code) end
 	if ending.is == "was ended" then return ("Ended by signal %d"):format(ending.signal) end
 	return "Ended: " .. ending.why
 end
---: is_function(said_of, { terminals.Ending }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(way.Way)
 	-- The version of each file that the person has agreed to run, by path. Until the program ends: after a restart they are asked again.
 	local agreed = {} --: is(agreed, Map(String, String))
 
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local path = not around.is_draft and o.path_of(around.at()) or nil
 		if not path then return told(nil) end
 		local file, name = path, around.thing.name
@@ -111,11 +113,12 @@ function M.new(o)
 		end
 		local function remove(one)
 			--: is(one, terminals.Terminal)
+			--: returns()
 			one.end_now(function() one.remove(ignore) end)
 		end
-		--: is_function(remove, { terminals.Terminal }, {})
 		local function start(words)
 			--: is(words, List(String))
+			--: returns()
 			local before, shown = terminal, part
 			if shown then shown:close() end
 			if before then remove(before) end
@@ -152,7 +155,6 @@ function M.new(o)
 				changed()
 			end)
 		end
-		--: is_function(start, { List(String) }, {})
 
 		-- Asks unless the person has agreed to this version of the file, then starts it.
 		local function begin()
@@ -245,7 +247,6 @@ function M.new(o)
 		-- A window that is opened again has run it already: only the action runs it again.
 		if not has_run then begin() end
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
 	local own = { id = "run", shows = "files.file.File", open = open, asked = { action = "run_script", fits = function(_, shown_by, at)
 		local path = o.path_of(at)
@@ -255,6 +256,5 @@ function M.new(o)
 	end, title = function(name) return "Run of " .. name end } } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Options }, { way.Way })
 
 return M

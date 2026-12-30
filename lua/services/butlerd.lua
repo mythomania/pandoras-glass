@@ -43,59 +43,60 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_Meta_Authenticate_gives(value)
 	--: is(value, Meta_Authenticate_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.ok
 	if v1 ~= nil then fields.ok = M.write_boolean(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Meta_Authenticate_gives, { Meta_Authenticate_gives }, { Json })
 function M.read_Meta_Authenticate_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Meta_Authenticate_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.ok)
 	if v1 == nil and M.is_something(fields.ok) then return nil end
 	return { ok = v1 }
 end
---: is_function(M.read_Meta_Authenticate_gives, { Optional(Json) }, { Optional(Meta_Authenticate_gives) })
 
 function M.write_CavesFilters(value)
 	--: is(value, CavesFilters)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.classification
@@ -108,9 +109,9 @@ function M.write_CavesFilters(value)
 	if v4 ~= nil then fields.neverPlayed = M.write_boolean(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CavesFilters, { CavesFilters }, { Json })
 function M.read_CavesFilters(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CavesFilters))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.classification)
@@ -123,10 +124,10 @@ function M.read_CavesFilters(value)
 	if v4 == nil and M.is_something(fields.neverPlayed) then return nil end
 	return { classification = v1, gameId = v2, installLocationId = v3, neverPlayed = v4 }
 end
---: is_function(M.read_CavesFilters, { Optional(Json) }, { Optional(CavesFilters) })
 
 function M.write_GameEmbedData(value)
 	--: is(value, GameEmbedData)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.gameId
@@ -139,9 +140,9 @@ function M.write_GameEmbedData(value)
 	if v4 ~= nil then fields.fullscreen = M.write_boolean(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GameEmbedData, { GameEmbedData }, { Json })
 function M.read_GameEmbedData(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GameEmbedData))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.gameId)
@@ -154,10 +155,10 @@ function M.read_GameEmbedData(value)
 	if v4 == nil and M.is_something(fields.fullscreen) then return nil end
 	return { gameId = v1, width = v2, height = v3, fullscreen = v4 }
 end
---: is_function(M.read_GameEmbedData, { Optional(Json) }, { Optional(GameEmbedData) })
 
 function M.write_Platforms(value)
 	--: is(value, Platforms)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.windows
@@ -168,9 +169,9 @@ function M.write_Platforms(value)
 	if v3 ~= nil then fields.osx = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Platforms, { Platforms }, { Json })
 function M.read_Platforms(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Platforms))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.windows)
@@ -181,18 +182,18 @@ function M.read_Platforms(value)
 	if v3 == nil and M.is_something(fields.osx) then return nil end
 	return { windows = v1, linux = v2, osx = v3 }
 end
---: is_function(M.read_Platforms, { Optional(Json) }, { Optional(Platforms) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -203,10 +204,10 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_User(value)
 	--: is(value, User)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -227,9 +228,9 @@ function M.write_User(value)
 	if v8 ~= nil then fields.stillCoverUrl = M.write_text(v8) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_User, { User }, { Json })
 function M.read_User(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(User))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -250,10 +251,10 @@ function M.read_User(value)
 	if v8 == nil and M.is_something(fields.stillCoverUrl) then return nil end
 	return { id = v1, username = v2, displayName = v3, developer = v4, pressUser = v5, url = v6, coverUrl = v7, stillCoverUrl = v8 }
 end
---: is_function(M.read_User, { Optional(Json) }, { Optional(User) })
 
 function M.write_Sale(value)
 	--: is(value, Sale)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -268,9 +269,9 @@ function M.write_Sale(value)
 	if v5 ~= nil then fields.endDate = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Sale, { Sale }, { Json })
 function M.read_Sale(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Sale))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -285,10 +286,10 @@ function M.read_Sale(value)
 	if v5 == nil and M.is_something(fields.endDate) then return nil end
 	return { id = v1, gameId = v2, rate = v3, startDate = v4, endDate = v5 }
 end
---: is_function(M.read_Sale, { Optional(Json) }, { Optional(Sale) })
 
 function M.write_Game(value)
 	--: is(value, Game)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -341,9 +342,9 @@ function M.write_Game(value)
 	if v24 ~= nil then fields.published = M.write_boolean(v24) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Game, { Game }, { Json })
 function M.read_Game(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Game))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -396,10 +397,10 @@ function M.read_Game(value)
 	if v24 == nil and M.is_something(fields.published) then return nil end
 	return { id = v1, url = v2, title = v3, shortText = v4, type = v5, classification = v6, embed = v7, coverUrl = v8, stillCoverUrl = v9, createdAt = v10, publishedAt = v11, minPrice = v12, canBeBought = v13, hasDemo = v14, inPressSystem = v15, platforms = v16, scannedPlatforms = v17, user = v18, userId = v19, sale = v20, viewsCount = v21, downloadsCount = v22, purchasesCount = v23, published = v24 }
 end
---: is_function(M.read_Game, { Optional(Json) }, { Optional(Game) })
 
 function M.write_BuildFile(value)
 	--: is(value, BuildFile)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -418,9 +419,9 @@ function M.write_BuildFile(value)
 	if v7 ~= nil then fields.updatedAt = M.write_text(v7) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_BuildFile, { BuildFile }, { Json })
 function M.read_BuildFile(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(BuildFile))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -439,18 +440,18 @@ function M.read_BuildFile(value)
 	if v7 == nil and M.is_something(fields.updatedAt) then return nil end
 	return { id = v1, size = v2, state = v3, type = v4, subType = v5, createdAt = v6, updatedAt = v7 }
 end
---: is_function(M.read_BuildFile, { Optional(Json) }, { Optional(BuildFile) })
 
 function M.write_List_of_BuildFile(value)
 	--: is(value, List(BuildFile))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_BuildFile(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_BuildFile, { List(BuildFile) }, { Json })
 function M.read_List_of_BuildFile(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(BuildFile)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(BuildFile))
 	if not items then return nil end
@@ -461,10 +462,10 @@ function M.read_List_of_BuildFile(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_BuildFile, { Optional(Json) }, { Optional(List(BuildFile)) })
 
 function M.write_Build(value)
 	--: is(value, Build)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -497,9 +498,9 @@ function M.write_Build(value)
 	if v14 ~= nil then fields.updatedAt = M.write_text(v14) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Build, { Build }, { Json })
 function M.read_Build(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Build))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -532,10 +533,10 @@ function M.read_Build(value)
 	if v14 == nil and M.is_something(fields.updatedAt) then return nil end
 	return { id = v1, parentBuildId = v2, state = v3, uploadId = v4, gameId = v5, userId = v6, version = v7, userVersion = v8, files = v9, user = v10, upload = v11, game = v12, createdAt = v13, updatedAt = v14 }
 end
---: is_function(M.read_Build, { Optional(Json) }, { Optional(Build) })
 
 function M.write_Upload(value)
 	--: is(value, Upload)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -578,9 +579,9 @@ function M.write_Upload(value)
 	if v19 ~= nil then fields.updatedAt = M.write_text(v19) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Upload, { Upload }, { Json })
 function M.read_Upload(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Upload))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.id)
@@ -623,10 +624,10 @@ function M.read_Upload(value)
 	if v19 == nil and M.is_something(fields.updatedAt) then return nil end
 	return { id = v1, storage = v2, host = v3, filename = v4, displayName = v5, size = v6, channelName = v7, build = v8, buildId = v9, type = v10, preorder = v11, demo = v12, platforms = v13, launchTargets = v14, launchTargetsSource = v15, launchTargetsScannerVersion = v16, launchTargetsExtractedSize = v17, createdAt = v18, updatedAt = v19 }
 end
---: is_function(M.read_Upload, { Optional(Json) }, { Optional(Upload) })
 
 function M.write_CaveStats(value)
 	--: is(value, CaveStats)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.installedAt
@@ -641,9 +642,9 @@ function M.write_CaveStats(value)
 	if v5 ~= nil then fields.localLastRunAt = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CaveStats, { CaveStats }, { Json })
 function M.read_CaveStats(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CaveStats))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.installedAt)
@@ -658,10 +659,10 @@ function M.read_CaveStats(value)
 	if v5 == nil and M.is_something(fields.localLastRunAt) then return nil end
 	return { installedAt = v1, lastTouchedAt = v2, secondsRun = v3, localSecondsRun = v4, localLastRunAt = v5 }
 end
---: is_function(M.read_CaveStats, { Optional(Json) }, { Optional(CaveStats) })
 
 function M.write_CaveInstallInfo(value)
 	--: is(value, CaveInstallInfo)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.installedSize
@@ -674,9 +675,9 @@ function M.write_CaveInstallInfo(value)
 	if v4 ~= nil then fields.pinned = M.write_boolean(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CaveInstallInfo, { CaveInstallInfo }, { Json })
 function M.read_CaveInstallInfo(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CaveInstallInfo))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.installedSize)
@@ -689,10 +690,10 @@ function M.read_CaveInstallInfo(value)
 	if v4 == nil and M.is_something(fields.pinned) then return nil end
 	return { installedSize = v1, installLocation = v2, installFolder = v3, pinned = v4 }
 end
---: is_function(M.read_CaveInstallInfo, { Optional(Json) }, { Optional(CaveInstallInfo) })
 
 function M.write_UserGameInteraction(value)
 	--: is(value, UserGameInteraction)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.userId
@@ -707,9 +708,9 @@ function M.write_UserGameInteraction(value)
 	if v5 ~= nil then fields.syncedAt = M.write_text(v5) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_UserGameInteraction, { UserGameInteraction }, { Json })
 function M.read_UserGameInteraction(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(UserGameInteraction))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.userId)
@@ -724,10 +725,10 @@ function M.read_UserGameInteraction(value)
 	if v5 == nil and M.is_something(fields.syncedAt) then return nil end
 	return { userId = v1, gameId = v2, secondsRun = v3, lastRunAt = v4, syncedAt = v5 }
 end
---: is_function(M.read_UserGameInteraction, { Optional(Json) }, { Optional(UserGameInteraction) })
 
 function M.write_Cave(value)
 	--: is(value, Cave)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -746,9 +747,9 @@ function M.write_Cave(value)
 	if v7 ~= nil then fields.interaction = M.write_UserGameInteraction(v7) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Cave, { Cave }, { Json })
 function M.read_Cave(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Cave))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.id)
@@ -767,18 +768,18 @@ function M.read_Cave(value)
 	if v7 == nil and M.is_something(fields.interaction) then return nil end
 	return { id = v1, game = v2, upload = v3, build = v4, stats = v5, installInfo = v6, interaction = v7 }
 end
---: is_function(M.read_Cave, { Optional(Json) }, { Optional(Cave) })
 
 function M.write_List_of_Cave(value)
 	--: is(value, List(Cave))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Cave(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Cave, { List(Cave) }, { Json })
 function M.read_List_of_Cave(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Cave)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Cave))
 	if not items then return nil end
@@ -789,10 +790,10 @@ function M.read_List_of_Cave(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Cave, { Optional(Json) }, { Optional(List(Cave)) })
 
 function M.write_Fetch_Caves_gives(value)
 	--: is(value, Fetch_Caves_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.items
@@ -801,9 +802,9 @@ function M.write_Fetch_Caves_gives(value)
 	if v2 ~= nil then fields.nextCursor = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Fetch_Caves_gives, { Fetch_Caves_gives }, { Json })
 function M.read_Fetch_Caves_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Fetch_Caves_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Cave(fields.items)
@@ -812,10 +813,10 @@ function M.read_Fetch_Caves_gives(value)
 	if v2 == nil and M.is_something(fields.nextCursor) then return nil end
 	return { items = v1, nextCursor = v2 }
 end
---: is_function(M.read_Fetch_Caves_gives, { Optional(Json) }, { Optional(Fetch_Caves_gives) })
 
 function M.write_Fetch_Cave_gives(value)
 	--: is(value, Fetch_Cave_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.cave
@@ -824,9 +825,9 @@ function M.write_Fetch_Cave_gives(value)
 	if v2 ~= nil then fields.windowsPrefixPath = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Fetch_Cave_gives, { Fetch_Cave_gives }, { Json })
 function M.read_Fetch_Cave_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Fetch_Cave_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Cave(fields.cave)
@@ -835,18 +836,18 @@ function M.read_Fetch_Cave_gives(value)
 	if v2 == nil and M.is_something(fields.windowsPrefixPath) then return nil end
 	return { cave = v1, windowsPrefixPath = v2 }
 end
---: is_function(M.read_Fetch_Cave_gives, { Optional(Json) }, { Optional(Fetch_Cave_gives) })
 
 function M.write_Map_of_any(value)
 	--: is(value, Map(String, Json))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_any, { Map(String, Json) }, { Json })
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, Json))
 	if not fields then return nil end
@@ -857,10 +858,10 @@ function M.read_Map_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
 
 function M.write_InstallLocationSizeInfo(value)
 	--: is(value, InstallLocationSizeInfo)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.installedSize
@@ -871,9 +872,9 @@ function M.write_InstallLocationSizeInfo(value)
 	if v3 ~= nil then fields.totalSize = M.write_number(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_InstallLocationSizeInfo, { InstallLocationSizeInfo }, { Json })
 function M.read_InstallLocationSizeInfo(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(InstallLocationSizeInfo))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.installedSize)
@@ -884,10 +885,10 @@ function M.read_InstallLocationSizeInfo(value)
 	if v3 == nil and M.is_something(fields.totalSize) then return nil end
 	return { installedSize = v1, freeSize = v2, totalSize = v3 }
 end
---: is_function(M.read_InstallLocationSizeInfo, { Optional(Json) }, { Optional(InstallLocationSizeInfo) })
 
 function M.write_InstallLocationSummary(value)
 	--: is(value, InstallLocationSummary)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.id
@@ -898,9 +899,9 @@ function M.write_InstallLocationSummary(value)
 	if v3 ~= nil then fields.sizeInfo = M.write_InstallLocationSizeInfo(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_InstallLocationSummary, { InstallLocationSummary }, { Json })
 function M.read_InstallLocationSummary(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(InstallLocationSummary))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.id)
@@ -911,29 +912,29 @@ function M.read_InstallLocationSummary(value)
 	if v3 == nil and M.is_something(fields.sizeInfo) then return nil end
 	return { id = v1, path = v2, sizeInfo = v3 }
 end
---: is_function(M.read_InstallLocationSummary, { Optional(Json) }, { Optional(InstallLocationSummary) })
 
 function M.write_Install_Locations_Add_gives(value)
 	--: is(value, Install_Locations_Add_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.installLocation
 	if v1 ~= nil then fields.installLocation = M.write_InstallLocationSummary(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Install_Locations_Add_gives, { Install_Locations_Add_gives }, { Json })
 function M.read_Install_Locations_Add_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Install_Locations_Add_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_InstallLocationSummary(fields.installLocation)
 	if v1 == nil and M.is_something(fields.installLocation) then return nil end
 	return { installLocation = v1 }
 end
---: is_function(M.read_Install_Locations_Add_gives, { Optional(Json) }, { Optional(Install_Locations_Add_gives) })
 
 function M.write_Install_Locations_Scan_gives(value)
 	--: is(value, Install_Locations_Scan_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.numFoundItems
@@ -942,9 +943,9 @@ function M.write_Install_Locations_Scan_gives(value)
 	if v2 ~= nil then fields.numImportedItems = M.write_number(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Install_Locations_Scan_gives, { Install_Locations_Scan_gives }, { Json })
 function M.read_Install_Locations_Scan_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Install_Locations_Scan_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.numFoundItems)
@@ -953,10 +954,10 @@ function M.read_Install_Locations_Scan_gives(value)
 	if v2 == nil and M.is_something(fields.numImportedItems) then return nil end
 	return { numFoundItems = v1, numImportedItems = v2 }
 end
---: is_function(M.read_Install_Locations_Scan_gives, { Optional(Json) }, { Optional(Install_Locations_Scan_gives) })
 
 function M.write_SandboxOptions(value)
 	--: is(value, SandboxOptions)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.type
@@ -967,9 +968,9 @@ function M.write_SandboxOptions(value)
 	if v3 ~= nil then fields.allowEnv = M.write_List_of_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_SandboxOptions, { SandboxOptions }, { Json })
 function M.read_SandboxOptions(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(SandboxOptions))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.type)
@@ -980,10 +981,10 @@ function M.read_SandboxOptions(value)
 	if v3 == nil and M.is_something(fields.allowEnv) then return nil end
 	return { type = v1, noNetwork = v2, allowEnv = v3 }
 end
---: is_function(M.read_SandboxOptions, { Optional(Json) }, { Optional(SandboxOptions) })
 
 function M.write_LaunchDefaults(value)
 	--: is(value, LaunchDefaults)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.sandbox
@@ -996,9 +997,9 @@ function M.write_LaunchDefaults(value)
 	if v4 ~= nil then fields.sandboxAllowEnv = M.write_List_of_text(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_LaunchDefaults, { LaunchDefaults }, { Json })
 function M.read_LaunchDefaults(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(LaunchDefaults))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.sandbox)
@@ -1011,13 +1012,13 @@ function M.read_LaunchDefaults(value)
 	if v4 == nil and M.is_something(fields.sandboxAllowEnv) then return nil end
 	return { sandbox = v1, sandboxType = v2, sandboxNoNetwork = v3, sandboxAllowEnv = v4 }
 end
---: is_function(M.read_LaunchDefaults, { Optional(Json) }, { Optional(LaunchDefaults) })
 
 function M.Meta_Authenticate(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Meta_Authenticate_takes)
 	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.secret = M.write_text(arguments.secret)
@@ -1025,13 +1026,13 @@ function M.Meta_Authenticate(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Meta_Authenticate_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Meta_Authenticate, { services.Connection, Meta_Authenticate_takes, Function({ Optional(Meta_Authenticate_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Fetch_Caves(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Caves_takes)
 	--: is(done, Function({ Optional(Fetch_Caves_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.limit
@@ -1052,13 +1053,13 @@ function M.Fetch_Caves(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Fetch_Caves_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Fetch_Caves, { services.Connection, Fetch_Caves_takes, Function({ Optional(Fetch_Caves_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Fetch_Cave(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Cave_takes)
 	--: is(done, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.caveId = M.write_text(arguments.caveId)
@@ -1068,13 +1069,13 @@ function M.Fetch_Cave(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Fetch_Cave, { services.Connection, Fetch_Cave_takes, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Uninstall_Perform(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uninstall_Perform_takes)
 	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.caveId = M.write_text(arguments.caveId)
@@ -1084,13 +1085,13 @@ function M.Uninstall_Perform(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Uninstall_Perform, { services.Connection, Uninstall_Perform_takes, Function({ Optional(Map(String, Json)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Install_Locations_Add(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Add_takes)
 	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.id
@@ -1100,13 +1101,13 @@ function M.Install_Locations_Add(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Install_Locations_Add_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Install_Locations_Add, { services.Connection, Install_Locations_Add_takes, Function({ Optional(Install_Locations_Add_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Install_Locations_Scan(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Scan_takes)
 	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.legacyMarketPath
@@ -1115,13 +1116,13 @@ function M.Install_Locations_Scan(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Install_Locations_Scan_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Install_Locations_Scan, { services.Connection, Install_Locations_Scan_takes, Function({ Optional(Install_Locations_Scan_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Launch(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Launch_takes)
 	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.caveId = M.write_text(arguments.caveId)
@@ -1149,6 +1150,5 @@ function M.Launch(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.Launch, { services.Connection, Launch_takes, Function({ Optional(Map(String, Json)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

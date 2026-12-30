@@ -21,6 +21,7 @@ local NAMES = { scheme = true, host = true, domain = true, path = true, kind = t
 -- Rules as JSON. wrong(why) hears of each part that isn't one, and that rule is left out: with fewer conditions it would match more.
 local function read_rules(value, wrong)
 	--: is(value, Optional(Json)); is(wrong, Function({ String }, {}))
+	--: returns(List(Rule))
 	local out = {} --: is(out, List(Rule))
 	if value == nil then return out end
 	if type(value) ~= "table" or value.is ~= "list" then
@@ -43,10 +44,10 @@ local function read_rules(value, wrong)
 	end
 	return out
 end
---: is_function(read_rules, { Optional(Json), Function({ String }, {}) }, { List(Rule) })
 M.read_rules = read_rules
 function M.read_blocks(value, wrong)
 	--: is(value, Optional(Json)); is(wrong, Function({ String }, {}))
+	--: returns(List(Rule))
 	local is_wrong = false
 	local out = read_rules(value, function(why)
 		is_wrong = true
@@ -55,9 +56,9 @@ function M.read_blocks(value, wrong)
 	if is_wrong then out[#out + 1] = {} end
 	return out
 end
---: is_function(M.read_blocks, { Optional(Json), Function({ String }, {}) }, { List(Rule) })
 function M.rules_json(rules)
 	--: is(rules, List(Rule))
+	--: returns(Json)
 	local items = {} --: is(items, List(Json))
 	for i, rule in ipairs(rules) do
 		local fields = {} --: is(fields, Map(String, Json))
@@ -67,13 +68,12 @@ function M.rules_json(rules)
 	local out = { is = "list", items = items } --: is(out, Json)
 	return out
 end
---: is_function(M.rules_json, { List(Rule) }, { Json })
 
 local function condition(name, type_, about)
 	--: is(name, String); is(type_, types.Type); is(about, String)
+	--: returns(types.Field)
 	return { name = name, type = type_, is_required = false, about = about }
 end
---: is_function(condition, { String, types.Type, String }, { types.Field })
 local TEXT = { is = "text" } --: is(TEXT, types.Type)
 local RULES = { is = "list", of = { is = "record", fields = {
 	condition("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
@@ -84,9 +84,9 @@ local RULES = { is = "list", of = { is = "record", fields = {
 } } } --: is(RULES, types.Type)
 local function told(wrong)
 	--: is(wrong, Function({ String }, {}))
+	--: returns(Function({ String }, {}))
 	return function(why) wrong("can't be used: " .. why) end
 end
---: is_function(told, { Function({ String }, {}) }, { Function({ String }, {}) })
 M.ALLOWED = { type = RULES, read = function(value, wrong) return read_rules(value, told(wrong)) end, write = M.rules_json } --: is(M.ALLOWED, declared.Kind(List(Rule)))
 local read_blocks = M.read_blocks
 M.BLOCKED = { type = RULES, read = function(value, wrong) return read_blocks(value, told(wrong)) end, write = M.rules_json } --: is(M.BLOCKED, declared.Kind(List(Rule)))

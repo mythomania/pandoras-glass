@@ -8,6 +8,7 @@ local M = {}
 
 function M.parts(lines)
 	--: is(lines, List(String))
+	--: returns(List(sessions.Part))
 	local all, old, new = {}, {}, {}
 	--: is(all, List(sessions.Part)); is(old, List(String)); is(new, List(String))
 	local function finish()
@@ -24,10 +25,10 @@ function M.parts(lines)
 	finish()
 	return all
 end
---: is_function(M.parts, { List(String) }, { List(sessions.Part) })
 
 function M.parts_of_text(text)
 	--: is(text, String)
+	--: returns(List(sessions.Part))
 	local lines, is_inside = {}, false
 	--: is(lines, List(String))
 	for line in (text:find("\n$") and text or text .. "\n"):gmatch("([^\n]*)\n") do
@@ -37,6 +38,5 @@ function M.parts_of_text(text)
 	end
 	return M.parts(lines)
 end
---: is_function(M.parts_of_text, { String }, { List(sessions.Part) })
 
 return M

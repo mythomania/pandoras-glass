@@ -51,9 +51,9 @@ local READABLE = 0.9
 M.READABLE = READABLE
 local function readable(value, from)
 	--: is(value, Number); is(from, String)
+	--: returns(Number)
 	return from == "marking_menu" and value or math.max(value, READABLE)
 end
---: is_function(readable, { Number, String }, { Number })
 local PART = number(0, 1)
 
 local Opacity = {}
@@ -92,16 +92,17 @@ local VIEW_WITH_SQUARES = choice({ "tiles", "list", "squares" })
 
 local function words_of(text)
 	--: is(text, Optional(String))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for word in (text or ""):gmatch("%S+") do out[#out + 1] = word end
 	return out
 end
---: is_function(words_of, { Optional(String) }, { List(String) })
 
 -- The filter groups of a kind of list (pdog.arranging), by the group's id: the ids of the choices that are on. Not set and []: the group lets everything through.
 --: ListFilters = Map(String, declared.Setting(Optional(List(String))))
 local function read_list_filters(at, kind)
 	--: is(at, At); is(kind, arranging.Kind)
+	--: returns(ListFilters)
 	local out = {} --: is(out, ListFilters)
 	for _, group in ipairs(kind.groups) do
 		local ids = {} --: is(ids, List(String))
@@ -111,7 +112,6 @@ local function read_list_filters(at, kind)
 	end
 	return out
 end
---: is_function(read_list_filters, { At, arranging.Kind }, { ListFilters })
 
 -- The sort, filter and view of one kind of list. What can be said in each line, and what counts if it isn't, is the kind's data (pdog.arranging's Kind).
 -- folder_position: nil for a kind without folders.
@@ -124,11 +124,11 @@ function ListSettings.read(at, kind)
 	-- A property that people set is a part as well (pdog.set_parts), under a name that only the store knows.
 	local function part(among)
 		--: is(among, List(String))
+		--: returns(declared.Kind(String))
 		local is_among = {} --: is(is_among, Set(String))
 		for _, id in ipairs(among) do is_among[id] = true end
 		return declared.text({ is = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
 	end
-	--: is_function(part, { List(String) }, { declared.Kind(String) })
 	local parts = list(part(ids)) --: is(parts, declared.Kind(List(String)))
 	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
 	if type(wide) == "number" then preview_wide = wide end
@@ -154,11 +154,11 @@ end
 --: Lists = Map(String, ListSettings)
 local function read_lists(at)
 	--: is(at, At)
+	--: returns(Lists)
 	local out = {} --: is(out, Lists)
 	for _, kind in ipairs(list_kinds.every) do out[kind.id] = ListSettings.read(section(at, kind.id, kind.label .. "."), kind) end
 	return out
 end
---: is_function(read_lists, { At }, { Lists })
 
 local TypingHelp = {}
 TypingHelp.__index = TypingHelp
@@ -177,11 +177,11 @@ local CHECKERS = list(choice({ "shellcheck" })) --: is(CHECKERS, declared.Kind(L
 --: Checkers = Map(String, declared.Setting(List(String)))
 local function read_checkers(at)
 	--: is(at, At)
+	--: returns(Checkers)
 	local out = {} --: is(out, Checkers)
 	out.bash = setting(at, "bash", CHECKERS, { "shellcheck" }, "Shell scripts. shellcheck: ShellCheck, for sh, bash, dash and ksh.")
 	return out
 end
---: is_function(read_checkers, { At }, { Checkers })
 
 local TextChecking = {}
 TextChecking.__index = TextChecking
@@ -441,6 +441,7 @@ end
 --: Views = Map(String, declared.Setting(Optional(String)))
 local function read_views(at)
 	--: is(at, At)
+	--: returns(Views)
 	local out = {} --: is(out, Views)
 	for _, one in ipairs(format_names.all) do out[one.id] = optional(at, one.id, choice({ "tree", "text" }), one.label .. " files. Default: tree, or text for large files.", { unset = "by size" }) end
 	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" } }) do
@@ -455,17 +456,16 @@ local function read_views(at)
 	out.audio = optional(at, "audio", choice({ "player", "spectrogram" }), "Audio files. Default: player.", { unset = "player" })
 	return out
 end
---: is_function(read_views, { At }, { Views })
 
 --: Switches = Map(String, declared.Setting(Boolean))
 local function read_formats(at)
 	--: is(at, At)
+	--: returns(Switches)
 	optional(at, "default", SWITCH, "Every format below that isn't set.")
 	local out = {} --: is(out, Switches)
 	for _, one in ipairs(format_names.all) do out[one.id] = setting(at, one.id, SWITCH, true, one.label .. " files.") end
 	return out
 end
---: is_function(read_formats, { At }, { Switches })
 
 local JsonSchemas = {}
 JsonSchemas.__index = JsonSchemas

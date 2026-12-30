@@ -34,18 +34,19 @@ local BEGINNING = 65536
 
 local function start_of(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
+	--: returns(Number)
 	return pieces.line_start(content, (pieces.before(content, at, pieces.lines)[1] or 0) + 1)
 end
---: is_function(start_of, { pieces.Pieces, Number }, { Number })
 
 local function end_of(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
+	--: returns(Number)
 	return pieces.line_start(content, (pieces.before(content, at, pieces.lines)[1] or 0) + 2)
 end
---: is_function(end_of, { pieces.Pieces, Number }, { Number })
 
 local function blocks_of(on)
 	--: is(on, edits.Text)
+	--: returns(List(Block))
 	local out, content = {}, on.content --: is(out, List(Block))
 	for _, one in ipairs(on:in_order()) do
 		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
@@ -57,14 +58,17 @@ local function blocks_of(on)
 	end
 	return out
 end
---: is_function(blocks_of, { edits.Text }, { List(Block) })
 
-local function break_at_end(text) return text:match("\r?\n$") or text:match("\r$") or "" end
---: is_function(break_at_end, { String }, { String })
+local function break_at_end(text)
+	--: is(text, String)
+	--: returns(String)
+	return text:match("\r?\n$") or text:match("\r$") or ""
+end
 
 -- Where a place is after these edits. follows: whether one at an insertion goes behind it.
 local function moved(at, parts, follows)
 	--: is(at, Number); is(parts, List(edits.Part)); is(follows, Boolean)
+	--: returns(Number)
 	local by = 0
 	for _, one in ipairs(parts) do
 		local finish = one.pos + #one.removed
@@ -74,11 +78,11 @@ local function moved(at, parts, follows)
 	end
 	return at + by
 end
---: is_function(moved, { Number, List(edits.Part), Boolean }, { Number })
 
 -- One edit instead of many, with the same result.
 local function packed(content, parts)
 	--: is(content, pieces.Pieces); is(parts, List(edits.Part))
+	--: returns(List(edits.Part))
 	local first, last = parts[1], parts[#parts]
 	if #parts <= MOST or not first or not last then return parts end
 	local from, to, at, out = first.pos, last.pos + #last.removed, first.pos, {} --: is(out, List(String))
@@ -88,11 +92,11 @@ local function packed(content, parts)
 	end
 	return { { pos = from, removed = pieces.between(content, from, to), inserted = table.concat(out) } }
 end
---: is_function(packed, { pieces.Pieces, List(edits.Part) }, { List(edits.Part) })
 
 -- Does these edits; each selection goes along with its text, or to place(at, follows).
 local function apply(on, parts, kind, place)
 	--: is(on, edits.Text); is(parts, List(edits.Part)); is(kind, String); is(place, Optional(Function({ Number, Boolean }, { Number })))
+	--: returns(Boolean)
 	if #parts == 0 or not on.can_change then return false end
 	local after = {} --: is(after, List(edits.Selection))
 	for i, one in ipairs(on.selected) do
@@ -108,7 +112,6 @@ local function apply(on, parts, kind, place)
 	on:change(packed(on.content, parts), kind, after)
 	return true
 end
---: is_function(apply, { edits.Text, List(edits.Part), String, Optional(Function({ Number, Boolean }, { Number })) }, { Boolean })
 
 -- Each line in the blocks, without its break: told(from, text).
 local function each_line(on, told)
@@ -128,6 +131,7 @@ end
 
 function M.move(on, dir)
 	--: is(on, edits.Text); is(dir, Number)
+	--: returns(Boolean)
 	local content, blocks, parts, by = on.content, blocks_of(on), {}, {} --: is(parts, List(edits.Part)); is(by, List(Number))
 	local length = on:length()
 	for i, block in ipairs(blocks) do
@@ -165,10 +169,10 @@ function M.move(on, dir)
 		return at
 	end)
 end
---: is_function(M.move, { edits.Text, Number }, { Boolean })
 
 function M.duplicate(on)
 	--: is(on, edits.Text)
+	--: returns(Boolean)
 	local parts, blocks = {}, blocks_of(on) --: is(parts, List(edits.Part))
 	for i, block in ipairs(blocks) do
 		local text = on:between(block.from, block.to)
@@ -189,10 +193,10 @@ function M.duplicate(on)
 		return at + by
 	end)
 end
---: is_function(M.duplicate, { edits.Text }, { Boolean })
 
 function M.remove(on)
 	--: is(on, edits.Text)
+	--: returns(Boolean)
 	local parts = {} --: is(parts, List(edits.Part))
 	for _, block in ipairs(blocks_of(on)) do
 		local from, text = block.from, on:between(block.from, block.to)
@@ -206,20 +210,20 @@ function M.remove(on)
 	end
 	return apply(on, parts, "lines", nil)
 end
---: is_function(M.remove, { edits.Text }, { Boolean })
 
 function M.indent(on, unit)
 	--: is(on, edits.Text); is(unit, String)
+	--: returns(Boolean)
 	local parts = {} --: is(parts, List(edits.Part))
 	each_line(on, function(from, text)
 		if text:find("%S") then parts[#parts + 1] = { pos = from, removed = "", inserted = unit } end
 	end)
 	return apply(on, parts, "lines", nil)
 end
---: is_function(M.indent, { edits.Text, String }, { Boolean })
 
 function M.outdent(on, width)
 	--: is(on, edits.Text); is(width, Number)
+	--: returns(Boolean)
 	local parts = {} --: is(parts, List(edits.Part))
 	each_line(on, function(from, text)
 		local spaces = text:match("^ *") or ""
@@ -229,10 +233,10 @@ function M.outdent(on, width)
 	end)
 	return apply(on, parts, "lines", nil)
 end
---: is_function(M.outdent, { edits.Text, Number }, { Boolean })
 
 function M.join(on)
 	--: is(on, edits.Text)
+	--: returns(Boolean)
 	local parts, length = {}, on:length() --: is(parts, List(edits.Part))
 	for _, one in ipairs(on:in_order()) do
 		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
@@ -255,10 +259,10 @@ function M.join(on)
 	end
 	return apply(on, parts, "lines", nil)
 end
---: is_function(M.join, { edits.Text }, { Boolean })
 
 function M.comment(on, marks)
 	--: is(on, edits.Text); is(marks, Marks)
+	--: returns(Boolean)
 	local lines, are_all, least = {}, true, math.huge
 	--: Line = { from = Number, text = String }
 	--: is(lines, List(Line))
@@ -300,7 +304,6 @@ function M.comment(on, marks)
 		return moved(at, parts, follows)
 	end)
 end
---: is_function(M.comment, { edits.Text, Marks }, { Boolean })
 
 -- How much of a line decides about the indentation of the next one.
 local LINE = 4096
@@ -308,6 +311,7 @@ local LINE = 4096
 -- The last place in a line where one of these words is, or nil. at_start, at_end: only there.
 local function word_in(line, words, at_start, at_end)
 	--: is(line, String); is(words, List(String)); is(at_start, Boolean); is(at_end, Boolean)
+	--: returns(Optional(Number))
 	local last = nil --: is(last, Optional(Number))
 	for _, word in ipairs(words) do
 		local at = 1
@@ -323,10 +327,10 @@ local function word_in(line, words, at_start, at_end)
 	end
 	return last
 end
---: is_function(word_in, { String, List(String), Boolean, Boolean }, { Optional(Number) })
 
 local function opens_block(line, code)
 	--: is(line, String); is(code, CodeLines)
+	--: returns(Boolean)
 	local own, blocks, comment = line:match("^%s*(.-)%s*$") or "", code.blocks, code.line
 	if comment and own:sub(1, #comment) == comment then return false end
 	if own:find("[%[%({]$") then return true end
@@ -335,17 +339,17 @@ local function opens_block(line, code)
 	local head = word_in(own, blocks.heads, false, false)
 	return head ~= nil and not word_in(own:sub(head + 1), blocks.closes, false, false)
 end
---: is_function(opens_block, { String, CodeLines }, { Boolean })
 
 local function indentation_of(line)
 	--: is(line, String)
+	--: returns(String)
 	return line:match("^[ \t]*") or ""
 end
---: is_function(indentation_of, { String }, { String })
 
 -- The indentation of a line that closes a block: a level less than what is inside. nil if it has that already, or if it isn't known what is inside.
 local function closed_at(on, start, line, code)
 	--: is(on, edits.Text); is(start, Number); is(line, String); is(code, CodeLines)
+	--: returns(Optional(String))
 	local own, at = indentation_of(line), start
 	if own == "" then return nil end
 	-- The one before that isn't empty.
@@ -362,10 +366,10 @@ local function closed_at(on, start, line, code)
 	end
 	return nil
 end
---: is_function(closed_at, { edits.Text, Number, String, CodeLines }, { Optional(String) })
 
 function M.break_line(on, code)
 	--: is(on, edits.Text); is(code, Optional(CodeLines))
+	--: returns(Boolean)
 	if not on.can_change then return false end
 	local put, all = {}, on:in_order() --: is(put, List(String))
 	for i, one in ipairs(all) do
@@ -388,10 +392,10 @@ function M.break_line(on, code)
 	on:put(put, "type")
 	return true
 end
---: is_function(M.break_line, { edits.Text, Optional(CodeLines) }, { Boolean })
 
 function M.type_closing(on, code)
 	--: is(on, edits.Text); is(code, CodeLines)
+	--: returns(Boolean)
 	local at, one = on.caret, on.selected[1]
 	if #on.selected > 1 or not one or one.anchor ~= one.caret then return false end
 	local start = start_of(on.content, at)
@@ -403,10 +407,10 @@ function M.type_closing(on, code)
 	on:change({ { pos = start, removed = line, inserted = new } }, "type", { { anchor = start + #new, caret = start + #new } })
 	return true
 end
---: is_function(M.type_closing, { edits.Text, CodeLines }, { Boolean })
 
 function M.insert_tab(on, unit)
 	--: is(on, edits.Text); is(unit, String)
+	--: returns(Boolean)
 	if not on.can_change then return false end
 	local put = {} --: is(put, List(String))
 	for i, one in ipairs(on:in_order()) do
@@ -419,10 +423,10 @@ function M.insert_tab(on, unit)
 	on:put(put, "type")
 	return true
 end
---: is_function(M.insert_tab, { edits.Text, String }, { Boolean })
 
 function M.indentation(content)
 	--: is(content, pieces.Pieces)
+	--: returns(Optional(String))
 	local text = "\n" .. pieces.between(content, 0, BEGINNING)
 	local counts, tabs, last = {}, 0, 0 --: is(counts, Map(Number, Number))
 	for space in text:gmatch("\n([ \t]*)[^ \t\r\n]") do
@@ -442,6 +446,5 @@ function M.indentation(content)
 	if tabs > 0 and tabs >= most then return "\t" end
 	return best and (" "):rep(best) or nil
 end
---: is_function(M.indentation, { pieces.Pieces }, { Optional(String) })
 
 return M

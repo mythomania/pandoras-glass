@@ -8,6 +8,7 @@ return function(o)
 	local known = {} --: is(known, Map(String, String))
 	local function look_up(id)
 		--: is(id, String)
+		--: returns(String)
 		-- It comes from another program.
 		if id:find("/", 1, true) or id:find("^%.") then return id end
 		local home = o.getenv("HOME")
@@ -22,7 +23,6 @@ return function(o)
 		end
 		return id
 	end
-	--: is_function(look_up, { String }, { String })
 	return function(id)
 		--: is(id, String)
 		local name = known[id] or look_up(id)

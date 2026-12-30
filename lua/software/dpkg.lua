@@ -23,6 +23,7 @@ local sources = require("software.source")
 -- The paragraphs of a control file, each as its fields; of a field that goes over several lines, the lines are joined by "\n".
 local function paragraphs(text)
 	--: is(text, String)
+	--: returns(List(Map(String, String)))
 	local all, now, last = {}, nil, nil --: is(all, List(Map(String, String))); is(now, Optional(Map(String, String))); is(last, Optional(String))
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		if line:find("^%s*$") then now, last = nil, nil
@@ -42,7 +43,6 @@ local function paragraphs(text)
 	end
 	return all
 end
---: is_function(paragraphs, { String }, { List(Map(String, String)) })
 
 return function(o)
 	--: is(o, Options)
@@ -53,13 +53,14 @@ return function(o)
 
 	local function list_file(name, architecture)
 		--: is(name, String); is(architecture, String)
+		--: returns(String)
 		local with = admin .. "/info/" .. name .. ":" .. architecture .. ".list"
 		if disk.kind(with) then return with end
 		return admin .. "/info/" .. name .. ".list"
 	end
-	--: is_function(list_file, { String, String }, { String })
 
 	local function read()
+		--: returns(Optional(List(sources.Package)), Optional(String))
 		local text = disk.read_file(admin .. "/status")
 		if not text then return nil, "can't read " .. admin .. "/status" end
 		local automatic = nil --: is(automatic, Optional(Set(String)))
@@ -110,7 +111,6 @@ return function(o)
 		owners = nil
 		return all, nil
 	end
-	--: is_function(read, {}, { Optional(List(sources.Package)), Optional(String) })
 
 	local own = { id = "dpkg", name = "dpkg", list = function(told)
 		--: is(told, results.Told(results.WithLosses(List(sources.Package))))

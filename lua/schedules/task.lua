@@ -60,9 +60,11 @@ local function list_all_due(steps, task, span, fail, next_)
 	--: is(span, Span)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ List(Number) }, {}))
+	--: returns()
 	local all = {} --: is(all, List(Number))
 	local function part(from)
 		--: is(from, Number)
+		--: returns()
 		steps.now(task.list_due({ from_unix_seconds = from, to_unix_seconds = span.to_unix_seconds }, function(due)
 			--: is(due, results.Result(List(Number)))
 			if due.is ~= "done" then return fail(due) end
@@ -71,16 +73,15 @@ local function list_all_due(steps, task, span, fail, next_)
 			if last and last < span.to_unix_seconds then part(last + 1) else next_(all) end
 		end))
 	end
-	--: is_function(part, { Number }, {})
 	part(span.from_unix_seconds)
 end
---: is_function(list_all_due, { results.Steps, Task, Span, Function({ results.Trouble }, {}), Function({ List(Number) }, {}) }, {})
 
 function M.find_missed(task, span, slack_seconds, told)
 	--: is(task, Task)
 	--: is(span, Span)
 	--: is(slack_seconds, Number)
 	--: is(told, results.Told(Missed))
+	--: returns(Running)
 	local steps, list_runs = results.steps(), task.list_runs
 	list_all_due(steps, task, span, told, function(due)
 		if not list_runs then return told(results.failed("nobody keeps when this ran")) end
@@ -115,12 +116,12 @@ function M.find_missed(task, span, slack_seconds, told)
 	end)
 	return steps.running
 end
---: is_function(M.find_missed, { Task, Span, Number, results.Told(Missed) }, { Running })
 
 function M.find_failures(tools, task, told)
 	--: is(tools, results.Tools)
 	--: is(task, Task)
 	--: is(told, results.Told(Verdict))
+	--: returns(Running)
 	local list_runs = task.list_runs
 	if not list_runs then return results.later(tools, told, results.failed("nobody keeps when this ran")) end
 	return list_runs(function(history)
@@ -144,6 +145,5 @@ function M.find_failures(tools, task, told)
 		told(results.done(verdict))
 	end)
 end
---: is_function(M.find_failures, { results.Tools, Task, results.Told(Verdict) }, { Running })
 
 return M

@@ -61,13 +61,14 @@ local STOPPED_FOR = {
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 local nothing_heard = function() end --: is(nothing_heard, results.Told(results.Nothing))
 
 function M.open(tools, known, options, told_agent)
 	--: is(tools, results.Tools); is(known, known_ones.Known); is(options, AcpOptions); is(told_agent, results.Told(AcpAgent))
+	--: returns(Running)
 	local directory, title = options.works_in, options.people_call_it
 	local kind = "acp " .. title
 	-- The entries from before those that this process goes on with, by the id of the program.
@@ -89,50 +90,54 @@ function M.open(tools, known, options, told_agent)
 
 		local function drop(numbers, stand_in)
 			--: is(numbers, List(Number)); is(stand_in, Optional(String))
+			--: returns()
 			if stand_in and rpc_talk then return rpc_talk.program_talk.drop_heard(numbers, stand_in) end
 			for _, one in ipairs(numbers) do junk[#junk + 1] = one end
 			if #junk < MOST_JUNK or not rpc_talk then return end
 			rpc_talk.program_talk.drop_heard(junk, nil)
 			junk = {}
 		end
-		--: is_function(drop, { List(Number), Optional(String) }, {})
 		local function may_be_lost(message)
 			--: is(message, kept_programs.KeptMessage)
+			--: returns()
 			if rpc_talk then rpc_talk.program_talk.may_be_lost(message.message_number, #message.message_text) end
 		end
-		--: is_function(may_be_lost, { kept_programs.KeptMessage }, {})
 		local function add_notice(what, message, text, is_trouble)
 			--: is(what, String); is(message, kept_programs.KeptMessage); is(text, String); is(is_trouble, Boolean)
+			--: returns()
 			if live and session_id then live.add(known.notice({ session = session_id, id = ("%s %d"):format(what, message.message_number), at_unix_seconds = message.told_at_unix_seconds }, text, is_trouble)) end
 		end
-		--: is_function(add_notice, { String, kept_programs.KeptMessage, String, Boolean }, {})
 
 		local function settle(sent, result)
 			--: is(sent, SentPrompt); is(result, results.Result(sessions.Entry))
+			--: returns()
 			if sent.prompt_is_settled then return end
 			sent.prompt_is_settled = true
 			sent.prompt_told(result)
 		end
-		--: is_function(settle, { SentPrompt, results.Result(sessions.Entry) }, {})
 		local function agent_has_it()
+			--: returns()
 			local own = turn
 			if not own or own.has_it then return end
 			own.has_it = true
 			local sent = own.turn_sent
 			if sent then settle(sent, results.done(own.turn_entry)) end
 		end
-		--: is_function(agent_has_it, {}, {})
 
-		local function will_answer(key, text) due[#due + 1] = { due_key = key, due_text = text } end
-		--: is_function(will_answer, { String, String }, {})
+		local function will_answer(key, text)
+			--: is(key, String); is(text, String)
+			--: returns()
+			due[#due + 1] = { due_key = key, due_text = text }
+		end
 		local function give_up(key, own)
 			--: is(key, String); is(own, AcpQuestion)
+			--: returns()
 			for _, one in ipairs(due) do if one.due_key == key then return end end
 			will_answer(key, rpc_talking.reply(key, own.asks_permission and object({ outcome = object({ outcome = "cancelled" }) }) or object({ action = "cancel" })))
 		end
-		--: is_function(give_up, { String, AcpQuestion }, {})
 		-- In the order in which they were asked, so that every client makes the same.
 		local function give_up_all()
+			--: returns()
 			local keys = {}
 			--: is(keys, List(String))
 			for key in pairs(open) do keys[#keys + 1] = key end
@@ -145,10 +150,10 @@ function M.open(tools, known, options, told_agent)
 				if own then give_up(key, own) end
 			end
 		end
-		--: is_function(give_up_all, {}, {})
 
 		local function cancel(hear)
 			--: is(hear, results.Told(results.Nothing))
+			--: returns()
 			local talk = rpc_talk
 			if not talk then return end
 			talk.program_talk.say_message(function()
@@ -158,7 +163,6 @@ function M.open(tools, known, options, told_agent)
 				return rpc_talking.note("session/cancel", { sessionId = id }), nil
 			end, hear)
 		end
-		--: is_function(cancel, { results.Told(results.Nothing) }, {})
 
 		local own_talk = { hears_while_working = false, send_text = function(text, hear)
 			--: is(hear, results.Told(sessions.Entry))
@@ -197,11 +201,11 @@ function M.open(tools, known, options, told_agent)
 			--: is(hear, results.Told(results.Nothing))
 			local own, is_over = live, false
 			local function leave()
+				--: returns()
 				if is_over then return end
 				is_over = true
 				kept.end_program(program, hear)
 			end
-			--: is_function(leave, {}, {})
 			was_asked_to_end = true
 			if own and turn and how_it_is == "runs" then
 				cancel(nothing_heard)
@@ -213,29 +217,30 @@ function M.open(tools, known, options, told_agent)
 
 		local function hear_update(update, message)
 			--: is(update, Fields); is(message, kept_programs.KeptMessage)
+			--: returns()
 			if updates and updates.hear_update(update, message) then agent_has_it() end
 		end
-		--: is_function(hear_update, { Fields, kept_programs.KeptMessage }, {})
 
 		local function begin_session(id, from_before)
 			--: is(id, String); is(from_before, Optional(running.ListEntries))
+			--: returns()
 			local own = running.new({ tools = tools, known = known, id = id, about = { program_name = title, title = text_of(note.title), directory = directory }, earlier = from_before, talk = own_talk })
 			session_id, live = id, own
 			updates = acp_updates.new(own, known, id, { drop_updates = drop, may_lose_update = function(number, count_bytes) if rpc_talk then rpc_talk.program_talk.may_be_lost(number, count_bytes) end end, is_said_now = function() return is_ready end })
 		end
-		--: is_function(begin_session, { String, Optional(running.ListEntries) }, {})
 
 		local function begin_if_it_can()
+			--: returns()
 			local own = live
 			if not own or not is_ready or not is_there or beginning.was_told() then return end
 			if lost_count > 0 then own.lose("the beginning of what was said since the session began to run", ("there was no more room for it (%d messages)"):format(lost_count)) end
 			local both = { session = own.session, permissions = own.permissions } --: is(both, sessions.Started)
 			beginning.has_now_begun(both, function() return how_it_is end)
 		end
-		--: is_function(begin_if_it_can, {}, {})
 
 		local function hear_beginning(value, message)
 			--: is(value, Fields); is(message, kept_programs.KeptMessage)
+			--: returns()
 			if not session_id then
 				local id = text_of(value.sessionId)
 				if not id then return beginning.fail_to_begin(results.failed("the agent didn't say which session it began")) end
@@ -250,10 +255,10 @@ function M.open(tools, known, options, told_agent)
 			for _, one in ipairs(all) do hear_update(one.early_update, one.update_message) end
 			begin_if_it_can()
 		end
-		--: is_function(hear_beginning, { Fields, kept_programs.KeptMessage }, {})
 
 		local function hear_end_of_turn(value, failure, message)
 			--: is(value, Fields); is(failure, Optional(rpc.Failure)); is(message, kept_programs.KeptMessage)
+			--: returns()
 			local own = turn
 			if not own then return end
 			local reason = text_of(value.stopReason) or "nothing"
@@ -270,10 +275,10 @@ function M.open(tools, known, options, told_agent)
 			may_be_lost(message)
 			if live then live.set_working(false) end
 		end
-		--: is_function(hear_end_of_turn, { Fields, Optional(rpc.Failure), kept_programs.KeptMessage }, {})
 
 		local function ask_permission(key, given, message)
 			--: is(key, String); is(given, Fields); is(message, kept_programs.KeptMessage)
+			--: returns()
 			local own = live
 			local all = updates
 			if not own or not all then return end
@@ -282,9 +287,9 @@ function M.open(tools, known, options, told_agent)
 			--: is(ways, List(running.WaySaid)); is(refusing, Set(String)); is(not_known, List(String)); is(refuses_once, Optional(String))
 			local function choose(option, hear)
 				--: is(option, String); is(hear, results.Told(results.Nothing))
+				--: returns()
 				if rpc_talk then rpc_talk.answer_question(key, function() return object({ outcome = object({ outcome = "selected", optionId = option }) }), "" end, hear) end
 			end
-			--: is_function(choose, { String, results.Told(results.Nothing) }, {})
 			for _, one in ipairs(items_of(given.options) or {}) do
 				local about = fields_of(one) or NONE
 				local option, does = text_of(about.optionId), text_of(about.kind)
@@ -306,10 +311,10 @@ function M.open(tools, known, options, told_agent)
 				if refusal then choose(refusal, hear) else cancel(hear) end
 			end })
 		end
-		--: is_function(ask_permission, { String, Fields, kept_programs.KeptMessage }, {})
 
 		local function hear_question(question)
 			--: is(question, rpc_talking.HeardQuestion)
+			--: returns()
 			local name, key, message = question.question_name, question.question_key, question.question_message
 			local own = live
 			if own and name == "session/request_permission" then
@@ -322,9 +327,9 @@ function M.open(tools, known, options, told_agent)
 					open[key] = { asked_message = message, asks_permission = false, refusing = {}, asked_tool = "" }
 					local function say(make, hear)
 						--: is(make, Function({}, { Optional(Json), String })); is(hear, results.Told(results.Nothing))
+						--: returns()
 						if rpc_talk then rpc_talk.answer_question(key, make, hear) end
 					end
-					--: is_function(say, { Function({}, { Optional(Json), String }), results.Told(results.Nothing) }, {})
 					own.ask_question(key, form.form_questions, function(answers, hear)
 						local content, why = form.fill_form(answers)
 						if not content then return hear(results.failed(why)) end
@@ -339,10 +344,10 @@ function M.open(tools, known, options, told_agent)
 			local asked = open[key]
 			if asked and turn and turn.is_cancelled then give_up(key, asked) end
 		end
-		--: is_function(hear_question, { rpc_talking.HeardQuestion }, {})
 
 		local function hear_answered(key, message)
 			--: is(key, String); is(message, kept_programs.KeptMessage)
+			--: returns()
 			local own = open[key]
 			open[key] = nil
 			for i, one in ipairs(due) do
@@ -363,10 +368,10 @@ function M.open(tools, known, options, told_agent)
 			else may_be_lost(message) end
 			if live then live.settle(key) end
 		end
-		--: is_function(hear_answered, { String, kept_programs.KeptMessage }, {})
 
 		local function next_due(number)
 			--: is(number, Number)
+			--: returns(Optional(String))
 			local first = due[1]
 			if first then return first.due_text end
 			if not has_introduced then return rpc_talking.request(number, "initialize", acp_abilities.introduction(options.version_said)) end
@@ -377,7 +382,6 @@ function M.open(tools, known, options, told_agent)
 			how.sessionId = before.began_with_session
 			return rpc_talking.request(number, can.has_load and "session/load" or "session/resume", how)
 		end
-		--: is_function(next_due, { Number }, { Optional(String) })
 
 		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { said_request = function(request)
 			local name, message = request.request_name, request.request_message
@@ -463,9 +467,9 @@ function M.open(tools, known, options, told_agent)
 
 	local function program_for(id, own_kind, note, lives_on)
 		--: is(id, String); is(own_kind, String); is(note, Fields); is(lives_on, Boolean)
+		--: returns(kept_programs.NewProgram)
 		return { kept_id = id, program_kind = own_kind, program_note = json.write_any(object(note)), runs_in_directory = directory, program_path = options.acp_program_path, program_words = options.acp_program_words, program_variables = options.program_environment, message_framing = "lines", lives_on = lives_on }
 	end
-	--: is_function(program_for, { String, String, Fields, Boolean }, { kept_programs.NewProgram })
 	local reading = acp_saved.new(tools, known, options, function()
 		local own_kind = kind .. ", for reading"
 		return program_for(own_kind .. " " .. talking.random_name(options.random_bytes), own_kind, {}, false)
@@ -473,6 +477,7 @@ function M.open(tools, known, options, told_agent)
 
 	local function start(before, listed, session_title, told)
 		--: is(before, Optional(kept.FromBefore)); is(listed, Optional(running.ListEntries)); is(session_title, Optional(String)); is(told, results.Told(sessions.Started))
+		--: returns(Running)
 		local note = { title = session_title } --: is(note, Fields)
 		if before then kept.note_earlier(note, before) end
 		-- By the id of the session where it's known, so that two that go on with the same one at once start it once.
@@ -480,10 +485,10 @@ function M.open(tools, known, options, told_agent)
 		earlier_of[id] = listed
 		return running_ones.start_session_program(program_for(id, kind, note, true), told)
 	end
-	--: is_function(start, { Optional(kept.FromBefore), Optional(running.ListEntries), Optional(String), results.Told(sessions.Started) }, { Running })
 
 	local function go_on(says_all_anew, session, told)
 		--: is(says_all_anew, Boolean); is(session, sessions.Session); is(told, results.Told(sessions.Started))
+		--: returns(Running)
 		local id = known.session_id(session)
 		if not id then return results.later(tools, told, results.failed("this isn't a session of " .. title)) end
 		local steps = results.steps()
@@ -499,7 +504,6 @@ function M.open(tools, known, options, told_agent)
 		end))
 		return steps.running
 	end
-	--: is_function(go_on, { Boolean, sessions.Session, results.Told(sessions.Started) }, { Running })
 
 	return reading.read_abilities(function(result)
 		if result.is ~= "done" then return told_agent(result) end
@@ -510,6 +514,5 @@ function M.open(tools, known, options, told_agent)
 		told_agent(results.done(own))
 	end)
 end
---: is_function(M.open, { results.Tools, known_ones.Known, AcpOptions, results.Told(AcpAgent) }, { Running })
 
 return M

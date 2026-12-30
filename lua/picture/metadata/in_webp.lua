@@ -16,6 +16,7 @@ local HAS_XMP, HAS_EXIF, IS_ANIMATED = 4, 8, 2
 
 local function chunks(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
+	--: returns(List(Chunk), Number)
 	local out, at, ends = {}, 13, math.min(#s, number(s, 5, 4, true) + 8) --: is(out, List(Chunk))
 	while at + 7 <= ends do
 		local size = number(s, at + 4, 4, true)
@@ -29,7 +30,6 @@ local function chunks(s, failed)
 	end
 	return out, ends + 1
 end
---: is_function(chunks, { String, Optional(Function({ String }, {})) }, { List(Chunk), Number })
 
 return function(read_png_chunks)
 	--: is(read_png_chunks, ReadChunks)

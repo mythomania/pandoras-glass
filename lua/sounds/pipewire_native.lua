@@ -160,6 +160,7 @@ end
 
 function M.connection(opts)
 	--: is(opts, Options)
+	--: returns(Connection)
 	local out, synced, hears, fails, free = {}, {}, {}, {}, {}
 	--: is(out, Map(Number, View)); is(synced, Map(Number, Function({}, {}))); is(hears, Map(Number, Hear)); is(fails, Map(Number, Function({ String }, {}))); is(free, List(Number))
 	local self = setmetatable({ opts = opts, socket = opts.socket, input = "", out = out, first = 1, last = 0, sent = 0, syncs = 0, synced = synced, hears = hears, fails = fails,
@@ -178,6 +179,5 @@ function M.connection(opts)
 	self:send(CLIENT, CLIENT_UPDATE_PROPERTIES, { pod.dict(opts.properties) })
 	return self
 end
---: is_function(M.connection, { Options }, { Connection })
 
 return M

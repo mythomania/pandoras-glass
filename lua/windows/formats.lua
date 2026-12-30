@@ -21,19 +21,20 @@ local function u16(n) return string.char(n % 256, math.floor(n / 256) % 256) end
 local function u32(n) return u16(n % 65536) .. u16(math.floor(n / 65536)) end
 local function read_u16(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Number)
 	local a, b = s:byte(at, at + 1)
 	return (a or 0) + (b or 0) * 256
 end
---: is_function(read_u16, { String, Number }, { Number })
 local function read_u32(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Number)
 	return read_u16(s, at) + read_u16(s, at + 2) * 65536
 end
---: is_function(read_u32, { String, Number }, { Number })
 
 -- UTF-8 to UTF-16 and back. What isn't UTF-8 comes out as U+FFFD; the text ends at a zero.
 local function to_utf16(s)
 	--: is(s, String)
+	--: returns(String)
 	local out, at = {}, 1
 	while at <= #s do
 		local lead = s:byte(at) or 0
@@ -54,10 +55,10 @@ local function to_utf16(s)
 	end
 	return table.concat(out)
 end
---: is_function(to_utf16, { String }, { String })
 
 local function from_utf16(s)
 	--: is(s, String)
+	--: returns(String, Number)
 	local out, at = {}, 1
 	while at < #s do
 		local code = read_u16(s, at)
@@ -73,7 +74,6 @@ local function from_utf16(s)
 	end
 	return table.concat(out), at + 2
 end
---: is_function(from_utf16, { String }, { String, Number })
 
 local function same(s) return s end
 --: is(same, Turned)
@@ -161,12 +161,13 @@ return function(c, memory)
 	local texts = texts_of(c, memory)
 	local function named(name)
 		--: is(name, String)
+		--: returns(Number)
 		return c.win_format(name) or 0
 	end
-	--: is_function(named, { String }, { Number })
 	local all = nil
 	--: is(all, Optional(List(Known)))
 	local function known()
+		--: returns(List(Known))
 		if all then return all end
 		local list = {
 			{ mime = "text/plain;charset=utf-8", format = CF_UNICODETEXT, to = text_to, from = text_from },
@@ -183,10 +184,10 @@ return function(c, memory)
 		all = list
 		return list
 	end
-	--: is_function(known, {}, { List(Known) })
 
 	local function offered(types)
 		--: is(types, List(String))
+		--: returns(List(Out))
 		local list, has = {}, {}
 		--: is(list, List(Out)); is(has, Map(Number, Boolean))
 		local function add(format, mime, to)
@@ -208,10 +209,10 @@ return function(c, memory)
 		end
 		return list
 	end
-	--: is_function(offered, { List(String) }, { List(Out) })
 
 	local function given(numbers)
 		--: is(numbers, List(Number))
+		--: returns(Map(String, In))
 		local by_type, has = {}, {}
 		--: is(by_type, Map(String, In)); is(has, Map(Number, Boolean))
 		for _, format in ipairs(numbers) do has[format] = true end
@@ -224,7 +225,6 @@ return function(c, memory)
 		end
 		return by_type
 	end
-	--: is_function(given, { List(Number) }, { Map(String, In) })
 
 	return { offered = offered, given = given }
 end

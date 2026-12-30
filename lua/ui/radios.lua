@@ -21,13 +21,14 @@ local STEPS = { up = -1, down = 1, left = -1, right = 1 }
 
 function Radios:is(o)
 	--: is(o, Options)
+	--: returns(controls.Is)
 	return { role = "radiogroup", name = o.name, disabled = o.disabled }
 end
---: is_function(Radios.is, { Radios, Options }, { controls.Is })
 
 function Radios:radio(o, key)
 	--: is(o, Options)
 	--: is(key, String)
+	--: returns(controls.Is)
 	self.changes:read("")
 	local source, chosen = o.source, o.value == key
 	return {
@@ -57,7 +58,6 @@ function Radios:radio(o, key)
 		end,
 	}
 end
---: is_function(Radios.radio, { Radios, Options, String }, { controls.Is })
 
 M.Radios = Radios
 

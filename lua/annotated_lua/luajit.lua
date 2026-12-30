@@ -4,13 +4,14 @@
 --: LibraryNames = Map(String, OneOf(Boolean, Map(String, Boolean)))
 --: ProvidedNames = Map(String, OneOf(Boolean, LibraryNames))
 local function all(names)
+	--: is(names, String)
+	--: returns(LibraryNames)
 	local fields = {} --: is(fields, LibraryNames)
 	for name in names:gmatch("%S+") do
 		fields[name] = true
 	end
 	return fields
 end
---: is_function(all, { String }, { LibraryNames })
 
 local globals = {} --: is(globals, ProvidedNames)
 for name in pairs(all([[_G _VERSION arg assert collectgarbage dofile error gcinfo getfenv getmetatable ipairs load loadfile

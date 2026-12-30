@@ -32,12 +32,12 @@ local writing = {}
 
 function reading.SttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tt)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:t() }
 	--: is(struct, Struct_tt)
 	return struct
 end
---: is_function(reading.SttE, { wire.Reader }, { Struct_tt })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
@@ -365,6 +365,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -384,7 +385,6 @@ local function read_onto(old, from)
 		BitRates = calls.newer(all.BitRates, old.BitRates)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

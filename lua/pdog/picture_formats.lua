@@ -31,26 +31,27 @@ local DIGITS = { ["0"] = 0, ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 
 
 local function size_text(bytes)
 	--: is(bytes, Number)
+	--: returns(String)
 	if bytes < 1e6 then return ("%d kB"):format(math.floor(bytes / 1e3 + 0.5)) end
 	local tenths = math.floor(bytes / 1e5 + 0.5)
 	return tenths % 10 == 0 and ("%d MB"):format(tenths / 10) or ("%d.%d MB"):format(math.floor(tenths / 10), tenths % 10)
 end
---: is_function(size_text, { Number }, { String })
 
 function M.need(is_png, has_alpha, others, size)
 	--: is(is_png, Boolean); is(has_alpha, Boolean); is(others, List(String)); is(size, Optional(String))
+	--: returns(invoking.Param)
 	local choices, formats, last = {}, {}, nil --: is(choices, List(invoking.Choice)); is(formats, List(Format)); is(last, Optional(invoking.Choice))
 	local function lacks(format)
 		--: is(format, Format)
+		--: returns(Optional(String))
 		return has_alpha and not format.has_alpha and "Transparent areas become white" or nil
 	end
-	--: is_function(lacks, { Format }, { Optional(String) })
 	local function note(format)
 		--: is(format, Format)
+		--: returns(String)
 		local lost = lacks(format)
 		return table.concat({ format.note, size and ". " .. size or "", lost and ". " .. lost or "" })
 	end
-	--: is_function(note, { Format }, { String })
 	for i, format in ipairs(FORMATS) do
 		local is_here = i <= 2
 		for _, other in ipairs(others) do is_here = is_here or other == format.id end
@@ -64,6 +65,7 @@ function M.need(is_png, has_alpha, others, size)
 	if last then choices[#choices + 1] = last end
 	local function typed(words)
 		--: is(words, String)
+		--: returns(List(invoking.Choice))
 		local out, rest = {}, texts.fold(words) --: is(out, List(invoking.Choice))
 		local whole, part, unit = rest:match("(%d+)[.,]?(%d*)%s*([kmg]?b)")
 		local most, by = 0, 1
@@ -120,22 +122,21 @@ function M.need(is_png, has_alpha, others, size)
 		end
 		return out
 	end
-	--: is_function(typed, { String }, { List(invoking.Choice) })
 	local out = { name = "format", wants = "image format", choices = choices, typed = typed } --: is(out, invoking.Param)
 	return out
 end
---: is_function(M.need, { Boolean, Boolean, List(String), Optional(String) }, { invoking.Param })
 
 function M.ending(is_png, format)
 	--: is(is_png, Boolean); is(format, Optional(String))
+	--: returns(Optional(String))
 	for _, one in ipairs(FORMATS) do if one.id == (is_png and "png" or format) then return one.ending end end
 	return nil
 end
---: is_function(M.ending, { Boolean, Optional(String) }, { Optional(String) })
 
 -- The format that a file of this name has, of those that can be written here; nil if its ending isn't one's.
 function M.by_name(name, others)
 	--: is(name, String); is(others, List(String))
+	--: returns(Optional(How))
 	local ending = texts.fold(name:match("%.([^.]+)$") or "")
 	for _, one in ipairs(FORMATS) do
 		local can = one.id == "png" or one.id == "jpeg"
@@ -144,10 +145,10 @@ function M.by_name(name, others)
 	end
 	return nil
 end
---: is_function(M.by_name, { String, List(String) }, { Optional(How) })
 
 function M.read(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(How))
 	-- values.fields gives an error for a text, which is one of the two forms, and for nothing.
 	local f = {} --: is(f, Map(String, json.Json))
 	if type(value) == "table" and value.is == "object" then f = value.fields else f = {} end
@@ -166,6 +167,5 @@ function M.read(value)
 	end
 	return nil
 end
---: is_function(M.read, { Optional(json.Json) }, { Optional(How) })
 
 return M

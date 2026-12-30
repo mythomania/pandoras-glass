@@ -24,40 +24,41 @@ local MOST_EMPTY = 20000
 function M.simple(unit, every)
 	--: is(unit, Unit)
 	--: is(every, Number)
+	--: returns(Repeats)
 	return { unit = unit, every = every, times = nil, last_clock = nil, months = {}, weeks_of_year = {}, days_of_year = {}, days_of_month = {}, weekdays = {}, hours = {}, minutes = {}, seconds = {}, positions = {}, week_starts_on = 1 }
 end
---: is_function(M.simple, { Unit, Number }, { Repeats })
 
 local function set(list)
 	--: is(list, List(Number))
+	--: returns(Set(Number))
 	local own = {}
 	--: is(own, Set(Number))
 	for _, one in ipairs(list) do own[one] = true end
 	return own
 end
---: is_function(set, { List(Number) }, { Set(Number) })
 
 -- Which week of its year a day is in, and how many weeks that year has. The first week is the one that has four days of the year.
 local function week(number, starts_on)
 	--: is(number, Number)
 	--: is(starts_on, Number)
+	--: returns(Number, Number)
 	local function first_of(year)
 		--: is(year, Number)
+		--: returns(Number)
 		local january = days.number({ year = year, month = 1, day = 1 })
 		local into = (days.weekday(january) - starts_on) % 7
 		return into <= 3 and january - into or january + 7 - into
 	end
-	--: is_function(first_of, { Number }, { Number })
 	local year = days.from_number(number).year
 	if number < first_of(year) then year = year - 1 elseif number >= first_of(year + 1) then year = year + 1 end
 	return math.floor((number - first_of(year)) / 7) + 1, (first_of(year + 1) - first_of(year)) / 7
 end
---: is_function(week, { Number, Number }, { Number, Number })
 
 -- Whether a day fits all that the rule says about days.
 local function day_test(rule, first)
 	--: is(rule, Repeats)
 	--: is(first, Number)
+	--: returns(Function({ Number }, { Boolean }))
 	local start = days.parts(first)
 	local months, of_month, of_year, weeks = set(rule.months), set(rule.days_of_month), set(rule.days_of_year), set(rule.weeks_of_year)
 	local weekdays = rule.weekdays
@@ -97,23 +98,23 @@ local function day_test(rule, first)
 		return false
 	end
 end
---: is_function(day_test, { Repeats, Number }, { Function({ Number }, { Boolean }) })
 
 local function sorted(list)
 	--: is(list, List(Number))
+	--: returns(List(Number))
 	local own = {}
 	--: is(own, List(Number))
 	for _, one in ipairs(list) do own[#own + 1] = one end
 	table.sort(own)
 	return own
 end
---: is_function(sorted, { List(Number) }, { List(Number) })
 
 function M.clocks(rule, first, from, before)
 	--: is(rule, Repeats)
 	--: is(first, Number)
 	--: is(from, Number)
 	--: is(before, Number)
+	--: returns(List(Number), Boolean)
 	local found, count, empty = {}, 0, 0
 	--: is(found, List(Number))
 	local unit, every = rule.unit, math.max(1, math.floor(rule.every))
@@ -129,14 +130,15 @@ function M.clocks(rule, first, from, before)
 	-- Periods before `from` are only gone through where all have to be counted.
 	local function skipped(length)
 		--: is(length, Number)
+		--: returns(Number)
 		if rule.times or from <= first then return 0 end
 		return math.max(0, math.floor((from - first) / length / every) - 1)
 	end
-	--: is_function(skipped, { Number }, { Number })
 
 	local is_over = false
 	local function take(own)
 		--: is(own, List(Number))
+		--: returns()
 		if #rule.positions > 0 then
 			local some, chosen = {}, {}
 			--: is(some, Set(Number)); is(chosen, List(Number))
@@ -163,7 +165,6 @@ function M.clocks(rule, first, from, before)
 			end
 		end
 	end
-	--: is_function(take, { List(Number) }, {})
 	-- The first is there whatever the rule says.
 	count = 1
 	if first >= from and first < before then found[1] = first end
@@ -171,6 +172,7 @@ function M.clocks(rule, first, from, before)
 	local function of_days(from_day, to_day)
 		--: is(from_day, Number)
 		--: is(to_day, Number)
+		--: returns(List(Number))
 		local own = {}
 		--: is(own, List(Number))
 		for number = from_day, to_day do
@@ -180,7 +182,6 @@ function M.clocks(rule, first, from, before)
 		end
 		return own
 	end
-	--: is_function(of_days, { Number, Number }, { List(Number) })
 
 	-- Each step: when the period begins, and what it has.
 	local step
@@ -248,6 +249,5 @@ function M.clocks(rule, first, from, before)
 	end
 	return found, empty >= MOST_EMPTY
 end
---: is_function(M.clocks, { Repeats, Number, Number, Number }, { List(Number), Boolean })
 
 return M

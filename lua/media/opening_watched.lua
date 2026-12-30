@@ -52,25 +52,25 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
 	--: is(visitor, Visitor)
@@ -83,32 +83,32 @@ end
 
 local function values_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(values_watched.Watcher)
 	return {  }
 end
---: is_function(values_watcher, { Watcher }, { values_watched.Watcher })
 
 local function formulas_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(formulas_watched.Watcher)
 	return {  }
 end
---: is_function(formulas_watcher, { Watcher }, { formulas_watched.Watcher })
 
 local function images_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(images_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(images_watcher, { Watcher }, { images_watched.Watcher })
 
 local function pictures_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(pictures_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(pictures_watcher, { Watcher }, { pictures_watched.Watcher })
 local function pictures_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(pictures_watched.Visitor)
 	return { PictureSource = visitor.PictureSource }
 end
---: is_function(pictures_visitor, { Visitor }, { pictures_watched.Visitor })
 local function walk_pictures_Picture(value, visitor)
 	--: is(value, pictures_watched.Picture)
 	--: is(visitor, Visitor)
@@ -121,25 +121,25 @@ end
 
 local function sounds_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(sounds_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(sounds_watcher, { Watcher }, { sounds_watched.Watcher })
 local function sounds_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(sounds_watched.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
---: is_function(sounds_visitor, { Visitor }, { sounds_watched.Visitor })
 
 local function films_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(films_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(films_watcher, { Watcher }, { films_watched.Watcher })
 local function films_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(films_watched.Visitor)
 	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts }
 end
---: is_function(films_visitor, { Visitor }, { films_watched.Visitor })
 local function kind_films_About(watcher)
 	--: is(watcher, Watcher)
 	return films_watched.kinds.About(films_watcher(watcher))
@@ -156,14 +156,14 @@ end
 
 local function playing_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(playing_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(playing_watcher, { Watcher }, { playing_watched.Watcher })
 local function playing_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(playing_watched.Visitor)
 	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts, Player = visitor.Player }
 end
---: is_function(playing_visitor, { Visitor }, { playing_watched.Visitor })
 local function walk_playing_Player(value, visitor)
 	--: is(value, playing.Player)
 	--: is(visitor, Visitor)
@@ -176,20 +176,22 @@ end
 
 function kinds.OpenedPicture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(opening.OpenedPicture, OpenedPicture))
 	local function note(value)
 		--: is(value, opening.OpenedPicture)
+		--: returns(OpenedPicture)
 		local own = { picture = kind_pictures_Picture(watcher).note(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).note(value.icc_profile), exif = watching.optional(watching.content(keeps(watcher, "OpenedPicture.exif"))).note(value.exif), about = watching.optional(kind_films_About(watcher)).note(value.about), close = value.close } --: is(own, OpenedPicture)
 		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.exif") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { opening.OpenedPicture }, { OpenedPicture })
 	local function unwrap(value)
 		--: is(value, opening.OpenedPicture)
+		--: returns(opening.OpenedPicture)
 		return OpenedPicture_originals[value] or value
 	end
-	--: is_function(unwrap, { opening.OpenedPicture }, { opening.OpenedPicture })
 	local function wrap(value)
 		--: is(value, opening.OpenedPicture)
+		--: returns(opening.OpenedPicture)
 		local own_close = value.close
 		local kept = {} --: is(kept, List(opening.OpenedPicture))
 		local function on() return note(kept[1] or value) end
@@ -208,10 +210,8 @@ function kinds.OpenedPicture(watcher)
 		OpenedPicture_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { opening.OpenedPicture }, { opening.OpenedPicture })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.OpenedPicture, { Watcher }, { watching.Kind(opening.OpenedPicture, OpenedPicture) })
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
 	return watching.fields("OpenedPicture", watching.field("picture", pictures_watched.texts.Picture(value.picture)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)) .. watching.field("exif", watching.optional_text(watching.content_text)(value.exif)) .. watching.field("about", watching.optional_text(films_watched.texts.About)(value.about)))
@@ -226,13 +226,15 @@ end
 
 function kinds.PictureOpener(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(opening.PictureOpener, opening.PictureOpener))
 	local function unwrap(value)
 		--: is(value, opening.PictureOpener)
+		--: returns(opening.PictureOpener)
 		return PictureOpener_originals[value] or value
 	end
-	--: is_function(unwrap, { opening.PictureOpener }, { opening.PictureOpener })
 	local function wrap(value)
 		--: is(value, opening.PictureOpener)
+		--: returns(opening.PictureOpener)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(opening.PictureOpener))
 		local function on() return kept[1] or value end
@@ -249,10 +251,8 @@ function kinds.PictureOpener(watcher)
 		PictureOpener_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { opening.PictureOpener }, { opening.PictureOpener })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.PictureOpener, { Watcher }, { watching.Kind(opening.PictureOpener, opening.PictureOpener) })
 function texts.PictureOpener(_)
 	--: is(_, opening.PictureOpener)
 	return "PictureOpener"
@@ -265,9 +265,10 @@ function walks.PictureOpener(value, visitor)
 end
 
 function kinds.Problem(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(opening.Problem, opening.Problem))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Problem, { Watcher }, { watching.Kind(opening.Problem, opening.Problem) })
 function texts.Problem(value)
 	--: is(value, opening.Problem)
 	return watching.fields("Problem", watching.field("at_seconds", watching.optional_text(watching.number_text)(value.at_seconds)) .. watching.field("why", watching.quoted(value.why)))
@@ -275,20 +276,22 @@ end
 
 function kinds.OpenedFilm(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(opening.OpenedFilm, OpenedFilm))
 	local function note(value)
 		--: is(value, opening.OpenedFilm)
+		--: returns(OpenedFilm)
 		local own = { film = kind_films_Film(watcher).note(value.film), list_problems = value.list_problems, start_player = value.start_player, close = value.close } --: is(own, OpenedFilm)
 		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "Line.text") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedFilm_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { opening.OpenedFilm }, { OpenedFilm })
 	local function unwrap(value)
 		--: is(value, opening.OpenedFilm)
+		--: returns(opening.OpenedFilm)
 		return OpenedFilm_originals[value] or value
 	end
-	--: is_function(unwrap, { opening.OpenedFilm }, { opening.OpenedFilm })
 	local function wrap(value)
 		--: is(value, opening.OpenedFilm)
+		--: returns(opening.OpenedFilm)
 		local own_list_problems = value.list_problems
 		local own_start_player = value.start_player
 		local own_close = value.close
@@ -316,10 +319,8 @@ function kinds.OpenedFilm(watcher)
 		OpenedFilm_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { opening.OpenedFilm }, { opening.OpenedFilm })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.OpenedFilm, { Watcher }, { watching.Kind(opening.OpenedFilm, OpenedFilm) })
 function texts.OpenedFilm(value)
 	--: is(value, OpenedFilm)
 	return watching.fields("OpenedFilm", watching.field("film", films_watched.texts.Film(value.film)))
@@ -334,13 +335,15 @@ end
 
 function kinds.FilmOpener(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(opening.FilmOpener, opening.FilmOpener))
 	local function unwrap(value)
 		--: is(value, opening.FilmOpener)
+		--: returns(opening.FilmOpener)
 		return FilmOpener_originals[value] or value
 	end
-	--: is_function(unwrap, { opening.FilmOpener }, { opening.FilmOpener })
 	local function wrap(value)
 		--: is(value, opening.FilmOpener)
+		--: returns(opening.FilmOpener)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(opening.FilmOpener))
 		local function on() return kept[1] or value end
@@ -357,10 +360,8 @@ function kinds.FilmOpener(watcher)
 		FilmOpener_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { opening.FilmOpener }, { opening.FilmOpener })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.FilmOpener, { Watcher }, { watching.Kind(opening.FilmOpener, opening.FilmOpener) })
 function texts.FilmOpener(_)
 	--: is(_, opening.FilmOpener)
 	return "FilmOpener"
@@ -375,42 +376,42 @@ end
 function M.OpenedPicture(value, watcher)
 	--: is(value, opening.OpenedPicture)
 	--: is(watcher, Watcher)
+	--: returns(opening.OpenedPicture)
 	return kinds.OpenedPicture(watcher).wrap(value)
 end
---: is_function(M.OpenedPicture, { opening.OpenedPicture, Watcher }, { opening.OpenedPicture })
 
 function M.PictureOpener(value, watcher)
 	--: is(value, opening.PictureOpener)
 	--: is(watcher, Watcher)
+	--: returns(opening.PictureOpener)
 	return kinds.PictureOpener(watcher).wrap(value)
 end
---: is_function(M.PictureOpener, { opening.PictureOpener, Watcher }, { opening.PictureOpener })
 
 function M.OpenedFilm(value, watcher)
 	--: is(value, opening.OpenedFilm)
 	--: is(watcher, Watcher)
+	--: returns(opening.OpenedFilm)
 	return kinds.OpenedFilm(watcher).wrap(value)
 end
---: is_function(M.OpenedFilm, { opening.OpenedFilm, Watcher }, { opening.OpenedFilm })
 
 function M.FilmOpener(value, watcher)
 	--: is(value, opening.FilmOpener)
 	--: is(watcher, Watcher)
+	--: returns(opening.FilmOpener)
 	return kinds.FilmOpener(watcher).wrap(value)
 end
---: is_function(M.FilmOpener, { opening.FilmOpener, Watcher }, { opening.FilmOpener })
 
 function M.whole_OpenedPicture(value)
 	--: is(value, OpenedPicture)
+	--: returns(Optional(opening.OpenedPicture))
 	return OpenedPicture_whole[value]
 end
---: is_function(M.whole_OpenedPicture, { OpenedPicture }, { Optional(opening.OpenedPicture) })
 
 function M.whole_OpenedFilm(value)
 	--: is(value, OpenedFilm)
+	--: returns(Optional(opening.OpenedFilm))
 	return OpenedFilm_whole[value]
 end
---: is_function(M.whole_OpenedFilm, { OpenedFilm }, { Optional(opening.OpenedFilm) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -495,6 +496,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -567,7 +569,6 @@ function M.to_text(call)
 		return texts.FilmOpener(call.on) .. ": open(" .. file_watched.texts.File(call.given) .. ")" .. watching.result_text(watching.losses_text(texts.OpenedFilm))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

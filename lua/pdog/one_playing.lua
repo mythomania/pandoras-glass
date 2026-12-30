@@ -65,16 +65,18 @@ local M = {}
 --: }
 
 function M.new()
+	--: returns(Stage)
 	local holder = nil --: is(holder, Optional(Holder))
 	-- Those announced; the last is the one that controls are about. plays: whether each played when it last said something; nil: it left.
 	local remotes, plays, watchers = {}, {}, {} --: is(remotes, List(Remote)); is(plays, Map(Remote, Boolean)); is(watchers, List(Function({ Boolean }, {})))
 	local function tell(is_seek)
 		--: is(is_seek, Boolean)
+		--: returns()
 		for _, heard in ipairs(watchers) do heard(is_seek) end
 	end
-	--: is_function(tell, { Boolean }, {})
 	local function take_out(one)
 		--: is(one, Remote)
+		--: returns(Boolean)
 		for i, each in ipairs(remotes) do
 			if each == one then
 				table.remove(remotes, i)
@@ -83,7 +85,6 @@ function M.new()
 		end
 		return false
 	end
-	--: is_function(take_out, { Remote }, { Boolean })
 	local own = { begin = function(new)
 		local before = holder
 		holder = new
@@ -143,6 +144,5 @@ function M.new()
 	end } --: is(own, Stage)
 	return own
 end
---: is_function(M.new, {}, { Stage })
 
 return M

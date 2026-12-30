@@ -27,6 +27,7 @@ return function(c, memory, place, say)
 		-- A few bytes can be made to unpack to very many.
 		local function decompress(data)
 			--: is(data, String)
+			--: returns(Optional(String))
 			local decoder, pieces, size = inflate.decoder(), {}, 0
 			--: is(pieces, List(String))
 			local function add(chunk)
@@ -39,7 +40,6 @@ return function(c, memory, place, say)
 			if not decoder:finish() then return nil end
 			return table.concat(pieces)
 		end
-		--: is_function(decompress, { String }, { Optional(String) })
 		local terminals, end_all = kept.new({ start = start, tools = tools, environment = {}, history_bytes = place.keeper_numbers[1] or 0, decompress = decompress, changed = changed })
 		return { serve_connection = servings({ terminals = terminals, tools = tools, instance = ("%d %.3f"):format(c.getpid(), tools.now_ms()) }), end_all_kept = function()
 			end_all()

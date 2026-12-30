@@ -26,6 +26,7 @@ return function(tools, bus)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ connecting.Graph }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return control.call.IsStarted(object, OPTIONS, done) end, fail, function(answer)
 			if not answer.started then return fail({ is = "not now", why = "JACK isn't running", again_in_ms = nil }) end
 			bus_outcomes.ask(steps, false, function(done) return patchbay.call.GetGraph(object, 0, OPTIONS, done) end, fail, function(found)
@@ -41,7 +42,6 @@ return function(tools, bus)
 			end)
 		end)
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ connecting.Graph }, {}) }, {})
 
 	local function change(steps, from, to, is_wanted, fail, next_)
 		--: is(steps, results.Steps)
@@ -50,13 +50,14 @@ return function(tools, bus)
 		--: is(is_wanted, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local act = is_wanted and patchbay.call.ConnectPortsByID or patchbay.call.DisconnectPortsByID
 		bus_outcomes.ask(steps, true, function(done) return act(object, from.number, to.number, OPTIONS, done) end, fail, function() next_() end)
 	end
-	--: is_function(change, { results.Steps, connecting.End, connecting.End, Boolean, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function follow(follower)
 		--: is(follower, results.Follower(connections.SomethingChanged))
+		--: returns(results.Running)
 		local steady, has_been, is_running, is_stopped = results.steady(follower), false, false, false
 		local function tell() if is_running then steady.heard({}) end end
 		local function runs(now)
@@ -86,7 +87,6 @@ return function(tools, bus)
 			for _, stop in ipairs(stops) do stop() end
 		end }
 	end
-	--: is_function(follow, { results.Follower(connections.SomethingChanged) }, { results.Running })
 
 	return connecting.connections(tools, look, change, follow)
 end

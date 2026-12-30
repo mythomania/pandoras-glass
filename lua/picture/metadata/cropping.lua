@@ -34,47 +34,48 @@ local MOST_IN_SEGMENT = 65535 - 2 - 40
 
 local function is_one_of(name, all)
 	--: is(name, String); is(all, List(String))
+	--: returns(Boolean)
 	for _, one in ipairs(all) do if name:find(one) then return true end end
 	return false
 end
---: is_function(is_one_of, { String, List(String) }, { Boolean })
 
 -- Keywords are Latin-1 (11.3.3.2), of 1 to 79 bytes.
 local function keyword(name)
 	--: is(name, String)
+	--: returns(String)
 	local out = name:gsub("([\194\195])([\128-\191])", function(first, second)
 		--: is(first, String); is(second, String)
 		return string.char((second:byte() or 0) + (first == "\195" and 64 or 0))
 	end)
 	return out:sub(1, 79)
 end
---: is_function(keyword, { String }, { String })
 
 local function text_chunk(name, text)
 	--: is(name, String); is(text, String)
+	--: returns(Chunk)
 	if text:find("[\128-\255]") then return { kind = "iTXt", data = keyword(name) .. "\0\0\0\0\0" .. text } end
 	return { kind = "tEXt", data = keyword(name) .. "\0" .. text }
 end
---: is_function(text_chunk, { String, String }, { Chunk })
 
 -- Removes pictures in Base64, which some ComfyUI nodes have as an input. JSON stays valid.
 local function without_pictures(name, text)
 	--: is(name, String); is(text, String)
+	--: returns(String)
 	if name ~= "chara" and name ~= "ccv3" then return bytes_.without_data(text) end
 	local content = hash.from_base64(text)
 	local new = bytes_.without_data(content)
 	return new == content and text or hash.base64(new)
 end
---: is_function(without_pictures, { String, String }, { String })
 
 function M.turned(way)
 	--: is(way, Number)
+	--: returns(Part)
 	return { kind = "exif", name = "", bytes = tiffs.orientation(way) }
 end
---: is_function(M.turned, { Number }, { Part })
 
 function M.kept(read, w, h, way)
 	--: is(read, readings.Read); is(w, Number); is(h, Number); is(way, Optional(Number))
+	--: returns(List(Part), Optional(String))
 	local out, names, left, is_left, damaged = {}, {}, {}, {}, {} --: is(out, List(Part)); is(names, Set(String)); is(left, List(String)); is(is_left, Set(String)); is(damaged, List(String))
 	local function leave(what)
 		--: is(what, String)
@@ -90,6 +91,7 @@ function M.kept(read, w, h, way)
 	end
 	local function add_text(name, text)
 		--: is(name, String); is(text, String)
+		--: returns()
 		names[name] = true
 		if is_one_of(name, STALE) or name == "" then return end
 		if is_one_of(name, PICTURES) then return leave(name:find("Maker") and "maker note" or "thumbnail") end
@@ -97,7 +99,6 @@ function M.kept(read, w, h, way)
 		if new ~= text then leave("images in texts") end
 		if new ~= "" then add("text", name, new) end
 	end
-	--: is_function(add_text, { String, String }, {})
 	for _, one in ipairs(read.found.blocks) do
 		local why = nil --: is(why, Optional(String))
 		if one.kind == "exif" then
@@ -138,10 +139,10 @@ function M.kept(read, w, h, way)
 	if #damaged > 0 then said[#said + 1] = words.lines("Removed (damaged): ", damaged) end
 	return out, #said > 0 and table.concat(said, "\n") or nil
 end
---: is_function(M.kept, { readings.Read, Number, Number, Optional(Number) }, { List(Part), Optional(String) })
 
 function M.chunks(parts)
 	--: is(parts, List(Part))
+	--: returns(List(Chunk))
 	local out = {} --: is(out, List(Chunk))
 	for i, one in ipairs(parts) do
 		out[i] = one.kind == "exif" and { kind = "eXIf", data = one.bytes } or one.kind == "xmp" and { kind = "iTXt", data = "XML:com.adobe.xmp\0\0\0\0\0" .. one.bytes }
@@ -149,10 +150,10 @@ function M.chunks(parts)
 	end
 	return out
 end
---: is_function(M.chunks, { List(Part) }, { List(Chunk) })
 
 function M.segments(parts)
 	--: is(parts, List(Part))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(parts) do
 		-- JPEG has no names for texts.
@@ -164,6 +165,5 @@ function M.segments(parts)
 	end
 	return table.concat(out)
 end
---: is_function(M.segments, { List(Part) }, { String })
 
 return M

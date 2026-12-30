@@ -21,13 +21,14 @@ return function(sys)
 	return function()
 		local function check(done, code)
 			--: is(done, Optional(Number)); is(code, Optional(Number))
+			--: returns(Number)
 			if not done then error(WHY[code or 0] or "the picture can't be written", 0) end
 			return done
 		end
-		--: is_function(check, { Optional(Number), Optional(Number) }, { Number })
 		local at = 0
 		local function read(size)
 			--: is(size, Number)
+			--: returns(memories.Bytes)
 			local room = memory.Bytes(size)
 			local got = 0
 			while film and got < size do
@@ -39,7 +40,6 @@ return function(sys)
 			at = at + size
 			return room
 		end
-		--: is_function(read, { Number }, { memories.Bytes })
 		return function(numbers, text)
 			--: is(numbers, List(Number)); is(text, String)
 			local w, h, count, profile, exif = numbers[1] or 0, numbers[2] or 0, numbers[6] or 0, numbers[7] or 0, numbers[8] or 0
@@ -47,6 +47,7 @@ return function(sys)
 			-- Whether the encoder took all of it. After a failure it has forgotten the file.
 			local function begin(with_exif)
 				--: is(with_exif, Boolean)
+				--: returns(Boolean)
 				at = 0
 				check(c.write_begin(format or "", w, h, numbers[3] or 0, numbers[4] or 0, numbers[5] or 0))
 				if profile > 0 then check(c.write_profile(read(profile):view(0, profile))) end
@@ -54,7 +55,6 @@ return function(sys)
 				local bytes = read(exif)
 				return not with_exif or c.write_exif(bytes:view(0, exif)) ~= nil
 			end
-			--: is_function(begin, { Boolean }, { Boolean })
 			-- EXIF that the encoder can't read is left out, as the picture matters more.
 			if not begin(true) then begin(false) end
 			local xmp_size = tonumber(xmp) or 0

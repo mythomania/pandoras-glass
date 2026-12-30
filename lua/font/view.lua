@@ -78,6 +78,7 @@ local request
 -- Asks for what is missing, once what is drawn now is done.
 local function soon(self)
 	--: is(self, View)
+	--: returns()
 	if self.is_waiting or self.is_busy or self.is_closed then return end
 	self.is_waiting = true
 	self.options.timers:after(0, function()
@@ -85,16 +86,17 @@ local function soon(self)
 		request(self)
 	end)
 end
---: is_function(soon, { View }, {})
 
 -- One question after the other, for what was drawn last.
 function request(self)
 	--: is(self, View)
+	--: returns()
 	if self.is_busy or self.is_closed then return end
 	local font, epoch = self.options.font, self.epoch
 	font.set(self.axes, self.features)
 	local function done(why)
 		--: is(why, Optional(String))
+		--: returns()
 		self.is_busy = false
 		if self.is_closed then return end
 		if why ~= self.why and why then
@@ -103,7 +105,6 @@ function request(self)
 		end
 		if not why then request(self) end
 	end
-	--: is_function(done, { Optional(String) }, {})
 	for _, one in ipairs(self.sizes) do
 		local w = self.wanted_sizes[one.size]
 		if w then
@@ -125,6 +126,7 @@ function request(self)
 		self.is_busy, chunk.epoch, chunk.tries = true, epoch, chunk.tries + 1
 		local got = {} --: is(got, List(Number))
 		local function more()
+			--: returns()
 			local wanted = min(CHUNK, self.face.characters - first + 1) - #got
 			if wanted <= 0 then
 				chunk.glyphs, chunk.stamp = got, chunk.stamp + 1
@@ -137,7 +139,6 @@ function request(self)
 				more()
 			end)
 		end
-		--: is_function(more, {}, {})
 		return more()
 	end
 	for key, one in pairs(self.wanted_colors) do
@@ -153,11 +154,11 @@ function request(self)
 		end)
 	end
 end
---: is_function(request, { View }, {})
 
 -- A glyph with its origin at x, y, `size` logical pixels per em. centered: in the middle of so much space after x instead. Returns false if it isn't there yet.
 local function draw_glyph(self, list, id, x, y, size, centered, dense)
 	--: is(self, View); is(list, display.DisplayList); is(id, Number); is(x, Number); is(y, Number); is(size, Number); is(centered, Optional(Number)); is(dense, Number)
+	--: returns(Boolean)
 	local glyph, ink = self.options.font.glyph(id), self.options.colors().ink
 	if not glyph then return false end
 	local contours, scale = glyph.contours, size / self.face.units
@@ -190,10 +191,10 @@ local function draw_glyph(self, list, id, x, y, size, centered, dense)
 	list:group(drawn.list, { map = { scale, 0, 0, -scale, x, y } })
 	return true
 end
---: is_function(draw_glyph, { View, display.DisplayList, Number, Number, Number, Number, Optional(Number), Number }, { Boolean })
 
 local function new_size(self, size)
 	--: is(self, View); is(size, Number)
+	--: returns(Size)
 	local one = { size = size, laid = nil, stamp = 0, w = 0, epoch = -1, tries = 0, draw = function() end } --: is(one, Size)
 	one.draw = function(list, w, _, _, status)
 		local laid, is_whole = one.laid, true
@@ -208,10 +209,10 @@ local function new_size(self, size)
 	end
 	return one
 end
---: is_function(new_size, { View, Number }, { Size })
 
 local function chunk_at(self, place)
 	--: is(self, View); is(place, Number)
+	--: returns(Chunk)
 	local first = floor((place - 1) / CHUNK) * CHUNK + 1
 	local chunk = self.chunks[first]
 	if not chunk then
@@ -220,11 +221,11 @@ local function chunk_at(self, place)
 	end
 	return chunk
 end
---: is_function(chunk_at, { View, Number }, { Chunk })
 
 -- args: the place of the character, then what has to be drawn again when it changes.
 local function new_cell(self)
 	--: is(self, View)
+	--: returns(elements.Draw)
 	return function(list, w, h, args, status)
 		local place = args[1] or 1
 		local chunk = chunk_at(self, place)
@@ -239,17 +240,17 @@ local function new_cell(self)
 		end
 	end
 end
---: is_function(new_cell, { View }, { elements.Draw })
 
 -- Which rows there are, for so many characters side by side.
 local function rows_of(self)
 	--: is(self, View)
+	--: returns()
 	local rows, index = {}, {} --: is(rows, List(String)); is(index, Map(String, Row))
 	local function add(key, row)
 		--: is(key, String); is(row, Row)
+		--: returns()
 		rows[#rows + 1], index[key] = key, row
 	end
-	--: is_function(add, { String, Row }, {})
 	for i, axis in ipairs(self.face.axes) do if not axis.is_hidden and axis.max > axis.min then add("axis " .. axis.tag, { is = "axis", size = 0, section = nil, first = i, count = 0 }) end end
 	for _, size in ipairs(SIZES) do add("size " .. size, { is = "size", size = size, section = nil, first = 0, count = 0 }) end
 	for _, section in ipairs(self.sections) do
@@ -261,23 +262,23 @@ local function rows_of(self)
 	self.keys, self.rows, self.places = rows, index, {}
 	for i, key in ipairs(rows) do self.places[key] = i end
 end
---: is_function(rows_of, { View }, {})
 
 local function text(self, key, words, size, color)
 	--: is(self, View); is(key, String); is(words, String); is(size, Number); is(color, Number)
+	--: returns(elements.Element)
 	return { kind = "text", key = key, text = words, style = self.options.person.style(size), color = color, whole = true }
 end
---: is_function(text, { View, String, String, Number, Number }, { elements.Element })
 
 local function said(known, code)
 	--: is(known, names.Names); is(code, Number)
+	--: returns(String)
 	local name = known.of(code)
 	return ("U+%04X"):format(code) .. (name and " " .. name or "")
 end
---: is_function(said, { names.Names, Number }, { String })
 
 local function cell(self, place)
 	--: is(self, View); is(place, Number)
+	--: returns(elements.Element)
 	return elements.part("cell " .. place, function()
 		local code = characters.at(self.face.ranges, place)
 		local colors, words = self.options.colors(), said(self.options.names, code)
@@ -293,13 +294,13 @@ local function cell(self, place)
 		end
 		local function set_over(new)
 			--: is(new, Optional(Number))
+			--: returns()
 			local before = self.over
 			if before == new then return end
 			self.over = new
 			if before then self.changes:wrote("over " .. before) end
 			if new then self.changes:wrote("over " .. new) end
 		end
-		--: is_function(set_over, { Optional(Number) }, {})
 		local is = { role = "button", name = words, press = function()
 			self.options.copy(utf8.char(code))
 			self.options.said("Copied " .. ("U+%04X"):format(code) .. ".")
@@ -307,17 +308,17 @@ local function cell(self, place)
 		return { kind = "group", key = "cell", one = true, arrange = ON, is = is, children = children }
 	end)
 end
---: is_function(cell, { View, Number }, { elements.Element })
 
 local function written(value)
 	--: is(value, Number)
+	--: returns(String)
 	return ("%g"):format(floor(value * 10 + 0.5) / 10)
 end
---: is_function(written, { Number }, { String })
 
 -- The slider of an axis, with its name before it and where it is behind it.
 local function axis_row(self, axis)
 	--: is(self, View); is(axis, faces.Axis)
+	--: returns(elements.Element)
 	self.changes:read("epoch")
 	local value, range = self.axes[axis.tag] or axis.default, axis.max - axis.min
 	local label, widest = axis.name ~= "" and axis.name or axis.tag, "" --: is(widest, String)
@@ -331,10 +332,10 @@ local function axis_row(self, axis)
 	end } --: is(bar, toolbars.Toolbar)
 	return toolbars.shown(bar, { person = self.options.person, colors = self.options.controls(), wide = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, over = function() end, wheel = function() end })
 end
---: is_function(axis_row, { View, faces.Axis }, { elements.Element })
 
 local function item(self, key)
 	--: is(self, View); is(key, String)
+	--: returns(elements.Element)
 	return elements.part(key, function()
 		self.changes:read("rows")
 		local row, colors = self.rows[key], self.options.colors()
@@ -368,10 +369,10 @@ local function item(self, key)
 		return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = ROW, children = cells } } }
 	end)
 end
---: is_function(item, { View, String }, { elements.Element })
 
 function View:element(key)
 	--: is(key, String)
+	--: returns(elements.Element)
 	local known = self.own
 	if known then return known end
 	local source = { count = function()
@@ -396,33 +397,33 @@ function View:element(key)
 	self.own = own
 	return own
 end
---: is_function(View.element, { View, String, Boolean }, { elements.Element })
 
 local function again(self)
 	--: is(self, View)
+	--: returns()
 	self.epoch = self.epoch + 1
 	self.colored = {}
 	self.changes:wrote("epoch")
 end
---: is_function(again, { View }, {})
 
 function View:set_text(new)
 	--: is(new, String)
+	--: returns()
 	if new == self.text then return end
 	self.text = new
 	again(self)
 end
---: is_function(View.set_text, { View, String }, {})
 
 function View:set(axes, features)
 	--: is(axes, Map(String, Number)); is(features, Map(String, Number))
+	--: returns()
 	self.axes, self.features = axes, features
 	again(self)
 end
---: is_function(View.set, { View, Map(String, Number), Map(String, Number) }, {})
 
 function View:set_face(face)
 	--: is(face, faces.Face)
+	--: returns()
 	self.face, self.chunks, self.over, self.axes, self.features = face, {}, nil, {}, {}
 	for _, one in ipairs(self.sizes) do one.laid = nil end
 	self.sections = characters.sections(face.ranges, self.options.names.blocks)
@@ -430,13 +431,12 @@ function View:set_face(face)
 	self.changes:wrote("rows")
 	again(self)
 end
---: is_function(View.set_face, { View, faces.Face }, {})
 
 function View:trouble()
+	--: returns(Optional(String))
 	self.changes:read("")
 	return self.why
 end
---: is_function(View.trouble, { View }, { Optional(String) })
 
 function View:close()
 	self.is_closed = true
@@ -445,6 +445,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(View)
 	local self = setmetatable({ options = o, face = o.face, text = o.face.sample, bar = bars.new(), changes = changes.new(), searched = nil, is_still = nil, sections = characters.sections(o.face.ranges, o.names.blocks), columns = 16, epoch = 0, w = 600, axes = {}, features = {},
 		sizes = {}, chunks = {}, wanted_sizes = {}, wanted_chunks = {}, wanted_colors = {}, colored = {}, painted = {}, paintings = 0, drawn = weak_map(), keys = {}, rows = {}, places = {}, over = nil, why = nil, own = nil,
 		is_busy = false, is_waiting = false, is_closed = false, draw_cell = space }, View)
@@ -459,7 +460,6 @@ function M.new(o)
 	rows_of(self)
 	return self
 end
---: is_function(M.new, { Options }, { View })
 
 M.View = View
 

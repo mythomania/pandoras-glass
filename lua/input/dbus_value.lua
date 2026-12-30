@@ -16,20 +16,35 @@ local M = {}
 --: Variant = { type = "variant", signature = String, value = Value }
 --: Value = OneOf(Num, Text, Flag, Items, Variant)
 
-function M.number(n) return { type = "number", number = n } end
---: is_function(M.number, { Number }, { Num })
+function M.number(n)
+	--: is(n, Number)
+	--: returns(Num)
+	return { type = "number", number = n }
+end
 
-function M.text(s) return { type = "text", text = s } end
---: is_function(M.text, { String }, { Text })
+function M.text(s)
+	--: is(s, String)
+	--: returns(Text)
+	return { type = "text", text = s }
+end
 
-function M.flag(b) return { type = "flag", flag = b } end
---: is_function(M.flag, { Boolean }, { Flag })
+function M.flag(b)
+	--: is(b, Boolean)
+	--: returns(Flag)
+	return { type = "flag", flag = b }
+end
 
-function M.items(list) return { type = "items", items = list } end
---: is_function(M.items, { List(Value) }, { Items })
+function M.items(list)
+	--: is(list, List(Value))
+	--: returns(Items)
+	return { type = "items", items = list }
+end
 
-function M.variant(signature, v) return { type = "variant", signature = signature, value = v } end
---: is_function(M.variant, { String, Value }, { Variant })
+function M.variant(signature, v)
+	--: is(signature, String); is(v, Value)
+	--: returns(Variant)
+	return { type = "variant", signature = signature, value = v }
+end
 
 function M.as_number(v)
 	--: is(v, Optional(Value))

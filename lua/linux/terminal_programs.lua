@@ -39,6 +39,7 @@ return function(options)
 
 	local function found(command)
 		--: is(command, Command)
+		--: returns(Optional(String))
 		local name = command.words[1] or ""
 		if name:sub(1, 1) == "/" then return name end
 		if name == "" or name:find("/", 1, true) then return nil end
@@ -50,7 +51,6 @@ return function(options)
 		end
 		return nil
 	end
-	--: is_function(found, { Command }, { Optional(String) })
 
 	local Program = {}
 	Program.__index = Program

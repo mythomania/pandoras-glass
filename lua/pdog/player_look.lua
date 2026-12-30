@@ -13,12 +13,12 @@ return function(player)
 	--: is(player, players.Player)
 	local wave = {} --: is(wave, List(Number))
 	local function look()
+		--: returns(Optional(moving_levels.Look))
 		if not player.is_playing then return nil end
 		local heard, rate = player:recent(SIZE, wave)
 		if not heard then return nil end
 		local new = { wave = heard, decibels = measure(heard), rate = rate } --: is(new, moving_levels.Look)
 		return new
 	end
-	--: is_function(look, {}, { Optional(moving_levels.Look) })
 	return look
 end

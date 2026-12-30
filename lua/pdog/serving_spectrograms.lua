@@ -38,6 +38,7 @@ local STAYS_MS = 10000
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(spectrograms.Spectrograms)
 	local now_ms, wake = o.tools.now_ms, o.tools.wake
 	local clock = timers.new()
 	local function run()
@@ -58,6 +59,7 @@ function M.new(o)
 	end
 	local function with(file, hear)
 		--: is(file, files.File); is(hear, Heard)
+		--: returns()
 		local path = o.path_of(file)
 		if not path then return hear(nil, "not a file on this computer") end
 		local known, waiting = open[path], opening[path]
@@ -87,7 +89,6 @@ function M.new(o)
 			for _, one in ipairs(all) do one(new, why or "the audio can't be read") end
 		end)
 	end
-	--: is_function(with, { files.File, Heard }, {})
 
 	local own = { look = function(file, told)
 		local is_over = false
@@ -122,6 +123,5 @@ function M.new(o)
 	end } --: is(own, spectrograms.Spectrograms)
 	return own
 end
---: is_function(M.new, { Options }, { spectrograms.Spectrograms })
 
 return M

@@ -129,7 +129,8 @@ function M.write(watched, parse, name, read, hash)
 		if #written > #literals or thing then
 			add("\t\t--: is(value, %s.%s)", short, own_name)
 			add("\t\t--: is(way, String)")
-		end
+		else add("\t\t--: is(_, %s.%s); is(_, String)", short, own_name) end
+		add("\t\t--: returns(String)")
 		if thing then
 			add("\t\tlocal at = %s_at.get(value)", own_name)
 			add("\t\tif at then return carried.reference(at, { %s }) end", table.concat(literals, ", "))
@@ -140,9 +141,9 @@ function M.write(watched, parse, name, read, hash)
 			add("\t\treturn entry.text")
 		else add('\t\treturn "{" .. carried.join({ %s }) .. "}"', table.concat(written, ", ")) end
 		add("\tend")
-		add("\t--: is_function(write, { %s.%s, String }, { String })", short, own_name)
 		add("\tlocal function read(value)")
 		add("\t\t--: is(value, Optional(json.Json))")
+		add("\t\t--: returns(%s.%s)", short, own_name)
 		add(#reads == #literals and not thing and "\t\tvalues.fields(value)" or "\t\tlocal f = values.fields(value)")
 		if thing then
 			add("\t\tlocal at = values.text(f.at)")
@@ -158,17 +159,17 @@ function M.write(watched, parse, name, read, hash)
 			add("\t\treturn own")
 		else add("\t\treturn { %s }", table.concat(reads, ", ")) end
 		add("\tend")
-		add("\t--: is_function(read, { Optional(json.Json) }, { %s.%s })", short, own_name)
 		if key then
 			add("\tlocal function key(value)")
 			add("\t\t--: is(value, %s.%s)", short, own_name)
+			add("\t\t--: returns(Optional(String))")
 			add("\t\treturn value.%s", key)
-			add("\tend")
-			add("\t--: is_function(key, { %s.%s }, { Optional(String) })", short, own_name)
 		else
-			add("\tlocal function key() return nil end")
-			add("\t--: is_function(key, { %s.%s }, { Optional(String) })", short, own_name)
+			add("\tlocal function key()")
+			add("\t\t--: returns(Optional(String))")
+			add("\t\treturn nil")
 		end
+		add("\tend")
 		return table.concat(body, "\n")
 	end
 
@@ -195,14 +196,13 @@ function M.write(watched, parse, name, read, hash)
 		end
 		add("\tlocal function write(value%s)", is_choice and "" or ", way")
 		add("\t\t--: is(value, %s.%s)", short, own_name)
-		if is_choice then add("\t\treturn json.any_text(value)") else
-			add("\t\t--: is(way, String)")
-			branches("write", ", way")
-		end
+		if not is_choice then add("\t\t--: is(way, String)") end
+		add("\t\t--: returns(String)")
+		if is_choice then add("\t\treturn json.any_text(value)") else branches("write", ", way") end
 		add("\tend")
-		add("\t--: is_function(write, { %s.%s, String }, { String })", short, own_name)
 		add("\tlocal function read(value)")
 		add("\t\t--: is(value, Optional(json.Json))")
+		add("\t\t--: returns(%s.%s)", short, own_name)
 		if is_choice then
 			add("\t\tlocal text = values.text(value)")
 			for _, one in ipairs(args) do add("\t\tif text == %q then return %q end", one.value, one.value) end
@@ -212,14 +212,11 @@ function M.write(watched, parse, name, read, hash)
 		end
 		add("\t\treturn values.wrong(\"%s\")", own_name)
 		add("\tend")
-		add("\t--: is_function(read, { Optional(json.Json) }, { %s.%s })", short, own_name)
 		add("\tlocal function key(%s)", is_choice and "_" or "value")
-		if is_choice then add("\t\treturn nil") else
-			add("\t\t--: is(value, %s.%s)", short, own_name)
-			branches("key", "")
-		end
+		add("\t\t--: is(%s, %s.%s)", is_choice and "_" or "value", short, own_name)
+		add("\t\t--: returns(Optional(String))")
+		if is_choice then add("\t\treturn nil") else branches("key", "") end
 		add("\tend")
-		add("\t--: is_function(key, { %s.%s }, { Optional(String) })", short, own_name)
 		return table.concat(body, "\n")
 	end
 
@@ -266,11 +263,11 @@ function M.write(watched, parse, name, read, hash)
 		local side = has_side(bodies[i])
 		put("")
 		put("function M.%s(%s)", own_name, side)
-		if side == "side" then put("\t--: is(side, carried.Side)") end
+		put("\t--: is(%s, carried.Side)", side)
+		put("\t--: returns(carried.Carried(%s.%s))", short, own_name)
 		put("%s", bodies[i])
 		put("\treturn { write = write, read = read, key = key, version = VERSION }")
 		put("end")
-		put("--: is_function(M.%s, { carried.Side }, { carried.Carried(%s.%s) })", own_name, short, own_name)
 	end
 	put("")
 	put("return M")

@@ -26,6 +26,7 @@ function write(value, indent, out)
 	--: is(value, Value)
 	--: is(indent, String)
 	--: is(out, List(String))
+	--: returns()
 	if type(value) == "string" then
 		out[#out + 1] = ("%q"):format(value):gsub("\\\n", "\\n")
 	elseif type(value) == "number" then
@@ -61,7 +62,6 @@ function write(value, indent, out)
 		out[#out + 1] = indent .. "}"
 	end
 end
---: is_function(write, { Value, String, List(String) }, {})
 
 function M.write(value)
 	--: is(value, Value)
@@ -79,6 +79,7 @@ local read_value
 local function read_string(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(String, Number)
 	local parts, from = {}, at + 1
 	--: is(parts, List(String))
 	while true do
@@ -97,7 +98,6 @@ local function read_string(text, at)
 		end
 	end
 end
---: is_function(read_string, { String, Number }, { String, Number })
 
 local function skip(text, at)
 	--: is(text, String)
@@ -108,6 +108,7 @@ end
 local function read_table(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Map(OneOf(String, Number), Value), Number)
 	local data, index = {}, 1
 	--: is(data, Map(OneOf(String, Number), Value))
 	at = skip(text, at + 1)
@@ -131,11 +132,11 @@ local function read_table(text, at)
 	end
 	return data, at + 1
 end
---: is_function(read_table, { String, Number }, { Map(OneOf(String, Number), Value), Number })
 
 function read_value(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Value, Number)
 	at = skip(text, at)
 	local first = text:sub(at, at)
 	if first == "{" then return read_table(text, at) end
@@ -145,16 +146,15 @@ function read_value(text, at)
 	if word == "false" then return false, at + 5 end
 	return tonumber(word) or error("expected a value at byte " .. at, 0), at + #word
 end
---: is_function(read_value, { String, Number }, { Value, Number })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Value), Optional(String))
 	return attempt(function()
 		local value, after = read_value(text, 1)
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		return value
 	end)
 end
---: is_function(M.read, { String }, { Optional(Value), Optional(String) })
 
 return M

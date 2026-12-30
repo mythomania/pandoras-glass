@@ -32,6 +32,7 @@ local FILTERS = { txt = "txt:Text (encoded):UTF8", csv = "csv:Text - txt - csv (
 
 local function converter(options, sources, targets, how, known_losses)
 	--: is(options, Options); is(sources, List(String)); is(targets, List(String)); is(how, made.OfSoffice); is(known_losses, Map(String, results.Loss))
+	--: returns(converters.Converter)
 	local runner = running.new({ tools = options.tools, program = options.program, place = options.work.place, environment = {}, is_busy = function() return false end })
 	local all, reads = {}, {}
 	--: is(all, List(converters.Target)); is(reads, List(documents.Format))
@@ -98,22 +99,21 @@ local function converter(options, sources, targets, how, known_losses)
 	own = result
 	return result
 end
---: is_function(converter, { Options, List(String), List(String), made.OfSoffice, Map(String, results.Loss) }, { converters.Converter })
 
 function M.texts(options)
 	--: is(options, Options)
+	--: returns(converters.Converter)
 	return converter(options, { "docx", "odt", "doc", "rtf", "html", "plain" }, { "pdf", "docx", "odt", "doc", "rtf", "html", "epub", "plain" }, soffice.writer(), {})
 end
---: is_function(M.texts, { Options }, { converters.Converter })
 function M.tables(options)
 	--: is(options, Options)
+	--: returns(converters.Converter)
 	return converter(options, { "xlsx", "ods", "csv" }, { "pdf", "xlsx", "ods", "csv" }, soffice.calc(), { csv = { what = "all but the values in the first table", why = "CSV has no more than that" } })
 end
---: is_function(M.tables, { Options }, { converters.Converter })
 function M.slides(options)
 	--: is(options, Options)
+	--: returns(converters.Converter)
 	return converter(options, { "pptx", "odp" }, { "pdf", "pptx", "odp" }, soffice.impress(), {})
 end
---: is_function(M.slides, { Options }, { converters.Converter })
 
 return M

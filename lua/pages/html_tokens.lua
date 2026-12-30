@@ -45,6 +45,7 @@ end
 -- What stands at a "&", and the byte after it; nil if it's only a "&".
 local function reference(text, at, is_attribute)
 	--: is(text, String); is(at, Number); is(is_attribute, Boolean)
+	--: returns(Optional(String), Number)
 	local digits = text:match("^&#(%d+)", at)
 	if digits then
 		local after = at + 2 + #digits
@@ -72,10 +73,10 @@ local function reference(text, at, is_attribute)
 	end
 	return nil, at
 end
---: is_function(reference, { String, Number, Boolean }, { Optional(String), Number })
 
 local function decoded(text, is_attribute)
 	--: is(text, String); is(is_attribute, Boolean)
+	--: returns(String)
 	local at = text:find("&", 1, true)
 	if not at then return text end
 	local out, from = {}, 1
@@ -92,7 +93,6 @@ local function decoded(text, is_attribute)
 	out[#out + 1] = text:sub(from)
 	return table.concat(out)
 end
---: is_function(decoded, { String, Boolean }, { String })
 M.decoded = decoded
 
 local Tokens = {}
@@ -118,21 +118,22 @@ end
 -- Lines end with "\n", however they are written.
 local function lines(self, text)
 	--: is(self, Tokens); is(text, String)
+	--: returns(String)
 	if not self.has_returns or not text:find("\r", 1, true) then return text end
 	return (text:gsub("\r\n?", "\n"))
 end
---: is_function(lines, { Tokens, String }, { String })
 
 local function name_of(text)
 	--: is(text, String)
+	--: returns(String)
 	if text:find("%z") then text = text:gsub("%z", REPLACEMENT) end
 	return text:lower()
 end
---: is_function(name_of, { String }, { String })
 
 -- What a tag has after its name -> whether the tag has an end.
 local function read_attributes(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns(Boolean)
 	local source, all = self.source, no_attributes()
 	self.attributes, self.is_closed = all, false
 	while true do
@@ -172,7 +173,6 @@ local function read_attributes(self, at)
 		end
 	end
 end
---: is_function(read_attributes, { Tokens, Number }, { Boolean })
 
 local function read_comment(self, at)
 	--: is(self, Tokens); is(at, Number)
@@ -201,6 +201,7 @@ local function read_doctype(self, at)
 	-- One of the two identifiers -> it, and the byte after it; nil: there is none, or it has no end. A ">" ends it as well as all else.
 	local function quoted(from)
 		--: is(from, Number)
+		--: returns(Optional(String), Number, Boolean)
 		local quote = source:match("^[\t\n\f\r ]*([\"'])", from)
 		if not quote then return nil, from, true end
 		local begin = (source:find(quote, from, true) or from) + 1
@@ -210,7 +211,6 @@ local function read_doctype(self, at)
 		if source:sub(finish, finish) == ">" then return text, finish, false end
 		return text, finish + 1, true
 	end
-	--: is_function(quoted, { Number }, { Optional(String), Number, Boolean })
 	if source:sub(at, at) == ">" then
 		self.is_broken, self.at = name == "", at + 1
 		return
@@ -239,6 +239,7 @@ end
 -- What a "<" at a place begins, or false if it's only text.
 local function read_markup(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns(Boolean)
 	local source = self.source
 	self.from_byte = at - 1
 	local sign = source:sub(at + 1, at + 1)
@@ -270,11 +271,11 @@ local function read_markup(self, at)
 	else return false end
 	return true
 end
---: is_function(read_markup, { Tokens, Number }, { Boolean })
 
 -- Where the end tag of what is read begins, from a place on, or the end of all.
 local function end_tag(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns(Number)
 	local source, name = self.source, self.until_name
 	local found = source:find("</", at, true)
 	while found do
@@ -283,11 +284,11 @@ local function end_tag(self, at)
 	end
 	return #source + 1
 end
---: is_function(end_tag, { Tokens, Number }, { Number })
 
 -- The same for a script: in what looks like a comment, a script can be in a script (13.2.5.15 and those after it).
 local function end_of_script(self, at)
 	--: is(self, Tokens); is(at, Number)
+	--: returns(Number)
 	local source, depth = self.source, 0
 	local finish = "</" .. self.until_name
 	while true do
@@ -302,9 +303,9 @@ local function end_of_script(self, at)
 		elseif depth == 1 and source:sub(found, found + 6):lower() == "<script" and source:find("^[\t\n\f\r />]", found + 7) then depth = 2 end
 	end
 end
---: is_function(end_of_script, { Tokens, Number }, { Number })
 
 function Tokens:next()
+	--: returns(Kind)
 	local source, from, within = self.source, self.at, self.within
 	if from > #source then
 		self.kind, self.from_byte = "over", #source
@@ -340,7 +341,6 @@ function Tokens:next()
 	self.kind, self.from_byte, self.text = "text", from - 1, text
 	return self.kind
 end
---: is_function(Tokens.next, { Tokens }, { Kind })
 
 M.Tokens = Tokens
 

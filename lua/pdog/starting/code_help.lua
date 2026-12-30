@@ -43,19 +43,23 @@ return function(sys, settings, shipped, path_of, folder_at)
 	local lookup = { find_installed = function(name) return installs.find(installed, name) end, is_file_there = function(path) return sys.files.kind(path) == "file" end, for_processor = architecture } --: is(lookup, server_entry.StartLookup)
 	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
 	local function commands_now()
+		--: returns(Optional(running.Commands))
 		local path = installs.find(installed, "bwrap")
 		if not path then return nil end
 		if path ~= confiner then confined, confiner = commands_in(path), path end
 		return confined
 	end
-	--: is_function(commands_now, {}, { Optional(running.Commands) })
 
 	-- The home folder and those around it hold far more than one project, so a server never gets one of them.
 	local home = sys.home:gsub("/+$", "")
-	local function is_around_home(folder) return (home .. "/"):sub(1, #folder + 1) == folder .. "/" end
-	--: is_function(is_around_home, { String }, { Boolean })
+	local function is_around_home(folder)
+		--: is(folder, String)
+		--: returns(Boolean)
+		return (home .. "/"):sub(1, #folder + 1) == folder .. "/"
+	end
 	local function root_of(entry, folder)
 		--: is(entry, server_entry.ServerEntry); is(folder, String)
+		--: returns(Optional(String))
 		local at, named = folder, nil --: is(named, Optional(String))
 		while at ~= "" and not is_around_home(at) do
 			for _, name in ipairs(entry.root_names) do if not named and sys.files.kind(at .. "/" .. name) then named = at end end
@@ -66,7 +70,6 @@ return function(sys, settings, shipped, path_of, folder_at)
 		if entry.needs_root then return nil end
 		return named or not is_around_home(folder) and folder or nil
 	end
-	--: is_function(root_of, { server_entry.ServerEntry, String }, { Optional(String) })
 
 	local open_ones = {} --: is(open_ones, List(HelpedField))
 	local function each_open(run)
@@ -81,11 +84,13 @@ return function(sys, settings, shipped, path_of, folder_at)
 	local by_folder = {} --: is(by_folder, Map(String, helpers.Helper))
 	local function helper_for(entry, root)
 		--: is(entry, server_entry.ServerEntry); is(root, String)
+		--: returns(helpers.Helper)
 		local key = entry.setting_name .. "\0" .. root
 		local known = by_folder[key]
 		if known then return known end
 		local made, made_for, own = nil, "", nil --: is(made, Optional(helpers.Helper)); is(own, Optional(helpers.Helper))
 		local function find()
+			--: returns(Optional(helpers.Helper), Optional(String))
 			local start = entry.find_start(root, lookup)
 			if not start then return nil, entry.people_name .. " isn't installed" end
 			local commands = commands_now()
@@ -106,7 +111,6 @@ return function(sys, settings, shipped, path_of, folder_at)
 			made, made_for = new, id
 			return new, nil
 		end
-		--: is_function(find, {}, { Optional(helpers.Helper), Optional(String) })
 		local new = { open = function(text, told)
 			--: is(text, helpers.NewText); is(told, results.Told(helpers.OpenText))
 			local there, why = find()
@@ -121,10 +125,10 @@ return function(sys, settings, shipped, path_of, folder_at)
 		own, by_folder[key] = new, new
 		return new
 	end
-	--: is_function(helper_for, { server_entry.ServerEntry, String }, { helpers.Helper })
 
 	local function update(one)
 		--: is(one, HelpedField)
+		--: returns()
 		local now = settings.now().code_help
 		local switches = { clangd = now.clangd.value, typescript = now.typescript.value, nixd = now.nixd.value, pdog_lua = now.pdog_lua.value }
 		--: is(switches, Map(String, Boolean))
@@ -145,7 +149,6 @@ return function(sys, settings, shipped, path_of, folder_at)
 			end
 		end
 	end
-	--: is_function(update, { HelpedField }, {})
 	settings.follow(function()
 		each_open(update)
 		return {}

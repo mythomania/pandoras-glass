@@ -26,8 +26,11 @@ local windows = require("window.window")
 local Pane = {}
 Pane.__index = Pane
 
-local function whole(n) return math.floor(n + 0.5) end
---: is_function(whole, { Number }, { Number })
+local function whole(n)
+	--: is(n, Number)
+	--: returns(Number)
+	return math.floor(n + 0.5)
+end
 
 function Pane:look()
 	local c, about = self.sys.c, self.about

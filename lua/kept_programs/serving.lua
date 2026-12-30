@@ -21,9 +21,9 @@ local PATIENCE_MS = 1000
 
 local function described(program)
 	--: is(program, KeptProgram)
+	--: returns(json.Json)
 	return { is = "object", fields = { program_id = program.kept_id, kind = program.program_kind, note = program.program_note, directory = program.runs_in_directory, most_kept_bytes = program.most_kept_bytes } }
 end
---: is_function(described, { KeptProgram }, { json.Json })
 
 return function(kept, tools)
 	--: is(kept, kept_programs.KeptPrograms); is(tools, results.Tools)
@@ -46,33 +46,35 @@ return function(kept, tools)
 			--: is(id, Number)
 			--: is(fields, Fields)
 			--: is(body, String)
+			--: returns()
 			fields.id = id
 			if link then link:send(wire.framed(fields, body)) end
 		end
-		--: is_function(say, { Number, Fields, String }, {})
 		local function trouble(id, result)
 			--: is(id, Number)
 			--: is(result, results.Trouble)
+			--: returns()
 			say(id, { is = result.is == "not now" and "not now" or "failed", why = results.why(result) }, "")
 		end
-		--: is_function(trouble, { Number, results.Trouble }, {})
 		local function plain(id)
 			--: is(id, Number)
+			--: returns(results.Told(results.Nothing))
 			return function(result)
 				if result.is ~= "done" then return trouble(id, result) end
 				say(id, { is = "done" }, "")
 			end
 		end
-		--: is_function(plain, { Number }, { results.Told(results.Nothing) })
 
 		-- Only a program tells as it's asked to, so whoever is slow makes it wait: it's stopped to follow, and followed again from the last message that left.
 		local function follow(id, program, after)
 			--: is(id, Number)
 			--: is(program, KeptProgram)
 			--: is(after, Number)
+			--: returns(results.Running)
 			local heard, was_up_to_now, following = after, false, nil
 			--: is(following, Optional(results.Running))
 			local function go_on()
+				--: returns()
 				pausing[id] = nil
 				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, heard = function(happening)
 					if happening.is == "message" then
@@ -94,7 +96,6 @@ return function(kept, tools)
 					else say(id, { is = "lost track" }, "") end
 				end })
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 			return { stop = function()
 				pausing[id] = nil
@@ -102,11 +103,11 @@ return function(kept, tools)
 				if own then own.stop() end
 			end }
 		end
-		--: is_function(follow, { Number, KeptProgram, Number }, { results.Running })
 
 		local function start(id, asked)
 			--: is(id, Number)
 			--: is(asked, Fields)
+			--: returns()
 			local program_id, kind, path, directory = text_of(asked.program_id), text_of(asked.kind), text_of(asked.path), text_of(asked.directory)
 			local framing, is_kept = text_of(asked.framing), asked.is_kept ~= false
 			if not program_id or not kind or not path or not directory then return trouble(id, results.failed("something is missing in the request")) end
@@ -120,10 +121,10 @@ return function(kept, tools)
 				say(id, { is = "done", program = described(program) }, "")
 			end)
 		end
-		--: is_function(start, { Number, Fields }, {})
 
 		local function heard(message)
 			--: is(message, String)
+			--: returns()
 			local asked, body = wire.read(message)
 			local id, does = asked and number_of(asked.id), asked and text_of(asked.does)
 			-- Without a number, nobody could be answered.
@@ -166,7 +167,6 @@ return function(kept, tools)
 			elseif does == "remove" then program.remove_program(plain(id))
 			else trouble(id, results.failed("what keeps the programs doesn't know how to: " .. does)) end
 		end
-		--: is_function(heard, { String }, {})
 
 		local function finish()
 			if is_over then return end

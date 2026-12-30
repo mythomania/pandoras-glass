@@ -31,19 +31,19 @@ return function(options)
 		for i, one in ipairs(start.words) do list[i] = command_words.raw(one) end
 		local function how_it_ended(own)
 			--: is(own, commands.Ending)
+			--: returns(results.Result(results.Nothing))
 			if own.stopped or own.code == 0 then return results.nothing end
 			local last = said:match("([^\n]*%S[^\n]*)%s*$") or ""
 			return results.failed((own.code and "it ended with " .. own.code or "it was ended by signal " .. (own.signal or 0)) .. (last ~= "" and ": " .. last or ""))
 		end
-		--: is_function(how_it_ended, { commands.Ending }, { results.Result(results.Nothing) })
 		local function wait(hear)
 			--: is(hear, Told)
+			--: returns(results.Running)
 			local own = ending
 			if own then return results.later(tools, hear, how_it_ended(own)) end
 			waiting[#waiting + 1] = hear
 			return { stop = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
 		end
-		--: is_function(wait, { Told }, { results.Running })
 		local run = nil
 		--: is(run, Optional(commands.Run))
 		local play = { wait_for_end = wait, quit = function(hear)

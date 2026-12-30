@@ -15,107 +15,121 @@ local RenderedTexts_at = weak.create() --: is(RenderedTexts_at, weak.Weak(render
 
 function M.What(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(rendered_texts.What))
 	local function write(value, way)
 		--: is(value, rendered_texts.What)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("file", carried.optional(file_carried.File(side)).write(value.file, way .. "/file")), carried.field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")), carried.field("from", carried.optional(carried.text).write(value.from, way .. "/from")) }) .. "}"
 	end
-	--: is_function(write, { rendered_texts.What, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.What)
 		local f = values.fields(value)
 		return { format = carried.text.read(f.format), text = carried.content.read(f.text), file = carried.optional(file_carried.File(side)).read(f.file), is_once = carried.boolean.read(f.is_once), from = carried.optional(carried.text).read(f.from) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.What })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.What }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.What, { carried.Side }, { carried.Carried(rendered_texts.What) })
 
 function M.Beginning(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(rendered_texts.Beginning))
 	local function write(value, way)
 		--: is(value, rendered_texts.Beginning)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")) }) .. "}"
 	end
-	--: is_function(write, { rendered_texts.Beginning, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.Beginning)
 		local f = values.fields(value)
 		return { format = carried.text.read(f.format), file = file_carried.File(side).read(f.file) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Beginning })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.Beginning }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Beginning, { carried.Side }, { carried.Carried(rendered_texts.Beginning) })
 
 function M.Rendered(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(rendered_texts.Rendered))
 	local function write(value, way)
 		--: is(value, rendered_texts.Rendered)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("html", carried.content.write(value.html, way .. "/html")), carried.field("css", carried.text.write(value.css, way .. "/css")), carried.field("next", carried.optional(carried.text).write(value.next, way .. "/next")) }) .. "}"
 	end
-	--: is_function(write, { rendered_texts.Rendered, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.Rendered)
 		local f = values.fields(value)
 		return { html = carried.content.read(f.html), css = carried.text.read(f.css), next = carried.optional(carried.text).read(f.next) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Rendered })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.Rendered }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Rendered, { carried.Side }, { carried.Carried(rendered_texts.Rendered) })
 
 function M.Block(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(rendered_texts.Block))
 	local function write(value, way)
 		--: is(value, rendered_texts.Block)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
 	end
-	--: is_function(write, { rendered_texts.Block, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.Block)
 		local f = values.fields(value)
 		return { format = carried.text.read(f.format), text = carried.content.read(f.text), number = carried.number.read(f.number) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Block })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.Block }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Block, { carried.Side }, { carried.Carried(rendered_texts.Block) })
 
 function M.Picture(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(rendered_texts.Picture))
 	local function write(value, way)
 		--: is(value, rendered_texts.Picture)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("file", carried.optional(file_carried.File(side)).write(value.file, way .. "/file")), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")) }) .. "}"
 	end
-	--: is_function(write, { rendered_texts.Picture, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.Picture)
 		local f = values.fields(value)
 		return { format = carried.text.read(f.format), file = carried.optional(file_carried.File(side)).read(f.file), address = carried.content.read(f.address), is_once = carried.boolean.read(f.is_once) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Picture })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.Picture }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Picture, { carried.Side }, { carried.Carried(rendered_texts.Picture) })
 
 function M.RenderedTexts(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(rendered_texts.RenderedTexts))
 	local function write(value, way)
 		--: is(value, rendered_texts.RenderedTexts)
 		--: is(way, String)
+		--: returns(String)
 		local at = RenderedTexts_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -150,9 +164,9 @@ function M.RenderedTexts(side)
 		RenderedTexts_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { rendered_texts.RenderedTexts, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(rendered_texts.RenderedTexts)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -170,11 +184,11 @@ function M.RenderedTexts(side)
 		RenderedTexts_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { rendered_texts.RenderedTexts })
-	local function key() return nil end
-	--: is_function(key, { rendered_texts.RenderedTexts }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.RenderedTexts, { carried.Side }, { carried.Carried(rendered_texts.RenderedTexts) })
 
 return M

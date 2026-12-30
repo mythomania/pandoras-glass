@@ -22,11 +22,11 @@ local DIRECTIONS = { ["in"] = "takes", out = "gives" }
 
 local function kind_of(format)
 	--: is(format, String)
+	--: returns(Optional(connections.Kind))
 	-- "8 bit raw midi", "32 bit raw UMP" and "32 bit float mono audio" (spa/param/audio/raw.h, pipewire/impl-port.c)
 	if format:find("midi", 1, true) or format:find("UMP", 1, true) then return "midi" end
 	return format:find("audio", 1, true) and "sound" or nil
 end
---: is_function(kind_of, { String }, { Optional(connections.Kind) })
 
 return function(options)
 	--: is(options, Options)
@@ -34,6 +34,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ connecting.Graph }, {}))
+		--: returns()
 		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
 			local read, why = json.read(output, DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
@@ -64,7 +65,6 @@ return function(options)
 			next_(graph)
 		end)
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ connecting.Graph }, {}) }, {})
 
 	local function change(steps, from, to, is_wanted, fail, next_)
 		--: is(steps, results.Steps)
@@ -73,10 +73,10 @@ return function(options)
 		--: is(is_wanted, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local program = pw_link.itself
 		running.run(options.link, steps, program.call({ is_wanted and program.wait() or program.disconnect(), program.raw(tostring(from.number)), program.raw(tostring(to.number)) }), fail, function() next_() end)
 	end
-	--: is_function(change, { results.Steps, connecting.End, connecting.End, Boolean, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- It writes all there is at first, and then what changed.
 	local hear = following.changes(options.dump, pw_dump.itself.call({ pw_dump.itself.monitor(), pw_dump.itself.no_colors() }), function(output) return output:find("\n]", 1, true) ~= nil end, nil)

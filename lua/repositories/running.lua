@@ -22,9 +22,9 @@ local M = {}
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Runner)
 	return { tools = options.tools, program = options.program, place = options.place, environment = options.environment, is_busy = options.is_busy, waiting = {}, is_running = false }
 end
---: is_function(M.new, { Options }, { Runner })
 
 --: How = { is_change = Boolean, input = Optional(String), environment = Optional(List(String)), network = Optional(Boolean) }
 function M.ask(runner, steps, call, how, fail, next_)
@@ -34,6 +34,7 @@ function M.ask(runner, steps, call, how, fail, next_)
 	--: is(how, How)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ String, String }, {}))
+	--: returns()
 	local output, said, input, environment = {}, {}, how.input, {}
 	--: is(output, List(String)); is(said, List(String)); is(environment, List(String))
 	for _, one in ipairs(runner.environment) do environment[#environment + 1] = one end
@@ -64,15 +65,24 @@ function M.ask(runner, steps, call, how, fail, next_)
 		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.tools.now_ms())
 end
---: is_function(M.ask, { Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ String, String }, {}) }, {})
 
-function M.run(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = true }, fail, function(output) next_(output) end) end
---: is_function(M.run, { Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
-function M.look(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = false }, fail, function(output) next_(output) end) end
---: is_function(M.look, { Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
+function M.run(runner, steps, call, fail, next_)
+	--: is(runner, Runner); is(steps, results.Steps); is(call, words.Call); is(fail, Function({ results.Trouble }, {}))
+	--: is(next_, Function({ String }, {}))
+	--: returns()
+	M.ask(runner, steps, call, { is_change = true }, fail, function(output) next_(output) end)
+end
+function M.look(runner, steps, call, fail, next_)
+	--: is(runner, Runner); is(steps, results.Steps); is(call, words.Call); is(fail, Function({ results.Trouble }, {}))
+	--: is(next_, Function({ String }, {}))
+	--: returns()
+	M.ask(runner, steps, call, { is_change = false }, fail, function(output) next_(output) end)
+end
 
 function M.queued(runner, start, told)
 	--: is(runner, Runner)
+	--: is(start, Function({ results.Steps, results.Told(T) }, {})); is(told, results.Told(T))
+	--: returns(results.Running)
 	local steps, has_begun, is_over = results.steps(), false, false
 	local function go_on()
 		local following = table.remove(runner.waiting, 1)
@@ -100,7 +110,6 @@ function M.queued(runner, start, told)
 		runner.tools.wake(function() told({ is = "stopped" }) end, runner.tools.now_ms())
 	end }
 end
---: is_function(M.queued, { Runner, Function({ results.Steps, results.Told(T) }, {}), results.Told(T) }, { results.Running })
 
 function M.clash(folder, tracked, wanted, steps, fail, next_)
 	--: is(folder, folders.Folder)
@@ -127,11 +136,13 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 		--: is(prefix, String)
 		--: is(is_inside, Boolean)
 		--: is(done, Function({ Optional(String) }, {}))
+		--: returns()
 		steps.now(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
 			local left = listed.value
 			local function go()
+				--: returns()
 				local entry = table.remove(left)
 				if not entry then return done(nil) end
 				local path = prefix .. entry.name
@@ -145,11 +156,9 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 				if tracked[path] then return go() end
 				return done(path)
 			end
-			--: is_function(go, {}, {})
 			go()
 		end))
 	end
-	--: is_function(look, { folders.Folder, String, Boolean, Function({ Optional(String) }, {}) }, {})
 	if not is_any then return next_(nil) end
 	look(folder, "", false, next_)
 end

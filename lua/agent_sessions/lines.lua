@@ -27,6 +27,7 @@ local function find(steps, source, told, next_)
 	--: is(source, Source)
 	--: is(told, results.Told(T))
 	--: is(next_, Function({ folders.PlacedFile, Number }, {}))
+	--: returns()
 	steps.now(folders.find(source.folder, source.name, function(result)
 		if result.is ~= "done" then return told(result) end
 		local entry = result.value
@@ -34,7 +35,6 @@ local function find(steps, source, told, next_)
 		next_(entry, entry.file.size_bytes or 0)
 	end))
 end
---: is_function(find, { results.Steps, Source, results.Told(T), Function({ folders.PlacedFile, Number }, {}) }, {})
 
 -- range(size) -> from which byte and how many. next(bytes, from, size)
 local function read(steps, source, range, told, next_)
@@ -43,8 +43,10 @@ local function read(steps, source, range, told, next_)
 	--: is(range, Function({ Number }, { Number, Number }))
 	--: is(told, results.Told(T))
 	--: is(next_, Function({ String, Number, Number }, {}))
+	--: returns()
 	local function try(left)
 		--: is(left, Number)
+		--: returns()
 		find(steps, source, told, function(entry, size)
 			local from, count = range(size)
 			if count <= 0 then return next_("", from, size) end
@@ -55,15 +57,14 @@ local function read(steps, source, range, told, next_)
 			end))
 		end)
 	end
-	--: is_function(try, { Number }, {})
 	try(TRIES)
 end
---: is_function(read, { results.Steps, Source, Function({ Number }, { Number, Number }), results.Told(T), Function({ String, Number, Number }, {}) }, {})
 
 -- The whole lines of `text`, which begins at from_byte with a new line.
 local function cut(text, from_byte)
 	--: is(text, String)
 	--: is(from_byte, Number)
+	--: returns(List(Line), Number)
 	local all, at = {}, 1
 	--: is(all, List(Line))
 	while true do
@@ -73,15 +74,16 @@ local function cut(text, from_byte)
 		at = stop + 1
 	end
 end
---: is_function(cut, { String, Number }, { List(Line), Number })
 
 function M.before(source, end_byte, told)
 	--: is(source, Source)
 	--: is(end_byte, Optional(Number))
 	--: is(told, results.Told(Lines))
+	--: returns(Running)
 	local steps, kept = results.steps(), ""
 	local function go(stop)
 		--: is(stop, Optional(Number))
+		--: returns()
 		read(steps, source, function(size)
 			local last = math.min(stop or size, size)
 			local from = math.max(0, last - PIECE)
@@ -103,16 +105,15 @@ function M.before(source, end_byte, told)
 			told(results.done(lines))
 		end)
 	end
-	--: is_function(go, { Optional(Number) }, {})
 	go(end_byte)
 	return steps.running
 end
---: is_function(M.before, { Source, Optional(Number), results.Told(Lines) }, { Running })
 
 function M.beginning(source, count_bytes, told)
 	--: is(source, Source)
 	--: is(count_bytes, Number)
 	--: is(told, results.Told(List(Line)))
+	--: returns(Running)
 	local steps = results.steps()
 	read(steps, source, function(size) return 0, math.min(size, count_bytes) end, told, function(bytes)
 		local found = cut(bytes, 0)
@@ -120,15 +121,16 @@ function M.beginning(source, count_bytes, told)
 	end)
 	return steps.running
 end
---: is_function(M.beginning, { Source, Number, results.Told(List(Line)) }, { Running })
 
 function M.each(source, take, told)
 	--: is(source, Source)
 	--: is(take, Function({ String }, {}))
 	--: is(told, results.Told(results.Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	local function go(end_byte)
 		--: is(end_byte, Optional(Number))
+		--: returns()
 		steps.now(M.before(source, end_byte, function(result)
 			if result.is ~= "done" then return told(result) end
 			for _, line in ipairs(result.value.lines) do take(line.text) end
@@ -136,16 +138,15 @@ function M.each(source, take, told)
 			if more then go(more) else told(results.nothing) end
 		end))
 	end
-	--: is_function(go, { Optional(Number) }, {})
 	go(nil)
 	return steps.running
 end
---: is_function(M.each, { Source, Function({ String }, {}), results.Told(results.Nothing) }, { Running })
 
 function M.follow(folder_changes, source, follower)
 	--: is(folder_changes, Function({ results.Follower(String) }, { Running }))
 	--: is(source, Source)
 	--: is(follower, results.Follower(Line))
+	--: returns(Running)
 	local steps, own, is_over, at, piece, is_looking, is_wanted, is_another = results.steps(), results.steady(follower), false, nil, PIECE, false, false, false
 	--: is(at, Optional(Number))
 	local look
@@ -158,6 +159,7 @@ function M.follow(folder_changes, source, follower)
 	end
 	--: is(trouble, results.Told(results.Nothing))
 	function look()
+		--: returns()
 		if is_over then return end
 		if is_looking then
 			is_wanted = true
@@ -190,7 +192,6 @@ function M.follow(folder_changes, source, follower)
 			end
 		end)
 	end
-	--: is_function(look, {}, {})
 	local changes = folder_changes({ started = function() look() end, interrupted = function(why) if not is_over then own.interrupted(why) end end, heard = function(name)
 		if name == source.name then look() end
 	end })
@@ -200,6 +201,5 @@ function M.follow(folder_changes, source, follower)
 		steps.running.stop()
 	end }
 end
---: is_function(M.follow, { Function({ results.Follower(String) }, { Running }), Source, results.Follower(Line) }, { Running })
 
 return M

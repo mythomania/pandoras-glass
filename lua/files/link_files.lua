@@ -11,13 +11,14 @@ local LONGEST = 200
 
 function M.address_of(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	return text:match("^%s*([Hh][Tt][Tt][Pp][Ss]?://%S+)%s*$")
 end
---: is_function(M.address_of, { String }, { Optional(String) })
 
 -- No folders, nothing invisible, not hidden.
 local function clean(name)
 	--: is(name, String)
+	--: returns(String)
 	name = name:gsub("%c", " "):gsub('[/\\:*?"<>|]', "-"):gsub("%s+", " ")
 	local most = LONGEST
 	while texts.size(name) > LONGEST do
@@ -26,20 +27,19 @@ local function clean(name)
 	end
 	return (name:gsub("^[%s.]+", ""):gsub("[%s.]+$", ""))
 end
---: is_function(clean, { String }, { String })
 
 function M.name(address, title)
 	--: is(address, String); is(title, Optional(String))
+	--: returns(String)
 	local out = title and clean(title) or ""
 	if out == "" then out = clean((address:gsub("^%a[%w+.-]*:/*", ""):gsub("[?#].*$", ""):gsub("/+$", ""))) end
 	return (out == "" and "Link" or out) .. ".url"
 end
---: is_function(M.name, { String, Optional(String) }, { String })
 
 function M.content(address)
 	--: is(address, String)
+	--: returns(String)
 	return "[InternetShortcut]\r\nURL=" .. address:gsub("%c", "") .. "\r\n"
 end
---: is_function(M.content, { String }, { String })
 
 return M

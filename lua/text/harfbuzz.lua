@@ -103,13 +103,17 @@ end
 
 -- hb_color_t is BGRA, blue in the high byte.
 local function color(value, fg)
+	--: is(value, Number); is(fg, Boolean)
+	--: returns(Color)
 	return { r = band(rshift(value, 8), 255), g = band(rshift(value, 16), 255), b = rshift(value, 24),
 		a = band(value, 255), fg = fg }
 end
---: is_function(color, { Number, Boolean }, { Color })
 
-local function point(x, y, kind) return { x, y, kind } end
---: is_function(point, { Number, Number, Number }, { Point })
+local function point(x, y, kind)
+	--: is(x, Number); is(y, Number); is(kind, Number)
+	--: returns(Point)
+	return { x, y, kind }
+end
 
 return function(hb, memory)
 	--: is(hb, Library)
@@ -170,6 +174,7 @@ return function(hb, memory)
 	local function read_tables(tables, is_wanted)
 		--: is(tables, font_file.Tables)
 		--: is(is_wanted, Function({ String }, { Boolean }))
+		--: returns(Map(String, View))
 		local read = {}
 		for t, one in pairs(tables) do
 			local bytes = is_wanted(t) and one.size > 0 and one:all()
@@ -177,7 +182,6 @@ return function(hb, memory)
 		end
 		return read
 	end
-	--: is_function(read_tables, { font_file.Tables, Function({ String }, { Boolean }) }, { Map(String, View) })
 
 	-- A face made of tables, e.g. the few that describe it.
 	function M.face_from_tables(tables) return wrap_face(build(tables)) end
@@ -311,6 +315,7 @@ return function(hb, memory)
 	-- The font of a face with all tables, which are read now if they weren't.
 	local function whole(font)
 		--: is(font, Font)
+		--: returns(c.hb_font_t)
 		local face = font.face
 		local split = face.split
 		if split then
@@ -323,7 +328,6 @@ return function(hb, memory)
 		end
 		return font.hb
 	end
-	--: is_function(whole, { Font }, { c.hb_font_t })
 
 	-- A face at a scale (see Units), optionally at variation axis values in
 	-- design-space coordinates, e.g. { wght = 700, wdth = 87.5 }.
@@ -360,6 +364,8 @@ return function(hb, memory)
 	-- What draws a glyph: a font, and the glyph's number in it. Those of a face that is split have only that one.
 	local function drawing(font, glyph)
 		--: is(font, Font)
+		--: is(glyph, Number)
+		--: returns(c.hb_font_t, Number)
 		local split = font.face.split
 		local known = font.by_glyph[glyph]
 		if split and known then return known, 0 end
@@ -379,7 +385,6 @@ return function(hb, memory)
 		font.by_glyph[glyph], font.kept = one, font.kept + 1
 		return one, 0
 	end
-	--: is_function(drawing, { Font, Number }, { c.hb_font_t, Number })
 
 	-- Line metrics for horizontal ("ltr") or vertical ("ttb") text, in scale
 	-- units. Falls back to synthesized values when the font has none.
@@ -398,9 +403,10 @@ return function(hb, memory)
 	end
 
 	local function extents(e)
+		--: is(e, c.hb_glyph_extents_t)
+		--: returns(Extents)
 		return { x_bearing = e:get_x_bearing(0), y_bearing = e:get_y_bearing(0), width = e:get_width(0), height = e:get_height(0) }
 	end
-	--: is_function(extents, { c.hb_glyph_extents_t }, { Extents })
 
 	-- Ink box of a glyph (Extents), in scale units. nil if the font has no
 	-- extents for it.
@@ -593,6 +599,8 @@ return function(hb, memory)
 	-- Color stops read at once.
 	local STOPS = 16
 	local function stops_of(line)
+		--: is(line, Optional(c.hb_color_line_t))
+		--: returns(Stops)
 		local stops = {}
 		--: is(stops, List(Stop))
 		if not line then return { list = stops, extend = "pad" } end
@@ -607,7 +615,6 @@ return function(hb, memory)
 		end
 		return { list = stops, extend = EXTENDS[hb.hb_color_line_get_extend(line)] or "pad" }
 	end
-	--: is_function(stops_of, { Optional(c.hb_color_line_t) }, { Stops })
 
 	-- What has been painted so far.
 	local painted = {}

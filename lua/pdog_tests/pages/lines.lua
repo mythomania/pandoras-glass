@@ -16,6 +16,7 @@ local NAMESPACED = { ["xml:lang"] = "xml lang", ["xml:space"] = "xml space", ["x
 -- As one text, with the texts together that have only a comment between them.
 local function joined(lines)
 	--: is(lines, List(Line))
+	--: returns(String)
 	local out, last = {}, nil
 	--: is(out, List(String)); is(last, Optional(Line))
 	local function done()
@@ -33,10 +34,10 @@ local function joined(lines)
 	done()
 	return table.concat(out, "\n")
 end
---: is_function(joined, { List(Line) }, { String })
 
 local function lines_of(root, contents, depth)
 	--: is(root, tree.Element); is(contents, Map(tree.Element, tree.Element)); is(depth, Number)
+	--: returns(List(Line))
 	local lines = {}
 	--: is(lines, List(Line))
 	local function add(at, says, is_text)
@@ -45,6 +46,7 @@ local function lines_of(root, contents, depth)
 	end
 	local function look(element, at)
 		--: is(element, tree.Element); is(at, Number)
+		--: returns()
 		for i, node in ipairs(element.nodes) do
 			eq(node.index, i, "the index of a node")
 			assert(node.parent == element, "a node doesn't know its parent")
@@ -64,23 +66,21 @@ local function lines_of(root, contents, depth)
 			end
 		end
 	end
-	--: is_function(look, { tree.Element, Number }, {})
 	look(root, depth)
 	return lines
 end
---: is_function(lines_of, { tree.Element, Map(tree.Element, tree.Element), Number }, { List(Line) })
 
 local function text_in(value)
 	--: is(value, Optional(json.Json))
+	--: returns(String)
 	return type(value) == "string" and value or ""
 end
---: is_function(text_in, { Optional(json.Json) }, { String })
 
 local function list_in(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(json.Json))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return {}
 end
---: is_function(list_in, { Optional(json.Json) }, { List(json.Json) })
 
 return { joined = joined, lines_of = lines_of, text_in = text_in, list_in = list_in }

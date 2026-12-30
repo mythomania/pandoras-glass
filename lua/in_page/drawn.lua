@@ -26,12 +26,13 @@ local IN_LINES, LINE = 1, 16
 
 local function told_of(e)
 	--: is(e, PointerEvent)
+	--: returns(Told)
 	return { x = e.clientX, y = e.clientY, count = e.detail == 0 and 1 or e.detail, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType }
 end
---: is_function(told_of, { PointerEvent }, { Told })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Function({}, {}))
 	local browser, root, settle, signal = o.browser, o.root, o.settle, o.signal
 	local all = {} --: is(all, List(One))
 
@@ -49,16 +50,17 @@ function M.new(o)
 
 	local function at(target)
 		--: is(target, Optional(browsers.EventTarget))
+		--: returns(Optional(One))
 		local node = browser.Element.of(target)
 		for _, one in ipairs(all) do if one.is_canvas and one.node == node then return one end end
 		return nil
 	end
-	--: is_function(at, { Optional(browsers.EventTarget) }, { Optional(One) })
 
 	-- held: what has taken the pointer, and where that was last. down: those that are down on a canvas.
 	local held, pinch, down = nil, nil, {} --: is(held, Optional(Held)); is(pinch, Optional(Pinch)); is(down, List(PointerEvent))
 	local function tell(one, is, button, e)
 		--: is(one, One); is(is, controls.PointingKind); is(button, Optional(String)); is(e, Told)
+		--: returns(Boolean)
 		local box, point = one.node.getBoundingClientRect(), one.surface.is().point
 		local x, y, before = e.x - box.left, e.y - box.top, held
 		local takes = point ~= nil and point({ is = is, button = button, x = x, y = y, w = box.width, h = box.height, dx = before and x - before.x or 0, dy = before and y - before.y or 0, count = e.count, shift = e.shift, ctrl = e.ctrl, device = e.device })
@@ -66,25 +68,24 @@ function M.new(o)
 		if is ~= "move" or takes then settle() end
 		return takes
 	end
-	--: is_function(tell, { One, controls.PointingKind, Optional(String), Told }, { Boolean })
 	local function between()
+		--: returns(Optional(Pinch))
 		local a, b = down[1], down[2]
 		if not a or not b then return nil end
 		local across, along = a.clientX - b.clientX, a.clientY - b.clientY
 		return { apart = math.max(1, math.sqrt(across * across + along * along)), x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2 }
 	end
-	--: is_function(between, {}, { Optional(Pinch) })
 	local function told_of_two(two)
 		--: is(two, Pinch)
+		--: returns(Told)
 		return { x = two.x, y = two.y, count = 1, shift = false, ctrl = false, device = "touch" }
 	end
-	--: is_function(told_of_two, { Pinch }, { Told })
 	local function index_of(e)
 		--: is(e, PointerEvent)
+		--: returns(Optional(Number))
 		for i, one in ipairs(down) do if one.pointerId == e.pointerId then return i end end
 		return nil
 	end
-	--: is_function(index_of, { PointerEvent }, { Optional(Number) })
 	local function release(e)
 		--: is(e, PointerEvent)
 		if held then tell(held.one, "release", nil, told_of(e)) end
@@ -191,6 +192,5 @@ function M.new(o)
 		end
 	end
 end
---: is_function(M.new, { Options }, { Function({}, {}) })
 
 return M

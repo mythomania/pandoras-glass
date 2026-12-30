@@ -12,14 +12,15 @@ local M = {}
 
 function M.no_answer(is_change)
 	--: is(is_change, Boolean)
+	--: returns(results.Trouble)
 	if is_change then return { is = "unclear", why = "the answer can't be understood" } end
 	return { is = "failed", why = "the answer can't be understood" }
 end
---: is_function(M.no_answer, { Boolean }, { results.Trouble })
 
 function M.trouble(outcome, is_change)
 	--: is(outcome, services.Outcome)
 	--: is(is_change, Boolean)
+	--: returns(results.Trouble)
 	if outcome.is == "refused" then return { is = "failed", why = outcome.why ~= "" and outcome.why or outcome.code } end
 	if outcome.is == "not now" then return { is = "not now", why = outcome.why, again_in_ms = outcome.after_ms } end
 	if outcome.is == "wrong" then return { is = "failed", why = table.concat(outcome.problems, "; ") } end
@@ -37,15 +38,15 @@ function M.trouble(outcome, is_change)
 	end
 	return M.no_answer(is_change)
 end
---: is_function(M.trouble, { services.Outcome, Boolean }, { results.Trouble })
 
 function M.expect(is_change, fail, next_)
 	--: is(is_change, Boolean)
+	--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ T }, {}))
+	--: returns(Function({ Optional(T), services.Outcome }, {}))
 	return function(answer, outcome)
 		if answer == nil then return fail(M.trouble(outcome, is_change)) end
 		next_(answer)
 	end
 end
---: is_function(M.expect, { Boolean, Function({ results.Trouble }, {}), Function({ T }, {}) }, { Function({ Optional(T), services.Outcome }, {}) })
 
 return M

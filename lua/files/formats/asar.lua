@@ -27,27 +27,27 @@ local HASHED = 4 * 2 ^ 20
 
 local function four(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	return (text:byte(at + 1) or 0) + (text:byte(at + 2) or 0) * 256 + (text:byte(at + 3) or 0) * 65536 + (text:byte(at + 4) or 0) * 2 ^ 24
 end
---: is_function(four, { String, Number }, { Number })
 local function as_four(value)
 	--: is(value, Number)
 	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 2 ^ 24) % 256)
 end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(Map(String, json.Json)))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return nil
 end
---: is_function(fields_of, { Optional(json.Json) }, { Optional(Map(String, json.Json)) })
 -- The four numbers before the names (chromium's base/pickle.h), or nil if it isn't one.
 local function names_bytes(head)
 	--: is(head, String)
+	--: returns(Optional(Number))
 	local count = four(head, 12)
 	if #head < 16 or four(head, 0) ~= 4 or four(head, 8) ~= 4 + count + -count % 4 or four(head, 4) ~= four(head, 8) + 4 then return nil end
 	return count
 end
---: is_function(names_bytes, { String }, { Optional(Number) })
 
 return function(tools)
 	--: is(tools, results.Tools)
@@ -81,6 +81,7 @@ return function(tools)
 				local function add(above, all)
 					--: is(above, List(String))
 					--: is(all, Map(String, json.Json))
+					--: returns()
 					local names = {}
 					--: is(names, List(String))
 					for name in pairs(all) do names[#names + 1] = name end
@@ -111,7 +112,6 @@ return function(tools)
 						else listing.problems[#listing.problems + 1] = path .. " can't be read" end
 					end
 				end
-				--: is_function(add, { List(String), Map(String, json.Json) }, {})
 				add({}, fields_of(top.files) or {})
 				next_(listing)
 			end))
@@ -121,6 +121,7 @@ return function(tools)
 	local function content(file, item)
 		--: is(file, files.File)
 		--: is(item, archives.Item)
+		--: returns(archives.Content)
 		local entry = assert(known[item])
 		return { unpacks_before_bytes = file.unpacks_before_bytes, read_part = function(range, told)
 			if entry.problem then return results.later(tools, told, results.failed(entry.problem)) end
@@ -135,7 +136,6 @@ return function(tools)
 			return steps.running
 		end }
 	end
-	--: is_function(content, { files.File, archives.Item }, { archives.Content })
 
 	-- next_ gets what the archive says of the hashes of a content.
 	local function hash(steps, whole, fail, next_)
@@ -214,6 +214,7 @@ return function(tools)
 		end
 		local function as_json(tree)
 			--: is(tree, Tree)
+			--: returns(json.Json)
 			if not fields_of(tree.fields.files) then return { is = "object", fields = tree.fields } end
 			local fields, inner = {}, {}
 			--: is(fields, Map(String, json.Json)); is(inner, Map(String, json.Json))
@@ -222,7 +223,6 @@ return function(tools)
 			fields.files = { is = "object", fields = inner }
 			return { is = "object", fields = fields }
 		end
-		--: is_function(as_json, { Tree }, { json.Json })
 		local function finish()
 			top.fields = { files = { is = "object", fields = {} } }
 			for name, value in pairs(directory.fields) do if name ~= "files" then top.fields[name] = value end end

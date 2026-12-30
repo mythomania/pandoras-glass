@@ -20,16 +20,17 @@ local M = {}
 local function find(graph, key)
 	--: is(graph, Graph)
 	--: is(key, String)
+	--: returns(Optional(End))
 	for _, one in ipairs(graph.ports) do if one.key == key then return one end end
 	return nil
 end
---: is_function(find, { Graph, String }, { Optional(End) })
 
 function M.connections(tools, look, change, follow)
 	--: is(tools, results.Tools)
 	--: is(look, Function({ Steps, Function({ results.Trouble }, {}), Function({ Graph }, {}) }, {}))
 	--: is(change, Function({ Steps, End, End, Boolean, Function({ results.Trouble }, {}), Function({}, {}) }, {}))
 	--: is(follow, Function({ results.Follower(connections.SomethingChanged) }, { results.Running }))
+	--: returns(connections.Connections)
 	local ends = weak_map()
 	--: is(ends, Map(Port, End))
 	local port_of
@@ -39,6 +40,7 @@ function M.connections(tools, look, change, follow)
 		--: is(other, Port)
 		--: is(is_wanted, Boolean)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local its = ends[other]
 		local why = not its and "this port is one of another server" or other.kind ~= own.kind and "one is for sound and the other for MIDI"
 			or other.direction == own.direction and (own.direction == "gives" and "both give, and none takes" or "both take, and none gives") or nil
@@ -55,10 +57,10 @@ function M.connections(tools, look, change, follow)
 		end)
 		return steps.running
 	end
-	--: is_function(make, { End, Port, Boolean, results.Told(results.Nothing) }, { results.Running })
 
 	port_of = function(own)
 		--: is(own, End)
+		--: returns(Port)
 		local port = { owner_name = own.owner_name, name = own.name, kind = own.kind, direction = own.direction, list_connected = function(told)
 			--: is(told, results.Told(List(Port)))
 			local steps = results.steps()
@@ -78,7 +80,6 @@ function M.connections(tools, look, change, follow)
 		ends[port] = own
 		return port
 	end
-	--: is_function(port_of, { End }, { Port })
 
 	return { list_ports = function(told)
 		--: is(told, results.Told(List(Port)))
@@ -91,6 +92,5 @@ function M.connections(tools, look, change, follow)
 		return steps.running
 	end, follow = follow }
 end
---: is_function(M.connections, { results.Tools, Function({ Steps, Function({ results.Trouble }, {}), Function({ Graph }, {}) }, {}), Function({ Steps, End, End, Boolean, Function({ results.Trouble }, {}), Function({}, {}) }, {}), Function({ results.Follower(connections.SomethingChanged) }, { results.Running }) }, { connections.Connections })
 
 return M

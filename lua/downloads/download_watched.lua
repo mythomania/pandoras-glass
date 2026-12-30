@@ -29,27 +29,30 @@ local function keeps(watcher, place)
 end
 
 function kinds.LoadedFile(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(download.LoadedFile, download.LoadedFile))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.LoadedFile, { Watcher }, { watching.Kind(download.LoadedFile, download.LoadedFile) })
 function texts.LoadedFile(value)
 	--: is(value, download.LoadedFile)
 	return watching.fields("LoadedFile", watching.field("path", watching.quoted(value.path)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)))
 end
 
 function kinds.Stage(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(download.Stage, download.Stage))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Stage, { Watcher }, { watching.Kind(download.Stage, download.Stage) })
 function texts.Stage(value)
 	--: is(value, download.Stage)
 	return watching.quoted(value)
 end
 
 function kinds.State(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(download.State, download.State))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.State, { Watcher }, { watching.Kind(download.State, download.State) })
 function texts.State(value)
 	--: is(value, download.State)
 	return watching.fields("State", watching.field("is", texts.Stage(value.is)) .. watching.field("why", watching.quoted(value.why)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)) .. watching.field("total_bytes", watching.optional_text(watching.number_text)(value.total_bytes)) .. watching.field("is_shared", watching.boolean_text(value.is_shared)) .. watching.field("files", watching.list_text(texts.LoadedFile)(value.files)))
@@ -57,13 +60,15 @@ end
 
 function kinds.Download(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(download.Download, download.Download))
 	local function unwrap(value)
 		--: is(value, download.Download)
+		--: returns(download.Download)
 		return Download_originals[value] or value
 	end
-	--: is_function(unwrap, { download.Download }, { download.Download })
 	local function wrap(value)
 		--: is(value, download.Download)
+		--: returns(download.Download)
 		local own_read_state = value.read_state
 		local own_follow = value.follow
 		local own_pause = value.pause
@@ -97,10 +102,8 @@ function kinds.Download(watcher)
 		Download_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { download.Download }, { download.Download })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Download, { Watcher }, { watching.Kind(download.Download, download.Download) })
 function texts.Download(_)
 	--: is(_, download.Download)
 	return "Download"
@@ -114,13 +117,15 @@ end
 
 function kinds.Downloads(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(download.Downloads, download.Downloads))
 	local function unwrap(value)
 		--: is(value, download.Downloads)
+		--: returns(download.Downloads)
 		return Downloads_originals[value] or value
 	end
-	--: is_function(unwrap, { download.Downloads }, { download.Downloads })
 	local function wrap(value)
 		--: is(value, download.Downloads)
+		--: returns(download.Downloads)
 		local own_start = value.start
 		local own_start_torrent = value.start_torrent
 		local own_list = value.list
@@ -158,10 +163,8 @@ function kinds.Downloads(watcher)
 		Downloads_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { download.Downloads }, { download.Downloads })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Downloads, { Watcher }, { watching.Kind(download.Downloads, download.Downloads) })
 function texts.Downloads(_)
 	--: is(_, download.Downloads)
 	return "Downloads"
@@ -176,16 +179,16 @@ end
 function M.Download(value, watcher)
 	--: is(value, download.Download)
 	--: is(watcher, Watcher)
+	--: returns(download.Download)
 	return kinds.Download(watcher).wrap(value)
 end
---: is_function(M.Download, { download.Download, Watcher }, { download.Download })
 
 function M.Downloads(value, watcher)
 	--: is(value, download.Downloads)
 	--: is(watcher, Watcher)
+	--: returns(download.Downloads)
 	return kinds.Downloads(watcher).wrap(value)
 end
---: is_function(M.Downloads, { download.Downloads, Watcher }, { download.Downloads })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -216,6 +219,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "download.Download.read_state" then
 		return texts.Download(call.on) .. ": read_state()" .. watching.result_text(texts.State)(call.result)
 	elseif call.does == "download.Download.follow" then
@@ -236,7 +240,6 @@ function M.to_text(call)
 		return texts.Downloads(call.on) .. ": limit_speed(" .. watching.optional_text(watching.number_text)(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

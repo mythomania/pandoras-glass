@@ -46,18 +46,19 @@ M.MOST_ITEMS = 2 ^ 20
 
 function M.text(text)
 	--: is(text, String)
+	--: returns(Segment)
 	return { from_byte = 0, count_bytes = #text, text = text }
 end
---: is_function(M.text, { String }, { Segment })
 function M.part(from_byte, count_bytes)
 	--: is(from_byte, Number); is(count_bytes, Number)
+	--: returns(Segment)
 	return { from_byte = from_byte, count_bytes = count_bytes, text = nil }
 end
---: is_function(M.part, { Number, Number }, { Segment })
 
 -- Normalizes a path: "" for the archive itself, or nil and why it can't be represented.
 function M.clean(path)
 	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
 	if path:sub(1, 1) == "/" then return nil, "is outside of the archive" end
 	if path:find("%z") then return nil, "has an invalid name" end
 	local parts = {}
@@ -68,7 +69,6 @@ function M.clean(path)
 	end
 	return table.concat(parts, "/"), nil
 end
---: is_function(M.clean, { String }, { Optional(String), Optional(String) })
 
 local function above(path)
 	--: is(path, String)
@@ -82,6 +82,7 @@ end
 local function state_of(file, listing)
 	--: is(file, files.File)
 	--: is(listing, Listing)
+	--: returns(State)
 	local found, is_folder, names, places, problems = {}, {}, {}, {}, {}
 	--: is(found, Map(String, Item)); is(is_folder, Set(String)); is(names, Map(String, List(String))); is(places, Map(String, List(String))); is(problems, List(String))
 	for _, problem in ipairs(listing.problems) do problems[#problems + 1] = problem end
@@ -134,7 +135,6 @@ local function state_of(file, listing)
 	for _, all in pairs(places) do table.sort(all) end
 	return { file = file, listing = listing, found = found, is_folder = is_folder, names = names, places = places, problems = problems }
 end
---: is_function(state_of, { files.File, Listing }, { State })
 
 -- Passes on all segments, one piece at a time.
 local function pour(steps, file, segments, total, take, fail, next_)
@@ -145,6 +145,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 	--: is(take, Function({ String, results.Told(Nothing) }, { Running }))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({}, {}))
+	--: returns()
 	-- Adjacent segments are read together, and short ones are combined.
 	local merged = {}
 	--: is(merged, List(Segment))
@@ -194,21 +195,21 @@ local function pour(steps, file, segments, total, take, fail, next_)
 	end
 	go_on()
 end
---: is_function(pour, { results.ProgressingSteps, files.File, List(Segment), Optional(Number), Function({ String, results.Told(Nothing) }, { Running }), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 local function writing_of(raw, make)
 	--: is(raw, Raw)
 	--: is(make, Function({}, { T }))
+	--: returns(results.Writing(T))
 	return { write = raw.write, finish = function(told)
 		return raw.finish(told, function() told(results.done(make())) end)
 	end, give_up = raw.give_up }
 end
---: is_function(writing_of, { Raw, Function({}, { T }) }, { results.Writing(T) })
 
 local function look_inside(options, archive_file, listing)
 	--: is(options, Options)
 	--: is(archive_file, files.File)
 	--: is(listing, Listing)
+	--: returns(insides.FolderInside)
 	local tools, codec, places = options.tools, options.codec, places_of.new()
 	local own = {}
 	local now = state_of(archive_file, listing)
@@ -254,21 +255,21 @@ local function look_inside(options, archive_file, listing)
 	local function still(path, version)
 		--: is(path, String)
 		--: is(version, Number)
+		--: returns(Optional(Item), Optional(String))
 		local there = now.found[path]
 		if there and (came_at[path] or 0) == version then return there, nil end
 		return nil, name_of(path) .. " has changed since it was loaded"
 	end
-	--: is_function(still, { String, Number }, { Optional(Item), Optional(String) })
 	-- Why this isn't the folder that was returned, or nil. version: nil for the outermost, which always exists
 	local function problem_of_folder(path, version)
 		--: is(path, String)
 		--: is(version, Optional(Number))
+		--: returns(Optional(String))
 		if not version then return nil end
 		if not now.is_folder[path] then return name_of(path) .. " no longer exists" end
 		if (came_at[path] or 0) ~= version then return name_of(path) .. " has changed since it was loaded" end
 		return nil
 	end
-	--: is_function(problem_of_folder, { String, Optional(Number) }, { Optional(String) })
 	-- The versions of all returned objects, to recognize them. The outermost folder has none.
 	local folder_versions = weak_map() --: is(folder_versions, Map(folders.Folder, Number))
 	local file_versions = weak_map() --: is(file_versions, Map(files.File, Number))
@@ -288,6 +289,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(segments, List(Segment))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local file, total = now.file, 0
 		for _, one in ipairs(segments) do total = total + one.count_bytes end
 		local in_pieces, whole = file.replace_in_pieces, file.replace
@@ -316,7 +318,6 @@ local function look_inside(options, archive_file, listing)
 			end)
 		end))
 	end
-	--: is_function(replace, { results.ProgressingSteps, List(Segment), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function joined(all, more)
 		--: is(all, List(Segment)); is(more, List(Segment))
@@ -328,6 +329,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(edit, Function({}, { Optional(List(Kept)), Optional(New), Optional(String) }))
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
+		--: returns(Running)
 		local steps = results.steps_with_progress()
 		queue[#queue + 1] = function(done)
 			local function fail(trouble)
@@ -349,16 +351,15 @@ local function look_inside(options, archive_file, listing)
 		tools.wake(work, tools.now_ms())
 		return steps.running
 	end
-	--: is_function(change, { Function({}, { Optional(List(Kept)), Optional(New), Optional(String) }), Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
 
 	local function all_kept(but)
 		--: is(but, Optional(String))
+		--: returns(List(Kept))
 		local kept = {}
 		--: is(kept, List(Kept))
 		for _, item in ipairs(now.listing.items) do if not but or M.clean(item.path) ~= but then kept[#kept + 1] = { item = item, path = nil, is_program = nil } end end
 		return kept
 	end
-	--: is_function(all_kept, { Optional(String) }, { List(Kept) })
 	local function is_there(path)
 		--: is(path, String)
 		return now.found[path] ~= nil or now.is_folder[path] ~= nil
@@ -366,13 +367,13 @@ local function look_inside(options, archive_file, listing)
 	-- Why nothing can be added there, or nil. path, version: of a folder
 	local function problem_of(path, version, name)
 		--: is(path, String); is(version, Optional(Number)); is(name, String)
+		--: returns(Optional(String))
 		local full = path == "" and name or path .. "/" .. name
 		local problem = problem_of_folder(path, version)
 		if problem then return problem end
 		if is_there(full) then return name .. " already exists" end
 		return nil
 	end
-	--: is_function(problem_of, { String, Optional(Number), String }, { Optional(String) })
 
 	-- begin() -> the items that stay, or nil and why not
 	local function writing_into(begin, new, fail_told, next_)
@@ -380,6 +381,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(new, New)
 		--: is(fail_told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Raw }, {}))
+		--: returns(Running)
 		local steps, before, in_pieces = results.steps_with_progress(), now, now.file.replace_in_pieces
 		local kept, why = begin()
 		if codec.needs_size and not new.size_bytes then why = "this archive format needs the file's size in advance" end
@@ -395,12 +397,12 @@ local function look_inside(options, archive_file, listing)
 						--: is(own_steps, results.Steps)
 						--: is(fail, Function({ results.Trouble }, {}))
 						--: is(after, Function({}, {}))
+						--: returns()
 						if waiting_bytes == 0 then return after() end
 						local piece = table.concat(waiting)
 						waiting, waiting_bytes = {}, 0
 						own_steps.now(outer.write(piece, function(written) if written.is == "done" then after() else fail(written) end end))
 					end
-					--: is_function(flush, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 					local writing = { write = function(piece, wrote)
 						local own_steps = results.steps()
 						length = length + #piece
@@ -448,50 +450,51 @@ local function look_inside(options, archive_file, listing)
 		end, tools.now_ms())
 		return steps.running
 	end
-	--: is_function(writing_into, { Function({}, { Optional(List(Kept)), Optional(String) }), New, Function({ results.Trouble }, {}), Function({ Raw }, {}) }, { Running })
 
 	-- Only for paths that were just checked to be files.
 	local function placed_there(path)
 		--: is(path, String)
+		--: returns(folders.PlacedFile)
 		return own.placed(path, assert((now.found[path])))
 	end
-	--: is_function(placed_there, { String }, { folders.PlacedFile })
 	local function count_places(item)
 		--: is(item, Item)
+		--: returns(Number)
 		local all = item.file_id and now.places[item.file_id]
 		return all and #all or 1
 	end
-	--: is_function(count_places, { Item }, { Number })
 	local function new_file(path, item, content, size_bytes)
 		--: is(path, String)
 		--: is(item, Optional(Item))
 		--: is(content, Optional(String))
 		--: is(size_bytes, Optional(Number))
+		--: returns(New)
 		return { path = path, is = "file", leads_to = nil, same_as = nil, is_program = item ~= nil and item.is_program == true, size_bytes = content and #content or size_bytes, content = content }
 	end
-	--: is_function(new_file, { String, Optional(Item), Optional(String), Optional(Number) }, { New })
 	local function without(path, latest)
 		--: is(path, String)
 		--: is(latest, Latest)
+		--: returns(Function({}, { Optional(List(Kept)), Optional(String) }))
 		return function()
 			local there, why = still(path, latest.version)
 			if not there then return nil, why end
 			return all_kept(path), nil
 		end
 	end
-	--: is_function(without, { String, Latest }, { Function({}, { Optional(List(Kept)), Optional(String) }) })
 
 	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 	function own.file(path, item, latest)
 		--: is(path, String)
 		--: is(item, Item)
 		--: is(latest, Latest)
+		--: returns(files.File)
 		-- Reading uses the archive as it was at this time.
 		local state, content, version = now, codec.content(now.file, item), latest.version
 		local kept_without = without(path, { version = version })
 		local function read_part(range, told)
 			--: is(range, files.Range)
 			--: is(told, results.Told(String))
+			--: returns(Running)
 			if state ~= now then
 				local there, why = still(path, version)
 				if not there then return results.later(tools, told, results.failed(why or "it no longer exists")) end
@@ -499,7 +502,6 @@ local function look_inside(options, archive_file, listing)
 			end
 			return content.read_part(range, told)
 		end
-		--: is_function(read_part, { files.Range, results.Told(String) }, { Running })
 		local count = count_places(item)
 		local function changed()
 			latest.version = came_at[path] or 0
@@ -538,11 +540,11 @@ local function look_inside(options, archive_file, listing)
 		file_versions[file] = version
 		return places.file(path, file)
 	end
-	--: is_function(own.file, { String, Item, Latest }, { files.File })
 
 	local function removing(path, latest)
 		--: is(path, String)
 		--: is(latest, Latest)
+		--: returns(Optional(Function({ results.Told(Nothing) }, { Running })))
 		if not can_change then return nil end
 		local kept_without = without(path, latest)
 		return function(told)
@@ -555,7 +557,6 @@ local function look_inside(options, archive_file, listing)
 			end)
 		end
 	end
-	--: is_function(removing, { String, Latest }, { Optional(Function({ results.Told(Nothing) }, { Running })) })
 
 	-- is_folder: includes its content. version: of the returned object. to_version: of the target folder; nil if that's the outermost, or for renaming in place
 	local function rename(path, is_folder, version, to_folder, to_version, to_name, told, next_)
@@ -567,6 +568,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(to_name, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns(Running)
 		local to = to_folder == "" and to_name or (to_folder or "") .. "/" .. to_name
 		return change(function()
 			local problem = folders.problem_of_name(to_name) or not to_folder and "the target folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
@@ -588,11 +590,11 @@ local function look_inside(options, archive_file, listing)
 			next_(to)
 		end)
 	end
-	--: is_function(rename, { String, Boolean, Number, Optional(String), Optional(Number), String, Function({ results.Trouble }, {}), Function({ String }, {}) }, { Running })
 
 	function own.placed(path, item)
 		--: is(path, String)
 		--: is(item, Item)
+		--: returns(folders.PlacedFile)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
 		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
 		local placed = { is = "file", told_by = told_by(latest.version), name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
@@ -618,10 +620,10 @@ local function look_inside(options, archive_file, listing)
 		end
 		return places.placed(path, placed)
 	end
-	--: is_function(own.placed, { String, Item }, { folders.PlacedFile })
 
 	function own.subfolder(path)
 		--: is(path, String)
+		--: returns(folders.Subfolder)
 		local name, version = name_of(path), came_at[path] or 0
 		local more = { told_by = told_by(version), is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.InAnother)
 		if can_change then
@@ -643,25 +645,26 @@ local function look_inside(options, archive_file, listing)
 		folder_versions[subfolder] = version
 		return places.subfolder(path, subfolder)
 	end
-	--: is_function(own.subfolder, { String }, { folders.Subfolder })
 
 	local function link(path, item)
 		--: is(path, String)
 		--: is(item, Item)
+		--: returns(folders.Link)
 		return { is = "link", told_by = told_by(came_at[path] or 0), name = name_of(path), leads_to = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
 	end
-	--: is_function(link, { String, Item }, { folders.Link })
 
 	-- version: nil for the outermost
 	function own.folder(path, version)
 		--: is(path, String)
 		--: is(version, Optional(Number))
+		--: returns(folders.Folder)
 		local function full(name)
 			--: is(name, String)
 			return path == "" and name or path .. "/" .. name
 		end
 		local function entry(name)
 			--: is(name, String)
+			--: returns(folders.Entry)
 			local one = full(name)
 			local item = now.found[one]
 			if not item then return own.subfolder(one) end
@@ -669,11 +672,11 @@ local function look_inside(options, archive_file, listing)
 			if item.is == "link" then return link(one, item) end
 			return { is = "other", told_by = told_by(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
 		end
-		--: is_function(entry, { String }, { folders.Entry })
 		-- next_: called once it's certain that the archive is unchanged.
 		local function looking(told, next_)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, {}))
+			--: returns(Running)
 			local steps = results.steps()
 			tools.wake(function()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
@@ -687,7 +690,6 @@ local function look_inside(options, archive_file, listing)
 			end, tools.now_ms())
 			return steps.running
 		end
-		--: is_function(looking, { Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
 		local folder = { list = function(told)
 			return looking(told, function()
 				local entries = {}
@@ -704,33 +706,33 @@ local function look_inside(options, archive_file, listing)
 		-- Checks that the name is free and the folder still exists.
 		local function free(name)
 			--: is(name, String)
+			--: returns(Optional(List(Kept)), Optional(String))
 			local problem = folders.problem_of_name(name) or problem_of(path, version, name)
 			if problem then return nil, problem end
 			return all_kept(nil), nil
 		end
-		--: is_function(free, { String }, { Optional(List(Kept)), Optional(String) })
 		local function add(new, told, next_)
 			--: is(new, New)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, {}))
+			--: returns(Running)
 			return change(function()
 				local kept, why = free(name_of(new.path))
 				return kept, new, why
 			end, told, next_)
 		end
-		--: is_function(add, { New, Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
 		-- A name containing "/" would be a different path.
 		local function checked(name, told, next_)
 			--: is(name, String)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, { Running }))
+			--: returns(Running)
 			local problem = folders.problem_of_name(name)
 			if not problem then return next_() end
 			local why = results.failed(problem)
 			tools.wake(function() told(why) end, tools.now_ms())
 			return { stop = function() end }
 		end
-		--: is_function(checked, { String, Function({ results.Trouble }, {}), Function({}, { Running }) }, { Running })
 		if can_change then
 			folder.add_file = function(file, told)
 				return checked(file.name, told, function() return add(new_file(full(file.name), nil, file.content, nil), told, function() told(results.done(placed_there(full(file.name)))) end) end)
@@ -778,14 +780,13 @@ local function look_inside(options, archive_file, listing)
 		end
 		return places.folder(path, folder)
 	end
-	--: is_function(own.folder, { String, Optional(Number) }, { folders.Folder })
 
 	return { is = "folder", folder = own.folder("", nil), problems = now.problems, loses_if_changed = loses }
 end
---: is_function(look_inside, { Options, files.File, Listing }, { insides.FolderInside })
 
 function M.format(options)
 	--: is(options, Options)
+	--: returns(insides.Format)
 	local codec = options.codec
 	return { name = codec.name, recognize = codec.recognize, look_inside = function(file, told)
 		local steps = results.steps()
@@ -796,6 +797,5 @@ function M.format(options)
 		return steps.running
 	end }
 end
---: is_function(M.format, { Options }, { insides.Format })
 
 return M

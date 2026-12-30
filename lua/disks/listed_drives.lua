@@ -40,26 +40,27 @@ local TOLD = { removable = true, optical = true } --: is(TOLD, Set(String))
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
 local function key_of(id)
 	--: is(id, String)
+	--: returns(String)
 	return (id:gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end))
 end
---: is_function(key_of, { String }, { String })
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 local function number(name, value)
 	--: is(name, String); is(value, Number)
+	--: returns(property.OwnNumber)
 	local own = { is = "number", name = name, number = value } --: is(own, property.OwnNumber)
 	return own
 end
---: is_function(number, { String, Number }, { property.OwnNumber })
 
 -- Sizes as a label has them, where a volume has no name: "8.4 MB volume", and "5.0 GB encrypted volume" for one whose name is only known once it's unlocked.
 local function size_text(bytes)
 	--: is(bytes, Number)
+	--: returns(String)
 	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1 --: is(units, List(String))
 	while bytes >= 1000 and at < #units do bytes, at = bytes / 1000, at + 1 end
 	local unit = units[at] or ""
@@ -67,15 +68,14 @@ local function size_text(bytes)
 	if bytes >= 100 then return ("%.0f %s"):format(bytes, unit) end
 	return ("%.1f %s"):format(bytes, unit)
 end
---: is_function(size_text, { Number }, { String })
 
 -- What UDisks or the kernel says, without the names of D-Bus errors before it and the period after it.
 local function reason(trouble)
 	--: is(trouble, results.Trouble)
+	--: returns(String)
 	local why = results.why(trouble):gsub("^GDBus%.Error:[%w_.]+: ", "")
 	return (why:gsub("%.+$", ""))
 end
---: is_function(reason, { results.Trouble }, { String })
 
 return function(options)
 	--: is(options, Options)
@@ -89,6 +89,7 @@ return function(options)
 	-- What is refused is said as the app says it: what was tried on what, then the reason.
 	local function say(verb, name, act, after)
 		--: is(verb, String); is(name, String); is(act, Function({ results.Told(Nothing) }, { results.Running })); is(after, Optional(Function({}, {})))
+		--: returns(Function({ results.Told(Nothing) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(Nothing))
 			return act(function(result)
@@ -100,11 +101,11 @@ return function(options)
 			end)
 		end
 	end
-	--: is_function(say, { String, String, Function({ results.Told(Nothing) }, { results.Running }), Optional(Function({}, {})) }, { Function({ results.Told(Nothing) }, { results.Running }) })
 
 	-- Opens a volume that needs no password, or with this one -> the path of its folder.
 	local function open_volume(volume, name, passphrase, told)
 		--: is(volume, disks.Volume); is(name, String); is(passphrase, Optional(String)); is(told, results.Told(String))
+		--: returns(results.Running)
 		local open = volume.open
 		if not open then return results.later(tools, told, results.failed("Can't open “" .. name .. "”: it has no file system that can be mounted.")) end
 		local steps = results.steps()
@@ -129,11 +130,11 @@ return function(options)
 		steps.now(open(hear))
 		return steps.running
 	end
-	--: is_function(open_volume, { disks.Volume, String, Optional(String), results.Told(String) }, { results.Running })
 
 	-- space: of a volume that is mounted, where it could be asked.
 	local function row_of(disk, volume, space)
 		--: is(disk, disks.Disk); is(volume, Optional(disks.Volume)); is(space, Optional(disks.Space))
+		--: returns(Known)
 		local size = volume and volume.size_bytes or disk.size_bytes
 		local name = volume and volume.label or volume and size_text(size) .. (volume.is_encrypted and " encrypted volume" or " volume") or disk.name
 		local place, is_locked = volume and volume.place, volume ~= nil and volume.is_locked
@@ -177,17 +178,17 @@ return function(options)
 		local own = { row = row, written = table.concat(parts, "\n"), is_told = TOLD[disk.kind] == true and (row.open_place ~= nil or row.unlock_place ~= nil) } --: is(own, Known)
 		return own
 	end
-	--: is_function(row_of, { disks.Disk, Optional(disks.Volume), Optional(disks.Space) }, { Known })
 
 	-- The rows of these disks, once the free space of each mounted volume is known.
 	local function rows_of(found, done)
 		--: is(found, List(disks.Disk)); is(done, Function({ List(Known) }, {}))
+		--: returns()
 		local out, left = {}, 1 --: is(out, List(Known))
 		local function finish()
+			--: returns()
 			left = left - 1
 			if left == 0 then done(out) end
 		end
-		--: is_function(finish, {}, {})
 		for _, disk in ipairs(found) do
 			-- A disk that is built in and has nothing to open is nothing a person can do anything with here.
 			if #disk.volumes == 0 and disk.kind ~= "internal" then out[#out + 1] = row_of(disk, nil, nil) end
@@ -207,11 +208,11 @@ return function(options)
 		end
 		finish()
 	end
-	--: is_function(rows_of, { List(disks.Disk), Function({ List(Known) }, {}) }, {})
 
 	-- Takes these as what there is now, and tells those who follow what is different.
 	local function take(now)
 		--: is(now, List(Known))
+		--: returns()
 		local changes, new, was_listed = { rows = {}, gone = {} }, {}, is_listed --: is(changes, rows.Changes); is(new, Map(String, Known))
 		local came = {} --: is(came, List(Known))
 		for _, one in ipairs(now) do
@@ -229,10 +230,10 @@ return function(options)
 		if #changes.rows > 0 or #changes.gone > 0 then for _, follower in ipairs({ unpack(followers) }) do follower.heard(changes) end end
 		for _, one in ipairs(came) do for _, hear in ipairs({ unpack(watchers) }) do hear(one.row.key, one.row.name) end end
 	end
-	--: is_function(take, { List(Known) }, {})
 
 	local function look(done)
 		--: is(done, Function({ Optional(String) }, {}))
+		--: returns(results.Running)
 		return all.list(function(listed)
 			if listed.is ~= "done" then return done(results.why(listed)) end
 			rows_of(listed.value, function(now)
@@ -241,7 +242,6 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(look, { Function({ Optional(String) }, {}) }, { results.Running })
 
 	local is_looking, wants_more = false, false
 	look_again = function()
@@ -258,6 +258,7 @@ return function(options)
 	end
 	local is_ticking = false
 	local function tick()
+		--: returns()
 		if not stop_following or #followers == 0 then
 			is_ticking = false
 			return
@@ -265,8 +266,8 @@ return function(options)
 		look_again()
 		tools.wake(tick, tools.now_ms() + options.again_ms)
 	end
-	--: is_function(tick, {}, {})
 	local function begin()
+		--: returns()
 		if stop_following then return end
 		local follow, stop = all.follow, function() end
 		stop_following = function()
@@ -281,14 +282,13 @@ return function(options)
 			end }).stop
 		end
 	end
-	--: is_function(begin, {}, {})
 	local function end_if_alone()
+		--: returns()
 		local stop = stop_following
 		if #followers > 0 or #watchers > 0 or not stop then return end
 		stop_following = nil
 		stop()
 	end
-	--: is_function(end_if_alone, {}, {})
 
 	local listing = { list = function(told)
 		--: is(told, results.Told(results.Part(rows.Row)))
@@ -349,19 +349,21 @@ return function(options)
 	local add_image = all.add_image
 	local function mount_image(path, told)
 		--: is(path, String); is(told, results.Told(String))
+		--: returns(results.Running)
 		local name, steps = path:match("[^/]*$") or path, results.steps()
 		if not add_image then return results.later(tools, told, results.failed("Can't mount “" .. name .. "”: not supported on this computer.")) end
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			if trouble.is == "failed" or trouble.is == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(trouble) .. ".")) end
 			told(trouble)
 		end
-		--: is_function(fail, { results.Trouble }, {})
 		steps.now(add_image(path, function(added)
 			if added.is ~= "done" then return fail(added) end
 			-- The disk is there at once; what is on it is known a moment later, when the system has looked at it.
 			local tries = 0
 			local function find()
+				--: returns()
 				tries = tries + 1
 				steps.now(all.list(function(listed)
 					if listed.is ~= "done" then return fail(listed) end
@@ -380,18 +382,18 @@ return function(options)
 						return tools.wake(again, tools.now_ms() + 200)
 					end
 					local take_out = disk and disk.take_out
-					local function give_up() told(results.failed("Can't mount “" .. name .. "”: no file system found.")) end
-					--: is_function(give_up, {}, {})
+					local function give_up()
+						--: returns()
+						told(results.failed("Can't mount “" .. name .. "”: no file system found."))
+					end
 					if take_out then return steps.now(take_out(function() give_up() end)) end
 					give_up()
 				end))
 			end
-			--: is_function(find, {}, {})
 			find()
 		end))
 		return steps.running
 	end
-	--: is_function(mount_image, { String, results.Told(String) }, { results.Running })
 
 	local made = { listing = listing, mount_image = add_image and mount_image or nil, watch_new = function(heard)
 		--: is(heard, Function({ String, String }, {}))

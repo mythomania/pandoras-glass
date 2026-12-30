@@ -12,6 +12,7 @@ local M = {}
 
 function M.find(installed, name)
 	--: is(installed, Installed); is(name, String)
+	--: returns(Optional(String))
 	if name == "" or name:find("/", 1, true) then return nil end
 	for _, folder in ipairs(installed.list_folders()) do
 		local path = folder .. "/" .. name
@@ -19,6 +20,5 @@ function M.find(installed, name)
 	end
 	return nil
 end
---: is_function(M.find, { Installed, String }, { Optional(String) })
 
 return M

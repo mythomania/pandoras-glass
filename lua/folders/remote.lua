@@ -48,6 +48,7 @@ local KINDS, RIGHTS, FOLDER = 0x10000, 0x1000, 0x4000
 -- What `ssh` says last when it gives up, as a sentence. The text is OpenSSH's own (sshconnect.c, sshconnect2.c, ssh.c).
 local function said(why, host)
 	--: is(why, String); is(host, String)
+	--: returns(String)
 	local words = why:match("^it ended: (.*)$") or why
 	if words:find("Permission denied", 1, true) then return "“" .. host .. "” refused the login." end
 	if words:find("Host key verification failed", 1, true) then return "The identity of “" .. host .. "” couldn't be verified. If its key changed, ssh's known_hosts file has to be corrected first." end
@@ -58,7 +59,6 @@ local function said(why, host)
 	if words == "closed" then return "The connection to “" .. host .. "” ended." end
 	return "The connection to “" .. host .. "” ended: " .. words
 end
---: is_function(said, { String, String }, { String })
 
 -- A stream that tells when it has ended, whoever reads it.
 local Heard = {}
@@ -83,12 +83,14 @@ function Heard:close() self.stream:close() end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Remote)
 	local tools = o.tools
 	local servers, connections, by_token, opened, makers = {}, {}, {}, {}, {}
 	--: is(servers, Map(String, Server)); is(connections, Map(String, services.Connection)); is(by_token, Map(String, String)); is(opened, Map(String, folders.Folder))
 
 	local function arguments_of(address)
 		--: is(address, addresses.Address)
+		--: returns(List(String))
 		local all = { "-s", "-a", "-x", "-o", "ClearAllForwardings=yes", "-o", "ControlMaster=no", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3" } --: is(all, List(String))
 		local port, user = address.port, address.user
 		if port then all[#all + 1], all[#all + 2] = "-p", tostring(port) end
@@ -96,18 +98,18 @@ function M.new(o)
 		all[#all + 1], all[#all + 2], all[#all + 3] = "--", address.host, "sftp"
 		return all
 	end
-	--: is_function(arguments_of, { addresses.Address }, { List(String) })
 
 	local function be(name, own, state)
 		--: is(name, String); is(own, Server); is(state, State)
+		--: returns()
 		if own.state.is == state.is and own.state.why == state.why then return end
 		own.state = state
 		o.changed(name)
 	end
-	--: is_function(be, { String, Server, State }, {})
 
 	local function server_for(address)
 		--: is(address, addresses.Address)
+		--: returns(Server, services.Connection)
 		local name = addresses.server_of(address)
 		local known, connection = servers[name], connections[name]
 		if known and connection then return known, connection end
@@ -117,6 +119,7 @@ function M.new(o)
 		local own = { token = token, state = { is = "away", why = "Not connected to “" .. address.host .. "”." }, is_held = true, inner = nil, host = address.host } --: is(own, Server)
 		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.keeping), and here the person says when.
 		local function connect()
+			--: returns(services.Connection)
 			local is_current = true
 			local inner = sftp.connect(tools, { name = reach.name, open = function(done)
 				be(name, own, { is = "connecting", why = "" })
@@ -139,7 +142,6 @@ function M.new(o)
 			end }, o.read)
 			return inner
 		end
-		--: is_function(connect, {}, { services.Connection })
 		local outer = { about = o.read.about, call = function(operation, arguments, hearing)
 			if own.is_held then
 				local why = own.state.why
@@ -167,11 +169,11 @@ function M.new(o)
 		servers[name], connections[name], by_token[token] = own, outer, name
 		return own, outer
 	end
-	--: is_function(server_for, { addresses.Address }, { Server, services.Connection })
 
 	-- The folder at a path of the server of this address. All of one server come from one call of folders.sftp, which only moves things between its own.
 	local function folder_on(address, connection, path)
 		--: is(address, addresses.Address); is(connection, services.Connection); is(path, String)
+		--: returns(folders.Folder)
 		local name = addresses.server_of(address)
 		local make = makers[name]
 		if not make then
@@ -180,16 +182,15 @@ function M.new(o)
 		end
 		return make(path)
 	end
-	--: is_function(folder_on, { addresses.Address, services.Connection, String }, { folders.Folder })
 
 	local function leave(own)
 		--: is(own, Server)
+		--: returns()
 		local inner = own.inner
 		own.inner = nil
 		local close = inner and inner.close
 		if close then close() end
 	end
-	--: is_function(leave, { Server }, {})
 
 	local remote = { open = function(text, told)
 		local address, problem = addresses.read(text, true)
@@ -200,6 +201,7 @@ function M.new(o)
 		local is_over, call = false, nil --: is(call, Optional(services.Call))
 		local function fail(outcome, what)
 			--: is(outcome, services.Outcome); is(what, String)
+			--: returns()
 			if outcome.is == "stopped" then return told({ is = "stopped" }) end
 			if outcome.is == "refused" then return told(results.failed(outcome.code == "NO_SUCH_FILE" and "“" .. what .. "” doesn't exist on “" .. address.host .. "”." or outcome.code == "PERMISSION_DENIED" and "You don't have permission to open “" .. what .. "” on “" .. address.host .. "”." or "Can't open “" .. what .. "”: " .. (outcome.why ~= "" and outcome.why or outcome.code))) end
 			if outcome.is == "not now" then return told(results.failed(outcome.why)) end
@@ -208,7 +210,6 @@ function M.new(o)
 			if outcome.is == "broken" then return told(results.failed("Can't open “" .. what .. "”: " .. outcome.why)) end
 			told(results.failed("Can't open “" .. what .. "”: the answer can't be understood"))
 		end
-		--: is_function(fail, { services.Outcome, String }, {})
 		-- The path as the machine has it, so that a folder that is renamed or left is found from its top.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { ended = function(outcome)
 			if is_over then return end
@@ -273,6 +274,5 @@ function M.new(o)
 	end } --: is(remote, Remote)
 	return remote
 end
---: is_function(M.new, { Options }, { Remote })
 
 return M

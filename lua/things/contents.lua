@@ -37,9 +37,9 @@ Incoming.__index = Incoming
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(Contents)
 	return setmetatable({ files = options.files, memory = options.memory, directory = options.directory, random = options.random, clock = options.clock }, Contents)
 end
---: is_function(M.open, { Options }, { Contents })
 
 local function in_directory(self, name)
 	--: is(self, Contents)
@@ -60,6 +60,7 @@ end
 function Contents:new_name() return "new-" .. hash.hex(self.random(16)) end
 
 function Contents:begin()
+	--: returns(Optional(Incoming), Optional(String))
 	local ok, why = self.files.make_private(self.directory)
 	if not ok then return nil, why end
 	local name = self:new_name()
@@ -67,7 +68,6 @@ function Contents:begin()
 	if not file then return nil, reason end
 	return setmetatable({ name = name, file = file, memory = self.memory }, Incoming)
 end
---: is_function(Contents.begin, { Contents }, { Optional(Incoming), Optional(String) })
 
 function Incoming:write(text)
 	--: is(text, String)
@@ -84,6 +84,7 @@ end
 function Contents:read(named, at, count)
 	--: is(named, String)
 	--: is(at, Number); is(count, Number)
+	--: returns(Optional(String), Optional(String))
 	local file, why = self.files.open(self:path(named))
 	if not file then return nil, why end
 	local bytes, reason = file:bytes(at, count)
@@ -91,17 +92,18 @@ function Contents:read(named, at, count)
 	if not bytes then return nil, reason end
 	return bytes:text(0, bytes:size())
 end
---: is_function(Contents.read, { Contents, String, Number, Number }, { Optional(String), Optional(String) })
 
 function Contents:taking(name, from)
 	--: is(name, String)
 	--: is(from, Optional(String))
+	--: returns(Step)
 	local files, to = self.files, in_directory(self, name)
 	local room, sum, size = self.memory.Bytes(PIECE), digest(self.memory), 0
 	local source, into = nil, nil
 	--: is(source, Optional(on_disk.File))
 	--: is(into, Optional(on_disk.File))
 	local function open()
+		--: returns(Boolean, Optional(String))
 		if not from then
 			local file, why = files.open(to)
 			source, into = file, file
@@ -120,15 +122,14 @@ function Contents:taking(name, from)
 		into = new
 		return new ~= nil, trouble
 	end
-	--: is_function(open, {}, { Boolean, Optional(String) })
 	local function fail(why)
 		--: is(why, Optional(String))
+		--: returns(Boolean, Optional(String), Optional(Number), Optional(String))
 		if source then source:close() end
 		if into then into:close() end
 		files.remove(to)
 		return true, nil, nil, why or "it can't be stored"
 	end
-	--: is_function(fail, { Optional(String) }, { Boolean, Optional(String), Optional(Number), Optional(String) })
 	local step = function()
 		if not source then
 			local ok, why = open()
@@ -162,7 +163,6 @@ function Contents:taking(name, from)
 	--: is(step, Step)
 	return step
 end
---: is_function(Contents.taking, { Contents, String, Optional(String) }, { Step })
 
 -- What remove of kept:finish_erasing does. A file that is newer than that was written again since, by somebody who is about to name it.
 function Contents:erase(named, time)
@@ -174,16 +174,17 @@ end
 
 local function from_hex(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	if #name ~= 64 or name:find("[^0-9a-f]") then return nil end
 	return (name:gsub("..", function(two)
 		--: is(two, String)
 		return string.char(tonumber(two, 16) or 0)
 	end))
 end
---: is_function(from_hex, { String }, { Optional(String) })
 
 function Contents:sweeping(kept)
 	--: is(kept, kept_things.Kept)
+	--: returns(Function({}, { Boolean }))
 	local names, at = self.files.list(self.directory) or {}, 0
 	return function()
 		for _ = 1, AT_ONCE do
@@ -204,7 +205,6 @@ function Contents:sweeping(kept)
 		return true
 	end
 end
---: is_function(Contents.sweeping, { Contents, kept_things.Kept }, { Function({}, { Boolean }) })
 
 M.Contents = Contents
 

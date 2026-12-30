@@ -9,9 +9,9 @@ local MOST = 1000000
 
 local function counted(count, one, many)
 	--: is(count, Number); is(one, String); is(many, String)
+	--: returns(String)
 	return ("%d %s"):format(count, count == 1 and one or many)
 end
---: is_function(counted, { Number, String, String }, { String })
 
 -- nil if it isn't to be shown, such as the place of a caret that nobody sees while the text is only read; and whether it's to be there all the time.
 return function(around, field)
@@ -28,9 +28,9 @@ return function(around, field)
 	end
 	local function line_of(at)
 		--: is(at, Number)
+		--: returns(Number)
 		return (pieces.before(content, at, pieces.lines)[1] or 0) + 1
 	end
-	--: is_function(line_of, { Number }, { Number })
 	local count = #on.selected
 	if letters == 0 then
 		if not field:can_change() then return nil, false end

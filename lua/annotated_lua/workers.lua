@@ -9,7 +9,9 @@
 -- A process is told a file once those that it seems to require are done, so it finds them kept and walks that one alone.
 --: StartedWorkers = { send = Function({ Number, String }, {}), receive = Function({}, { Optional(Number), Optional(String) }), stop = Function({}, {}) }
 local function check_all(started, count, paths, requires_of)
-	--: is_function(check_all, { StartedWorkers, Number, List(String), Function({ String }, { List(String) }) }, {})
+	--: is(started, StartedWorkers); is(count, Number); is(paths, List(String))
+	--: is(requires_of, Function({ String }, { List(String) }))
+	--: returns()
 	-- order: all files that are reached. needs[path]: how many that it requires aren't done. after[path]: those that require it
 	local order, needs, after = {}, {}, {}
 	--: is(order, List(String)); is(needs, Map(String, Number)); is(after, Map(String, List(String)))

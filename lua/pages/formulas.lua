@@ -20,13 +20,13 @@ local M = {}
 
 function M.read(source, notation, is_display)
 	--: is(source, String); is(notation, OneOf("TeX", "MathML", "Office")); is(is_display, Optional(Boolean))
+	--: returns(Optional(Element), Optional(String))
 	if notation == "TeX" then return tex.read(source, is_display or false) end
 	local element, why = nil, nil
 	if notation == "MathML" then element, why = mathml.read(source) else element, why = office.read(source) end
 	if element and is_display ~= nil then element.attributes.display = is_display and "block" or "inline" end
 	return element, why
 end
---: is_function(M.read, { String, OneOf("TeX", "MathML", "Office"), Optional(Boolean) }, { Optional(Element), Optional(String) })
 
 M.laid = laying.laid
 M.outside = mathml.outside

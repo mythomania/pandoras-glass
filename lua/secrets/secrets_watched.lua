@@ -35,15 +35,15 @@ end
 
 function kinds.KeptSecret(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.KeptSecret, KeptSecret))
 	local function note(value)
 		--: is(value, secrets.KeptSecret)
+		--: returns(KeptSecret)
 		local own = {  } --: is(own, KeptSecret)
 		return own
 	end
-	--: is_function(note, { secrets.KeptSecret }, { KeptSecret })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.KeptSecret, { Watcher }, { watching.Kind(secrets.KeptSecret, KeptSecret) })
 function texts.KeptSecret(_)
 	--: is(_, KeptSecret)
 	return "KeptSecret"
@@ -51,15 +51,15 @@ end
 
 function kinds.Note(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.Note, Note))
 	local function note(value)
 		--: is(value, secrets.Note)
+		--: returns(Note)
 		local own = { name = value.name, content = watching.content(keeps(watcher, "Note.content")).note(value.content) } --: is(own, Note)
 		return own
 	end
-	--: is_function(note, { secrets.Note }, { Note })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Note, { Watcher }, { watching.Kind(secrets.Note, Note) })
 function texts.Note(value)
 	--: is(value, Note)
 	return watching.fields("Note", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
@@ -67,13 +67,15 @@ end
 
 function kinds.Secret(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.Secret, secrets.Secret))
 	local function unwrap(value)
 		--: is(value, secrets.Secret)
+		--: returns(secrets.Secret)
 		return Secret_originals[value] or value
 	end
-	--: is_function(unwrap, { secrets.Secret }, { secrets.Secret })
 	local function wrap(value)
 		--: is(value, secrets.Secret)
+		--: returns(secrets.Secret)
 		local own_find_notes = value.find_notes
 		local own_read_secret = value.read_secret
 		local own_replace_secret = value.replace_secret
@@ -106,10 +108,8 @@ function kinds.Secret(watcher)
 		Secret_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { secrets.Secret }, { secrets.Secret })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Secret, { Watcher }, { watching.Kind(secrets.Secret, secrets.Secret) })
 function texts.Secret(value)
 	--: is(value, secrets.Secret)
 	return watching.fields("Secret", watching.field("name", watching.quoted(value.name)))
@@ -123,15 +123,15 @@ end
 
 function kinds.NewSecret(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.NewSecret, NewSecret))
 	local function note(value)
 		--: is(value, secrets.NewSecret)
+		--: returns(NewSecret)
 		local own = { name = value.name, notes = watching.list(kinds.Note(watcher)).note(value.notes) } --: is(own, NewSecret)
 		return own
 	end
-	--: is_function(note, { secrets.NewSecret }, { NewSecret })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewSecret, { Watcher }, { watching.Kind(secrets.NewSecret, NewSecret) })
 function texts.NewSecret(value)
 	--: is(value, NewSecret)
 	return watching.fields("NewSecret", watching.field("name", watching.quoted(value.name)) .. watching.field("notes", watching.list_text(texts.Note)(value.notes)))
@@ -139,13 +139,15 @@ end
 
 function kinds.OpenSecrets(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.OpenSecrets, secrets.OpenSecrets))
 	local function unwrap(value)
 		--: is(value, secrets.OpenSecrets)
+		--: returns(secrets.OpenSecrets)
 		return OpenSecrets_originals[value] or value
 	end
-	--: is_function(unwrap, { secrets.OpenSecrets }, { secrets.OpenSecrets })
 	local function wrap(value)
 		--: is(value, secrets.OpenSecrets)
+		--: returns(secrets.OpenSecrets)
 		local own_list = value.list
 		local own_add = value.add
 		local own_lock = value.lock
@@ -172,10 +174,8 @@ function kinds.OpenSecrets(watcher)
 		OpenSecrets_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { secrets.OpenSecrets }, { secrets.OpenSecrets })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.OpenSecrets, { Watcher }, { watching.Kind(secrets.OpenSecrets, secrets.OpenSecrets) })
 function texts.OpenSecrets(_)
 	--: is(_, secrets.OpenSecrets)
 	return "OpenSecrets"
@@ -189,22 +189,22 @@ end
 
 function kinds.AreOpen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.AreOpen, secrets.AreOpen))
 	local function unwrap(value)
 		--: is(value, secrets.AreOpen)
+		--: returns(secrets.AreOpen)
 		return { is = "open", secrets = kinds.OpenSecrets(watcher).unwrap(value.secrets) }
 	end
-	--: is_function(unwrap, { secrets.AreOpen }, { secrets.AreOpen })
 	local function wrap(value)
 		--: is(value, secrets.AreOpen)
+		--: returns(secrets.AreOpen)
 		return {
 			is = "open",
 			secrets = kinds.OpenSecrets(watcher).wrap(value.secrets),
 		}
 	end
-	--: is_function(wrap, { secrets.AreOpen }, { secrets.AreOpen })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.AreOpen, { Watcher }, { watching.Kind(secrets.AreOpen, secrets.AreOpen) })
 function texts.AreOpen(value)
 	--: is(value, secrets.AreOpen)
 	return watching.fields("AreOpen", watching.field("secrets", texts.OpenSecrets(value.secrets)))
@@ -217,13 +217,15 @@ end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.NeedsPassword, secrets.NeedsPassword))
 	local function unwrap(value)
 		--: is(value, secrets.NeedsPassword)
+		--: returns(secrets.NeedsPassword)
 		return NeedsPassword_originals[value] or value
 	end
-	--: is_function(unwrap, { secrets.NeedsPassword }, { secrets.NeedsPassword })
 	local function wrap(value)
 		--: is(value, secrets.NeedsPassword)
+		--: returns(secrets.NeedsPassword)
 		local own_go_on = value.go_on
 		local kept = {} --: is(kept, List(secrets.NeedsPassword))
 		local function on() return kept[1] or value end
@@ -242,10 +244,8 @@ function kinds.NeedsPassword(watcher)
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { secrets.NeedsPassword }, { secrets.NeedsPassword })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(secrets.NeedsPassword, secrets.NeedsPassword) })
 function texts.NeedsPassword(value)
 	--: is(value, secrets.NeedsPassword)
 	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
@@ -259,6 +259,7 @@ end
 
 function kinds.Opening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.Opening, secrets.Opening))
 	local function unwrap(value)
 		--: is(value, secrets.Opening)
 		if value.is == "open" then return kinds.AreOpen(watcher).unwrap(value)
@@ -271,7 +272,6 @@ function kinds.Opening(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Opening, { Watcher }, { watching.Kind(secrets.Opening, secrets.Opening) })
 function texts.Opening(value)
 	--: is(value, secrets.Opening)
 		if value.is == "open" then return texts.AreOpen(value)
@@ -286,13 +286,15 @@ end
 
 function kinds.Secrets(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(secrets.Secrets, secrets.Secrets))
 	local function unwrap(value)
 		--: is(value, secrets.Secrets)
+		--: returns(secrets.Secrets)
 		return Secrets_originals[value] or value
 	end
-	--: is_function(unwrap, { secrets.Secrets }, { secrets.Secrets })
 	local function wrap(value)
 		--: is(value, secrets.Secrets)
+		--: returns(secrets.Secrets)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(secrets.Secrets))
 		local function on() return kept[1] or value end
@@ -306,10 +308,8 @@ function kinds.Secrets(watcher)
 		Secrets_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { secrets.Secrets }, { secrets.Secrets })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Secrets, { Watcher }, { watching.Kind(secrets.Secrets, secrets.Secrets) })
 function texts.Secrets(_)
 	--: is(_, secrets.Secrets)
 	return "Secrets"
@@ -324,30 +324,30 @@ end
 function M.Secret(value, watcher)
 	--: is(value, secrets.Secret)
 	--: is(watcher, Watcher)
+	--: returns(secrets.Secret)
 	return kinds.Secret(watcher).wrap(value)
 end
---: is_function(M.Secret, { secrets.Secret, Watcher }, { secrets.Secret })
 
 function M.OpenSecrets(value, watcher)
 	--: is(value, secrets.OpenSecrets)
 	--: is(watcher, Watcher)
+	--: returns(secrets.OpenSecrets)
 	return kinds.OpenSecrets(watcher).wrap(value)
 end
---: is_function(M.OpenSecrets, { secrets.OpenSecrets, Watcher }, { secrets.OpenSecrets })
 
 function M.NeedsPassword(value, watcher)
 	--: is(value, secrets.NeedsPassword)
 	--: is(watcher, Watcher)
+	--: returns(secrets.NeedsPassword)
 	return kinds.NeedsPassword(watcher).wrap(value)
 end
---: is_function(M.NeedsPassword, { secrets.NeedsPassword, Watcher }, { secrets.NeedsPassword })
 
 function M.Secrets(value, watcher)
 	--: is(value, secrets.Secrets)
 	--: is(watcher, Watcher)
+	--: returns(secrets.Secrets)
 	return kinds.Secrets(watcher).wrap(value)
 end
---: is_function(M.Secrets, { secrets.Secrets, Watcher }, { secrets.Secrets })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -379,6 +379,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "secrets.Secret.find_notes" then
 		return texts.Secret(call.on) .. ": find_notes()" .. watching.result_text(watching.list_text(texts.Note))(call.result)
 	elseif call.does == "secrets.Secret.read_secret" then
@@ -399,7 +400,6 @@ function M.to_text(call)
 		return texts.Secrets(call.on) .. ": open()" .. watching.result_text(texts.Opening)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

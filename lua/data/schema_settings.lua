@@ -7,7 +7,9 @@ local M = {}
 --: Association = { pattern = String, address = String }
 --: Settings = { off = Set(String), files = List(Association) }
 
-function M.none() return { off = {}, files = {} } end
---: is_function(M.none, {}, { Settings })
+function M.none()
+	--: returns(Settings)
+	return { off = {}, files = {} }
+end
 
 return M

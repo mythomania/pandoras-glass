@@ -27,6 +27,7 @@ local OWN = { exif = true, iptc = true } --: is(OWN, Set(String))
 -- "exif:Model=X" and "comment=Y". A value can have several lines.
 local function about_of(text)
 	--: is(text, String)
+	--: returns(films.About)
 	local about, last = {}, nil
 	--: is(about, films.About)
 	--: is(last, Optional(String))
@@ -43,7 +44,6 @@ local function about_of(text)
 	end
 	return about
 end
---: is_function(about_of, { String }, { films.About })
 
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
@@ -57,6 +57,7 @@ return function(workshop, memory)
 		--: is(width, Number)
 		--: is(height, Number)
 		--: is(changes_colors, Boolean)
+		--: returns(pictures.Picture)
 		local inputs, sum = { { ending = "picture", content = content } }, 0
 		--: is(inputs, List(workshops.Input))
 		if changes_colors then inputs[2] = { ending = "icc", content = profiles.srgb() } end
@@ -80,7 +81,6 @@ return function(workshop, memory)
 			end, told)
 		end } }
 	end
-	--: is_function(given, { String, String, List(Shown), Number, Number, Boolean }, { pictures.Picture })
 
 	return { open = function(file, told)
 		--: is(file, files.File)
@@ -112,19 +112,19 @@ return function(workshop, memory)
 						if TURNED[first.orientation] then width, height = height, width end
 						local function look_for_exif(profile)
 							--: is(profile, Optional(String))
+							--: returns()
 							local is_usable = profile ~= nil and profiles.is_usable(profile)
 							if profile and not is_usable then losses[#losses + 1] = { what = "what its colors mean", why = "its profile isn't one that is known here. They are taken for sRGB" } end
 							local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
 							local function tell(exif)
 								--: is(exif, Optional(String))
+								--: returns()
 								local opened = { picture = picture, icc_profile = profile, exif = exif, about = about, close = function() end } --: is(opened, opening.OpenedPicture)
 								bench.tell(results.with_losses(opened, losses))
 							end
-							--: is_function(tell, { Optional(String) }, {})
 							if not ("\n" .. (rest or "")):find("\nexif:") then return tell(nil) end
 							bench.run(command.call({ command.raw(name .. "[0]"), command.raw("exif:-") }), nil, function(exif) tell(profiles.turned_right((exif:gsub("^Exif%z%z", "")))) end)
 						end
-						--: is_function(look_for_exif, { Optional(String) }, {})
 						if not described or described == "" then return look_for_exif(nil) end
 						bench.run(command.call({ command.raw(name .. "[0]"), command.raw("icc:-") }), nil, function(profile) look_for_exif(profile) end)
 					end)

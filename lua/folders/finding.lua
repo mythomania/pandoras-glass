@@ -47,10 +47,12 @@ local AT_ONCE = 64
 
 function M.list_below(tools, folder)
 	--: is(tools, results.Tools); is(folder, folders.Folder)
+	--: returns(Function({ results.Told(results.Part(Found)) }, { Running }))
 	local walk = nil
 	--: is(walk, Optional(Function({ Left, results.Told(results.Part(Found)) }, { Running })))
 	local function part_of(left, losses)
 		--: is(left, Optional(Left)); is(losses, List(results.Loss))
+		--: returns(results.Result(results.Part(Found)))
 		local items, again = {}, walk
 		--: is(items, List(Found))
 		if left and not left.list then
@@ -61,7 +63,6 @@ function M.list_below(tools, folder)
 		local next_left = left
 		return results.part(items, next_left and again and function(more) return again(next_left, more) end or nil, losses)
 	end
-	--: is_function(part_of, { Optional(Left), List(results.Loss) }, { results.Result(results.Part(Found)) })
 	walk = function(left, told)
 		local list, names, none = left.list, left.folder_names, {}
 		--: is(none, List(results.Loss))
@@ -99,11 +100,11 @@ function M.list_below(tools, folder)
 	local all = walk
 	return function(told) return all({ folder_names = {}, list = function(told_first) return folder.list(told_first) end, known = {}, at = 1, below = nil }, told) end
 end
---: is_function(M.list_below, { results.Tools, folders.Folder }, { Function({ results.Told(results.Part(Found)) }, { Running }) })
 
 -- wanted: properties are only read from files that don't match these conditions without them; nil: from all
 local function asking(read_text, read_properties, wanted)
 	--: is(read_text, Optional(file_finding.ReadText)); is(read_properties, Optional(file_finding.ReadProperties)); is(wanted, Optional(List(property.Condition)))
+	--: returns(sources.AskFor(Found))
 	return function(steps, one, fail, next_)
 		--: is(steps, results.Steps); is(one, Found); is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
@@ -124,26 +125,25 @@ local function asking(read_text, read_properties, wanted)
 		end, more_of)
 	end
 end
---: is_function(asking, { Optional(file_finding.ReadText), Optional(file_finding.ReadProperties), Optional(List(property.Condition)) }, { sources.AskFor(Found) })
 
 M.asking = asking
 
 function M.findable(tools, folder, read_text, read_properties)
 	--: is(read_properties, Optional(file_finding.ReadProperties))
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
+	--: returns(finding.Findable(Found))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		return finding.by_asking(M.list_below(tools, folder), asking(read_text, read_properties, conditions)).find(conditions, told)
 	end }
 end
---: is_function(M.findable, { results.Tools, folders.Folder, Optional(file_finding.ReadText), Optional(file_finding.ReadProperties) }, { finding.Findable(Found) })
 
 -- By default, only for places that the user has opened as a source (docs/finding.md). This is the only place that decides it.
 function M.read_text_if(is_opened, read_text)
 	--: is(is_opened, Boolean); is(read_text, file_finding.ReadText)
+	--: returns(Optional(file_finding.ReadText))
 	return is_opened and read_text or nil
 end
---: is_function(M.read_text_if, { Boolean, file_finding.ReadText }, { Optional(file_finding.ReadText) })
 
 -- A file that is being written is reported at once and then in these intervals, doubling each time. The first is long enough for modification times to differ (finding.changes).
 local SOON_MS, LATE_MS = 3000, 5 * 60 * 1000
@@ -157,6 +157,7 @@ end
 
 function M.source(options)
 	--: is(options, ToFind)
+	--: returns(sources.Source(Found))
 	local tools, outer = options.tools, options.folder
 	local can_follow = outer.follow_changes ~= nil
 	local tell, followed, count_followed, are_some_left, is_waiting, recent = nil, {}, 0, false, false, {}
@@ -165,10 +166,10 @@ function M.source(options)
 	local about, most_followed = options.about or function() return "" end, options.most_followed or MOST_FOLLOWED
 	local function stamp_of(entry)
 		--: is(entry, folders.Entry)
+		--: returns(String)
 		local own = entry.is == "file" and changes.stamp(entry.file, tools.unix_time()) or entry.is ~= "file" and entry.is or ""
 		return own ~= "" and own .. about(entry) or ""
 	end
-	--: is_function(stamp_of, { folders.Entry }, { String })
 	local function path_of(found)
 		--: is(found, Found)
 		return in_it(table.concat(found.folder_names, "/"), found.entry.name)
@@ -176,6 +177,7 @@ function M.source(options)
 
 	local function unfollow(path)
 		--: is(path, String)
+		--: returns()
 		for own, running in pairs(followed) do
 			if own == path or own:sub(1, #path + 1) == path .. "/" then
 				followed[own], count_followed = nil, count_followed - 1
@@ -183,11 +185,11 @@ function M.source(options)
 			end
 		end
 	end
-	--: is_function(unfollow, { String }, {})
 	local follow_one
 	-- For the content of a new folder.
 	local function follow_below(path, folder)
 		--: is(path, String); is(folder, folders.Folder)
+		--: returns()
 		follow_one(path, folder)
 		local function hear(part)
 			--: is(part, results.Result(results.Part(Found)))
@@ -206,9 +208,9 @@ function M.source(options)
 		--: is(hear, results.Told(results.Part(Found)))
 		M.list_below(tools, folder)(hear)
 	end
-	--: is_function(follow_below, { String, folders.Folder }, {})
 	local function wait(path, own)
 		--: is(path, String); is(own, Recent)
+		--: returns()
 		tools.wake(function()
 			local hear = tell
 			if not hear then return end
@@ -221,9 +223,9 @@ function M.source(options)
 			wait(path, own)
 		end, tools.now_ms() + own.ms)
 	end
-	--: is_function(wait, { String, Recent }, {})
 	local function heard(path, folder, name)
 		--: is(path, String); is(folder, folders.Folder); is(name, String)
+		--: returns()
 		local own, hear = in_it(path, name), tell
 		if not hear then return end
 		local known = recent[own]
@@ -242,9 +244,9 @@ function M.source(options)
 			if not followed[own] then follow_below(own, entry) end
 		end)
 	end
-	--: is_function(heard, { String, folders.Folder, String }, {})
 	follow_one = function(path, folder)
 		--: is(path, String); is(folder, folders.Folder)
+		--: returns()
 		local follow = folder.follow_changes
 		if not tell or followed[path] then return end
 		if not follow or count_followed >= most_followed then
@@ -263,7 +265,6 @@ function M.source(options)
 			are_some_left = true
 		end })
 	end
-	--: is_function(follow_one, { String, folders.Folder }, {})
 
 	return { list_changes = function(known, told)
 		local steps, there = results.steps(), { [""] = true }
@@ -272,6 +273,7 @@ function M.source(options)
 		follow_one("", outer)
 		local function hear(tell_part)
 			--: is(tell_part, results.Told(changes.Changes(Found)))
+			--: returns(results.Told(results.Part(Found)))
 			return function(part)
 				--: is(part, results.Result(results.Part(Found)))
 				if part.is ~= "done" then return tell_part(part) end
@@ -311,7 +313,6 @@ function M.source(options)
 				end))
 			end
 		end
-		--: is_function(hear, { results.Told(changes.Changes(Found)) }, { results.Told(results.Part(Found)) })
 		steps.now(M.list_below(tools, outer)(hear(told)))
 		return steps.running
 	end, find_several = function(keys, told_all)
@@ -319,6 +320,7 @@ function M.source(options)
 		local known, lookups = { [""] = { folder = outer, trouble = nil, waiting = nil } }, {} --: is(known, Map(String, Lookup)); is(lookups, List(Running))
 		local function find_folder(path, next_)
 			--: is(path, String); is(next_, Function({ Lookup }, {}))
+			--: returns()
 			local there = known[path]
 			if there then
 				local waiting = there.waiting
@@ -347,7 +349,6 @@ function M.source(options)
 				end)
 			end)
 		end
-		--: is_function(find_folder, { String, Function({ Lookup }, {}) }, {})
 		local running = sources.one_by_one(function(key, told)
 			local steps, path = results.steps(), key:match("^(.*)/[^/]*$") or ""
 			find_folder(path, function(own)
@@ -385,6 +386,5 @@ function M.source(options)
 		return all
 	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. OWN .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
---: is_function(M.source, { ToFind }, { sources.Source(Found) })
 
 return M

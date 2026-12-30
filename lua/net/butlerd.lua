@@ -26,18 +26,19 @@ local SIMPLE = { string = { is = "text" }, number = { is = "number", is_whole = 
 
 local function type_of(text)
 	--: is(text, String)
+	--: returns(types.Type)
 	local inner = text:match("^(.*)%[%]$")
 	if inner then return { is = "list", of = type_of(inner) } end
 	local value = text:match("^{ %[key: string%]: (.*) }$")
 	if value then return { is = "record", fields = {}, others = type_of(value) } end
 	return SIMPLE[text] or { is = "named", name = text }
 end
---: is_function(type_of, { String }, { types.Type })
 
 -- is_asked: what is missing in what it says is "" or 0, and left out by some of its versions.
 local function record_of(value, is_asked)
 	--: is(value, Optional(Json))
 	--: is(is_asked, Boolean)
+	--: returns(types.Record)
 	local own = schema.fields(value)
 	local all = {}
 	--: is(all, List(types.Field))
@@ -48,10 +49,10 @@ local function record_of(value, is_asked)
 	end
 	return { is = "record", fields = all, others = { is = "anything", why = "" } }
 end
---: is_function(record_of, { Optional(Json), Boolean }, { types.Record })
 
 function M.read(document)
 	--: is(document, Json)
+	--: returns(services.Service)
 	local all = schema.fields(document)
 	if not all then error("this isn't butlerd's description", 0) end
 	local names, operations = {}, {}
@@ -81,17 +82,16 @@ function M.read(document)
 	end
 	return { name = "butlerd", about = "", operations = operations, names = names, gaps = {} }
 end
---: is_function(M.read, { Json }, { services.Service })
 
 function M.connect(tools, reach, about, options)
 	--: is(tools, connections.Tools)
 	--: is(reach, streams.Reach)
 	--: is(about, services.Service)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	return connections.connect(tools, reach, about, { answer = options.answer, hear = options.hear, lost = function() end, begin = function(peer, done)
 		peer.ask("Meta.Authenticate", { secret = options.secret }, function(_, failure) done(failure and "it doesn't take the secret") end)
 	end })
 end
---: is_function(M.connect, { connections.Tools, streams.Reach, services.Service, Options }, { services.Connection })
 
 return M

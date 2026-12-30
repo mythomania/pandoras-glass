@@ -14,6 +14,7 @@ local max, min = math.max, math.min
 
 function M.button(o)
 	--: is(o, ButtonOptions)
+	--: returns(controls.Is)
 	return {
 		role = "button", name = o.name, disabled = o.disabled, focusable = true, stays = o.stays,
 		press = function() o.press() end,
@@ -25,13 +26,13 @@ function M.button(o)
 		end,
 	}
 end
---: is_function(M.button, { ButtonOptions }, { controls.Is })
 
 -- go(): the link was activated.
 --: LinkOptions = { name = String, go = Function({}, {}) }
 
 function M.link(o)
 	--: is(o, LinkOptions)
+	--: returns(controls.Is)
 	return {
 		role = "link", name = o.name, focusable = true,
 		press = function() o.go() end,
@@ -42,24 +43,24 @@ function M.link(o)
 		end,
 	}
 end
---: is_function(M.link, { LinkOptions }, { controls.Is })
 
 -- A button that shows or hides the content below it. set(open): called with the new state.
 --: UnfoldOptions = { name = String, open = Boolean, set = Function({ Boolean }, {}) }
 
 function M.unfold(o)
 	--: is(o, UnfoldOptions)
+	--: returns(controls.Is)
 	local is = M.button({ name = o.name, press = function() o.set(not o.open) end })
 	is.expanded = o.open
 	return is
 end
---: is_function(M.unfold, { UnfoldOptions }, { controls.Is })
 
 -- checked: "true", "false", or "mixed" if it represents several different values. set is called with the new state.
 --: CheckboxOptions = { name = String, checked = String, set = Function({ Boolean }, {}), disabled = Optional(Boolean) }
 
 function M.checkbox(o)
 	--: is(o, CheckboxOptions)
+	--: returns(controls.Is)
 	local function change() o.set(o.checked ~= "true") end
 	return {
 		role = "checkbox", name = o.name, checked = o.checked, disabled = o.disabled, focusable = true,
@@ -71,7 +72,6 @@ function M.checkbox(o)
 		end,
 	}
 end
---: is_function(M.checkbox, { CheckboxOptions }, { controls.Is })
 
 -- A modal dialog. Its first control gets the focus unless another one
 -- requests it. close(): called for Escape.
@@ -79,13 +79,13 @@ end
 
 function M.dialog(o)
 	--: is(o, DialogOptions)
+	--: returns(controls.Is)
 	return { role = "dialog", name = o.name, modal = true, key = function(e)
 		if e.key ~= "escape" then return false end
 		if not e.again then o.close() end
 		return true
 	end }
 end
---: is_function(M.dialog, { DialogOptions }, { controls.Is })
 
 -- bar: the one that was given to the view. least: the minimum size of the thumb, as when drawing it (bar.thumb). track(from, before):
 -- called when the track beside the thumb is pressed, since desktops differ in what this does. from: the scroll position that would center the
@@ -95,6 +95,7 @@ end
 
 function M.scroll_bar(o)
 	--: is(o, BarOptions)
+	--: returns(controls.Is)
 	local bar = o.bar
 	return {
 		role = "scrollbar", name = o.name, bar = bar, stays = true, across = o.across,
@@ -116,6 +117,5 @@ function M.scroll_bar(o)
 		end,
 	}
 end
---: is_function(M.scroll_bar, { BarOptions }, { controls.Is })
 
 return M

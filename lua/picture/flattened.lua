@@ -40,21 +40,21 @@ M.FORMATS = {
 
 function M.find(mimetype)
 	--: is(mimetype, String)
+	--: returns(Optional(Format))
 	local said = mimetype:gsub("^%s+", ""):gsub("%s+$", "")
 	for _, format in ipairs(M.FORMATS) do
 		for _, one in ipairs(format.mimetypes) do if one == said then return format end end
 	end
 	return nil
 end
---: is_function(M.find, { String }, { Optional(Format) })
 
 local function read_number(text, at, count)
 	--: is(text, String); is(at, Number); is(count, Number)
+	--: returns(Number)
 	local value = 0
 	for i = at + count - 1, at, -1 do value = value * 256 + (text:byte(i) or 0) end
 	return value
 end
---: is_function(read_number, { String, Number, Number }, { Number })
 
 -- The longest of M.FORMATS' mimetypes fits in this.
 local LONGEST = 64
@@ -62,6 +62,7 @@ local LONGEST = 64
 -- By the local file header of the first entry (APPNOTE.TXT 4.3.7): 30 bytes, then its name, an extra field and its content. Only an entry that isn't compressed can be read here.
 function M.recognize(begins)
 	--: is(begins, String)
+	--: returns(Optional(Format))
 	if begins:sub(1, 4) ~= "PK\3\4" or begins:sub(31, 38) ~= "mimetype" or read_number(begins, 27, 2) ~= 8 or read_number(begins, 9, 2) ~= 0 then return nil end
 	local from, size = 39 + read_number(begins, 29, 2), read_number(begins, 19, 4)
 	-- With bit 3 of the flags, the size comes after the content, which then ends where the next entry or the directory begins.
@@ -69,16 +70,15 @@ function M.recognize(begins)
 	if size < 1 or size > LONGEST or from + size - 1 > #begins then return nil end
 	return M.find(begins:sub(from, from + size - 1))
 end
---: is_function(M.recognize, { String }, { Optional(Format) })
 
 function M.has_ending(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local ending = (name:match("%.([^.]+)$") or ""):lower()
 	for _, format in ipairs(M.FORMATS) do
 		for _, one in ipairs(format.endings) do if one == ending then return true end end
 	end
 	return false
 end
---: is_function(M.has_ending, { String }, { Boolean })
 
 return M

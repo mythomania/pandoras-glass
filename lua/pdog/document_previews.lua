@@ -33,25 +33,26 @@ end
 
 local function new(tools, document, o)
 	--: is(tools, results.Tools); is(document, documents.Document); is(o, way.Drawing)
+	--: returns(Preview)
 	local person = o.person
 	local function style_of(letters)
 		--: is(letters, String)
+		--: returns(layouts.Wanted)
 		local lettered = person.lettered
 		return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
 	end
-	--: is_function(style_of, { String }, { layouts.Wanted })
 	local function look()
+		--: returns(from_document.Look)
 		local now = o.seen().document
 		local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
 		return { text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = o.size,
 			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, marked = raised }
 	end
-	--: is_function(look, {}, { from_document.Look })
 	local function halo()
+		--: returns(Optional(lists.Halo))
 		local now = o.seen().document.halo
 		return now and { color = now.color, wide = now.wide } or nil
 	end
-	--: is_function(halo, {}, { Optional(lists.Halo) })
 	local function image(_, told) return results.later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.ReadPicture)
 	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, look = look, is_dark = function() return false end, image = image, is_clear = true,
@@ -90,29 +91,28 @@ local function new(tools, document, o)
 		draws[i] = draw
 	end
 	local function make()
+		--: returns(elements.Element)
 		local pieces = {} --: is(pieces, List(elements.Element))
 		for i, draw in ipairs(draws) do pieces[i] = { kind = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
 		-- Drawings right in a group aren't cut off by it.
 		return { kind = "group", key = "preview", arrange = whole, clip = { border = 0, round = o.seen().round.control * 0.5 }, children = { { kind = "group", key = "pieces", arrange = fitted, children = pieces } } }
 	end
-	--: is_function(make, {}, { elements.Element })
 	return setmetatable({ bar = bars.new(), is_still = true, make = make }, Preview)
 end
---: is_function(new, { results.Tools, documents.Document, way.Drawing }, { Preview })
 
 function Preview:element(key)
 	--: is(key, String)
+	--: returns(elements.Element)
 	return elements.part(key, self.make)
 end
---: is_function(Preview.element, { Preview, String, Boolean }, { elements.Element })
 --: extends(Preview, shown.Shown)
 
 function M.small(tools, document)
 	--: is(tools, results.Tools); is(document, documents.Document)
+	--: returns(way.Small)
 	local own = formats.beginning(document)
 	local small = { picture = nil, text = documents.plain(own.blocks), drawn = function(o) return new(tools, own, o) end } --: is(small, way.Small)
 	return small
 end
---: is_function(M.small, { results.Tools, documents.Document }, { way.Small })
 
 return M

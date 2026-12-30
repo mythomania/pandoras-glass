@@ -33,12 +33,13 @@ local PROGRESS_MS = 500
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Uploading)
 	local browser, bytes, reach, now_ms = o.browser, o.bytes, o.reach, o.now_ms
 	local running = {} --: is(running, List(Running))
 	local function end_of(state)
@@ -162,6 +163,5 @@ function M.new(o)
 		return is_any
 	end }
 end
---: is_function(M.new, { Options }, { Uploading })
 
 return M

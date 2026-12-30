@@ -140,6 +140,7 @@ end
 -- The last column where there's anything to see.
 local function end_of(row)
 	--: is(row, Row)
+	--: returns(Number)
 	if not row.is_filled then return row.used end
 	local last = #row.styles
 	while last > row.used do
@@ -149,7 +150,6 @@ local function end_of(row)
 	end
 	return last
 end
---: is_function(end_of, { Row }, { Number })
 
 M.shown_columns = end_of
 
@@ -183,20 +183,21 @@ end
 local function moved(mark, by)
 	--: is(mark, Mark)
 	--: is(by, Number)
+	--: returns(Mark)
 	return { is = mark.is, column = mark.column + by, exit_code = mark.exit_code }
 end
---: is_function(moved, { Mark, Number }, { Mark })
 local function moved_picture(one, by)
 	--: is(one, Placed)
 	--: is(by, Number)
+	--: returns(Placed)
 	return { picture = one.picture, column = one.column + by, columns = one.columns, rows = one.rows, part = one.part, shift_x = one.shift_x, shift_y = one.shift_y,
 		order = one.order, name = one.name }
 end
---: is_function(moved_picture, { Placed, Number }, { Placed })
 
 -- Many Stretches as few: two that touch and look the same are one again. Each text is put together once, so that a line of any length takes no longer than what is in it.
 local function gathered(list)
 	--: is(list, List(Stretch))
+	--: returns(List(Stretch))
 	local out, at = {}, 1
 	--: is(out, List(Stretch))
 	while true do
@@ -217,12 +218,12 @@ local function gathered(list)
 		end
 	end
 end
---: is_function(gathered, { List(Stretch) }, { List(Stretch) })
 
 
 function M.line_of(list, number)
 	--: is(list, List(Row))
 	--: is(number, Number)
+	--: returns(Line)
 	local out, marks, pictures, shift = {}, {}, {}, 0
 	--: is(out, List(Stretch)); is(marks, List(Mark)); is(pictures, List(Placed))
 	for i, row in ipairs(list) do
@@ -235,11 +236,11 @@ function M.line_of(list, number)
 	end
 	return { number = number, stretches = gathered(out), columns = shift, marks = marks, pictures = pictures }
 end
---: is_function(M.line_of, { List(Row), Number }, { Line })
 
 -- The Lines of a list, which has one at least, as one that has the number of the first.
 function M.join(list)
 	--: is(list, List(Line))
+	--: returns(Line)
 	local out, marks, pictures, shift = {}, {}, {}, 0
 	--: is(out, List(Stretch)); is(marks, List(Mark)); is(pictures, List(Placed))
 	for _, line in ipairs(list) do
@@ -253,7 +254,6 @@ function M.join(list)
 	local first = list[1]
 	return { number = first and first.number or 0, stretches = gathered(out), columns = shift, marks = marks, pictures = pictures }
 end
---: is_function(M.join, { List(Line) }, { Line })
 
 -- Rows as one string each: how it looks, a line feed, and the text. Tables would take four times as long, nearly all of it for collecting them again.
 local Packer = {}
@@ -282,6 +282,7 @@ end
 function Packer:pack(row, last)
 	--: is(row, Row)
 	--: is(last, Number)
+	--: returns(Optional(String))
 	if #row.marks > 0 or #row.pictures > 0 then return nil end
 	local text, styles, buffer, count, column = row.text, row.styles, self.buffer, 0, 1
 	while column <= last do
@@ -306,11 +307,11 @@ function Packer:pack(row, last)
 	end
 	return concat(buffer, " ", 1, count) .. "\n" .. concat(text, "", 1, last)
 end
---: is_function(Packer.pack, { Packer, Row, Number }, { Optional(String) })
 
 function Packer:line(packed, number)
 	--: is(packed, String)
 	--: is(number, Number)
+	--: returns(Line)
 	local out, column, at = {}, 1, (packed:find("\n", 1, true) or 0) + 1
 	--: is(out, List(Stretch))
 	for kind, look, cells, bytes in packed:sub(1, at - 2):gmatch("(%d+) (%d+) (%d+) (%d+)") do
@@ -320,7 +321,6 @@ function Packer:line(packed, number)
 	end
 	return { number = number, stretches = out, columns = column - 1, marks = {}, pictures = {} }
 end
---: is_function(Packer.line, { Packer, String, Number }, { Line })
 
 -- How many columns of a row are a part of its line.
 function M.columns_of(row)
@@ -331,19 +331,20 @@ end
 -- What is in the cells of a Stretch, without the empty right halves.
 function M.characters(stretch)
 	--: is(stretch, Stretch)
+	--: returns(List(String))
 	if stretch.is_one_character then return { stretch.text } end
 	local all = {}
 	--: is(all, List(String))
 	for one in stretch.text:gmatch("[%z\1-\127\192-\255][\128-\191]*") do all[#all + 1] = one end
 	return all
 end
---: is_function(M.characters, { Stretch }, { List(String) })
 
 -- place(column) -> the row and the column where that of the line is now.
 function M.rows_of(line, width, style)
 	--: is(line, Line)
 	--: is(width, Number)
 	--: is(style, Style)
+	--: returns(List(Row), Function({ Number }, { Number, Number }))
 	local row = M.blank(width, style)
 	local list, froms, at, total = { row }, { 0 }, 1, 0
 	--: is(list, List(Row)); is(froms, List(Number))
@@ -370,11 +371,11 @@ function M.rows_of(line, width, style)
 	end
 	local function place(column)
 		--: is(column, Number)
+		--: returns(Number, Number)
 		local index = #froms
 		while index > 1 and (froms[index] or 0) >= column do index = index - 1 end
 		return index, column - (froms[index] or 0)
 	end
-	--: is_function(place, { Number }, { Number, Number })
 	for _, mark in ipairs(line.marks) do
 		local index, column = place(mark.column)
 		local own = list[index]
@@ -387,17 +388,17 @@ function M.rows_of(line, width, style)
 	end
 	return list, place
 end
---: is_function(M.rows_of, { Line, Number, Style }, { List(Row), Function({ Number }, { Number, Number }) })
 
 -- What a Line says, as text.
 function M.text(line)
 	--: is(line, Line)
+	--: returns(String)
 	return M.text_of(line.stretches)
 end
---: is_function(M.text, { Line }, { String })
 
 function M.text_of(stretches)
 	--: is(stretches, List(Stretch))
+	--: returns(String)
 	local parts, at = {}, 1
 	--: is(parts, List(String))
 	for _, one in ipairs(stretches) do
@@ -407,6 +408,5 @@ function M.text_of(stretches)
 	end
 	return concat(parts)
 end
---: is_function(M.text_of, { List(Stretch) }, { String })
 
 return M

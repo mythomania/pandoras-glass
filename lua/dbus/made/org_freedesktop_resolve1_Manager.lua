@@ -59,165 +59,165 @@ local writing = {}
 
 function reading.SiiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiay)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:ay() }
 	--: is(struct, Struct_iiay)
 	return struct
 end
---: is_function(reading.SiiayE, { wire.Reader }, { Struct_iiay })
 
 function reading.aSiiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiay))
 	local list = wire.items(from, 8, reading.SiiayE)
 	--: is(list, List(Struct_iiay))
 	return list
 end
---: is_function(reading.aSiiayE, { wire.Reader }, { List(Struct_iiay) })
 
 function reading.SisE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_is)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:s() }
 	--: is(struct, Struct_is)
 	return struct
 end
---: is_function(reading.SisE, { wire.Reader }, { Struct_is })
 
 function reading.aSisE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_is))
 	local list = wire.items(from, 8, reading.SisE)
 	--: is(list, List(Struct_is))
 	return list
 end
---: is_function(reading.aSisE, { wire.Reader }, { List(Struct_is) })
 
 function reading.SiqqayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iqqay)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:q(), item3 = from:q(), item4 = from:ay() }
 	--: is(struct, Struct_iqqay)
 	return struct
 end
---: is_function(reading.SiqqayE, { wire.Reader }, { Struct_iqqay })
 
 function reading.aSiqqayE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iqqay))
 	local list = wire.items(from, 8, reading.SiqqayE)
 	--: is(list, List(Struct_iqqay))
 	return list
 end
---: is_function(reading.aSiqqayE, { wire.Reader }, { List(Struct_iqqay) })
 
 function reading.SqqqsaSiiayEsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_qqqsaSiiayEs)
 	from:struct()
 	local struct = { item1 = from:q(), item2 = from:q(), item3 = from:q(), item4 = from:s(), item5 = reading.aSiiayE(from), item6 = from:s() }
 	--: is(struct, Struct_qqqsaSiiayEs)
 	return struct
 end
---: is_function(reading.SqqqsaSiiayEsE, { wire.Reader }, { Struct_qqqsaSiiayEs })
 
 function reading.aSqqqsaSiiayEsE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_qqqsaSiiayEs))
 	local list = wire.items(from, 8, reading.SqqqsaSiiayEsE)
 	--: is(list, List(Struct_qqqsaSiiayEs))
 	return list
 end
---: is_function(reading.aSqqqsaSiiayEsE, { wire.Reader }, { List(Struct_qqqsaSiiayEs) })
 
 function reading.aay(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.ay)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.aay, { wire.Reader }, { List(String) })
 
 function reading.SsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_so)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:o() }
 	--: is(struct, Struct_so)
 	return struct
 end
---: is_function(reading.SsoE, { wire.Reader }, { Struct_so })
 
 function reading.aSsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_so))
 	local list = wire.items(from, 8, reading.SsoE)
 	--: is(list, List(Struct_so))
 	return list
 end
---: is_function(reading.aSsoE, { wire.Reader }, { List(Struct_so) })
 
 function reading.SiiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iiayqs)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:ay(), item4 = from:q(), item5 = from:s() }
 	--: is(struct, Struct_iiayqs)
 	return struct
 end
---: is_function(reading.SiiayqsE, { wire.Reader }, { Struct_iiayqs })
 
 function reading.aSiiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iiayqs))
 	local list = wire.items(from, 8, reading.SiiayqsE)
 	--: is(list, List(Struct_iiayqs))
 	return list
 end
---: is_function(reading.aSiiayqsE, { wire.Reader }, { List(Struct_iiayqs) })
 
 function reading.SisbE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_isb)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:s(), item3 = from:b() }
 	--: is(struct, Struct_isb)
 	return struct
 end
---: is_function(reading.SisbE, { wire.Reader }, { Struct_isb })
 
 function reading.aSisbE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_isb))
 	local list = wire.items(from, 8, reading.SisbE)
 	--: is(list, List(Struct_isb))
 	return list
 end
---: is_function(reading.aSisbE, { wire.Reader }, { List(Struct_isb) })
 
 function reading.SttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tt)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:t() }
 	--: is(struct, Struct_tt)
 	return struct
 end
---: is_function(reading.SttE, { wire.Reader }, { Struct_tt })
 
 function reading.StttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ttt)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:t(), item3 = from:t() }
 	--: is(struct, Struct_ttt)
 	return struct
 end
---: is_function(reading.StttE, { wire.Reader }, { Struct_ttt })
 
 function reading.SttttE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tttt)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:t(), item3 = from:t(), item4 = from:t() }
 	--: is(struct, Struct_tttt)
 	return struct
 end
---: is_function(reading.SttttE, { wire.Reader }, { Struct_tttt })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function writing.SiayE(to, value)
 	--: is(to, wire.Writer)
@@ -864,6 +864,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -894,7 +895,6 @@ local function read_onto(old, from)
 		ResolvConfMode = calls.newer(all.ResolvConfMode, old.ResolvConfMode)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

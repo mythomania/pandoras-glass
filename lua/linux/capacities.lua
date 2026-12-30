@@ -18,12 +18,12 @@ return function(o)
 	--: is(o, Options)
 	local own = machine({ c = o.c, memory = o.memory, facts = "" })
 	local function power()
+		--: returns(power_supply.PowerSupply)
 		local tools = { now_ms = o.now_ms, wake = o.socket.wake } --: is(tools, results.Tools)
 		-- Without descriptions, as events have none.
 		local supply = supplies(tools, { devices = own.devices, look = own.look }, netlink({ c = o.c, memory = o.memory, socket = o.socket, read = function() return nil end }).events)
 		return kernel_supply.supply(tools, supply.look, supply.listen)
 	end
-	--: is_function(power, {}, { power_supply.PowerSupply })
 	return { power = power, room = function(path)
 		--: is(path, String)
 		local room = own.room(path)

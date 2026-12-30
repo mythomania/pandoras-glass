@@ -19,10 +19,13 @@ function M.lights(tools, look, listen, change)
 	--: is(look, Function({ results.Told(List(Panel)) }, { results.Running }))
 	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
 	--: is(change, Function({ String, Number, results.Told(results.Nothing) }, { results.Running }))
+	--: returns(lights.ScreenLights)
 	local function light_of(panel)
 		--: is(panel, Panel)
+		--: returns(lights.ScreenLight)
 		local function find(told)
 			--: is(told, results.Told(Number))
+			--: returns(results.Running)
 			return look(function(found)
 				--: is(found, results.Result(List(Panel)))
 				if found.is ~= "done" then return told(found) end
@@ -30,7 +33,6 @@ function M.lights(tools, look, listen, change)
 				told(results.failed("it no longer exists"))
 			end)
 		end
-		--: is_function(find, { results.Told(Number) }, { results.Running })
 		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, find_brightness = find, change_brightness = function(share, told)
 			--: is(share, Number)
 			--: is(told, results.Told(results.Nothing))
@@ -41,7 +43,6 @@ function M.lights(tools, look, listen, change)
 			return looked_again.follow(tools, find, listen, tostring, follower)
 		end }
 	end
-	--: is_function(light_of, { Panel }, { lights.ScreenLight })
 	return { list = function(told)
 		--: is(told, results.Told(List(lights.ScreenLight)))
 		return look(function(found)
@@ -53,10 +54,10 @@ function M.lights(tools, look, listen, change)
 		end)
 	end }
 end
---: is_function(M.lights, { results.Tools, Function({ results.Told(List(Panel)) }, { results.Running }), Function({ Function({}, {}) }, { Function({}, {}) }), Function({ String, Number, results.Told(results.Nothing) }, { results.Running }) }, { lights.ScreenLights })
 
 function M.by_logind(session)
 	--: is(session, services.Object)
+	--: returns(Function({ String, Number, results.Told(results.Nothing) }, { results.Running }))
 	return function(name, level, told)
 		--: is(name, String)
 		--: is(level, Number)
@@ -64,6 +65,5 @@ function M.by_logind(session)
 		return bus_outcomes.tell_done(function(done) return logind_session.call.SetBrightness(session, "backlight", name, level, { within = bus_outcomes.WITHIN_MS }, done) end, told)
 	end
 end
---: is_function(M.by_logind, { services.Object }, { Function({ String, Number, results.Told(results.Nothing) }, { results.Running }) })
 
 return M

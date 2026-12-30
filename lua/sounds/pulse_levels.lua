@@ -61,6 +61,7 @@ end
 
 function M.levels(opts)
 	--: is(opts, Options)
+	--: returns(Function({ List(Tap), results.Follower(List(sound_graph.Level)) }, { results.Running }))
 	local conn = nil --: is(conn, Optional(pulse.Connection))
 	local is_in, generation = false, 0
 	local all = {} --: is(all, Set(Listening))
@@ -152,6 +153,5 @@ function M.levels(opts)
 		end, follow_progress = nil }
 	end
 end
---: is_function(M.levels, { Options }, { Function({ List(Tap), results.Follower(List(sound_graph.Level)) }, { results.Running }) })
 
 return M

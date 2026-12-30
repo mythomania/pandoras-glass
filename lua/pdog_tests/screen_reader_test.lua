@@ -41,6 +41,7 @@ local NAMED = "l\2\0\1\9\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\4\0
 
 --: Loop = { conn = dbus.Conn, far = sockets.Socket }
 local function loop()
+	--: returns(Loop)
 	local near, far = support.socket_pair()
 	far:send(WELCOME)
 	local named = false
@@ -56,16 +57,15 @@ local function loop()
 	far:recv(65536, 0)
 	return { conn = conn, far = far }
 end
---: is_function(loop, {}, { Loop })
 
 -- What was sent arrives.
 local function turn(l)
 	--: is(l, Loop)
+	--: returns()
 	local got = l.far:recv(65536, 0)
 	if got and got.data ~= "" then l.far:send(got.data) end
 	while l.conn:pump(0) do end
 end
---: is_function(turn, { Loop }, {})
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
 
@@ -78,6 +78,7 @@ local function start(listening, password, as_table, says)
 	--: is(listening, Boolean)
 	--: is(password, Optional(Boolean))
 	--: is(as_table, Optional(Boolean))
+	--: returns(Shown)
 	local kept, choice, pressed = keeping.new(nil), choices.new(nil), {}
 	--: is(pressed, List(String))
 	local source = {
@@ -101,18 +102,19 @@ local function start(listening, password, as_table, says)
 	local function button(name, disabled)
 		--: is(name, String)
 		--: is(disabled, Boolean)
+		--: returns(elements.Element)
 		return { kind = "group", key = name, arrange = ROW,
 			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
 			children = { { kind = "text", text = name, style = style, color = 0xff000000 } } }
 	end
-	--: is_function(button, { String, Boolean }, { elements.Element })
 	local function item(key)
 		--: is(key, String)
+		--: returns(elements.Element)
 		return { kind = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
 			children = { { kind = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
 	end
-	--: is_function(item, { String }, { elements.Element })
 	local function root()
+		--: returns(elements.Element)
 		local is = as_table and list:grid() or list:is()
 		if as_table then is.columns = { "First name" } end
 		local children = {
@@ -136,7 +138,6 @@ local function start(listening, password, as_table, says)
 		end
 		return { kind = "group", arrange = COLUMN, children = children }
 	end
-	--: is_function(root, {}, { elements.Element })
 	local person = { rtl = false, style = function() return style end }
 	--: is(person, elements.Person)
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root,
@@ -160,10 +161,10 @@ local function start(listening, password, as_table, says)
 	end
 	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field, said = said, texts = texts }
 end
---: is_function(start, { Boolean, Optional(Boolean), Optional(Boolean), Optional(Boolean) }, { Shown })
 
 local function told(shown)
 	--: is(shown, Shown)
+	--: returns(String)
 	shown.trial:settle()
 	shown.reader:sync()
 	turn(shown.loop)
@@ -172,11 +173,11 @@ local function told(shown)
 	for i = #shown.heard, 1, -1 do shown.heard[i] = nil end
 	return all
 end
---: is_function(told, { Shown }, { String })
 
 -- What a client gets when it asks; values as text, lists in brackets.
 local function plain(value)
 	--: is(value, Optional(v.Value))
+	--: returns(String)
 	if not value then return "nothing" end
 	if value.type == "items" then
 		local parts = {}
@@ -188,7 +189,6 @@ local function plain(value)
 	elseif value.type == "number" then return tostring(value.number)
 	else return tostring(value.flag) end
 end
---: is_function(plain, { Optional(v.Value) }, { String })
 
 local function ask(shown, path, interface, member, args)
 	--: is(shown, Shown)
@@ -196,6 +196,7 @@ local function ask(shown, path, interface, member, args)
 	--: is(interface, String)
 	--: is(member, String)
 	--: is(args, List(v.Value))
+	--: returns(String)
 	local server = shown.loop.conn.server or error("nothing answers")
 	local answer = server({ path = BASE .. path, interface = interface, member = member, body = args, sender = nil })
 	if answer.error then return "error " .. (answer.error:match("[^.]*$") or "") end
@@ -204,22 +205,22 @@ local function ask(shown, path, interface, member, args)
 	for _, one in ipairs(answer.body) do parts[#parts + 1] = plain(one) end
 	return table.concat(parts, " ")
 end
---: is_function(ask, { Shown, String, String, String, List(v.Value) }, { String })
 
 local function get(shown, path, interface, name)
 	--: is(shown, Shown)
 	--: is(path, String)
 	--: is(interface, String)
 	--: is(name, String)
+	--: returns(String)
 	return ask(shown, path, "org.freedesktop.DBus.Properties", "Get", { v.text(SPI .. interface), v.text(name) })
 end
---: is_function(get, { Shown, String, String, String }, { String })
 
 local function call(shown, path, member, numbers)
 	--: is(shown, Shown)
 	--: is(path, String)
 	--: is(member, String)
 	--: is(numbers, List(Number))
+	--: returns(String)
 	local interface, name = member:match("^(%a+)%.(%a+)$")
 	if not interface or not name then error(member) end
 	local args = {}
@@ -227,7 +228,6 @@ local function call(shown, path, member, numbers)
 	for i, n in ipairs(numbers) do args[i] = v.number(n) end
 	return ask(shown, path, SPI .. interface, name, args)
 end
---: is_function(call, { Shown, String, String, List(Number) }, { String })
 
 local FIELD, LIST = "1/_2ffield", "1/_2fpeople"
 local FAR = LIST .. "_2fKim"
@@ -236,15 +236,16 @@ local function has_state(shown, path, bit)
 	--: is(shown, Shown)
 	--: is(path, String)
 	--: is(bit, Number)
+	--: returns(Boolean)
 	local low, high = call(shown, path, "Accessible.GetState", {}):match("^%[(%d+) (%d+)%]$")
 	local word = tonumber(bit < 32 and low or high) or 0
 	return math.floor(word / 2 ^ (bit % 32)) % 2 == 1
 end
---: is_function(has_state, { Shown, String, Number }, { Boolean })
 
 local T = {}
 
 function T.what_there_is_and_what_it_is_called()
+	--: returns()
 	local shown = start(false)
 	eq(get(shown, "root", "Accessible", "Name"), "Test")
 	eq(call(shown, "root", "Accessible.GetChildAtIndex", { 0 }), "[:1.7 " .. BASE .. "1]")
@@ -262,9 +263,9 @@ function T.what_there_is_and_what_it_is_called()
 	eq(get(shown, "1/_2fnowhere", "Accessible", "Name"), "error UnknownObject")
 	eq(call(shown, FIELD, "Accessible.DoSomething", {}), "error UnknownMethod")
 end
---: is_function(T.what_there_is_and_what_it_is_called, {}, {})
 
 function T.an_item_that_is_not_made()
+	--: returns()
 	local shown = start(false)
 	eq(call(shown, LIST, "Accessible.GetChildAtIndex", { 10 }), "[:1.7 " .. BASE .. FAR .. "]")
 	eq(get(shown, FAR, "Accessible", "Name"), "Kim Lind")
@@ -278,9 +279,9 @@ function T.an_item_that_is_not_made()
 	eq(shown.choice:has("Kim"), true)
 	eq(has_state(shown, FAR, 23), true, "selected")
 end
---: is_function(T.an_item_that_is_not_made, {}, {})
 
 function T.a_table_has_rows_of_cells()
+	--: returns()
 	local shown = start(false, false, true)
 	local first = LIST .. "_2fAda"
 	eq(call(shown, LIST, "Accessible.GetRoleName", {}), "table") eq(call(shown, first, "Accessible.GetRoleName", {}), "table row")
@@ -311,9 +312,9 @@ function T.a_table_has_rows_of_cells()
 	local plain_list = start(false).trial.ui
 	eq(meanings.new(plain_list):at(node.sx + 2, node.sy + 2), "/people/Ada")
 end
---: is_function(T.a_table_has_rows_of_cells, {}, {})
 
 function T.pressing()
+	--: returns()
 	local shown = start(false)
 	eq(call(shown, "1/_2fGo", "Action.DoAction", { 0 }), "true")
 	eq(call(shown, "1/_2fStop", "Action.DoAction", { 0 }), "false")
@@ -322,9 +323,9 @@ function T.pressing()
 	eq(shown.trial.ui.hub.focus, "/Go")
 	eq(call(shown, "1/_2fStop", "Component.GrabFocus", {}), "false")
 end
---: is_function(T.pressing, {}, {})
 
 function T.what_is_chosen()
+	--: returns()
 	local shown = start(false)
 	eq(call(shown, LIST, "Selection.SelectChild", { 10 }), "true")
 	eq(call(shown, LIST, "Selection.SelectChild", { 1 }), "true")
@@ -335,9 +336,9 @@ function T.what_is_chosen()
 	eq(call(shown, LIST, "Selection.SelectAll", {}), "true")
 	eq(shown.choice.count, 12)
 end
---: is_function(T.what_is_chosen, {}, {})
 
 function T.text_by_characters_words_and_lines()
+	--: returns()
 	local shown = start(false)
 	shown.trial:press("textbox", "Find")
 	shown.trial:type("Zoë läuft weg")
@@ -352,9 +353,9 @@ function T.text_by_characters_words_and_lines()
 	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
 	eq(shown.field.on:text(), "läuft weg")
 end
---: is_function(T.text_by_characters_words_and_lines, {}, {})
 
 function T.a_password_is_not_told()
+	--: returns()
 	local shown = start(true, true)
 	shown.trial:press("textbox", "Find")
 	told(shown)
@@ -365,9 +366,9 @@ function T.a_password_is_not_told()
 	eq(call(shown, FIELD, "Text.GetCharacterAtOffset", { 0 }), "8226")
 	eq(call(shown, FIELD, "Accessible.GetRoleName", {}), "password text")
 end
---: is_function(T.a_password_is_not_told, {}, {})
 
 function T.what_happens_is_told_to_who_listens()
+	--: returns()
 	local shown = start(true)
 	shown.trial:press("textbox", "Find")
 	eq(told(shown):find("StateChanged focused 1 ", 1, true) ~= nil, true)
@@ -381,9 +382,9 @@ function T.what_happens_is_told_to_who_listens()
 	shown.trial:key("down")
 	eq(told(shown), "SelectionChanged  0 , StateChanged focused 0 , StateChanged focused 1 , StateChanged selected 1 ")
 end
---: is_function(T.what_happens_is_told_to_who_listens, {}, {})
 
 function T.how_something_went_is_read_out_wherever_the_focus_is()
+	--: returns()
 	local shown = start(true, false, false, true)
 	told(shown)
 	-- 1: when there is a moment, 2: at once.
@@ -398,9 +399,9 @@ function T.how_something_went_is_read_out_wherever_the_focus_is()
 	shown.said:wrote("texts")
 	eq(told(shown):match("Announcement[^,]*"), nil, "nothing is said when it goes")
 end
---: is_function(T.how_something_went_is_read_out_wherever_the_focus_is, {}, {})
 
 function T.how_far_something_is()
+	--: returns()
 	local shown = start(true, false, false, true)
 	local DONE = "1/_2fdone"
 	shown.texts.done = "0.25"
@@ -415,18 +416,18 @@ function T.how_far_something_is()
 	shown.said:wrote("texts")
 	eq(told(shown):match("accessible%-value"), nil, "only when it's something else")
 end
---: is_function(T.how_far_something_is, {}, {})
 
 function T.nothing_is_told_while_nobody_listens()
+	--: returns()
 	local shown = start(false)
 	shown.trial:press("textbox", "Find")
 	shown.trial:type("ab")
 	eq(told(shown), "")
 end
---: is_function(T.nothing_is_told_while_nobody_listens, {}, {})
 
 -- A table that draws its cells itself (ui.grid_shown).
 function T.cells_that_are_only_drawn()
+	--: returns()
 	local values = {}
 	--: is(values, List(List(tables.Value)))
 	for i = 1, 300 do values[i] = { "name " .. i, i } end
@@ -438,6 +439,7 @@ function T.cells_that_are_only_drawn()
 	local read_rows = function(asked, told)
 		--: is(asked, tables.Asked)
 		--: is(told, results.Told(tables.Rows))
+		--: returns(results.Running)
 		local place, rows = asked.place, {}
 		--: is(rows, List(tables.Row))
 		local key = tonumber(place.key or "") or 1
@@ -449,7 +451,6 @@ function T.cells_that_are_only_drawn()
 		told(results.done(found))
 		return results.steps().running
 	end
-	--: is_function(read_rows, { tables.Asked, results.Told(tables.Rows) }, { results.Running })
 	local count_rows = function(_, told)
 		--: is(told, results.Told(Number))
 		told(results.done(300))
@@ -483,14 +484,13 @@ function T.cells_that_are_only_drawn()
 	local function get(interface, name)
 		--: is(interface, String)
 		--: is(name, String)
+		--: returns(String)
 		local answer = server({ path = path, interface = "org.freedesktop.DBus.Properties", member = "Get", body = { v.text(SPI .. interface), v.text(name) }, sender = nil })
 		return plain(answer.body[1])
 	end
-	--: is_function(get, { String, String }, { String })
 	eq(get("TableCell", "Position") .. get("Accessible", "Name"), "[299 1]300", "what a client hears")
 	path = path:match("^(.*)_23_23") or ""
 	eq(get("Table", "NRows") .. " " .. get("Table", "NColumns"), "300 2", "how large it is")
 end
---: is_function(T.cells_that_are_only_drawn, {}, {})
 
 return T

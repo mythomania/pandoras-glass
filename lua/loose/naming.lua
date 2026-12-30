@@ -13,14 +13,15 @@ local LONGEST = 200
 
 function M.ending(type_)
 	--: is(type_, Optional(String))
+	--: returns(String)
 	local known = ENDINGS[type_ or ""]
 	return known and "." .. (known[1] or "") or ""
 end
---: is_function(M.ending, { Optional(String) }, { String })
 
 -- As one name of a file: no folders, nothing invisible, not hidden.
 local function clean(name)
 	--: is(name, String)
+	--: returns(String)
 	name = name:gsub("[%z\1-\31\127]", " "):gsub('[/\\:*?"<>|]', "-"):gsub("%s+", " "):gsub("^[%s.]+", ""):gsub("[%s.]+$", "")
 	if #name > LONGEST then
 		name = name:sub(1, LONGEST)
@@ -29,16 +30,16 @@ local function clean(name)
 	end
 	return name
 end
---: is_function(clean, { String }, { String })
 
 local function decoded(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end))
 end
---: is_function(decoded, { String }, { String })
 
 function M.of_bytes(name, address, type_)
 	--: is(name, Optional(String)); is(address, Optional(String)); is(type_, Optional(String))
+	--: returns(Optional(String))
 	local out = name and clean(name:match("([^/\\]+)[/\\]*$") or "") or ""
 	if out == "" and address then
 		local path = address:gsub("[?#].*$", ""):match("^%a[%w+.-]*://[^/]+/(.*)$") or ""
@@ -54,6 +55,5 @@ function M.of_bytes(name, address, type_)
 	for _, all in pairs(ENDINGS) do for _, one in ipairs(all) do if ending and ending:lower() == one then is_other = true end end end
 	return (is_other and own or out) .. M.ending(type_)
 end
---: is_function(M.of_bytes, { Optional(String), Optional(String), Optional(String) }, { Optional(String) })
 
 return M

@@ -155,22 +155,23 @@ local SILENT = { recstream = true, recordstream = true, playstream = true, playb
 
 local function is_path(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text:find("^[/~]") ~= nil or text:find("^%a:[/\\]") ~= nil or text:find("^%a+://") ~= nil
 end
---: is_function(is_path, { String }, { Boolean })
 
 -- What a thing says that it plays or records, if that says something.
 local function said(thing)
 	--: is(thing, Thing)
+	--: returns(Optional(String))
 	local about = thing.about
 	if not about or about == "" or about == thing.name or SILENT[about:lower()] then return nil end
 	return about
 end
---: is_function(said, { Thing }, { Optional(String) })
 
 -- The title of the window that a thing's sound belongs to: of its process, or the only one of its application.
 local function window_of(thing, windows)
 	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	--: returns(Optional(String))
 	local id, file, only, count = (thing.application_id or ""):lower(), (thing.program_file or ""):lower(), nil, 0 --: is(only, Optional(String))
 	for _, one in ipairs(windows) do
 		if one.title ~= "" then
@@ -181,10 +182,10 @@ local function window_of(thing, windows)
 	end
 	return count == 1 and only or nil
 end
---: is_function(window_of, { Thing, List(other_windows.Window) }, { Optional(String) })
 
 function M.words(thing, windows)
 	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	--: returns(String, Optional(String))
 	local name, about = thing.name, said(thing)
 	if thing.kind == "monitor" then return name, "Monitor" end
 	local window = thing.kind == "program" and window_of(thing, windows) or nil
@@ -195,18 +196,18 @@ function M.words(thing, windows)
 	end
 	return name, nil
 end
---: is_function(M.words, { Thing, List(other_windows.Window) }, { String, Optional(String) })
 
 local ABSENT = "absent\n"
 
 function M.is_absent(key)
 	--: is(key, String)
+	--: returns(Boolean)
 	return key:sub(1, #ABSENT) == ABSENT
 end
---: is_function(M.is_absent, { String }, { Boolean })
 
 function M.graph_of(looked)
 	--: is(looked, sound_graph.Graph)
+	--: returns(Graph)
 	local out = { things = {}, lines = {}, remembered = {} } --: is(out, Graph)
 	for i, one in ipairs(looked.things) do
 		out.things[i] = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy }
@@ -214,15 +215,16 @@ function M.graph_of(looked)
 	for i, one in ipairs(looked.lines) do out.lines[i] = { from = one.from, to = one.to, is_busy = one.is_busy, made_by = one.made_by } end
 	return out
 end
---: is_function(M.graph_of, { sound_graph.Graph }, { Graph })
 
 function M.with_absent(graph)
 	--: is(graph, Graph)
+	--: returns(Graph)
 	local out = { things = {}, lines = graph.lines, remembered = {} } --: is(out, Graph)
 	for i, one in ipairs(graph.things) do out.things[i] = one end
 	local made = {} --: is(made, Set(String))
 	local function stand_in(identity)
 		--: is(identity, connection_keeper.Identity)
+		--: returns(String)
 		local key = ABSENT .. (identity.gives and "gives" or "takes") .. "\n" .. identity.kind .. "\n" .. identity.application .. "\n" .. (identity.about or "")
 		if made[key] then return key end
 		made[key] = true
@@ -239,25 +241,24 @@ function M.with_absent(graph)
 		out.things[#out.things + 1] = { key = key, gives = identity.gives, kind = identity.kind, name = identity.application, about = identity.about or identity.said, icon_name = identity.icon_name, process_number = is_one and process or nil, application_id = is_program and identity.application or nil, program_file = identity.program_file, other_side = nil, is_busy = false }
 		return key
 	end
-	--: is_function(stand_in, { connection_keeper.Identity }, { String })
 	for i, one in ipairs(graph.remembered) do
 		out.remembered[i] = { from = one.from, to = one.to, from_keys = #one.from_keys > 0 and one.from_keys or { stand_in(one.from) }, to_keys = #one.to_keys > 0 and one.to_keys or { stand_in(one.to) } }
 	end
 	return out
 end
---: is_function(M.with_absent, { Graph }, { Graph })
 
 function M.icon_names(thing)
 	--: is(thing, Thing)
+	--: returns(icon_files.Names, String)
 	local ids = {} --: is(ids, List(String))
 	for _, id in ipairs({ thing.application_id or "", thing.program_file or "", (thing.application_id or ""):lower(), (thing.program_file or ""):lower() }) do if id ~= "" then ids[#ids + 1] = id end end
 	local names = { icon = thing.icon_name, ids = ids } --: is(names, icon_files.Names)
 	return names, (thing.icon_name or "") .. "\n" .. table.concat(ids, "\n")
 end
---: is_function(M.icon_names, { Thing }, { icon_files.Names, String })
 
 function M.called(graph, called)
 	--: is(graph, Graph); is(called, Function({ icon_files.Names }, { Optional(String) }))
+	--: returns(Graph)
 	local out = { things = {}, lines = graph.lines, remembered = graph.remembered } --: is(out, Graph)
 	for i, one in ipairs(graph.things) do
 		local copy = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy } --: is(copy, Thing)
@@ -266,11 +267,11 @@ function M.called(graph, called)
 	end
 	return out
 end
---: is_function(M.called, { Graph, Function({ icon_files.Names }, { Optional(String) }) }, { Graph })
 
 -- Between which things the remembered connections are shown.
 local function kept_of(graph)
 	--: is(graph, Graph)
+	--: returns(List(KeptLine))
 	local kept, connected, things = {}, {}, {} --: is(kept, List(KeptLine)); is(connected, Set(String)); is(things, Map(String, Thing))
 	for _, line in ipairs(graph.lines) do connected[line.from .. ">" .. line.to] = true end
 	for _, one in ipairs(graph.things) do things[one.key] = one end
@@ -295,10 +296,10 @@ local function kept_of(graph)
 	end
 	return kept
 end
---: is_function(kept_of, { Graph }, { List(KeptLine) })
 
 function M.shown(graph, shows_everything, keeps)
 	--: is(graph, Graph); is(shows_everything, Boolean); is(keeps, Set(String))
+	--: returns(Shown)
 	local kept = kept_of(graph)
 	if shows_everything then
 		local all = { things = graph.things, lines = graph.lines, kept = kept } --: is(all, Shown)
@@ -331,55 +332,55 @@ function M.shown(graph, shows_everything, keeps)
 	for _, one in ipairs(kept) do if shown[one.from] and shown[one.to] then out.kept[#out.kept + 1] = one end end
 	return out
 end
---: is_function(M.shown, { Graph, Boolean, Set(String) }, { Shown })
 
 -- By what a program is the same one in all that it plays and records.
 local function program_of(thing)
 	--: is(thing, Thing)
+	--: returns(String)
 	local file, id, process = thing.program_file, thing.application_id, thing.process_number
 	if process then return ("process %d"):format(process) end
 	if id and id ~= "" then return "id " .. id end
 	if file and file ~= "" then return "file " .. file end
 	return "name " .. thing.name
 end
---: is_function(program_of, { Thing }, { String })
 
 -- Programs before devices, then by what they're called: a place that doesn't depend on what sounds now.
 local function comes_first(a, b)
 	--: is(a, Thing); is(b, Thing)
+	--: returns(Boolean)
 	local ka, kb = KINDS[a.kind] or 9, KINDS[b.kind] or 9
 	if ka ~= kb then return ka < kb end
 	local ta, tb = a.name:lower(), b.name:lower()
 	if ta ~= tb then return ta < tb end
 	return a.key < b.key
 end
---: is_function(comes_first, { Thing, Thing }, { Boolean })
 
 function M.can_connect(from, to)
 	--: is(from, Tile); is(to, Tile)
+	--: returns(Boolean)
 	return from.gives_key ~= nil and to.takes_key ~= nil and from.column < to.column and not M.is_absent(from.key) and not M.is_absent(to.key)
 end
---: is_function(M.can_connect, { Tile, Tile }, { Boolean })
 
 -- Whether what had the row `a` before, or else would get `row_a`, comes before the other: what was there keeps its order, what is new comes after it.
 local function is_above(a, b, row_a, row_b)
 	--: is(a, Optional(Number)); is(b, Optional(Number)); is(row_a, Number); is(row_b, Number)
+	--: returns(Boolean)
 	if a and b then return a < b end
 	if a or b then return a ~= nil end
 	return row_a < row_b
 end
---: is_function(is_above, { Optional(Number), Optional(Number), Number, Number }, { Boolean })
 
 local function tile_of(one, column, wide, windows)
 	--: is(one, Thing); is(column, Number); is(wide, Number); is(windows, List(other_windows.Window))
+	--: returns(Tile)
 	local title, small = M.words(one, windows)
 	local tile = { key = one.key, thing = one, members = { one.key }, gives_key = one.gives and one.key or nil, takes_key = not one.gives and one.key or nil, column = column, title = title, small = small, group = nil, x = 0, y = 0, w = wide, h = M.HIGH } --: is(tile, Tile)
 	return tile
 end
---: is_function(tile_of, { Thing, Number, Number, List(other_windows.Window) }, { Tile })
 
 function M.lay(shown, before, windows)
 	--: is(shown, Shown); is(before, Map(String, Number)); is(windows, List(other_windows.Window))
+	--: returns(Laid)
 	local laid = { tiles = {}, by_key = {}, of_thing = {}, lines = {}, line_by_key = {}, groups = {}, w = 2 * M.EDGE + 2 * M.WIDE + M.BETWEEN, h = 0 } --: is(laid, Laid)
 	local things = {} --: is(things, Map(String, Thing))
 	for _, one in ipairs(shown.things) do things[one.key] = one end
@@ -496,6 +497,7 @@ function M.lay(shown, before, windows)
 	local lefts = { M.EDGE, M.EDGE + M.WIDE + (M.BETWEEN - M.MIDDLE) / 2, M.EDGE + M.WIDE + M.BETWEEN } --: is(lefts, List(Number))
 	local function place(column)
 		--: is(column, Number)
+		--: returns()
 		local top, left = tops[column] or 0, lefts[column] or 0
 		for _, unit in ipairs(units) do
 			local first, group = unit.tiles[1], unit.group
@@ -518,7 +520,6 @@ function M.lay(shown, before, windows)
 		end
 		tops[column] = top
 	end
-	--: is_function(place, { Number }, {})
 	place(1)
 	place(3)
 	tops[2] = max(tops[1] or 0, tops[3] or 0, M.EDGE + M.HEAD + M.HIGH + M.GAP)
@@ -526,17 +527,17 @@ function M.lay(shown, before, windows)
 	laid.h = max(tops[1] or 0, tops[2] or 0, tops[3] or 0) - M.GAP + M.EDGE
 	return laid
 end
---: is_function(M.lay, { Shown, Map(String, Number), List(other_windows.Window) }, { Laid })
 
 function M.full_title(laid, tile)
 	--: is(laid, Laid); is(tile, Tile)
+	--: returns(String)
 	for _, group in ipairs(laid.groups) do if group.key == tile.group then return group.title .. " · " .. tile.title end end
 	return tile.title
 end
---: is_function(M.full_title, { Laid, Tile }, { String })
 
 function M.on_path(laid, chosen)
 	--: is(laid, Laid); is(chosen, Set(String))
+	--: returns(Optional(Set(String)))
 	local on, is_any = {}, false --: is(on, Set(String))
 	for key in pairs(chosen) do
 		local line = laid.line_by_key[key]
@@ -548,10 +549,10 @@ function M.on_path(laid, chosen)
 	end
 	return is_any and on or nil
 end
---: is_function(M.on_path, { Laid, Set(String) }, { Optional(Set(String)) })
 
 function M.others(laid, line)
 	--: is(laid, Laid); is(line, Line)
+	--: returns(Others)
 	local out = { hears = {}, heard_by = {} } --: is(out, Others)
 	for _, one in ipairs(laid.lines) do
 		if one.to == line.to and one.from ~= line.from then out.hears[#out.hears + 1] = one end
@@ -559,11 +560,11 @@ function M.others(laid, line)
 	end
 	return out
 end
---: is_function(M.others, { Laid, Line }, { Others })
 
 -- From the middle of the right side of one to the middle of the left side of the other, leaving and arriving level: a cubic Bézier curve.
 function M.curve(from_x, from_y, to_x, to_y, count)
 	--: is(from_x, Number); is(from_y, Number); is(to_x, Number); is(to_y, Number); is(count, Number)
+	--: returns(List(Number), Number)
 	local points, long = {}, 0 --: is(points, List(Number))
 	local reach = max(30, abs(to_x - from_x) / 2)
 	local ax, bx = from_x + reach, to_x - reach
@@ -578,10 +579,10 @@ function M.curve(from_x, from_y, to_x, to_y, count)
 	end
 	return points, long
 end
---: is_function(M.curve, { Number, Number, Number, Number, Number }, { List(Number), Number })
 
 function M.near(points, x, y)
 	--: is(points, List(Number)); is(x, Number); is(y, Number)
+	--: returns(Number, Number)
 	local best, along, parts = math.huge, 0, #points / 2 - 1
 	for i = 1, parts do
 		local ax, ay, bx, by = points[2 * i - 1] or 0, points[2 * i] or 0, points[2 * i + 1] or 0, points[2 * i + 2] or 0
@@ -592,6 +593,5 @@ function M.near(points, x, y)
 	end
 	return best, along
 end
---: is_function(M.near, { List(Number), Number, Number }, { Number, Number })
 
 return M

@@ -34,6 +34,7 @@ local MOST_HEAD, MOST_LINE = 262144, 4096
 function M.escape(text, keep)
 	--: is(text, String)
 	--: is(keep, Optional(String))
+	--: returns(String)
 	local kept = keep or ""
 	return (text:gsub("[^%w%-%._~]", function(one)
 		--: is(one, String)
@@ -41,19 +42,19 @@ function M.escape(text, keep)
 		return ("%%%02X"):format(one:byte() or 0)
 	end))
 end
---: is_function(M.escape, { String, Optional(String) }, { String })
 
 function M.unescape(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("%%(%x%x)", function(digits)
 		--: is(digits, String)
 		return string.char(tonumber(digits, 16) or 0)
 	end))
 end
---: is_function(M.unescape, { String }, { String })
 
 function M.links(value)
 	--: is(value, String)
+	--: returns(Map(String, String))
 	local found = {}
 	--: is(found, Map(String, String))
 	for target, rest in value:gmatch("<([^>]*)>([^<]*)") do
@@ -64,7 +65,6 @@ function M.links(value)
 	end
 	return found
 end
---: is_function(M.links, { String }, { Map(String, String) })
 
 local MONTHS = { Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6, Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12 }
 --: is(MONTHS, Map(String, Number))
@@ -77,27 +77,28 @@ end
 
 function M.seconds(date)
 	--: is(date, String)
+	--: returns(Optional(Number))
 	local day, month, year, hour, minute, second = date:match("(%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT")
 	if not day or not month or not year or not hour or not minute or not second then return nil end
 	local days = M.days(tonumber(year) or 1970, MONTHS[month] or 1, tonumber(day) or 1)
 	return days * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
 end
---: is_function(M.seconds, { String }, { Optional(Number) })
 
 function M.after_ms(headers, unix_time)
 	--: is(headers, Map(String, String))
 	--: is(unix_time, Number)
+	--: returns(Optional(Number))
 	local said = headers["retry-after"]
 	if not said then return nil end
 	if said:find("^%d+$") then return (tonumber(said) or 0) * 1000 end
 	local at = M.seconds(said)
 	return at and math.max(0, at - unix_time) * 1000
 end
---: is_function(M.after_ms, { Map(String, String), Number }, { Optional(Number) })
 
 -- The head that text begins with, and where the body begins; nil: more has to come. An error: it isn't one.
 local function read_head(text)
 	--: is(text, String)
+	--: returns(Optional(Head), Number)
 	local _, stop = text:find("\r?\n\r?\n")
 	if not stop then
 		if #text > MOST_HEAD then error("a head without an end", 0) end
@@ -118,11 +119,11 @@ local function read_head(text)
 	end
 	return { status = tonumber(status) or 0, reason = reason, headers = headers }, stop + 1
 end
---: is_function(read_head, { String }, { Optional(Head), Number })
 
 -- Takes a body in chunks apart. push(data) -> whether it's done; emit gets the pieces. An error: it isn't one.
 local function chunks(emit)
 	--: is(emit, Function({ String }, {}))
+	--: returns(Function({ String }, { Boolean }))
 	local input, left, step = "", 0, "size"
 	return function(data)
 		--: is(data, String)
@@ -152,13 +153,13 @@ local function chunks(emit)
 		end
 	end
 end
---: is_function(chunks, { Function({ String }, {}) }, { Function({ String }, { Boolean }) })
 
 function M.ask(tools, reach, request, hearing)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(request, Request)
 	--: is(hearing, Hearing)
+	--: returns(Function({}, { Boolean }))
 	local link, is_over, is_sent = nil, false, false
 	--: is(link, Optional(streams.Link))
 	local silent_ms = request.silent_ms or SILENT_MS
@@ -299,6 +300,5 @@ function M.ask(tools, reach, request, hearing)
 		return is_sent
 	end
 end
---: is_function(M.ask, { Tools, streams.Reach, Request, Hearing }, { Function({}, { Boolean }) })
 
 return M

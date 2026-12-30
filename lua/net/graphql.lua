@@ -45,22 +45,23 @@ fragment type on __Type { kind name ofType { kind name ofType { kind name ofType
 -- { kind, name, ofType } as GraphQL writes it.
 local function written(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local own = fields_of(value) or NONE
 	local kind = text_of(own.kind)
 	if kind == "NON_NULL" then return written(own.ofType) .. "!" end
 	if kind == "LIST" then return "[" .. written(own.ofType) .. "]" end
 	return text_of(own.name) or "?"
 end
---: is_function(written, { Optional(Json) }, { String })
 
 local function or_null(inner)
 	--: is(inner, Type)
+	--: returns(Type)
 	return { is = "either", types = { inner, { is = "null" } } }
 end
---: is_function(or_null, { Type }, { Type })
 
 local function type_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Type)
 	local own = fields_of(value) or NONE
 	local kind = text_of(own.kind)
 	if kind == "NON_NULL" then
@@ -70,7 +71,6 @@ local function type_of(value)
 	if kind == "LIST" then return or_null({ is = "list", of = type_of(own.ofType) }) end
 	return or_null({ is = "named", name = text_of(own.name) or "?" })
 end
---: is_function(type_of, { Optional(Json) }, { Type })
 
 local SCALARS = { String = { is = "text" }, ID = { is = "either", types = { { is = "text" }, { is = "number", is_whole = true } } }, Boolean = { is = "boolean" }, Float = { is = "number", is_whole = false },
 	-- 32 bits, whatever the server could do (section 3.5.1).
@@ -79,6 +79,7 @@ local SCALARS = { String = { is = "text" }, ID = { is = "either", types = { { is
 
 function M.read(data)
 	--: is(data, Json)
+	--: returns(Optional(Schema), Optional(String))
 	local top = fields_of((fields_of(data) or NONE).__schema)
 	if not top then return nil, "no __schema" end
 	local names, outputs, unions, gaps, by_name = {}, {}, {}, {}, {}
@@ -86,6 +87,7 @@ function M.read(data)
 	--: is(gaps, List(schema.Gap)); is(by_name, Map(String, Fields))
 	local function takes(list)
 		--: is(list, Optional(Json))
+		--: returns(List(types.Field))
 		local fields = {}
 		--: is(fields, List(types.Field))
 		for _, one in ipairs(items_of(list) or {}) do
@@ -96,7 +98,6 @@ function M.read(data)
 		end
 		return fields
 	end
-	--: is_function(takes, { Optional(Json) }, { List(types.Field) })
 	for _, one in ipairs(items_of(top.types) or {}) do
 		local own = fields_of(one) or NONE
 		local name, kind = text_of(own.name) or "?", text_of(own.kind)
@@ -165,11 +166,11 @@ function M.read(data)
 	end
 	return { about = { name = "", about = "", operations = operations, names = names, gaps = gaps }, asked = asked, outputs = outputs, unions = unions }
 end
---: is_function(M.read, { Json }, { Optional(Schema), Optional(String) })
 
 -- The schema language, section 3, as what introspection would have said.
 function M.parse(source)
 	--: is(source, String)
+	--: returns(Optional(Schema), Optional(String))
 	local at, line = 1, 1
 	local token, kind = "", ""
 	local function advance()
@@ -227,18 +228,19 @@ function M.parse(source)
 	end
 	local function record(fields)
 		--: is(fields, Fields)
+		--: returns(Json)
 		return { is = "object", fields = fields }
 	end
-	--: is_function(record, { Fields }, { Json })
 	local function list(items)
 		--: is(items, List(Json))
+		--: returns(Json)
 		return { is = "list", items = items }
 	end
-	--: is_function(list, { List(Json) }, { Json })
 	local kinds = {}
 	--: is(kinds, Map(String, String))
 	-- The kind of a name is only known at the end; it isn't needed but for being neither of these two.
 	local function read_type()
+		--: returns(Json)
 		local own
 		--: is(own, Optional(Json))
 		if has("[") then
@@ -248,7 +250,6 @@ function M.parse(source)
 		if has("!") then return record({ kind = "NON_NULL", ofType = own or false }) end
 		return own or false
 	end
-	--: is_function(read_type, {}, { Json })
 	-- A value as it is written, for defaults and directives.
 	local function value()
 		local from = at - #token
@@ -408,7 +409,6 @@ function M.parse(source)
 	end
 	return M.read(record({ __schema = record(whole) }))
 end
---: is_function(M.parse, { String }, { Optional(Schema), Optional(String) })
 
 -- What is asked for of a type if nobody says: "" if it has no fields.
 -- taken: in the same place, by name: the type of a field that other possible types have as well. Two of one name have to be alike (section 5.3.2).
@@ -417,6 +417,7 @@ local function selection(own, name, depth, taken)
 	--: is(name, String)
 	--: is(depth, Number)
 	--: is(taken, Map(String, String))
+	--: returns(String)
 	local union, outputs = own.unions[name], own.outputs[name]
 	if union then
 		local parts = { "__typename" }
@@ -442,7 +443,6 @@ local function selection(own, name, depth, taken)
 	if #parts == 0 then parts[1] = "__typename" end
 	return " { " .. table.concat(parts, " ") .. " }"
 end
---: is_function(selection, { Schema, String, Number, Map(String, String) }, { String })
 
 -- The document and its variables.
 function M.request(own, name, arguments, depth)
@@ -450,6 +450,7 @@ function M.request(own, name, arguments, depth)
 	--: is(name, String)
 	--: is(arguments, services.Arguments)
 	--: is(depth, Optional(Number))
+	--: returns(String, Fields)
 	local asked = own.asked[name] or error("there is no " .. name, 0)
 	local variables, heads, uses = {}, {}, {}
 	--: is(variables, Fields); is(heads, List(String)); is(uses, List(String))
@@ -465,7 +466,6 @@ function M.request(own, name, arguments, depth)
 	local what = wanted and " { " .. wanted .. " }" or selection(own, asked.gives, depth or DEPTH, {})
 	return asked.kind .. (#heads > 0 and " (" .. table.concat(heads, ", ") .. ")" or "") .. " { " .. asked.field .. (#uses > 0 and "(" .. table.concat(uses, ", ") .. ")" or "") .. what .. " }", variables
 end
---: is_function(M.request, { Schema, String, services.Arguments, Optional(Number) }, { String, Fields })
 
 function M.connect(tools, reach, path, own, options)
 	--: is(tools, routes.Tools)
@@ -473,6 +473,7 @@ function M.connect(tools, reach, path, own, options)
 	--: is(path, String)
 	--: is(own, Schema)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	-- One route for all: what is asked is in the body.
 	local list = {}
 	--: is(list, routes.Routes)
@@ -494,6 +495,7 @@ function M.connect(tools, reach, path, own, options)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
+		--: returns(services.Call)
 		local problems = services.checked(own.about, name, arguments)
 		local asked, operation = own.asked[name], services.operation(own.about, name)
 		if problems or not asked or not operation then
@@ -511,6 +513,7 @@ function M.connect(tools, reach, path, own, options)
 		-- { data, errors } as an outcome. Some of it can have failed, and the rest is there (section 7.1).
 		local function read(value)
 			--: is(value, Json)
+			--: returns(Optional(Json), services.Outcome)
 			local fields = fields_of(value) or NONE
 			local notes = {}
 			--: is(notes, List(String))
@@ -530,7 +533,6 @@ function M.connect(tools, reach, path, own, options)
 			if #notes == 0 then notes = types.check(result, operation.gives, own.about.names) end
 			return result, { is = "answer", value = result, notes = notes }
 		end
-		--: is_function(read, { Json }, { Optional(Json), services.Outcome })
 		local is_stream, on_part, collected = asked.kind == "subscription", hearing.part, {}
 		--: is(collected, List(Json))
 		return (is_stream and slow or below).call(is_stream and "subscription" or "query", { body = body }, {
@@ -553,9 +555,7 @@ function M.connect(tools, reach, path, own, options)
 			end,
 		})
 	end
-	--: is_function(call, { String, services.Arguments, services.Hearing }, { services.Call })
 	return { about = own.about, call = call }
 end
---: is_function(M.connect, { routes.Tools, streams.Reach, String, Schema, Options }, { services.Connection })
 
 return M

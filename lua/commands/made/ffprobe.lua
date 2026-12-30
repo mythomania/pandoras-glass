@@ -13,157 +13,326 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfFfprobe)
 		return { is = "ffprobe", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfFfprobe })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfFfprobe))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("ffprobe", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfFfprobe) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfFfprobe })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfFfprobe })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfFfprobe })
-	function command.license() return made({ "-license" }, {}) end
-	--: is_function(command.license, {  }, { OfFfprobe })
-	function command.help(value) if value then return made({ "-help", words.text(value) }, {  }) end return made({ "-help" }, {}) end
-	--: is_function(command.help, { Optional(String) }, { OfFfprobe })
-	function command.help_(value) if value then return made({ "--help", words.text(value) }, {  }) end return made({ "--help" }, {}) end
-	--: is_function(command.help_, { Optional(String) }, { OfFfprobe })
-	function command.version() return made({ "-version" }, {}) end
-	--: is_function(command.version, {  }, { OfFfprobe })
-	function command.buildconf() return made({ "-buildconf" }, {}) end
-	--: is_function(command.buildconf, {  }, { OfFfprobe })
-	function command.formats() return made({ "-formats" }, {}) end
-	--: is_function(command.formats, {  }, { OfFfprobe })
-	function command.demuxers() return made({ "-demuxers" }, {}) end
-	--: is_function(command.demuxers, {  }, { OfFfprobe })
-	function command.muxers() return made({ "-muxers" }, {}) end
-	--: is_function(command.muxers, {  }, { OfFfprobe })
-	function command.devices() return made({ "-devices" }, {}) end
-	--: is_function(command.devices, {  }, { OfFfprobe })
-	function command.codecs() return made({ "-codecs" }, {}) end
-	--: is_function(command.codecs, {  }, { OfFfprobe })
-	function command.decoders() return made({ "-decoders" }, {}) end
-	--: is_function(command.decoders, {  }, { OfFfprobe })
-	function command.encoders() return made({ "-encoders" }, {}) end
-	--: is_function(command.encoders, {  }, { OfFfprobe })
-	function command.bsfs() return made({ "-bsfs" }, {}) end
-	--: is_function(command.bsfs, {  }, { OfFfprobe })
-	function command.protocols() return made({ "-protocols" }, {}) end
-	--: is_function(command.protocols, {  }, { OfFfprobe })
-	function command.filters() return made({ "-filters" }, {}) end
-	--: is_function(command.filters, {  }, { OfFfprobe })
-	function command.pix_fmts() return made({ "-pix_fmts" }, {}) end
-	--: is_function(command.pix_fmts, {  }, { OfFfprobe })
-	function command.sample_fmts() return made({ "-sample_fmts" }, {}) end
-	--: is_function(command.sample_fmts, {  }, { OfFfprobe })
-	function command.layouts() return made({ "-layouts" }, {}) end
-	--: is_function(command.layouts, {  }, { OfFfprobe })
-	function command.dispositions() return made({ "-dispositions" }, {}) end
-	--: is_function(command.dispositions, {  }, { OfFfprobe })
-	function command.colors() return made({ "-colors" }, {}) end
-	--: is_function(command.colors, {  }, { OfFfprobe })
-	function command.sources(value) return made({ "-sources", words.text(value) }, {  }) end
-	--: is_function(command.sources, { String }, { OfFfprobe })
-	function command.sinks(value) return made({ "-sinks", words.text(value) }, {  }) end
-	--: is_function(command.sinks, { String }, { OfFfprobe })
-	function command.loglevel(value) return made({ "-loglevel", words.text(value) }, {  }) end
-	--: is_function(command.loglevel, { String }, { OfFfprobe })
-	function command.report() return made({ "-report" }, {}) end
-	--: is_function(command.report, {  }, { OfFfprobe })
-	function command.hide_banner() return made({ "-hide_banner" }, {}) end
-	--: is_function(command.hide_banner, {  }, { OfFfprobe })
-	function command.cpuflags(value) return made({ "-cpuflags", words.text(value) }, {  }) end
-	--: is_function(command.cpuflags, { String }, { OfFfprobe })
-	function command.cpucount(value) return made({ "-cpucount", words.number(value) }, {  }) end
-	--: is_function(command.cpucount, { Number }, { OfFfprobe })
-	function command.max_alloc(value) return made({ "-max_alloc", words.text(value) }, {  }) end
-	--: is_function(command.max_alloc, { String }, { OfFfprobe })
-	function command.f(value) return made({ "-f", words.text(value) }, {  }) end
-	--: is_function(command.f, { String }, { OfFfprobe })
-	function command.unit() return made({ "-unit" }, {}) end
-	--: is_function(command.unit, {  }, { OfFfprobe })
-	function command.prefix() return made({ "-prefix" }, {}) end
-	--: is_function(command.prefix, {  }, { OfFfprobe })
-	function command.byte_binary_prefix() return made({ "-byte_binary_prefix" }, {}) end
-	--: is_function(command.byte_binary_prefix, {  }, { OfFfprobe })
-	function command.sexagesimal() return made({ "-sexagesimal" }, {}) end
-	--: is_function(command.sexagesimal, {  }, { OfFfprobe })
-	function command.pretty() return made({ "-pretty" }, {}) end
-	--: is_function(command.pretty, {  }, { OfFfprobe })
-	function command.output_format(value) return made({ "-output_format", words.text(value) }, {  }) end
-	--: is_function(command.output_format, { String }, { OfFfprobe })
-	function command.of(value) return made({ "-of", words.text(value) }, {  }) end
-	--: is_function(command.of, { String }, { OfFfprobe })
-	function command.print_format(value) return made({ "-print_format", words.text(value) }, {  }) end
-	--: is_function(command.print_format, { String }, { OfFfprobe })
-	function command.sections() return made({ "-sections" }, {}) end
-	--: is_function(command.sections, {  }, { OfFfprobe })
-	function command.select_streams(value) return made({ "-select_streams", words.text(value) }, {  }) end
-	--: is_function(command.select_streams, { String }, { OfFfprobe })
-	function command.show_data() return made({ "-show_data" }, {}) end
-	--: is_function(command.show_data, {  }, { OfFfprobe })
-	function command.show_data_hash(value) return made({ "-show_data_hash", words.text(value) }, {  }) end
-	--: is_function(command.show_data_hash, { String }, { OfFfprobe })
-	function command.data_dump_format(value) return made({ "-data_dump_format", words.text(value) }, {  }) end
-	--: is_function(command.data_dump_format, { String }, { OfFfprobe })
-	function command.show_error() return made({ "-show_error" }, {}) end
-	--: is_function(command.show_error, {  }, { OfFfprobe })
-	function command.show_format() return made({ "-show_format" }, {}) end
-	--: is_function(command.show_format, {  }, { OfFfprobe })
-	function command.show_entries(value) return made({ "-show_entries", words.text(value) }, {  }) end
-	--: is_function(command.show_entries, { String }, { OfFfprobe })
-	function command.show_packets() return made({ "-show_packets" }, {}) end
-	--: is_function(command.show_packets, {  }, { OfFfprobe })
-	function command.show_frames() return made({ "-show_frames" }, {}) end
-	--: is_function(command.show_frames, {  }, { OfFfprobe })
-	function command.show_log(value) return made({ "-show_log", words.text(value) }, {  }) end
-	--: is_function(command.show_log, { String }, { OfFfprobe })
-	function command.show_streams() return made({ "-show_streams" }, {}) end
-	--: is_function(command.show_streams, {  }, { OfFfprobe })
-	function command.show_programs() return made({ "-show_programs" }, {}) end
-	--: is_function(command.show_programs, {  }, { OfFfprobe })
-	function command.show_stream_groups() return made({ "-show_stream_groups" }, {}) end
-	--: is_function(command.show_stream_groups, {  }, { OfFfprobe })
-	function command.show_chapters() return made({ "-show_chapters" }, {}) end
-	--: is_function(command.show_chapters, {  }, { OfFfprobe })
-	function command.count_frames() return made({ "-count_frames" }, {}) end
-	--: is_function(command.count_frames, {  }, { OfFfprobe })
-	function command.count_packets() return made({ "-count_packets" }, {}) end
-	--: is_function(command.count_packets, {  }, { OfFfprobe })
-	function command.read_intervals(value) return made({ "-read_intervals", words.text(value) }, {  }) end
-	--: is_function(command.read_intervals, { String }, { OfFfprobe })
-	function command.show_private_data() return made({ "-show_private_data" }, {}) end
-	--: is_function(command.show_private_data, {  }, { OfFfprobe })
-	function command.private() return made({ "-private" }, {}) end
-	--: is_function(command.private, {  }, { OfFfprobe })
-	function command.show_program_version() return made({ "-show_program_version" }, {}) end
-	--: is_function(command.show_program_version, {  }, { OfFfprobe })
-	function command.show_library_versions() return made({ "-show_library_versions" }, {}) end
-	--: is_function(command.show_library_versions, {  }, { OfFfprobe })
-	function command.show_versions() return made({ "-show_versions" }, {}) end
-	--: is_function(command.show_versions, {  }, { OfFfprobe })
-	function command.show_pixel_formats() return made({ "-show_pixel_formats" }, {}) end
-	--: is_function(command.show_pixel_formats, {  }, { OfFfprobe })
-	function command.show_optional_fields(value) return made({ "-show_optional_fields", words.text(value) }, {  }) end
-	--: is_function(command.show_optional_fields, { String }, { OfFfprobe })
-	function command.analyze_frames() return made({ "-analyze_frames" }, {}) end
-	--: is_function(command.analyze_frames, {  }, { OfFfprobe })
-	function command.bitexact() return made({ "-bitexact" }, {}) end
-	--: is_function(command.bitexact, {  }, { OfFfprobe })
-	function command.i(value) return made({ "-i", words.text(value) }, {  }) end
-	--: is_function(command.i, { String }, { OfFfprobe })
-	function command.o(value) return made({ "-o", words.text(value) }, {  }) end
-	--: is_function(command.o, { String }, { OfFfprobe })
-	function command.c(value) return made({ "-c" .. words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfFfprobe })
-	function command.codec(value) return made({ "-codec" .. words.text(value) }, {  }) end
-	--: is_function(command.codec, { String }, { OfFfprobe })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfFfprobe)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ words.text(value) }, {})
+	end
+	function command.license()
+		--: returns(OfFfprobe)
+		return made({ "-license" }, {})
+	end
+	function command.help(value)
+		--: is(value, Optional(String))
+		--: returns(OfFfprobe)
+		if value then return made({ "-help", words.text(value) }, {  }) end return made({ "-help" }, {})
+	end
+	function command.help_(value)
+		--: is(value, Optional(String))
+		--: returns(OfFfprobe)
+		if value then return made({ "--help", words.text(value) }, {  }) end return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfFfprobe)
+		return made({ "-version" }, {})
+	end
+	function command.buildconf()
+		--: returns(OfFfprobe)
+		return made({ "-buildconf" }, {})
+	end
+	function command.formats()
+		--: returns(OfFfprobe)
+		return made({ "-formats" }, {})
+	end
+	function command.demuxers()
+		--: returns(OfFfprobe)
+		return made({ "-demuxers" }, {})
+	end
+	function command.muxers()
+		--: returns(OfFfprobe)
+		return made({ "-muxers" }, {})
+	end
+	function command.devices()
+		--: returns(OfFfprobe)
+		return made({ "-devices" }, {})
+	end
+	function command.codecs()
+		--: returns(OfFfprobe)
+		return made({ "-codecs" }, {})
+	end
+	function command.decoders()
+		--: returns(OfFfprobe)
+		return made({ "-decoders" }, {})
+	end
+	function command.encoders()
+		--: returns(OfFfprobe)
+		return made({ "-encoders" }, {})
+	end
+	function command.bsfs()
+		--: returns(OfFfprobe)
+		return made({ "-bsfs" }, {})
+	end
+	function command.protocols()
+		--: returns(OfFfprobe)
+		return made({ "-protocols" }, {})
+	end
+	function command.filters()
+		--: returns(OfFfprobe)
+		return made({ "-filters" }, {})
+	end
+	function command.pix_fmts()
+		--: returns(OfFfprobe)
+		return made({ "-pix_fmts" }, {})
+	end
+	function command.sample_fmts()
+		--: returns(OfFfprobe)
+		return made({ "-sample_fmts" }, {})
+	end
+	function command.layouts()
+		--: returns(OfFfprobe)
+		return made({ "-layouts" }, {})
+	end
+	function command.dispositions()
+		--: returns(OfFfprobe)
+		return made({ "-dispositions" }, {})
+	end
+	function command.colors()
+		--: returns(OfFfprobe)
+		return made({ "-colors" }, {})
+	end
+	function command.sources(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-sources", words.text(value) }, {  })
+	end
+	function command.sinks(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-sinks", words.text(value) }, {  })
+	end
+	function command.loglevel(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-loglevel", words.text(value) }, {  })
+	end
+	function command.report()
+		--: returns(OfFfprobe)
+		return made({ "-report" }, {})
+	end
+	function command.hide_banner()
+		--: returns(OfFfprobe)
+		return made({ "-hide_banner" }, {})
+	end
+	function command.cpuflags(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-cpuflags", words.text(value) }, {  })
+	end
+	function command.cpucount(value)
+		--: is(value, Number)
+		--: returns(OfFfprobe)
+		return made({ "-cpucount", words.number(value) }, {  })
+	end
+	function command.max_alloc(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-max_alloc", words.text(value) }, {  })
+	end
+	function command.f(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-f", words.text(value) }, {  })
+	end
+	function command.unit()
+		--: returns(OfFfprobe)
+		return made({ "-unit" }, {})
+	end
+	function command.prefix()
+		--: returns(OfFfprobe)
+		return made({ "-prefix" }, {})
+	end
+	function command.byte_binary_prefix()
+		--: returns(OfFfprobe)
+		return made({ "-byte_binary_prefix" }, {})
+	end
+	function command.sexagesimal()
+		--: returns(OfFfprobe)
+		return made({ "-sexagesimal" }, {})
+	end
+	function command.pretty()
+		--: returns(OfFfprobe)
+		return made({ "-pretty" }, {})
+	end
+	function command.output_format(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-output_format", words.text(value) }, {  })
+	end
+	function command.of(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-of", words.text(value) }, {  })
+	end
+	function command.print_format(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-print_format", words.text(value) }, {  })
+	end
+	function command.sections()
+		--: returns(OfFfprobe)
+		return made({ "-sections" }, {})
+	end
+	function command.select_streams(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-select_streams", words.text(value) }, {  })
+	end
+	function command.show_data()
+		--: returns(OfFfprobe)
+		return made({ "-show_data" }, {})
+	end
+	function command.show_data_hash(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-show_data_hash", words.text(value) }, {  })
+	end
+	function command.data_dump_format(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-data_dump_format", words.text(value) }, {  })
+	end
+	function command.show_error()
+		--: returns(OfFfprobe)
+		return made({ "-show_error" }, {})
+	end
+	function command.show_format()
+		--: returns(OfFfprobe)
+		return made({ "-show_format" }, {})
+	end
+	function command.show_entries(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-show_entries", words.text(value) }, {  })
+	end
+	function command.show_packets()
+		--: returns(OfFfprobe)
+		return made({ "-show_packets" }, {})
+	end
+	function command.show_frames()
+		--: returns(OfFfprobe)
+		return made({ "-show_frames" }, {})
+	end
+	function command.show_log(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-show_log", words.text(value) }, {  })
+	end
+	function command.show_streams()
+		--: returns(OfFfprobe)
+		return made({ "-show_streams" }, {})
+	end
+	function command.show_programs()
+		--: returns(OfFfprobe)
+		return made({ "-show_programs" }, {})
+	end
+	function command.show_stream_groups()
+		--: returns(OfFfprobe)
+		return made({ "-show_stream_groups" }, {})
+	end
+	function command.show_chapters()
+		--: returns(OfFfprobe)
+		return made({ "-show_chapters" }, {})
+	end
+	function command.count_frames()
+		--: returns(OfFfprobe)
+		return made({ "-count_frames" }, {})
+	end
+	function command.count_packets()
+		--: returns(OfFfprobe)
+		return made({ "-count_packets" }, {})
+	end
+	function command.read_intervals(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-read_intervals", words.text(value) }, {  })
+	end
+	function command.show_private_data()
+		--: returns(OfFfprobe)
+		return made({ "-show_private_data" }, {})
+	end
+	function command.private()
+		--: returns(OfFfprobe)
+		return made({ "-private" }, {})
+	end
+	function command.show_program_version()
+		--: returns(OfFfprobe)
+		return made({ "-show_program_version" }, {})
+	end
+	function command.show_library_versions()
+		--: returns(OfFfprobe)
+		return made({ "-show_library_versions" }, {})
+	end
+	function command.show_versions()
+		--: returns(OfFfprobe)
+		return made({ "-show_versions" }, {})
+	end
+	function command.show_pixel_formats()
+		--: returns(OfFfprobe)
+		return made({ "-show_pixel_formats" }, {})
+	end
+	function command.show_optional_fields(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-show_optional_fields", words.text(value) }, {  })
+	end
+	function command.analyze_frames()
+		--: returns(OfFfprobe)
+		return made({ "-analyze_frames" }, {})
+	end
+	function command.bitexact()
+		--: returns(OfFfprobe)
+		return made({ "-bitexact" }, {})
+	end
+	function command.i(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-i", words.text(value) }, {  })
+	end
+	function command.o(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-o", words.text(value) }, {  })
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-c" .. words.text(value) }, {  })
+	end
+	function command.codec(value)
+		--: is(value, String)
+		--: returns(OfFfprobe)
+		return made({ "-codec" .. words.text(value) }, {  })
+	end
 	M.itself = command
 end
 

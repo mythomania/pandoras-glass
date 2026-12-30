@@ -47,6 +47,7 @@ local MARK = "\239\187\191"
 -- In a single pass, 8 bytes at a time where they are ASCII: 100 MB take 0.1 s.
 local function is_text(bytes)
 	--: is(bytes, String)
+	--: returns(Boolean)
 	local i, n = 1, #bytes
 	while i <= n do
 		local a, b, c, d, e, f, g, h = byte(bytes, i, i + 7)
@@ -69,16 +70,16 @@ local function is_text(bytes)
 	end
 	return true
 end
---: is_function(is_text, { String }, { Boolean })
 M.is_text = is_text
 function M.whole_letters(begins, most)
 	--: is(begins, String); is(most, Number)
+	--: returns(String)
 	return #begins < most and begins or (begins:gsub("[\192-\255][\128-\191]*$", ""))
 end
---: is_function(M.whole_letters, { String, Number }, { String })
 
 function M.recognized(bytes, language, most)
 	--: is(bytes, String); is(language, Optional(String)); is(most, Optional(Number))
+	--: returns(Optional(String), Boolean)
 	local is_whole = not most or #bytes < most
 	local marked = encodings.found(bytes)
 	local begins = is_whole and bytes or marked and marked ~= "utf-8" and bytes:sub(1, #bytes - #bytes % 2) or bytes:gsub("[\192-\255][\128-\191]*$", "")
@@ -91,17 +92,17 @@ function M.recognized(bytes, language, most)
 	if has_zeros and id ~= "utf-16le" and id ~= "utf-16be" then return nil, false end
 	return id, id ~= "utf-8"
 end
---: is_function(M.recognized, { String, Optional(String), Optional(Number) }, { Optional(String), Boolean })
 
 function M.decoded(bytes, id)
 	--: is(bytes, String); is(id, String)
+	--: returns(String, Written)
 	if id == "utf-8" and (is_text(bytes) or json.is_utf8(bytes)) then return bytes, encodings.new(id) end
 	return encodings.decoded(bytes, id)
 end
---: is_function(M.decoded, { String, String }, { String, Written })
 
 function M.encoded(content, written)
 	--: is(content, String); is(written, Written)
+	--: returns(Optional(String), Optional(String), Optional(Number))
 	if written.id == "utf-8" and written.broken == 0 then return content, nil, nil end
 	local bytes, letter = encodings.encoded(content, written)
 	if not bytes then
@@ -111,12 +112,12 @@ function M.encoded(content, written)
 	-- What was typed next to bytes that mean nothing can mean something together with them.
 	return (encodings.is_exact(content, written.id) or encodings.decoded(bytes, written.id) == content) and bytes or nil, nil, nil
 end
---: is_function(M.encoded, { String, Written }, { Optional(String), Optional(String), Optional(Number) })
 
 -- From a place where no character is cut off.
 local BEFORE, SAMPLE = 24, 72
 function M.sample(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	if bytes:sub(1, 512):find("%z") then return bytes:sub(1, 2 * SAMPLE) end
 	local at = bytes:find("[\128-\255]") or 1
 	local from = at
@@ -124,10 +125,10 @@ function M.sample(bytes)
 	local some = bytes:sub(from, from + SAMPLE):match("^[^\r\n]*") or ""
 	return #some > SAMPLE and some:match("^(.*[%z\1-\47])[\48-\255]*$") or some
 end
---: is_function(M.sample, { String }, { String })
 
 function M.read(bytes)
 	--: is(bytes, String)
+	--: returns(String, Form)
 	local mark = bytes:sub(1, 3) == MARK and MARK or ""
 	local text = bytes:sub(#mark + 1)
 	if not text:find("\r", 1, true) then return text, { mark = mark, ends = "\n" } end
@@ -137,23 +138,22 @@ function M.read(bytes)
 	if form.ends == "\r\n" then text = text:gsub("\r\n", "\n") end
 	return text, form
 end
---: is_function(M.read, { String }, { String, Form })
 
 function M.read_as(bytes, form)
 	--: is(bytes, String); is(form, Form)
+	--: returns(String)
 	local text = bytes:sub(1, 3) == MARK and bytes:sub(#MARK + 1) or bytes
 	if form.ends == "\r\n" then text = text:gsub("\r\n", "\n") end
 	return text
 end
---: is_function(M.read_as, { String, Form }, { String })
 
 function M.write(text, form)
 	--: is(text, String); is(form, Form)
+	--: returns(String)
 	-- Joining would copy a long text twice.
 	if form.mark == "" and form.ends == "\n" then return text end
 	return form.mark .. (form.ends == "\n" and text or text:gsub("\n", "\r\n"))
 end
---: is_function(M.write, { String, Form }, { String })
 
 -- In parts ----------------------------------------------------------------------------------------------------------
 
@@ -161,13 +161,14 @@ local PART = 8 * 2 ^ 20
 M.PART = PART
 function M.is_long(content)
 	--: is(content, pieces.Pieces)
+	--: returns(Boolean)
 	return content.bytes > PART
 end
---: is_function(M.is_long, { pieces.Pieces }, { Boolean })
 
 -- How many bytes at the end belong to a character that may go on.
 local function cut_letter(bytes)
 	--: is(bytes, String)
+	--: returns(Number)
 	for k = 1, min(3, #bytes) do
 		local one = byte(bytes, -k) or 0
 		if one >= 0xC0 then return k end
@@ -175,23 +176,24 @@ local function cut_letter(bytes)
 	end
 	return 0
 end
---: is_function(cut_letter, { String }, { Number })
 local function count(text, what)
 	--: is(text, String); is(what, String)
+	--: returns(Number)
 	local found, at = 0, text:find(what, 1, true)
 	while at do found, at = found + 1, text:find(what, at + #what, true) end
 	return found
 end
---: is_function(count, { String, String }, { Number })
 
 function M.reader(o)
 	--: is(o, ToRead)
+	--: returns(Reader)
 	local id, is_guess, decoder, next_id = o.id, o.is_guess, nil, "" --: is(decoder, Optional(encodings.Decoder))
 	local rest, held, mark, ends, content, sample = "", "", nil, nil, pieces.of(""), nil
 	--: is(mark, Optional(String)); is(ends, Optional(String)); is(sample, Optional(String))
 	-- text: decoded, and whole characters.
 	local function take(text, is_last)
 		--: is(text, String); is(is_last, Boolean)
+		--: returns(Boolean)
 		if held ~= "" then text, held = held .. text, "" end
 		if not is_last and byte(text, -1) == 13 then text, held = text:sub(1, -2), "\r" end
 		if not mark and text ~= "" then
@@ -215,20 +217,20 @@ function M.reader(o)
 		content = pieces.joined(content, pieces.of(text))
 		return true
 	end
-	--: is_function(take, { String, Boolean }, { Boolean })
 	-- What makes nothing of the bytes so far known: the encoding that they look like.
 	local function begin(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
+		--: returns(Boolean)
 		local now, is_only_guess = M.recognized(bytes, o.language, not is_last and #bytes or nil)
 		if not now then return false end
 		id, is_guess = now, is_only_guess
 		if now ~= "utf-8" or is_only_guess then decoder = encodings.decoder(now) end
 		return true
 	end
-	--: is_function(begin, { String, Boolean }, { Boolean })
 	local is_first = true
 	local function add(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
+		--: returns(Added)
 		if rest ~= "" then bytes, rest = rest .. bytes, "" end
 		if is_first then
 			is_first = false
@@ -254,18 +256,17 @@ function M.reader(o)
 		next_id = now
 		return "again"
 	end
-	--: is_function(add, { String, Boolean }, { Added })
 	return { add = add, next_id = function() return next_id end, finish = function()
 		local own = decoder
 		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.own or encodings.new("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
 	end }
 end
---: is_function(M.reader, { ToRead }, { Reader })
 
 -- What is typed next to bytes that mean nothing can mean something together with them, but never across the end of a line. So parts end there, if one is near.
 local NEAR = 65536
 function M.writer(content, form, written)
 	--: is(content, pieces.Pieces); is(form, Form); is(written, Written)
+	--: returns(Function({}, { Optional(String), Optional(Wrong) }))
 	local at, lines, is_first = 0, 0, true
 	return function()
 		if at >= content.bytes and not is_first then return nil, nil end
@@ -287,7 +288,6 @@ function M.writer(content, form, written)
 		return nil, wrong
 	end
 end
---: is_function(M.writer, { pieces.Pieces, Form, Written }, { Function({}, { Optional(String), Optional(Wrong) }) })
 
 -- How long a digest is.
 local DIGEST = 32
@@ -296,6 +296,7 @@ local WINDOW = 262144
 -- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
 local function hashed(content)
 	--: is(content, pieces.Pieces)
+	--: returns(String)
 	local count = content.bytes
 	local x, y, z, w = tobit(count), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
 	local rest = count % 16
@@ -314,39 +315,38 @@ local function hashed(content)
 	if rest > 0 then add(pieces.between(content, count - rest, count) .. ("\0"):rep(16 - rest), 16) end
 	return tohex(x) .. tohex(y) .. tohex(z) .. tohex(w)
 end
---: is_function(hashed, { pieces.Pieces }, { String })
 
 local digests = weak_map() --: is(digests, Map(pieces.Pieces, String))
 -- Cached, because it's often called for the same content.
 function M.digest_of(content)
 	--: is(content, pieces.Pieces)
+	--: returns(String)
 	local known = digests[content]
 	if known then return known end
 	local new = hashed(content)
 	digests[content] = new
 	return new
 end
---: is_function(M.digest_of, { pieces.Pieces }, { String })
 
 function M.digest(text)
 	--: is(text, String)
+	--: returns(String)
 	return hashed(pieces.of(text))
 end
---: is_function(M.digest, { String }, { String })
 
 function M.is_digest_of(said, text)
 	--: is(said, String); is(text, String)
+	--: returns(Boolean)
 	-- Earlier versions had SHA-256.
 	return said == (#said == 64 and hash.hex(hash.sha256(text)) or M.digest(text))
 end
---: is_function(M.is_digest_of, { String, String }, { Boolean })
 
 function M.is_of(said, content)
 	--: is(said, String); is(content, pieces.Pieces)
+	--: returns(Boolean)
 	if #said == DIGEST then return said == M.digest_of(content) end
 	local text = pieces.whole(content)
 	return said == text or M.is_digest_of(said, text)
 end
---: is_function(M.is_of, { String, pieces.Pieces }, { Boolean })
 
 return M

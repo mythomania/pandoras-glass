@@ -57,13 +57,13 @@ local M = {}
 
 local function why_not(place)
 	--: is(place, Place)
+	--: returns(Optional(String))
 	if place.is_encrypted then return "it's on an encrypted disk" end
 	if place.is_removable then return "it's on a removable disk" end
 	if place.needs_password then return "it needs a password" end
 	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "unknown whether it's encrypted, removable or needs a password" end
 	return nil
 end
---: is_function(why_not, { Place }, { Optional(String) })
 
 -- The maximum number of things per batch, and of bytes of text.
 local PIECE, BYTES = 32, 2 ^ 20
@@ -74,6 +74,7 @@ local AGAIN_MS = 60 * 1000
 
 function M.new(options)
 	--: is(options, Options(T))
+	--: returns(Optional(Indexed(T)), Optional(String))
 	local reason = why_not(options.place)
 	if reason and not options.is_wanted then return nil, reason .. ": its content isn't indexed without your permission" end
 	local tools, filed, source, apart = options.tools, options.filed, options.source, options.apart
@@ -101,6 +102,7 @@ function M.new(options)
 	end
 	local function put_in_queue(keys)
 		--: is(keys, List(String))
+		--: returns()
 		if apart then return apart.queue(keys) end
 		for _, key in ipairs(keys) do
 			if not is_queued[key] then
@@ -110,7 +112,6 @@ function M.new(options)
 		end
 		if not is_busy then wake(0) end
 	end
-	--: is_function(put_in_queue, { List(String) }, {})
 
 	-- The prefix of stamps in the file. A new version of the source therefore changes all stamps.
 	local begin = source.version .. "\0"
@@ -130,6 +131,7 @@ function M.new(options)
 	end
 	local function fail(trouble)
 		--: is(trouble, results.Trouble)
+		--: returns()
 		is_busy = false
 		if is_closed or trouble.is == "stopped" then return end
 		local why = results.why(trouble)
@@ -140,22 +142,23 @@ function M.new(options)
 		say_changed()
 		wake(trouble.is == "not now" and trouble.again_in_ms or AGAIN_MS)
 	end
-	--: is_function(fail, { results.Trouble }, {})
 
 	local function filed_or_fail(next_)
 		--: is(next_, Function({}, {}))
+		--: returns(results.Told(results.Nothing))
 		return function(result)
 			--: is(result, results.Result(results.Nothing))
 			if result.is == "done" then next_() else fail(result) end
 		end
 	end
-	--: is_function(filed_or_fail, { Function({}, {}) }, { results.Told(results.Nothing) })
 
 	-- Indexes the properties of each, without the texts that have to be read.
 	local function file(changed, next_)
 		--: is(changed, List(changes.Changed(T))); is(next_, Function({}, {}))
+		--: returns()
 		local at = 0
 		local function go_on()
+			--: returns()
 			local some, size = {}, 0
 			--: is(some, List(filed_things.Thing))
 			local function put(one)
@@ -164,6 +167,7 @@ function M.new(options)
 				for _, own in ipairs(one.properties or {}) do size = size + (own.is == "text" and #own.text or 0) end
 			end
 			local function next_thing()
+				--: returns()
 				at = at + 1
 				local one = changed[at]
 				-- It will be processed from the queue anyway, and may have been removed since it was listed.
@@ -193,13 +197,10 @@ function M.new(options)
 					return next_thing()
 				end)
 			end
-			--: is_function(next_thing, {}, {})
 			next_thing()
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end
-	--: is_function(file, { List(changes.Changed(T)), Function({}, {}) }, {})
 
 	local function ask_again()
 		is_pass_wanted = true
@@ -207,13 +208,14 @@ function M.new(options)
 	end
 	local function tell_served(result)
 		--: is(result, results.Result(results.Nothing))
+		--: returns()
 		local all = served
 		served = {}
 		for _, told in ipairs(all) do told(result) end
 	end
-	--: is_function(tell_served, { results.Result(results.Nothing) }, {})
 
 	local function list_changes()
+		--: returns()
 		is_pass_wanted = false
 		served, waiting = waiting, {}
 		local looked_at = tools.unix_time()
@@ -272,10 +274,10 @@ function M.new(options)
 			steps.now(source.list_changes(known, hear))
 		end))
 	end
-	--: is_function(list_changes, {}, {})
 
 	local function look_again(keys)
 		--: is(keys, List(String))
+		--: returns()
 		steps.now(source.find_several(keys, function(found)
 			if found.is ~= "done" then
 				put_in_queue(keys)
@@ -293,10 +295,10 @@ function M.new(options)
 			end)
 		end))
 	end
-	--: is_function(look_again, { List(String) }, {})
 
 	-- Some at a time: each put is a transaction, and each question a turn of the process that answers it.
 	local function read_texts()
+		--: returns()
 		steps.now(filed.list_unread(TEXTS, function(listed)
 			if listed.is ~= "done" then return fail(listed) end
 			local keys = listed.value
@@ -310,11 +312,11 @@ function M.new(options)
 				--: is(some, List(filed_things.Thing)); is(gone, List(String)); is(failed, List(String))
 				local function give_up(k)
 					--: is(k, Number)
+					--: returns()
 					local key = failed[k]
 					if not key then return ended() end
 					steps.now(filed.give_up(key, filed_or_fail(function() give_up(k + 1) end)))
 				end
-				--: is_function(give_up, { Number }, {})
 				local function take_out()
 					if #gone == 0 then return give_up(1) end
 					steps.now(filed.take_out(gone, source.is_tree, filed_or_fail(function() give_up(1) end)))
@@ -324,6 +326,7 @@ function M.new(options)
 					steps.now(filed.put(some, filed_or_fail(take_out)))
 				end
 				local function next_key()
+					--: returns()
 					at = at + 1
 					local key = keys[at]
 					-- What is left stays unread, and comes with the next ones.
@@ -341,16 +344,17 @@ function M.new(options)
 					local stamp = one.stamp
 					local function trouble(result)
 						--: is(result, results.Trouble)
+						--: returns()
 						if result.is ~= "failed" then return fail(result) end
 						failed[#failed + 1] = key
 						next_key()
 					end
-					--: is_function(trouble, { results.Trouble }, {})
 					source.ask_for(steps, thing, trouble, function(properties, unread)
 						local all, n = {}, 0
 						--: is(all, List(property.Property))
 						for i, own in ipairs(properties) do all[i] = own end
 						local function next_text()
+							--: returns()
 							n = n + 1
 							local text = (unread or {})[n]
 							local said = source.said
@@ -366,16 +370,13 @@ function M.new(options)
 								next_text()
 							end))
 						end
-						--: is_function(next_text, {}, {})
 						next_text()
 					end)
 				end
-				--: is_function(next_key, {}, {})
 				next_key()
 			end))
 		end))
 	end
-	--: is_function(read_texts, {}, {})
 
 	work = function()
 		if is_closed or is_busy then return end
@@ -399,15 +400,17 @@ function M.new(options)
 	end
 
 	local function kept()
+		--: returns(Kept)
 		if apart then return apart.state() end
 		local own = { is_whole = is_whole, is_known = is_known, is_heard = source.is_heard(), is_working = is_busy, why = last_why, losses = listing_losses } --: is(own, Kept)
 		return own
 	end
-	--: is_function(kept, {}, { Kept })
 	local function find_below(below, conditions, told, is_as_filed)
 		--: is(is_as_filed, Optional(Boolean)); is(below, String); is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
+		--: returns(Running)
 		local function hear(asking, tell, is_first)
 			--: is(asking, results.Steps); is(tell, results.Told(results.Part(T))); is(is_first, Boolean)
+			--: returns(results.Told(filing.Answer))
 			return function(answer)
 				--: is(answer, results.Result(filing.Answer))
 				if answer.is ~= "done" then return tell(answer) end
@@ -445,6 +448,7 @@ function M.new(options)
 					local others = {}
 					--: is(others, List(String))
 					local function next_one()
+						--: returns()
 						at = at + 1
 						local key = keys[at]
 						if not key then
@@ -475,21 +479,22 @@ function M.new(options)
 							end)
 						end)
 					end
-					--: is_function(next_one, {}, {})
 					next_one()
 				end))
 			end
 		end
-		--: is_function(hear, { results.Steps, results.Told(results.Part(T)), Boolean }, { results.Told(filing.Answer) })
 		local asking = results.steps()
 		asking.now(filed.search(conditions, below, hear(asking, told, true)))
 		return asking.running
 	end
-	--: is_function(find_below, { String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running })
-	local function find(conditions, told) return find_below("", conditions, told) end
-	--: is_function(find, { List(property.Condition), results.Told(results.Part(T)) }, { Running })
+	local function find(conditions, told)
+		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
+		--: returns(Running)
+		return find_below("", conditions, told)
+	end
 	local function list_keys(below, conditions, most, told)
 		--: is(below, String); is(conditions, List(property.Condition)); is(most, Number); is(told, results.Told(Keys))
+		--: returns(Running)
 		local asking, keys = results.steps(), {} --: is(keys, List(String))
 		local function hear(answer)
 			--: is(answer, results.Result(filing.Answer))
@@ -504,7 +509,6 @@ function M.new(options)
 		asking.now(filed.search(conditions, below, hear))
 		return asking.running
 	end
-	--: is_function(list_keys, { String, List(property.Condition), Number, results.Told(Keys) }, { Running })
 
 	local follow = source.follow
 	if follow and not apart then
@@ -520,13 +524,13 @@ function M.new(options)
 	end
 	if not apart then wake(0) end
 	local function waiting_now()
+		--: returns(List(String))
 		local all, waiting_keys = {}, source.list_waiting --: is(all, List(String))
 		for _, list in ipairs({ queue, current, waiting_keys and waiting_keys() or {} }) do
 			for _, key in ipairs(list) do all[#all + 1] = key end
 		end
 		return all
 	end
-	--: is_function(waiting_now, {}, { List(String) })
 	local function close()
 		is_closed = true
 		if apart then apart.close() end
@@ -557,6 +561,7 @@ function M.new(options)
 		local asking = results.steps()
 		local function tell_with(first)
 			--: is(first, List(String))
+			--: returns()
 			asking.now(filed.list_left(most, function(listed)
 				if listed.is ~= "done" then return told(listed) end
 				local all, taken = {}, {}
@@ -569,7 +574,6 @@ function M.new(options)
 				told(results.done(all))
 			end))
 		end
-		--: is_function(tell_with, { List(String) }, {})
 		if apart then
 			asking.now(apart.list_waiting(most, function(listed)
 				if listed.is ~= "done" then return told(listed) end
@@ -605,6 +609,5 @@ function M.new(options)
 		filed.close()
 	end }, nil
 end
---: is_function(M.new, { Options(T) }, { Optional(Indexed(T)), Optional(String) })
 
 return M

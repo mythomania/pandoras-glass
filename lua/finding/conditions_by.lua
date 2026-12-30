@@ -28,17 +28,19 @@ local COMMON = 16
 local CROWDED = 32
 
 function M.new()
+	--: returns(Fitting(T))
 	local by_value, by_piece, by_has, by_yes, by_range, always, lengths = {}, {}, {}, {}, {}, nil, {}
 	--: is(by_value, Map(String, Place(T))); is(by_piece, Map(String, Place(T))); is(by_has, Map(String, Place(T))); is(by_yes, Map(String, Place(T)))
 	--: is(by_range, Map(String, ranges.Ranges(Place(T)))); is(always, Optional(Place(T))); is(lengths, Map(Number, Number))
 
 	local function empty(remove)
 		--: is(remove, Function({}, {}))
+		--: returns(Place(T))
 		return { sets = {}, count = 0, next_look = CROWDED, remove = remove }
 	end
-	--: is_function(empty, { Function({}, {}) }, { Place(T) })
 	local function option(map, key, extra)
 		--: is(map, Map(String, Place(T))); is(key, String); is(extra, Number)
+		--: returns(Option(T))
 		local known = map[key]
 		return { cost = (known and known.count or 0) + extra, get = function()
 			local own = map[key]
@@ -48,9 +50,9 @@ function M.new()
 			return { new }
 		end }
 	end
-	--: is_function(option, { Map(String, Place(T)), String, Number }, { Option(T) })
 	local function range(name, from, to)
 		--: is(name, String); is(from, Number); is(to, Number)
+		--: returns(Option(T))
 		local count, known = 0, by_range[name]
 		-- Counts the sets at one end of the range, because there may be none in the middle.
 		if known then known.around(from > -math.huge and from or to, function(place) count = count + place.count end) end
@@ -66,12 +68,12 @@ function M.new()
 			return { place }
 		end }
 	end
-	--: is_function(range, { String, Number, Number }, { Option(T) })
 
 	local best
 	-- Where a condition can be indexed, or nil. Names get the prefix "=", to distinguish an empty name from none.
 	local function option_of(one)
 		--: is(one, property.Condition)
+		--: returns(Optional(Option(T)))
 		if one.is == "not" then return nil end
 		if one.is == "any of" then
 			local parts, cost = {}, 0
@@ -121,9 +123,9 @@ function M.new()
 			return place
 		end }
 	end
-	--: is_function(option_of, { property.Condition }, { Optional(Option(T)) })
 	best = function(conditions)
 		--: is(conditions, List(property.Condition))
+		--: returns(Optional(Option(T)), Number)
 		local least, count = nil, 0
 		--: is(least, Optional(Option(T)))
 		for _, one in ipairs(conditions) do
@@ -135,10 +137,10 @@ function M.new()
 		end
 		return least, count
 	end
-	--: is_function(best, { List(property.Condition) }, { Optional(Option(T)), Number })
 
 	local function take_out(set)
 		--: is(set, Set_(T))
+		--: returns()
 		for _, place in ipairs(set.places) do
 			if place.sets[set] then
 				place.sets[set], place.count = nil, place.count - 1
@@ -147,18 +149,18 @@ function M.new()
 		end
 		set.places = {}
 	end
-	--: is_function(take_out, { Set_(T) }, {})
 	local function put_in(set, own)
 		--: is(set, Set_(T)); is(own, Option(T))
+		--: returns()
 		set.places = own.get()
 		for _, place in ipairs(set.places) do
 			if not place.sets[set] then place.sets[set], place.count = true, place.count + 1 end
 		end
 	end
-	--: is_function(put_in, { Set_(T), Option(T) }, {})
 
 	local function spread(place)
 		--: is(place, Place(T))
+		--: returns()
 		if place.count < place.next_look then return end
 		place.next_look = place.count * 2
 		local others = {}
@@ -173,7 +175,6 @@ function M.new()
 			end
 		end
 	end
-	--: is_function(spread, { Place(T) }, {})
 
 	return { add = function(conditions, what)
 		--: is(conditions, List(property.Condition))
@@ -194,6 +195,7 @@ function M.new()
 		--: is(found, List(T)); is(seen, Map(Set_(T), Boolean)); is(looked, Map(Place(T), Boolean))
 		local function look(place)
 			--: is(place, Optional(Place(T)))
+			--: returns()
 			if not place or looked[place] then return end
 			looked[place] = true
 			for set in pairs(place.sets) do
@@ -203,7 +205,6 @@ function M.new()
 				end
 			end
 		end
-		--: is_function(look, { Optional(Place(T)) }, {})
 		local function look_around(kind, name, number)
 			--: is(kind, String); is(name, String); is(number, Number)
 			for _, own_name in ipairs({ kind .. "=" .. name, kind }) do
@@ -237,6 +238,5 @@ function M.new()
 		return found
 	end }
 end
---: is_function(M.new, {}, { Fitting(T) })
 
 return M

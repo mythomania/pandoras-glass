@@ -20,15 +20,16 @@ local LEAST_LETTERS = 6
 local function is_in(path, named)
 	--: is(path, String)
 	--: is(named, String)
+	--: returns(Boolean)
 	return named == path or named:sub(-#path - 1) == "/" .. path
 end
---: is_function(is_in, { String, String }, { Boolean })
 
 function M.find(sessions, path, lines, told)
 	--: is(sessions, List(session.Session))
 	--: is(path, String)
 	--: is(lines, List(repositories.Line))
 	--: is(told, results.Told(results.WithLosses(List(LineOfWriters))))
+	--: returns(results.Running)
 	local steps, found, wanted, losses, left = results.steps(), {}, {}, {}, {}
 	--: is(found, List(LineOfWriters)); is(wanted, Map(String, List(LineOfWriters))); is(losses, List(results.Loss)); is(left, List(session.Session))
 	for i, line in ipairs(lines) do
@@ -46,6 +47,7 @@ function M.find(sessions, path, lines, told)
 		--: is(own, session.Session)
 		--: is(entry, session.Entry)
 		--: is(text, String)
+		--: returns()
 		for written in text:gmatch("[^\r\n]+") do
 			for _, one in ipairs(wanted[written] or {}) do
 				local last, at = one.writers[#one.writers], entry.at_unix_seconds
@@ -57,7 +59,6 @@ function M.find(sessions, path, lines, told)
 			end
 		end
 	end
-	--: is_function(look, { session.Session, session.Entry, String }, {})
 
 	local function finish()
 		for _, one in ipairs(found) do
@@ -70,6 +71,7 @@ function M.find(sessions, path, lines, told)
 		told(results.with_losses(found, losses))
 	end
 	local function next_one()
+		--: returns()
 		local own = table.remove(left)
 		if not own then return finish() end
 		local function hear(result)
@@ -99,10 +101,8 @@ function M.find(sessions, path, lines, told)
 		--: is(hear, results.Told(results.Part(session.Entry)))
 		steps.now(own.list_entries(hear))
 	end
-	--: is_function(next_one, {}, {})
 	next_one()
 	return steps.running
 end
---: is_function(M.find, { List(session.Session), String, List(repositories.Line), results.Told(results.WithLosses(List(LineOfWriters))) }, { results.Running })
 
 return M

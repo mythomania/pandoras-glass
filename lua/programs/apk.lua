@@ -26,17 +26,17 @@ local KINDS = { Installing = "adds", Purging = "removes", Upgrading = "changes",
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(schema.Fields)
 	return schema.fields(value) or NONE
 end
---: is_function(fields_of, { Optional(json.Json) }, { schema.Fields })
 
 local function texts_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(String))
 	local all = {} --: is(all, List(String))
 	for _, one in ipairs(schema.items(value) or {}) do all[#all + 1] = schema.text(one) end
 	return all
 end
---: is_function(texts_of, { Optional(json.Json) }, { List(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -52,6 +52,7 @@ return function(options)
 	local function call_of(own, is_simulated)
 		--: is(own, words.Call)
 		--: is(is_simulated, Boolean)
+		--: returns(words.Call)
 		local first = apk.itself.call(general)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(first.words) do all[i] = one end
@@ -59,13 +60,13 @@ return function(options)
 		for _, one in ipairs(own.words) do all[#all + 1] = one end
 		return { program = first.program, words = all, places = own.places }
 	end
-	--: is_function(call_of, { words.Call, Boolean }, { words.Call })
 
 	local function read_packages(steps, chosen, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(chosen, List(apk.OfApkQuery))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Package) }, {}))
+		--: returns()
 		local query = apk.query
 		local call = { query.format("json"), query.fields("name,version,description,installed-size,file-size,reverse-depends") } --: is(call, List(apk.OfApkQuery))
 		for _, one in ipairs(chosen) do call[#call + 1] = one end
@@ -88,13 +89,13 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read_packages, { results.Steps, List(apk.OfApkQuery), Function({ results.Trouble }, {}), Function({ List(Package) }, {}) }, {})
 
 	-- The names in apk-world(5), without versions and repositories.
 	local function read_asked_for(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(String) }, {}))
+		--: returns()
 		steps.now(results.list_all(options.settings.list, function(result)
 			--: is(result, results.Result(List(folders.Entry)))
 			if result.is ~= "done" then return fail(result) end
@@ -114,7 +115,6 @@ return function(options)
 			next_({})
 		end))
 	end
-	--: is_function(read_asked_for, { results.Steps, Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
 
 	-- asks: a name that is asked for from now on, or no longer
 	local function look(steps, own, asks, fail, next_)
@@ -123,6 +123,7 @@ return function(options)
 		--: is(asks, Optional(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Planned }, {}))
+		--: returns()
 		read_asked_for(steps, fail, function(asked_for)
 			whole_run.expect(runner, steps, call_of(own, true), { is_change = false, network = true }, fail, function(whole)
 				-- apk only warns that it couldn't read a repository, and goes on as if there were nothing in it.
@@ -159,11 +160,11 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(look, { results.Steps, words.Call, Optional(String), Function({ results.Trouble }, {}), Function({ Planned }, {}) }, {})
 
 	local function planner(own, asks)
 		--: is(own, words.Call)
 		--: is(asks, Optional(String))
+		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(plans.Plan))
 			return running.queued(runner, function(steps, told_)
@@ -183,7 +184,6 @@ return function(options)
 			end, told)
 		end
 	end
-	--: is_function(planner, { words.Call, Optional(String) }, { Function({ results.Told(plans.Plan) }, { results.Running }) })
 
 	-- What would go with it: all that nothing else that stays needs.
 	local function size_with(name, all, is_asked_for)

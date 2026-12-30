@@ -235,6 +235,7 @@ end
 
 -- The element, or nil, the field and the index, or nil.
 function P:reference()
+	--: returns(Optional(String), String, Optional(Expr))
 	local elem, field, index = nil, self:fieldspec(), nil
 	if self:accept(".") then elem, field = field, self:fieldspec() end
 	if self:accept("[") then
@@ -243,17 +244,18 @@ function P:reference()
 	end
 	return elem, field, index
 end
---: is_function(P.reference, { P }, { Optional(String), String, Optional(Expr) })
 
 function P:exprlist(close)
+	--: is(close, String)
+	--: returns(List(Expr))
 	local list = {}
 	if self:is(close) then return list end
 	repeat list[#list + 1] = self:expr() until not self:accept(",")
 	return list
 end
---: is_function(P.exprlist, { P, String }, { List(Expr) })
 
 function P:term()
+	--: returns(Expr)
 	local k, text = self:peek(), self:text()
 	if self:accept("-") then
 		return { negative = self:term() }
@@ -292,11 +294,12 @@ function P:term()
 	if elem or index then return { refers = true } end
 	return { word = field }
 end
---: is_function(P.term, { P }, { Expr })
 
 local PRECEDENCE = { ["+"] = 1, ["-"] = 1, ["*"] = 2, ["/"] = 2 }
 
 function P:binary(min)
+	--: is(min, Number)
+	--: returns(Expr)
 	local a = self:term()
 	--: is(a, Expr)
 	while true do
@@ -309,9 +312,9 @@ function P:binary(min)
 		a = { sum = k == "+" and pair or nil, difference = k == "-" and pair or nil }
 	end
 end
---: is_function(P.binary, { P, Number }, { Expr })
 
 function P:expr()
+	--: returns(Expr)
 	local e = self:binary(1)
 	if (e.word or e.refers) and self:accept("=") then
 		self:expr()
@@ -319,7 +322,6 @@ function P:expr()
 	end
 	return e
 end
---: is_function(P.expr, { P }, { Expr })
 
 -- A keysym literal (KeySymLit or STRING), or nil when the next token is not one.
 function P:keysym()
@@ -372,6 +374,7 @@ end
 -- [ level, level... ] where a level is a keysym, a string, { keysyms },
 -- an action, { actions } or {}.
 function P:bracket_list()
+	--: returns(Levels)
 	self:expect("[")
 	local levels, actions = {}, false
 	--: is(levels, List(Level))
@@ -391,7 +394,6 @@ function P:bracket_list()
 	self:expect("]")
 	return { field = actions and "actions" or "symbols", list = levels }
 end
---: is_function(P.bracket_list, { P }, { Levels })
 
 -- Skips a balanced { ... } ;
 function P:skip_block()
@@ -419,6 +421,7 @@ local WITHOUT_EFFECT = { shape = true, section = true, text = true, outline = tr
 
 -- One declaration of a section.
 function P:decl()
+	--: returns(Decl)
 	if MERGE[self:peek()] then
 		self.i = self.i + 1
 		if self:is("str") then self:fail("include statements are not supported") end
@@ -503,15 +506,14 @@ function P:decl()
 	end
 	return { var = self:var_decl() }
 end
---: is_function(P.decl, { P }, { Decl })
 
 -- What a Var says.
 function P:var(value)
 	--: is(value, Optional(Expr))
+	--: returns(Var)
 	local elem, field, index = self:reference()
 	return { elem = elem and elem:lower(), field = field:lower(), index = index, value = value or { truth = true } }
 end
---: is_function(P.var, { P, Optional(Expr) }, { Var })
 
 -- Lhs = Expr ; | Ident ; | ! Ident ;
 function P:var_decl()
@@ -536,6 +538,7 @@ function P:var_block()
 end
 
 function P:symbols_var()
+	--: returns(Var)
 	if self:is("[") then
 		local value = self:bracket_list()
 		return { elem = nil, field = value.field, index = nil, value = { levels = value } }
@@ -547,7 +550,6 @@ function P:symbols_var()
 	end
 	return var
 end
---: is_function(P.symbols_var, { P }, { Var })
 
 local SECTIONS = { xkb_keycodes = true, xkb_types = true, xkb_compatibility = true, xkb_symbols = true,
 	xkb_geometry = true }
@@ -720,6 +722,8 @@ end
 
 local function compile_types(mods, decls)
 	--: is(decls, List(Decl))
+	--: is(mods, List(Modifier))
+	--: returns(Types)
 	local list, by_name = {}, {}
 	--: is(list, List(Type))
 	--: is(by_name, Map(String, Type))
@@ -749,7 +753,6 @@ local function compile_types(mods, decls)
 	end
 	return { list = list, by_name = by_name, default = default }
 end
---: is_function(compile_types, { List(Modifier), List(Decl) }, { Types })
 
 -- What a keysym does to the key that gives it. sym: 0 for any; match: how
 -- mods and the key's modifiers have to match, one of MATCH_ORDER; vmod: the
@@ -800,6 +803,8 @@ end
 -- those of any keysym, each in the order of MATCH_ORDER, then in file order.
 local function compile_compat(mods, decls)
 	--: is(decls, List(Decl))
+	--: is(mods, List(Modifier))
+	--: returns(List(Interpret))
 	local defaults, interprets = { sym = 0, match = "", mods = 0, vmod = nil, repeats = false, level_one_only = false }, {}
 	--: is(defaults, Interpret)
 	--: is(interprets, List(Interpret))
@@ -832,7 +837,6 @@ local function compile_compat(mods, decls)
 	end
 	return sorted
 end
---: is_function(compile_compat, { List(Modifier), List(Decl) }, { List(Interpret) })
 
 -- A group and a key as symbols sections define them.
 --: GroupInfo = { type = Optional(String), syms = Optional(List(Level)), acts = Optional(List(Level)) }
@@ -930,6 +934,8 @@ end
 local function build_group(g, default_type, types)
 	--: is(g, GroupInfo)
 	--: is(types, Types)
+	--: is(default_type, Optional(String))
+	--: returns(Group)
 	local given = {}
 	for l = 1, width(g) do
 		local level = g.syms and g.syms[l]
@@ -941,7 +947,6 @@ local function build_group(g, default_type, types)
 	for l = 1, math.min(ty.levels, #given) do levels[l] = given[l] end
 	return { type = ty, levels = levels, explicit_actions = g.acts ~= nil }
 end
---: is_function(build_group, { GroupInfo, Optional(String), Types }, { Group })
 
 local function build_key(code, info, types)
 	--: is(info, KeyInfo)

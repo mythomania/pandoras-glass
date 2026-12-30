@@ -30,14 +30,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -49,14 +49,14 @@ end
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function walk_file_Writing(value, visitor)
 	--: is(value, file.Writing)
 	--: is(visitor, Visitor)
@@ -78,15 +78,15 @@ end
 
 function kinds.NewFile(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(collection.NewFile, NewFile))
 	local function note(value)
 		--: is(value, collection.NewFile)
+		--: returns(NewFile)
 		local own = { content = watching.content(keeps(watcher, "NewFile.content")).note(value.content), properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, NewFile)
 		return own
 	end
-	--: is_function(note, { collection.NewFile }, { NewFile })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewFile, { Watcher }, { watching.Kind(collection.NewFile, NewFile) })
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	return watching.fields("NewFile", watching.field("content", watching.content_text(value.content)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -94,13 +94,15 @@ end
 
 function kinds.Collection(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(collection.Collection, collection.Collection))
 	local function unwrap(value)
 		--: is(value, collection.Collection)
+		--: returns(collection.Collection)
 		return Collection_originals[value] or value
 	end
-	--: is_function(unwrap, { collection.Collection }, { collection.Collection })
 	local function wrap(value)
 		--: is(value, collection.Collection)
+		--: returns(collection.Collection)
 		local own_find = value.find
 		local own_add_file = value.add_file
 		local own_add_file_in_pieces = value.add_file_in_pieces
@@ -138,10 +140,8 @@ function kinds.Collection(watcher)
 		Collection_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { collection.Collection }, { collection.Collection })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Collection, { Watcher }, { watching.Kind(collection.Collection, collection.Collection) })
 function texts.Collection(_)
 	--: is(_, collection.Collection)
 	return "Collection"
@@ -156,9 +156,9 @@ end
 function M.Collection(value, watcher)
 	--: is(value, collection.Collection)
 	--: is(watcher, Watcher)
+	--: returns(collection.Collection)
 	return kinds.Collection(watcher).wrap(value)
 end
---: is_function(M.Collection, { collection.Collection, Watcher }, { collection.Collection })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -209,6 +209,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -249,7 +250,6 @@ function M.to_text(call)
 		return texts.Collection(call.on) .. ": list_property_names()" .. watching.result_text(watching.list_text(watching.quoted))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

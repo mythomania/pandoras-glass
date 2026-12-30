@@ -494,18 +494,18 @@ function M.write(parse, name, read)
 		put("")
 		put("local function %s_watcher(watcher)", own)
 		put("\t--: is(watcher, Watcher)")
+		put("\t--: returns(%s_watched.Watcher)", own)
 		local handed = {}
 		if has_any_calls(other) then handed[1] = "began = watcher.began" end
 		if #other.all_places > 0 then handed[#handed + 1] = "keeps_content = watcher.keeps_content" end
 		put("\treturn { %s }", table.concat(handed, ", "))
 		put("end")
-		put("--: is_function(%s_watcher, { Watcher }, { %s_watched.Watcher })", own, own)
 		if #visited > 0 then
 			put("local function %s_visitor(visitor)", own)
 			put("\t--: is(visitor, Visitor)")
+			put("\t--: returns(%s_watched.Visitor)", own)
 			put("\treturn { %s }", table.concat(visited, ", "))
 			put("end")
-			put("--: is_function(%s_visitor, { Visitor }, { %s_watched.Visitor })", own, own)
 		end
 		for _, name_there in ipairs(other.declared.order) do
 			-- Only those that are used here.
@@ -599,13 +599,11 @@ function M.write(parse, name, read)
 		local seen = content and own or short .. "." .. own
 		put("")
 		put("function kinds.%s(%s)", own, (has or content) and "watcher" or "_")
-		if has or content then put("\t--: is(watcher, Watcher)") end
+		put("\t--: is(%s, Watcher)", (has or content) and "watcher" or "_")
+		put("\t--: returns(watching.Kind(%s.%s, %s))", short, own, seen)
 		-- What each of the three does with a value.
-		local function finish(what)
-			put("\tend")
-			put("\t--: is_function(%s, { %s.%s }, { %s })", what, short, own, what == "note" and seen or short .. "." .. own)
-		end
 		local function begin(what) put("\tlocal function %s(value)", what) put("\t\t--: is(value, %s.%s)", short, own) end
+		local function returns(what) put("\t\t--: returns(%s)", what == "note" and seen or short .. "." .. own) end
 		if node.type == "Table" then
 			local wraps, unwraps, notes, originals = {}, {}, {}, {}
 			for _, item in ipairs(node.items) do
@@ -631,6 +629,7 @@ function M.write(parse, name, read)
 			end
 			if content then
 				begin("note")
+				returns("note")
 				put("\t\tlocal own = { %s } --: is(own, %s)", table.concat(notes, ", "), own)
 				if thing then
 					local all = {}
@@ -639,14 +638,18 @@ function M.write(parse, name, read)
 					put("\t\tif %s then %s_whole[own] = value end", table.concat(all, " and "), own)
 				end
 				put("\t\treturn own")
-				finish("note")
+				put("\tend")
 			end
 			if has then
-				if not is_listener(node) then begin("unwrap") end
+				if not is_listener(node) then
+					begin("unwrap")
+					returns("unwrap")
+				end
 				if is_listener(node) then -- What is given to be called is watched, too.
 				elseif thing then put("\t\treturn %s_originals[value] or value", own) else put("\t\treturn { %s }", table.concat(unwraps, ", ")) end
-				if not is_listener(node) then finish("unwrap") end
+				if not is_listener(node) then put("\tend") end
 				begin("wrap")
+				returns("wrap")
 				if thing then
 					for _, one in ipairs(originals) do put("\t\t%s", one) end
 					put("\t\tlocal kept = {} --: is(kept, List(%s.%s))", short, own)
@@ -662,13 +665,12 @@ function M.write(parse, name, read)
 					for _, more in ipairs(extended[own] or {}) do put("\t\t%s_originals[wrapped] = value", more) end
 					put("\t\treturn wrapped")
 				else put("\t\t}") end
-				finish("wrap")
+				put("\tend")
 			end
 		elseif call_of(node, aliases) ~= "OneOf" then
 			-- A list or a map with a name.
 			put("\treturn %s", what_for("kind", node, own))
 			put("end")
-			put("--: is_function(kinds.%s, { Watcher }, { watching.Kind(%s.%s, %s) })", own, short, own, seen)
 			put("function texts.%s(value)", own)
 			put("\t--: is(value, %s)", seen)
 			put("\treturn %s(value)", what_for("text", node))
@@ -710,7 +712,6 @@ function M.write(parse, name, read)
 			end
 			put("\treturn { wrap = %s, unwrap = %s, note = %s }", has and "wrap" or "function(value) return value end", has and "unwrap" or "function(value) return value end", content and "note" or "function(value) return value end")
 			put("end")
-			put("--: is_function(kinds.%s, { Watcher }, { watching.Kind(%s.%s, %s) })", own, short, own, seen)
 			put("function texts.%s(value)", own)
 			put("\t--: is(value, %s)", seen)
 			if is_choice then put("\treturn watching.quoted(value)") else
@@ -731,7 +732,6 @@ function M.write(parse, name, read)
 		if node.type == "Table" then
 			put("\treturn { wrap = %s, unwrap = %s, note = %s }", has and "wrap" or "function(value) return value end", is_listener(node) and "wrap" or has and "unwrap" or "function(value) return value end", content and "note" or "function(value) return value end")
 			put("end")
-			put("--: is_function(kinds.%s, { Watcher }, { watching.Kind(%s.%s, %s) })", own, short, own, seen)
 			local shown, walked = {}, {}
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
@@ -767,9 +767,9 @@ function M.write(parse, name, read)
 			put("function M.%s(value, watcher)", own)
 			put("\t--: is(value, %s.%s)", short, own)
 			put("\t--: is(watcher, Watcher)")
+			put("\t--: returns(%s.%s)", short, own)
 			put("\treturn kinds.%s(watcher).wrap(value)", own)
 			put("end")
-			put("--: is_function(M.%s, { %s.%s, Watcher }, { %s.%s })", own, short, own, short, own)
 		end
 	end
 	for _, own in ipairs(order) do
@@ -777,9 +777,9 @@ function M.write(parse, name, read)
 			put("")
 			put("function M.whole_%s(value)", own)
 			put("\t--: is(value, %s)", own)
+			put("\t--: returns(Optional(%s.%s))", short, own)
 			put("\treturn %s_whole[value]", own)
 			put("end")
-			put("--: is_function(M.whole_%s, { %s }, { Optional(%s.%s) })", own, own, short, own)
 		end
 	end
 	-- One branch for each function; the last is what is left.
@@ -813,6 +813,7 @@ function M.write(parse, name, read)
 		put("")
 		put("function M.to_text(call)")
 		put("\t--: is(call, Call)")
+		put("\t--: returns(String)")
 		each_call("\t\treturn %s_watched.to_text(call)", function(call, tabs)
 			local gives = call.gives and what_for("text", call.gives)
 			if call.way == "begun" or call.way == "answered" then
@@ -826,7 +827,6 @@ function M.write(parse, name, read)
 			out[#out] = out[#out]:gsub('%("" %.%. ', '("'):gsub('" %.%. "', "")
 		end)
 		put("end")
-		put("--: is_function(M.to_text, { Call }, { String })")
 	end
 	put("")
 	put("-- For the wrappers of interfaces that have these types in them.")

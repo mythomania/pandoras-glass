@@ -21,11 +21,15 @@ local M = {}
 --: function Changed(T) return { key = String, stamp = String, thing = Optional(T) } end
 --: function Changes(T) return { token = String, is_all = Boolean, same = List(String), changed = List(Changed(T)), gone = List(String), unknown_below = List(String), losses = List(results.Loss), list_more = Optional(Function({ results.Told(Changes(T)) }, { results.Running })) } end
 
-function M.none(is_all) return { token = "", is_all = is_all, same = {}, changed = {}, gone = {}, unknown_below = {}, losses = {}, list_more = nil } end
---: is_function(M.none, { Boolean }, { Changes(T) })
+function M.none(is_all)
+	--: is(is_all, Boolean)
+	--: returns(Changes(T))
+	return { token = "", is_all = is_all, same = {}, changed = {}, gone = {}, unknown_below = {}, losses = {}, list_more = nil }
+end
 
 function M.remembered(tools, token, stamps)
 	--: is(tools, results.Tools); is(token, String); is(stamps, Map(String, String))
+	--: returns(Known)
 	return { token = token, list_stamps = function(keys, told)
 		local all = {}
 		--: is(all, List(String))
@@ -33,27 +37,30 @@ function M.remembered(tools, token, stamps)
 		return results.later(tools, told, results.done(all))
 	end }
 end
---: is_function(M.remembered, { results.Tools, String, Map(String, String) }, { Known })
-function M.nothing(tools) return M.remembered(tools, "", {}) end
---: is_function(M.nothing, { results.Tools }, { Known })
+function M.nothing(tools)
+	--: is(tools, results.Tools)
+	--: returns(Known)
+	return M.remembered(tools, "", {})
+end
 
 -- If a file is changed again within this time, its timestamp can stay the same.
 local TOO_NEW_SECONDS = 2
 
 function M.stamp_of(at, size, version, unix_seconds)
 	--: is(at, Optional(Number)); is(size, Optional(Number)); is(version, Optional(String)); is(unix_seconds, Number)
+	--: returns(String)
 	return at and size and unix_seconds - at > TOO_NEW_SECONDS and ("%.9f %.0f %s"):format(at, size, version or "") or ""
 end
---: is_function(M.stamp_of, { Optional(Number), Optional(Number), Optional(String), Number }, { String })
 
 function M.stamp(file, unix_seconds)
 	--: is(file, files.File); is(unix_seconds, Number)
+	--: returns(String)
 	return M.stamp_of(file.changed_at_unix_seconds, file.size_bytes, file.version, unix_seconds)
 end
---: is_function(M.stamp, { files.File, Number }, { String })
 
 function M.compare(known, listed, fail, next_)
 	--: is(known, Known); is(listed, List(Listed)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(String), List(Listed) }, {}))
+	--: returns(results.Running)
 	local keys = {}
 	--: is(keys, List(String))
 	for i, one in ipairs(listed) do keys[i] = one.key end
@@ -67,10 +74,10 @@ function M.compare(known, listed, fail, next_)
 		next_(same, others)
 	end)
 end
---: is_function(M.compare, { Known, List(Listed), Function({ results.Trouble }, {}), Function({ List(String), List(Listed) }, {}) }, { results.Running })
 
 function M.of_all(things, known, told)
 	--: is(things, List(Changed(T))); is(known, Known); is(told, results.Told(Changes(T)))
+	--: returns(results.Running)
 	local listed, by_key = {}, {}
 	--: is(listed, List(Listed)); is(by_key, Map(String, Changed(T)))
 	for i, one in ipairs(things) do listed[i], by_key[one.key] = { key = one.key, stamp = one.stamp }, one end
@@ -81,10 +88,10 @@ function M.of_all(things, known, told)
 		told(results.done(own))
 	end)
 end
---: is_function(M.of_all, { List(Changed(T)), Known, results.Told(Changes(T)) }, { results.Running })
 
 function M.changed(new, make)
 	--: is(new, Changes(T)); is(make, Function({ T }, { Optional(U) }))
+	--: returns(Changes(U))
 	local all, more = {}, new.list_more
 	--: is(all, List(Changed(U)))
 	for i, one in ipairs(new.changed) do
@@ -97,6 +104,5 @@ function M.changed(new, make)
 	if more then own.list_more = function(told) return more(function(next_part) if next_part.is == "done" then told(results.done(M.changed(next_part.value, make))) else told(next_part) end end) end end
 	return own
 end
---: is_function(M.changed, { Changes(T), Function({ T }, { Optional(U) }) }, { Changes(U) })
 
 return M

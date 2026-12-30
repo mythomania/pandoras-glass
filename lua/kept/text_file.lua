@@ -14,11 +14,13 @@ local results = require("results")
 local function text_file(folder, name)
 	--: is(folder, folders.Folder)
 	--: is(name, String)
+	--: returns(TextFile)
 	local known = { version = nil, text = "" } --: is(known, { version = Optional(String), text = String })
 	local function look(steps, can_be_known, fail, next_)
 		--: is(steps, results.Steps); is(can_be_known, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(folders.PlacedFile), String }, {}))
+		--: returns()
 		steps.now(folder.find_one(name, function(found)
 			if found.is ~= "done" then return fail(found) end
 			local file = found.value
@@ -33,7 +35,6 @@ local function text_file(folder, name)
 			end))
 		end))
 	end
-	--: is_function(look, { results.Steps, Boolean, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile), String }, {}) }, {})
 	local own = { read = function(told)
 		local steps = results.steps()
 		look(steps, true, told, function(_, text) told(results.done(text)) end)
@@ -65,7 +66,6 @@ local function text_file(folder, name)
 	end } --: is(own, TextFile)
 	return own
 end
---: is_function(text_file, { folders.Folder, String }, { TextFile })
 
 local M = { open = text_file }
 return M

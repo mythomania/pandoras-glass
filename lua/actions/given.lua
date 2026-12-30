@@ -14,6 +14,7 @@ local M = {}
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Given), Optional(Boolean))
 	local id, at = text:match("^(%S+)()")
 	local args, has = {}, false --: is(args, invoking.Args)
 	if type(id) ~= "string" or type(at) ~= "number" then return nil end
@@ -28,6 +29,5 @@ function M.read(text)
 	local own = { id = id, args = args } --: is(own, Given)
 	return own, has
 end
---: is_function(M.read, { String }, { Optional(Given), Optional(Boolean) })
 
 return M

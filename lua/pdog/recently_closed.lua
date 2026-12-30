@@ -29,9 +29,9 @@ function M.new(o)
 	local entries = {} --: is(entries, List(Entry))
 	local function is_old(one)
 		--: is(one, Entry)
+		--: returns(Boolean)
 		return o.unix_time() - one.closed_at > DAYS * 86400
 	end
-	--: is_function(is_old, { Entry }, { Boolean })
 	attempt(function()
 		for _, one in ipairs(values.items(o.saved)) do
 			attempt(function()
@@ -49,12 +49,12 @@ function M.new(o)
 	end)
 	local function drop(is_it)
 		--: is(is_it, Function({ Entry }, { Boolean }))
+		--: returns()
 		for i = #entries, 1, -1 do
 			local one = entries[i]
 			if one and is_it(one) then table.remove(entries, i) end
 		end
 	end
-	--: is_function(drop, { Function({ Entry }, { Boolean }) }, {})
 	local own = { add = function(one)
 		drop(is_old)
 		entries[#entries + 1] = { at = one.at, name = one.name, as = one.as, closed_at = o.unix_time(), state = one.state }
@@ -93,6 +93,7 @@ end
 
 function M.since(entry, now)
 	--: is(entry, Entry); is(now, Number)
+	--: returns(String)
 	local minutes = math.max(0, math.floor((now - entry.closed_at) / 60))
 	if minutes < 1 then return "just now" end
 	if minutes < 60 then return minutes .. " min ago" end
@@ -100,6 +101,5 @@ function M.since(entry, now)
 	if hours < 48 then return hours .. " h ago" end
 	return math.floor(hours / 24) .. " days ago"
 end
---: is_function(M.since, { Entry, Number }, { String })
 
 return M

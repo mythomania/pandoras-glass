@@ -87,11 +87,12 @@ local M = {}
 
 local function ready(samples, rate, channels)
 	--: is(samples, Floats)
+	--: is(rate, Number); is(channels, Number)
+	--: returns(Sound)
 	return { rate = rate, channels = channels, count = floor(samples:size() / channels), read = function(from, count)
 		return samples:part(from * channels, count * channels)
 	end }
 end
---: is_function(ready, { Floats, Number, Number }, { Sound })
 
 M.ready = ready
 
@@ -194,6 +195,8 @@ end
 -- what isn't a number is silence.
 local function prepared(self, from, count)
 	--: is(self, Playing)
+	--: is(from, Number); is(count, Number)
+	--: returns(Optional(memories.View))
 	local samples = self.sound.read(from, count)
 	if not samples then return nil end
 	local size, volume = count * self.sound.channels, self.volume * self.output.master
@@ -205,7 +208,6 @@ local function prepared(self, from, count)
 	end
 	return out:bytes():view(0, size * 4)
 end
---: is_function(prepared, { Playing, Number, Number }, { Optional(memories.View) })
 
 -- Sends what the server has asked for.
 local function feed(self)

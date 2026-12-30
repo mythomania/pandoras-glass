@@ -52,6 +52,7 @@ return function(memory, rate, channels, speed, take)
 		--: is(a, Number)
 		--: is(b, Number)
 		--: is(step, Number)
+		--: returns(Number)
 		local sum, power = 0, 1e-9
 		for i = 0, size - 1, step do
 			for k = i * channels, i * channels + channels - 1 do
@@ -61,7 +62,6 @@ return function(memory, rate, channels, speed, take)
 		end
 		return sum / math.sqrt(power)
 	end
-	--: is_function(likeness, { memories.Floats, Number, Number, Number }, { Number })
 
 	-- The last onset in `s` that is over before `heard`, and the first one that isn't; in samples of the sound, of which `s` has `count` from
 	-- `from` on. Frames begin at the same samples whatever `from` is, so that an onset is the same one each time.
@@ -70,6 +70,7 @@ return function(memory, rate, channels, speed, take)
 		--: is(from, Number)
 		--: is(count, Number)
 		--: is(heard, Number)
+		--: returns(Optional(Number), Optional(Number))
 		local last, next_ = nil, nil --: is(last, Optional(Number)); is(next_, Optional(Number))
 		local loud, n = {}, 0 --: is(loud, List(Number))
 		local at = floor((from + frame - 1) / frame) * frame - from
@@ -110,9 +111,9 @@ return function(memory, rate, channels, speed, take)
 		end
 		return last, next_
 	end
-	--: is_function(onsets, { memories.Floats, Number, Number, Number }, { Optional(Number), Optional(Number) })
 
 	local function make()
+		--: returns(Boolean)
 		local place = floor(next_one * size * speed)
 		local low, high = place - around, place + around
 		local from = max(0, min(goes_on, low) - (BEFORE + 1) * frame)
@@ -163,11 +164,11 @@ return function(memory, rate, channels, speed, take)
 		next_one, goes_on = next_one + 1, best + size
 		return true
 	end
-	--: is_function(make, {}, { Boolean })
 
 	local function read(from, count)
 		--: is(from, Number)
 		--: is(count, Number)
+		--: returns(Optional(memories.Floats))
 		local wanted = floor(from / size)
 		if wanted < first or wanted > next_one then
 			pieces, first, next_one, goes_on = {}, wanted, wanted, floor(wanted * size * speed)
@@ -189,6 +190,5 @@ return function(memory, rate, channels, speed, take)
 		end
 		return out
 	end
-	--: is_function(read, { Number, Number }, { Optional(memories.Floats) })
 	return read
 end

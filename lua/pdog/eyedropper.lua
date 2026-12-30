@@ -53,36 +53,40 @@ local ANSWER_MS = 2000
 
 local function plain(color)
 	--: is(color, Number)
+	--: returns(Number)
 	local a = floor(color / 2 ^ 24) % 256
 	if a == 0 then return 0 end
 	local out = a
 	for at = 16, 0, -8 do out = out * 256 + min(255, floor(floor(color / 2 ^ at) % 256 * 255 / a + 0.5)) end
 	return out
 end
---: is_function(plain, { Number }, { Number })
-local function alpha(color) return floor(color / 2 ^ 24) % 256 end
---: is_function(alpha, { Number }, { Number })
+local function alpha(color)
+	--: is(color, Number)
+	--: returns(Number)
+	return floor(color / 2 ^ 24) % 256
+end
 M.plain = plain
 
 local function checkers(list, x, y, w, h)
 	--: is(list, display.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns()
 	list:fill(x, y, w, h, LIGHT)
 	for j = 0, ceil(h / SQUARE) - 1 do for i = j % 2, ceil(w / SQUARE) - 1, 2 do list:fill(x + i * SQUARE, y + j * SQUARE, min(SQUARE, w - i * SQUARE), min(SQUARE, h - j * SQUARE), DARK) end end
 end
---: is_function(checkers, { display.DisplayList, Number, Number, Number, Number }, {})
 
 -- Where the view goes: below and to the right of the point, or on the other side if there's no space.
 local function box_of(view)
 	--: is(view, View)
+	--: returns(Number, Number)
 	local x, y = view.x + GAP, view.y + GAP
 	if x + BOTH > view.w then x = view.x - GAP - BOTH end
 	if y + HIGH > view.h then y = view.y - GAP - HIGH end
 	return max(0, min(x, view.w - BOTH)), max(0, min(y, view.h - HIGH))
 end
---: is_function(box_of, { View }, { Number, Number })
 
 local function draw_view(o, list, view)
 	--: is(o, Options); is(list, display.DisplayList); is(view, View)
+	--: returns()
 	local colors, read, left, top = o.colors(), view.read, box_of(view)
 	list:round_rect(left, top, BOTH, HIGH, colors.round, colors.fill, 1, colors.line)
 	local x, y = left + PAD, top + PAD
@@ -110,11 +114,11 @@ local function draw_view(o, list, view)
 	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.halo)
 	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.pale, nil, colors.halo) end
 end
---: is_function(draw_view, { Options, display.DisplayList, View }, {})
 
 -- The premultiplied colors around a place of a list: x, y: in logical pixels.
 local function around(o, own, x, y)
 	--: is(o, Options); is(own, Snapshot); is(x, Number); is(y, Number)
+	--: returns(Function({ Number, Number }, { Number }))
 	local side, s = 2 * REACH + 1, own.scale
 	local out = display.new()
 	out:group(own.list, { at = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
@@ -124,31 +128,36 @@ local function around(o, own, x, y)
 		return surface.px:get((j + REACH) * surface.stride + i + REACH)
 	end
 end
---: is_function(around, { Options, Snapshot, Number, Number }, { Function({ Number, Number }, { Number }) })
 
-local function none(_, _) return 0 end
---: is_function(none, { Number, Number }, { Number })
-local function empty() return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } end
---: is_function(empty, { String }, { elements.Element })
+local function none(_, _)
+	--: is(_, Number); is(_, Number)
+	--: returns(Number)
+	return 0
+end
+local function empty()
+	--: returns(elements.Element)
+	return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+end
 
 local function snapshot_of(inside)
 	--: is(inside, shows.Inside)
+	--: returns(Optional(Snapshot))
 	local list = inside.list()
 	return list and { list = list, scale = inside.win.scale } or nil
 end
---: is_function(snapshot_of, { shows.Inside }, { Optional(Snapshot) })
 
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
 --: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.Rect), is_stale = Boolean }
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(inside, shows.Inside); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
+	--: returns(shows.Overlay)
 	local win, is_down = inside.win, false
 	local function move(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns()
 		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.w - 1, x)), max(0, min(win.h - 1, y)), true, true
 	end
-	--: is_function(move, { Number, Number }, {})
 	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, after = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
 		--: is(e, windows.Event)
 		if e.type == "pointer_move" then move(e.x, e.y)
@@ -185,15 +194,17 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(overlay, shows.Overlay)
 	return overlay
 end
---: is_function(overlay_of, { shows.Inside, Point, Function({ Number, Number }, { View }), Function({ Number, Number }, {}), Function({}, {}), Function({ display.DisplayList, Optional(View) }, { display.DisplayList }) }, { shows.Overlay })
-local function new_point() return { x = 0, y = 0, is_here = false, drawn = nil, is_stale = false } end
---: is_function(new_point, {}, { Point })
+local function new_point()
+	--: returns(Point)
+	return { x = 0, y = 0, is_here = false, drawn = nil, is_stale = false }
+end
 
 local PINNED = { is = "pinned", level = "above all", edges = { top = true, right = true, bottom = true, left = true }, room = { is = "ignores" }, keyboard = "all" } --: is(PINNED, places.Pinned)
 
 -- Over all screens. pictures: nil: only the program's own windows can be read. -> close, or nil and why
 local function over_screens(o, standing, pictures, done)
 	--: is(o, Options); is(standing, Standing); is(pictures, Optional(Pictures)); is(done, Got)
+	--: returns(Optional(Function({}, {})), Optional(String))
 	local opened, own, is_over = {}, {}, false --: is(opened, List(shows.Opened)); is(own, Map(String, Snapshot))
 	for _, inside in ipairs(o.windows:insides()) do
 		local tag, snapshot = inside.win.tag, snapshot_of(inside)
@@ -205,15 +216,16 @@ local function over_screens(o, standing, pictures, done)
 	end
 	local function finish(color, inside)
 		--: is(color, Optional(Number)); is(inside, Optional(shows.Inside))
+		--: returns()
 		if is_over then return end
 		is_over = true
 		done(color, inside)
 		close()
 	end
-	--: is_function(finish, { Optional(Number), Optional(shows.Inside) }, {})
 	-- x, y: in the space that the screens share. The front window of the program that isn't fully transparent there, unless another program's lies above it.
 	local function own_at(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Optional(Function({ Number, Number }, { Number })))
 		for i = #standing.windows, 1, -1 do
 			local stand = standing.windows[i]
 			if stand and x >= stand.x and y >= stand.y and x < stand.x + stand.w and y < stand.y + stand.h then
@@ -225,7 +237,6 @@ local function over_screens(o, standing, pictures, done)
 		end
 		return nil
 	end
-	--: is_function(own_at, { Number, Number }, { Optional(Function({ Number, Number }, { Number })) })
 
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
@@ -236,6 +247,7 @@ local function over_screens(o, standing, pictures, done)
 				local win = inside.win
 				local function read(x, y)
 					--: is(x, Number); is(y, Number)
+					--: returns(Optional(Read), Function({ Number, Number }, { Number }))
 					local mine = own_at(screen.x + x / win.scale, screen.y + y / win.scale)
 					local pixel, seen = mine or none, nil --: is(seen, Optional(Read))
 					if mine then seen = { color = plain(mine(0, 0)), is_mixed = false } end
@@ -250,7 +262,6 @@ local function over_screens(o, standing, pictures, done)
 					end
 					return seen, pixel
 				end
-				--: is_function(read, { Number, Number }, { Optional(Read), Function({ Number, Number }, { Number }) })
 				local shown = display.new()
 				inside.over(overlay_of(inside, point, function(x, y)
 					local seen, pixel = read(x, y)
@@ -282,11 +293,11 @@ local function over_screens(o, standing, pictures, done)
 	end
 	return close, nil
 end
---: is_function(over_screens, { Options, Standing, Optional(Pictures), Got }, { Optional(Function({}, {})), Optional(String) })
 
 -- Only within the program's windows.
 local function in_windows(o, done)
 	--: is(o, Options); is(done, Got)
+	--: returns(Optional(Function({}, {})))
 	local covered, is_over = {}, false --: is(covered, List(shows.Inside))
 	local function close()
 		is_over = true
@@ -294,11 +305,11 @@ local function in_windows(o, done)
 	end
 	local function finish(color, inside)
 		--: is(color, Optional(Number)); is(inside, Optional(shows.Inside))
+		--: returns()
 		if is_over then return end
 		close()
 		done(color, inside)
 	end
-	--: is_function(finish, { Optional(Number), Optional(shows.Inside) }, {})
 	for _, inside in ipairs(o.windows:insides()) do
 		local own, win, point = snapshot_of(inside), inside.win, new_point()
 		if not own then continue end
@@ -328,10 +339,10 @@ local function in_windows(o, done)
 	if #covered == 0 then return nil end
 	return close
 end
---: is_function(in_windows, { Options, Got }, { Optional(Function({}, {})) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Function({ Got }, {}))
 	local cancel = nil --: is(cancel, Optional(Function({}, {})))
 	return function(got)
 		--: is(got, Got)
@@ -400,6 +411,5 @@ function M.new(o)
 		end, o.now_ms() + FADED_MS)
 	end
 end
---: is_function(M.new, { Options }, { Function({ Got }, {}) })
 
 return M

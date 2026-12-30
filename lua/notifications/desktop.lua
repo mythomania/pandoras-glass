@@ -31,13 +31,13 @@ return function(tools, service, program_name)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Set(String) }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCapabilities(object, OPTIONS, done) end, fail, function(answer)
 			local all = {} --: is(all, Set(String))
 			for _, one in ipairs(answer.capabilities) do all[one] = true end
 			next_(all)
 		end)
 	end
-	--: is_function(abilities, { results.Steps, Function({ results.Trouble }, {}), Function({ Set(String) }, {}) }, {})
 
 	local function show(notification, told)
 		--: is(notification, notifiers.Notification)

@@ -176,6 +176,8 @@ function Para:shape(a, b, face, rtl, scr)
 	--: is(face, Face)
 	--: is(rtl, Boolean)
 	--: is(scr, Optional(String))
+	--: is(a, Number); is(b, Number)
+	--: returns(Shaped)
 	local style = self.style
 	local from = self:offset(a)
 	local s = style.size / face.units
@@ -199,7 +201,6 @@ function Para:shape(a, b, face, rtl, scr)
 		end)
 	return { glyphs = glyphs, unsafe = unsafe, width = width }
 end
---: is_function(Para.shape, { Para, Number, Number, Face, Boolean, Optional(String) }, { Shaped })
 
 
 -- HarfBuzz looks at up to 5 code points on each side of what it shapes;
@@ -303,6 +304,7 @@ end
 -- 4.2) not at one that is nearer than half a digit. How far apart they are is measured in the font.
 local function tab_stops(style)
 	--: is(style, Style)
+	--: returns(Stops)
 	local stops = style.stops
 	if not stops then
 		local face = style.fonts.primary
@@ -318,16 +320,15 @@ local function tab_stops(style)
 	end
 	return stops
 end
---: is_function(tab_stops, { Style }, { Stops })
 
 local function after_tab(style, x)
 	--: is(style, Style)
 	--: is(x, Number)
+	--: returns(Number)
 	local stops = tab_stops(style)
 	local stop = (floor(x / stops.step + EPS) + 1) * stops.step
 	return stop - x < stops.near and stop + stops.step or stop
 end
---: is_function(after_tab, { Style, Number }, { Number })
 
 function Para:after_tab(x) return after_tab(self.style, x) end
 
@@ -335,6 +336,7 @@ function Para:after_tab(x) return after_tab(self.style, x) end
 local function indent_of(text, style)
 	--: is(text, String)
 	--: is(style, Style)
+	--: returns(Number)
 	local x = 0
 	for i = 1, #text do
 		local byte = text:byte(i)
@@ -342,13 +344,13 @@ local function indent_of(text, style)
 	end
 	return x
 end
---: is_function(indent_of, { String, Style }, { Number })
 M.indent_of = indent_of
 
 -- faces, with those of the emphasized fonts where there is emphasis.
 function Para:emphasized(faces, scripts)
 	--: is(faces, List(fonts.Stretch))
 	--: is(scripts, Map(Number, String))
+	--: returns(List(fonts.Stretch))
 	local style, chosen, by_kind = self.style, {}, {}
 	--: is(chosen, Map(Number, Face))
 	--: is(by_kind, Map(String, Map(Number, Face)))
@@ -373,7 +375,6 @@ function Para:emphasized(faces, scripts)
 	end
 	return out
 end
---: is_function(Para.emphasized, { Para, List(fonts.Stretch), Map(Number, String) }, { List(fonts.Stretch) })
 
 -- A paragraph of text, analyzed and shaped. from: the paragraph that it was
 -- edited from, whose shaping and lines it takes over where the text and its
@@ -549,6 +550,8 @@ end
 -- rend (where its content ends, before a break). Where it is in the text is
 -- set by Layout:assemble.
 function Para:make_line(s, e)
+	--: is(s, Number); is(e, Number)
+	--: returns(Line)
 	local style, cls = self.style, self.cls
 	local size = style.size
 	local drawn = e
@@ -600,7 +603,6 @@ function Para:make_line(s, e)
 		height = ascent + descent + gap, runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
 		content_end = 0, rtop = 0, top = 0, baseline = 0, x = 0 }
 end
---: is_function(Para.make_line, { Para, Number, Number }, { Line })
 
 -- The clusters of a run: code points first to last from left to right.
 local function clusters(run)
@@ -912,12 +914,12 @@ end
 -- text).
 function Layout:par_at(pos)
 	--: is(pos, Number)
+	--: returns(Para)
 	return last_before(self.pars, function(p)
 		--: is(p, Para)
 		return p.start > pos
 	end)
 end
---: is_function(Layout.par_at, { Layout, Number }, { Para })
 
 -- Replaces bytes [a, b) of the text with s, analyzing and laying out
 -- again only the paragraphs the change touches.
@@ -1010,15 +1012,18 @@ end
 
 -- The line at y (clamped to the lines).
 function Layout:line_at_y(y)
+	--: is(y, Number)
+	--: returns(Line)
 	return last_before(self.lines, function(line)
 		--: is(line, Line)
 		return line.top > y
 	end)
 end
---: is_function(Layout.line_at_y, { Layout, Number }, { Line })
 
 -- The line showing caret position pos with affinity aff.
 function Layout:line_of(pos, aff)
+	--: is(pos, Number); is(aff, Optional(String))
+	--: returns(Line)
 	local line = last_before(self.lines, function(l)
 		--: is(l, Line)
 		return l.start > pos
@@ -1027,7 +1032,6 @@ function Layout:line_of(pos, aff)
 	if aff == "up" and pos == line.start and previous and (previous.par == line.par or line.par.is_continued) then return previous end
 	return line
 end
---: is_function(Layout.line_of, { Layout, Number, Optional(String) }, { Line })
 
 local function leading_x(g)
 	--: is(g, Grapheme)
@@ -1074,13 +1078,16 @@ function Layout:line_from(pos, aff, n)
 	--: is(pos, Number)
 	--: is(aff, String)
 	--: is(n, Number)
+	--: returns(Optional(Line))
 	return self.lines[self:line_of(pos, aff).index + n]
 end
---: is_function(Layout.line_from, { Layout, Number, String, Number }, { Optional(Line) })
 
 -- The caret position nearest to (x, y), and its affinity.
-function Layout:hit_test(x, y) return self:hit_line(self:line_at_y(y), x) end
---: is_function(Layout.hit_test, { Layout, Number, Number }, { Number, String })
+function Layout:hit_test(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Number, String)
+	return self:hit_line(self:line_at_y(y), x)
+end
 
 -- The one on a line nearest to x.
 function Layout:hit_line(line, x)
@@ -1216,12 +1223,17 @@ end
 -- "end": the end of the next word ending after pos; dir 1 with "start":
 -- the start of the next word starting after pos; dir -1: the start of the
 -- word starting before pos. The text's end or start when there is none.
-function Layout:move_word(pos, dir, stop) return self:word_from(pos, dir, stop) or dir > 0 and self.finish or self.from_byte end
---: is_function(Layout.move_word, { Layout, Number, Number, String }, { Number })
+function Layout:move_word(pos, dir, stop)
+	--: is(pos, Number); is(dir, Number); is(stop, String)
+	--: returns(Number)
+	return self:word_from(pos, dir, stop) or dir > 0 and self.finish or self.from_byte
+end
 
 -- The same, or nil when there is none.
 function Layout:word_from(pos, dir, stop)
 	--: is(pos, Number)
+	--: is(dir, Number); is(stop, String)
+	--: returns(Optional(Number))
 	local edge = dir > 0 and stop == "end" and segment_end or segment_start
 	local p = self:par_at(pos)
 	--: is(p, Optional(Para))
@@ -1239,7 +1251,6 @@ function Layout:word_from(pos, dir, stop)
 	end
 	return nil
 end
---: is_function(Layout.word_from, { Layout, Number, Number, String }, { Optional(Number) })
 
 -- The word segment (UAX #29) at pos: start and end positions. At the
 -- boundary between two segments, the one after pos, unless pos ends its
@@ -1268,13 +1279,16 @@ end
 -- Ink ---------------------------------------------------------------------------
 
 -- The box around nothing: what others are joined with changes nothing.
-local function no_box() return { x0 = huge, y0 = huge, x1 = -huge, y1 = -huge } end
---: is_function(no_box, {}, { Box })
+local function no_box()
+	--: returns(Box)
+	return { x0 = huge, y0 = huge, x1 = -huge, y1 = -huge }
+end
 
 -- The ink box of a face's glyph in font units, y up.
 function M.glyph_ink(face, gid)
 	--: is(face, Face)
 	--: is(gid, Number)
+	--: returns(Box)
 	local box = face.ink[gid]
 	if box then return box end
 	local e = face.font:glyph_extents(gid)
@@ -1286,7 +1300,6 @@ function M.glyph_ink(face, gid)
 	face.ink[gid] = box
 	return box
 end
---: is_function(M.glyph_ink, { Face, Number }, { Box })
 
 -- The ink box of a line's glyphs from its origin (line.x, line.top): their
 -- outline boxes grown by a pixel, which vertical hinting (half a pixel at
@@ -1294,6 +1307,7 @@ end
 function M.line_ink(line, size)
 	--: is(line, Drawn)
 	--: is(size, Number)
+	--: returns(Box)
 	local known = line.ink
 	if known then return known end
 	local x0, y0, x1, y1 = huge, huge, -huge, -huge
@@ -1313,10 +1327,10 @@ function M.line_ink(line, size)
 	line.ink = box
 	return box
 end
---: is_function(M.line_ink, { Drawn, Number }, { Box })
 
 -- The ink box of all the glyphs.
 function Layout:ink()
+	--: returns(Box)
 	local known = self.ink_box
 	if known then return known end
 	local box = no_box()
@@ -1328,6 +1342,5 @@ function Layout:ink()
 	self.ink_box = box
 	return box
 end
---: is_function(Layout.ink, { Layout }, { Box })
 
 return M

@@ -75,14 +75,15 @@ local MOVES = { left = { x = -1, y = 0 }, right = { x = 1, y = 0 }, up = { x = 0
 
 local function around(x, y, middle_x, middle_y, radians)
 	--: is(x, Number); is(y, Number); is(middle_x, Number); is(middle_y, Number); is(radians, Number)
+	--: returns(Number, Number)
 	if radians == 0 then return x, y end
 	local c, s, dx, dy = cos(radians), sin(radians), x - middle_x, y - middle_y
 	return middle_x + dx * c - dy * s, middle_y + dx * s + dy * c
 end
---: is_function(around, { Number, Number, Number, Number, Number }, { Number, Number })
 
 local function is_near(points, x, y, near)
 	--: is(points, List(Point)); is(x, Number); is(y, Number); is(near, Number)
+	--: returns(Boolean)
 	for i, a in ipairs(points) do
 		local b = points[i + 1]
 		if not b then break end
@@ -94,11 +95,11 @@ local function is_near(points, x, y, near)
 	end
 	return false
 end
---: is_function(is_near, { List(Point), Number, Number, Number }, { Boolean })
 
 -- Whether the point is on it. What has no fill is only there at its edge, so that what is behind or in it can be reached.
 local function is_on(item, point_x, point_y, near)
 	--: is(item, Item); is(point_x, Number); is(point_y, Number); is(near, Number)
+	--: returns(Boolean)
 	local place, what = item.place, item.what
 	local x, y = around(point_x, point_y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
 	if x < place.x - near or y < place.y - near or x > place.x + place.width + near or y > place.y + place.height + near then
@@ -111,20 +112,20 @@ local function is_on(item, point_x, point_y, near)
 	local kind = what.is == "shape" and what.shape or "rectangle"
 	local function is_in(by)
 		--: is(by, Number)
+		--: returns(Boolean)
 		local a, b = wide + by, high + by
 		if a <= 0 or b <= 0 then return false end
 		if kind == "ellipse" then return (u / a) ^ 2 + (v / b) ^ 2 <= 1 end
 		if kind == "diamond" then return abs(u) / a + abs(v) / b <= 1 end
 		return abs(u) <= a and abs(v) <= b
 	end
-	--: is_function(is_in, { Number }, { Boolean })
 	return is_in(near) and (is_filled or not is_in(-near))
 end
---: is_function(is_on, { Item, Number, Number, Number }, { Boolean })
 
 -- What a click means: the item, or all in the outermost group that it's in.
 local function together(board, item)
 	--: is(board, Board); is(item, Item)
+	--: returns(List(String))
 	local outer = nil --: is(outer, Optional(String))
 	for _, one in ipairs(item.belongs.groups) do outer = one end
 	if not outer then return { item.id } end
@@ -134,11 +135,11 @@ local function together(board, item)
 	end
 	return out
 end
---: is_function(together, { Board, Item }, { List(String) })
 
 -- The box around all of these.
 local function box_of(items)
 	--: is(items, List(Item))
+	--: returns(Place)
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, one in ipairs(items) do
 		local at = one.place
@@ -148,16 +149,16 @@ local function box_of(items)
 	end
 	return { x = left, y = top, width = right - left, height = bottom - top, turned_radians = 0 }
 end
---: is_function(box_of, { List(Item) }, { Place })
 
 local function moved_by(place, dx, dy)
 	--: is(place, Place); is(dx, Number); is(dy, Number)
+	--: returns(Place)
 	return { x = place.x + dx, y = place.y + dy, width = place.width, height = place.height, turned_radians = place.turned_radians }
 end
---: is_function(moved_by, { Place, Number, Number }, { Place })
 
 function M.top(board, x, y, near)
 	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
+	--: returns(Optional(Item))
 	for is_group = 0, 1 do
 		for i = #board.items, 1, -1 do
 			local one = board.items[i]
@@ -167,11 +168,11 @@ function M.top(board, x, y, near)
 	end
 	return nil
 end
---: is_function(M.top, { Board, Number, Number, Number }, { Optional(Item) })
 local top_at = M.top
 
 function M.holder(board, x, y, near)
 	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
+	--: returns(Optional(String))
 	local top = top_at(board, x, y, near)
 	local kind = top and top.what.is or "line"
 	if top and kind ~= "line" and kind ~= "stroke" and kind ~= "group" and kind ~= "unknown" then return top.id end
@@ -184,10 +185,10 @@ function M.holder(board, x, y, near)
 	end
 	return best
 end
---: is_function(M.holder, { Board, Number, Number, Number }, { Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Selecting)
 	local plane = o.plane
 	local selected, drag, hovered = {}, nil, nil --: is(selected, Set(String)); is(drag, Optional(Drag)); is(hovered, Optional(String))
 	-- What the last double click opened. Another press right after it takes the focus from that, and what is under the pointer may have moved, so it opens the same again.
@@ -204,6 +205,7 @@ function M.new(o)
 
 	local function chosen_in(board)
 		--: is(board, Board)
+		--: returns(List(Item))
 		if of_board == board and of_selection == selection then return of_items end
 		local out = {} --: is(out, List(Item))
 		-- Usually none or few of very many.
@@ -211,27 +213,27 @@ function M.new(o)
 		of_board, of_selection, of_items, ids_known, box_known = board, selection, out, nil, nil
 		return out
 	end
-	--: is_function(chosen_in, { Board }, { List(Item) })
 	local function ids_of(items)
 		--: is(items, List(Item))
+		--: returns(List(String))
 		if items == of_items and ids_known then return ids_known end
 		local out = {} --: is(out, List(String))
 		for i, one in ipairs(items) do out[i] = one.id end
 		if items == of_items then ids_known = out end
 		return out
 	end
-	--: is_function(ids_of, { List(Item) }, { List(String) })
 	local function choose(ids)
 		--: is(ids, List(String))
+		--: returns()
 		selected, selection = {}, selection + 1
 		for _, id in ipairs(ids) do selected[id] = true end
 		o.changed()
 	end
-	--: is_function(choose, { List(String) }, {})
 
 	-- Of what is selected. unit: of the board per logical pixel.
 	local function frame_of(items, unit)
 		--: is(items, List(Item)); is(unit, Number)
+		--: returns(Optional(Place))
 		local only = items[1]
 		if not only then return nil end
 		local place = only.place
@@ -242,9 +244,9 @@ function M.new(o)
 		local beside = BESIDE * unit
 		return { x = place.x - beside, y = place.y - beside, width = place.width + 2 * beside, height = place.height + 2 * beside, turned_radians = place.turned_radians }
 	end
-	--: is_function(frame_of, { List(Item), Number }, { Optional(Place) })
 	local function handles_of(board, items, unit)
 		--: is(board, Board); is(items, List(Item)); is(unit, Number)
+		--: returns(List(Handle))
 		local out, only, frame = {}, items[1], frame_of(items, unit) --: is(out, List(Handle))
 		if not only or not frame or not o.can_change() then return out end
 		local is_one = items[2] == nil
@@ -255,10 +257,10 @@ function M.new(o)
 		local x, y = frame.x + frame.width / 2, frame.y + frame.height / 2
 		local function add(is, across, down, at_x, at_y)
 			--: is(is, OneOf("side", "turn")); is(across, Number); is(down, Number); is(at_x, Number); is(at_y, Number)
+			--: returns()
 			local new_x, new_y = around(at_x, at_y, x, y, frame.turned_radians)
 			out[#out + 1] = { is = is, across = across, down = down, x = new_x, y = new_y, number = 0 }
 		end
-		--: is_function(add, { OneOf("side", "turn"), Number, Number, Number, Number }, {})
 		-- One text has letters of one size, so it's only resized as a whole.
 		local what = only.what
 		local is_whole = not is_one or what.is == "text" and not what.is_wrapped
@@ -272,9 +274,9 @@ function M.new(o)
 		if is_one and only.what.is ~= "group" and boards.can_have(board, "turned") then add("turn", 0, -1, x, frame.y - ABOVE * unit) end
 		return out
 	end
-	--: is_function(handles_of, { Board, List(Item), Number }, { List(Handle) })
 	local function handle_at(board, items, x, y, unit, near)
 		--: is(board, Board); is(items, List(Item)); is(x, Number); is(y, Number); is(unit, Number); is(near, Number)
+		--: returns(Optional(Handle))
 		local best, least = nil, near * unit --: is(best, Optional(Handle))
 		for _, one in ipairs(handles_of(board, items, unit)) do
 			local far = max(abs(one.x - x), abs(one.y - y))
@@ -282,11 +284,11 @@ function M.new(o)
 		end
 		return best
 	end
-	--: is_function(handle_at, { Board, List(Item), Number, Number, Number, Number }, { Optional(Handle) })
 
 	-- The places of all that goes along, moved.
 	local function places_moved(board, items, dx, dy)
 		--: is(board, Board); is(items, List(Item)); is(dx, Number); is(dy, Number)
+		--: returns(Map(String, Place))
 		local places, numbers = {}, boards.numbers(board) --: is(places, Map(String, Place))
 		for _, id in ipairs(changing.with_inside(board, ids_of(items))) do
 			local one = board.items[numbers[id] or 0]
@@ -294,10 +296,10 @@ function M.new(o)
 		end
 		return places
 	end
-	--: is_function(places_moved, { Board, List(Item), Number, Number }, { Map(String, Place) })
 	-- What lies in another frame after it was moved belongs to that one.
 	local function reframed(board, items, places)
 		--: is(board, Board); is(items, List(Item)); is(places, Map(String, Place))
+		--: returns(List(Edit))
 		local out = {} --: is(out, List(Edit))
 		if not boards.can_have(board, "frames") then return out end
 		local frames = {} --: is(frames, List(Item))
@@ -317,11 +319,11 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(reframed, { Board, List(Item), Map(String, Place) }, { List(Edit) })
 
 	-- The side or corner opposite the handle stays where it is, however it's turned.
 	local function resized(place, handle, x, y, is_even)
 		--: is(place, Place); is(handle, Handle); is(x, Number); is(y, Number); is(is_even, Boolean)
+		--: returns(Place)
 		local middle_x, middle_y, radians = place.x + place.width / 2, place.y + place.height / 2, place.turned_radians
 		local own_x, own_y = around(x, y, middle_x, middle_y, -radians)
 		local w, h = place.width, place.height
@@ -336,29 +338,29 @@ function M.new(o)
 		new_x, new_y = around(new_x, new_y, middle_x, middle_y, radians)
 		return { x = new_x - w / 2, y = new_y - h / 2, width = w, height = h, turned_radians = radians }
 	end
-	--: is_function(resized, { Place, Handle, Number, Number, Boolean }, { Place })
 
 	-- How far a drag moves what is selected: with Shift along one axis.
 	local function shift_of(now)
 		--: is(now, Drag)
+		--: returns(Number, Number)
 		local dx, dy = now.now.x - now.from.x, now.now.y - now.from.y
 		if now.shift then if abs(dx) > abs(dy) then dy = 0 else dx = 0 end end
 		return dx, dy
 	end
-	--: is_function(shift_of, { Drag }, { Number, Number })
 
 	local function planned(board, now)
 		--: is(board, Board); is(now, Drag)
+		--: returns(Plan)
 		local dx, dy = shift_of(now)
 		local places, numbers = places_moved(board, chosen_in(board), dx, dy), boards.numbers(board)
 		local edits, times, rigid, soft, went, items, has = changing.moved(board, places), {}, {}, {}, {}, {}, {}
 		--: is(times, Map(String, Number)); is(rigid, Set(String)); is(soft, Set(String)); is(went, Set(String)); is(items, List(Item)); is(has, Set(String))
 		local function take(id)
 			--: is(id, Optional(String))
+			--: returns()
 			local item = id and board.items[numbers[id] or 0]
 			if item and not has[item.id] then has[item.id], items[#items + 1] = true, item end
 		end
-		--: is_function(take, { Optional(String) }, {})
 		for _, one in ipairs(edits) do
 			if one.is == "add" then continue end
 			times[one.id] = (times[one.id] or 0) + 1
@@ -385,10 +387,10 @@ function M.new(o)
 		local small = items[1] and { items = items, holds = board.holds, background = board.background } or nil --: is(small, Optional(Board))
 		return { board = board, rigid = rigid, soft = soft, went = went, small = small }
 	end
-	--: is_function(planned, { Board, Drag }, { Plan })
 	-- What the drag does to those that it doesn't only shift.
 	local function soft_edits(known, dx, dy)
 		--: is(known, Plan); is(dx, Number); is(dy, Number)
+		--: returns(List(Edit))
 		local small, out, places = known.small, {}, {} --: is(out, List(Edit)); is(places, Map(String, Place))
 		if not small then return out end
 		for _, one in ipairs(small.items) do if known.went[one.id] then places[one.id] = moved_by(one.place, dx, dy) end end
@@ -398,11 +400,11 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(soft_edits, { Plan, Number, Number }, { List(Edit) })
 
 	-- What this drag does to the board, and how that is called.
 	local function edits_of(board, now)
 		--: is(board, Board); is(now, Drag)
+		--: returns(List(Edit), String)
 		local items, handle, none = chosen_in(board), now.handle, {} --: is(none, List(Edit))
 		local only, dx, dy = items[1], now.now.x - now.from.x, now.now.y - now.from.y
 		if not only or not now.is_moved then return none, "" end
@@ -462,15 +464,15 @@ function M.new(o)
 		end
 		return changing.moved(board, places), "resize " .. name
 	end
-	--: is_function(edits_of, { Board, Drag }, { List(Edit), String })
 
 	local function update()
+		--: returns()
 		is_stale = true
 		if not drag then plan = nil end
 		o.changed()
 	end
-	--: is_function(update, {}, {})
 	local function show()
+		--: returns(Optional(Board), Optional(painting.Moved))
 		local board, now = o.board(), drag
 		-- Also when the board was changed meanwhile, such as by undoing.
 		if board == from_board and not is_stale then return shown, shown_moved end
@@ -489,11 +491,11 @@ function M.new(o)
 		if edits[1] then shown = boards.change(board, edits).board end
 		return shown, shown_moved
 	end
-	--: is_function(show, {}, { Optional(Board), Optional(painting.Moved) })
 
 	-- Selects what is completely in the area, besides what was selected before.
 	local function sweep(board, now)
 		--: is(board, Board); is(now, Drag)
+		--: returns()
 		local left, top, right, bottom = min(now.from.x, now.now.x), min(now.from.y, now.now.y), max(now.from.x, now.now.x), max(now.from.y, now.now.y)
 		selected, selection = {}, selection + 1
 		for _, id in ipairs(now.before) do selected[id] = true end
@@ -514,32 +516,31 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(sweep, { Board, Drag }, {})
 
 	local function point_of(at)
 		--: is(at, planes.At)
+		--: returns(Point)
 		local x, y = o.origin()
 		return { x = at.x + x, y = at.y + y }
 	end
-	--: is_function(point_of, { planes.At }, { Point })
 	-- In the window: the plane moves with it while it's panned.
 	local function seen_at(at)
 		--: is(at, planes.At)
+		--: returns(Point)
 		return { x = plane.left + at.x / at.unit, y = plane.top + at.y / at.unit }
 	end
-	--: is_function(seen_at, { planes.At }, { Point })
 	local function input_of(at)
 		--: is(at, planes.At)
+		--: returns(String)
 		return "content:" .. (at.button == "middle" and "middle+" or at.shift and "shift+" or at.ctrl and "ctrl+" or "") .. "drag"
 	end
-	--: is_function(input_of, { planes.At }, { String })
 	local function is_in_frame(frame, x, y)
 		--: is(frame, Optional(Place)); is(x, Number); is(y, Number)
+		--: returns(Boolean)
 		if not frame then return false end
 		local own_x, own_y = around(x, y, frame.x + frame.width / 2, frame.y + frame.height / 2, -frame.turned_radians)
 		return own_x >= frame.x and own_y >= frame.y and own_x <= frame.x + frame.width and own_y <= frame.y + frame.height
 	end
-	--: is_function(is_in_frame, { Optional(Place), Number, Number }, { Boolean })
 
 	-- The key that is down for a drag: what the drag is called with it, what it does, and whether a drag has begun since.
 	local keyed = nil --: is(keyed, Optional({ id = String, input = String, is_used = Boolean }))
@@ -550,11 +551,11 @@ function M.new(o)
 		local near = at.device == "touch" and NEAR_FINGER or NEAR
 		local function start(is, handle, taken)
 			--: is(is, OneOf("move", "handle", "area", "pan")); is(handle, Optional(Handle)); is(taken, Optional(String))
+			--: returns()
 			local from = is == "pan" and seen_at(at) or p
 			drag = { is = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.shift, unit = at.unit }
 			update()
 		end
-		--: is_function(start, { OneOf("move", "handle", "area", "pan"), Optional(Handle), Optional(String) }, {})
 		local with_key = at.button ~= "middle" and keyed or nil
 		local does = o.drag_of(with_key and with_key.input or input_of(at))
 		if at.button == "middle" then
@@ -679,6 +680,7 @@ function M.new(o)
 
 	local function move_by(dx, dy)
 		--: is(dx, Number); is(dy, Number)
+		--: returns(Boolean)
 		local board = o.board()
 		local items = board and chosen_in(board) or {}
 		if not board or not items[1] then return false end
@@ -693,7 +695,6 @@ function M.new(o)
 		update()
 		return true
 	end
-	--: is_function(move_by, { Number, Number }, { Boolean })
 
 	return { hand = hand, hold = function(id, is_down, input)
 		local now = keyed
@@ -767,6 +768,7 @@ function M.new(o)
 		local left, top = o.origin()
 		local function outline(points)
 			--: is(points, List(Point))
+			--: returns()
 			local flat = {} --: is(flat, List(Number))
 			for _, one in ipairs(points) do
 				flat[#flat + 1] = (one.x - left) * scale
@@ -774,9 +776,9 @@ function M.new(o)
 			end
 			list:stroke(flat, 1.5, accent)
 		end
-		--: is_function(outline, { List(Point) }, {})
 		local function frame(place)
 			--: is(place, Place)
+			--: returns()
 			local x, y, points = place.x + place.width / 2, place.y + place.height / 2, {} --: is(points, List(Point))
 			for i = 0, 4 do
 				local across, down = (i == 1 or i == 2) and 1 or -1, (i == 2 or i == 3) and 1 or -1
@@ -785,7 +787,6 @@ function M.new(o)
 			end
 			outline(points)
 		end
-		--: is_function(frame, { Place }, {})
 		local items, unit = chosen_in(board), 1 / scale
 		local only, whole = items[1], frame_of(items, unit)
 		if whole and moved then whole = moved_by(whole, moved.dx, moved.dy) end
@@ -803,6 +804,5 @@ function M.new(o)
 		end
 	end }
 end
---: is_function(M.new, { Options }, { Selecting })
 
 return M

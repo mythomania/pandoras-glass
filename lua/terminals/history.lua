@@ -55,6 +55,7 @@ end
 function History:has_open() return self.is_open and self.last >= self.first end
 
 function History:take_back()
+	--: returns(Optional(Line))
 	local line = self:get(self.last)
 	if not line or self.last < self.first then return nil end
 	self.lines[self.last], self.packed[self.last], self.parts = nil, nil, {}
@@ -64,7 +65,6 @@ function History:take_back()
 	self.last_size = packed and #packed + PER_PACKED or before and size_of(before) or 0
 	return line
 end
---: is_function(History.take_back, { History }, { Optional(Line) })
 
 function History:forget_oldest()
 	while self.bytes > self.most_bytes and self.first < self.last do

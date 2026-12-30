@@ -60,6 +60,7 @@ function M.new(sys)
 
 	local function open(is_quick)
 		--: is(is_quick, Optional(Boolean))
+		--: returns(ffmpeg.AVFormatContext)
 		film_file.rewind()
 		local ok, film, reason = f.avformat_open_input("fd:")
 		if not ok or not film then error(words("this file can't be read", reason), 0) end
@@ -69,12 +70,12 @@ function M.new(sys)
 		check(found, "its content can't be recognized", reason)
 		return film
 	end
-	--: is_function(open, { Optional(Boolean) }, { ffmpeg.AVFormatContext })
 
 	-- Some bytes of the file itself, or fewer if it ends.
 	local function read(at, count)
 		--: is(at, Number)
 		--: is(count, Number)
+		--: returns(String)
 		local parts, bytes = {}, sys.memory.Bytes(math.min(count, 2 ^ 16))
 		--: is(parts, List(String))
 		while count > 0 and at >= 0 and at < 2 ^ 53 do
@@ -86,7 +87,6 @@ function M.new(sys)
 		end
 		return table.concat(parts)
 	end
-	--: is_function(read, { Number, Number }, { String })
 
 	-- What read() reads of an object of FFmpeg, or `otherwise` if it's larger than any number of a message: a broken file can say so, and
 	-- reading more than 2^53 is an error.
@@ -194,6 +194,7 @@ function M.new(sys)
 	end
 
 	function Track:step()
+		--: returns(Optional(ffmpeg.AVFrame))
 		if self.is_over then return nil end
 		local frame = self.spare
 		if not frame then
@@ -219,7 +220,6 @@ function M.new(sys)
 		feed(self)
 		return nil
 	end
-	--: is_function(Track.step, { Track }, { Optional(ffmpeg.AVFrame) })
 
 	local function begin(self)
 		--: is(self, Track)
@@ -263,6 +263,7 @@ function M.new(sys)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(number, Number)
 		--: is(clock, Optional(Number))
+		--: returns(Track)
 		local stream = f.AVFormatContext_streams(film, number)
 		local about = stream and f.AVStream_codecpar(stream)
 		if not stream or not about then error("there is no such track", 0) end
@@ -299,7 +300,6 @@ function M.new(sys)
 			counts_times = format == "mpeg" or format == "ogg",
 			problems = 0, problem = "", problem_at = nil }, Track)
 	end
-	--: is_function(track, { ffmpeg.AVFormatContext, Number, Optional(Number) }, { Track })
 
 	return { open = open, read = read, check = check, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
 end

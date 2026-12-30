@@ -22,6 +22,7 @@ return function(sys)
 	end
 	local function unpack_to(packed, to, sum)
 		--: is(packed, String); is(to, String); is(sum, String)
+		--: returns(String)
 		local there = files.kind(to) == "file" and files.read_file(to)
 		if there and is_right(there, sum) then return "" end
 		local bytes, why = files.read_file(packed)
@@ -32,9 +33,9 @@ return function(sys)
 		local ok, cannot = files.replace_file(to, plain)
 		return ok and "" or cannot or "it can't be written"
 	end
-	--: is_function(unpack_to, { String, String, String }, { String })
 	local function keep_only(folder, words)
 		--: is(folder, String); is(words, List(String))
+		--: returns(String)
 		local kept, why = {}, "" --: is(kept, Set(String))
 		for i = 3, #words do kept[words[i] or ""] = true end
 		for _, one in ipairs(files.list(folder) or {}) do
@@ -45,7 +46,6 @@ return function(sys)
 		end
 		return why
 	end
-	--: is_function(keep_only, { String, List(String) }, { String })
 
 	local read, link = telling.reader(), nil --: is(link, Optional(streams.Link))
 	local own = streams.link(sys.parent, { got = function(data)

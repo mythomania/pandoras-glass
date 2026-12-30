@@ -60,11 +60,11 @@ end
 local function through(n)
 	--: is(n, Number)
 	local function make()
+		--: returns(Part)
 		local part = { next = nil, is_on = false, side = "right", name = "through " .. ("%d"):format(n) }
 		--: is(part, Part)
 		return part
 	end
-	--: is_function(make, {}, { Part })
 	local part = changes.aside(make)
 	change(part, n)
 	return part.side .. " " .. part.name

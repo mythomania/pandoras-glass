@@ -22,11 +22,11 @@ local files = require("files.file")
 -- The name that a condition is about, or nil if it's made of others.
 local function name_of(condition)
 	--: is(condition, property.Condition)
+	--: returns(Optional(String))
 	if condition.is == "not" then return nil end
 	if condition.is == "any of" then return nil end
 	return condition.name
 end
---: is_function(name_of, { property.Condition }, { Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -38,6 +38,7 @@ return function(options)
 		--: is(fits, Function({ String }, { Boolean }))
 		--: is(token, Optional(String))
 		--: is(told, results.Told(results.Part(files.File)))
+		--: returns(Running)
 		return s3.ListObjectsV2(connection, { Bucket = bucket, ContinuationToken = token }, outcomes.expect(false, told, function(answer)
 			--: is(answer, s3.ListObjectsV2_gives)
 			local items = {} --: is(items, List(files.File))
@@ -49,19 +50,21 @@ return function(options)
 			told(results.part(items, next_token and function(more) return list(fits, next_token, more) end))
 		end))
 	end
-	--: is_function(list, { Function({ String }, { Boolean }), Optional(String), results.Told(results.Part(files.File)) }, { Running })
 
 	local function placed(properties)
 		--: is(properties, List(property.Property))
+		--: returns(Optional({ key = String, about = s3_objects.About }), Optional(String))
 		local wanted, why = objects.about_of(properties)
 		if not wanted then return nil, why end
 		local key = wanted.key
 		if not key or key == "" then return nil, "a file needs a " .. key_property .. " there" end
 		return { key = key, about = wanted.about }
 	end
-	--: is_function(placed, { List(property.Property) }, { Optional({ key = String, about = s3_objects.About }), Optional(String) })
-	local function making(key) return function(found) return objects.file(key, found, nil) end end
-	--: is_function(making, { String }, { Function({ Found }, { files.File }) })
+	local function making(key)
+		--: is(key, String)
+		--: returns(Function({ Found }, { files.File }))
+		return function(found) return objects.file(key, found, nil) end
+	end
 
 	local own = { find = function(conditions, told)
 		local of_key = {} --: is(of_key, List(property.Condition))

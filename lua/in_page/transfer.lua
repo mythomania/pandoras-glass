@@ -24,17 +24,17 @@ M.FILES = FILES
 local came = weak.create() --: is(came, weak.Weak(Given, List(Came)))
 function M.files_of(given)
 	--: is(given, Given)
+	--: returns(List(Came))
 	return came.get(given) or {}
 end
---: is_function(M.files_of, { Given }, { List(Came) })
 
 -- Tells all of them at once, as files, once each has said what it is.
 local list_of = function(_, _) end --: is(list_of, Function({ Entry, Listed }, {}))
 local function folder_of(entry)
 	--: is(entry, Entry)
+	--: returns(Came)
 	return { name = entry.name, file = nil, list = function(told) list_of(entry, told) end, is_bare = false }
 end
---: is_function(folder_of, { Entry }, { Came })
 list_of = function(entry, told)
 	local reader, all = entry.createReader(), {} --: is(all, List(Came))
 	local more = function() end --: is(more, Function({}, {}))
@@ -69,6 +69,7 @@ local function nothing() end
 
 function M.pick(browser, take)
 	--: is(browser, browsers.Window); is(take, Function({ Given }, {}))
+	--: returns()
 	local node = browser.document.createElement("input")
 	node.setAttribute("type", "file")
 	node.setAttribute("multiple", "")
@@ -86,10 +87,10 @@ function M.pick(browser, take)
 	end, {})
 	node.click()
 end
---: is_function(M.pick, { browsers.Window, Function({ Given }, {}) }, {})
 
 function M.given_of(browser, data, event)
 	--: is(browser, browsers.Window); is(data, browsers.DataTransfer); is(event, Optional(browsers.DragEvent))
+	--: returns(Given)
 	local types, texts, files = {}, {}, {} --: is(types, Map(String, Boolean)); is(texts, Map(String, String)); is(files, List(Came))
 	for _, mime in ipairs(data.types) do
 		types[mime] = true
@@ -107,6 +108,5 @@ function M.given_of(browser, data, event)
 	came.set(given, files)
 	return given
 end
---: is_function(M.given_of, { browsers.Window, browsers.DataTransfer, Optional(browsers.DragEvent) }, { Given })
 
 return M

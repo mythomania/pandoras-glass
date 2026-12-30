@@ -53,13 +53,14 @@ local CLOSES = { ["{"] = "}", ["["] = "]", ["("] = ")", ["${"] = "}" } --: is(CL
 -- The tokens of Nix source (Nix manual, "Language constructs"), as far as finding lists of names needs them. A string with ${} in it is "other".
 local function tokens_of(source)
 	--: is(source, String)
+	--: returns(List(Token))
 	local out = {} --: is(out, List(Token))
 	local at, size = 1, #source
 	local function add(is, text)
 		--: is(is, String); is(text, String)
+		--: returns()
 		out[#out + 1] = { is = is, text = text }
 	end
-	--: is_function(add, { String, String }, {})
 	while at <= size do
 		local char = source:sub(at, at)
 		local two = source:sub(at, at + 1)
@@ -119,19 +120,19 @@ local function tokens_of(source)
 	end
 	return out
 end
---: is_function(tokens_of, { String }, { List(Token) })
 
 local function ends_with(path, ending)
 	--: is(path, List(String)); is(ending, List(String))
+	--: returns(Boolean)
 	if #path < #ending then return false end
 	for i, part in ipairs(ending) do if path[#path - #ending + i] ~= part then return false end end
 	return true
 end
---: is_function(ends_with, { List(String), List(String) }, { Boolean })
 
 -- The user whose packages an option path lists; "": the system's; nil: it's another option.
 local function target_of(path)
 	--: is(path, List(String))
+	--: returns(Optional(String))
 	local size = #path
 	if ends_with(path, { "environment", "systemPackages" }) then return "" end
 	local last, before, user = path[size], path[size - 1], nil --: is(user, Optional(String))
@@ -142,10 +143,10 @@ local function target_of(path)
 	end
 	return user
 end
---: is_function(target_of, { List(String) }, { Optional(String) })
 
 function M.read(o)
 	--: is(o, Options)
+	--: returns(Optional(Names))
 	local disk, root = o.disk, o.root
 	local names = { system = {}, by_user = {}, undecided = 0, files = {} } --: is(names, Names)
 	local seen = {} --: is(seen, Set(String))
@@ -154,6 +155,7 @@ function M.read(o)
 
 	local function follow(from, written, prefix)
 		--: is(from, String); is(written, String); is(prefix, List(String))
+		--: returns()
 		if written:sub(1, 1) == "~" or written:sub(1, 1) == "<" then return end
 		local folder = from:match("^(.*)/[^/]*$") or ""
 		-- A file copied into the store was written beside the others of the configuration.
@@ -162,7 +164,6 @@ function M.read(o)
 		if disk.kind(path) == "dir" then path = path .. "/default.nix" end
 		read(path, prefix)
 	end
-	--: is_function(follow, { String, String, List(String) }, {})
 
 	read = function(path, prefix)
 		local real = disk.real(path)
@@ -178,6 +179,7 @@ function M.read(o)
 		local at = 1
 
 		local function prefix_now()
+			--: returns(List(String))
 			local binding = bindings[#bindings]
 			if binding and binding.deep == #open then return binding.path end
 			for i = #open, 1, -1 do
@@ -186,11 +188,11 @@ function M.read(o)
 			end
 			return prefix
 		end
-		--: is_function(prefix_now, {}, { List(String) })
 
 		-- Past the bracket that closes the one at `from`.
 		local function skip(from)
 			--: is(from, Number)
+			--: returns(Number)
 			local deep, i = 0, from
 			while tokens[i] do
 				local token = tokens[i]
@@ -202,11 +204,11 @@ function M.read(o)
 			end
 			return i
 		end
-		--: is_function(skip, { Number }, { Number })
 
 		-- The entries of the list that opens at `from`: names into `into`, paths followed if `follows`. Gives where the list ends.
 		local function take_list(from, into, follows)
 			--: is(from, Number); is(into, Optional(Set(String))); is(follows, Optional(List(String)))
+			--: returns(Number)
 			local i = from + 1
 			while tokens[i] do
 				local token = tokens[i]
@@ -237,7 +239,6 @@ function M.read(o)
 			end
 			return i
 		end
-		--: is_function(take_list, { Number, Optional(Set(String)), Optional(List(String)) }, { Number })
 
 		while tokens[at] do
 			local token = tokens[at]
@@ -313,6 +314,5 @@ function M.read(o)
 	if #names.files == 0 or is_newer then return nil end
 	return names
 end
---: is_function(M.read, { Options }, { Optional(Names) })
 
 return M

@@ -29,18 +29,19 @@ local rows = require("finding.listing")
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
 local function key_of(program, id)
 	--: is(program, Extensible); is(id, String)
+	--: returns(String)
 	return ((program.program_id .. "/" .. id):gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end))
 end
---: is_function(key_of, { Extensible, String }, { String })
 
 local function row_of(program, one)
 	--: is(program, Extensible); is(one, Installed)
+	--: returns(rows.Row)
 	local properties = {} --: is(properties, List(property.Property))
 	local function add(name, value)
 		--: is(name, String); is(value, Optional(String))
+		--: returns()
 		if value then properties[#properties + 1] = { is = "text", name = name, text = value } end
 	end
-	--: is_function(add, { String, Optional(String) }, {})
 	add("app", program.app_name)
 	add("program", program.program_id)
 	add("version", one.extension_version)
@@ -51,13 +52,12 @@ local function row_of(program, one)
 	local row = { key = key_of(program, one.extension_id), name = one.extension_name, properties = properties } --: is(row, rows.Row)
 	return row
 end
---: is_function(row_of, { Extensible, Installed }, { rows.Row })
 
 local function is_same(one, other)
 	--: is(one, Installed); is(other, Installed)
+	--: returns(Boolean)
 	return one.extension_name == other.extension_name and one.extension_version == other.extension_version and one.extension_about == other.extension_about and one.extension_folder == other.extension_folder and one.extension_fixed == other.extension_fixed
 end
---: is_function(is_same, { Installed, Installed }, { Boolean })
 
 return function(tools, programs)
 	--: is(tools, results.Tools); is(programs, List(Extensible))
@@ -66,6 +66,7 @@ return function(tools, programs)
 
 	local function look(program, told)
 		--: is(program, Extensible); is(told, results.Told(results.WithLosses(There)))
+		--: returns(results.Running)
 		return program.list_extensions(function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local before, now = states[program.program_id], listed.value.value
@@ -84,14 +85,15 @@ return function(tools, programs)
 			told(listed)
 		end)
 	end
-	--: is_function(look, { Extensible, results.Told(results.WithLosses(There)) }, { results.Running })
 
 	-- All programs at once, as each takes a second or more. asks_again: also those that answered before.
 	local function list(told, asks_again)
 		--: is(told, results.Told(results.Part(rows.Row))); is(asks_again, Boolean)
+		--: returns(results.Running)
 		local running, left, is_stopped = {}, #programs, false --: is(running, List(results.Running))
 		local losses = {} --: is(losses, List(results.Loss))
 		local function finish()
+			--: returns()
 			local all = {} --: is(all, List(rows.Row))
 			for _, program in ipairs(programs) do
 				local state = states[program.program_id]
@@ -99,13 +101,12 @@ return function(tools, programs)
 			end
 			told(results.part(all, nil, losses))
 		end
-		--: is_function(finish, {}, {})
 		if left == 0 then return results.later(tools, told, results.part({}, nil, losses)) end
 		local function over()
+			--: returns()
 			left = left - 1
 			if left == 0 and not is_stopped then finish() end
 		end
-		--: is_function(over, {}, {})
 		for _, program in ipairs(programs) do
 			if states[program.program_id] and not asks_again then
 				tools.wake(function() over() end, tools.now_ms())
@@ -127,17 +128,16 @@ return function(tools, programs)
 			told({ is = "stopped" })
 		end }
 	end
-	--: is_function(list, { results.Told(results.Part(rows.Row)), Boolean }, { results.Running })
 
 	local function find(key)
 		--: is(key, String)
+		--: returns(Optional(ExtensionThere))
 		for _, program in ipairs(programs) do
 			local state = states[program.program_id]
 			for _, one in ipairs(state and state.extensions or {}) do if key_of(program, one.extension_id) == key then return { in_program = program, there_extension = one } end end
 		end
 		return nil
 	end
-	--: is_function(find, { String }, { Optional(ExtensionThere) })
 
 	local listing = { list = function(told) return list(told, true) end, find_one = function(key, told)
 		local steps = results.steps()

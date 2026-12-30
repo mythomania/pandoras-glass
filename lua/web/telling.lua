@@ -138,6 +138,7 @@ end
 function Telling:connect(device, wire)
 	--: is(device, String)
 	--: is(wire, Wire)
+	--: returns(Optional(Listening))
 	local calls = self.calls(device)
 	if not calls then return nil end
 	local now, followed, waited = self.now_ms(), {}, {}
@@ -147,7 +148,6 @@ function Telling:connect(device, wire)
 	self.all[#self.all + 1] = one
 	return one
 end
---: is_function(Telling.connect, { Telling, String, Wire }, { Optional(Listening) })
 
 local function all_of(self)
 	--: is(self, Telling)
@@ -158,6 +158,7 @@ local function all_of(self)
 end
 
 function Telling:turn()
+	--: returns(Optional(Number))
 	local now, next_time, more = self.now_ms(), nil, false
 	--: is(next_time, Optional(Number))
 	for _, one in ipairs(all_of(self)) do
@@ -183,7 +184,6 @@ function Telling:turn()
 	end
 	return more and 0 or next_time and math.max(0, next_time - now)
 end
---: is_function(Telling.turn, { Telling }, { Optional(Number) })
 
 function Telling:forget(device)
 	--: is(device, String)

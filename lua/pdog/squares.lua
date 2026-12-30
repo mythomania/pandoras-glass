@@ -109,6 +109,7 @@ local floor, max, min = math.floor, math.max, math.min
 -- Gives each a place in x, y, w, h. all: the largest first, and their sizes add up to w * h.
 local function squarify(all, x, y, w, h)
 	--: is(all, List(Laid)); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns()
 	local i, n = 1, #all
 	while i <= n do
 		local short, first = min(w, h), all[i]
@@ -135,10 +136,10 @@ local function squarify(all, x, y, w, h)
 		i = j
 	end
 end
---: is_function(squarify, { List(Laid), Number, Number, Number, Number }, {})
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Squares)
 	local areas, plane, choice = o.areas, o.plane, o.choice
 	local root = o.root or ""
 	-- shown: the rectangles, those inside after what contains them. made: what they were made for; nil: they are to be made again.
@@ -148,18 +149,19 @@ function M.new(o)
 
 	local function is_below(key, above)
 		--: is(key, String); is(above, String)
+		--: returns(Boolean)
 		return key ~= above and (above == "" or texts.starts(key, above .. "/"))
 	end
-	--: is_function(is_below, { String, String }, { Boolean })
 	-- What is written in a rectangle this wide: the name and the size, or the name alone where both have no room. How wide a text is is a guess from o.letter.
 	local function fitted(name, size, wide)
 		--: is(name, String); is(size, String); is(wide, Number)
+		--: returns(String)
 		local both = size ~= "" and name .. " · " .. size or name
 		return texts.size(both) * o.letter <= wide - 2 * EDGE and both or name
 	end
-	--: is_function(fitted, { String, String, Number }, { String })
 	local function lay(key, x, y, w, h)
 		--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+		--: returns()
 		local area = areas.area(key)
 		if not area or w < 1 or h < 1 then return end
 		local all, sum = {}, 0 --: is(all, List(Laid))
@@ -209,30 +211,30 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(lay, { String, Number, Number, Number, Number }, {})
 	-- The innermost thing at a place of the plane.
 	local function key_at(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Optional(String))
 		for i = #shown, 1, -1 do
 			local one = shown[i]
 			if one and x >= one.x and y >= one.y and x < one.x + one.w and y < one.y + one.h then return one.of end
 		end
 		return nil
 	end
-	--: is_function(key_at, { Number, Number }, { Optional(String) })
 	-- The room: as the plane was shown last, so that a unit of it is a logical pixel.
 	local function room()
+		--: returns(Number, Number)
 		local now = plane.room
 		if now.w >= 1 and now.h >= 1 then return floor(now.w), floor(now.h) end
 		local w, h = o.size()
 		return max(1, floor(w)), max(1, floor(h))
 	end
-	--: is_function(room, {}, { Number, Number })
 	local function look_under()
 		local at = pointer
 		over = at and key_at(at.x, at.y) or nil
 	end
 	local function make()
+		--: returns(Number, Number)
 		-- A root that is gone, as after measuring again: the nearest that is there.
 		while root ~= "" and not areas.area(root) do root = areas.parent(root) or "" end
 		local w, h = room()
@@ -248,8 +250,8 @@ function M.new(o)
 		look_under()
 		return w, h
 	end
-	--: is_function(make, {}, { Number, Number })
 	local function target()
+		--: returns(Optional(String))
 		local active = choice.active
 		if active and choice:has(active) and is_below(active, root) then return active end
 		local first = nil --: is(first, Optional(String))
@@ -263,9 +265,9 @@ function M.new(o)
 		pin = { key = now, x = at.x / at.unit, y = at.y / at.unit }
 		return now
 	end
-	--: is_function(target, {}, { Optional(String) })
 	local function point(at)
 		--: is(at, planes.At)
+		--: returns()
 		local held, was = pin, over
 		pointer = { x = at.x, y = at.y, unit = at.unit }
 		look_under()
@@ -273,7 +275,6 @@ function M.new(o)
 		if is_moved then pin = nil end
 		if is_moved or was ~= over and not pin then o.changed() end
 	end
-	--: is_function(point, { planes.At }, {})
 	local hand = { begin = function(at)
 		point(at)
 		if pin then
@@ -351,6 +352,5 @@ function M.new(o)
 	end } --: is(own, Squares)
 	return own
 end
---: is_function(M.new, { Options }, { Squares })
 
 return M

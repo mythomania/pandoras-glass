@@ -32,6 +32,7 @@ end
 
 function Behind:put(backs)
 	--: is(backs, List(Back))
+	--: returns(Boolean)
 	local now, is_same = {}, true --: is(now, List(Known))
 	for _, one in ipairs(backs) do
 		if #one.effects > 0 and one.w > 0 and one.h > 0 then
@@ -45,11 +46,11 @@ function Behind:put(backs)
 	self.known, self.is_new = now, true
 	return true
 end
---: is_function(Behind.put, { Behind, List(Back) }, { Boolean })
 
 -- Circles become boxes, so that the corners are part of the lens as well.
 local function draw_lens(on, content, box, lens, amount)
 	--: is(on, display.DisplayList); is(content, display.DisplayList); is(box, kinds.Rect); is(lens, lenses.Kind); is(amount, Number)
+	--: returns()
 	local a, b = box.w / 2, box.h / 2
 	local x, y, r = box.x + a, box.y + b, min(a, b)
 	on:bend(content, box, function(px, py)
@@ -69,11 +70,11 @@ local function draw_lens(on, content, box, lens, amount)
 	own(over, 0, 0, r, amount)
 	on:group(over, { map = { a / r, 0, 0, b / r, x, y } })
 end
---: is_function(draw_lens, { display.DisplayList, display.DisplayList, kinds.Rect, lenses.Kind, Number }, {})
 
 -- What the content looks like in that box. The last effect only needs the box, but each one before it also what the next one reaches.
 local function changed_of(content, back, edge)
 	--: is(content, display.DisplayList); is(back, Back); is(edge, kinds.Rect)
+	--: returns(display.DisplayList)
 	local reaches, more = {}, 0 --: is(reaches, List(Number))
 	for i = #back.effects, 1, -1 do
 		local one = back.effects[i]
@@ -93,11 +94,11 @@ local function changed_of(content, back, edge)
 	end
 	return now
 end
---: is_function(changed_of, { display.DisplayList, Back, kinds.Rect }, { display.DisplayList })
 
 -- How far around the box what lies there counts.
 local function reach_of(back)
 	--: is(back, Back)
+	--: returns(Number)
 	local sum = 0
 	for _, one in ipairs(back.effects) do
 		local kind = effects.kind(one.kind)
@@ -105,10 +106,10 @@ local function reach_of(back)
 	end
 	return sum
 end
---: is_function(reach_of, { Back }, { Number })
 
 function Behind:wrap(list, changed, w, h, scale)
 	--: is(list, display.DisplayList); is(changed, List(Rect)); is(w, Number); is(h, Number); is(scale, Number)
+	--: returns(display.DisplayList, List(Rect))
 	local out = {} --: is(out, List(Rect))
 	for i, one in ipairs(changed) do out[i] = one end
 	local function add(x0, y0, x1, y1)
@@ -144,7 +145,6 @@ function Behind:wrap(list, changed, w, h, scale)
 	end
 	return whole, out
 end
---: is_function(Behind.wrap, { Behind, display.DisplayList, List(Rect), Number, Number, Number }, { display.DisplayList, List(Rect) })
 
 M.Behind = Behind
 

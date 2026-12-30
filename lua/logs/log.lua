@@ -26,6 +26,7 @@ M.SEVERITIES = { "critical", "error", "warning", "notice", "information", "debug
 
 function M.at_least(severity)
 	--: is(severity, Severity)
+	--: returns(property.Condition)
 	local all = {}
 	--: is(all, List(property.Condition))
 	for i, one in ipairs(M.SEVERITIES) do
@@ -34,10 +35,10 @@ function M.at_least(severity)
 	end
 	return { is = "any of", conditions = all }
 end
---: is_function(M.at_least, { Severity }, { property.Condition })
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
+	--: returns(List(property.Property))
 	local all = { { is = "text", name = property.names.text, text = entry.text }, { is = "time", name = "written_at", unix_seconds = entry.at_unix_seconds } }
 	--: is(all, List(property.Property))
 	local severity, name, number = entry.severity, entry.program_name, entry.process_number
@@ -47,10 +48,10 @@ function M.properties_of(entry)
 	for _, one in ipairs(entry.fields) do all[#all + 1] = { is = "text", name = one.name, text = one.content } end
 	return all
 end
---: is_function(M.properties_of, { Entry }, { List(property.Property) })
 
 function M.span(conditions)
 	--: is(conditions, List(property.Condition))
+	--: returns(Optional(Number), Optional(Number))
 	local from, before = nil, nil
 	--: is(from, Optional(Number)); is(before, Optional(Number))
 	for _, one in ipairs(conditions) do
@@ -65,6 +66,5 @@ function M.span(conditions)
 	end
 	return from, before
 end
---: is_function(M.span, { List(property.Condition) }, { Optional(Number), Optional(Number) })
 
 return M

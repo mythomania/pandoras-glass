@@ -42,11 +42,11 @@ local NO_NODES, NO_SPANS = {}, {}
 
 function M.new(kind, from, to)
 	--: is(kind, String); is(from, Number); is(to, Number)
+	--: returns(Node)
 	local holds = kind == "record" or kind == "list" or kind == "file"
 	return { kind = kind, value = "", style = "", tag = "", anchor = "", items = holds and {} or NO_NODES, comments = holds and {} or NO_SPANS, spots = NO_SPANS, spans = NO_SPANS,
 		entry = { key = "", kind = kind, name_from = from, name_to = from, value_from = from, value_to = to, from = from, to = to, first = from, last = to, index = 1, count = 0, has_above = false } }
 end
---: is_function(M.new, { String, Number, Number }, { Node })
 
 function M.add_spot(node, span)
 	--: is(node, Node); is(span, Span)
@@ -65,6 +65,7 @@ local is_holder = M.is_holder
 
 function M.finish(text, root, comments, twice, pause)
 	--: is(text, String); is(root, Node); is(comments, List(Span)); is(twice, Optional(String)); is(pause, Optional(Function({}, {})))
+	--: returns(Read)
 	local starts, mistakes, is_sorted, last_at = {}, {}, true, -1
 	--: is(starts, List(Entry)); is(mistakes, List(language.Mistake))
 	local function start(entry)
@@ -76,6 +77,7 @@ function M.finish(text, root, comments, twice, pause)
 	local begins = text:find("%S") or 0
 	local function hold(node)
 		--: is(node, Node)
+		--: returns()
 		local own, items, entries, names = node.entry, {}, {}, {}
 		--: is(items, List(Entry)); is(entries, List(Entry)); is(names, Map(String, Number))
 		local at, held, before = 1, node.comments, nil
@@ -83,6 +85,7 @@ function M.finish(text, root, comments, twice, pause)
 		-- Those before a place; next_from: where what they could belong to begins.
 		local function comments_until(place, entry)
 			--: is(place, Number); is(entry, Optional(Entry))
+			--: returns()
 			local first_of = at
 			local one, last = held[at], before
 			if one and last and one.from < place and one.from >= last.to and lines_between(text, last.last + 1, one.from) == 0 then
@@ -111,7 +114,6 @@ function M.finish(text, root, comments, twice, pause)
 				start(new)
 			end
 		end
-		--: is_function(comments_until, { Number, Optional(Entry) }, {})
 		for i, item in ipairs(node.items) do
 			local entry = item.entry
 			if pause then pause() end
@@ -138,7 +140,6 @@ function M.finish(text, root, comments, twice, pause)
 		local in_brackets = node.style == "flow"
 		node.inside = { at = is_whole and WHOLE or own.value_from, key = own.key, kind = node.kind, items = items, entries = entries, ends = in_brackets and own.value_to - 1 or own.value_to, is_closed = true }
 	end
-	--: is_function(hold, { Node }, {})
 	hold(root)
 	if not is_sorted then
 		local place = {} --: is(place, Map(Entry, Number))
@@ -151,7 +152,6 @@ function M.finish(text, root, comments, twice, pause)
 	end
 	return { root = root, comments = comments, starts = starts, mistakes = mistakes }
 end
---: is_function(M.finish, { String, Node, List(Span), Optional(String), Optional(Function({}, {})) }, { Read })
 
 -- What it means ----------------------------------------------------------------------------------
 
@@ -160,6 +160,7 @@ end
 
 local function said_of(node, changed)
 	--: is(node, Node); is(changed, Map(Node, List(Want)))
+	--: returns(String)
 	if node.kind == "nothing" then return "nothing" elseif node.kind == "yes or no" then return node.value:lower() end
 	if not is_holder(node) then return node.kind .. " " .. node.tag .. " " .. #node.value .. ":" .. node.value end
 	local out, wanted = { node.kind, " ", node.tag, "(" }, changed[node]
@@ -173,25 +174,25 @@ local function said_of(node, changed)
 	out[#out + 1] = ")"
 	return table.concat(out)
 end
---: is_function(said_of, { Node, Map(Node, List(Want)) }, { String })
 local UNCHANGED = {} --: is(UNCHANGED, Map(Node, List(Want)))
 function M.said(node)
 	--: is(node, Node)
+	--: returns(String)
 	return said_of(node, UNCHANGED)
 end
---: is_function(M.said, { Node }, { String })
 
 local function wants_of(node)
 	--: is(node, Node)
+	--: returns(List(Want))
 	local out = {} --: is(out, List(Want))
 	for i, one in ipairs(node.items) do out[i] = { name = one.entry.name or "", node = one, said = "" } end
 	return out
 end
---: is_function(wants_of, { Node }, { List(Want) })
 
 -- The way to a node, by which one it is in each.
 local function way_to(node)
 	--: is(node, Node)
+	--: returns(List(Number))
 	local out, now = {}, node --: is(out, List(Number)); is(now, Optional(Node))
 	while now and now.over do
 		table.insert(out, 1, now.entry.index)
@@ -199,18 +200,18 @@ local function way_to(node)
 	end
 	return out
 end
---: is_function(way_to, { Node }, { List(Number) })
 local function at_way(root, way)
 	--: is(root, Node); is(way, List(Number))
+	--: returns(Optional(Node))
 	local now = root --: is(now, Optional(Node))
 	for _, i in ipairs(way) do now = now and now.items[i] end
 	return now
 end
---: is_function(at_way, { Node, List(Number) }, { Optional(Node) })
 
 -- In one line, up to where nobody looks any more.
 local function glimpse_of(node)
 	--: is(node, Node)
+	--: returns(String)
 	local out, long = {}, 0
 	--: is(out, List(String))
 	local function put(text)
@@ -219,6 +220,7 @@ local function glimpse_of(node)
 	end
 	local function look(one, is_inner)
 		--: is(one, Node); is(is_inner, Boolean)
+		--: returns()
 		if not is_holder(one) then return put((#one.value > 200 and one.value:sub(1, 200) or one.value):gsub("%s+", " ")) end
 		if is_inner then put(one.kind == "list" and "[" or "{") end
 		for i, inner in ipairs(one.items) do
@@ -229,18 +231,18 @@ local function glimpse_of(node)
 		end
 		if is_inner then put(one.kind == "list" and "]" or "}") end
 	end
-	--: is_function(look, { Node, Boolean }, {})
 	look(node, false)
 	return table.concat(out)
 end
---: is_function(glimpse_of, { Node }, { String })
 
 function M.language(spec)
 	--: is(spec, Spec)
+	--: returns(language.Language)
 	-- The last ones that were read: what was read to see whether an edit is right is asked for right after it's done.
 	local known = {} --: is(known, List({ text = String, read = Read }))
 	local function read_of(text, pause)
 		--: is(text, String); is(pause, Optional(Function({}, {})))
+		--: returns(Read)
 		local first, second = known[1], known[2]
 		if first and first.text == text then return first.read end
 		if second and second.text == text then
@@ -252,40 +254,41 @@ function M.language(spec)
 		known[3] = nil
 		return read
 	end
-	--: is_function(read_of, { String, Optional(Function({}, {})) }, { Read })
 
 	-- The last ones, by which Read they are of.
 	local keyed, keys = nil, {} --: is(keyed, Optional(Read)); is(keys, Map(String, Node))
 	local function nodes_by_key(now, pause)
 		--: is(now, Read); is(pause, Optional(Function({}, {})))
+		--: returns(Map(String, Node))
 		if keyed == now then return keys end
 		local new = {} --: is(new, Map(String, Node))
 		local function note(node)
 			--: is(node, Node)
+			--: returns()
 			new[node.entry.key] = node
 			if pause then pause() end
 			for _, one in ipairs(node.items) do note(one) end
 		end
-		--: is_function(note, { Node }, {})
 		note(now.root)
 		keyed, keys = now, new
 		return new
 	end
-	--: is_function(nodes_by_key, { Read, Optional(Function({}, {})) }, { Map(String, Node) })
 
 	local function read(content, _, pause)
-		--: is(content, pieces.Pieces); is(pause, Optional(Function({}, {})))
+		--: is(content, pieces.Pieces); is(pause, language.Pause)
+		--: is(_, Optional(language.Before))
+		--: returns(language.Doc)
 		local text = pieces.whole(content)
 		local now = read_of(text, pause)
 		local root, node_of, by_place = now.root, nodes_by_key(now, pause), {}
 		--: is(by_place, Map(Number, Node))
 		local function note(node)
 			--: is(node, Node)
+			--: returns()
 			if pause then pause() end
 			if is_holder(node) then by_place[node.kind == "file" and WHOLE or node.entry.value_from] = node end
 			for _, one in ipairs(node.items) do note(one) end
 		end
-		--: is_function(note, { Node }, {})
 		note(root)
 		local empty = { at = 0, key = "", kind = "file", items = {}, entries = {}, ends = #text, is_closed = true } --: is(empty, Listed)
 		local insides = {} --: is(insides, Map(Number, Inside))
@@ -293,6 +296,7 @@ function M.language(spec)
 		-- lost: how many comments go, or come if it's below 0. The edit, if the text then says that: `changed` in the lists and records in it, and as it did elsewhere. holder: where the entry is that it was about, and index: which one there.
 		local function done(made, changed, lost, holder, index)
 			--: is(made, List(Part)); is(changed, Map(Node, List(Want))); is(lost, Number); is(holder, List(Number)); is(index, Number)
+			--: returns(Optional(language.Edit), Optional(String))
 			made = parts.in_order(made)
 			if #made == 0 then return nil, parts.NO_CHANGE end
 			local new = parts.with(text, made)
@@ -310,11 +314,11 @@ function M.language(spec)
 			local entry = one and one.entry
 			return { parts = made, key = entry and entry.key or nil, after = entry and (one and is_holder(one) and entry.from or entry.value_from) or 0, lost = lost > 0 and lost or 0 }, nil
 		end
-		--: is_function(done, { List(Part), Map(Node, List(Want)), Number, List(Number), Number }, { Optional(language.Edit), Optional(String) })
 
 		-- Into several lists and records, each once.
 		local function add_all(places)
 			--: is(places, List(language.Place))
+			--: returns(Optional(language.Edit), Optional(String))
 			local made, changed, come, first, index = {}, {}, 0, nil, 0
 			--: is(made, List(Part)); is(changed, Map(Node, List(Want))); is(first, Optional(Node))
 			for _, place in ipairs(places) do
@@ -349,7 +353,6 @@ function M.language(spec)
 			if not first then return nil, parts.NO_CHANGE end
 			return done(made, changed, -come, way_to(first), index)
 		end
-		--: is_function(add_all, { List(language.Place) }, { Optional(language.Edit), Optional(String) })
 		local doc = { content = content, between = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, inside = function(at, _)
 			--: is(at, Number)
 			local node, there = by_place[at], insides[at]
@@ -450,13 +453,13 @@ function M.language(spec)
 			end
 			local function goes(node)
 				--: is(node, Optional(Node))
+				--: returns(Boolean)
 				while node do
 					if going[node] then return true end
 					node = node.over
 				end
 				return false
 			end
-			--: is_function(goes, { Optional(Node) }, { Boolean })
 			for _, entry in ipairs(all) do
 				local node, over, key = node_of[entry.key], nil, entry.key --: is(over, Optional(Node))
 				if entry.kind == "comment" then over = node_of[entry.key:match("^(.*)/~c%d+$") or ""]
@@ -501,7 +504,6 @@ function M.language(spec)
 		--: is(doc, language.Doc)
 		return doc
 	end
-	--: is_function(read, { pieces.Pieces, Optional(language.Before), language.Pause }, { language.Doc })
 
 	local own = { read = read, source_of = spec.source_of, typed_of = function(doc, entry) return spec.typed_of(doc.whole(), entry) end, glimpse = function(doc, entry)
 		--: is(doc, language.Doc); is(entry, Entry)
@@ -517,6 +519,5 @@ function M.language(spec)
 	end, pieces = spec.pieces } --: is(own, language.Language)
 	return own
 end
---: is_function(M.language, { Spec }, { language.Language })
 
 return M

@@ -21,13 +21,15 @@ local Computer_originals = weak_map() --: is(Computer_originals, Map(computer.Co
 
 function kinds.Hold(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(computer.Hold, computer.Hold))
 	local function unwrap(value)
 		--: is(value, computer.Hold)
+		--: returns(computer.Hold)
 		return Hold_originals[value] or value
 	end
-	--: is_function(unwrap, { computer.Hold }, { computer.Hold })
 	local function wrap(value)
 		--: is(value, computer.Hold)
+		--: returns(computer.Hold)
 		local own_let_go = value.let_go
 		local kept = {} --: is(kept, List(computer.Hold))
 		local function on() return kept[1] or value end
@@ -41,10 +43,8 @@ function kinds.Hold(watcher)
 		Hold_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { computer.Hold }, { computer.Hold })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Hold, { Watcher }, { watching.Kind(computer.Hold, computer.Hold) })
 function texts.Hold(_)
 	--: is(_, computer.Hold)
 	return "Hold"
@@ -57,9 +57,10 @@ function walks.Hold(value, visitor)
 end
 
 function kinds.Happening(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(computer.Happening, computer.Happening))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Happening, { Watcher }, { watching.Kind(computer.Happening, computer.Happening) })
 function texts.Happening(value)
 	--: is(value, computer.Happening)
 	return watching.quoted(value)
@@ -67,13 +68,15 @@ end
 
 function kinds.Computer(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(computer.Computer, computer.Computer))
 	local function unwrap(value)
 		--: is(value, computer.Computer)
+		--: returns(computer.Computer)
 		return Computer_originals[value] or value
 	end
-	--: is_function(unwrap, { computer.Computer }, { computer.Computer })
 	local function wrap(value)
 		--: is(value, computer.Computer)
+		--: returns(computer.Computer)
 		local own_turn_off = value.turn_off
 		local own_restart = value.restart
 		local own_sleep = value.sleep
@@ -115,10 +118,8 @@ function kinds.Computer(watcher)
 		Computer_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { computer.Computer }, { computer.Computer })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Computer, { Watcher }, { watching.Kind(computer.Computer, computer.Computer) })
 function texts.Computer(_)
 	--: is(_, computer.Computer)
 	return "Computer"
@@ -133,16 +134,16 @@ end
 function M.Hold(value, watcher)
 	--: is(value, computer.Hold)
 	--: is(watcher, Watcher)
+	--: returns(computer.Hold)
 	return kinds.Hold(watcher).wrap(value)
 end
---: is_function(M.Hold, { computer.Hold, Watcher }, { computer.Hold })
 
 function M.Computer(value, watcher)
 	--: is(value, computer.Computer)
 	--: is(watcher, Watcher)
+	--: returns(computer.Computer)
 	return kinds.Computer(watcher).wrap(value)
 end
---: is_function(M.Computer, { computer.Computer, Watcher }, { computer.Computer })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -167,6 +168,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "computer.Hold.let_go" then
 		return texts.Hold(call.on) .. ": let_go()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "computer.Computer.turn_off" then
@@ -183,7 +185,6 @@ function M.to_text(call)
 		return texts.Computer(call.on) .. ": follow()" .. watching.heard_text(texts.Happening)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

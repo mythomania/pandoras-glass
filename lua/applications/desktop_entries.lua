@@ -19,25 +19,27 @@ local results = require("results")
 
 local function has_any(list, names)
 	--: is(list, Optional(String)); is(names, List(String))
+	--: returns(Boolean)
 	for one in (list or ""):gmatch("[^;]+") do for _, name in ipairs(names) do if one == name then return true end end end
 	return false
 end
---: is_function(has_any, { Optional(String), List(String) }, { Boolean })
 
 local function desktop_entries(options)
 	--: is(options, Options)
+	--: returns(applications.Applications)
 	local function application_of(name, text, location)
 		--: is(name, String); is(text, String); is(location, String)
+		--: returns(Optional(applications.Application), Optional(String))
 		local own = entries.read(text)
 		local function said(key)
 			--: is(key, String)
+			--: returns(Optional(String))
 			for _, language in ipairs(options.languages) do
 				local value = own[key .. "[" .. language .. "]"]
 				if value then return value end
 			end
 			return own[key]
 		end
-		--: is_function(said, { String }, { Optional(String) })
 		if own.Type ~= "Application" or own.NoDisplay == "true" or own.Hidden == "true" or own.Terminal == "true" then return nil, nil end
 		if own.OnlyShowIn and not has_any(own.OnlyShowIn, options.desktops) or has_any(own.NotShowIn, options.desktops) then return nil, nil end
 		local title, exec = said("Name"), own.Exec
@@ -58,11 +60,11 @@ local function desktop_entries(options)
 			return results.later(options.tools, told, ok and results.nothing or results.failed(why or ""))
 		end }, nil
 	end
-	--: is_function(application_of, { String, String, String }, { Optional(applications.Application), Optional(String) })
 	return { list = function(told)
 		local steps, all, losses, known, at = results.steps(), {}, {}, {}, 0
 		--: is(all, List(applications.Application)); is(losses, List(results.Loss)); is(known, Set(String))
 		local function next_folder()
+			--: returns()
 			at = at + 1
 			local place = options.folders[at]
 			local folder = place and place.folder
@@ -76,6 +78,7 @@ local function desktop_entries(options)
 				local files = {} --: is(files, List(folders.PlacedFile))
 				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
+					--: returns()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
@@ -87,15 +90,12 @@ local function desktop_entries(options)
 						next_file()
 					end))
 				end
-				--: is_function(next_file, {}, {})
 				next_file()
 			end))
 		end
-		--: is_function(next_folder, {}, {})
 		next_folder()
 		return steps.running
 	end }
 end
---: is_function(desktop_entries, { Options }, { applications.Applications })
 
 return desktop_entries

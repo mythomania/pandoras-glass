@@ -62,14 +62,14 @@ local function clip_surrounding(text, cursor, anchor, max)
 end
 
 local function no_event()
+	--: returns(Event)
 	return { type = "ime", preedit = nil, commit = nil, delete = nil }
 end
---: is_function(no_event, {}, { Event })
 
 local function nothing_sent()
+	--: returns(Sent)
 	return { enabled = nil, surrounding = nil, content = nil, rect = nil }
 end
---: is_function(nothing_sent, {}, { Sent })
 
 -- Also called when its surface is about to be destroyed.
 function TextInput:leave()

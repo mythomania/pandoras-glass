@@ -64,15 +64,15 @@ end
 local function field(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
+	--: returns(Optional(Json))
 	local fields = schema.fields(value)
 	return fields and fields[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 local function each(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	return schema.items(value) or {}
 end
---: is_function(each, { Optional(Json) }, { List(Json) })
 local function text(value)
 	--: is(value, Optional(Json))
 	return schema.text(value) or ""
@@ -81,15 +81,16 @@ end
 -- RFC 9051: date-time
 local function seconds(date)
 	--: is(date, String)
+	--: returns(Number)
 	local day, month, year, hour, minute, second, sign, hours, minutes = date:match("(%d+)%-(%a+)%-(%d+) (%d+):(%d+):(%d+) ([+-])(%d%d)(%d%d)")
 	if not day or not month or not year or not hour or not minute or not second or not hours or not minutes then return 0 end
 	local off = ((tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60) * (sign == "-" and -1 or 1)
 	return http.days(tonumber(year) or 1970, MONTHS[month:lower()] or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - off
 end
---: is_function(seconds, { String }, { Number })
 
 local function persons(value)
 	--: is(value, Optional(Json))
+	--: returns(List(mails.Person))
 	local all = {}
 	--: is(all, List(mails.Person))
 	for _, one in ipairs(each(value)) do
@@ -99,11 +100,11 @@ local function persons(value)
 	end
 	return all
 end
---: is_function(persons, { Optional(Json) }, { List(mails.Person) })
 
 -- What the server told about mails, by their numbers.
 local function fetched(data)
 	--: is(data, List(Json))
+	--: returns(Map(Number, Map(String, Json)))
 	local found = {}
 	--: is(found, Map(Number, Map(String, Json)))
 	for _, one in ipairs(data) do
@@ -119,7 +120,6 @@ local function fetched(data)
 	end
 	return found
 end
---: is_function(fetched, { List(Json) }, { Map(Number, Map(String, Json)) })
 
 -- RFC 6154. "\\All", "\\Flagged" and "\\Important" show mails that are in others.
 local PURPOSES = { ["\\drafts"] = "drafts", ["\\sent"] = "sent", ["\\trash"] = "trash", ["\\junk"] = "junk", ["\\archive"] = "archive" }
@@ -128,6 +128,7 @@ local PURPOSES = { ["\\drafts"] = "drafts", ["\\sent"] = "sent", ["\\trash"] = "
 -- The names of mailboxes are in a UTF-7 of their own (RFC 3501, section 5.1.3), as long as nobody has enabled IMAP4rev2.
 local function name_for_people(name)
 	--: is(name, String)
+	--: returns(String)
 	return (name:gsub("&([^%-]*)%-", function(inside)
 		--: is(inside, String)
 		if inside == "" then return "&" end
@@ -146,15 +147,18 @@ local function name_for_people(name)
 		return table.concat(out)
 	end))
 end
---: is_function(name_for_people, { String }, { String })
 local function name_for_server(name)
 	--: is(name, String)
+	--: returns(String)
 	return (name:gsub("&", "&-"):gsub("[\128-\255]+", function(some)
 		--: is(some, String)
 		local out = {}
 		--: is(out, List(String))
-		local function put(unit) out[#out + 1] = string.char(math.floor(unit / 256) % 256, unit % 256) end
-		--: is_function(put, { Number }, {})
+		local function put(unit)
+			--: is(unit, Number)
+			--: returns()
+			out[#out + 1] = string.char(math.floor(unit / 256) % 256, unit % 256)
+		end
 		for one in some:gmatch("[\192-\255][\128-\191]*") do
 			--: is(one, String)
 			local first, code = one:byte(1) or 0, 0
@@ -168,7 +172,6 @@ local function name_for_server(name)
 		return "&" .. hash.base64(table.concat(out)):gsub("=", ""):gsub("/", ",") .. "-"
 	end))
 end
---: is_function(name_for_server, { String }, { String })
 
 local function add_all(set, list)
 	--: is(set, Set(String))
@@ -182,6 +185,7 @@ local function resting(tools, connect, close_after_ms, happened)
 	--: is(connect, Function({}, { services.Connection }))
 	--: is(close_after_ms, Number)
 	--: is(happened, Optional(Function({ services.Happening }, {})))
+	--: returns(Resting)
 	-- Opens nothing as long as nothing is called.
 	local first, current = connect(), nil
 	--: is(first, Optional(services.Connection)); is(current, Optional(services.Connection))
@@ -199,6 +203,7 @@ local function resting(tools, connect, close_after_ms, happened)
 	local function rest() if count == 0 and not is_held then let_go("nobody needed the connection") end end
 	local function rest_later() if count == 0 and not is_held then tools.wake(rest, tools.now_ms() + close_after_ms) end end
 	local function opened()
+		--: returns(services.Connection)
 		local own = current
 		if own then return own end
 		local new = first or connect()
@@ -207,7 +212,6 @@ local function resting(tools, connect, close_after_ms, happened)
 		if happened and follow then follow(function(happening) if current == new then happened(happening) end end) end
 		return new
 	end
-	--: is_function(opened, {}, { services.Connection })
 	return { connection = { about = about, call = function(name, arguments, hearing)
 		local why = closed_why
 		if why then
@@ -235,12 +239,12 @@ local function resting(tools, connect, close_after_ms, happened)
 		let_go(why)
 	end }
 end
---: is_function(resting, { results.Tools, Function({}, { services.Connection }), Number, Optional(Function({ services.Happening }, {})) }, { Resting })
 
 -- surroundings: nil for one by itself.
 local function mailbox_of(options, surroundings)
 	--: is(options, Options)
 	--: is(surroundings, Optional(Surroundings))
+	--: returns(Mailbox, Function({ String }, {}))
 	local tools, name = options.tools, options.name
 	local M = {}
 	-- What the server can do, and which flags stay in the mailbox, in lower case: nil if it didn't say, which means that all do.
@@ -275,11 +279,11 @@ local function mailbox_of(options, surroundings)
 	local function trouble(outcome, is_change)
 		--: is(outcome, services.Outcome)
 		--: is(is_change, Boolean)
+		--: returns(results.Trouble)
 		-- The session was a new one, in which no mailbox was open yet.
 		if outcome.is == "refused" and not validity then return { is = "not now", why = "the connection was interrupted", again_in_ms = 0 } end
 		return outcomes.trouble(outcome, is_change)
 	end
-	--: is_function(trouble, { services.Outcome, Boolean }, { results.Trouble })
 
 	-- Opens the mailbox unless it is.
 	local function open(steps, fail, next_)
@@ -409,11 +413,15 @@ local function mailbox_of(options, surroundings)
 		--: is(sent, Optional(mails.SentMail))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Mail }, {}))
+		--: returns()
 		local put = surroundings and surroundings.add
 		if not put then return end
 		steps.now(put({ name = name, mail = mail, sent = sent }, fail, function(added)
-			local function unclear(why) fail({ is = "unclear", why = "it was added, but can't be found: " .. results.why(why) }) end
-			--: is_function(unclear, { results.Trouble }, {})
+			local function unclear(why)
+				--: is(why, results.Trouble)
+				--: returns()
+				fail({ is = "unclear", why = "it was added, but can't be found: " .. results.why(why) })
+			end
 			open(steps, unclear, function(own)
 				local number, key = added.number, object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = added.message_id }) })
 				if number and added.validity == own then key = object({ UID = ("%d"):format(number) }) end
@@ -429,12 +437,12 @@ local function mailbox_of(options, surroundings)
 			end)
 		end))
 	end
-	--: is_function(add, { results.Steps, mails.NewMail, Optional(mails.SentMail), Function({ results.Trouble }, {}), Function({ Mail }, {}) }, {})
 
 	function M.mail(own, number, about)
 		--: is(own, Number)
 		--: is(number, Number)
 		--: is(about, Map(String, Json))
+		--: returns(Mail)
 		local envelope, is_read, is_flagged, labels = about.ENVELOPE, false, false, {}
 		--: is(labels, List(String))
 		for _, one in ipairs(each(about.FLAGS)) do
@@ -457,6 +465,7 @@ local function mailbox_of(options, surroundings)
 		local function marked(sign, flag)
 			--: is(sign, String)
 			--: is(flag, String)
+			--: returns(Function({ results.Told(Mail) }, { Running }))
 			return function(told)
 				--: is(told, results.Told(Mail))
 				local steps = results.steps()
@@ -464,10 +473,10 @@ local function mailbox_of(options, surroundings)
 				return steps.running
 			end
 		end
-		--: is_function(marked, { String, String }, { Function({ results.Told(Mail) }, { Running }) })
 		local function set_labels(wanted, told)
 			--: is(wanted, List(String))
 			--: is(told, results.Told(Mail))
+			--: returns(Running)
 			local had, wants, more, less = {}, {}, {}, {}
 			--: is(had, Set(String)); is(wants, Set(String)); is(more, List(Json)); is(less, List(Json))
 			for _, one in ipairs(labels) do had[one:lower()] = true end
@@ -489,10 +498,10 @@ local function mailbox_of(options, surroundings)
 			if #more > 0 then mark(own, number, "+", more, steps, told, take_away) else take_away() end
 			return steps.running
 		end
-		--: is_function(set_labels, { List(String), results.Told(Mail) }, { Running })
 		local function move(to, told)
 			--: is(to, String)
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			local steps = results.steps()
 			open_again(steps, own, told, function()
 				steps.now(imap.uid_move(connection, { ["sequence-set"] = ("%d"):format(number), mailbox = to }, function(answer, outcome)
@@ -508,7 +517,6 @@ local function mailbox_of(options, surroundings)
 			end)
 			return steps.running
 		end
-		--: is_function(move, { String, results.Told(Nothing) }, { Running })
 		local around, move_to, move_to_trash = surroundings, nil, nil
 		--: is(move_to, Optional(Function({ Mailbox, results.Told(Nothing) }, { Running }))); is(move_to_trash, Optional(Function({ results.Told(Nothing) }, { Running })))
 		if around and can.move then
@@ -525,6 +533,7 @@ local function mailbox_of(options, surroundings)
 			--: is(steps, results.ProgressingSteps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String }, {}))
+			--: returns()
 			open_again(steps, own, fail, function()
 				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
 					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
@@ -532,7 +541,6 @@ local function mailbox_of(options, surroundings)
 				end, function(done, all) steps.tell_progress({ done = done, total = all, unit = "bytes" }) end)
 			end)
 		end
-		--: is_function(raw, { results.ProgressingSteps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 		local flagged = nil
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
@@ -595,7 +603,6 @@ local function mailbox_of(options, surroundings)
 		end
 		return made
 	end
-	--: is_function(M.mail, { Number, Number, Map(String, Json) }, { Mail })
 
 	-- The mails with these numbers, from `at` on.
 	local function part(steps, own, numbers, at, told)
@@ -604,6 +611,7 @@ local function mailbox_of(options, surroundings)
 		--: is(numbers, List(Number))
 		--: is(at, Number)
 		--: is(told, results.Told(results.Part(Mail)))
+		--: returns()
 		local now = {}
 		--: is(now, List(Number))
 		for i = at, math.min(at + PART - 1, #numbers) do now[#now + 1] = numbers[i] end
@@ -615,18 +623,17 @@ local function mailbox_of(options, surroundings)
 			end or nil))
 		end)
 	end
-	--: is_function(part, { results.Steps, Number, List(Number), Number, results.Told(results.Part(Mail)) }, {})
 
 	local function list_by(keys, told)
 		--: is(keys, List(Json))
 		--: is(told, results.Told(results.Part(Mail)))
+		--: returns(Running)
 		local steps = results.steps()
 		open(steps, told, function(own)
 			search(steps, keys, told, function(numbers) part(steps, own, numbers, 1, told) end)
 		end)
 		return steps.running
 	end
-	--: is_function(list_by, { List(Json), results.Told(results.Part(Mail)) }, { Running })
 
 	-- The one of these that is the one, or nil.
 	local function one_of(steps, own, numbers, is_it, told)
@@ -659,9 +666,9 @@ local function mailbox_of(options, surroundings)
 			end
 			local function having(text, next_)
 				--: is(text, String); is(next_, Function({ List(Number) }, {}))
+				--: returns()
 				search(steps, { object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = text }) }) }, told, next_)
 			end
-			--: is_function(having, { String, Function({ List(Number) }, {}) }, {})
 			-- For a server that can't look for it.
 			local function go_through(part)
 				--: is(part, results.Result(results.Part(Mail)))
@@ -688,8 +695,11 @@ local function mailbox_of(options, surroundings)
 			--: is(hear, results.Told(results.Part(Mail)))
 			local keys = { "ALL" }
 			--: is(keys, List(Json))
-			local function add(key, value) if value then keys[#keys + 1] = object({ [key] = value }) end end
-			--: is_function(add, { String, Optional(Json) }, {})
+			local function add(key, value)
+				--: is(key, String); is(value, Optional(Json))
+				--: returns()
+				if value then keys[#keys + 1] = object({ [key] = value }) end
+			end
 			for _, one in ipairs(narrowed.texts) do
 				if one.where == "anywhere" then add("TEXT", one.text) elseif one.where == "text" then add("BODY", one.text) elseif one.where == "title" then add("SUBJECT", one.text)
 				elseif one.where == "sender" then add("FROM", one.text)
@@ -747,6 +757,7 @@ local function mailbox_of(options, surroundings)
 				tools.wake(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
 			look = function()
+				--: returns()
 				is_again = is_looking
 				if is_looking then return end
 				is_looking = true
@@ -771,7 +782,6 @@ local function mailbox_of(options, surroundings)
 					end)
 				end)
 			end
-			--: is_function(look, {}, {})
 			local function hear(happening)
 				--: is(happening, services.Happening)
 				if happening.is == "away" then follower.interrupted(happening.why)
@@ -790,10 +800,10 @@ local function mailbox_of(options, surroundings)
 		end,
 	}, kept.close
 end
---: is_function(mailbox_of, { Options, Optional(Surroundings) }, { Mailbox, Function({ String }, {}) })
 
 local function account(options)
 	--: is(options, AccountOptions)
+	--: returns(mails.MailAccount, Function({}, {}))
 	local tools = options.tools
 	local kept = resting(tools, options.connect, options.close_after_ms or CLOSE_AFTER_MS, nil)
 	local own = kept.connection
@@ -803,12 +813,12 @@ local function account(options)
 	local M = {}
 
 	local function known_names()
+		--: returns(List(String))
 		local all = {}
 		--: is(all, List(String))
 		for name in pairs(known) do all[#all + 1] = name end
 		return all
 	end
-	--: is_function(known_names, {}, { List(String) })
 	local function forget(name, why)
 		--: is(name, String)
 		--: is(why, String)
@@ -825,6 +835,7 @@ local function account(options)
 		--: is(given, ToAdd)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Added }, {}))
+		--: returns(Running)
 		local sent = given.sent
 		local reference = sent and sent.reference
 		local id = reference and reference.message_id or message.new_id(from, hash.hex(tools.random(16)))
@@ -835,35 +846,36 @@ local function account(options)
 			next_({ message_id = id, validity = schema.number(field(at, "nz-number")), number = schema.number(field(at, "append-uid")) })
 		end))
 	end
-	--: is_function(add, { mails.Person, ToAdd, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { Running })
 
 	-- The name on the server, or nil if there can't be one.
 	local function new_name(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		if not name:find("%S") or name:find("%c") then return nil end
 		return name_for_server(name)
 	end
-	--: is_function(new_name, { String }, { Optional(String) })
 	local NO_NAME = results.failed("a mailbox can't have this name")
 
 	-- The same as long as nothing is different, so that its connection stays.
 	function M.mailbox(name, is_for)
 		--: is(name, String)
 		--: is(is_for, Purpose)
+		--: returns(Mailbox)
 		local before = known[name]
 		if before and before.is_for == is_for then return before.mailbox end
 		forget(name, GONE)
 		local function remove(told)
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			return imap.delete(own, { mailbox = name }, outcomes.expect(true, told, function()
 				forget(name, GONE)
 				told(results.nothing)
 			end))
 		end
-		--: is_function(remove, { results.Told(Nothing) }, { Running })
 		local function rename(to, told)
 			--: is(to, String)
 			--: is(told, results.Told(Mailbox))
+			--: returns(Running)
 			local encoded = new_name(to)
 			if not encoded then return results.later(tools, told, NO_NAME) end
 			local steps = results.steps()
@@ -877,19 +889,18 @@ local function account(options)
 			end)))
 			return steps.running
 		end
-		--: is_function(rename, { String, results.Told(Mailbox) }, { Running })
 		local from = options.from
 		local mailbox, close = mailbox_of({ tools = tools, connect = options.connect, name = name, close_after_ms = options.close_after_ms }, { is_for = is_for, name_of = function(other) return names[other] end, trash = function() return trash end,
 			add = from and function(given, fail, next_) return add(from, given, fail, next_) end or nil, remove = is_for == "ordinary" and remove or nil, rename = is_for ~= "inbox" and rename or nil })
 		names[mailbox], known[name] = name, { mailbox = mailbox, close = close, is_for = is_for }
 		return mailbox
 	end
-	--: is_function(M.mailbox, { String, Purpose }, { Mailbox })
 
 	function M.list(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Mailbox) }, {}))
+		--: returns()
 		local function ask(returns, refused)
 			--: is(returns, Optional(List(Json)))
 			--: is(refused, Function({ services.Outcome }, {}))
@@ -923,7 +934,6 @@ local function account(options)
 			ask(nil, function(outcome) fail(outcomes.trouble(outcome, false)) end)
 		end)
 	end
-	--: is_function(M.list, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Mailbox) }, {}) }, {})
 
 	return { list_mailboxes = function(told)
 		--: is(told, results.Told(List(Mailbox)))
@@ -941,6 +951,5 @@ local function account(options)
 		kept.close("it was closed")
 	end
 end
---: is_function(account, { AccountOptions }, { mails.MailAccount, Function({}, {}) })
 
 return { mailbox = function(options) return (mailbox_of(options, nil)) end, account = account }

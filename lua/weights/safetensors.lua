@@ -29,23 +29,24 @@ local CUT, OTHER, WRONG = "the file is truncated", "not a safetensors file", "th
 
 function M.matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	if #begins < 10 or not begins:find('^{%s*["}]', 9) then return false end
 	local length = 0
 	for i = 8, 1, -1 do length = length * 256 + (begins:byte(i) or 0) end
 	return length >= 2 and length <= MOST
 end
---: is_function(M.matches, { String }, { Boolean })
 
 -- A whole number that isn't negative, or an error.
 local function read_whole(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Number)
 	if type(value) ~= "number" or value < 0 or value ~= math.floor(value) or value >= 2 ^ 53 then return error(WRONG, 0) end
 	return value
 end
---: is_function(read_whole, { Optional(json.Json) }, { Number })
 
 local function parse(text, data_at)
 	--: is(text, String); is(data_at, Number)
+	--: returns(Header)
 	if not json.is_utf8(text) then error(WRONG, 0) end
 	local all = json.read_in_order(text)
 	if type(all) ~= "table" or all.is ~= "object" then return error(WRONG, 0) end
@@ -76,10 +77,10 @@ local function parse(text, data_at)
 	end
 	return header
 end
---: is_function(parse, { String, Number }, { Header })
 
 function M.read(size, need, told)
 	--: is(size, Number); is(need, tensors.Need); is(told, Function({ Optional(Header), Optional(String) }, {}))
+	--: returns()
 	if size < 10 then return told(nil, OTHER) end
 	local first = math.min(size, FIRST)
 	need(0, first, function(begins)
@@ -93,10 +94,10 @@ function M.read(size, need, told)
 		if low > MOST then return told(nil, ("the header is larger than %d MiB"):format(MOST / 2 ^ 20)) end
 		local function finish(text)
 			--: is(text, String)
+			--: returns()
 			local header, why = attempt(function() return parse(text, 8 + low) end)
 			told(header, not header and (why == WRONG and WRONG or why and why:find("^a tensor") and why or WRONG) or nil)
 		end
-		--: is_function(finish, { String }, {})
 		if 8 + low <= #begins then return finish(begins:sub(9, 8 + low)) end
 		local missing = 8 + low - #begins
 		need(#begins, missing, function(rest)
@@ -105,6 +106,5 @@ function M.read(size, need, told)
 		end)
 	end)
 end
---: is_function(M.read, { Number, tensors.Need, Function({ Optional(Header), Optional(String) }, {}) }, {})
 
 return M

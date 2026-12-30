@@ -91,6 +91,8 @@ return function(c, memory)
 	-- Bytes [from, from + count), fewer at the end of the file. No String is
 	-- made of them, and reading on isn't affected.
 	function File:bytes(from, count)
+		--: is(from, Number); is(count, Number)
+		--: returns(Optional(View), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
 		local room, got = memory.Bytes(count), 0
@@ -105,7 +107,6 @@ return function(c, memory)
 		end
 		return room:view(0, got)
 	end
-	--: is_function(File.bytes, { File, Number, Number }, { Optional(View), Optional(String) })
 
 	function File:close()
 		local fd = self.fd
@@ -116,11 +117,11 @@ return function(c, memory)
 	local function opened_as(fd, p)
 		--: is(fd, Descriptor)
 		--: is(p, String)
+		--: returns(File)
 		local file = setmetatable({ fd = fd, path = p }, File)
 		opened.note(file, fd)
 		return file
 	end
-	--: is_function(opened_as, { Descriptor, String }, { File })
 
 	function M.open(p)
 		--: is(p, String)
@@ -153,18 +154,19 @@ return function(c, memory)
 	-- Of what p links to.
 	function M.stat(p)
 		--: is(p, String)
+		--: returns(Optional(Stat), Optional(String))
 		local st = c.new.stat(1)
 		local ok, reason = c.stat(named(p), st)
 		if not ok then return nil, message("cannot read file information of", p, reason) end
 		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
 	end
-	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
 
 	-- p itself, until it's closed, whatever has its name by then: held.path leads to this very thing. In a directory that is held, held.path .. "/NAME" is what has that name
 	-- there. held.status(): as it is now, as M.status. follows: what a link leads to is held, and not the link.
 	function M.hold(p, follows)
 		--: is(p, String)
 		--: is(follows, Boolean)
+		--: returns(Optional(Held), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + (follows and 0 or c.O_NOFOLLOW))
 		if not fd then return nil, message("cannot find", p, reason) end
 		local own = fd
@@ -179,25 +181,25 @@ return function(c, memory)
 				ctime = st:get_stx_ctime_tv_sec(0), ctime_ns = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
 		end, close = function() c.close(own) end }
 	end
-	--: is_function(M.hold, { String, Boolean }, { Optional(Held), Optional(String) })
 
 	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
 	-- file system, which is `device`, have the same at one time, but the next one can get it as soon as one is gone. born: when it was made, which no change of it changes, or "" if the
 	-- file system doesn't say. places: how many names it has. ctime: when anything about it was changed, which nobody can set.
 	function M.status(p)
 		--: is(p, String)
+		--: returns(Optional(Status), Optional(String))
 		local held, why = M.hold(p, false)
 		if not held then return nil, why end
 		local status, trouble = held.status()
 		held.close()
 		return status, trouble
 	end
-	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 
 	-- Of the file system that p itself is on: 32 bits that the file system derives from its own identifier (statvfs gives no more with every C library), and on file systems with
 	-- subvolumes (btrfs, bcachefs) the number of the subvolume, as each has inode numbers of its own. Neither changes when the computer starts anew, as device numbers do on btrfs.
 	function M.volume(p)
 		--: is(p, String)
+		--: returns(Optional(String))
 		local fd = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + c.O_NOFOLLOW)
 		if not fd then return nil end
 		local st, about = c.new.statx(1), c.new.statvfs(1)
@@ -210,17 +212,16 @@ return function(c, memory)
 		local low = about:get_f_fsid(0)
 		return ("%.0f.%.0f"):format(low, says_subvolume and st:get_stx_subvol(0) or 0)
 	end
-	--: is_function(M.volume, { String }, { Optional(String) })
 
 	-- Whether the file system that p is on is only in memory (statfs(2): TMPFS_MAGIC, RAMFS_MAGIC), so that all of it is gone when the computer starts anew. nil: it can't be looked at.
 	function M.is_in_memory(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean))
 		local about = c.new.statvfs(1)
 		if not c.statvfs(named(p), about) then return nil end
 		local kind = about:get_f_type(0)
 		return kind == 0x01021994 or kind == 0x858458f6
 	end
-	--: is_function(M.is_in_memory, { String }, { Optional(Boolean) })
 
 	-- That nothing has this path: not that it can't be looked at.
 	function M.is_free(p)
@@ -232,6 +233,7 @@ return function(c, memory)
 	-- Whether its file system encrypts it by itself, with a key of its own (fscrypt), apart from what the whole disk is. nil: nobody knows.
 	function M.is_encrypted(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean))
 		local file, st = M.open(p), c.new.statx(1)
 		local fd = file and file.fd
 		if not file or not fd then return nil end
@@ -241,7 +243,6 @@ return function(c, memory)
 		-- One that can't encrypt says nothing about it.
 		return st:get_stx_attributes(0) / c.STATX_ATTR_ENCRYPTED % 2 >= 1
 	end
-	--: is_function(M.is_encrypted, { String }, { Optional(Boolean) })
 
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)
@@ -297,6 +298,7 @@ return function(c, memory)
 	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
 	function M.list_sized(p)
 		--: is(p, String)
+		--: returns(Optional(on_disk.Sized), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
 		if not fd then return nil, message("cannot list", p, reason) end
 		local st = sized_st
@@ -315,6 +317,7 @@ return function(c, memory)
 			spare[#spare + 1] = room
 		end
 		local function next()
+			--: returns(Optional(String), Boolean, Number)
 			while not is_over do
 				if at >= filled then
 					-- 0: the end. nil: it can't be read, or no longer.
@@ -348,10 +351,8 @@ return function(c, memory)
 			end
 			return nil, false, 0
 		end
-		--: is_function(next, {}, { Optional(String), Boolean, Number })
 		return { device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), next = next, close = close }
 	end
-	--: is_function(M.list_sized, { String }, { Optional(on_disk.Sized), Optional(String) })
 
 	function M.realpath(p)
 		--: is(p, String)
@@ -370,16 +371,17 @@ return function(c, memory)
 	-- Waits until the disk has what was written to fd. EINTR: a signal came first.
 	local function sync(fd)
 		--: is(fd, Descriptor)
+		--: returns(Optional(Boolean), Optional(Number))
 		while true do
 			local ok, reason = c.fsync(fd)
 			if ok or reason ~= c.EINTR then return ok, reason end
 		end
 	end
-	--: is_function(sync, { Descriptor }, { Optional(Boolean), Optional(Number) })
 
 	-- Waits until the disk has the names in a directory, which is stored apart from the files.
 	local function sync_dir(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local fd, reason = c.open(p, c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
 		if not fd then return nil, message("cannot sync directory", p, reason) end
 		local ok, why = sync(fd)
@@ -388,12 +390,12 @@ return function(c, memory)
 		if ok or why == c.EINVAL then return true end
 		return nil, message("cannot sync directory", p, why)
 	end
-	--: is_function(sync_dir, { String }, { Optional(Boolean), Optional(String) })
 
 	-- mode: of p itself, if it has to be made; nil: as usual
 	local function make_dirs(p, mode)
 		--: is(p, String)
 		--: is(mode, Optional(Number))
+		--: returns(Optional(Boolean), Optional(String))
 		if M.kind(p) == "dir" then return true end
 		local up = path.dirname(p)
 		if up ~= p then
@@ -405,7 +407,6 @@ return function(c, memory)
 		if M.kind(p) == "dir" then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
-	--: is_function(make_dirs, { String, Optional(Number) }, { Optional(Boolean), Optional(String) })
 
 	local function write_all(fd, bytes)
 		--: is(fd, Descriptor)
@@ -426,6 +427,7 @@ return function(c, memory)
 	function M.in_memory(name, bytes)
 		--: is(name, String)
 		--: is(bytes, String)
+		--: returns(Optional(File), Optional(String))
 		local fd, reason = c.memfd_create(name, c.MFD_CLOEXEC)
 		if not fd then return nil, message("cannot create", name, reason) end
 		local ok, why = write_all(fd, memory.view(bytes))
@@ -433,55 +435,54 @@ return function(c, memory)
 		c.close(fd)
 		return nil, message("cannot write", name, why)
 	end
-	--: is_function(M.in_memory, { String, String }, { Optional(File), Optional(String) })
 
 	M.sync_dir = sync_dir
 
 	-- Makes a directory that only this user can look into, unless it's there. It survives a power cut when this returns true.
 	function M.make_private(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		return make_dirs(p, 448) -- 0700
 	end
-	--: is_function(M.make_private, { String }, { Optional(Boolean), Optional(String) })
 
 	-- A new file, to be written, which only this user can read. There must be none with this name.
 	function M.create(p)
 		--: is(p, String)
+		--: returns(Optional(File), Optional(String))
 		local fd, reason = c.open_O_CREAT(named(p), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
 		if not fd then return nil, message("cannot create", p, reason) end
 		return opened_as(fd, p)
 	end
-	--: is_function(M.create, { String }, { Optional(File), Optional(String) })
 
 	-- Where reading and writing goes on.
 	function File:write(bytes)
 		--: is(bytes, View)
+		--: returns(Optional(Boolean), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "cannot write " .. self.path .. ": it is closed" end
 		local ok, reason = write_all(fd, bytes)
 		if ok then return true end
 		return nil, message("cannot write", self.path, reason)
 	end
-	--: is_function(File.write, { File, View }, { Optional(Boolean), Optional(String) })
 
 	-- Waits until the disk has all of it. Its name is stored apart: sync_dir.
 	function File:sync()
+		--: returns(Optional(Boolean), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "cannot sync " .. self.path .. ": it is closed" end
 		local ok, reason = sync(fd)
 		if ok then return true end
 		return nil, message("cannot sync", self.path, reason)
 	end
-	--: is_function(File.sync, { File }, { Optional(Boolean), Optional(String) })
 
 	-- What has the new name already is gone then.
 	function M.rename(from, to)
 		--: is(from, String); is(to, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.rename(named(from), named(to))
 		if ok then return true end
 		return nil, message("cannot rename", from, reason)
 	end
-	--: is_function(M.rename, { String, String }, { Optional(Boolean), Optional(String) })
 
 	local function last_of(p)
 		--: is(p, String)
@@ -490,6 +491,7 @@ return function(c, memory)
 	-- Fails if there is something with the new name. Some file systems, such as NFS, can't do that in one step: there it's looked for before.
 	function M.rename_to_free(from, to)
 		--: is(from, String); is(to, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local from_dir, reason = c.open(path.dirname(named(from)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
 		if not from_dir then return nil, message("cannot rename", from, reason) end
 		local to_dir, why = c.open(path.dirname(named(to)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
@@ -508,11 +510,11 @@ return function(c, memory)
 		end
 		return nil, message(cause == c.EEXIST and "cannot create" or "cannot rename", cause == c.EEXIST and to or from, cause)
 	end
-	--: is_function(M.rename_to_free, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- Each gets the other's name, in one step. Fails if one of them isn't there, and where the file system can't do that, such as NFS.
 	function M.exchange(p, other)
 		--: is(p, String); is(other, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local dir, reason = c.open(path.dirname(named(p)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
 		if not dir then return nil, message("cannot rename", p, reason) end
 		local other_dir, why = c.open(path.dirname(named(other)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
@@ -526,36 +528,35 @@ return function(c, memory)
 		if ok then return true end
 		return nil, message("cannot rename", p, cause)
 	end
-	--: is_function(M.exchange, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- Where a link leads, as it's written.
 	function M.read_link(p)
 		--: is(p, String)
+		--: returns(Optional(String), Optional(String))
 		local room = memory.Bytes(c.PATH_MAX)
 		local count, reason = c.readlink(named(p), room)
 		if not count then return nil, message("cannot read the link", p, reason) end
 		return room:text(0, count)
 	end
-	--: is_function(M.read_link, { String }, { Optional(String), Optional(String) })
 
 	-- leads_to: as it's to be written. Fails if there is something called p.
 	function M.make_link(leads_to, p)
 		--: is(leads_to, String); is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
 		local ok, reason = c.symlink(leads_to, named(p))
 		if ok then return true end
 		return nil, message("cannot create", p, reason)
 	end
-	--: is_function(M.make_link, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- A second name for a file. Unlike rename, it fails if there is something called that. So do file systems without second names, such as FAT.
 	function M.add_name(from, to)
 		--: is(from, String); is(to, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.link(named(from), named(to))
 		if ok then return true end
 		return nil, message("cannot create", to, reason)
 	end
-	--: is_function(M.add_name, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- XATTR_SIZE_MAX and XATTR_LIST_MAX of linux/limits.h
 	local MOST_KNOWN = 65536
@@ -563,6 +564,7 @@ return function(c, memory)
 	-- system doesn't have them. Those that go in between are left out.
 	function M.attributes(p)
 		--: is(p, String)
+		--: returns(Optional(List(Attribute)), Optional(String))
 		local room, found = memory.Bytes(MOST_KNOWN), {}
 		--: is(found, List(Attribute))
 		local size, reason = c.listxattr(named(p), room)
@@ -579,59 +581,59 @@ return function(c, memory)
 		end
 		return found
 	end
-	--: is_function(M.attributes, { String }, { Optional(List(Attribute)), Optional(String) })
 
 	function M.set_attribute(p, name, text)
 		--: is(p, String); is(name, String); is(text, String)
+		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
 		local ok, reason = c.setxattr(named(p), "user." .. name, memory.view(text), 0)
 		if ok then return true end
 		return nil, message("cannot set attribute " .. name .. " on", p, reason)
 	end
-	--: is_function(M.set_attribute, { String, String, String }, { Optional(Boolean), Optional(String) })
 
 	-- true, too, if there is none.
 	function M.remove_attribute(p, name)
 		--: is(p, String); is(name, String)
+		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return true end
 		local ok, reason = c.removexattr(named(p), "user." .. name)
 		if ok or reason == c.ENODATA then return true end
 		return nil, message("cannot remove attribute " .. name .. " from", p, reason)
 	end
-	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- rights: as status has them
 	function M.can_write(p)
 		--: is(p, String)
+		--: returns(Boolean)
 		return (c.access(named(p), c.W_OK))
 	end
-	--: is_function(M.can_write, { String }, { Boolean })
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.chmod(named(p), rights)
 		if ok then return true end
 		return nil, message("cannot change the permissions of", p, reason)
 	end
-	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
 
 	-- Only where all that is written goes to the disk at once later: sync_file_system.
 	function M.make_unsynced_dir(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
 		if ok then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
-	--: is_function(M.make_unsynced_dir, { String }, { Optional(Boolean), Optional(String) })
 	function M.make_unsynced_link(leads_to, p)
 		--: is(leads_to, String); is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.symlink(leads_to, named(p))
 		if ok then return true end
 		return nil, message("cannot create the link", p, reason)
 	end
-	--: is_function(M.make_unsynced_link, { String, String }, { Optional(Boolean), Optional(String) })
 	-- Waits until everything that was written so far to the file system of p is on the disk.
 	function M.sync_file_system(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
 		if not fd then return nil, message("cannot sync", p, reason) end
 		local ok, why = c.syncfs(fd)
@@ -639,11 +641,11 @@ return function(c, memory)
 		if ok then return true end
 		return nil, message("cannot sync", p, why)
 	end
-	--: is_function(M.sync_file_system, { String }, { Optional(Boolean), Optional(String) })
 
 	-- When it was last changed.
 	function M.set_changed(p, seconds, ns)
 		--: is(p, String); is(seconds, Number); is(ns, Number)
+		--: returns(Optional(Boolean), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
 		if not fd then return nil, message("cannot change the time of", p, reason) end
 		local times = c.new.timespec(2)
@@ -655,33 +657,32 @@ return function(c, memory)
 		if ok then return true end
 		return nil, message("cannot change the time of", p, why)
 	end
-	--: is_function(M.set_changed, { String, Number, Number }, { Optional(Boolean), Optional(String) })
 
 	-- One directory, in one that is there. It fails if there is something called that.
 	function M.make_dir(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
 		if not ok then return nil, message("cannot create directory", p, reason) end
 		return sync_dir(path.dirname(p))
 	end
-	--: is_function(M.make_dir, { String }, { Optional(Boolean), Optional(String) })
 
 	-- Fails if something is in it.
 	function M.remove_dir(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.rmdir(named(p))
 		if ok then return true end
 		return nil, message("cannot remove", p, reason)
 	end
-	--: is_function(M.remove_dir, { String }, { Optional(Boolean), Optional(String) })
 
 	function M.remove(p)
 		--: is(p, String)
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.unlink(named(p))
 		if ok then return true end
 		return nil, message("cannot remove", p, reason)
 	end
-	--: is_function(M.remove, { String }, { Optional(Boolean), Optional(String) })
 
 	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
 	-- computer after a power cut, unless it may be lost then. When it returns true, those are the new ones.
@@ -717,6 +718,7 @@ return function(c, memory)
 	-- Bytes that nobody can guess (random.4).
 	function M.random(count)
 		--: is(count, Number)
+		--: returns(String)
 		local source, why = M.open("/dev/urandom")
 		if not source then error(why or "no random bytes", 0) end
 		local bytes, reason = source:read(count)
@@ -724,26 +726,28 @@ return function(c, memory)
 		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
 		return bytes
 	end
-	--: is_function(M.random, { Number }, { String })
 
-	function M.shown(p) return p end
-	--: is_function(M.shown, { String }, { String })
+	function M.shown(p)
+		--: is(p, String)
+		--: returns(String)
+		return p
+	end
 
 	function M.written(text)
 		--: is(text, String)
+		--: returns(Optional(String))
 		if text == "" then return nil end
 		if path.is_abs(text) then return path.normalize(text) end
 		local from = M.cwd()
 		return from and path.normalize(path.join(from, text)) or nil
 	end
-	--: is_function(M.written, { String }, { Optional(String) })
 
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
+		--: returns(on_disk.Files)
 		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
-	--: is_function(M.on_disk, {}, { on_disk.Files })
 
 	return M
 end

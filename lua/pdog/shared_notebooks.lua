@@ -21,11 +21,15 @@ local M = {}
 --: Shared = { names = List(String), name = String, kind = note_files.Kind, path = Optional(String), days = Optional(note_files.Days) }
 --: Places = { folders = Function({}, { List(note_files.Folder) }), roots = Function({}, { List(looking.Root) }), path_of = Function({ String }, { Optional(String) }), read = notes_source.Read }
 
-local function is_below(path, outer) return outer == "/" or path:sub(1, #outer + 1) == outer .. "/" end
---: is_function(is_below, { String, String }, { Boolean })
+local function is_below(path, outer)
+	--: is(path, String); is(outer, String)
+	--: returns(Boolean)
+	return outer == "/" or path:sub(1, #outer + 1) == outer .. "/"
+end
 
 function M.of(all, path, name, is_single)
 	--: is(all, List(note_files.Folder)); is(path, String); is(name, String); is(is_single, Boolean)
+	--: returns(List(Shared))
 	local out, around, longest = {}, nil, -1 --: is(out, List(Shared)); is(around, Optional(note_files.Folder)); is(longest, Number)
 	for _, one in ipairs(all) do
 		local own = one.path:gsub("(.)/+$", "%1")
@@ -49,16 +53,18 @@ function M.of(all, path, name, is_single)
 	end
 	return out
 end
---: is_function(M.of, { List(note_files.Folder), String, String, Boolean }, { List(Shared) })
 
 -- The folder that these names lead to, which is looked for when it's used.
 local function folder_below(outer, names)
 	--: is(outer, folders.Folder); is(names, List(String))
+	--: returns(folders.Folder)
 	if #names == 0 then return outer end
 	local function reached(steps, fail, use)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(use, Function({ folders.Folder }, {}))
+		--: returns()
 		local function go(at, i)
 			--: is(at, folders.Folder); is(i, Number)
+			--: returns()
 			local name = names[i]
 			if not name then return use(at) end
 			steps.now(at.find_one(name, function(found)
@@ -68,10 +74,8 @@ local function folder_below(outer, names)
 				go(there, i + 1)
 			end))
 		end
-		--: is_function(go, { folders.Folder, Number }, {})
 		go(outer, 1)
 	end
-	--: is_function(reached, { results.Steps, Function({ results.Trouble }, {}), Function({ folders.Folder }, {}) }, {})
 	return { list = function(told)
 		local steps = results.steps()
 		reached(steps, told, function(folder) steps.now(folder.list(told)) end)
@@ -82,10 +86,10 @@ local function folder_below(outer, names)
 		return steps.running
 	end }
 end
---: is_function(folder_below, { folders.Folder, List(String) }, { folders.Folder })
 
 function M.new(tools, reach, root, list)
 	--: is(tools, results.Tools); is(reach, reaching.Reach); is(root, looking.Root); is(list, Function({}, { List(Shared) }))
+	--: returns(Places)
 	return { folders = function()
 		local out = {} --: is(out, List(note_files.Folder))
 		-- "" for the shared folder itself, as a path in it begins with "/".
@@ -114,6 +118,5 @@ function M.new(tools, reach, root, list)
 		return in_folder.read(tools, folder_below(root.folder, names), paths, told)
 	end }
 end
---: is_function(M.new, { results.Tools, reaching.Reach, looking.Root, Function({}, { List(Shared) }) }, { Places })
 
 return M

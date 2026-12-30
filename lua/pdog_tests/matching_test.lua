@@ -9,6 +9,8 @@ local T = {}
 
 -- how: some of "case", "word" and "pattern"
 local function replaced(sought, how, content, by)
+	--: is(sought, String); is(how, Set(String)); is(content, String); is(by, String)
+	--: returns(String)
 	local one, why = matching.new({ text = sought, is_case = how.case == true, is_word = how.word == true, is_pattern = how.pattern == true })
 	assert(one, why)
 	local out, at = {}, 0
@@ -18,7 +20,6 @@ local function replaced(sought, how, content, by)
 	end
 	return table.concat(out) .. content:sub(at + 1)
 end
---: is_function(replaced, { String, Set(String), String, String }, { String })
 
 function T.replacing()
 	eq(replaced("sun", {}, "Sun sun sunny", "$1"), "$1 $1 $1ny")

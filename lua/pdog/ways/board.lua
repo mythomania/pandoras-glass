@@ -70,15 +70,16 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local function format_of(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	return FORMATS[texts.fold(name:match("%.([^.]+)$") or "")]
 end
---: is_function(format_of, { String }, { Optional(String) })
 
 local kind = board_carried.Edit(carried.DATA)
 -- Each edit as JSON, once: a step stays the same, and making 20,000 of them takes 180 ms.
 local written = weak.create() --: is(written, weak.Weak(Edit, json.Json))
 local function json_of_one(edit)
 	--: is(edit, Edit)
+	--: returns(json.Json)
 	local known = written.get(edit)
 	if known == nil then
 		known = json.read(kind.write(edit, "")) or error("an edit can be read", 0)
@@ -86,42 +87,42 @@ local function json_of_one(edit)
 	end
 	return known
 end
---: is_function(json_of_one, { Edit }, { json.Json })
 local function json_of(edits)
 	--: is(edits, List(Edit))
+	--: returns(json.Json)
 	local out = {} --: is(out, List(json.Json))
 	for i, one in ipairs(edits) do out[i] = json_of_one(one) end
 	return { is = "list", items = out }
 end
---: is_function(json_of, { List(Edit) }, { json.Json })
 local function edits_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(List(Edit))
 	local out = {} --: is(out, List(Edit))
 	for i, one in ipairs(values.items(value)) do out[i] = kind.read(one) end
 	return out
 end
---: is_function(edits_of, { Optional(json.Json) }, { List(Edit) })
 
 local function frame_of(board)
 	--: is(board, boards.Board)
+	--: returns(Frame)
 	local box = painting.around(board) or { x = 0, y = 0, w = WIDE, h = HIGH } --: is(box, painting.Box)
 	local left, top = floor(box.x) - EDGE, floor(box.y) - EDGE
 	local w, h = ceil(box.x + box.w) + EDGE - left, ceil(box.y + box.h) + EDGE - top
 	local space = max(SPACE, w, h)
 	return { x = left - space, y = top - space, w = w + 2 * space, h = h + 2 * space, inner = { x = space, y = space, w = w, h = h } }
 end
---: is_function(frame_of, { boards.Board }, { Frame })
 
 local function is_dark(document)
 	--: is(document, seens.Document)
+	--: returns(Boolean)
 	local ink = document.ink
 	-- Letters that are lighter than the middle are on something dark.
 	return 0.299 * (floor(ink / 2 ^ 16) % 256) + 0.587 * (floor(ink / 2 ^ 8) % 256) + 0.114 * (ink % 256) > 128
 end
---: is_function(is_dark, { seens.Document }, { Boolean })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local found = format_of(around.thing.name)
@@ -142,11 +143,11 @@ function M.new(o)
 		local from_before = attempt(function() return edits_of(before.edits) end)
 		if before.edits and from_before then pending[#pending + 1] = from_before end
 		local function unsaved()
+			--: returns(List(Edit))
 			local out = {} --: is(out, List(Edit))
 			for _, step in ipairs(pending) do for _, one in ipairs(step) do out[#out + 1] = one end end
 			return boards.merged(out)
 		end
-		--: is_function(unsaved, {}, { List(Edit) })
 		local version = 0
 		local function changed()
 			version = version + 1
@@ -159,6 +160,7 @@ function M.new(o)
 		-- worn, on: what `look` was made for: the look of the window, and the background of the board.
 		local look, worn, on = nil, nil, nil --: is(look, Optional(drawn.Look)); is(worn, Optional(seens.Document)); is(on, Optional(String))
 		local function look_now()
+			--: returns(drawn.Look)
 			local document, known = around.seen("board", around.thing).document, look
 			local halo = document.halo and { color = document.halo.color, wide = document.halo.wide } or nil --: is(halo, Optional(display.Halo))
 			local background = board and board.background
@@ -175,9 +177,9 @@ function M.new(o)
 			look, worn, on, version = new, document, background, version + 1
 			return new
 		end
-		--: is_function(look_now, {}, { drawn.Look })
 		local function put(new)
 			--: is(new, boards.Board)
+			--: returns()
 			local last, wanted = frame, frame_of(new)
 			board = new
 			if last then
@@ -188,10 +190,10 @@ function M.new(o)
 			frame = wanted
 			changed()
 		end
-		--: is_function(put, { boards.Board }, {})
 		-- What is in the file, with what isn't saved yet.
 		local function put_base(new)
 			--: is(new, boards.Board)
+			--: returns()
 			base = new
 			if #pending == 0 then return put(new) end
 			local out = boards.change(new, unsaved())
@@ -204,9 +206,9 @@ function M.new(o)
 			end
 			put(out.board)
 		end
-		--: is_function(put_base, { boards.Board }, {})
 		-- Makes these edits, and gives those that undo them; nil: none of them fits.
 		local function write_late()
+			--: returns()
 			local all, until_ms = late, around.now_ms() + SLICE_MS
 			if not all or is_closed then return end
 			while late_at <= #all and around.now_ms() < until_ms do
@@ -218,9 +220,9 @@ function M.new(o)
 			late, kept_before = nil, nil
 			around.keep()
 		end
-		--: is_function(write_late, {}, {})
 		local function apply(edits)
 			--: is(edits, List(Edit))
+			--: returns(Optional(List(Edit)))
 			local now = board
 			if not now then return nil end
 			local out, last = boards.change(now, edits), pending[#pending]
@@ -242,16 +244,16 @@ function M.new(o)
 			noted:wrote("as")
 			return out.back
 		end
-		--: is_function(apply, { List(Edit) }, { Optional(List(Edit)) })
 		local function change_of(text_of, forth, back)
 			--: is(text_of, String); is(forth, List(Edit)); is(back, List(Edit))
+			--: returns(way.Change)
 			local function run(edits, done)
 				--: is(edits, List(Edit)); is(done, Function({ Optional(String) }, {}))
+				--: returns(Optional(List(Edit)))
 				local other = apply(edits)
 				if not other then done("The items are no longer on the board.") end
 				return other
 			end
-			--: is_function(run, { List(Edit), Function({ Optional(String) }, {}) }, { Optional(List(Edit)) })
 			return { text = text_of, kept = #forth <= MOST_KEPT and function() return { is = "object", fields = { text = text_of, forth = json_of(forth), back = json_of(back) } } end or nil, back = function(done)
 				local other = run(back, done)
 				if not other then return end
@@ -264,9 +266,9 @@ function M.new(o)
 				done(nil)
 			end }
 		end
-		--: is_function(change_of, { String, List(Edit), List(Edit) }, { way.Change })
 		local function edit(edits, says)
 			--: is(edits, List(Edit)); is(says, String)
+			--: returns()
 			local own = text
 			local is_unsaved = own and own.unsaved
 			if is_unsaved and is_unsaved() then return around.say("Save or discard the changes in the text first.") end
@@ -276,10 +278,10 @@ function M.new(o)
 			if back then around.did(change_of(says, edits, back)) end
 			around.keep()
 		end
-		--: is_function(edit, { List(Edit), String }, {})
 
 		local function open_address(item)
 			--: is(item, Item)
+			--: returns()
 			local address, is_path = painting.address(item)
 			local follow = around.follow_link
 			if not address then return end
@@ -291,13 +293,12 @@ function M.new(o)
 			end
 			if is_path then there.open(address) elseif follow then follow(address) end
 		end
-		--: is_function(open_address, { Item }, {})
 		-- As everything that opens, a board is only viewed until it's edited.
 		local function refused()
+			--: returns()
 			local key = around.key("edit")
 			around.say("View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."))
 		end
-		--: is_function(refused, {}, {})
 		local viewing = { refused = refused, open = function(item)
 			--: is(item, Optional(Item))
 			if item and painting.address(item) then
@@ -335,6 +336,7 @@ function M.new(o)
 		-- content: of its text, if that is what counts; nil: the file.
 		local function read(content, done)
 			--: is(content, Optional(String)); is(done, Function({ Optional(String) }, {}))
+			--: returns()
 			stop()
 			stop = o.opener.read(around, format, content, function(new, why)
 				if is_closed then return end
@@ -344,17 +346,16 @@ function M.new(o)
 				done(gone)
 			end)
 		end
-		--: is_function(read, { Optional(String), Function({ Optional(String) }, {}) }, {})
 		local is_going_on, goes_on_since_ms = false, 0
 		-- Makes the rest between frames: drawing all that is there already each time would take longer than making it.
 		local function go_on()
+			--: returns()
 			if is_closed then return end
 			local is_whole = painter.go_on()
 			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then return around.timers:after(0, go_on) end
 			is_going_on = false
 			changed()
 		end
-		--: is_function(go_on, {}, {})
 		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
 			local now, moved = all.shown()
 			local shown_at, seen = frame, status.seen
@@ -373,6 +374,7 @@ function M.new(o)
 		-- The items with files that can be live: turned ones can't, as nothing nested is drawn turned.
 		local function files_on(shown_at)
 			--: is(shown_at, Frame)
+			--: returns(List(board_files.Wanted))
 			local out, now, moved = {}, all.shown() --: is(out, List(board_files.Wanted))
 			local seen = seen_last
 			if not now or not around.nest then return out end
@@ -387,20 +389,20 @@ function M.new(o)
 			end
 			return out
 		end
-		--: is_function(files_on, { Frame }, { List(board_files.Wanted) })
 
 		local function save()
+			--: returns()
 			if is_saving then return end
 			local count, all = #pending, unsaved()
 			is_saving = true
 			around.say("Saving…")
 			local function failed(why)
 				--: is(why, Optional(String))
+				--: returns()
 				is_saving = false
 				local reason = (why or "this board can't be written"):gsub("%.$", "")
 				around.say("Not saved: " .. reason .. ".")
 			end
-			--: is_function(failed, { Optional(String) }, {})
 			o.opener.change(around, format, all, function(content, unfit, why)
 				if not content then return failed(why) end
 				around.replace(content, function(result)
@@ -421,36 +423,36 @@ function M.new(o)
 				end)
 			end)
 		end
-		--: is_function(save, {}, {})
 
 		local show
 		local shown_view = nil --: is(shown_view, Optional(way.View))
 		local function tools_now()
+			--: returns(Optional(List(way.Tool)))
 			if is_text then return text and text.tools end
 			return tools
 		end
-		--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
 		local function switch(to_text)
 			--: is(to_text, Boolean)
+			--: returns()
 			around.edited(false)
 			is_text = to_text
 			if shown_view then shown_view.tools = tools_now() end
 		end
-		--: is_function(switch, { Boolean }, {})
 		local function made()
+			--: returns(way.View)
 			local function other()
+				--: returns(Optional(way.View))
 				noted:read("as")
 				return is_text and text or nil
 			end
-			--: is_function(other, {}, { Optional(way.View) })
 			local function action(id, run)
 				--: is(id, String); is(run, Function({}, {}))
+				--: returns(invoking.Action)
 				return { id = id, needs = {}, run = function(_, context)
 					run()
 					context.finish()
 				end }
 			end
-			--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 			local view = { page = function()
 				local own = other()
 				if own then return own.page() end
@@ -548,16 +550,16 @@ function M.new(o)
 				-- Not from within a file on the board: a key that it has no use for doesn't change the board around it.
 				local function outside(run)
 					--: is(run, Function({}, {}))
+					--: returns(Function({}, {}))
 					return function() if not there.is_entered() then run() end end
 				end
-				--: is_function(outside, { Function({}, {}) }, { Function({}, {}) })
 				local only, is_edited = hands.chosen(), all.in_use() ~= nil
 				local function changing(id, run)
 					--: is(id, String); is(run, Function({}, {}))
+					--: returns()
 					-- While it's edited, also with nothing selected, so that their keys don't mean the file then.
 					if is_edited or only[1] then out[#out + 1] = action(id, outside(function() if all.in_use() then run() else refused() end end)) end
 				end
-				--: is_function(changing, { String, Function({}, {}) }, {})
 				changing("delete_items", function() hands.remove(nil) end)
 				changing("duplicate_items", hands.duplicate)
 				out[#out + 1] = action("select_all_items", outside(hands.choose_all))
@@ -626,10 +628,10 @@ function M.new(o)
 			shown_view = view
 			return view
 		end
-		--: is_function(made, {}, { way.View })
 
 		local function open_text(done)
 			--: is(done, Function({ Boolean }, {}))
+			--: returns()
 			if text then return done(true) end
 			o.text.open(around, function(view)
 				if is_closed then
@@ -640,9 +642,9 @@ function M.new(o)
 				done(view ~= nil)
 			end)
 		end
-		--: is_function(open_text, { Function({ Boolean }, {}) }, {})
 		show = function(wanted)
 			--: is(wanted, String)
+			--: returns()
 			if wanted == "text" and #pending > 0 then return around.say("Save or discard the changes first to show the file as text.") end
 			if wanted == "text" then
 				return open_text(function(is_there)
@@ -667,7 +669,6 @@ function M.new(o)
 				around.keep()
 			end)
 		end
-		--: is_function(show, { String }, {})
 		if as == "text" then
 			return open_text(function(is_there)
 				if not is_there then return told(nil) end
@@ -700,6 +701,5 @@ function M.new(o)
 	local own = { id = "board", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Options }, { way.Way })
 
 return M

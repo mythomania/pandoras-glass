@@ -44,36 +44,36 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 
 local function folder_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(folder_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(folder_watcher, { Watcher }, { folder_watched.Watcher })
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(folder_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
---: is_function(folder_visitor, { Visitor }, { folder_watched.Visitor })
 local function walk_folder_Folder(value, visitor)
 	--: is(value, folder.Folder)
 	--: is(visitor, Visitor)
@@ -86,37 +86,37 @@ end
 
 local function images_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(images_watched.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
---: is_function(images_watcher, { Watcher }, { images_watched.Watcher })
 
 local function values_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(values_watched.Watcher)
 	return {  }
 end
---: is_function(values_watcher, { Watcher }, { values_watched.Watcher })
 
 local function sounds_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(sounds_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(sounds_watcher, { Watcher }, { sounds_watched.Watcher })
 local function sounds_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(sounds_watched.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
---: is_function(sounds_visitor, { Visitor }, { sounds_watched.Visitor })
 
 local function live_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(live_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(live_watcher, { Watcher }, { live_watched.Watcher })
 local function live_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(live_watched.Visitor)
 	return { SoundSource = visitor.SoundSource, On = visitor.On, Live = visitor.Live }
 end
---: is_function(live_visitor, { Visitor }, { live_watched.Visitor })
 local function walk_live_Live(value, visitor)
 	--: is(value, live.Live)
 	--: is(visitor, Visitor)
@@ -129,60 +129,62 @@ end
 
 local function formulas_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(formulas_watched.Watcher)
 	return {  }
 end
---: is_function(formulas_watcher, { Watcher }, { formulas_watched.Watcher })
 
 local function pictures_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(pictures_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(pictures_watcher, { Watcher }, { pictures_watched.Watcher })
 local function pictures_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(pictures_watched.Visitor)
 	return { PictureSource = visitor.PictureSource }
 end
---: is_function(pictures_visitor, { Visitor }, { pictures_watched.Visitor })
 
 local function films_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(films_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(films_watcher, { Watcher }, { films_watched.Watcher })
 local function films_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(films_watched.Visitor)
 	return { PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts }
 end
---: is_function(films_visitor, { Visitor }, { films_watched.Visitor })
 
 local function saving_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(saving_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(saving_watcher, { Watcher }, { saving_watched.Watcher })
 local function saving_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(saving_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, PictureSource = visitor.PictureSource, SoundSource = visitor.SoundSource, GivenTexts = visitor.GivenTexts, PictureSaver = visitor.PictureSaver, NewFile = visitor.NewFile, FilmSaver = visitor.FilmSaver, FilmCutter = visitor.FilmCutter }
 end
---: is_function(saving_visitor, { Visitor }, { saving_watched.Visitor })
 local function kind_saving_Exact(watcher)
 	--: is(watcher, Watcher)
 	return saving_watched.kinds.Exact(saving_watcher(watcher))
 end
 
 function kinds.PictureBits(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(recording.PictureBits, recording.PictureBits))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PictureBits, { Watcher }, { watching.Kind(recording.PictureBits, recording.PictureBits) })
 function texts.PictureBits(value)
 	--: is(value, recording.PictureBits)
 	return watching.fields("PictureBits", watching.field("pictures", watching.number_text(value.pictures)))
 end
 
 function kinds.RecordingQuality(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(recording.RecordingQuality, recording.RecordingQuality))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.RecordingQuality, { Watcher }, { watching.Kind(recording.RecordingQuality, recording.RecordingQuality) })
 function texts.RecordingQuality(value)
 	--: is(value, recording.RecordingQuality)
 		if value.is == "exact" then return saving_watched.texts.Exact(value)
@@ -191,13 +193,15 @@ end
 
 function kinds.Recording(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(recording.Recording, recording.Recording))
 	local function unwrap(value)
 		--: is(value, recording.Recording)
+		--: returns(recording.Recording)
 		return { live = kind_live_Live(watcher).unwrap(value.live), folder = kind_folder_Folder(watcher).unwrap(value.folder), seconds_per_piece = value.seconds_per_piece, quality = value.quality, pictures_per_second = value.pictures_per_second }
 	end
-	--: is_function(unwrap, { recording.Recording }, { recording.Recording })
 	local function wrap(value)
 		--: is(value, recording.Recording)
+		--: returns(recording.Recording)
 		return {
 			live = kind_live_Live(watcher).wrap(value.live),
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
@@ -206,10 +210,8 @@ function kinds.Recording(watcher)
 			pictures_per_second = value.pictures_per_second,
 		}
 	end
-	--: is_function(wrap, { recording.Recording }, { recording.Recording })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Recording, { Watcher }, { watching.Kind(recording.Recording, recording.Recording) })
 function texts.Recording(value)
 	--: is(value, recording.Recording)
 	return watching.fields("Recording", watching.field("live", live_watched.texts.Live(value.live)) .. watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("seconds_per_piece", watching.number_text(value.seconds_per_piece)) .. watching.field("quality", texts.RecordingQuality(value.quality)) .. watching.field("pictures_per_second", watching.optional_text(watching.number_text)(value.pictures_per_second)))
@@ -222,9 +224,10 @@ function walks.Recording(value, visitor)
 end
 
 function kinds.Recorded(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(recording.Recorded, recording.Recorded))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Recorded, { Watcher }, { watching.Kind(recording.Recorded, recording.Recorded) })
 function texts.Recorded(value)
 	--: is(value, recording.Recorded)
 	return watching.fields("Recorded", watching.field("seconds", watching.number_text(value.seconds)) .. watching.field("count_pieces", watching.number_text(value.count_pieces)))
@@ -232,13 +235,15 @@ end
 
 function kinds.Recorder(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(recording.Recorder, recording.Recorder))
 	local function unwrap(value)
 		--: is(value, recording.Recorder)
+		--: returns(recording.Recorder)
 		return Recorder_originals[value] or value
 	end
-	--: is_function(unwrap, { recording.Recorder }, { recording.Recorder })
 	local function wrap(value)
 		--: is(value, recording.Recorder)
+		--: returns(recording.Recorder)
 		local own_record = value.record
 		local kept = {} --: is(kept, List(recording.Recorder))
 		local function on() return kept[1] or value end
@@ -257,10 +262,8 @@ function kinds.Recorder(watcher)
 		Recorder_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { recording.Recorder }, { recording.Recorder })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Recorder, { Watcher }, { watching.Kind(recording.Recorder, recording.Recorder) })
 function texts.Recorder(value)
 	--: is(value, recording.Recorder)
 	return watching.fields("Recorder", watching.field("name", watching.quoted(value.name)) .. watching.field("has_pictures", watching.boolean_text(value.has_pictures)))
@@ -275,9 +278,9 @@ end
 function M.Recorder(value, watcher)
 	--: is(value, recording.Recorder)
 	--: is(watcher, Watcher)
+	--: returns(recording.Recorder)
 	return kinds.Recorder(watcher).wrap(value)
 end
---: is_function(M.Recorder, { recording.Recorder, Watcher }, { recording.Recorder })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -406,6 +409,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -526,7 +530,6 @@ function M.to_text(call)
 		return texts.Recorder(call.on) .. ": record(" .. texts.Recording(call.given) .. ")" .. watching.result_text(watching.losses_text(texts.Recorded))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

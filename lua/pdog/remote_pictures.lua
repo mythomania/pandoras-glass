@@ -36,14 +36,15 @@ local MOST_KEPT, LEFT = 100 * 2 ^ 20, 0.9
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(RemotePictures)
 	local fetching, waiting, count = {}, {}, 0 --: is(fetching, List(Fetching)); is(waiting, List(Function({}, {})))
 	local total = nil --: is(total, Optional(Number))
 
 	local function path_of(address)
 		--: is(address, String)
+		--: returns(Optional(String))
 		return o.folder and o.folder .. "/" .. hash.hex(hash.sha256(address)) or nil
 	end
-	--: is_function(path_of, { String }, { Optional(String) })
 	local function make_room(folder)
 		--: is(folder, String)
 		local all, sum = {}, 0 --: is(all, List({ path = String, size = Number, at = Number }))
@@ -80,6 +81,7 @@ function M.new(o)
 	-- One request with its redirects.
 	local function ask(goal, may, told)
 		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
+		--: returns(results.Running)
 		local no = nil --: is(no, Optional(String))
 		local visitor = visiting({ tools = o.tools, keeps_cookies = false, headers = { { "Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } }, reach_of = function(scheme, host, port)
 			if scheme == "http" then return o.to(host, port, dns.is_public) end
@@ -96,10 +98,10 @@ function M.new(o)
 			if result.is == "done" then told(result.value.content, nil) else told(nil, no or result.is ~= "stopped" and result.why or "It was stopped.") end
 		end)
 	end
-	--: is_function(ask, { addresses.Address, May, Heard }, { results.Running })
 
 	local function fetch(goal, may, told)
 		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
+		--: returns(Function({}, {}))
 		local tries, at, last = {}, 0, "Loading it isn't allowed." --: is(tries, List(addresses.Address)); is(at, Number); is(last, String)
 		if goal.scheme == "http" and (goal.port or 80) == 80 then
 			local safe = addresses.read((addresses.write(goal):gsub("^http://([^/:?#]*):?%d*", "https://%1")))
@@ -110,12 +112,12 @@ function M.new(o)
 		local too_long = function() end --: is(too_long, Function({}, {}))
 		local function finish(content, why)
 			--: is(content, Optional(String)); is(why, Optional(String))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			o.tools.wake(too_long, nil)
 			told(content, why)
 		end
-		--: is_function(finish, { Optional(String), Optional(String) }, {})
 		local function next_one()
 			at = at + 1
 			local one = tries[at]
@@ -140,14 +142,13 @@ function M.new(o)
 			if running then running.stop() end
 		end
 	end
-	--: is_function(fetch, { addresses.Address, May, Heard }, { Function({}, {}) })
 
 	local function drop(one)
 		--: is(one, Fetching)
+		--: returns(Boolean)
 		for i, each in ipairs(fetching) do if each == one then return table.remove(fetching, i) ~= nil end end
 		return false
 	end
-	--: is_function(drop, { Fetching }, { Boolean })
 	local function next_waiting()
 		count = count - 1
 		local go = table.remove(waiting, 1)
@@ -155,6 +156,7 @@ function M.new(o)
 	end
 	local function start(goal, one)
 		--: is(goal, addresses.Address); is(one, Fetching)
+		--: returns()
 		local path = path_of(one.address)
 		local function go()
 			if #one.hears == 0 then return end
@@ -174,7 +176,6 @@ function M.new(o)
 		end
 		if count < AT_ONCE then go() else waiting[#waiting + 1] = go end
 	end
-	--: is_function(start, { addresses.Address, Fetching }, {})
 
 	local own = { get = function(text, wanted, told)
 		local goal, is_over, stop = addresses.read(text), false, function() end --: is(stop, Function({}, {}))
@@ -221,6 +222,5 @@ function M.new(o)
 	end } --: is(own, RemotePictures)
 	return own
 end
---: is_function(M.new, { Options }, { RemotePictures })
 
 return M

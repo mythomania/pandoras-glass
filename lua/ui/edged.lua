@@ -22,12 +22,12 @@ return function(of)
 	-- is_free: the window draws its own corners; has_none: the desktop draws no border around it.
 	local function frame(root, is_free, has_none)
 		--: is(root, elements.Element); is(is_free, Boolean); is(has_none, Boolean)
+		--: returns(elements.Element)
 		local color, round = of()
 		if not is_free then round = 0 end
 		local children = { root } --: is(children, List(elements.Element))
 		if color and has_none then children[2] = { kind = "drawing", w = 0, h = 0, draw = line, args = { color, round } } end
 		return { kind = "group", arrange = OVER, children = children, clip = round > 0 and { border = 0, round = round } or nil }
 	end
-	--: is_function(frame, { elements.Element, Boolean, Boolean }, { elements.Element })
 	return frame
 end

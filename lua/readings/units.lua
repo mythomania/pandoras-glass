@@ -14,11 +14,11 @@ local by_symbol, by_name = {}, {} --: is(by_symbol, Map(String, Unit)); is(by_na
 
 local function add(kind, by, offset, symbols, names)
 	--: is(kind, String); is(by, Number); is(offset, Optional(Number)); is(symbols, List(String)); is(names, List(String))
+	--: returns()
 	local unit = { kind = kind, by = by, offset = offset, shown = symbols[1] or names[1] or "" } --: is(unit, Unit)
 	for _, one in ipairs(symbols) do by_symbol[one] = unit end
 	for _, one in ipairs(names) do by_name[one] = unit end
 end
---: is_function(add, { String, Number, Optional(Number), List(String), List(String) }, {})
 
 add("length", 1, nil, { "m" }, { "meter", "metre" })
 add("length", 1000, nil, { "km" }, { "kilometer", "kilometre" })
@@ -100,10 +100,10 @@ add("angle", math.pi / 180, nil, { "deg", "°" }, { "degree" })
 
 local function unit_of(text)
 	--: is(text, String)
+	--: returns(Optional(Unit))
 	local name = text:lower()
 	return by_symbol[text] or by_name[name] or by_name[name:gsub("s$", "")]
 end
---: is_function(unit_of, { String }, { Optional(Unit) })
 
 local reading = { read = function(text)
 	local s = text:match("^%s*(.-)%s*$") or text

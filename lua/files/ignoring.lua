@@ -16,13 +16,14 @@ local M = {}
 
 local function piece_of(text)
 	--: is(text, String)
+	--: returns(Piece)
 	if text == "**" then return { tokens = nil, name = nil } end
 	local tokens, at, is_plain = {}, 1, true --: is(tokens, List(Token))
 	local function add(is_, byte, is_not, ranges)
 		--: is(is_, String); is(byte, Number); is(is_not, Boolean); is(ranges, List(List(Number)))
+		--: returns()
 		tokens[#tokens + 1] = { is = is_, byte = byte, is_not = is_not, ranges = ranges }
 	end
-	--: is_function(add, { String, Number, Boolean, List(List(Number)) }, {})
 	while at <= #text do
 		local sign = text:sub(at, at)
 		local inner = sign == "[" and text:match("^%[([!^]?%]?[^%]]*)%]", at) or nil
@@ -57,10 +58,10 @@ local function piece_of(text)
 	if is_plain then for i, one in ipairs(tokens) do name[i] = string.char(one.byte) end end
 	return { tokens = tokens, name = is_plain and table.concat(name) or nil }
 end
---: is_function(piece_of, { String }, { Piece })
 
 local function rule_of(line)
 	--: is(line, String)
+	--: returns(Optional(Rule))
 	local is_not = line:sub(1, 1) == "!"
 	if is_not then line = line:sub(2) end
 	local is_for_folders = line:sub(-1) == "/"
@@ -71,10 +72,10 @@ local function rule_of(line)
 	for part in line:gmatch("[^/]+") do pieces[#pieces + 1] = piece_of(part) end
 	return { pieces = pieces, is_not = is_not, is_for_folders = is_for_folders, is_whole = is_whole }
 end
---: is_function(rule_of, { String }, { Optional(Rule) })
 
 function M.parse(text)
 	--: is(text, String)
+	--: returns(Rules)
 	local out = {} --: is(out, Rules)
 	for line in text:gmatch("[^\r\n]+") do
 		if line:sub(1, 1) ~= "#" then
@@ -85,13 +86,13 @@ function M.parse(text)
 	end
 	return out
 end
---: is_function(M.parse, { String }, { Rules })
 
 -- So many rules can come from one text with braces.
 local MOST_TYPED = 200
 
 function M.typed(text)
 	--: is(text, String)
+	--: returns(Rules)
 	local all, depth, from = {}, 0, 1 --: is(all, List(String))
 	for at = 1, #text + 1 do
 		local sign = text:sub(at, at)
@@ -115,11 +116,11 @@ function M.typed(text)
 	end
 	return out
 end
---: is_function(M.typed, { String }, { Rules })
 
 -- Goes back to the last * only, which is enough, so that it can't take long.
 local function fits(tokens, name)
 	--: is(tokens, List(Token)); is(name, String)
+	--: returns(Boolean)
 	local at, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
 	while at <= #name do
 		local token, byte, size = tokens[i], name:byte(at) or 0, 0
@@ -150,17 +151,17 @@ local function fits(tokens, name)
 	end
 	return last == nil
 end
---: is_function(fits, { List(Token), String }, { Boolean })
 local function fits_piece(piece, name)
 	--: is(piece, Piece); is(name, String)
+	--: returns(Boolean)
 	local tokens = piece.tokens
 	if piece.name then return piece.name == name end
 	return tokens ~= nil and fits(tokens, name)
 end
---: is_function(fits_piece, { Piece, String }, { Boolean })
 -- Likewise for the names of a path, with ** in place of *.
 local function fits_path(pieces, names)
 	--: is(pieces, List(Piece)); is(names, List(String))
+	--: returns(Boolean)
 	local at, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
 	while at <= #names do
 		local piece = pieces[i]
@@ -176,10 +177,10 @@ local function fits_path(pieces, names)
 	end
 	return i > #pieces
 end
---: is_function(fits_path, { List(Piece), List(String) }, { Boolean })
 
 function M.says(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
+	--: returns(Optional(Boolean))
 	local name, names = path:match("[^/]*$") or path, nil --: is(names, Optional(List(String)))
 	for i = #rules, 1, -1 do
 		local rule = rules[i]
@@ -196,14 +197,13 @@ function M.says(rules, path, is_folder)
 	end
 	return nil
 end
---: is_function(M.says, { Rules, String, Boolean }, { Optional(Boolean) })
 
 function M.is_in(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
+	--: returns(Boolean)
 	if M.says(rules, path, is_folder) then return true end
 	for at in path:gmatch("()/") do if M.says(rules, path:sub(1, at - 1), true) then return true end end
 	return false
 end
---: is_function(M.is_in, { Rules, String, Boolean }, { Boolean })
 
 return M

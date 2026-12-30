@@ -52,9 +52,9 @@ local AT_ONCE = 16384
 
 local function reader(content)
 	--: is(content, Pieces)
+	--: returns(Reader)
 	return { content = content, length = pieces.length(content), lo = 0, text = pieces.between(content, 0, AT_ONCE) }
 end
---: is_function(reader, { Pieces }, { Reader })
 local function load(r, p)
 	--: is(r, Reader); is(p, Number)
 	local lo = p - 1 - (p - 1) % AT_ONCE
@@ -62,14 +62,15 @@ local function load(r, p)
 end
 local function byte_at(r, p)
 	--: is(r, Reader); is(p, Number)
+	--: returns(Optional(Number))
 	if p < 1 or p > r.length then return nil end
 	if p <= r.lo or p > r.lo + AT_ONCE then load(r, p) end
 	return byte(r.text, p - r.lo) or nil
 end
---: is_function(byte_at, { Reader, Number }, { Optional(Number) })
 -- The first of these bytes at or after p.
 local function find_in(r, set, p)
 	--: is(r, Reader); is(set, String); is(p, Number)
+	--: returns(Optional(Number))
 	while p <= r.length do
 		load(r, p)
 		local found = find(r.text, set, p - r.lo)
@@ -78,22 +79,22 @@ local function find_in(r, set, p)
 	end
 	return nil
 end
---: is_function(find_in, { Reader, String, Number }, { Optional(Number) })
 local function cut(r, from, to)
 	--: is(r, Reader); is(from, Number); is(to, Number)
+	--: returns(String)
 	if from > r.lo and to <= r.lo + AT_ONCE then return sub(r.text, from - r.lo, to - r.lo) end
 	return pieces.between(r.content, from - 1, to)
 end
---: is_function(cut, { Reader, Number, Number }, { String })
 local function lines_in(r, from, to)
 	--: is(r, Reader); is(from, Number); is(to, Number)
+	--: returns(Number)
 	return to < from and 0 or lines_between(cut(r, from, to), 1, to - from + 1)
 end
---: is_function(lines_in, { Reader, Number, Number }, { Number })
 
 -- Where a comment that begins at p ends, or nil if none does.
 local function comment_end(r, p)
 	--: is(r, Reader); is(p, Number)
+	--: returns(Optional(Number))
 	if byte_at(r, p) ~= SLASH then return nil end
 	local next_ = byte_at(r, p + 1)
 	if next_ == SLASH then return (find_in(r, "\n", p) or r.length + 1) - 1 end
@@ -106,11 +107,11 @@ local function comment_end(r, p)
 		at = star
 	end
 end
---: is_function(comment_end, { Reader, Number }, { Optional(Number) })
 
 -- The next that is neither space nor a comment; the comments on the way go into found.
 local function skip(r, p, found)
 	--: is(r, Reader); is(p, Number); is(found, Optional(List(Span)))
+	--: returns(Number)
 	while true do
 		p = find_in(r, "[^ \t\r\n]", p) or r.length + 1
 		local last = comment_end(r, p)
@@ -119,11 +120,11 @@ local function skip(r, p, found)
 		p = last + 1
 	end
 end
---: is_function(skip, { Reader, Number, Optional(List(Span)) }, { Number })
 
 -- The quote that closes the text at p; or nil and the end of the line.
 local function text_end(r, p)
 	--: is(r, Reader); is(p, Number)
+	--: returns(Optional(Number), Number)
 	local at = p
 	while true do
 		local q = find_in(r, '["\\\n]', at + 1)
@@ -134,11 +135,11 @@ local function text_end(r, p)
 		at = q + 1
 	end
 end
---: is_function(text_end, { Reader, Number }, { Optional(Number), Number })
 
 -- What is at p: its kind, its last byte, how many are in it, and what is wrong with it.
 local function value_at(r, p)
 	--: is(r, Reader); is(p, Number)
+	--: returns(String, Number, Number, Optional(String))
 	local c = byte_at(r, p) or 0
 	if c == QUOTE then
 		local closed, last = text_end(r, p)
@@ -167,16 +168,19 @@ local function value_at(r, p)
 	if is_number(source) then return "number", last, 0, nil end
 	return "mistake", last, 0, "“" .. (#source > 40 and sub(source, 1, 40):gsub("[\192-\255][\128-\191]*$", "") .. "…" or source) .. "” isn't a valid value. Strings need quotes."
 end
---: is_function(value_at, { Reader, Number }, { String, Number, Number, Optional(String) })
 
-local function step_of(name) return "/" .. name:gsub("~", "~0"):gsub("/", "~1") end
---: is_function(step_of, { String }, { String })
+local function step_of(name)
+	--: is(name, String)
+	--: returns(String)
+	return "/" .. name:gsub("~", "~0"):gsub("/", "~1")
+end
 
 
 -- some: only so many entries of a list, from that place on, where the one with that index begins or the space before it.
 --: Some = { p = Number, index = Number, most = Number }
 local function read_inside(r, at, key, o, some)
 	--: is(r, Reader); is(at, Number); is(key, String); is(o, Options); is(some, Optional(Some))
+	--: returns(Listed)
 	local pause = o.pause
 	local kind = at == WHOLE and "file" or OPENS[byte_at(r, at + 1) or 0] or "file"
 	local items, entries, names, p, comments_seen = {}, {}, {}, at + 2, false
@@ -298,16 +302,19 @@ local function read_inside(r, at, key, o, some)
 		p = entry.last + 1
 	end
 end
---: is_function(read_inside, { Reader, Number, String, Options, Optional(Some) }, { Listed })
 
-local function is_open_kind(kind) return kind == "record" or kind == "list" end
---: is_function(is_open_kind, { String }, { Boolean })
+local function is_open_kind(kind)
+	--: is(kind, String)
+	--: returns(Boolean)
+	return kind == "record" or kind == "list"
+end
 
 -- A list of so many bytes is only read where somebody looks, if it's plain, and so is a file with a value on each line.
 local LONG = 32768
 
 local function inside_of(r, at, key, o)
 	--: is(r, Reader); is(at, Number); is(key, String); is(o, Options)
+	--: returns(Inside)
 	local has_lines = at == WHOLE
 	local close = (has_lines and o.has_lines or not has_lines and OPENS[byte_at(r, at + 1) or 0] == "list") and r.length - at >= LONG and brackets.close(r.content, at + 1, has_lines) or nil
 	local ends = has_lines and r.length or close and close.at
@@ -315,6 +322,7 @@ local function inside_of(r, at, key, o)
 	local known, count = {}, close.count --: is(known, Map(Number, Entry))
 	local function entry(i)
 		--: is(i, Number)
+		--: returns(Optional(Entry))
 		if i < 1 or i > count then return nil end
 		local there = known[i]
 		if there then return there end
@@ -323,7 +331,6 @@ local function inside_of(r, at, key, o)
 		if there then known[i] = there end
 		return there
 	end
-	--: is_function(entry, { Number }, { Optional(Entry) })
 	return { at = at, key = key, kind = has_lines and "file" or "list", count = count, size = count, entry = entry, item = entry, item_at = function(place)
 		--: is(place, Number)
 		if place <= at then return 0 end
@@ -336,11 +343,11 @@ local function inside_of(r, at, key, o)
 		return i and i < count and i + 1 or nil
 	end, ends = ends, is_closed = not has_lines, listed = nil }
 end
---: is_function(inside_of, { Reader, Number, String, Options }, { Inside })
 
 -- All that is wrong in what begins at `at` and is over at `to`, into found. known: what of it has been read already. Tells whether all that is in brackets ends where these do: with a text that isn't closed, it may not.
 local function look(r, at, to, key, o, known, found)
 	--: is(r, Reader); is(at, Number); is(to, Number); is(key, String); is(o, Options); is(known, Map(Number, Inside)); is(found, List(language.Mistake))
+	--: returns(Boolean)
 	local there = known[at]
 	local listed = there and there.listed or read_inside(r, at, key, o, nil)
 	local is_straight = at == WHOLE or listed.is_closed and listed.ends == to - 1 or not listed.is_closed and brackets.close(r.content, at + 1, false).at == nil
@@ -351,7 +358,6 @@ local function look(r, at, to, key, o, known, found)
 	end
 	return is_straight
 end
---: is_function(look, { Reader, Number, Number, String, Options, Map(Number, Inside), List(language.Mistake) }, { Boolean })
 
 -- Writing --------------------------------------------------------------------------------------
 -- In here, places are those of data.language: from 0, and `to` isn't one of it any more.
@@ -361,13 +367,13 @@ local quoted = parts.quoted
 -- text: what `inside` was read from; head: how the file begins.
 local function colon_of(text, inside, head)
 	--: is(text, String); is(inside, Listed); is(head, String)
+	--: returns(String)
 	for _, one in ipairs(inside.entries) do
 		local between = one.name and sub(text, one.name_to + 1, one.value_from) or ""
 		if between:find("^[ \t]*:[ \t]*$") then return between end
 	end
 	return head:match('^[^\n]-"([ \t]*:[ \t]*)["%d{%[tfn-]') or head:match('\n[ \t]*"[^"\n]*"([ \t]*:[ \t]*)["%d{%[tfn-]') or ": "
 end
---: is_function(colon_of, { String, Listed, String }, { String })
 
 -- A part of the text with some neighbors in one list or record, whose places are counted from where it begins, at `lo`. first: the index of the first of them.
 --: Window = { text = String, lo = Number, now = Listed, first = Number }
@@ -376,6 +382,7 @@ local LINE = 65536
 
 local function line_from(r, at)
 	--: is(r, Reader); is(at, Number)
+	--: returns(Number)
 	at = max(0, at)
 	for from = at, max(0, at - LINE), -1 do if from == 0 or byte_at(r, from) == NEWLINE then return from end end
 	-- With something before it, so that it isn't taken for the first in its line.
@@ -383,24 +390,24 @@ local function line_from(r, at)
 	while from > 0 and find(cut(r, from + 1, from + 1), "%s") do from = from - 1 end
 	return from
 end
---: is_function(line_from, { Reader, Number }, { Number })
 local function line_to(r, at)
 	--: is(r, Reader); is(at, Number)
+	--: returns(Number)
 	local newline = find(cut(r, at + 1, min(r.length, at + LINE)), "\n", 1, true)
 	return newline and at + newline or min(r.length, at + LINE)
 end
---: is_function(line_to, { Reader, Number }, { Number })
 
 local function moved(one, by)
 	--: is(one, Entry); is(by, Number)
+	--: returns(Entry)
 	local comma = one.comma
 	return { key = one.key, kind = one.kind, name = one.name, name_from = one.name_from + by, name_to = one.name_to + by, value_from = one.value_from + by, value_to = one.value_to + by, from = one.from + by, to = one.to + by, first = one.first + by, last = one.last + by, index = one.index, count = one.count, comma = comma and comma + by, has_above = one.has_above, behind = one.behind, why = one.why, note = one.note }
 end
---: is_function(moved, { Entry, Number }, { Entry })
 
 -- The entries from i to j, or all, if what they are in was read at once.
 local function window(r, inside, i, j, o)
 	--: is(r, Reader); is(inside, Inside); is(i, Number); is(j, Number); is(o, Options)
+	--: returns(Window)
 	local listed, lo, hi, first = inside.listed, 0, r.length, 1
 	if listed then
 		if inside.at ~= WHOLE then lo, hi = line_from(r, inside.at), line_to(r, inside.ends) end
@@ -422,7 +429,6 @@ local function window(r, inside, i, j, o)
 	end
 	return { text = cut(r, lo + 1, hi), lo = lo, now = { at = inside.at - lo, key = inside.key, kind = inside.kind, items = items, entries = entries, ends = inside.ends - lo, is_closed = inside.is_closed }, first = first }
 end
---: is_function(window, { Reader, Inside, Number, Number, Options }, { Window })
 
 return function(o)
 	--: is(o, Options)
@@ -433,35 +439,36 @@ return function(o)
 	--: Meant = { name = String, value = String }
 	local function meant_by(text, one)
 		--: is(text, String); is(one, Entry)
+		--: returns(Meant)
 		return { name = sub(text, one.name_from + 1, one.name_to), value = sub(text, one.value_from + 1, one.value_to) }
 	end
-	--: is_function(meant_by, { String, Entry }, { Meant })
 	local function wanted_of(w)
 		--: is(w, Window)
+		--: returns(List(Meant))
 		local wanted = {} --: is(wanted, List(Meant))
 		for i, one in ipairs(w.now.entries) do wanted[i] = meant_by(w.text, one) end
 		return wanted
 	end
-	--: is_function(wanted_of, { Window }, { List(Meant) })
 	-- The text with these parts, whose places are counted from lo.
 	local function changed(content, lo, made)
 		--: is(content, Pieces); is(lo, Number); is(made, List(Part))
+		--: returns(Pieces)
 		for i = #made, 1, -1 do
 			local one = made[i]
 			if one then content = pieces.replaced(content, lo + one.pos, lo + one.pos + #one.removed, one.inserted) end
 		end
 		return content
 	end
-	--: is_function(changed, { Pieces, Number, List(Part) }, { Pieces })
 	local function comments_of(inside)
 		--: is(inside, Inside)
+		--: returns(Number)
 		local listed = inside.listed
 		return listed and parts.comments_in(listed) or 0
 	end
-	--: is_function(comments_of, { Inside }, { Number })
 	-- The edit, if the text then says just that in this part of the list or record, which is as long as it has to be and closes where it did. All else is the same text, and so it says the same. about: which of `wanted` it was about.
 	local function done(r, inside, w, made, wanted, lost, about)
 		--: is(r, Reader); is(inside, Inside); is(w, Window); is(made, List(Part)); is(wanted, List(Meant)); is(lost, Number); is(about, Number)
+		--: returns(Optional(Edit), Optional(String))
 		made = in_order(made)
 		local first, last, by = made[1], made[#made], 0
 		if not first or not last then return nil, parts.NO_CHANGE end
@@ -484,11 +491,11 @@ return function(o)
 		for i, each in ipairs(made) do out[i] = { pos = w.lo + each.pos, removed = each.removed, inserted = each.inserted } end
 		return { parts = out, key = one and one.key or nil, after = one and one.value_from or inside.at, lost = lost }, nil
 	end
-	--: is_function(done, { Reader, Inside, Window, List(Part), List(Meant), Number, Number }, { Optional(Edit), Optional(String) })
 
 	-- What is wrong now, by what was wrong before: only what is around the change is looked at.
 	local function carried(r, inside, known, before)
 		--: is(r, Reader); is(inside, Function({ Number, String }, { Inside })); is(known, Map(Number, Inside)); is(before, Before)
+		--: returns(Optional(List(language.Mistake)))
 		local all, from, to, by = before.doc.found(), before.from, before.to, before.by
 		if not all then return nil end
 		-- The innermost that has the change in it, and closes where it did.
@@ -548,16 +555,17 @@ return function(o)
 		take(hi, math.huge, by)
 		return out
 	end
-	--: is_function(carried, { Reader, Function({ Number, String }, { Inside }), Map(Number, Inside), Before }, { Optional(List(language.Mistake)) })
 
 	local function read(content, before)
 		--: is(content, Pieces); is(before, Optional(Before))
+		--: returns(Doc)
 		local r, known, was = reader(content), {}, checked --: is(known, Map(Number, Inside))
 		if was and pieces.is_equal(was.r.content, content) then
 			r, known[was.inside.at] = was.r, was.inside
 		end
 		local function inside(at, key)
 			--: is(at, Number); is(key, String)
+			--: returns(Inside)
 			local there = known[at]
 			if not there or there.key ~= key then
 				there = inside_of(r, at, key, o)
@@ -565,9 +573,9 @@ return function(o)
 			end
 			return there
 		end
-		--: is_function(inside, { Number, String }, { Inside })
 		local function around(place)
 			--: is(place, Number)
+			--: returns(List(Entry))
 			local out, now = {}, inside(WHOLE, "")
 			--: is(out, List(Entry))
 			while true do
@@ -578,10 +586,10 @@ return function(o)
 				now = inside(one.value_from, one.key)
 			end
 		end
-		--: is_function(around, { Number }, { List(Entry) })
 		-- The list or record that an entry is in.
 		local function above(entry)
 			--: is(entry, Entry)
+			--: returns(Optional(Inside))
 			local path = around(entry.from)
 			for i, one in ipairs(path) do
 				if one.key == entry.key then
@@ -591,13 +599,15 @@ return function(o)
 			end
 			return nil
 		end
-		--: is_function(above, { Entry }, { Optional(Inside) })
 		-- How the file begins, for what it's written like.
-		local function head() return cut(r, 1, min(r.length, LINE)) end
-		--: is_function(head, {}, { String })
+		local function head()
+			--: returns(String)
+			return cut(r, 1, min(r.length, LINE))
+		end
 		local mistakes, is_straight = nil, true --: is(mistakes, Optional(List(language.Mistake)))
 		local function find_mistakes(pause)
 			--: is(pause, Optional(Function({}, {})))
+			--: returns(List(language.Mistake))
 			local there = mistakes
 			if there then return there end
 			local found = {} --: is(found, List(language.Mistake))
@@ -607,7 +617,6 @@ return function(o)
 			mistakes, is_straight = found, so
 			return found
 		end
-		--: is_function(find_mistakes, { Optional(Function({}, {})) }, { List(language.Mistake) })
 		if before then mistakes = carried(r, inside, known, before) end
 		local doc = nil --: is(doc, Optional(Doc))
 		local own = { content = content, between = function(from, to) return cut(r, from + 1, to) end, whole = function() return pieces.whole(content) end, inside = inside, around = around, mistakes = find_mistakes, apart = function() return read(content, nil) end, found = function() return is_straight and mistakes or nil end, set = function(entry, source)
@@ -789,16 +798,15 @@ return function(o)
 		doc = own
 		return own
 	end
-	--: is_function(read, { Pieces, Optional(Before) }, { Doc })
 
 	local function whole_of(source)
 		--: is(source, String)
+		--: returns(Listed, Number)
 		local options, found = { has_lines = true, is_loose = true }, {} --: is(options, Options); is(found, List(language.Mistake))
 		local r = reader(pieces.of(source))
 		look(r, WHOLE, r.length, "", options, {}, found)
 		return read_inside(r, WHOLE, "", options, nil), #found
 	end
-	--: is_function(whole_of, { String }, { Listed, Number })
 	local own = { read = read, typed_of = function(doc, entry)
 		--: is(doc, Doc); is(entry, Entry)
 		local source = doc.between(entry.value_from, entry.value_to)

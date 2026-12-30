@@ -40,9 +40,9 @@ local GENERIC, CONTROL = 16, 16
 
 local function trouble(kind, text, code)
 	--: is(kind, String); is(text, String); is(code, Number)
+	--: returns(Trouble)
 	return { kind = kind, text = text, code = code }
 end
---: is_function(trouble, { String, String, Number }, { Trouble })
 
 return function(opts)
 	--: is(opts, Options)
@@ -194,6 +194,7 @@ return function(opts)
 
 	function M.connect(name)
 		--: is(name, String)
+		--: returns(Optional(Connection), Optional(String))
 		local family, why = describe(name)
 		if not family then return nil, why end
 		local fd, reason = open(family.is_generic and GENERIC or family.protocol, 0)
@@ -234,7 +235,6 @@ return function(opts)
 		end)
 		return self
 	end
-	--: is_function(M.connect, { String }, { Optional(Connection), Optional(String) })
 
 	function M.events(heard)
 		--: is(heard, Function({ String, String, Map(String, String) }, {}))

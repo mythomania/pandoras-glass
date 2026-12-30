@@ -92,6 +92,7 @@ end
 
 function Menu:sub(item)
 	--: is(item, Item)
+	--: returns(Menu)
 	local sub, o = self.subs[item.key], self.o
 	if not sub then
 		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, asking = o.asking, timers = o.timers, rtl = o.rtl })
@@ -100,7 +101,6 @@ function Menu:sub(item)
 	end
 	return sub
 end
---: is_function(Menu.sub, { Menu, Item }, { Menu })
 
 local function hide_all(self)
 	--: is(self, Menu)
@@ -150,6 +150,7 @@ local function goes_to(from, to, box)
 	--: is(from, controls.Pointer)
 	--: is(to, controls.Pointer)
 	--: is(box, controls.Box)
+	--: returns(Boolean)
 	local edge = nil
 	--: is(edge, Optional(Number))
 	if box.x >= from.x then edge = box.x elseif box.x + box.w <= from.x then edge = box.x + box.w end
@@ -158,7 +159,6 @@ local function goes_to(from, to, box)
 	if part <= 0 or part > 1 then return false end
 	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.h - from.y) * part
 end
---: is_function(goes_to, { controls.Pointer, controls.Pointer, controls.Box }, { Boolean })
 
 -- After the delay, makes the item active and opens its submenu.
 local function rest(self, item)
@@ -219,16 +219,17 @@ end
 local function index_of(items, key)
 	--: is(items, List(Item))
 	--: is(key, Optional(String))
+	--: returns(Number)
 	for i, item in ipairs(items) do
 		if item.key == key then return i end
 	end
 	return 0
 end
---: is_function(index_of, { List(Item), Optional(String) }, { Number })
 
 local function key_down(self, e)
 	--: is(self, Menu)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local items = self.items()
 	local at, count, key, typed = index_of(items, self.active), #items, e.key, type_ahead.typed(e)
 	local item = items[at]
@@ -275,9 +276,9 @@ local function key_down(self, e)
 	end
 	return true
 end
---: is_function(key_down, { Menu, controls.Key }, { Boolean })
 
 function Menu:button()
+	--: returns(controls.Is)
 	local open = self:opened()
 	return {
 		role = "button", name = self.o.name, focusable = true, popup = "menu", expanded = open,
@@ -289,15 +290,15 @@ function Menu:button()
 		end,
 	}
 end
---: is_function(Menu.button, { Menu }, { controls.Is })
 
 function Menu:is()
+	--: returns(controls.Is)
 	return { role = "menu", name = self.o.name, key = function(e) return key_down(self, e) end }
 end
---: is_function(Menu.is, { Menu }, { controls.Is })
 
 function Menu:item(item)
 	--: is(item, Item)
+	--: returns(controls.Is)
 	local key = item.key
 	self.changes:read(key)
 	local sub, open = item.items and self:sub(item), nil
@@ -320,7 +321,6 @@ function Menu:item(item)
 		press = function(p) choose(self, item, false, p.device) end,
 	}
 end
---: is_function(Menu.item, { Menu, Item }, { controls.Is })
 
 M.Menu = Menu
 

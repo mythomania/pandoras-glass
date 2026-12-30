@@ -41,6 +41,7 @@ local LONG = 24
 
 local function kind_at(doc, one)
 	--: is(doc, language.Doc); is(one, language.Entry)
+	--: returns(Optional(Kind))
 	if one.kind ~= "record" then return nil end
 	for _, reader in ipairs(readers) do
 		local kind = reader.kind_of(doc, doc.inside(one.value_from, one.key))
@@ -48,10 +49,10 @@ local function kind_at(doc, one)
 	end
 	return nil
 end
---: is_function(kind_at, { language.Doc, language.Entry }, { Optional(Kind) })
 
 function M.find(doc, chain)
 	--: is(doc, language.Doc); is(chain, List(language.Entry))
+	--: returns(Optional(language.Entry))
 	for _, one in ipairs(chain) do if kind_at(doc, one) then return one end end
 	-- Breadth first, only through records.
 	local level, unplaced, left = { doc.inside(language.WHOLE, "") }, nil, MOST --: is(level, List(language.Inside)); is(unplaced, Optional(language.Entry))
@@ -71,10 +72,10 @@ function M.find(doc, chain)
 	end
 	return unplaced
 end
---: is_function(M.find, { language.Doc, List(language.Entry) }, { Optional(language.Entry) })
 
 function M.read(doc, one)
 	--: is(doc, language.Doc); is(one, language.Entry)
+	--: returns(Optional(graphs.Graph), Optional(String))
 	for _, reader in ipairs(readers) do
 		if not reader.kind_of(doc, doc.inside(one.value_from, one.key)) then continue end
 		local found, why = reader.read(doc.between(one.value_from, one.value_to))
@@ -83,7 +84,6 @@ function M.read(doc, one)
 	end
 	return nil, "it isn't a graph"
 end
---: is_function(M.read, { language.Doc, language.Entry }, { Optional(graphs.Graph), Optional(String) })
 
 local NONE = {} --: is(NONE, looks.Rule)
 local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
@@ -91,15 +91,16 @@ local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
 local rules = {} --: is(rules, Map(String, looks.Rule))
 local function rule_of(name, before, color)
 	--: is(name, String); is(before, Optional(Number)); is(color, Optional(looks.Color))
+	--: returns(looks.Rule)
 	local text = ("%s %s %s"):format(name, before or "", color and color.value or "")
 	local known = rules[text] or { name = name, before = before, color = color } --: is(known, looks.Rule)
 	rules[text] = known
 	return known
 end
---: is_function(rule_of, { String, Optional(Number), Optional(looks.Color) }, { looks.Rule })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(GraphView)
 	local graph, around, noted = o.graph, o.around, changes.new()
 	local plane, choice = around.kept:plane("graph"), around.kept:choice("graph")
 	local open, lines, index_of = {}, {}, {} --: is(open, Set(graphs.Node)); is(lines, List(Line)); is(index_of, Map(String, Number))
@@ -118,9 +119,9 @@ function M.new(o)
 	end
 	local function links_of(line)
 		--: is(line, Line)
+		--: returns(List(graphs.Link))
 		return (linked[line.node] or {})[(line.part == "input" and "i" or "o") .. line.index] or {}
 	end
-	--: is_function(links_of, { Line }, { List(graphs.Link) })
 
 	local function update()
 		lines, index_of = {}, {}
@@ -152,10 +153,10 @@ function M.new(o)
 
 	local function line_of(key)
 		--: is(key, Optional(String))
+		--: returns(Optional(Line))
 		noted:read("lines")
 		return key and lines[index_of[key] or 0] or nil
 	end
-	--: is_function(line_of, { Optional(String) }, { Optional(Line) })
 	local function toggle(node, is_open)
 		--: is(node, graphs.Node); is(is_open, Boolean)
 		if (open[node] == true) == is_open then return end
@@ -187,8 +188,11 @@ function M.new(o)
 			around.timers:after(0, function() if choice.active == below then choice:activate(key) end end)
 		end)
 	end
-	local function has_more(node) return #node.values + #node.inputs + #node.outputs > 0 end
-	--: is_function(has_more, { graphs.Node }, { Boolean })
+	local function has_more(node)
+		--: is(node, graphs.Node)
+		--: returns(Boolean)
+		return #node.values + #node.inputs + #node.outputs > 0
+	end
 
 	local source = { count = function()
 		noted:read("lines")
@@ -209,6 +213,7 @@ function M.new(o)
 	end } --: is(source, controls.Source)
 
 	local function copied()
+		--: returns(Optional(String), String)
 		local out, said = {}, nil --: is(out, List(String)); is(said, Optional(String))
 		for _, line in ipairs(lines) do
 			if not choice:has(line.key) then continue end
@@ -227,7 +232,6 @@ function M.new(o)
 		local count = choice.count
 		return table.concat(out, "\n"), count > 1 and count .. " entries" or said or ""
 	end
-	--: is_function(copied, {}, { Optional(String), String })
 
 	local list = nil --: is(list, Optional(lists.ListBox))
 	local function ask() if list then list:ask() end end
@@ -300,13 +304,13 @@ function M.new(o)
 		around.say("Not found")
 	end
 	local function end_search()
+		--: returns(Boolean)
 		if not searched then return false end
 		searched = nil
 		o.wrote()
 		ask()
 		return true
 	end
-	--: is_function(end_search, {}, { Boolean })
 
 	local drawing, drawn_with, large, large_of = nil, nil, nil, nil --: is(drawing, Optional(drawings.Drawing)); is(drawn_with, Optional(drawings.Colors)); is(large, Optional(shown.Large)); is(large_of, Optional(graphs.Node))
 	local marks = {} --: is(marks, List(planes.Mark))
@@ -314,8 +318,12 @@ function M.new(o)
 
 	local function row_in(sheet)
 		--: is(sheet, looks.Sheet)
-		local function pale(name) return rule_of(name, 0.75, (sheet.much or NONE).color) end
-		--: is_function(pale, { String }, { looks.Rule })
+		--: returns(Function({ String }, { List(things.Cell) }))
+		local function pale(name)
+			--: is(name, String)
+			--: returns(looks.Rule)
+			return rule_of(name, 0.75, (sheet.much or NONE).color)
+		end
 		return function(key)
 			--: is(key, String)
 			local line = line_of(key)
@@ -351,7 +359,6 @@ function M.new(o)
 			return out
 		end
 	end
-	--: is_function(row_in, { looks.Sheet }, { Function({ String }, { List(things.Cell) }) })
 	-- A table's rows are kept as long as this function is the same.
 	local row, row_with = nil, nil --: is(row, Optional(Function({ String }, { List(things.Cell) }))); is(row_with, Optional(looks.Sheet))
 
@@ -397,6 +404,5 @@ function M.new(o)
 			side = { kind = "group", key = "outline", label = "Nodes", children = { { kind = "table", key = "nodes", look = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
 	end }
 end
---: is_function(M.new, { Options }, { GraphView })
 
 return M

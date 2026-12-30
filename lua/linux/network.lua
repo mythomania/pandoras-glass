@@ -36,6 +36,7 @@ return function(opts)
 	local trusted = nil
 	--: is(trusted, Optional(tls.Trust))
 	local function trust()
+		--: returns(Optional(tls.Trust), Optional(String))
 		local library = opts.tls
 		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
@@ -46,7 +47,6 @@ return function(opts)
 		end
 		return nil, "this system has no trusted root certificates"
 	end
-	--: is_function(trust, {}, { Optional(tls.Trust), Optional(String) })
 	local network = { to = to, trust = trust, tools = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
 		secure = function(host, port, is_allowed)
 			--: is(host, String)

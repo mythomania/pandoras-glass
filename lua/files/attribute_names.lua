@@ -21,6 +21,7 @@ local COMMENT_NAME = "comment"
 -- The names in a list with commas, without the blanks around them, each once.
 local function tags_of(text)
 	--: is(text, String)
+	--: returns(List(String), Set(String))
 	local out, has = {}, {} --: is(out, List(String)); is(has, Set(String))
 	for one in text:gmatch("[^,]+") do
 		local name = one:match("^%s*(.-)%s*$") or ""
@@ -28,10 +29,10 @@ local function tags_of(text)
 	end
 	return out, has
 end
---: is_function(tags_of, { String }, { List(String), Set(String) })
 
 function M.read(attributes)
 	--: is(attributes, List(NamedText))
+	--: returns(List(NamedText))
 	local out = {} --: is(out, List(NamedText))
 	for _, one in ipairs(attributes) do
 		if one.name == M.TAGS then
@@ -42,10 +43,10 @@ function M.read(attributes)
 	end
 	return out
 end
---: is_function(M.read, { List(NamedText) }, { List(NamedText) })
 
 function M.write(attributes, change)
 	--: is(attributes, List(NamedText)); is(change, named_texts.Change)
+	--: returns(Optional(Written), Optional(String))
 	local tags, has_tag, is_there, tags_text = {}, {}, {}, nil
 	--: is(tags, List(String)); is(has_tag, Set(String)); is(is_there, Set(String)); is(tags_text, Optional(String))
 	for _, one in ipairs(attributes) do
@@ -85,6 +86,5 @@ function M.write(attributes, change)
 	elseif after ~= before then set[#set + 1] = { name = M.TAGS, text = after } end
 	return { set = set, remove = remove }, nil
 end
---: is_function(M.write, { List(NamedText), named_texts.Change }, { Optional(Written), Optional(String) })
 
 return M

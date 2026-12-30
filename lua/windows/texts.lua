@@ -11,13 +11,14 @@ return function(c, memory)
 	--: is(memory, memories.Memory)
 	local function why(code)
 		--: is(code, Optional(Number))
+		--: returns(String)
 		if not code then return "unknown error" end
 		local room = memory.Bytes(1024)
 		return room:text(0, math.min(c.win_message(math.abs(code), room), 1024))
 	end
-	--: is_function(why, { Optional(Number) }, { String })
 	local function take(write)
 		--: is(write, Function({ memories.Bytes }, { Optional(Number), Optional(Number) }))
+		--: returns(Optional(String), Optional(Number))
 		local size = 1024
 		while true do
 			local room = memory.Bytes(size)
@@ -27,6 +28,5 @@ return function(c, memory)
 			size = length
 		end
 	end
-	--: is_function(take, { Function({ memories.Bytes }, { Optional(Number), Optional(Number) }) }, { Optional(String), Optional(Number) })
 	return { why = why, take = take }
 end

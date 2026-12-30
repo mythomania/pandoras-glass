@@ -57,6 +57,7 @@ end } --: is(FULL, elements.Arrange)
 -- The others share the rest in a grid of cells that are as near to square as it goes.
 local function split(is_tight, too_high)
 	--: is(is_tight, Boolean); is(too_high, Function({}, {}))
+	--: returns(elements.Arrange)
 	local own = { widths = function() return 0, 0 end, place = function(children, room)
 		local w, h, count = room.w, room.h or 0, children.count - 1
 		local below, most = children.at(children.count), math.floor((room.h or 0) * MOST_BELOW)
@@ -80,7 +81,6 @@ local function split(is_tight, too_high)
 	end } --: is(own, elements.Arrange)
 	return own
 end
---: is_function(split, { Boolean, Function({}, {}) }, { elements.Arrange })
 local EMPTY = { kind = "group", arrange = FULL, children = {} } --: is(EMPTY, elements.Element)
 
 return function(o)
@@ -131,6 +131,7 @@ return function(o)
 	end
 	local function want(all)
 		--: is(all, List(Thing))
+		--: returns()
 		local ats = {} --: is(ats, List(String))
 		for i, one in ipairs(all) do ats[i] = one.at .. "\n" end
 		local at = table.concat(ats)
@@ -144,7 +145,6 @@ return function(o)
 		if waiting then all_timers:stop(waiting) end
 		waiting = all_timers:after(SETTLED_MS, follow)
 	end
-	--: is_function(want, { List(Thing) }, {})
 	-- What is said of several: made again SETTLED_MS after anything of it was different, as moving through a folder with Shift and the arrow keys changes it at each step.
 	local facts, facts_due = nil, nil --: is(facts, Optional(Facts)); is(facts_due, Optional(timers.Timer))
 	-- The one that the page was last made of, for the pictures of its tiles.
@@ -166,6 +166,7 @@ return function(o)
 	-- that is shown in the window has it too, so that a preview there takes that room instead of more, and hiding one gives it back.
 	local was_shown = side.wide() ~= nil
 	local function grown()
+		--: returns(Optional({ w = Number, by = Number }))
 		local kept = options.remembered[GREW]
 		if type(kept) == "table" and kept.is == "object" then
 			local w, by = kept.fields.w, kept.fields.by
@@ -173,7 +174,6 @@ return function(o)
 		else end
 		return nil
 	end
-	--: is_function(grown, {}, { Optional({ w = Number, by = Number }) })
 	local function resize(by)
 		--: is(by, Number)
 		local window = o.window()
@@ -198,6 +198,7 @@ return function(o)
 	-- is_whole: everything is always seen, and it's as high as that takes; else it scrolls in the room it gets.
 	local function page(is_whole)
 		--: is(is_whole, Boolean)
+		--: returns(things.Page)
 		noted:read("says")
 		noted:read("facts")
 		local ask = side.wide() and side.several
@@ -207,10 +208,10 @@ return function(o)
 		local look, now = several.look, facts
 		local children = {} --: is(children, List(things.Thing))
 		local function whole()
+			--: returns(things.Page)
 			local all = { kind = "group", key = "several", look = look.several, children = children } --: is(all, things.Thing)
 			return { title = "", look = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all }
 		end
-		--: is_function(whole, {}, { things.Page })
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
 		local said = { { kind = "text", key = "count", look = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.Thing))
 		-- Until it has stayed the same for a moment, only how many they are is said.
@@ -237,7 +238,6 @@ return function(o)
 		if #buttons > 0 then children[#children + 1] = { kind = "group", key = "actions", look = look.actions, label = "Actions", children = buttons } end
 		return whole()
 	end
-	--: is_function(page, { Boolean }, { things.Page })
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
 	local ground_whole = shown.new({ person = o.person, kept = keeping.new(nil), page = function() return page(true) end })
 	local NEEDED = split(false, function()
@@ -257,6 +257,7 @@ return function(o)
 		return several.documents(name)
 	end })
 	local function pane()
+		--: returns(elements.Element)
 		noted:read("current")
 		noted:read("tight")
 		local chosen = o.things.chosen()
@@ -280,12 +281,11 @@ return function(o)
 		children[#children + 1] = is_tight and says_part or elements.part("says_whole", ground_whole)
 		return { kind = "group", arrange = is_tight and TIGHT or NEEDED, children = children }
 	end
-	--: is_function(pane, { String }, { elements.Element })
 	local function width_in(w)
 		--: is(w, Number)
+		--: returns(Number)
 		return math.floor(math.max(math.min(LEAST, w / 2), math.min(dragged or side.wide() or 0, w - EDGE - math.min(LEAST, w / 2))))
 	end
-	--: is_function(width_in, { Number }, { Number })
 	local arrange = { widths = function() return 0, 0 end, place = function(children, room)
 		local w, h, wide = room.w, room.h or 0, 0
 		local content, edge, preview = children.at(1), children.count > 1 and children.at(2) or nil, children.count > 2 and children.at(3) or nil
@@ -303,13 +303,14 @@ return function(o)
 	end } --: is(arrange, elements.Arrange)
 	-- Another one for another width, as only that has it arranged again.
 	local function arrange_now()
+		--: returns(elements.Arrange)
 		return { widths = arrange.widths, place = arrange.place }
 	end
-	--: is_function(arrange_now, {}, { elements.Arrange })
 	local held_x = 0
 	-- Its own box moves along while it's dragged, so the pointer is where that is now, and as far from its left edge as it was pressed.
 	local function drag(d)
 		--: is(d, controls.Drag)
+		--: returns()
 		local window = o.window()
 		if not window then return end
 		if d.start then held_x = d.x end
@@ -323,9 +324,9 @@ return function(o)
 		else dragged = wide end
 		noted:wrote("wide")
 	end
-	--: is_function(drag, { controls.Drag }, {})
 	local function around(root)
 		--: is(root, Function({ String }, { elements.Element }))
+		--: returns(Function({ String }, { elements.Element }))
 		local content = elements.part("content", root)
 		content.key = nil
 		return function()
@@ -347,7 +348,6 @@ return function(o)
 			return { kind = "group", arrange = arrange_now(), children = children }
 		end
 	end
-	--: is_function(around, { Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) })
 	local out = nested.route(options, function()
 		local all = {} --: is(all, List(nested.Nested))
 		for i, each in ipairs(currents) do all[i] = each.one end

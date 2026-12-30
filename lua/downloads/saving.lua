@@ -19,14 +19,15 @@ return function(tools, visitor, address, place, told)
 	--: is(running, Optional(results.Running))
 	local function fail(result)
 		--: is(result, results.Trouble)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		local own, asking = writing, running
 		if asking then asking.stop() end
 		if own then own.give_up(function() told(result) end) else tools.wake(function() told(result) end, tools.now_ms()) end
 	end
-	--: is_function(fail, { results.Trouble }, {})
 	local function go_on()
+		--: returns()
 		if is_over or is_writing or #waiting == 0 and not ended then return end
 		local own = writing
 		if not own then
@@ -65,7 +66,6 @@ return function(tools, visitor, address, place, told)
 			go_on()
 		end)
 	end
-	--: is_function(go_on, {}, {})
 	running = visitor.ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(_, head)
 		if head.status < 200 or head.status > 299 then status = ("%d %s"):format(head.status, head.reason) end
 		total = tonumber(head.headers["content-length"] or "")

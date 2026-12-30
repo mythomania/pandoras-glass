@@ -55,6 +55,7 @@ local M = {}
 function M.same(a, b)
 	--: is(a, Value)
 	--: is(b, Value)
+	--: returns(Boolean)
 	if a.is == "yes or no" then return b.is == "yes or no" and a.yes == b.yes
 	elseif a.is == "number" then return b.is == "number" and a.number == b.number
 	elseif a.is == "text" then return b.is == "text" and a.text == b.text
@@ -63,15 +64,14 @@ function M.same(a, b)
 	for i, one in ipairs(a.texts) do if b.texts[i] ~= one then return false end end
 	return true
 end
---: is_function(M.same, { Value, Value }, { Boolean })
 
 function M.changed(takes_effect, is_overruled)
 	--: is(takes_effect, Moment)
 	--: is(is_overruled, Boolean)
+	--: returns(results.Done(Changed))
 	local changed = { takes_effect = takes_effect, is_overruled = is_overruled } --: is(changed, Changed)
 	return results.done(changed)
 end
---: is_function(M.changed, { Moment, Boolean }, { results.Done(Changed) })
 
 local function has(list, text)
 	--: is(list, List(String))
@@ -83,6 +83,7 @@ end
 function M.problem_of(value, allowed)
 	--: is(value, Value)
 	--: is(allowed, Allowed)
+	--: returns(Optional(String))
 	if allowed.is == "anything" or value.is == "other" then return nil end
 	if allowed.is == "yes or no" then
 		if value.is ~= "yes or no" then return "it can only be yes or no" end
@@ -107,12 +108,12 @@ function M.problem_of(value, allowed)
 	end
 	return nil
 end
---: is_function(M.problem_of, { Value, Allowed }, { Optional(String) })
 
 function M.find(list, name, told)
 	--: is(list, Settings)
 	--: is(name, String)
 	--: is(told, results.Told(Setting))
+	--: returns(Running)
 	return results.list_all(list.list, function(result)
 		--: is(result, results.Result(List(Setting)))
 		if result.is ~= "done" then return told(result) end
@@ -120,12 +121,12 @@ function M.find(list, name, told)
 		told(results.failed("there is no such setting: " .. name))
 	end)
 end
---: is_function(M.find, { Settings, String, results.Told(Setting) }, { Running })
 
 local function typed(setting, read, write)
 	--: is(setting, Setting)
 	--: is(read, Function({ Value }, { Optional(T) }))
 	--: is(write, Function({ T }, { Value }))
+	--: returns(Typed(T))
 	return { setting = setting, find_value = function(told)
 		--: is(told, results.Told(Optional(T)))
 		return setting.find_state(function(result)
@@ -139,10 +140,10 @@ local function typed(setting, read, write)
 		end)
 	end, change = function(value, told) return setting.change(write(value), told) end }
 end
---: is_function(typed, { Setting, Function({ Value }, { Optional(T) }), Function({ T }, { Value }) }, { Typed(T) })
 
 function M.as_yes_or_no(setting)
 	--: is(setting, Setting)
+	--: returns(Optional(Typed(Boolean)))
 	if setting.allowed.is ~= "yes or no" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
@@ -150,9 +151,9 @@ function M.as_yes_or_no(setting)
 		return nil
 	end, function(yes) return { is = "yes or no", yes = yes } end)
 end
---: is_function(M.as_yes_or_no, { Setting }, { Optional(Typed(Boolean)) })
 function M.as_number(setting)
 	--: is(setting, Setting)
+	--: returns(Optional(Typed(Number)))
 	if setting.allowed.is ~= "number" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
@@ -160,9 +161,9 @@ function M.as_number(setting)
 		return nil
 	end, function(number) return { is = "number", number = number } end)
 end
---: is_function(M.as_number, { Setting }, { Optional(Typed(Number)) })
 function M.as_text(setting)
 	--: is(setting, Setting)
+	--: returns(Optional(Typed(String)))
 	if setting.allowed.is ~= "text" and setting.allowed.is ~= "choice" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
@@ -170,9 +171,9 @@ function M.as_text(setting)
 		return nil
 	end, function(text) return { is = "text", text = text } end)
 end
---: is_function(M.as_text, { Setting }, { Optional(Typed(String)) })
 function M.as_texts(setting)
 	--: is(setting, Setting)
+	--: returns(Optional(Typed(List(String))))
 	if setting.allowed.is ~= "texts" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
@@ -180,6 +181,5 @@ function M.as_texts(setting)
 		return nil
 	end, function(texts) return { is = "texts", texts = texts } end)
 end
---: is_function(M.as_texts, { Setting }, { Optional(Typed(List(String))) })
 
 return M

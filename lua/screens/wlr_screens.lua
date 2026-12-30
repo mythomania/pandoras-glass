@@ -39,6 +39,7 @@ local function connect(tools, reach, wants_powers, hearing)
 	--: is(reach, streams.Reach)
 	--: is(wants_powers, Boolean)
 	--: is(hearing, Hearing)
+	--: returns(Connection)
 	local input, link, is_closed, last = "", nil, false, ALL_TOLD
 	--: is(link, Optional(streams.Link))
 	local handlers = {} --: is(handlers, Map(Number, Function({ Number, String }, {})))
@@ -57,26 +58,26 @@ local function connect(tools, reach, wants_powers, hearing)
 	local function finish(why, is_refused)
 		--: is(why, String)
 		--: is(is_refused, Boolean)
+		--: returns()
 		if is_closed then return end
 		close()
 		hearing.ended(why, is_refused)
 	end
-	--: is_function(finish, { String, Boolean }, {})
 	local function say(object, number, content)
 		--: is(object, Number)
 		--: is(number, Number)
 		--: is(content, String)
+		--: returns()
 		local own = link
 		if own then own:send(wire.u32(object) .. wire.u32((8 + #content) * 65536 + number) .. content) end
 	end
-	--: is_function(say, { Number, Number, String }, {})
 	local function new(heard)
 		--: is(heard, Function({ Number, String }, {}))
+		--: returns(Number)
 		last = last + 1
 		handlers[last] = heard
 		return last
 	end
-	--: is_function(new, { Function({ Number, String }, {}) }, { Number })
 	local connection = { close = close, new = new, say = say, heads = heads, powers = powers, manager = function() return manager end } --: is(connection, Connection)
 
 	local function drop(id)
@@ -131,9 +132,9 @@ local function connect(tools, reach, wants_powers, hearing)
 		--: is(interface, String)
 		--: is(version, Number)
 		--: is(id, Number)
+		--: returns()
 		say(REGISTRY, 0, wire.u32(number) .. wire.string(interface) .. wire.u32(version) .. wire.u32(id))
 	end
-	--: is_function(bind, { Number, String, Number, Number }, {})
 	local function hear_manager(number, content)
 		--: is(number, Number)
 		--: is(content, String)
@@ -229,13 +230,12 @@ local function connect(tools, reach, wants_powers, hearing)
 	end)
 	return connection
 end
---: is_function(connect, { results.Tools, streams.Reach, Boolean, Hearing }, { Connection })
 
 local function mode_of(mode)
 	--: is(mode, Mode)
+	--: returns(screens.Mode)
 	return { width_pixels = mode.width, height_pixels = mode.height, refreshes_per_second = mode.refresh / 1000 }
 end
---: is_function(mode_of, { Mode }, { screens.Mode })
 
 local function model_of(head)
 	--: is(head, Head)
@@ -251,6 +251,7 @@ return function(tools, reach)
 	local function told_of(connection, serial)
 		--: is(connection, Connection)
 		--: is(serial, Number)
+		--: returns(List(screens.Screen))
 		local all = {} --: is(all, List(screens.Screen))
 		for _, head in ipairs(connection.heads) do
 			local modes, shown = {}, nil
@@ -271,12 +272,12 @@ return function(tools, reach)
 		end
 		return all
 	end
-	--: is_function(told_of, { Connection, Number }, { List(screens.Screen) })
 
 	-- One connection for one thing. use(connection, serial): once all is known, and again whenever something changed, until it calls over(). commits: whether it is to change something from then on, which can't be stopped
 	local function once(told, use)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(use, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}))
+		--: returns(results.Running)
 		local is_over, is_committed = false, false
 		local connection = nil
 		--: is(connection, Optional(Connection))
@@ -289,12 +290,12 @@ return function(tools, reach)
 		end
 		local function lost(why)
 			--: is(why, String)
+			--: returns()
 			if is_over then return end
 			over()
 			if is_committed then return told({ is = "unclear", why = why }) end
 			told({ is = "not now", why = why, again_in_ms = nil })
 		end
-		--: is_function(lost, { String }, {})
 		late = function() lost("the desktop doesn't answer") end
 		tools.wake(late, tools.now_ms() + PATIENCE_MS)
 		connection = connect(tools, reach, true, { arranged = function(own, serial)
@@ -313,12 +314,12 @@ return function(tools, reach)
 			told({ is = "stopped" })
 		end }
 	end
-	--: is_function(once, { Function({ results.Trouble }, {}), Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}) }, { results.Running })
 
 	local function configure(placements, is_change, told)
 		--: is(placements, List(screens.Placement))
 		--: is(is_change, Boolean)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local is_asked = false
 		return once(told, function(connection, serial, over, commit)
 			if is_asked then return end
@@ -373,7 +374,6 @@ return function(tools, reach)
 			connection.say(own, is_change and SAY.apply or SAY.test, "")
 		end)
 	end
-	--: is_function(configure, { List(screens.Placement), Boolean, results.Told(results.Nothing) }, { results.Running })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(screens.Screen)))

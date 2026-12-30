@@ -48,37 +48,38 @@ local LONGEST = 160
 
 local function brief(text)
 	--: is(text, String)
+	--: returns(String)
 	local line = text:match("^%s*([^\r\n]*)") or ""
 	local short = texts.first(line, LONGEST)
 	return short == line and line or short .. "…"
 end
---: is_function(brief, { String }, { String })
 
 local function counted(count, one, many)
 	--: is(count, Number); is(one, String); is(many, String)
+	--: returns(String)
 	return count == 1 and "1 " .. one or json.number(count) .. " " .. many
 end
---: is_function(counted, { Number, String, String }, { String })
 
 local function numbers_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Number))
 	return attempt(function()
 		local out = {} --: is(out, Map(String, Number))
 		for tag, one in pairs(values.fields(value)) do out[tag] = values.number(one) end
 		return out
 	end) or {}
 end
---: is_function(numbers_of, { Optional(Json) }, { Map(String, Number) })
 local function json_of(numbers)
 	--: is(numbers, Map(String, Number))
+	--: returns(Json)
 	local out = {} --: is(out, Map(String, Json))
 	for tag, one in pairs(numbers) do out[tag] = one end
 	return { is = "object", fields = out }
 end
---: is_function(json_of, { Map(String, Number) }, { Json })
 
 function M.new(opener, installing)
 	--: is(opener, Opener); is(installing, Optional(installings.Installing))
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		if kinds.of(around.thing.name) ~= "font" then return told(nil) end
@@ -91,14 +92,15 @@ function M.new(opener, installing)
 		if type(first) == "number" and first >= 1 and first % 1 == 0 then index = first end
 
 		local function changed()
+			--: returns()
 			local now = opened
 			if now then now.shown:set(axes, features) end
 			noted:wrote("")
 			around.keep()
 		end
-		--: is_function(changed, {}, {})
 		local function set_axis(tag, value)
 			--: is(tag, String); is(value, Number)
+			--: returns()
 			local new = {} --: is(new, Map(String, Number))
 			for one, there in pairs(axes) do new[one] = there end
 			new[tag] = value
@@ -106,7 +108,6 @@ function M.new(opener, installing)
 			axes = new
 			changed()
 		end
-		--: is_function(set_axis, { String, Number }, {})
 
 		local field = around.kept:field("sample", { now_ms = around.now_ms, changed = function(read)
 			local now = opened
@@ -115,15 +116,16 @@ function M.new(opener, installing)
 		-- Where this font is installed; nil: that can't be known.
 		local installed = nil --: is(installed, Optional(installings.Found))
 		local function look_installed()
+			--: returns()
 			local own, path = face, installing and installing.path_of(around.at())
 			installed = installing and own and path and installing.find(path, own.family, own.style) or nil
 			noted:wrote("")
 		end
-		--: is_function(look_installed, {}, {})
 		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
 		local offered = "" --: is(offered, String)
 		local function show(new)
 			--: is(new, faces.Face)
+			--: returns()
 			local own = face
 			face = new
 			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
@@ -133,9 +135,9 @@ function M.new(opener, installing)
 			look_installed()
 			changed()
 		end
-		--: is_function(show, { faces.Face }, {})
 		local function pick_face(number)
 			--: is(number, Number)
+			--: returns()
 			local now = opened
 			if not now or number == index then return end
 			now.face(number, function(new, why)
@@ -144,17 +146,17 @@ function M.new(opener, installing)
 				show(new)
 			end)
 		end
-		--: is_function(pick_face, { Number }, {})
 
 		local function name_of(own)
 			--: is(own, faces.Face)
+			--: returns(String)
 			local name = own.family ~= "" and own.family or around.thing.name
 			return own.style ~= "" and name .. " " .. own.style or name
 		end
-		--: is_function(name_of, { faces.Face }, { String })
 		-- The named style that the axes are at.
 		local function style_now(own)
 			--: is(own, faces.Face)
+			--: returns(Optional(Number))
 			for number, style in ipairs(own.styles) do
 				local is_it = true
 				for _, axis in ipairs(own.axes) do is_it = is_it and (style.axes[axis.tag] or axis.default) == (axes[axis.tag] or axis.default) end
@@ -162,7 +164,6 @@ function M.new(opener, installing)
 			end
 			return nil
 		end
-		--: is_function(style_now, { faces.Face }, { Optional(Number) })
 
 		local function never() return false end
 		local face_chooser = { id = "font_face", label = around.label("font_face"), says = function()
@@ -200,10 +201,10 @@ function M.new(opener, installing)
 			changed()
 		end } --: is(style_chooser, choosers.Chooser)
 		local function usual_features()
+			--: returns()
 			features = {}
 			changed()
 		end
-		--: is_function(usual_features, {}, {})
 		local feature_chooser = { id = "font_features", label = around.label("font_features"), says = function()
 			noted:read("")
 			local count = 0
@@ -230,14 +231,15 @@ function M.new(opener, installing)
 		-- The same change with words of its own.
 		local function called(change, text)
 			--: is(change, way.Change); is(text, String)
+			--: returns(way.Change)
 			local function then_look(run)
 				--: is(run, Function({ Function({ Optional(String) }, {}) }, {}))
+				--: returns(Function({ Function({ Optional(String) }, {}) }, {}))
 				return function(hear) run(function(why)
 					look_installed()
 					hear(why)
 				end) end
 			end
-			--: is_function(then_look, { Function({ Function({ Optional(String) }, {}) }, {}) }, { Function({ Function({ Optional(String) }, {}) }, {}) })
 			local kept = change.kept
 			local new = { text = text, stop = change.stop, brought = change.brought, kept = kept and function()
 				local all = kept()
@@ -249,24 +251,26 @@ function M.new(opener, installing)
 			end or nil, back = then_look(change.back), forth = then_look(change.forth) } --: is(new, way.Change)
 			return new
 		end
-		--: is_function(called, { way.Change, String }, { way.Change })
 		local function heard(text)
 			--: is(text, String)
+			--: returns(Function({ Optional(way.Change), String }, {}))
 			return function(change, why)
 				if change then around.did(called(change, text)) end
 				if why ~= "" then around.say(why) end
 				look_installed()
 			end
 		end
-		--: is_function(heard, { String }, { Function({ Optional(way.Change), String }, {}) })
 		local function can_install()
+			--: returns(Boolean)
 			local now = installed
 			return installing ~= nil and now ~= nil and not now.own and not now.is_other_same and around.confirm ~= nil and around.change_files ~= nil and installing.can(around.thing.name)
 		end
-		--: is_function(can_install, {}, { Boolean })
-		local function can_uninstall() return installed ~= nil and installed.own ~= nil and around.confirm ~= nil and around.change_files ~= nil end
-		--: is_function(can_uninstall, {}, { Boolean })
+		local function can_uninstall()
+			--: returns(Boolean)
+			return installed ~= nil and installed.own ~= nil and around.confirm ~= nil and around.change_files ~= nil
+		end
 		local function install()
+			--: returns()
 			local own, confirm, files, to = face, around.confirm, around.change_files, installing
 			if not own or not confirm or not files or not to then return end
 			local name = "“" .. name_of(own) .. "”"
@@ -276,27 +280,29 @@ function M.new(opener, installing)
 				files.copy(around.thing, to.folder, heard("install " .. name))
 			end })
 		end
-		--: is_function(install, {}, {})
 		local function uninstall()
+			--: returns()
 			local own, confirm, files, from = face, around.confirm, around.change_files, installing
 			local path = installed and installed.own
 			if not own or not confirm or not files or not from or not path then return end
 			local name = "“" .. name_of(own) .. "”"
 			confirm({ question = "Uninstall " .. name .. "?", about = from.shown(path) .. " will be moved to the trash.", yes = "Uninstall", run = function() files.remove(path, heard("uninstall " .. name)) end })
 		end
-		--: is_function(uninstall, {}, {})
 
 		local function about(own)
 			--: is(own, faces.Face)
+			--: returns(String)
 			local out = {} --: is(out, List(String))
-			local function add(text) if text ~= "" then out[#out + 1] = text end end
-			--: is_function(add, { String }, {})
+			local function add(text)
+				--: is(text, String)
+				--: returns()
+				if text ~= "" then out[#out + 1] = text end
+			end
 			add(brief(own.version))
 			add(counted(own.characters, "character", "characters"))
 			add(counted(own.glyphs, "glyph", "glyphs"))
 			return table.concat(out, " · ")
 		end
-		--: is_function(about, { faces.Face }, { String })
 
 		opener.open(around, { set_axis = set_axis }, function(new, why)
 			if not new then
@@ -385,6 +391,5 @@ function M.new(opener, installing)
 	local own = { id = "font", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Opener, Optional(installings.Installing) }, { way.Way })
 
 return M

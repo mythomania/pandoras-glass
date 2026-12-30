@@ -21,41 +21,45 @@ local floor = math.floor
 
 local command = magick.itself
 
-local function number(value) return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value) end
---: is_function(number, { Number }, { String })
+local function number(value)
+	--: is(value, Number)
+	--: returns(String)
+	return value < 0 and ("(%.17g)"):format(value) or ("%.17g"):format(value)
+end
 local LETTERS = { red = "r", green = "g", blue = "b", opacity = "a" } --: is(LETTERS, Map(String, String))
 
 local function join(list, more)
 	--: is(list, Arguments)
 	--: is(more, Arguments)
+	--: returns(Arguments)
 	for _, one in ipairs(more) do list[#list + 1] = one end
 	return list
 end
---: is_function(join, { Arguments, Arguments }, { Arguments })
 
 -- The programs' formulas count pixels from 0, in the frame.
 local function language(step)
 	--: is(step, painting.CalculatedStep)
+	--: returns(formula_text.Language)
 	return { number = number, color_of = function(picture, channel) return ("u[%d].%s"):format(picture - 1, LETTERS[channel] or "r") end,
 		x_px = ("((i+%s)/%s)"):format(number(step.frame.left_px + 0.5), number(step.px_per_unit)), y_px = ("((j+%s)/%s)"):format(number(step.frame.top_px + 0.5), number(step.px_per_unit)),
 		least = function(a, b) return ("min(%s,%s)"):format(a, b) end, greatest = function(a, b) return ("max(%s,%s)"):format(a, b) end, power = function(a, b) return ("pow(%s,%s)"):format(a, b) end,
 		sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("((%s<%s)?%s:%s)"):format(a, b, c, d) end }
 end
---: is_function(language, { painting.CalculatedStep }, { formula_text.Language })
 
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 	local function input(image)
 		--: is(image, images.Image)
+		--: returns(workshops.Input)
 		return { ending = "rgba", content = images.text(image) }
 	end
-	--: is_function(input, { images.Image }, { workshops.Input })
 	-- Reads what input() wrote, as light if that is mixed.
 	local function read(names, frame, mixing)
 		--: is(names, List(String))
 		--: is(frame, images.Frame)
 		--: is(mixing, pictures.Mixing)
+		--: returns(Arguments)
 		local list = { command.size(("%dx%d"):format(frame.width_px, frame.height_px)), command.depth("16"), command.endian("LSB") } --: is(list, Arguments)
 		for _, name in ipairs(names) do list[#list + 1] = command.raw("rgba:" .. name) end
 		-- This changes all that have been read, so it comes once.
@@ -63,15 +67,15 @@ return function(workshop, memory)
 		if mixing == "light" then list[#list + 1] = command.colorspace("RGB") end
 		return list
 	end
-	--: is_function(read, { List(String), images.Frame, pictures.Mixing }, { Arguments })
 	local function empty(frame)
 		--: is(frame, images.Frame)
+		--: returns(Arguments)
 		return { command.size(("%dx%d"):format(frame.width_px, frame.height_px)), command.raw("xc:none"), command.alpha("set") }
 	end
-	--: is_function(empty, { images.Frame }, { Arguments })
 
 	local function calculated(step)
 		--: is(step, painting.CalculatedStep)
+		--: returns(Work)
 		local inputs, own = {}, language(step)
 		--: is(inputs, List(workshops.Input))
 		for i, image in ipairs(step.images) do inputs[i] = input(image) end
@@ -80,10 +84,10 @@ return function(workshop, memory)
 			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.written(step.red, own), formula_text.written(step.green, own), formula_text.written(step.blue, own), formula_text.written(step.opacity, own))) })
 		end }
 	end
-	--: is_function(calculated, { painting.CalculatedStep }, { Work })
 
 	local function work_of(step)
 		--: is(step, painting.Step)
+		--: returns(Work)
 		local frame = step.frame
 		if step.is == "calculated" then return calculated(step)
 		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
@@ -134,7 +138,6 @@ return function(workshop, memory)
 			end }
 		end
 	end
-	--: is_function(work_of, { painting.Step }, { Work })
 
 	return { name = "ImageMagick", most_off = 2 / 65535, why_not = function() return nil end, paint = function(step, told)
 		local work = work_of(step)

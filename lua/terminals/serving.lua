@@ -41,21 +41,21 @@ return function(options)
 		end
 		local function answer(id)
 			--: is(id, Number)
+			--: returns(wire.Out)
 			local out = wire.out()
 			out:number(id)
 			return out
 		end
-		--: is_function(answer, { Number }, { wire.Out })
 
 		local function number_of(own)
 			--: is(own, Terminal)
+			--: returns(Number)
 			for _, one in ipairs(known) do if one.terminal.is_same_as(own) then return one.number end end
 			last = last + 1
 			local new_one = { number = last, terminal = own } --: is(new_one, Known)
 			known[#known + 1] = new_one
 			return last
 		end
-		--: is_function(number_of, { Terminal }, { Number })
 		local function put(out, own)
 			--: is(out, wire.Out)
 			--: is(own, Terminal)
@@ -69,6 +69,7 @@ return function(options)
 		-- Tells how something without a value went.
 		local function plain(id)
 			--: is(id, Number)
+			--: returns(results.Told(Nothing))
 			local function told(result)
 				--: is(result, results.Result(Nothing))
 				running[id] = nil
@@ -79,7 +80,6 @@ return function(options)
 			--: is(told, results.Told(Nothing))
 			return told
 		end
-		--: is_function(plain, { Number }, { results.Told(Nothing) })
 		local function refuse(id, why)
 			--: is(id, Number)
 			--: is(why, String)
@@ -91,6 +91,7 @@ return function(options)
 		local function follow(id, own)
 			--: is(id, Number)
 			--: is(own, Terminal)
+			--: returns(results.Running)
 			local sent, kept, latest = wire.sent(), {}, nil
 			--: is(kept, List(terminal.Happening)); is(latest, Optional(terminal.Screen))
 			local function tell(one)
@@ -125,10 +126,10 @@ return function(options)
 				flush()
 			end })
 		end
-		--: is_function(follow, { Number, Terminal }, { results.Running })
 
 		local function lines(id)
 			--: is(id, Number)
+			--: returns(results.Told(results.Part(terminal.Line)))
 			local function told(result)
 				--: is(result, results.Result(results.Part(terminal.Line)))
 				running[id] = nil
@@ -149,13 +150,13 @@ return function(options)
 			--: is(told, results.Told(results.Part(terminal.Line)))
 			return told
 		end
-		--: is_function(lines, { Number }, { results.Told(results.Part(terminal.Line)) })
 
 		local function with(id, what, from, own)
 			--: is(id, Number)
 			--: is(what, String)
 			--: is(from, wire.From)
 			--: is(own, Terminal)
+			--: returns(results.Running)
 			local point, tell_focus, resize, rename, history = own.point, own.tell_focus, own.resize, own.rename, own.history
 			if what == "follow" then return follow(id, own) end
 			if what == "read" then return own.read_screen(function(result)
@@ -185,7 +186,6 @@ return function(options)
 			if what == "forget" and forget then return forget(plain(id)) end
 			error("unknown request: " .. what, 0)
 		end
-		--: is_function(with, { Number, String, wire.From, Terminal }, { results.Running })
 
 		local function heard(message)
 			--: is(message, String)

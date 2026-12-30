@@ -125,17 +125,17 @@ end
 
 -- nil for a password, which must never be exposed.
 function Field:out()
+	--: returns(Optional(Saved))
 	local saved = self.on:out()
 	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
 end
---: is_function(Field.out, { Field }, { Optional(Saved) })
 
 function Field:top()
+	--: returns(Optional(long.Top))
 	local parts = self.worn and self.worn.editor.parts
 	if parts then return parts:top() end
 	return self.begins
 end
---: is_function(Field.top, { Field }, { Optional(long.Top) })
 
 function Field:text() return self.on:text() end
 -- In bytes.
@@ -151,26 +151,29 @@ end
 
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
+	--: returns(Boolean)
 	local on = self.on
 	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > on:length() or at % 1 ~= 0 or is_middle(on:between(at, at + 1), 0) then return false end end
 	self.on:select(anchor, caret)
 	return true
 end
---: is_function(Field.select, { Field, Number, Number }, { Boolean })
 
 function Field:show_caret()
+	--: returns()
 	local worn = self.worn
 	if worn then worn.editor.wants_sight = true else self.sought = true end
 	self:touched()
 end
---: is_function(Field.show_caret, { Field }, {})
 
-function Field:selection() return self.on.anchor, self.on.caret end
---: is_function(Field.selection, { Field }, { Number, Number })
+function Field:selection()
+	--: returns(Number, Number)
+	return self.on.anchor, self.on.caret
+end
 
 -- What differs within a long part: whoever has changed two lines far from each other hasn't changed all between them, which would be kept for undoing and written down. nil: it's no less.
 local function by_lines(from, old, new)
 	--: is(from, Number); is(old, String); is(new, String)
+	--: returns(Optional(List(edits.Part)))
 	local work = difference.new(pieces.of(old), pieces.of(new), EXACT)
 	while not work:step(MANY) do end
 	if #work.regions > MOST_PARTS then return nil end
@@ -178,11 +181,11 @@ local function by_lines(from, old, new)
 	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.to_before), inserted = new:sub(one.from_after + 1, one.to_after) } end
 	return out
 end
---: is_function(by_lines, { Number, String, String }, { Optional(List(edits.Part)) })
 
 -- What is selected, for the clipboard; cut: it's removed from the text if it can be changed.
 function Field:lift(cut)
 	--: is(cut, Boolean)
+	--: returns(Optional(String))
 	local on = self.on
 	local text = on:selected_text()
 	if text and cut and on.can_change then
@@ -191,7 +194,6 @@ function Field:lift(cut)
 	end
 	return text
 end
---: is_function(Field.lift, { Field, Boolean }, { Optional(String) })
 
 function Field:replace_with(text)
 	--: is(text, String)
@@ -229,12 +231,12 @@ end
 
 function Field:step(is_forth)
 	--: is(is_forth, Boolean)
+	--: returns(Boolean)
 	local before = is_forth and #self.on.undone or #self.on.done
 	if is_forth then self.on:redo() else self.on:undo() end
 	self:touched()
 	return (is_forth and #self.on.undone or #self.on.done) < before
 end
---: is_function(Field.step, { Field, Boolean }, { Boolean })
 
 function Field:adopt(o)
 	--: is(o, Options)
@@ -310,27 +312,29 @@ end
 
 function M.version(text)
 	--: is(text, String)
+	--: returns(Version)
 	return pieces.of(text)
 end
---: is_function(M.version, { String }, { Version })
 function M.text_within(version, most)
 	--: is(version, Version); is(most, Number)
+	--: returns(Optional(String))
 	return version.bytes <= most and pieces.whole(version) or nil
 end
---: is_function(M.text_within, { Version, Number }, { Optional(String) })
 M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
 function Field:outlines_by(read)
 	--: is(read, Outline)
 	self.outline = read
 end
 
-function Field:version() return self.on.content end
---: is_function(Field.version, { Field }, { Version })
+function Field:version()
+	--: returns(Version)
+	return self.on.content
+end
 function Field:is_at(version)
 	--: is(version, Version)
+	--: returns(Boolean)
 	return pieces.is_equal(self.on.content, version)
 end
---: is_function(Field.is_at, { Field, Version }, { Boolean })
 
 function Field:share(version)
 	--: is(version, Version)
@@ -356,6 +360,7 @@ end
 
 function Field:spots(marks, most)
 	--: is(marks, List(colorers.Mark)); is(most, Number)
+	--: returns(List(Spot))
 	local content, out = self.on.content, {} --: is(out, List(Spot))
 	for i, one in ipairs(marks) do
 		local text = pieces.between(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
@@ -364,7 +369,6 @@ function Field:spots(marks, most)
 	end
 	return out
 end
---: is_function(Field.spots, { Field, List(colorers.Mark), Number }, { List(Spot) })
 
 function Field:show_place(place)
 	--: is(place, Place)
@@ -402,6 +406,7 @@ end
 
 function Field:replace(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
+	--: returns(Boolean)
 	local on = self.on
 	if not on.can_change or from < 0 or to < from or to > on:length() then return false end
 	local after = { anchor = from + #text, caret = from + #text } --: is(after, edits.Selection)
@@ -409,7 +414,6 @@ function Field:replace(from, to, text)
 	self:touched()
 	return true
 end
---: is_function(Field.replace, { Field, Number, Number, String }, { Boolean })
 
 function Field:mark_tokens(read)
 	--: is(read, Optional(Function({ String }, { List(editors.Token) })))
@@ -438,6 +442,7 @@ end
 
 local function touched(self)
 	--: is(self, Field)
+	--: returns()
 	self.stamp = self.stamp + 1
 	self.changes:wrote("")
 	local help = self.help
@@ -449,7 +454,6 @@ local function touched(self)
 		if is_other and changed then changed(function() return self.on:text() end) end
 	end
 end
---: is_function(touched, { Field }, {})
 
 function Field:touched()
 	touched(self)

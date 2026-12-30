@@ -139,21 +139,22 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 -- A level as it's heard, from 0 at SILENCE dB and below to 1 at 0 dB.
 local function heard(level)
 	--: is(level, Number)
+	--: returns(Number)
 	return level > 0 and max(0, min(1, 1 - math.log10(level) * 20 / SILENCE)) or 0
 end
---: is_function(heard, { Number }, { Number })
 
 -- A color with its alpha multiplied.
 local function thin(color, by)
 	--: is(color, Number); is(by, Number)
+	--: returns(Number)
 	local alpha = floor(color / 0x1000000)
 	return (color - alpha * 0x1000000) + floor(alpha * max(0, min(1, by)) + 0.5) * 0x1000000
 end
---: is_function(thin, { Number, Number }, { Number })
 
 -- The part of a line from `from` to `to` units along it, as points.
 local function part(points, from, to)
 	--: is(points, List(Number)); is(from, Number); is(to, Number)
+	--: returns(List(Number))
 	local out, at = {}, 0 --: is(out, List(Number))
 	for i = 1, #points / 2 - 1 do
 		local ax, ay, bx, by = points[2 * i - 1] or 0, points[2 * i] or 0, points[2 * i + 1] or 0, points[2 * i + 2] or 0
@@ -167,10 +168,10 @@ local function part(points, from, to)
 	end
 	return out
 end
---: is_function(part, { List(Number), Number, Number }, { List(Number) })
 
 local function read_identity(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(connection_keeper.Identity))
 	local f = type(value) == "table" and value.is == "object" and value.fields or nil
 	local gives, kind, application = f and f.gives, f and f.kind, f and f.application
 	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
@@ -178,38 +179,38 @@ local function read_identity(value)
 	local identity = { gives = gives, kind = kind, application = application, about = type(about) == "string" and about or nil, program_file = type(file) == "string" and file or nil, icon_name = type(icon) == "string" and icon or nil, said = type(said) == "string" and said or nil } --: is(identity, connection_keeper.Identity)
 	return identity
 end
---: is_function(read_identity, { Optional(Json) }, { Optional(connection_keeper.Identity) })
 
 local function read_keys(value)
 	--: is(value, Optional(Json))
+	--: returns(List(String))
 	local keys = {} --: is(keys, List(String))
 	for _, one in ipairs(values.is_list(value) and values.items(value) or {}) do if type(one) == "string" then keys[#keys + 1] = one end end
 	return keys
 end
---: is_function(read_keys, { Optional(Json) }, { List(String) })
 
 local function write_identity(one)
 	--: is(one, connection_keeper.Identity)
+	--: returns(Json)
 	local fields = { gives = one.gives, kind = one.kind, application = one.application } --: is(fields, Map(String, Json))
 	fields.about, fields.program_file, fields.icon_name, fields.said = one.about, one.program_file, one.icon_name, one.said
 	local out = { is = "object", fields = fields } --: is(out, Json)
 	return out
 end
---: is_function(write_identity, { connection_keeper.Identity }, { Json })
 
 local function read_kept(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(connection_keeper.Remembered))
 	local f = type(value) == "table" and value.is == "object" and value.fields or nil
 	local from, to = f and read_identity(f.from), f and read_identity(f.to)
 	if not from or not to then return nil end
 	local kept = { from = from, to = to } --: is(kept, connection_keeper.Remembered)
 	return kept
 end
---: is_function(read_kept, { Optional(Json) }, { Optional(connection_keeper.Remembered) })
 
 -- value: what the graph's look gave. kept: what the keeper's look gave.
 local function read_graph(value, kept)
 	--: is(value, Json); is(kept, Optional(Json))
+	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
 	if type(value) ~= "table" or value.is ~= "object" then return graph end
 	for _, one in ipairs(values.is_list(value.fields.things) and values.items(value.fields.things) or {}) do
@@ -237,7 +238,6 @@ local function read_graph(value, kept)
 	end
 	return graph
 end
---: is_function(read_graph, { Json, Optional(Json) }, { sound_connections.Graph })
 
 return function(o, of)
 	--: is(o, Options); is(of, Optional(Of))
@@ -283,17 +283,17 @@ return function(o, of)
 		end
 		local function name_of(key)
 			--: is(key, String)
+			--: returns(String)
 			local tile = laid.by_key[laid.of_thing[key] or ""]
 			if not tile then return key end
 			return not tile.group and tile.thing.kind == "program" and tile.thing.name or sound_connections.full_title(laid, tile)
 		end
-		--: is_function(name_of, { String }, { String })
 		local function chosen_lines()
+			--: returns(List(Line))
 			local out = {} --: is(out, List(Line))
 			for _, line in ipairs(laid.lines) do if choice:has(line.key) then out[#out + 1] = line end end
 			return out
 		end
-		--: is_function(chosen_lines, {}, { List(Line) })
 
 		local function stop_levels()
 			local now = following_levels
@@ -302,6 +302,7 @@ return function(o, of)
 		end
 		-- Follows how loud the givers that are shown are, if those are others than before.
 		local function follow_levels()
+			--: returns()
 			local keys, names = {}, {} --: is(keys, List(Json)); is(names, List(String))
 			for _, tile in ipairs(laid.tiles) do
 				for _, key in ipairs(tile.gives_key and (tile.column == 2 and { tile.gives_key } or tile.members) or {}) do
@@ -326,11 +327,11 @@ return function(o, of)
 				changed()
 			end)
 		end
-		--: is_function(follow_levels, {}, {})
 		local tick
 		-- Called when it's drawn: it's seen, so it follows; and it's drawn again, soon while something moves.
 		local function saw(moves)
 			--: is(moves, Boolean)
+			--: returns()
 			seen_ms = around.now_ms()
 			follow_levels()
 			lay_again()
@@ -338,7 +339,6 @@ return function(o, of)
 			is_ticking = true
 			around.timers:after(moves and FRAME or IDLE_MS, tick)
 		end
-		--: is_function(saw, { Boolean }, {})
 		tick = function()
 			is_ticking = false
 			if is_closed then return end
@@ -352,6 +352,7 @@ return function(o, of)
 		end
 		-- How loud each tile is now: what it gives, falling; one that only takes shows the loudest of what comes in over busy lines.
 		local function levels_now()
+			--: returns(Map(String, Number), Boolean)
 			local time = around.now_ms()
 			local passed = (time - (drawn_ms or time)) / 1000
 			drawn_ms = time
@@ -372,10 +373,10 @@ return function(o, of)
 			levels = now
 			return now, moves
 		end
-		--: is_function(levels_now, {}, { Map(String, Number), Boolean })
 
 		local function took(new)
 			--: is(new, sound_connections.Graph)
+			--: returns()
 			graph, trouble = new, nil
 			local before = {} --: is(before, Map(String, Number))
 			for i, tile in ipairs(laid.tiles) do before[tile.key] = i end
@@ -386,7 +387,6 @@ return function(o, of)
 			for i, key in ipairs(order) do places[key] = i end
 			changed()
 		end
-		--: is_function(took, { sound_connections.Graph }, {})
 		-- Asks for the icons that weren't asked for yet, and for the windows' titles if they're older than TITLES_MS: titles change without the graph changing.
 		lay_again = function()
 			for _, tile in ipairs(laid.tiles) do
@@ -413,22 +413,23 @@ return function(o, of)
 		local view = nil --: is(view, Optional(way.View))
 		-- The view is told once there is something to show: the window gets its size from that.
 		local function tell()
+			--: returns()
 			if is_told then return end
 			is_told = true
 			told(view)
 		end
-		--: is_function(tell, {}, {})
 		-- Asks the keeper what is remembered, and takes the graph that was looked at with that.
 		local function look_kept(looked)
 			--: is(looked, Json)
+			--: returns()
 			reach.call(at, "look", nil, function(kept_now)
 				if is_closed then return end
 				took(read_graph(looked, kept_now.is == "done" and kept_now.value.value or nil))
 				tell()
 			end)
 		end
-		--: is_function(look_kept, { Json }, {})
 		local function look()
+			--: returns()
 			reach.call(graph_at, "look", nil, function(result)
 				if is_closed then return end
 				local chosen = first
@@ -468,29 +469,30 @@ return function(o, of)
 				told(view)
 			end)
 		end
-		--: is_function(look, {}, {})
 		local function pair_of(from, to)
 			--: is(from, String); is(to, String)
+			--: returns(Ends)
 			local ends = { from = from, to = to, from_name = name_of(from), to_name = name_of(to) } --: is(ends, Ends)
 			return ends
 		end
-		--: is_function(pair_of, { String, String }, { Ends })
 		-- Calls a function of the graph (connect, disconnect) or of the keeper: told_(nil, what it gave), or told_(why) without the period.
 		local function ask(name, given, told_)
 			--: is(name, String); is(given, Json); is(told_, Function({ Optional(String), Optional(Json) }, {}))
+			--: returns()
 			reach.call((name == "connect" or name == "disconnect") and graph_at or at, name, given, function(result)
 				if result.is == "done" then return told_(nil, result.value.value) end
 				told_((results.why(result):gsub("%.$", "")), nil)
 			end)
 		end
-		--: is_function(ask, { String, Json, Function({ Optional(String), Optional(Json) }, {}) }, {})
 		-- Does a step (is_forth) or undoes it, one call after the other, and looks again. told_(why, how many calls were done before the one that failed), or
 		-- told_(nil, how many there were). is_first: what it made is remembered as the things are now, and the step notes what that is.
 		local function run(step, is_forth, is_first, told_)
 			--: is(step, Step); is(is_forth, Boolean); is(is_first, Boolean); is(told_, Function({ Optional(String), Number }, {}))
+			--: returns()
 			local calls = {} --: is(calls, List(Function({ Function({ Optional(String) }, {}) }, {})))
 			local function change(ends, verb)
 				--: is(ends, Ends); is(verb, String)
+				--: returns()
 				calls[#calls + 1] = function(go)
 					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
 					ask(verb, { is = "object", fields = { from = ends.from, to = ends.to } }, function(why)
@@ -498,17 +500,16 @@ return function(o, of)
 					end)
 				end
 			end
-			--: is_function(change, { Ends, String }, {})
 			-- name: "forget" or "add".
 			local function keep(kept, name)
 				--: is(kept, connection_keeper.Remembered); is(name, String)
+				--: returns()
 				calls[#calls + 1] = function(go)
 					ask(name, { is = "object", fields = { from = write_identity(kept.from), to = write_identity(kept.to) } }, function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
 					end)
 				end
 			end
-			--: is_function(keep, { connection_keeper.Remembered, String }, {})
 			if is_forth then
 				for _, one in ipairs(step.cut) do change(one, "disconnect") end
 				for _, one in ipairs(step.forgotten) do keep(one, "forget") end
@@ -546,10 +547,10 @@ return function(o, of)
 			end
 			go(nil)
 		end
-		--: is_function(run, { Step, Boolean, Boolean, Function({ Optional(String), Number }, {}) }, {})
 		-- Does what a person asked for, and hands it to the window to be undone if any of it was done. after(): all of it was.
 		local function carry_out(step, after)
 			--: is(step, Step); is(after, Optional(Function({}, {})))
+			--: returns()
 			run(step, true, true, function(why, count)
 				if is_closed then return end
 				if why then around.say(why) end
@@ -559,33 +560,33 @@ return function(o, of)
 				if not why and after then after() end
 			end)
 		end
-		--: is_function(carry_out, { Step, Optional(Function({}, {})) }, {})
 		local function forget_all(lines)
 			--: is(lines, List(Line))
+			--: returns()
 			local first = lines[1]
 			local step = { text = #lines == 1 and first and ("forget the connection from “%s” to “%s”"):format(name_of(first.from), name_of(first.to)) or ("forget %d connections"):format(#lines), cut = {}, made = {}, forgotten = {}, remembered = {} } --: is(step, Step)
 			for _, line in ipairs(lines) do for _, one in ipairs(line.remembered) do step.forgotten[#step.forgotten + 1] = one end end
 			carry_out(step, nil)
 		end
-		--: is_function(forget_all, { List(Line) }, {})
 
 		-- Where a line begins and ends: the middles of the sides of its tiles that face each other.
 		local function ends_of(line)
 			--: is(line, Line)
+			--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 			local from, to = laid.by_key[line.from], laid.by_key[line.to]
 			if not from or not to then return nil end
 			return from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2
 		end
-		--: is_function(ends_of, { Line }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number) })
 		local function tile_at(x, y)
 			--: is(x, Number); is(y, Number)
+			--: returns(Optional(Tile))
 			for _, tile in ipairs(laid.tiles) do if x >= tile.x and y >= tile.y and x < tile.x + tile.w and y < tile.y + tile.h then return tile end end
 			return nil
 		end
-		--: is_function(tile_at, { Number, Number }, { Optional(Tile) })
 		-- The line nearest to a place, if it's within `near` of it, and how far along it that is.
 		local function line_at(x, y, near)
 			--: is(x, Number); is(y, Number); is(near, Number)
+			--: returns(Optional(Line), Number)
 			local best, best_far, best_along = nil, near, 0 --: is(best, Optional(Line))
 			for _, line in ipairs(laid.lines) do
 				local x0, y0, x1, y1 = ends_of(line)
@@ -596,10 +597,10 @@ return function(o, of)
 			end
 			return best, best_along
 		end
-		--: is_function(line_at, { Number, Number, Number }, { Optional(Line), Number })
 		-- Whether a tile can take what is held: a tile takes one that sound can go to or come from, the end of a line one that can be at that end.
 		local function takes(tile, now)
 			--: is(tile, Tile); is(now, Held)
+			--: returns(Boolean)
 			if now.is == "tile" then
 				local from = laid.by_key[now.key]
 				return from ~= nil and from ~= tile and (sound_connections.can_connect(from, tile) or sound_connections.can_connect(tile, from))
@@ -610,9 +611,9 @@ return function(o, of)
 			if now.is_from then return sound_connections.can_connect(tile, stays) end
 			return sound_connections.can_connect(stays, tile)
 		end
-		--: is_function(takes, { Tile, Held }, { Boolean })
 		local function point(at_)
 			--: is(at_, planes.At)
+			--: returns()
 			local now = held
 			if not now or now.by_keys then return end
 			now.now_x, now.now_y = at_.x, at_.y
@@ -622,10 +623,10 @@ return function(o, of)
 			now.over = tile and takes(tile, now) and tile.key or nil
 			changed()
 		end
-		--: is_function(point, { planes.At }, {})
 		-- Connects two tiles, whichever of them gives, and chooses the line.
 		local function join(from, to)
 			--: is(from, Tile); is(to, Tile)
+			--: returns()
 			local giver, taker = from, to
 			if not sound_connections.can_connect(from, to) then giver, taker = to, from end
 			local gives, takes_ = giver.gives_key, taker.takes_key
@@ -636,9 +637,9 @@ return function(o, of)
 				choice:activate(key)
 			end)
 		end
-		--: is_function(join, { Tile, Tile }, {})
 		local function go_to(key)
 			--: is(key, String)
+			--: returns()
 			choice:only({ key })
 			choice:activate(key)
 			local line, tile = laid.line_by_key[key], laid.by_key[key]
@@ -648,17 +649,17 @@ return function(o, of)
 			if tile then plane:bring({ x = tile.x, y = tile.y, w = tile.w, h = tile.h }) end
 			changed()
 		end
-		--: is_function(go_to, { String }, {})
 		-- The lines from the top: by where their giver is, then their taker.
 		local function lines_down()
+			--: returns(List(Line))
 			local all = {} --: is(all, List(Line))
 			for i, line in ipairs(laid.lines) do all[i] = line end
 			local function height(key)
 				--: is(key, String)
+				--: returns(Number)
 				local tile = laid.by_key[key]
 				return tile and tile.y or 0
 			end
-			--: is_function(height, { String }, { Number })
 			table.sort(all, function(a, b)
 				local ya, yb = height(a.from), height(b.from)
 				if ya ~= yb then return ya < yb end
@@ -668,10 +669,10 @@ return function(o, of)
 			end)
 			return all
 		end
-		--: is_function(lines_down, {}, { List(Line) })
 		-- The tiles that the one can be connected with, from the left and the top.
 		local function targets_of(tile)
 			--: is(tile, Tile)
+			--: returns(List(Tile))
 			local all = {} --: is(all, List(Tile))
 			for _, other in ipairs(laid.tiles) do
 				if other ~= tile and (sound_connections.can_connect(tile, other) or sound_connections.can_connect(other, tile)) then all[#all + 1] = other end
@@ -682,16 +683,16 @@ return function(o, of)
 			end)
 			return all
 		end
-		--: is_function(targets_of, { Tile }, { List(Tile) })
 		local function aim(now, from, target)
 			--: is(now, Held); is(from, Tile); is(target, Tile)
+			--: returns()
 			now.over, now.now_x, now.now_y = target.key, target.column > from.column and target.x or target.x + target.w, target.y + target.h / 2
 			plane:bring({ x = target.x, y = target.y, w = target.w, h = target.h })
 		end
-		--: is_function(aim, { Held, Tile, Tile }, {})
 		-- name: "up", "down", "left", "right", "home" or "end".
 		local function move_keys(name)
 			--: is(name, String)
+			--: returns()
 			local active = choice:the_active()
 			local tile, line = active and laid.by_key[active] or nil, active and laid.line_by_key[active] or nil
 			local first, last = laid.tiles[1], laid.tiles[#laid.tiles]
@@ -729,9 +730,9 @@ return function(o, of)
 				end
 			end
 		end
-		--: is_function(move_keys, { String }, {})
 		local function press_key(name)
 			--: is(name, String)
+			--: returns(Boolean)
 			local now = held
 			if now and now.by_keys then
 				local from = laid.by_key[now.key]
@@ -783,7 +784,6 @@ return function(o, of)
 			changed()
 			return true
 		end
-		--: is_function(press_key, { String }, { Boolean })
 		local hand = { key = press_key, begin = function(at_)
 			if at_.button ~= "left" then return end
 			uses_keys = false
@@ -850,6 +850,7 @@ return function(o, of)
 		local list = lists.new({ name = "Sound connections", source = source, asked = kept:asking():of(source), choice = choice, open = function() end })
 
 		local function rules_now()
+			--: returns(looks.Sheet, seens.Document)
 			local document, known = around.seen("sound_connections", around.thing).document, rules
 			if known and known.of == document then return known.sheet, document end
 			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
@@ -867,7 +868,6 @@ return function(o, of)
 			rules = { of = document, sheet = sheet }
 			return sheet, document
 		end
-		--: is_function(rules_now, {}, { looks.Sheet, seens.Document })
 
 		local over = { version = 0, draw = function(list_, w)
 			local _, document = rules_now()
@@ -932,6 +932,7 @@ return function(o, of)
 			-- The picture of a thing, or a plain square where it has none.
 			local function picture(thing, x, y, side, faint)
 				--: is(thing, sound_connections.Thing); is(x, Number); is(y, Number); is(side, Number); is(faint, Number)
+				--: returns()
 				local _, sign = sound_connections.icon_names(thing)
 				local icon = icons[sign]
 				if icon then
@@ -940,7 +941,6 @@ return function(o, of)
 					list_:group(pictured, { solid = faint })
 				else list_:round_rect(x, y, side, side, side / 5, thin(thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
 			end
-			--: is_function(picture, { sound_connections.Thing, Number, Number, Number, Number }, {})
 			for _, group in ipairs(laid.groups) do
 				list_:round_rect(group.x * scale, group.y * scale, group.w * scale, group.h * scale, 10 * scale, thin(document.ink, 0.06), scale, thin(document.line, 0.8))
 				picture(group.thing, (group.x + SMALL_ICON / 2) * scale, (group.y + (sound_connections.NAMED - SMALL_ICON) / 2) * scale, SMALL_ICON * scale, 1)
@@ -968,14 +968,15 @@ return function(o, of)
 
 		local function action(id, run)
 			--: is(id, String); is(run, Function({}, {}))
+			--: returns(invoking.Action)
 			return { id = id, needs = {}, run = function(_, context)
 				run()
 				context.finish()
 			end }
 		end
-		--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 		-- The lines that else lead what one chosen line carries to devices, and those that lead devices into what it goes to: what "plugging a program into another" leaves as it was.
 		local function beside_chosen()
+			--: returns(sound_connections.Others)
 			local lines = chosen_lines()
 			local line = #lines == 1 and lines[1] or nil
 			local to = line and laid.by_key[line.to]
@@ -992,15 +993,14 @@ return function(o, of)
 			end
 			return out
 		end
-		--: is_function(beside_chosen, {}, { sound_connections.Others })
 		local function disconnect_all(lines)
 			--: is(lines, List(Line))
+			--: returns()
 			local first = lines[1]
 			local step = { text = #lines == 1 and first and ("disconnect “%s” from “%s”"):format(name_of(first.from), name_of(first.to)) or ("disconnect %d connections"):format(#lines), cut = {}, made = {}, forgotten = {}, remembered = {} } --: is(step, Step)
 			for _, line in ipairs(lines) do for _, pair in ipairs(line.pairs) do step.cut[#step.cut + 1] = pair_of(pair.from, pair.to) end end
 			carry_out(step, nil)
 		end
-		--: is_function(disconnect_all, { List(Line) }, {})
 
 		local own = { page = function()
 			noted:read("")
@@ -1093,10 +1093,10 @@ return function(o, of)
 		view = own
 		local function hear(event)
 			--: is(event, carried.Followed)
+			--: returns()
 			if is_closed then return end
 			if event.is == "heard" then look() elseif event.is == "started" and event.can_have_missed_some then look() else return end
 		end
-		--: is_function(hear, { carried.Followed }, {})
 		local following, following_kept = reach.follow(graph_at, "follow", hear), reach.follow(at, "follow", hear)
 		local close = own.close
 		own.close = function(done)

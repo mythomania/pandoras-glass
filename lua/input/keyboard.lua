@@ -84,10 +84,10 @@ end
 -- The bits of a virtual modifier, and `real` as well unless the keymap ties it to a real one. In a keymap that Hyprland writes for a virtual keyboard, such as wtype's, it only stands for itself.
 local function mask_of(keymap, name, real)
 	--: is(keymap, xkb.Keymap); is(name, String); is(real, Number)
+	--: returns(Number)
 	local mask = keymap:vmod_mask(name) or 0
 	return band(mask, 0xff) ~= 0 and mask or bor(mask, real)
 end
---: is_function(mask_of, { xkb.Keymap, String, Number }, { Number })
 
 local function new(keymap, load_compose)
 	--: is(keymap, xkb.Keymap)
@@ -148,12 +148,13 @@ function Kb:shortcut(code)
 end
 
 function Kb:event(key, text, keysym)
+	--: is(key, Optional(String)); is(text, Optional(String)); is(keysym, Number)
+	--: returns(Optional(Event))
 	if not key and not text then return nil end
 	local shift, ctrl, alt, super = self:modifiers()
 	return { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = super, keysym = keysym }
 end
 --: Event = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, keysym = Number }
---: is_function(Kb.event, { Kb, Optional(String), Optional(String), Number }, { Optional(Event) })
 
 function Kb:press(code)
 	local syms = self.keymap:lookup(code, self.mods, self.group)

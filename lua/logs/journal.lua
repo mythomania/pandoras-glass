@@ -38,6 +38,7 @@ local TOLD_ELSEWHERE = { MESSAGE = true, PRIORITY = true, SYSLOG_IDENTIFIER = tr
 -- What isn't text comes as the numbers of its bytes.
 local function content_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(String))
 	local text, items = schema.text(value), schema.items(value)
 	if text or not items then return text end
 	local bytes = {} --: is(bytes, List(String))
@@ -48,10 +49,10 @@ local function content_of(value)
 	end
 	return table.concat(bytes)
 end
---: is_function(content_of, { Optional(json.Json) }, { Optional(String) })
 
 local function raw_of(line)
 	--: is(line, String)
+	--: returns(Optional(Raw))
 	local fields = schema.fields((json.read(line)))
 	if not fields then return nil end
 	local raw = { first = {}, fields = {} } --: is(raw, Raw)
@@ -76,11 +77,11 @@ local function raw_of(line)
 	end
 	return raw
 end
---: is_function(raw_of, { String }, { Optional(Raw) })
 
 -- The severity that is the least bad of those that the condition allows, or nil if it's about something else, too.
 local function least_of(condition)
 	--: is(condition, property.Condition)
+	--: returns(Optional(Number))
 	if condition.is == "text is" then
 		if condition.name ~= "severity" then return nil end
 		for i, one in ipairs(logs.SEVERITIES) do if one == condition.text then return i end end
@@ -96,20 +97,20 @@ local function least_of(condition)
 		return least
 	else return nil end
 end
---: is_function(least_of, { property.Condition }, { Optional(Number) })
 
 local function entry_of(raw)
 	--: is(raw, Raw)
+	--: returns(logs.Entry)
 	local first, fields = raw.first, {}
 	--: is(fields, List(logs.Field))
 	for _, one in ipairs(raw.fields) do if not TOLD_ELSEWHERE[one.name] then fields[#fields + 1] = one end end
 	return { at_unix_seconds = (tonumber(first.__REALTIME_TIMESTAMP or "") or 0) / 1e6, text = first.MESSAGE or "", severity = SEVERITIES[first.PRIORITY or ""], program_name = first.SYSLOG_IDENTIFIER,
 		process_number = tonumber(first._PID or first.SYSLOG_PID or ""), fields = fields }
 end
---: is_function(entry_of, { Raw }, { logs.Entry })
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Journal)
 	local tools = options.tools
 
 	-- hear(line). ended(why, hidden): why: nil if it went well. hidden: what journalctl says if there is more than this user sees
@@ -117,6 +118,7 @@ function M.new(options)
 		--: is(arguments, List(journalctl.OfJournalctl))
 		--: is(hear, Function({ String }, {}))
 		--: is(ended, Function({ Optional(results.Trouble), Optional(String) }, {}))
+		--: returns(results.Running)
 		local all = { own_words.all(), own_words.no_pager(), own_words.output("json") }
 		local directory = options.directory
 		if directory then all[#all + 1] = own_words.directory(directory) end
@@ -152,29 +154,32 @@ function M.new(options)
 		local trouble = results.failed(why or "journalctl can't be started")
 		return results.later(tools, function() ended(trouble) end, results.nothing)
 	end
-	--: is_function(run_lines, { List(journalctl.OfJournalctl), Function({ String }, {}), Function({ Optional(results.Trouble), Optional(String) }, {}) }, { results.Running })
 	local function run(arguments, hear, ended)
 		--: is(hear, Function({ Raw }, {}))
+		--: is(arguments, List(journalctl.OfJournalctl))
+		--: is(ended, Function({ Optional(results.Trouble), Optional(String) }, {}))
+		--: returns(results.Running)
 		return run_lines(arguments, function(line)
 			local raw = raw_of(line)
 			if raw then hear(raw) end
 		end, ended)
 	end
-	--: is_function(run, { List(journalctl.OfJournalctl), Function({ Raw }, {}), Function({ Optional(results.Trouble), Optional(String) }, {}) }, { results.Running })
 
 	local function read_visible(steps, arguments, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(arguments, List(journalctl.OfJournalctl))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Raw), Optional(String) }, {}))
+		--: returns()
 		local all = {} --: is(all, List(Raw))
 		steps.now(run(arguments, function(raw) all[#all + 1] = raw end, function(trouble, hidden) if trouble then fail(trouble) else next_(all, hidden) end end))
 	end
-	--: is_function(read_visible, { results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw), Optional(String) }, {}) }, {})
 	local function read(steps, arguments, fail, next_)
+		--: is(steps, results.Steps); is(arguments, List(journalctl.OfJournalctl))
+		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(Raw) }, {}))
+		--: returns()
 		read_visible(steps, arguments, fail, function(all, hidden) if hidden then fail(results.failed(hidden)) else next_(all) end end)
 	end
-	--: is_function(read, { results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw) }, {}) }, {})
 
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
@@ -201,6 +206,7 @@ function M.new(options)
 		local function part(before, hear)
 			--: is(before, Optional(String))
 			--: is(hear, results.Told(results.Part(logs.Entry)))
+			--: returns(results.Running)
 			local arguments, steps = {}, results.steps()
 			--: is(arguments, List(journalctl.OfJournalctl))
 			for i, one in ipairs(wanted) do arguments[i] = one end
@@ -222,9 +228,9 @@ function M.new(options)
 			end)
 			return steps.running
 		end
-		--: is_function(part, { Optional(String), results.Told(results.Part(logs.Entry)) }, { results.Running })
 		local function list(hear)
 			--: is(hear, results.Told(results.Part(logs.Entry)))
+			--: returns(results.Running)
 			if #of_program == 0 then return part(nil, hear) end
 			-- It only finds a program by its whole name, as it's written. The names that it has are listed at once, however many entries there are.
 			local steps, has_one = results.steps(), false
@@ -237,12 +243,12 @@ function M.new(options)
 			end))
 			return steps.running
 		end
-		--: is_function(list, { results.Told(results.Part(logs.Entry)) }, { results.Running })
 		return finding.by_looking(list, logs.properties_of).find(conditions, told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.Follower(logs.Entry))
+		--: returns(results.Running)
 		local steady, is_stopped, is_begun, last, current = results.steady(follower), false, false, nil, nil
 		--: is(last, Optional(String)); is(current, Optional(results.Running))
 		local begin = function() end
@@ -278,10 +284,8 @@ function M.new(options)
 			if own then own.stop() end
 		end }
 	end
-	--: is_function(follow, { results.Follower(logs.Entry) }, { results.Running })
 
 	return { log = { find = find, follow = follow }, read = read }
 end
---: is_function(M.new, { Options }, { Journal })
 
 return M

@@ -23,22 +23,25 @@ local MOST_MS = 2000
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(DerivedViews)
 	local known = {} --: is(known, List(Derived))
 	-- By the format and the address.
 	local waiting = {} --: is(waiting, Map(String, Asked))
 	local function key_of(format, around)
 		--: is(format, String); is(around, way.Around)
+		--: returns(String)
 		return format .. " " .. around.at()
 	end
-	--: is_function(key_of, { String, way.Around }, { String })
 	local function ask(one, around)
 		--: is(one, Derived); is(around, way.Around)
+		--: returns()
 		local key = key_of(one.format, around)
 		if waiting[key] then return end
 		local asked = { answer = nil, hear = nil } --: is(asked, Asked)
 		waiting[key] = asked
 		local function answer(is)
 			--: is(is, Boolean)
+			--: returns()
 			if asked.answer ~= nil then return end
 			asked.answer = is
 			-- Nobody wanted to know: the file can be another one the next time.
@@ -46,11 +49,9 @@ function M.new(o)
 			local hear = asked.hear
 			if hear then hear(is) end
 		end
-		--: is_function(answer, { Boolean }, {})
 		o.after(MOST_MS, function() answer(false) end)
 		o.documents(function(there) there.read_beginning({ format = one.format, file = o.file_of(around.part) }, function(result) answer(result.is == "done") end) end)
 	end
-	--: is_function(ask, { Derived, way.Around }, {})
 	local own = { other = function(one)
 		known[#known + 1] = one
 		local other = { as = one.as, action = one.action, open = one.open, offers = function(around, _, hear)
@@ -72,6 +73,5 @@ function M.new(o)
 	end } --: is(own, DerivedViews)
 	return own
 end
---: is_function(M.new, { Options }, { DerivedViews })
 
 return M

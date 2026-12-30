@@ -30,6 +30,7 @@ Popped.__index = Popped
 -- Finds the node of the menu.
 local function menu_in(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(tree.Node))
 	local is = node.el.is
 	if is and is.role == "menu" then return node end
 	for _, child in ipairs(node.nodes) do
@@ -38,11 +39,11 @@ local function menu_in(node)
 	end
 	return nil
 end
---: is_function(menu_in, { tree.Node }, { Optional(tree.Node) })
 
 -- The same look, but without a background behind the menu.
 local function bare(sheet)
 	--: is(sheet, looks.Sheet)
+	--: returns(looks.Sheet)
 	local out = {}
 	--: is(out, looks.Sheet)
 	for name, rule in pairs(sheet) do out[name] = rule end
@@ -50,7 +51,6 @@ local function bare(sheet)
 	out.top, out.group = {}, {}
 	return looks.sheet(out)
 end
---: is_function(bare, { looks.Sheet }, { looks.Sheet })
 local bared = weak_map()
 --: is(bared, Map(looks.Sheet, looks.Sheet))
 

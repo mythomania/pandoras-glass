@@ -16,10 +16,12 @@ local SIDE = 16
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Checking)
 	-- By path as in the settings: "reading", "read" or "told".
 	local known = {} --: is(known, Map(String, String))
 	local function check(file)
 		--: is(file, String)
+		--: returns()
 		local before = known[file]
 		if before == "reading" then return end
 		known[file] = "reading"
@@ -28,7 +30,6 @@ function M.new(o)
 			if not image and before ~= "told" then o.told("Can't read the background image “" .. file .. "”.", why or "") end
 		end)
 	end
-	--: is_function(check, { String }, {})
 	return { check = check, check_all = function(layers)
 		local named = {} --: is(named, Set(String))
 		for _, one in ipairs(layers) do
@@ -39,6 +40,5 @@ function M.new(o)
 		for file in pairs(named) do if known[file] ~= "read" then check(file) end end
 	end }
 end
---: is_function(M.new, { Options }, { Checking })
 
 return M

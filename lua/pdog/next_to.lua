@@ -15,19 +15,23 @@ local LEAST_W, LEAST_H = 320, 160
 
 local function next_to(room, other, w, h)
 	--: is(room, Rect); is(other, Rect); is(w, Number); is(h, Number)
+	--: returns(Rect, Boolean)
 	local right, bottom = other.x + other.w, other.y + other.h
 	local free = { right = room.x + room.w - right - BESIDE, left = other.x - room.x - BESIDE, below = room.y + room.h - bottom - BELOW, above = other.y - room.y - BELOW } --: is(free, Map(String, Number))
-	local function within(at, size, from, length) return max(from, min(at, from + length - size)) end
-	--: is_function(within, { Number, Number, Number, Number }, { Number })
+	local function within(at, size, from, length)
+		--: is(at, Number); is(size, Number); is(from, Number); is(length, Number)
+		--: returns(Number)
+		return max(from, min(at, from + length - size))
+	end
 	local function box_on(side, own_w, own_h)
 		--: is(side, String); is(own_w, Number); is(own_h, Number)
+		--: returns(Rect)
 		local x, y = within(other.x, own_w, room.x, room.w), within(other.y, own_h, room.y, room.h)
 		if side == "right" then x = right + BESIDE elseif side == "left" then x = other.x - BESIDE - own_w
 		elseif side == "below" then y = bottom + BELOW else y = other.y - BELOW - own_h end
 		local box = { x = x, y = y, w = own_w, h = own_h } --: is(box, Rect)
 		return box
 	end
-	--: is_function(box_on, { String, Number, Number }, { Rect })
 	local best, most = nil, 0 --: is(best, Optional(Rect))
 	for _, side in ipairs({ "right", "left", "below", "above" }) do
 		local is_beside, there = side == "right" or side == "left", free[side] or 0
@@ -39,6 +43,5 @@ local function next_to(room, other, w, h)
 	local over = { x = within(right - w, w, room.x, room.w), y = within(other.y, h, room.y, room.h), w = w, h = h } --: is(over, Rect)
 	return over, true
 end
---: is_function(next_to, { Rect, Rect, Number, Number }, { Rect, Boolean })
 
 return next_to

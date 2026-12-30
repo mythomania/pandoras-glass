@@ -48,12 +48,13 @@ M.WHOLE = -1
 
 function M.holds_others(entry)
 	--: is(entry, Entry)
+	--: returns(Boolean)
 	return entry.kind == "record" or entry.kind == "list"
 end
---: is_function(M.holds_others, { Entry }, { Boolean })
 
 function M.inside(listed)
 	--: is(listed, Listed)
+	--: returns(Inside)
 	local items, entries = listed.items, listed.entries
 	return { at = listed.at, key = listed.key, kind = listed.kind, count = #entries, size = #items, entry = function(i) return entries[i] end, item = function(i) return items[i] end, item_at = function(place)
 		--: is(place, Number)
@@ -73,21 +74,20 @@ function M.inside(listed)
 		return nil
 	end, ends = listed.ends, is_closed = listed.is_closed, listed = listed }
 end
---: is_function(M.inside, { Listed }, { Inside })
 
 function M.entries(inside)
 	--: is(inside, Inside)
+	--: returns(List(Entry))
 	local listed, out = inside.listed, {} --: is(out, List(Entry))
 	if listed then return listed.entries end
 	for i = 1, inside.count do out[i] = inside.entry(i) end
 	return out
 end
---: is_function(M.entries, { Inside }, { List(Entry) })
 
 function M.read_text(spoken, text)
 	--: is(spoken, Language); is(text, String)
+	--: returns(Doc)
 	return spoken.read(pieces.of(text), nil, nil)
 end
---: is_function(M.read_text, { Language, String }, { Doc })
 
 return M

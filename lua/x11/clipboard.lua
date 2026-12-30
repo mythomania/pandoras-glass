@@ -44,30 +44,40 @@ local PATIENCE_MS = 10000
 local MOST_MESSAGE, MOST_FORMAT, MOST_TARGETS = 2 ^ 27, 2 ^ 28, 256
 local AT_ONCE = 65536
 
-local function u16(v) return string.char(v % 256, floor(v / 256) % 256) end
---: is_function(u16, { Number }, { String })
+local function u16(v)
+	--: is(v, Number)
+	--: returns(String)
+	return string.char(v % 256, floor(v / 256) % 256)
+end
 local function read_u16(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(Number)
 	local a, b = s:byte(at + 1, at + 2)
 	return (a or 0) + (b or 0) * 256
 end
---: is_function(read_u16, { String, Number }, { Number })
-local function padded(s) return s .. ("\0"):rep((4 - #s % 4) % 4) end
---: is_function(padded, { String }, { String })
-local function number_of(value) return value and #value >= 4 and read_u32(value, 0) or 0 end
---: is_function(number_of, { Optional(String) }, { Number })
+local function padded(s)
+	--: is(s, String)
+	--: returns(String)
+	return s .. ("\0"):rep((4 - #s % 4) % 4)
+end
+local function number_of(value)
+	--: is(value, Optional(String))
+	--: returns(Number)
+	return value and #value >= 4 and read_u32(value, 0) or 0
+end
 
 function M.cookie_in(authority, display)
 	--: is(authority, String); is(display, String)
+	--: returns(String)
 	local at = 1
 	local function text()
+		--: returns(String)
 		local high, low = authority:byte(at, at + 1)
 		local size = (high or 0) * 256 + (low or 0)
 		local out = authority:sub(at + 2, at + 1 + size)
 		at = at + 2 + size
 		return out
 	end
-	--: is_function(text, {}, { String })
 	while at + 1 < #authority do
 		at = at + 2
 		local _, number, name, cookie = text(), text(), text(), text()
@@ -75,7 +85,6 @@ function M.cookie_in(authority, display)
 	end
 	return ""
 end
---: is_function(M.cookie_in, { String, String }, { String })
 
 -- Messages --------------------------------------------------------------------
 
@@ -106,6 +115,7 @@ end
 -- told: gets the reply, nil after an error.
 local function ask(self, opcode, data, body, told)
 	--: is(self, Client); is(opcode, Number); is(data, Number); is(body, String); is(told, Optional(Got))
+	--: returns()
 	if self.state == "over" then return told and told(nil) end
 	local all = padded(body)
 	self.count = (self.count + 1) % 65536
@@ -116,10 +126,10 @@ local function ask(self, opcode, data, body, told)
 	self.written = 0
 	send(self)
 end
---: is_function(ask, { Client, Number, Number, String, Optional(Got) }, {})
 
 local function atom_of(self, name, told)
 	--: is(self, Client); is(name, String); is(told, Function({ Number }, {}))
+	--: returns()
 	local known = self.atoms[name]
 	if known then return told(known) end
 	ask(self, INTERN_ATOM, 0, u16(#name) .. u16(0) .. name, function(reply)
@@ -128,10 +138,10 @@ local function atom_of(self, name, told)
 		told(atom)
 	end)
 end
---: is_function(atom_of, { Client, String, Function({ Number }, {}) }, {})
 
 local function name_of(self, atom, told)
 	--: is(self, Client); is(atom, Number); is(told, Function({ Optional(String) }, {}))
+	--: returns()
 	local known = self.names[atom]
 	if known then return told(known) end
 	ask(self, GET_ATOM_NAME, 0, u32(atom), function(reply)
@@ -140,7 +150,6 @@ local function name_of(self, atom, told)
 		told(name)
 	end)
 end
---: is_function(name_of, { Client, Number, Function({ Optional(String) }, {}) }, {})
 
 local function put(self, window, property, kind, format, bytes)
 	--: is(self, Client); is(window, Number); is(property, Number); is(kind, Number); is(format, Number); is(bytes, String)
@@ -150,26 +159,26 @@ end
 -- told(value, its type). It's removed from the window if is_taken.
 local function get(self, window, property, is_taken, told)
 	--: is(self, Client); is(window, Number); is(property, Number); is(is_taken, Boolean); is(told, Function({ Optional(String), Number }, {}))
+	--: returns()
 	ask(self, GET_PROPERTY, is_taken and 1 or 0, u32(window) .. u32(property) .. u32(0) .. u32(0) .. u32(MOST_MESSAGE / 8), function(reply)
 		if not reply then return told(nil, 0) end
 		local format = reply:byte(2) or 0
 		told(reply:sub(33, 32 + read_u32(reply, 16) * format / 8), read_u32(reply, 8))
 	end)
 end
---: is_function(get, { Client, Number, Number, Boolean, Function({ Optional(String), Number }, {}) }, {})
 
 -- Reading from the owner --------------------------------------------------------
 
 local read_next
 local function read_over(self, one, value)
 	--: is(self, Client); is(one, Reading); is(value, Optional(String))
+	--: returns()
 	if one.is_over then return end
 	one.is_over = true
 	if self.queue[1] == one then table.remove(self.queue, 1) end
 	one.told(value)
 	read_next(self)
 end
---: is_function(read_over, { Client, Reading, Optional(String) }, {})
 
 -- One at a time, as some programs mix up several requests.
 function read_next(self)
@@ -188,6 +197,7 @@ end
 
 local function read(self, target, told)
 	--: is(self, Client); is(target, Number); is(told, Got)
+	--: returns()
 	if self.state == "over" or target == 0 then return told(nil) end
 	self.read_count = (self.read_count + 1) % PLACES
 	local pieces = {} --: is(pieces, List(String))
@@ -195,7 +205,6 @@ local function read(self, target, told)
 	self.queue[#self.queue + 1] = one
 	read_next(self)
 end
---: is_function(read, { Client, Number, Got }, {})
 
 -- The owner has written something to our window.
 local function take(self, one)
@@ -225,10 +234,10 @@ local function changed(self, owner)
 	local mine, ours = self.changed, self.ours
 	local function tell(given, program)
 		--: is(given, Optional(selections.Given)); is(program, Optional(String))
+		--: returns()
 		local hear = self.hear
 		if hear and mine == self.changed then hear({ given = given, find_program = function(told) told(program, false) end }) end
 	end
-	--: is_function(tell, { Optional(selections.Given), Optional(String) }, {})
 	if owner == 0 then return tell(nil, nil) end
 	if owner == self.window then
 		return tell(ours and selections.from_here(ours, function(fn) self.o.wake(fn, self.o.now_ms()) end) or nil, nil)
@@ -349,6 +358,7 @@ end
 
 local function heard(self, kind, event)
 	--: is(self, Client); is(kind, Number); is(event, String)
+	--: returns()
 	if kind == PROPERTY_NOTIFY then
 		local window, atom, is_deleted = read_u32(event, 4), read_u32(event, 8), event:byte(17) == 1
 		local reading = self.queue[1]
@@ -376,7 +386,6 @@ local function heard(self, kind, event)
 		-- Others weren't asked for.
 	end
 end
---: is_function(heard, { Client, Number, String }, {})
 
 local function prepare(self, setup)
 	--: is(self, Client); is(setup, String)
@@ -425,14 +434,15 @@ end
 -- How many bytes the message that begins with `head` has.
 local function size_of(self, head)
 	--: is(self, Client); is(head, String)
+	--: returns(Number)
 	if self.state == "connecting" then return 8 + read_u16(head, 6) * 4 end
 	local kind = bit.band(head:byte(1) or 0, 127)
 	return 32 + ((kind == REPLY or kind == GENERIC) and read_u32(head, 4) * 4 or 0)
 end
---: is_function(size_of, { Client, String }, { Number })
 
 function come(self)
 	--: is(self, Client)
+	--: returns()
 	local got, why = self.o.stream:read(AT_ONCE * 4)
 	if not got then return finish(self, why or "it ended") end
 	if #self.output > 0 then send(self) end
@@ -455,10 +465,10 @@ function come(self)
 	local rest = all:sub(at + 1)
 	self.input, self.had = { rest }, #rest
 end
---: is_function(come, { Client }, {})
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(system_clipboard.SystemClipboard)
 	local self = { o = o, input = {}, had = 0, need = 8, output = "", written = 0, state = "connecting", count = 0, waiting = {}, most = 0, window = 0, atoms = {}, names = {}, events = 0, changed = 0, hear = nil, ours = nil, next_offer = nil,
 		queue = {}, sending = {}, read_count = 0 } --: is(self, Client)
 	local name = o.cookie ~= "" and "MIT-MAGIC-COOKIE-1" or ""
@@ -468,6 +478,5 @@ function M.new(o)
 		if self.state == "connecting" then self.next_offer = offered else own(self, offered) end
 	end, close = function() finish(self, nil) end }
 end
---: is_function(M.new, { Options }, { system_clipboard.SystemClipboard })
 
 return M

@@ -122,6 +122,7 @@ end
 function Reader:time() self:take("T", 8) end
 -- A text, or nil for none.
 function Reader:text()
+	--: returns(Optional(String))
 	local s, pos = self.message, self.pos
 	if s:sub(pos, pos) == "N" then
 		self:take("N", 0)
@@ -132,7 +133,6 @@ function Reader:text()
 	pos = self:take("t", last - pos)
 	return s:sub(pos, last - 1)
 end
---: is_function(Reader.text, { Reader }, { Optional(String) })
 -- What format() and places() write.
 function Reader:format() self:take("a", 6) end
 function Reader:places()

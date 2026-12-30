@@ -57,6 +57,7 @@ return function(c, memory, place, say, begin)
 		return is_any
 	end
 	local function listen()
+		--: returns(Optional(libc.Descriptor), Optional(String))
 		-- What an earlier one has left, which has the lock no more.
 		if files.status(path) then files.remove(path) end
 		if #path > 107 then return nil, "the path is too long for a socket: " .. path end
@@ -73,7 +74,6 @@ return function(c, memory, place, say, begin)
 		socket.watch(own, function() take(own) end)
 		return own
 	end
-	--: is_function(listen, {}, { Optional(libc.Descriptor), Optional(String) })
 
 	local listener, problem = listen()
 	if not listener then return say(problem or "") end

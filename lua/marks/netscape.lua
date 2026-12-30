@@ -15,27 +15,28 @@ local ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quo
 
 local function plain(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("&(#?%w+);", function(name)
 		--: is(name, String)
 		return ENTITIES[name] or "&" .. name .. ";"
 	end))
 end
---: is_function(plain, { String }, { String })
 local function escaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub('[&<>"]', ESCAPES))
 end
---: is_function(escaped, { String }, { String })
 local function attribute(tag, name)
 	--: is(tag, String)
 	--: is(name, String)
+	--: returns(Optional(String))
 	for key, value in tag:gmatch('%s([%w_-]+)="([^"]*)"') do if key:upper() == name then return plain(value) end end
 	return nil
 end
---: is_function(attribute, { String, String }, { Optional(String) })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(List(in_file.Entry), List(results.Loss))
 	local all, losses, folders, heading, at = {}, {}, {}, "", 1
 	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss)); is(folders, List(String))
 	while true do
@@ -76,11 +77,11 @@ function M.read(text)
 	end
 	return all, losses
 end
---: is_function(M.read, { String }, { List(in_file.Entry), List(results.Loss) })
 
 function M.write(note, properties)
 	--: is(note, String)
 	--: is(properties, List(property.Property))
+	--: returns(Optional(String), Optional(String))
 	if not note:find("^%a[%w+.-]*:%S+$") then return nil, "a bookmark file can only contain web addresses" end
 	local title, about, added, tags = nil, nil, nil, {}
 	--: is(title, Optional(String)); is(about, Optional(String)); is(added, Optional(Number)); is(tags, List(String))
@@ -94,17 +95,16 @@ function M.write(note, properties)
 	return "    <DT><A HREF=\"" .. escaped(note) .. '"' .. (added and (' ADD_DATE="%d"'):format(added) or "") .. (#tags > 0 and ' TAGS="' .. escaped(table.concat(tags, ",")) .. '"' or "") .. ">" .. escaped(title or note) .. "</A>\n"
 		.. (about and "    <DD>" .. escaped(about) .. "\n" or ""), nil
 end
---: is_function(M.write, { String, List(property.Property) }, { Optional(String), Optional(String) })
 
 function M.add(text, new)
 	--: is(text, String)
 	--: is(new, String)
+	--: returns(String)
 	if not text:find("%S") then return HEAD .. new .. "</DL><p>\n" end
 	local before = text:match("^.*()</[Dd][Ll]>")
 	if not before then return text .. new end
 	return text:sub(1, before - 1) .. new .. text:sub(before)
 end
---: is_function(M.add, { String, String }, { String })
 
 local form = { read = M.read, write = M.write, add = M.add } --: is(form, in_file.Form)
 return form

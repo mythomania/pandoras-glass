@@ -47,22 +47,22 @@ S.there = there
 local function trouble(outcome, or_else)
 	--: is(outcome, Outcome)
 	--: is(or_else, results.Failed)
+	--: returns(results.Trouble)
 	if outcome.is == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
 	if outcome.is == "refused" and outcome.code == "ConditionalRequestConflict" then return { is = "not now", why = outcome.why, again_in_ms = nil } end
 	return outcomes.trouble(outcome, true)
 end
---: is_function(trouble, { Outcome, results.Failed }, { results.Trouble })
 
 S.trouble = trouble
 
 local function headers(about)
 	--: is(about, Optional(About))
+	--: returns(Headers)
 	if not about then return {} end
 	local tags = {} --: is(tags, List(String))
 	for i, one in ipairs(about.tags) do tags[i] = http.escape(one.Key) .. "=" .. http.escape(one.Value) end
 	return { tagging = #tags > 0 and table.concat(tags, "&") or nil, metadata = next(about.metadata) and about.metadata or nil, content_type = about.content_type }
 end
---: is_function(headers, { Optional(About) }, { Headers })
 
 function S.new(options)
 	--: is(options, Options)
@@ -83,6 +83,7 @@ function S.new(options)
 		--: is(found, Found)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ About }, {}))
+		--: returns()
 		steps.now(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
 			local changed = results.failed(found.name .. " has changed since it was loaded")
 			-- Responses to HEAD have no body, so there is no error code beyond the status.
@@ -94,11 +95,11 @@ function S.new(options)
 			end))
 		end))
 	end
-	--: is_function(look_up, { results.Steps, String, Found, Function({ results.Trouble }, {}), Function({ About }, {}) }, {})
 
 	local function properties_of(key, about)
 		--: is(key, String)
 		--: is(about, About)
+		--: returns(List(property.Property))
 		local properties = {} --: is(properties, List(property.Property))
 		if key_property then properties[1] = { is = "text", name = key_property, text = key } end
 		if about.content_type then properties[#properties + 1] = { is = "text", name = CONTENT_TYPE, text = about.content_type } end
@@ -106,17 +107,17 @@ function S.new(options)
 		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
 		return properties
 	end
-	--: is_function(properties_of, { String, About }, { List(property.Property) })
 	local function named(tags)
 		--: is(tags, List(s3.Tag))
+		--: returns(List(named_texts.NamedText))
 		local all = {} --: is(all, List(named_texts.NamedText))
 		for i, one in ipairs(tags) do all[i] = { name = one.Key, text = one.Value } end
 		return all
 	end
-	--: is_function(named, { List(s3.Tag) }, { List(named_texts.NamedText) })
 
 	function M.about_of(properties)
 		--: is(properties, List(property.Property))
+		--: returns(Optional({ key = Optional(String), about = About }), Optional(String))
 		local key, seen, about = nil, {}, { tags = {}, metadata = {}, content_type = nil }
 		--: is(key, Optional(String)); is(seen, Set(String)); is(about, About)
 		for _, one in ipairs(properties) do
@@ -135,7 +136,6 @@ function S.new(options)
 		end
 		return { key = key, about = about }
 	end
-	--: is_function(M.about_of, { List(property.Property) }, { Optional({ key = Optional(String), about = About }), Optional(String) })
 
 	local function next_turn(key)
 		--: is(key, String)
@@ -149,6 +149,7 @@ function S.new(options)
 		--: is(key, String)
 		--: is(start, Function({ results.Steps, results.Told(Nothing) }, {}))
 		--: is(told, results.Told(Nothing))
+		--: returns(Running)
 		local steps = results.steps()
 		local function begin()
 			if steps.is_stopped() then return tools.wake(function() next_turn(key) told({ is = "stopped" }) end, tools.now_ms()) end
@@ -164,16 +165,15 @@ function S.new(options)
 		end
 		return steps.running
 	end
-	--: is_function(in_turn, { String, Function({ results.Steps, results.Told(Nothing) }, {}), results.Told(Nothing) }, { Running })
 
 	local function put_tags(steps, key, tags, told)
 		--: is(steps, results.Steps)
 		--: is(key, String)
 		--: is(tags, List(s3.Tag))
 		--: is(told, results.Told(Nothing))
+		--: returns()
 		steps.now(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, outcomes.expect(true, told, function() told(results.nothing) end)))
 	end
-	--: is_function(put_tags, { results.Steps, String, List(s3.Tag), results.Told(Nothing) }, {})
 
 	-- before: the object to replace, or nil if there must be none. about: its new properties, or nil to keep them. make: creates the result.
 	function M.write(steps, key, name, content, before, about, make, told)
@@ -185,6 +185,7 @@ function S.new(options)
 		--: is(about, Optional(About))
 		--: is(make, Function({ Found }, { T }))
 		--: is(told, results.Told(T))
+		--: returns()
 		if before and not about then return look_up(steps, key, before, told, function(now) M.write(steps, key, name, content, before, now, make, told) end) end
 		local known = headers(about)
 		steps.now(s3.PutObject(connection, { Bucket = bucket, Key = key, Body = content, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type, IfMatch = before and before.tag, IfNoneMatch = not before and "*" or nil }, function(answer, outcome)
@@ -192,7 +193,6 @@ function S.new(options)
 			told(results.done(make({ name = name, size = #content, changed_at = nil, tag = answer.ETag or "" })))
 		end))
 	end
-	--: is_function(M.write, { results.Steps, String, String, String, Optional(Found), Optional(About), Function({ Found }, { T }), results.Told(T) }, {})
 
 	-- before, about, make: as for write
 	function M.beginning(key, name, before, about, make)
@@ -201,6 +201,7 @@ function S.new(options)
 		--: is(before, Optional(Found))
 		--: is(about, Optional(About))
 		--: is(make, Function({ Found }, { T }))
+		--: returns(Function({ results.Told(results.Writing(T)) }, { Running }))
 		local or_else = before and results.failed(name .. " has changed since it was loaded") or there(name)
 		return function(told)
 			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
@@ -210,6 +211,7 @@ function S.new(options)
 				--: is(steps, results.Steps)
 				--: is(fail, Function({ results.Trouble }, {}))
 				--: is(next_, Function({}, {}))
+				--: returns()
 				local own = upload
 				if not own then
 					if before and not about then
@@ -235,7 +237,6 @@ function S.new(options)
 					next_()
 				end)))
 			end
-			--: is_function(send, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 			local writing = { write = function(piece, wrote)
 				waiting[#waiting + 1] = piece
 				waiting_bytes, size = waiting_bytes + #piece, size + #piece
@@ -276,24 +277,24 @@ function S.new(options)
 			return steps.running
 		end
 	end
-	--: is_function(M.beginning, { String, String, Optional(Found), Optional(About), Function({ Found }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
 	function M.delete(key, found, told)
 		--: is(key, String)
 		--: is(found, Found)
 		--: is(told, results.Told(Nothing))
+		--: returns(Running)
 		return s3.DeleteObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag }, function(answer, outcome)
 			if not answer then return told(trouble(outcome, results.failed(found.name .. " has changed since it was loaded"))) end
 			places.removed(key)
 			told(results.nothing)
 		end)
 	end
-	--: is_function(M.delete, { String, Found, results.Told(Nothing) }, { Running })
 
 	local function changing(key, found, how)
 		--: is(key, String)
 		--: is(found, Found)
 		--: is(how, named_texts.How)
+		--: returns(Function({ property.Property, results.Told(Nothing) }, { Running }))
 		return function(this_property, told)
 			return in_turn(key, function(steps, tell)
 				look_up(steps, key, found, tell, function(about)
@@ -316,18 +317,19 @@ function S.new(options)
 			end, told)
 		end
 	end
-	--: is_function(changing, { String, Found, named_texts.How }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
 
 	-- latest: informed of changes to the file, for a PlacedFile; or nil
 	function M.file(key, found, latest)
 		--: is(key, String)
 		--: is(found, Found)
 		--: is(latest, Optional(Latest))
+		--: returns(files.File)
 		local function make(now)
+			--: is(now, Found)
+			--: returns(files.File)
 			if latest then latest.found = now end
 			return M.file(key, now, latest)
 		end
-		--: is_function(make, { Found }, { files.File })
 		return places.file(key, {
 			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag ~= "" and found.tag or nil, loses_if_changed = {},
 			read = function(told)
@@ -368,7 +370,6 @@ function S.new(options)
 			remove_property = changing(key, found, "remove"),
 		})
 	end
-	--: is_function(M.file, { String, Found, Optional(Latest) }, { files.File })
 
 	return M
 end

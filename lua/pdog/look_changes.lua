@@ -51,20 +51,21 @@ local APPEARANCE = declared_settings.NONE.appearance
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 
 local function begins(names, with)
 	--: is(names, List(String)); is(with, List(String))
+	--: returns(Boolean)
 	for i, one in ipairs(with) do if names[i] ~= one then return false end end
 	return true
 end
---: is_function(begins, { List(String), List(String) }, { Boolean })
 
 -- What is undone and done again: whole tables where they weren't there before or are gone afterwards, so that no empty ones are left behind.
 local function parts_of(before, after, all)
 	--: is(before, Fields); is(after, Fields); is(all, List(Change))
+	--: returns(List(Part))
 	local out = {} --: is(out, List(Part))
 	for _, one in ipairs(all) do
 		local names = {} --: is(names, List(String))
@@ -78,20 +79,20 @@ local function parts_of(before, after, all)
 	end
 	return out
 end
---: is_function(parts_of, { Fields, Fields, List(Change) }, { List(Part) })
 
 local function words(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for word in text:gmatch("%S+") do out[#out + 1] = word end
 	return out
 end
---: is_function(words, { String }, { List(String) })
 
 -- The Changes that say `own` (as pdog.arranging has it) in a layer's table for lists of this kind. below: the filter that the layers under this one say; nil: nobody knows.
 -- A filter is said whole, as each line counts by itself over the layers below: a line that is off is taken away where nothing below says it, and said as empty where something does or may.
 local function arranged(layer, kind, own, below)
 	--: is(layer, Layer); is(kind, String); is(own, arranging.Arranged); is(below, Optional(Map(String, String)))
+	--: returns(List(Change))
 	local out, to, sort, filter, layout = {}, layer.lists[kind], own.sort, own.filter, own.layout --: is(out, List(Change))
 	if not to then return out end
 	local function add(change)
@@ -127,11 +128,11 @@ local function arranged(layer, kind, own, below)
 	end
 	return out
 end
---: is_function(arranged, { Layer, String, arranging.Arranged, Optional(Map(String, String)) }, { List(Change) })
 
 -- The Changes that take away the lines of one table for lists that say its sort, filter or layout.
 local function unsaid(to, what)
 	--: is(to, declared_settings.ListSettings); is(what, OneOf("sort", "filter", "layout"))
+	--: returns(List(Change))
 	local position = to.folder_position --: is(position, Optional(declared.Setting(String)))
 	if what == "sort" then
 		local out = { to.sort_by.to(nil), to.direction.to(nil), to.name_order.to(nil) } --: is(out, List(Change))
@@ -142,12 +143,12 @@ local function unsaid(to, what)
 	for _, one in pairs(to.filters) do out[#out + 1] = one.to(nil) end
 	return out
 end
---: is_function(unsaid, { declared_settings.ListSettings, OneOf("sort", "filter", "layout") }, { List(Change) })
 
 -- Changes to the lines of one table, without those that take away what isn't there. If the others leave the table without lines, the table goes instead, and the one around it
 -- (`lists`) if it has nothing else: an empty table would still count as a setting of the place.
 local function tidied(fields, all)
 	--: is(fields, Fields); is(all, List(Change))
+	--: returns(List(Change))
 	local first, out, at, around = all[1], {}, {}, {} --: is(out, List(Change)); is(at, List(String)); is(around, List(String))
 	if not first then return out end
 	for i = 1, #first.names - 1 do at[i] = first.names[i] or "" end
@@ -158,21 +159,23 @@ local function tidied(fields, all)
 	for name in pairs(declared.fields_at(fields, around)) do has_others = has_others or name ~= at[#at] end
 	return { { names = has_others and at or around, value = nil } }
 end
---: is_function(tidied, { Fields, List(Change) }, { List(Change) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Changing)
 	local look = o.look
 	-- The layers of the settings that are changed, which aren't all that `look` has.
 	local function mine()
+		--: returns(declared_settings.Appearance)
 		local all = declared.read(declared_settings.read, { o.fields() }, {}, nil, nil) --: is(all, declared_settings.Settings)
 		return all.appearance
 	end
-	--: is_function(mine, {}, { declared_settings.Appearance })
 	local function stepped(parts)
 		--: is(parts, List(Part))
+		--: returns(Step)
 		local function set(is_after)
 			--: is(is_after, Boolean)
+			--: returns(Optional(String))
 			local all = {} --: is(all, List(Change))
 			for i, one in ipairs(parts) do
 				local value = one.before
@@ -181,7 +184,6 @@ function M.new(o)
 			end
 			return o.write(all)
 		end
-		--: is_function(set, { Boolean }, { Optional(String) })
 		return { back = function() return set(false) end, forth = function() return set(true) end, kept = function(text)
 			--: is(text, String)
 			local items = {} --: is(items, List(Json))
@@ -194,9 +196,9 @@ function M.new(o)
 			return object({ is = "settings", text = text, parts = { is = "list", items = items } })
 		end }
 	end
-	--: is_function(stepped, { List(Part) }, { Step })
 	local function step(all)
 		--: is(all, List(Change))
+		--: returns(Optional(Step), String)
 		o.again()
 		local before = o.fields()
 		local new = stepped(parts_of(before, declared.applied(before, all), all))
@@ -204,10 +206,10 @@ function M.new(o)
 		if why then return nil, why end
 		return new, ""
 	end
-	--: is_function(step, { List(Change) }, { Optional(Step), String })
 
 	local function given_on(key, names)
 		--: is(key, String); is(names, List(String))
+		--: returns(Optional(Step), String)
 		local fields, own = o.fields(), APPEARANCE.by_path.drop(key)
 		local before = declared.fields_at(fields, names)
 		local all = {} --: is(all, List(Change))
@@ -219,16 +221,15 @@ function M.new(o)
 		all[#all + 1] = own
 		return step(all)
 	end
-	--: is_function(given_on, { String, List(String) }, { Optional(Step), String })
 	-- The most specific layer that says this in any of the tables, as it is in the one that is changed; or else the one for everything.
 	local function where(type_name, key, says)
 		--: is(type_name, String); is(key, String); is(says, Function({ Layer }, { Boolean }))
+		--: returns(Layer)
 		local own = mine()
 		if says(look.placed({ "by_path", key })) then return own.by_path.at(key) end
 		if says(look.placed({ "by_type", type_name })) then return own.by_type.at(type_name) end
 		return own.default
 	end
-	--: is_function(where, { String, String, Function({ Layer }, { Boolean }) }, { Layer })
 
 	return { by = function(which)
 		local to = APPEARANCE.color_scheme
@@ -290,6 +291,5 @@ function M.new(o)
 			end))
 		end }
 end
---: is_function(M.new, { Options }, { Changing })
 
 return M

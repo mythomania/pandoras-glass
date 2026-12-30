@@ -50,6 +50,7 @@ return function(o, of)
 		-- The key, if it's a row; and whether it's another one than before.
 		local function take(row)
 			--: is(row, Json)
+			--: returns(Optional(String), Boolean)
 			if type(row) ~= "table" or row.is ~= "object" then return nil, false end
 			local fields = row.fields
 			local key, seen, name = fields.key, fields.at, fields.name
@@ -74,16 +75,15 @@ return function(o, of)
 			end
 			return key, true
 		end
-		--: is_function(take, { Json }, { Optional(String), Boolean })
 		local function drop(key)
 			--: is(key, String)
+			--: returns(Boolean)
 			local place, last = places[key], keys[#keys]
 			if not place or not last then return false end
 			keys[place], places[last] = last, place
 			keys[#keys], places[key], kept[key] = nil, nil, nil
 			return true
 		end
-		--: is_function(drop, { String }, { Boolean })
 
 		local supply = { keys = function() return keys end, mark = function(key)
 			local own = kept[key]
@@ -128,6 +128,7 @@ return function(o, of)
 
 		local function came(trouble)
 			--: is(trouble, Optional(String))
+			--: returns()
 			is_listed = true
 			shown.came(has, trouble)
 			local heard = hearers
@@ -137,12 +138,12 @@ return function(o, of)
 			is_told = true
 			told(shown.view)
 		end
-		--: is_function(came, { Optional(String) }, {})
 		read_all = function()
 			token = token + 1
 			local mine, there = token, {} --: is(there, Set(String))
 			local function ask(from, name)
 				--: is(from, String); is(name, String)
+				--: returns()
 				reach.call(from, name, nil, function(listed)
 					if shown.is_closed() or mine ~= token then return end
 					if listed.is ~= "done" then
@@ -160,7 +161,6 @@ return function(o, of)
 					came(nil)
 				end)
 			end
-			--: is_function(ask, { String, String }, {})
 			ask(at, "list")
 		end
 

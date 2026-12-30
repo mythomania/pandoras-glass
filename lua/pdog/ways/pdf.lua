@@ -37,12 +37,13 @@ local PIXELS_PER_POINT = 4 / 3
 
 local function is_pdf(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return texts.fold(name):find("%.pdf$") ~= nil
 end
---: is_function(is_pdf, { String }, { Boolean })
 
 function M.new(opener)
 	--: is(opener, Opener)
+	--: returns(way.Way)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		if not is_pdf(around.thing.name) then return told(nil) end
@@ -59,6 +60,7 @@ function M.new(opener)
 		--: is(opened, Optional(Opened)); is(trouble, Optional(String)); is(needs_password, Boolean); is(is_wrong, Boolean); is(is_opening, Boolean); is(is_closed, Boolean); is(entries, List(pdfs.Entry))
 		local function begin(password, done)
 			--: is(password, Optional(String)); is(done, Function({}, {}))
+			--: returns()
 			if is_opening or opened then return end
 			is_opening = true
 			opener.open(around, password, function(new, why, wants)
@@ -80,16 +82,15 @@ function M.new(opener)
 				done()
 			end)
 		end
-		--: is_function(begin, { Optional(String), Function({}, {}) }, {})
 		local function size(w, h)
 			--: is(w, Optional(Number)); is(h, Optional(Number))
+			--: returns(Number, Number)
 			local now = opened
 			if not now then return SAYS_W, SAYS_H end
 			local wide, high = now.document.size(1)
 			local scale = math.min(PIXELS_PER_POINT, (math.min(MOST_WIDE, w or MOST_WIDE) - BESIDE) / wide)
 			return math.floor(wide * scale + BESIDE), math.floor(math.min(MOST_HIGH, h or MOST_HIGH, high * scale + BESIDE))
 		end
-		--: is_function(size, { Optional(Number), Optional(Number) }, { Number, Number })
 		-- In a window that only had something to say before, which is too small for a page.
 		local function begin_here(password)
 			--: is(password, Optional(String))
@@ -100,6 +101,7 @@ function M.new(opener)
 		end
 		local function saying(sheet)
 			--: is(sheet, looks.Sheet)
+			--: returns(List(things.Thing))
 			local state, why = opener.state()
 			local out, about = {}, opener.about() --: is(out, List(things.Thing))
 			local function say(key, text)
@@ -133,7 +135,6 @@ function M.new(opener)
 			end
 			return out
 		end
-		--: is_function(saying, { looks.Sheet }, { List(things.Thing) })
 
 		local view = { page = function()
 			noted:read("")
@@ -198,6 +199,5 @@ function M.new(opener)
 	local own = { id = "pdf", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Opener }, { way.Way })
 
 return M

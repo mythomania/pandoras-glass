@@ -43,19 +43,19 @@ local TRIES = 3
 -- Chromium's own name for a profile's folder: "Default", "Profile 1".
 local function is_chromium_profile(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return name == "Default" or name:find("^Profile %d+$") ~= nil
 end
---: is_function(is_chromium_profile, { String }, { Boolean })
 -- Those built on Chromium: the action's id, the name, and the folder below the one for settings.
 local CHROMIUMS = { { "chromium", "Chromium", "chromium" }, { "chrome", "Google Chrome", "google-chrome" }, { "brave", "Brave", "BraveSoftware/Brave-Browser" }, { "vivaldi", "Vivaldi", "vivaldi" },
 	{ "edge", "Microsoft Edge", "microsoft-edge" } } --: is(CHROMIUMS, List(List(String)))
 
 local function is_same(one, other)
 	--: is(one, Optional(path.Stat)); is(other, Optional(path.Stat))
+	--: returns(Boolean)
 	if not one or not other then return one == other end
 	return one.size == other.size and one.mtime == other.mtime and one.mtime_ns == other.mtime_ns
 end
---: is_function(is_same, { Optional(path.Stat), Optional(path.Stat) }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
@@ -64,13 +64,14 @@ return function(o)
 	if not config or config:sub(1, 1) ~= "/" then config = home .. "/.config" end
 	local function shown(p)
 		--: is(p, String)
+		--: returns(String)
 		return p:sub(1, #home + 1) == home .. "/" and "~" .. p:sub(#home + 1) or p
 	end
-	--: is_function(shown, { String }, { String })
 
 	-- profiles.ini (Firefox's "Profiles" documentation): a section "Profile…" for each, with Name, Path and IsRelative, which says that the path is below the file's folder.
 	local function firefox_profiles(roots)
 		--: is(roots, List(String))
+		--: returns(List(bookmark_import.Profile))
 		local all = {} --: is(all, List(bookmark_import.Profile))
 		for _, root in ipairs(roots) do
 			local name, folder, is_relative, is_profile = nil, nil, false, false --: is(name, Optional(String)); is(folder, Optional(String)); is(is_relative, Boolean); is(is_profile, Boolean)
@@ -97,11 +98,11 @@ return function(o)
 		end
 		return all
 	end
-	--: is_function(firefox_profiles, { List(String) }, { List(bookmark_import.Profile) })
 
 	-- The file and its log as they were together: neither changed while both were read. The third is why there are none.
 	local function bytes_of(p)
 		--: is(p, String)
+		--: returns(Optional(String), Optional(String), Optional(String))
 		for _ = 1, TRIES do
 			local before, why = files.stat(p)
 			if not before then return nil, nil, why end
@@ -116,9 +117,9 @@ return function(o)
 		end
 		return nil, nil, "the browser kept writing to it"
 	end
-	--: is_function(bytes_of, { String }, { Optional(String), Optional(String), Optional(String) })
 	local function read_firefox(profile, told)
 		--: is(profile, bookmark_import.Profile); is(told, results.Told(List(sources.Bookmark)))
+		--: returns(results.Running)
 		local own, open = o.cache, o.open_database
 		if not own or not open then return results.later(tools, told, results.failed("there is no folder for a copy")) end
 		local bytes, log, why = bytes_of(profile.reads)
@@ -145,10 +146,10 @@ return function(o)
 			told(read)
 		end)
 	end
-	--: is_function(read_firefox, { bookmark_import.Profile, results.Told(List(sources.Bookmark)) }, { results.Running })
 
 	local function chromium_profiles(root)
 		--: is(root, String)
+		--: returns(List(bookmark_import.Profile))
 		local all = {} --: is(all, List(bookmark_import.Profile))
 		for _, one in ipairs(files.list(root) or {}) do
 			local at = root .. "/" .. one.name .. "/Bookmarks"
@@ -156,16 +157,15 @@ return function(o)
 		end
 		return all
 	end
-	--: is_function(chromium_profiles, { String }, { List(bookmark_import.Profile) })
 	local function read_chromium(profile, told)
 		--: is(profile, bookmark_import.Profile); is(told, results.Told(List(sources.Bookmark)))
+		--: returns(results.Running)
 		local text, why = files.read_file(profile.reads)
 		local all, trouble = nil, why --: is(all, Optional(List(sources.Bookmark)))
 		if text then all, trouble = chromium.read(text) end
 		if not all then return results.later(tools, told, results.failed(trouble or "it can't be read")) end
 		return results.later(tools, told, results.done(all))
 	end
-	--: is_function(read_chromium, { bookmark_import.Profile, results.Told(List(sources.Bookmark)) }, { results.Running })
 
 	-- Firefox keeps profiles below XDG_CONFIG_HOME if the older folder isn't there (from memory of its release notes for version 147, not checked).
 	local firefox_roots = { home .. "/.mozilla/firefox", config .. "/mozilla/firefox" }

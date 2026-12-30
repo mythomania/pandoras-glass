@@ -13,31 +13,54 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPactl)
 		return { is = "pactl", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPactl })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPactl))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("pactl", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfPactl) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPactl })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPactl })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPactl })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfPactl })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfPactl })
-	function command.format(value) return made({ "--format=" .. words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfPactl })
-	function command.server(value) return made({ "--server=" .. words.text(value) }, {  }) end
-	--: is_function(command.server, { String }, { OfPactl })
-	function command.client_name(value) return made({ "--client-name=" .. words.text(value) }, {  }) end
-	--: is_function(command.client_name, { String }, { OfPactl })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPactl)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPactl)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPactl)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfPactl)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfPactl)
+		return made({ "--version" }, {})
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfPactl)
+		return made({ "--format=" .. words.text(value) }, {  })
+	end
+	function command.server(value)
+		--: is(value, String)
+		--: returns(OfPactl)
+		return made({ "--server=" .. words.text(value) }, {  })
+	end
+	function command.client_name(value)
+		--: is(value, String)
+		--: returns(OfPactl)
+		return made({ "--client-name=" .. words.text(value) }, {  })
+	end
 	M.itself = command
 end
 

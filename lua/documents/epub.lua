@@ -22,6 +22,7 @@ local child, children = tags.child, tags.children
 -- Where an address leads to, seen from a file in the archive.
 local function path_from(path, address)
 	--: is(path, String); is(address, String)
+	--: returns(String)
 	address = address:gsub("[?#].*$", ""):gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)
 	local names = {}
 	--: is(names, List(String))
@@ -30,17 +31,17 @@ local function path_from(path, address)
 	end
 	return table.concat(names, "/")
 end
---: is_function(path_from, { String, String }, { String })
 
 local function top_of(text)
 	--: is(text, String)
+	--: returns(Optional(tags.Element))
 	local tree = tags.read(text, false, false)
 	return tree and children(tree, nil)[1]
 end
---: is_function(top_of, { String }, { Optional(tags.Element) })
 
 function M.reader(tools)
 	--: is(tools, zips.Tools)
+	--: returns(documents.Reader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -53,6 +54,7 @@ function M.reader(tools)
 			local function finish()
 				local function read(texts)
 					--: is(texts, List(String))
+					--: returns(Optional(source.Reading), Optional(String))
 					local reading = source.reading()
 					reading.title = title
 					for _, name in ipairs(author_names) do reading.author_names[#reading.author_names + 1] = name end
@@ -62,7 +64,6 @@ function M.reader(tools)
 					end
 					return reading, nil
 				end
-				--: is_function(read, { List(String) }, { Optional(source.Reading), Optional(String) })
 				local language, none = html.language(read), {}
 				--: is(none, List(results.Loss))
 				local reading, why = language.read(parts)
@@ -88,6 +89,7 @@ function M.reader(tools)
 			end
 			local function read_next(number)
 				--: is(number, Number)
+				--: returns()
 				local path = paths[number]
 				if not path then return finish() end
 				steps.now(archive.read(path, function(text)
@@ -96,7 +98,6 @@ function M.reader(tools)
 					read_next(number + 1)
 				end))
 			end
-			--: is_function(read_next, { Number }, {})
 			steps.now(archive.read("META-INF/container.xml", function(container)
 				if container.is ~= "done" then return told(results.failed("it isn't an EPUB")) end
 				local top = top_of(container.value)
@@ -131,6 +132,5 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zips.Tools }, { documents.Reader })
 
 return M

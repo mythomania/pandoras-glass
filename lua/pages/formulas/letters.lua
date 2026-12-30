@@ -26,6 +26,7 @@ local SIGNS = { [0x3F4] = 17, [0x2207] = 25, [0x2202] = 51, [0x3F5] = 52, [0x3D1
 
 local function styled(cp, style)
 	--: is(cp, Number); is(style, String)
+	--: returns(Number)
 	if style == "italic" and cp == 0x131 then return 0x1D6A4 end
 	if style == "italic" and cp == 0x237 then return 0x1D6A5 end
 	local places = STYLES[style]
@@ -41,7 +42,6 @@ local function styled(cp, style)
 	if from == 0 then return cp end
 	return ELSEWHERE[from + by] or from + by
 end
---: is_function(styled, { Number, String }, { Number })
 M.styled = styled
 
 --: Plain = { cp = Number, style = String }
@@ -60,10 +60,10 @@ end
 
 function M.plain(cp)
 	--: is(cp, Number)
+	--: returns(Number, Optional(String))
 	local one = back[cp]
 	if one then return one.cp, one.style end
 	return cp, nil
 end
---: is_function(M.plain, { Number }, { Number, Optional(String) })
 
 return M

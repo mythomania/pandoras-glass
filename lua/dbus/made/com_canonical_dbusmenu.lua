@@ -36,78 +36,78 @@ local writing = {}
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.av(from)
 	--: is(from, wire.Reader)
+	--: returns(List(values.Variant))
 	local list = wire.items(from, 1, values.read_variant)
 	--: is(list, List(values.Variant))
 	return list
 end
---: is_function(reading.av, { wire.Reader }, { List(values.Variant) })
 
 function reading.SiaDsvEavE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iaDsvEav)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = reading.aDsvE(from), item3 = reading.av(from) }
 	--: is(struct, Struct_iaDsvEav)
 	return struct
 end
---: is_function(reading.SiaDsvEavE, { wire.Reader }, { Struct_iaDsvEav })
 
 function reading.SiaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iaDsvE)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = reading.aDsvE(from) }
 	--: is(struct, Struct_iaDsvE)
 	return struct
 end
---: is_function(reading.SiaDsvEE, { wire.Reader }, { Struct_iaDsvE })
 
 function reading.aSiaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iaDsvE))
 	local list = wire.items(from, 8, reading.SiaDsvEE)
 	--: is(list, List(Struct_iaDsvE))
 	return list
 end
---: is_function(reading.aSiaDsvEE, { wire.Reader }, { List(Struct_iaDsvE) })
 
 function reading.ai(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Number))
 	local list = wire.items(from, 4, calls.reading.i)
 	--: is(list, List(Number))
 	return list
 end
---: is_function(reading.ai, { wire.Reader }, { List(Number) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SiasE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ias)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = reading.as(from) }
 	--: is(struct, Struct_ias)
 	return struct
 end
---: is_function(reading.SiasE, { wire.Reader }, { Struct_ias })
 
 function reading.aSiasE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ias))
 	local list = wire.items(from, 8, reading.SiasE)
 	--: is(list, List(Struct_ias))
 	return list
 end
---: is_function(reading.aSiasE, { wire.Reader }, { List(Struct_ias) })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
@@ -342,6 +342,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -357,7 +358,6 @@ local function read_onto(old, from)
 		IconThemePath = calls.newer(all.IconThemePath, old.IconThemePath)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

@@ -58,23 +58,24 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
 function kinds.Person(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(mail.Person, mail.Person))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Person, { Watcher }, { watching.Kind(mail.Person, mail.Person) })
 function texts.Person(value)
 	--: is(value, mail.Person)
 	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
@@ -82,13 +83,15 @@ end
 
 function kinds.Attachment(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Attachment, mail.Attachment))
 	local function unwrap(value)
 		--: is(value, mail.Attachment)
+		--: returns(mail.Attachment)
 		return Attachment_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.Attachment }, { mail.Attachment })
 	local function wrap(value)
 		--: is(value, mail.Attachment)
+		--: returns(mail.Attachment)
 		local own_read = value.read
 		local kept = {} --: is(kept, List(mail.Attachment))
 		local function on() return kept[1] or value end
@@ -106,10 +109,8 @@ function kinds.Attachment(watcher)
 		Attachment_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.Attachment }, { mail.Attachment })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Attachment, { Watcher }, { watching.Kind(mail.Attachment, mail.Attachment) })
 function texts.Attachment(value)
 	--: is(value, mail.Attachment)
 	return watching.fields("Attachment", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)))
@@ -123,15 +124,15 @@ end
 
 function kinds.NewAttachment(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.NewAttachment, NewAttachment))
 	local function note(value)
 		--: is(value, mail.NewAttachment)
+		--: returns(NewAttachment)
 		local own = { name = value.name, content_type = value.content_type, content = watching.content(keeps(watcher, "NewAttachment.content")).note(value.content) } --: is(own, NewAttachment)
 		return own
 	end
-	--: is_function(note, { mail.NewAttachment }, { NewAttachment })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewAttachment, { Watcher }, { watching.Kind(mail.NewAttachment, NewAttachment) })
 function texts.NewAttachment(value)
 	--: is(value, NewAttachment)
 	return watching.fields("NewAttachment", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
@@ -139,29 +140,29 @@ end
 
 function kinds.MailContent(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.MailContent, MailContent))
 	local function note(value)
 		--: is(value, mail.MailContent)
+		--: returns(MailContent)
 		local own = { text = watching.optional(watching.content(keeps(watcher, "MailContent.text"))).note(value.text), html = watching.optional(watching.content(keeps(watcher, "MailContent.html"))).note(value.html), attachments = value.attachments } --: is(own, MailContent)
 		return own
 	end
-	--: is_function(note, { mail.MailContent }, { MailContent })
 	local function unwrap(value)
 		--: is(value, mail.MailContent)
+		--: returns(mail.MailContent)
 		return { text = value.text, html = value.html, attachments = watching.list(kinds.Attachment(watcher)).unwrap(value.attachments) }
 	end
-	--: is_function(unwrap, { mail.MailContent }, { mail.MailContent })
 	local function wrap(value)
 		--: is(value, mail.MailContent)
+		--: returns(mail.MailContent)
 		return {
 			text = value.text,
 			html = value.html,
 			attachments = watching.list(kinds.Attachment(watcher)).wrap(value.attachments),
 		}
 	end
-	--: is_function(wrap, { mail.MailContent }, { mail.MailContent })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.MailContent, { Watcher }, { watching.Kind(mail.MailContent, MailContent) })
 function texts.MailContent(value)
 	--: is(value, MailContent)
 	return watching.fields("MailContent", watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)))
@@ -173,9 +174,10 @@ function walks.MailContent(value, visitor)
 end
 
 function kinds.Reference(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(mail.Reference, mail.Reference))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Reference, { Watcher }, { watching.Kind(mail.Reference, mail.Reference) })
 function texts.Reference(value)
 	--: is(value, mail.Reference)
 	return watching.fields("Reference", watching.field("message_id", watching.quoted(value.message_id)) .. watching.field("earlier_message_ids", watching.list_text(watching.quoted)(value.earlier_message_ids)))
@@ -183,20 +185,22 @@ end
 
 function kinds.Mail(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Mail, Mail))
 	local function note(value)
 		--: is(value, mail.Mail)
+		--: returns(Mail)
 		local own = { key = value.key, sender = value.sender, recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "Mail.subject")).note(value.subject), reference = value.reference, arrived_at_unix_seconds = value.arrived_at_unix_seconds, is_read = value.is_read, is_flagged = value.is_flagged, labels = value.labels, read = value.read, mark_as_read = value.mark_as_read, mark_as_unread = value.mark_as_unread, mark_as_flagged = value.mark_as_flagged, mark_as_unflagged = value.mark_as_unflagged, set_labels = value.set_labels, move_to = value.move_to, move_to_trash = value.move_to_trash, remove_for_good = value.remove_for_good, draft = value.draft } --: is(own, Mail)
 		if keeps(watcher, "Mail.subject") then Mail_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { mail.Mail }, { Mail })
 	local function unwrap(value)
 		--: is(value, mail.Mail)
+		--: returns(mail.Mail)
 		return Mail_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.Mail }, { mail.Mail })
 	local function wrap(value)
 		--: is(value, mail.Mail)
+		--: returns(mail.Mail)
 		local own_read = value.read
 		local own_mark_as_read = value.mark_as_read
 		local own_mark_as_unread = value.mark_as_unread
@@ -268,10 +272,8 @@ function kinds.Mail(watcher)
 		Mail_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.Mail }, { mail.Mail })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Mail, { Watcher }, { watching.Kind(mail.Mail, Mail) })
 function texts.Mail(value)
 	--: is(value, Mail)
 	return watching.fields("Mail", watching.field("key", watching.quoted(value.key)) .. watching.field("sender", watching.optional_text(texts.Person)(value.sender)) .. watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("arrived_at_unix_seconds", watching.number_text(value.arrived_at_unix_seconds)) .. watching.field("is_read", watching.boolean_text(value.is_read)) .. watching.field("is_flagged", watching.optional_text(watching.boolean_text)(value.is_flagged)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("draft", watching.optional_text(texts.Draft)(value.draft)))
@@ -286,13 +288,15 @@ end
 
 function kinds.Draft(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Draft, mail.Draft))
 	local function unwrap(value)
 		--: is(value, mail.Draft)
+		--: returns(mail.Draft)
 		return Draft_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.Draft }, { mail.Draft })
 	local function wrap(value)
 		--: is(value, mail.Draft)
+		--: returns(mail.Draft)
 		local own_read = value.read
 		local own_replace = value.replace
 		local kept = {} --: is(kept, List(mail.Draft))
@@ -314,10 +318,8 @@ function kinds.Draft(watcher)
 		Draft_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.Draft }, { mail.Draft })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Draft, { Watcher }, { watching.Kind(mail.Draft, mail.Draft) })
 function texts.Draft(_)
 	--: is(_, mail.Draft)
 	return "Draft"
@@ -331,24 +333,25 @@ end
 
 function kinds.NewMail(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.NewMail, NewMail))
 	local function note(value)
 		--: is(value, mail.NewMail)
+		--: returns(NewMail)
 		local own = { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "NewMail.subject")).note(value.subject), text = watching.content(keeps(watcher, "NewMail.text")).note(value.text), html = watching.optional(watching.content(keeps(watcher, "NewMail.html"))).note(value.html), attachments = watching.list(kinds.NewAttachment(watcher)).note(value.attachments), replies_to = value.replies_to } --: is(own, NewMail)
 		return own
 	end
-	--: is_function(note, { mail.NewMail }, { NewMail })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewMail, { Watcher }, { watching.Kind(mail.NewMail, NewMail) })
 function texts.NewMail(value)
 	--: is(value, NewMail)
 	return watching.fields("NewMail", watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.NewAttachment)(value.attachments)) .. watching.field("replies_to", watching.optional_text(texts.Reference)(value.replies_to)))
 end
 
 function kinds.MailboxUse(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(mail.MailboxUse, mail.MailboxUse))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.MailboxUse, { Watcher }, { watching.Kind(mail.MailboxUse, mail.MailboxUse) })
 function texts.MailboxUse(value)
 	--: is(value, mail.MailboxUse)
 	return watching.quoted(value)
@@ -356,13 +359,15 @@ end
 
 function kinds.Mailbox(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.Mailbox, mail.Mailbox))
 	local function unwrap(value)
 		--: is(value, mail.Mailbox)
+		--: returns(mail.Mailbox)
 		return Mailbox_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.Mailbox }, { mail.Mailbox })
 	local function wrap(value)
 		--: is(value, mail.Mailbox)
+		--: returns(mail.Mailbox)
 		local own_list_mails = value.list_mails
 		local own_find_one = value.find_one
 		local own_find_one_by_message_id = value.find_one_by_message_id
@@ -436,10 +441,8 @@ function kinds.Mailbox(watcher)
 		Mailbox_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.Mailbox }, { mail.Mailbox })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Mailbox, { Watcher }, { watching.Kind(mail.Mailbox, mail.Mailbox) })
 function texts.Mailbox(value)
 	--: is(value, mail.Mailbox)
 	return watching.fields("Mailbox", watching.field("name", watching.quoted(value.name)) .. watching.field("is_for", texts.MailboxUse(value.is_for)))
@@ -453,13 +456,15 @@ end
 
 function kinds.MailAccount(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.MailAccount, mail.MailAccount))
 	local function unwrap(value)
 		--: is(value, mail.MailAccount)
+		--: returns(mail.MailAccount)
 		return MailAccount_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.MailAccount }, { mail.MailAccount })
 	local function wrap(value)
 		--: is(value, mail.MailAccount)
+		--: returns(mail.MailAccount)
 		local own_list_mailboxes = value.list_mailboxes
 		local own_add_mailbox = value.add_mailbox
 		local kept = {} --: is(kept, List(mail.MailAccount))
@@ -481,10 +486,8 @@ function kinds.MailAccount(watcher)
 		MailAccount_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.MailAccount }, { mail.MailAccount })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.MailAccount, { Watcher }, { watching.Kind(mail.MailAccount, mail.MailAccount) })
 function texts.MailAccount(_)
 	--: is(_, mail.MailAccount)
 	return "MailAccount"
@@ -497,18 +500,20 @@ function walks.MailAccount(value, visitor)
 end
 
 function kinds.Unreached(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(mail.Unreached, mail.Unreached))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Unreached, { Watcher }, { watching.Kind(mail.Unreached, mail.Unreached) })
 function texts.Unreached(value)
 	--: is(value, mail.Unreached)
 	return watching.fields("Unreached", watching.field("person", texts.Person(value.person)) .. watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.SentMail(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(mail.SentMail, mail.SentMail))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.SentMail, { Watcher }, { watching.Kind(mail.SentMail, mail.SentMail) })
 function texts.SentMail(value)
 	--: is(value, mail.SentMail)
 	return watching.fields("SentMail", watching.field("not_sent_to", watching.list_text(texts.Unreached)(value.not_sent_to)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
@@ -516,15 +521,15 @@ end
 
 function kinds.SentCopy(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.SentCopy, SentCopy))
 	local function note(value)
 		--: is(value, mail.SentCopy)
+		--: returns(SentCopy)
 		local own = { mail = kinds.NewMail(watcher).note(value.mail), sent = value.sent } --: is(own, SentCopy)
 		return own
 	end
-	--: is_function(note, { mail.SentCopy }, { SentCopy })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.SentCopy, { Watcher }, { watching.Kind(mail.SentCopy, SentCopy) })
 function texts.SentCopy(value)
 	--: is(value, SentCopy)
 	return watching.fields("SentCopy", watching.field("mail", texts.NewMail(value.mail)) .. watching.field("sent", texts.SentMail(value.sent)))
@@ -532,13 +537,15 @@ end
 
 function kinds.MailSender(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(mail.MailSender, mail.MailSender))
 	local function unwrap(value)
 		--: is(value, mail.MailSender)
+		--: returns(mail.MailSender)
 		return MailSender_originals[value] or value
 	end
-	--: is_function(unwrap, { mail.MailSender }, { mail.MailSender })
 	local function wrap(value)
 		--: is(value, mail.MailSender)
+		--: returns(mail.MailSender)
 		local own_send_mail = value.send_mail
 		local kept = {} --: is(kept, List(mail.MailSender))
 		local function on() return kept[1] or value end
@@ -555,10 +562,8 @@ function kinds.MailSender(watcher)
 		MailSender_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { mail.MailSender }, { mail.MailSender })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.MailSender, { Watcher }, { watching.Kind(mail.MailSender, mail.MailSender) })
 function texts.MailSender(_)
 	--: is(_, mail.MailSender)
 	return "MailSender"
@@ -573,50 +578,50 @@ end
 function M.Attachment(value, watcher)
 	--: is(value, mail.Attachment)
 	--: is(watcher, Watcher)
+	--: returns(mail.Attachment)
 	return kinds.Attachment(watcher).wrap(value)
 end
---: is_function(M.Attachment, { mail.Attachment, Watcher }, { mail.Attachment })
 
 function M.Mail(value, watcher)
 	--: is(value, mail.Mail)
 	--: is(watcher, Watcher)
+	--: returns(mail.Mail)
 	return kinds.Mail(watcher).wrap(value)
 end
---: is_function(M.Mail, { mail.Mail, Watcher }, { mail.Mail })
 
 function M.Draft(value, watcher)
 	--: is(value, mail.Draft)
 	--: is(watcher, Watcher)
+	--: returns(mail.Draft)
 	return kinds.Draft(watcher).wrap(value)
 end
---: is_function(M.Draft, { mail.Draft, Watcher }, { mail.Draft })
 
 function M.Mailbox(value, watcher)
 	--: is(value, mail.Mailbox)
 	--: is(watcher, Watcher)
+	--: returns(mail.Mailbox)
 	return kinds.Mailbox(watcher).wrap(value)
 end
---: is_function(M.Mailbox, { mail.Mailbox, Watcher }, { mail.Mailbox })
 
 function M.MailAccount(value, watcher)
 	--: is(value, mail.MailAccount)
 	--: is(watcher, Watcher)
+	--: returns(mail.MailAccount)
 	return kinds.MailAccount(watcher).wrap(value)
 end
---: is_function(M.MailAccount, { mail.MailAccount, Watcher }, { mail.MailAccount })
 
 function M.MailSender(value, watcher)
 	--: is(value, mail.MailSender)
 	--: is(watcher, Watcher)
+	--: returns(mail.MailSender)
 	return kinds.MailSender(watcher).wrap(value)
 end
---: is_function(M.MailSender, { mail.MailSender, Watcher }, { mail.MailSender })
 
 function M.whole_Mail(value)
 	--: is(value, Mail)
+	--: returns(Optional(mail.Mail))
 	return Mail_whole[value]
 end
---: is_function(M.whole_Mail, { Mail }, { Optional(mail.Mail) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -694,6 +699,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "mail.Attachment.read" then
@@ -746,7 +752,6 @@ function M.to_text(call)
 		return texts.MailSender(call.on) .. ": send_mail(" .. texts.NewMail(call.given) .. ")" .. watching.result_text(texts.SentMail)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

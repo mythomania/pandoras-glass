@@ -15,6 +15,7 @@ local statements = require("money.statements")
 local function add(known, one)
 	--: is(known, Known)
 	--: is(one, statements.Statement)
+	--: returns()
 	local seen, balance, before = {}, one.balance, known.balance
 	--: is(seen, Map(String, Number))
 	for _, booking in ipairs(one.bookings) do
@@ -29,13 +30,13 @@ local function add(known, one)
 	local on, last = balance and balance.on, before and before.on
 	if balance and (not before or on and (not last or days.number(on) >= days.number(last))) then known.balance = balance end
 end
---: is_function(add, { Known, statements.Statement }, {})
 
 return function(options)
 	--: is(options, Options)
 	local tools = options.tools
 	local function read(told)
 		--: is(told, results.Told(results.WithLosses(List(Known))))
+		--: returns(results.Running)
 		local steps, all, by_name, losses = results.steps(), {}, {}, {}
 		--: is(all, List(Known)); is(by_name, Map(String, Known)); is(losses, List(results.Loss))
 		steps.now(results.list_all(options.folder.list, function(listed)
@@ -44,6 +45,7 @@ return function(options)
 			local left = listed.value
 			table.sort(left, function(a, b) return a.name > b.name end)
 			local function go_on()
+				--: returns()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local entry = table.remove(left)
 				if not entry then return told(results.with_losses(all, losses)) end
@@ -64,12 +66,10 @@ return function(options)
 					go_on()
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end))
 		return steps.running
 	end
-	--: is_function(read, { results.Told(results.WithLosses(List(Known))) }, { results.Running })
 	return { list_accounts = function(told)
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end

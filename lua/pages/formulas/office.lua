@@ -17,50 +17,51 @@ local M = {}
 
 local function around(name, attributes, nodes)
 	--: is(name, String); is(attributes, Map(String, String)); is(nodes, List(Element))
+	--: returns(Element)
 	local element = trees.element(name, attributes, -1, "math")
 	for _, one in ipairs(nodes) do trees.add(element, one) end
 	return element
 end
---: is_function(around, { String, Map(String, String), List(Element) }, { Element })
 local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Map(String, String))
+	--: returns(Element)
 	local element = trees.element(name, attributes, -1, "math")
 	trees.add(element, trees.text(text))
 	return element
 end
---: is_function(token, { String, String, Map(String, String) }, { Element })
 
 -- What is in a child, as one element.
 local function part(reader, tag, name)
 	--: is(reader, Reader); is(tag, Tag); is(name, String)
+	--: returns(Element)
 	local child = tags.child(tag, name)
 	local nodes = child and reader.content(reader, child) or {}
 	local first = nodes[1]
 	return first and #nodes == 1 and first or around("mrow", {}, nodes)
 end
---: is_function(part, { Reader, Tag, String }, { Element })
 
 -- A property, such as <m:chr m:val="→"/> in <m:accPr>; nil if it isn't there, "" if it has no value.
 local function property(tag, group, name)
 	--: is(tag, Tag); is(group, String); is(name, String)
+	--: returns(Optional(String))
 	local properties = tags.child(tag, group)
 	local one = properties and tags.child(properties, name)
 	if not one then return nil end
 	return tags.attribute(one, "val") or ""
 end
---: is_function(property, { Tag, String, String }, { Optional(String) })
 local function is_on(tag, group, name)
 	--: is(tag, Tag); is(group, String); is(name, String)
+	--: returns(Boolean)
 	local value = property(tag, group, name)
 	return value ~= nil and value ~= "0" and value ~= "off" and value ~= "false"
 end
---: is_function(is_on, { Tag, String, String }, { Boolean })
 
 local SCRIPTS = { ["double-struck"] = "double-struck", fraktur = "fraktur", script = "script", ["sans-serif"] = "sans-serif", monospace = "monospace" }
 --: is(SCRIPTS, Map(String, String))
 
 local function run(reader, tag, out)
 	--: is(reader, Reader); is(tag, Tag); is(out, List(Element))
+	--: returns()
 	local parts = {}
 	--: is(parts, List(String))
 	for _, one in ipairs(tags.children(tag, "t")) do parts[#parts + 1] = tags.plain(reader.source, one, false) end
@@ -102,7 +103,6 @@ local function run(reader, tag, out)
 	end
 	finish()
 end
---: is_function(run, { Reader, Tag, List(Element) }, {})
 
 local MAKERS = {}
 --: is(MAKERS, Map(String, Maker))
@@ -196,6 +196,7 @@ MAKERS.oMath = function(reader, tag) return around("mrow", {}, reader.content(re
 
 local function content(reader, tag)
 	--: is(reader, Reader); is(tag, Tag)
+	--: returns(List(Element))
 	local out = {}
 	--: is(out, List(Element))
 	for _, node in ipairs(tag.nodes) do
@@ -211,10 +212,10 @@ local function content(reader, tag)
 	end
 	return out
 end
---: is_function(content, { Reader, Tag }, { List(Element) })
 
 function M.read(source)
 	--: is(source, String)
+	--: returns(Optional(Element), Optional(String))
 	local root, why = tags.read(source, false, false)
 	if not root then return nil, why end
 	local reader = { source = source, problem = nil, content = content }
@@ -225,6 +226,5 @@ function M.read(source)
 	if problem then return nil, problem end
 	return around("math", alone and { display = "block" } or {}, nodes)
 end
---: is_function(M.read, { String }, { Optional(Element), Optional(String) })
 
 return M

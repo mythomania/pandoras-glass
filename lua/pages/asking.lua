@@ -29,17 +29,19 @@ local MOST_SAID = 2000
 
 function M.object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(M.object, { Fields }, { Json })
 function M.list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(M.list, { List(Json) }, { Json })
 
 function M.at(value, ...)
 	--: is(value, Optional(Json))
+	--: is(..., String)
+	--: returns(Optional(Json))
 	local now = value
 	for _, name in ipairs({ ... }) do
 		if type(now) ~= "table" or now.is ~= "object" then return nil end
@@ -47,28 +49,31 @@ function M.at(value, ...)
 	end
 	return now
 end
---: is_function(M.at, { Optional(Json), Rest(String) }, { Optional(Json) })
 function M.text(value, ...)
+	--: is(value, Optional(Json)); is(..., String)
+	--: returns(Optional(String))
 	local found = M.at(value, ...)
 	return type(found) == "string" and found or nil
 end
---: is_function(M.text, { Optional(Json), Rest(String) }, { Optional(String) })
 function M.number(value, ...)
+	--: is(value, Optional(Json)); is(..., String)
+	--: returns(Optional(Number))
 	local found = M.at(value, ...)
 	return type(found) == "number" and found or nil
 end
---: is_function(M.number, { Optional(Json), Rest(String) }, { Optional(Number) })
 function M.items(value, ...)
+	--: is(value, Optional(Json)); is(..., String)
+	--: returns(List(Json))
 	local found = M.at(value, ...)
 	if type(found) == "table" and found.is == "list" then return found.items end
 	return {}
 end
---: is_function(M.items, { Optional(Json), Rest(String) }, { List(Json) })
 
 function M.start(options, arguments, hearing)
 	--: is(options, Options)
 	--: is(arguments, List(String))
 	--: is(hearing, Hearing)
+	--: returns(Optional(Asked), Optional(String))
 	local waiting, count, said, parts = {}, 0, "", {}
 	--: is(waiting, Map(Number, Told)); is(parts, List(String))
 	local list = {} --: is(list, List(words.Argument))
@@ -116,6 +121,5 @@ function M.start(options, arguments, hearing)
 	end
 	return { ask = ask, stop = function() own:stop() end }
 end
---: is_function(M.start, { Options, List(String), Hearing }, { Optional(Asked), Optional(String) })
 
 return M

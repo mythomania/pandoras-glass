@@ -12,6 +12,7 @@ local KEYWORDS = { keyword = true, conditional = true, ["repeat"] = true, includ
 -- The words that a query captures as keywords, by the name of the capture. Those in conditions (#…) aren't nodes and don't count.
 local function words_of(query)
 	--: is(query, String)
+	--: returns(List(String), Map(String, List(String)))
 	local known, names, by_name = {}, {}, {} --: is(known, Set(String)); is(names, List(String)); is(by_name, Map(String, List(String)))
 	-- groups: the brackets around `at`. last: the words that a capture there is about.
 	local groups, last, at = { { words = {} } }, {}, 1 --: is(groups, List(Group)); is(last, List(String)); is(at, Number)
@@ -66,10 +67,10 @@ local function words_of(query)
 	end
 	return names, by_name
 end
---: is_function(words_of, { String }, { List(String), Map(String, List(String)) })
 
 function M.with(query, first_wins)
 	--: is(query, String); is(first_wins, Boolean)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	local names, by_name = words_of(query)
 	for _, name in ipairs(names) do
@@ -79,6 +80,5 @@ function M.with(query, first_wins)
 	local more = table.concat(out)
 	return first_wins and more .. query or query .. "\n" .. more
 end
---: is_function(M.with, { String, Boolean }, { String })
 
 return M

@@ -34,6 +34,7 @@ return function(sys)
 	local function write_texts(at, texts)
 		--: is(at, Number)
 		--: is(texts, List(String))
+		--: returns(Number)
 		local room, filled = memory.Bytes(BYTES), 0
 		for _, text in ipairs(texts) do
 			local done = 0
@@ -50,18 +51,18 @@ return function(sys)
 		if filled > 0 then write(at, room:part(0, filled)) end
 		return at + filled
 	end
-	--: is_function(write_texts, { Number, List(String) }, { Number })
 
 	local function refuse(why)
 		--: is(why, String)
+		--: returns(List(Number), String)
 		return { 0, 0, write_texts(0, { why }) }, ""
 	end
-	--: is_function(refuse, { String }, { List(Number), String })
 
 	local function read(size, most_made, most_described)
 		--: is(size, Number)
 		--: is(most_made, Number)
 		--: is(most_described, Number)
+		--: returns(List(Number), String)
 		local film = sys.film
 		if not film then error("there is no file", 0) end
 		local source = { size = size, read = function(at, count)
@@ -109,7 +110,6 @@ return function(sys)
 		if written * 8 + described > most_described or made > most_made then return refuse(TOO_LARGE) end
 		return { 1, written, write_texts(written * 8, texts) - written * 8 }, ""
 	end
-	--: is_function(read, { Number, Number, Number }, { List(Number), String })
 
 	return function()
 		return function(numbers, text)

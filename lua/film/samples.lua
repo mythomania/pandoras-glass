@@ -74,6 +74,7 @@ end
 local function as_floats(self, frame)
 	--: is(self, Samples)
 	--: is(frame, ffmpeg.AVFrame)
+	--: returns(Optional(ffmpeg.AVFrame))
 	local f = self.f
 	local target = f.av_frame_alloc()
 	if not target then error("there isn't enough memory", 0) end
@@ -98,7 +99,6 @@ local function as_floats(self, frame)
 	self.track.problem = self.words("a sound can't be converted", reason)
 	return nil
 end
---: is_function(as_floats, { Samples, ffmpeg.AVFrame }, { Optional(ffmpeg.AVFrame) })
 
 -- Where a frame begins whose time says `told`, after a jump. All frames end at self.first_end and whole numbers of self.step from it.
 local function placed(self, told, count)
@@ -194,6 +194,7 @@ function Samples:want(from, count) self.goal = { from = from, count = count, tri
 
 function Samples:go_on(is_late)
 	--: is(is_late, Function({}, { Boolean }))
+	--: returns(Optional(Number))
 	local goal = self.goal
 	if not goal then error("nothing is looked for", 0) end
 	while not step(self, goal) do
@@ -209,7 +210,6 @@ function Samples:go_on(is_late)
 	self.write(bytes)
 	return self.track.is_over and (self.ends_at or 0) or -1
 end
---: is_function(Samples.go_on, { Samples, Function({}, { Boolean }) }, { Optional(Number) })
 
 local function samples(sys, track, start_us, write, words)
 	--: is(sys, tracks.System)

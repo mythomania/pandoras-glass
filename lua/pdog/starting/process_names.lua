@@ -42,11 +42,11 @@ local HELPERS = {
 
 function M.name(role)
 	--: is(role, String)
+	--: returns(String)
 	if role == "pdog/start" then return APP end
 	-- A process that isn't listed above is still recognizably the app's: the beginning of its folder's name.
 	local part = HELPERS[role] or role:match("^[^/]*") or ""
 	return (APP .. "-" .. part):sub(1, MOST)
 end
---: is_function(M.name, { String }, { String })
 
 return M

@@ -24,12 +24,13 @@ function M.details(text, tags, released)
 	--: is(text, String)
 	--: is(tags, List(String))
 	--: is(released, String)
+	--: returns(Details)
 	return { text = text, tags = tags, released = released }
 end
---: is_function(M.details, { String, List(String), String }, { Details })
 
 function M.properties_of(offer)
 	--: is(offer, Offer)
+	--: returns(List(property.Property), Optional(List(property.UnreadText)))
 	local all, price = { property.title(offer.title) }, offer.price
 	--: is(all, List(property.Property))
 	if offer.text ~= "" then all[#all + 1] = property.note(offer.text) end
@@ -41,11 +42,11 @@ function M.properties_of(offer)
 	--: is(text, property.UnreadText)
 	return all, { text }
 end
---: is_function(M.properties_of, { Offer }, { List(property.Property), Optional(List(property.UnreadText)) })
 
 function M.findable(tools, store)
 	--: is(tools, results.Tools)
 	--: is(store, Store)
+	--: returns(finding.Findable(Offer))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(Offer)))
@@ -65,6 +66,5 @@ function M.findable(tools, store)
 		return finding.by_asking(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find(rest, told)
 	end }
 end
---: is_function(M.findable, { results.Tools, Store }, { finding.Findable(Offer) })
 
 return M

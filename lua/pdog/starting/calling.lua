@@ -57,6 +57,7 @@ return function(o)
 		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
 		local function socket_at(turn)
 			--: is(turn, Number)
+			--: returns(String)
 			local there, own = {}, folder .. "/asked/answer.socket" --: is(there, List(String))
 			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
 				local path = one .. "/asked/answer.socket"
@@ -64,7 +65,6 @@ return function(o)
 			end
 			return there[turn % math.max(#there, 1) + 1] or own
 		end
-		--: is_function(socket_at, { Number }, { String })
 		local token = o.environment("XDG_ACTIVATION_TOKEN")
 		if token == "" then token = nil end
 		-- An argument that isn't a JSON object is a path, so that the command can stand for an editor. Paths are seen from here, not from where the program was started.

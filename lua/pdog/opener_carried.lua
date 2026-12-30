@@ -14,68 +14,78 @@ local Opener_of = weak.create() --: is(Opener_of, weak.Weak(carried.Entry, opene
 local Opener_at = weak.create() --: is(Opener_at, weak.Weak(opener.Opener, String))
 
 function M.Where(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(opener.Where))
 	local function write(value, way)
 		--: is(value, opener.Where)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("path", carried.text.write(value.path, way .. "/path")) }) .. "}"
 	end
-	--: is_function(write, { opener.Where, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(opener.Where)
 		local f = values.fields(value)
 		return { path = carried.text.read(f.path) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { opener.Where })
-	local function key() return nil end
-	--: is_function(key, { opener.Where }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Where, { carried.Side }, { carried.Carried(opener.Where) })
 
 function M.Inside(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(opener.Inside))
 	local function write(value, way)
 		--: is(value, opener.Inside)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("path", carried.text.write(value.path, way .. "/path")), carried.field("within", carried.list(carried.text, side).write(value.within, way .. "/within")) }) .. "}"
 	end
-	--: is_function(write, { opener.Inside, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(opener.Inside)
 		local f = values.fields(value)
 		return { path = carried.text.read(f.path), within = carried.list(carried.text, side).read(f.within) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { opener.Inside })
-	local function key() return nil end
-	--: is_function(key, { opener.Inside }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Inside, { carried.Side }, { carried.Carried(opener.Inside) })
 
 function M.Place(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(opener.Place))
 	local function write(value, way)
 		--: is(value, opener.Place)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
 	end
-	--: is_function(write, { opener.Place, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(opener.Place)
 		local f = values.fields(value)
 		return { address = carried.text.read(f.address) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { opener.Place })
-	local function key() return nil end
-	--: is_function(key, { opener.Place }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Place, { carried.Side }, { carried.Carried(opener.Place) })
 
 function M.Opener(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(opener.Opener))
 	local function write(value, way)
 		--: is(value, opener.Opener)
 		--: is(way, String)
+		--: returns(String)
 		local at = Opener_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -98,9 +108,9 @@ function M.Opener(side)
 		Opener_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { opener.Opener, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(opener.Opener)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -115,11 +125,11 @@ function M.Opener(side)
 		Opener_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { opener.Opener })
-	local function key() return nil end
-	--: is_function(key, { opener.Opener }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Opener, { carried.Side }, { carried.Carried(opener.Opener) })
 
 return M

@@ -26,44 +26,45 @@ local NOTHING = {} --: is(NOTHING, JsonFields)
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
+	--: returns(JsonFields)
 	return type(value) == "table" and value.is == "object" and value.fields or NOTHING
 end
---: is_function(fields_of, { Optional(Json) }, { JsonFields })
 local function items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	return type(value) == "table" and value.is == "list" and value.items or nil
 end
---: is_function(items_of, { Optional(Json) }, { Optional(List(Json)) })
 local function text_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(text_of, { Optional(Json) }, { Optional(String) })
 local function number_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	return type(value) == "number" and value or nil
 end
---: is_function(number_of, { Optional(Json) }, { Optional(Number) })
 local function object(fields)
 	--: is(fields, JsonFields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { JsonFields }, { Json })
 
 -- hear(message) for each whole message of the base protocol, from pieces of any size.
 local function new_reader(node, hear)
 	--: is(node, nodes.Global); is(hear, Function({ String }, {}))
+	--: returns(Function({ nodes.Bytes }, {}))
 	local decoder = node.TextDecoder.new()
 	local kept, wanted = node.Uint8Array.new(0), nil
 	--: is(kept, nodes.Bytes); is(wanted, Optional(Number))
 	-- Where the empty line after the header ends
 	local function end_of_header()
+		--: returns(Optional(Number))
 		for i = 0, kept.length - 4 do
 			if kept.at(i) == 13 and kept.at(i + 1) == 10 and kept.at(i + 2) == 13 and kept.at(i + 3) == 10 then return i + 4 end
 		end
 		return nil
 	end
-	--: is_function(end_of_header, {}, { Optional(Number) })
 	return function(piece)
 		--: is(piece, nodes.Bytes)
 		local joined = node.Uint8Array.new(kept.length + piece.length)
@@ -85,11 +86,11 @@ local function new_reader(node, hear)
 		end
 	end
 end
---: is_function(new_reader, { nodes.Global, Function({ String }, {}) }, { Function({ nodes.Bytes }, {}) })
 
 -- Starts the server of a folder. Returns what ends it.
 local function start(given, folder, output)
 	--: is(given, ExtensionParts); is(folder, Uri); is(output, vscodes.OutputChannel)
+	--: returns(Function({}, {}))
 	local vscode, node = given.vscode, given.node_global
 	local root = folder.fsPath
 	local child = given.child_process.spawn(root .. "/" .. PROGRAM, { root .. "/" .. START, "start=annotated_lua.serving_editor" }, { cwd = root })
@@ -102,19 +103,20 @@ local function start(given, folder, output)
 
 	local function range_of(value)
 		--: is(value, Optional(Json))
+		--: returns(vscodes.Range)
 		local range = fields_of(value)
 		local from, to = fields_of(range.start), fields_of(range["end"])
 		return vscode.Range.new(number_of(from.line) or 0, number_of(from.character) or 0, number_of(to.line) or 0, number_of(to.character) or 0)
 	end
-	--: is_function(range_of, { Optional(Json) }, { vscodes.Range })
 	local function location_of(value)
 		--: is(value, Optional(Json))
+		--: returns(vscodes.Location)
 		local fields = fields_of(value)
 		return vscode.Location.new(vscode.Uri.parse(text_of(fields.uri) or ""), range_of(fields.range))
 	end
-	--: is_function(location_of, { Optional(Json) }, { vscodes.Location })
 	local function show_problems(params)
 		--: is(params, JsonFields)
+		--: returns()
 		local uri, version = text_of(params.uri) or "", number_of(params.version)
 		-- About a text that was changed meanwhile: its places would be others. Those of the text as it is now are on their way.
 		if version ~= nil and versions[uri] ~= version then return end
@@ -132,7 +134,6 @@ local function start(given, folder, output)
 		end
 		diagnostics.set(vscode.Uri.parse(uri), all)
 	end
-	--: is_function(show_problems, { JsonFields }, {})
 
 	local waiting, last = {}, 0 --: is(waiting, Map(Number, ServerAnswered))
 	local function send(message)
@@ -149,12 +150,12 @@ local function start(given, folder, output)
 	-- told(result, failure): the "error" of the answer; both nil: the server has ended
 	local function question(method, params, told)
 		--: is(method, String); is(params, JsonFields); is(told, ServerAnswered)
+		--: returns(Number)
 		last = last + 1
 		waiting[last] = told
 		send({ id = last, method = method, params = object(params) })
 		return last
 	end
-	--: is_function(question, { String, JsonFields, ServerAnswered }, { Number })
 	child.stdout.on.data(new_reader(node, function(text)
 		if is_over then return end
 		local message = fields_of((json.read(text, DEEPEST)))
@@ -170,6 +171,7 @@ local function start(given, folder, output)
 	child.stderr.on.data(function(bytes) output.append(decoder.decode(bytes)) end)
 
 	local function finish()
+		--: returns()
 		if is_over then return end
 		is_over = true
 		for _, one in ipairs(disposables) do one.dispose() end
@@ -177,15 +179,14 @@ local function start(given, folder, output)
 		waiting = {}
 		for _, told in pairs(all) do told(nil, nil) end
 	end
-	--: is_function(finish, {}, {})
 	local function lose(why)
 		--: is(why, String)
+		--: returns()
 		if is_over then return end
 		finish()
 		output.appendLine(why)
 		vscode.window.showErrorMessage(NAME .. ": the language server of " .. root .. " has ended (" .. why .. "). \"Developer: Reload Window\" starts it again.")
 	end
-	--: is_function(lose, { String }, {})
 	child.on.error(function(problem) lose(problem.message) end)
 	child.on.close(function()
 		local code = child.exitCode
@@ -196,10 +197,10 @@ local function start(given, folder, output)
 
 	local function is_ours(document)
 		--: is(document, vscodes.TextDocument)
+		--: returns(Boolean)
 		-- With "/", so that a folder whose name only begins the same isn't taken for it.
 		return document.languageId == "lua" and document.uri.scheme == "file" and texts.starts(document.uri.toString(), folder.toString() .. "/")
 	end
-	--: is_function(is_ours, { vscodes.TextDocument }, { Boolean })
 	local function open(document)
 		--: is(document, vscodes.TextDocument)
 		local uri = document.uri.toString()
@@ -226,16 +227,17 @@ local function start(given, folder, output)
 	end
 	local function note_file(kind)
 		--: is(kind, Number)
+		--: returns(Function({ Uri }, {}))
 		return function(uri)
 			--: is(uri, Uri)
 			if is_ready then note("workspace/didChangeWatchedFiles", { changes = { is = "list", items = { object({ uri = uri.toString(), type = kind }) } } }) end
 		end
 	end
-	--: is_function(note_file, { Number }, { Function({ Uri }, {}) })
 
 	-- What can't be answered is said where somebody asked for it: an empty answer would say that there is nothing.
 	local function ask(method, document, position, token, is_told, next_)
 		--: is(method, String); is(document, vscodes.TextDocument); is(position, vscodes.Position); is(token, vscodes.CancellationToken); is(is_told, Boolean); is(next_, Function({ Optional(Json) }, {}))
+		--: returns()
 		local params = { textDocument = object({ uri = document.uri.toString() }), position = object({ line = position.line, character = position.character }) } --: is(params, JsonFields)
 		if method == "textDocument/references" then params.context = object({ includeDeclaration = true }) end
 		if is_over or versions[document.uri.toString()] == nil then return next_(nil) end
@@ -249,9 +251,9 @@ local function start(given, folder, output)
 		end)
 		token.onCancellationRequested(function() if not is_over then note("$/cancelRequest", { id = id }) end end)
 	end
-	--: is_function(ask, { String, vscodes.TextDocument, vscodes.Position, vscodes.CancellationToken, Boolean, Function({ Optional(Json) }, {}) }, {})
 	local function find(method, document, position, token, is_told)
 		--: is(method, String); is(document, vscodes.TextDocument); is(position, vscodes.Position); is(token, vscodes.CancellationToken); is(is_told, Boolean)
+		--: returns(vscodes.Thenable(Optional(Locations)))
 		return given.locating.Promise.new(function(resolve)
 			ask(method, document, position, token, is_told, function(result)
 				local places = items_of(result)
@@ -262,7 +264,6 @@ local function start(given, folder, output)
 			end)
 		end)
 	end
-	--: is_function(find, { String, vscodes.TextDocument, vscodes.Position, vscodes.CancellationToken, Boolean }, { vscodes.Thenable(Optional(Locations)) })
 
 	question("initialize", { processId = { is = "null" }, rootUri = folder.toString(), capabilities = object({}) }, function(_, failure)
 		if is_over then return end
@@ -296,10 +297,10 @@ local function start(given, folder, output)
 		finish()
 	end
 end
---: is_function(start, { ExtensionParts, Uri, vscodes.OutputChannel }, { Function({}, {}) })
 
 function M.activate(given, context)
 	--: is(given, ExtensionParts); is(context, vscodes.ExtensionContext)
+	--: returns()
 	local vscode = given.vscode
 	local output = vscode.window.createOutputChannel(NAME)
 	-- What ends the server of each folder, by its address; for one that has no server, nothing.
@@ -316,11 +317,11 @@ function M.activate(given, context)
 	end
 	local function remove(uri)
 		--: is(uri, String)
+		--: returns()
 		local stop = running[uri]
 		is_open[uri], running[uri] = nil, nil
 		if stop then stop() end
 	end
-	--: is_function(remove, { String }, {})
 	for _, folder in ipairs(vscode.workspace.workspaceFolders or {}) do add(folder) end
 	local all = context.subscriptions
 	all[#all + 1] = output
@@ -335,6 +336,5 @@ function M.activate(given, context)
 	end } --: is(own, vscodes.Disposable)
 	all[#all + 1] = own
 end
---: is_function(M.activate, { ExtensionParts, vscodes.ExtensionContext }, {})
 
 return M

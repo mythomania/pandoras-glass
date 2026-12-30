@@ -45,6 +45,7 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 	--: is(to, Number)
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ List(Line) }, {}))
+	--: returns()
 	if texts.is == "lines" then
 		local out = {} --: is(out, List(Line))
 		for i, line in ipairs(texts.lines) do
@@ -69,6 +70,7 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 		local out, begin, i = {}, 0, 0
 		--: is(out, List(Line))
 		local function next_part()
+			--: returns()
 			i = i + 1
 			local part = texts.parts[i]
 			if not part or begin >= to then return next_(out) end
@@ -84,11 +86,9 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 				next_part()
 			end)
 		end
-		--: is_function(next_part, {}, {})
 		next_part()
 	end
 end
---: is_function(collect, { results.Tools, results.Steps, Texts, Number, Number, Function({ results.Trouble }, {}), Function({ List(Line) }, {}) }, {})
 
 function M.lines_between(tools, texts, from_seconds, to_seconds, told)
 	--: is(tools, results.Tools)
@@ -96,6 +96,7 @@ function M.lines_between(tools, texts, from_seconds, to_seconds, told)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
 	--: is(told, results.Told(List(Line)))
+	--: returns(results.Running)
 	local steps, is_over = results.steps(), false
 	-- What is there already is told after this has returned, too.
 	steps.now(results.later(tools, function(started)
@@ -108,12 +109,12 @@ function M.lines_between(tools, texts, from_seconds, to_seconds, told)
 	end, results.nothing))
 	return steps.running
 end
---: is_function(M.lines_between, { results.Tools, Texts, Number, Number, results.Told(List(Line)) }, { results.Running })
 
 function M.part(film, from_seconds, to_seconds)
 	--: is(film, Film)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
+	--: returns(Film)
 	local from, to = max(0, from_seconds), min(film.seconds, to_seconds)
 	local seconds, picture = max(0, to - from), film.picture
 	local tracks, subtitles, chapters, before = {}, {}, {}, nil
@@ -134,12 +135,12 @@ function M.part(film, from_seconds, to_seconds)
 	return { seconds = seconds, picture = picture and { is = "sequence", parts = { { picture = { is = "in time", picture = picture, from_seconds = from, speed = 1 }, seconds = seconds } } } or nil,
 		pictures_per_second = film.pictures_per_second, sounds = tracks, subtitles = subtitles, chapters = chapters, about = film.about, cover = film.cover }
 end
---: is_function(M.part, { Film, Number, Number }, { Film })
 
 -- The second in the frame of the first: as large as it fits in there, in the middle, with nothing around it.
 local function fitted(picture, frame)
 	--: is(picture, pictures.Picture)
 	--: is(frame, images.Frame)
+	--: returns(pictures.Picture)
 	local own = pictures.frame_of(picture)
 	if not own or own.width_px == frame.width_px and own.height_px == frame.height_px and own.left_px == frame.left_px and own.top_px == frame.top_px then return picture end
 	local times = min(frame.width_px / own.width_px, frame.height_px / own.height_px)
@@ -149,12 +150,12 @@ local function fitted(picture, frame)
 	return { is = "framed", left_px = frame.left_px, top_px = frame.top_px, width_px = frame.width_px, height_px = frame.height_px, picture = { is = "moved", picture = resized, mixing = nil,
 		right_px = math.floor(frame.left_px + (frame.width_px - width) / 2 - now.left_px + 0.5), down_px = math.floor(frame.top_px + (frame.height_px - height) / 2 - now.top_px + 0.5) } }
 end
---: is_function(fitted, { pictures.Picture, images.Frame }, { pictures.Picture })
 
 local function two(a, b, fade)
 	--: is(a, Film)
 	--: is(b, Film)
 	--: is(fade, Number)
+	--: returns(Film)
 	fade = max(0, min(fade, a.seconds, b.seconds))
 	local begin, tracks, subtitles, chapters = a.seconds - fade, {}, {}, {}
 	--: is(tracks, List(Track))
@@ -186,11 +187,11 @@ local function two(a, b, fade)
 	end
 	return { seconds = begin + b.seconds, picture = picture, pictures_per_second = a.pictures_per_second or b.pictures_per_second, sounds = tracks, subtitles = subtitles, chapters = chapters, about = a.about, cover = a.cover }
 end
---: is_function(two, { Film, Film, Number }, { Film })
 
 function M.joined(films, fade_seconds)
 	--: is(films, List(Film))
 	--: is(fade_seconds, Number)
+	--: returns(Film)
 	local all = films[1] or { seconds = 0, picture = nil, pictures_per_second = nil, sounds = {}, subtitles = {}, chapters = {}, about = {}, cover = nil } --: is(all, Film)
 	for i = 2, #films do
 		local one = films[i]
@@ -198,10 +199,10 @@ function M.joined(films, fade_seconds)
 	end
 	return all
 end
---: is_function(M.joined, { List(Film), Number }, { Film })
 
 function M.problem_of(film)
 	--: is(film, Film)
+	--: returns(Optional(String))
 	if not (film.seconds >= 0 and film.seconds < math.huge) then return "a film needs an end" end
 	local rate, picture = film.pictures_per_second, film.picture
 	if rate and not (rate > 0 and rate < math.huge) then return "a film needs more than 0 pictures a second" end
@@ -222,6 +223,5 @@ function M.problem_of(film)
 	end
 	return nil
 end
---: is_function(M.problem_of, { Film }, { Optional(String) })
 
 return M

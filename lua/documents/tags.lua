@@ -58,6 +58,7 @@ end
 -- What "&...;" at a place stands for, and where it ends; nil if it stands for itself.
 function M.entity(text, at, is_html)
 	--: is(text, String); is(at, Number); is(is_html, Boolean)
+	--: returns(Optional(String), Number)
 	local name, after = text:match("^&(#?%w+);()", at)
 	if not name or not after then return nil, at end
 	local known = NAMED[name]
@@ -69,10 +70,10 @@ function M.entity(text, at, is_html)
 	if number == 0 or number > 0x10FFFF or number >= 0xD800 and number <= 0xDFFF then return "\239\191\189", after end
 	return utf8.char(number), after
 end
---: is_function(M.entity, { String, Number, Boolean }, { Optional(String), Number })
 
 function M.decoded(text, from, to, is_html, emit)
 	--: is(text, String); is(from, Number); is(to, Number); is(is_html, Boolean); is(emit, Function({ String, Number, Number, Boolean }, {}))
+	--: returns()
 	local at, plain = from, from
 	while at < to do
 		local found = text:find("&", at + 1, true)
@@ -86,7 +87,6 @@ function M.decoded(text, from, to, is_html, emit)
 	end
 	if to > plain then emit(text:sub(plain + 1, to), plain, to, true) end
 end
---: is_function(M.decoded, { String, Number, Number, Boolean, Function({ String, Number, Number, Boolean }, {}) }, {})
 
 local function said(text, is_html)
 	--: is(text, String); is(is_html, Boolean)
@@ -130,12 +130,13 @@ end
 
 local function new_element(name, prefix, attributes, from, inner_from)
 	--: is(name, String); is(prefix, String); is(attributes, Map(String, String)); is(from, Number); is(inner_from, Number)
+	--: returns(Element)
 	return { is = "element", name = name, prefix = prefix, attributes = attributes, nodes = {}, from = from, inner_from = inner_from, inner_to = inner_from, to = inner_from, is_single = false }
 end
---: is_function(new_element, { String, String, Map(String, String), Number, Number }, { Element })
 
 function M.read(text, is_html, is_xhtml)
 	--: is(text, String); is(is_html, Boolean); is(is_xhtml, Boolean)
+	--: returns(Optional(Element), Optional(String))
 	local top = new_element("", "", {}, 0, 0)
 	top.to, top.inner_to = #text, #text
 	local open = { top }
@@ -243,10 +244,10 @@ function M.read(text, is_html, is_xhtml)
 	end
 	return top
 end
---: is_function(M.read, { String, Boolean, Boolean }, { Optional(Element), Optional(String) })
 
 function M.plain(text, element, is_html)
 	--: is(text, String); is(element, Element); is(is_html, Boolean)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, node in ipairs(element.nodes) do
@@ -254,10 +255,10 @@ function M.plain(text, element, is_html)
 	end
 	return table.concat(parts)
 end
---: is_function(M.plain, { String, Element, Boolean }, { String })
 
 function M.children(element, name)
 	--: is(element, Element); is(name, Optional(String))
+	--: returns(List(Element))
 	local found = {}
 	--: is(found, List(Element))
 	for _, node in ipairs(element.nodes) do
@@ -267,19 +268,21 @@ function M.children(element, name)
 	end
 	return found
 end
---: is_function(M.children, { Element, Optional(String) }, { List(Element) })
-function M.child(element, name) return M.children(element, name)[1] end
---: is_function(M.child, { Element, String }, { Optional(Element) })
+function M.child(element, name)
+	--: is(element, Element); is(name, String)
+	--: returns(Optional(Element))
+	return M.children(element, name)[1]
+end
 
 -- By its name without a prefix.
 function M.attribute(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Optional(String))
 	local own = element.attributes[name]
 	if own then return own end
 	for key, value in pairs(element.attributes) do if key:match("^[^:]*:(.+)$") == name then return value end end
 	return nil
 end
---: is_function(M.attribute, { Element, String }, { Optional(String) })
 
 local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quot;" }
 --: is(ESCAPES, Map(String, String))

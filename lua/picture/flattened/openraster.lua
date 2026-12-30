@@ -13,6 +13,7 @@ local M = {}
 -- The first element of a stack is the uppermost layer. What the file leaves out has the specification's default.
 local function list_layers(stack, count)
 	--: is(stack, Element); is(count, krita.Count)
+	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
 	for _, one in ipairs(xml.children(stack, nil, nil)) do
 		if one.name ~= "layer" and one.name ~= "stack" then continue end
@@ -35,10 +36,10 @@ local function list_layers(stack, count)
 	end
 	return out
 end
---: is_function(list_layers, { Element, krita.Count }, { List(Entry) })
 
 function M.read_facts(texts)
 	--: is(texts, Map(String, String))
+	--: returns(krita.Facts)
 	local facts = { width = nil, height = nil, sections = {}, properties = {}, problems = {} } --: is(facts, krita.Facts)
 	local stack_xml = texts["stack.xml"]
 	local image, why = nil, nil --: is(image, Optional(Element)); is(why, Optional(String))
@@ -63,6 +64,5 @@ function M.read_facts(texts)
 	if count.more > 0 then facts.problems[#facts.problems + 1] = count.more .. " more layers aren't listed" end
 	return facts
 end
---: is_function(M.read_facts, { Map(String, String) }, { krita.Facts })
 
 return M

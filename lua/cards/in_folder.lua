@@ -16,6 +16,7 @@ local function make(tools, placed, file, text)
 	--: is(placed, folders.PlacedFile)
 	--: is(file, files.File)
 	--: is(text, String)
+	--: returns(card.Card)
 	local replace, remove, is_replaced = file.replace, placed.remove, false
 	return { key = placed.name, text = text, replace = replace and function(new, told)
 		return replace(new, function(result)
@@ -29,10 +30,10 @@ local function make(tools, placed, file, text)
 		return remove(told)
 	end }
 end
---: is_function(make, { results.Tools, folders.PlacedFile, files.File, String }, { card.Card })
 
 local function in_folder(options)
 	--: is(options, Options)
+	--: returns(card.Cards)
 	local tools, folder, ending = options.tools, options.folder, options.ending
 	local add_file = folder.add_file
 	local function is_card(name)
@@ -41,6 +42,7 @@ local function in_folder(options)
 	end
 	local function list_changes(known, told)
 		--: is(known, changes.Known); is(told, results.Told(changes.Changes(card.Card)))
+		--: returns(results.Running)
 		local steps, new = results.steps(), changes.none(true)
 		--: is(new, changes.Changes(card.Card))
 		steps.now(results.list_all(folder.list, function(listed)
@@ -53,6 +55,7 @@ local function in_folder(options)
 				there[#there + 1] = { key = one.name, stamp = changes.stamp(one.file, tools.unix_time()) }
 			end else continue end end
 			local function go_on()
+				--: returns()
 				at = at + 1
 				local one = left[at]
 				local placed = one and all[one.key]
@@ -64,7 +67,6 @@ local function in_folder(options)
 					go_on()
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			steps.now(changes.compare(known, there, told, function(same, others)
 				new.same, left = same, others
 				go_on()
@@ -72,7 +74,6 @@ local function in_folder(options)
 		end))
 		return steps.running
 	end
-	--: is_function(list_changes, { changes.Known, results.Told(changes.Changes(card.Card)) }, { results.Running })
 	return { list_changes = list_changes, list = function(_, told)
 		return list_changes(changes.nothing(tools), function(new)
 			if new.is ~= "done" then return told(new) end
@@ -97,6 +98,5 @@ local function in_folder(options)
 		end)
 	end, remove_all = options.remove_all }
 end
---: is_function(in_folder, { Options }, { card.Cards })
 
 return in_folder

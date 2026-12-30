@@ -73,6 +73,8 @@ end
 -- However the bytes of a file are cut, it's the same text, and the same bytes again.
 function T.a_file_in_parts()
 	local function read(bytes, size, id)
+		--: is(bytes, String); is(size, Number); is(id, Optional(String))
+		--: returns(Optional(text_files.Read))
 		local reader = text_files.reader({ id = id, is_guess = false })
 		for at = 1, #bytes, size do
 			local state = reader.add(bytes:sub(at, at + size - 1), at + size > #bytes)
@@ -81,7 +83,6 @@ function T.a_file_in_parts()
 		end
 		return reader.finish()
 	end
-	--: is_function(read, { String, Number, Optional(String) }, { Optional(text_files.Read) })
 	local LINES = { "\239\187\191one é 👩\r\ntwo\r\n", "one\r\ntwo\nthree\r\n", "a\r\r\nb\r", "a\195\r\nb", "\n" }
 	for _, one in ipairs(SAMPLES) do LINES[#LINES + 1] = encodings.encoded(one[2] .. "\r\n" .. one[2] .. "\r\n", encodings.new(one[1])) end
 	for i, bytes in ipairs(LINES) do

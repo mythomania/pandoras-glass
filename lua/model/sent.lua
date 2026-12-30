@@ -57,6 +57,7 @@ local MOST_STRIDE = 255
 -- The ranges without overlap, by buffer and place.
 local function join(ranges)
 	--: is(ranges, List(Range))
+	--: returns(List(Range))
 	table.sort(ranges, function(a, b)
 		if a.buffer ~= b.buffer then return a.buffer < b.buffer end
 		return a.first < b.first
@@ -72,11 +73,11 @@ local function join(ranges)
 	end
 	return out
 end
---: is_function(join, { List(Range) }, { List(Range) })
 
 -- Puts them one after the other, the most important first, and says how long the run is. Then by where they begin in the run.
 local function place(ranges)
 	--: is(ranges, List(Range))
+	--: returns(Number)
 	table.sort(ranges, function(a, b)
 		if a.importance ~= b.importance then return a.importance > b.importance end
 		if a.buffer ~= b.buffer then return a.buffer < b.buffer end
@@ -89,11 +90,11 @@ local function place(ranges)
 	end
 	return at
 end
---: is_function(place, { List(Range) }, { Number })
 
 -- Those of one buffer, by where they begin in it, to find the one that a View lies in.
 local function index(ranges)
 	--: is(ranges, List(Range))
+	--: returns(Function({ Number, Number }, { Optional(Number) }))
 	local by_buffer = {} --: is(by_buffer, Map(Number, List(Range)))
 	for _, range in ipairs(ranges) do
 		local list = by_buffer[range.buffer] or {}
@@ -115,11 +116,11 @@ local function index(ranges)
 		return nil
 	end
 end
---: is_function(index, { List(Range) }, { Function({ Number, Number }, { Optional(Number) }) })
 
 -- How long the diagonal of a primitive's box can get under a matrix.
 local function measure(matrix, least, most)
 	--: is(matrix, List(Number)); is(least, List(Number)); is(most, List(Number))
+	--: returns(Number)
 	local diagonal, grows = 0, 0
 	for axis = 1, 3 do
 		local side = (most[axis] or 0) - (least[axis] or 0)
@@ -131,13 +132,14 @@ local function measure(matrix, least, most)
 	-- NaN and infinity count as nothing.
 	return size >= 0 and size < math.huge and size or 0
 end
---: is_function(measure, { List(Number), List(Number), List(Number) }, { Number })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Sending)
 	local function send(scene, source, told)
 		--: is(scene, scenes.Scene); is(source, drawing.Source)
 		--: is(told, Function({ Optional(Sent), Optional(String) }, {}))
+		--: returns()
 		local bytes, most_bytes = 0, o.most_bytes()
 		for _, buffer in ipairs(scene.buffers) do bytes = bytes + buffer.size end
 		if bytes > most_bytes then
@@ -148,12 +150,13 @@ function M.new(o)
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
 			--: is(kind, String); is(text, String); is(details, List(String))
+			--: returns()
 			if #details > 0 then lacks[#lacks + 1] = { kind = kind, text = text, count = #details, is_minor = false, details = details } end
 		end
-		--: is_function(lack, { String, String, List(String) }, {})
 
 		local function describe(has)
 			--: is(has, checking.Has)
+			--: returns()
 			local least, most = on_card.bound(scene, has)
 			if not least or not most then return told(nil, "it has no triangles") end
 			local fold, world = on_card.fold(least, most), scenes.calculate_world_matrices(scene)
@@ -162,12 +165,12 @@ function M.new(o)
 			--: is(importance, Map(String, Number)); is(order, List(String)); is(refused, List(String))
 			local function is_taken(view, is_index)
 				--: is(view, scenes.View); is(is_index, Boolean)
+				--: returns(Boolean)
 				local size = SIZES[view.kind]
 				if not size or view.at % size ~= 0 then return false end
 				if is_index then return LARGEST[view.kind] ~= nil and view.stride == size end
 				return view.stride <= MOST_STRIDE and view.stride % size == 0
 			end
-			--: is_function(is_taken, { scenes.View, Boolean }, { Boolean })
 			on_card.each_shown(scene, function(at, node, mesh)
 				local matrix = world[at] or node.matrix
 				for number, primitive in ipairs(mesh.primitives) do
@@ -191,28 +194,28 @@ function M.new(o)
 			--: is(vertices, List(Range)); is(indices_of, List(Range))
 			local function want(list, view, much)
 				--: is(list, List(Range)); is(view, scenes.View); is(much, Number)
+				--: returns()
 				if view.count < 1 then return end
 				local first, last = view.at, view.at + (view.count - 1) * view.stride + (SIZES[view.kind] or 1) * view.parts
 				list[#list + 1] = { buffer = view.buffer, first = first - first % 4, last = last + (-last) % 4, importance = much, at = 0 }
 			end
-			--: is_function(want, { List(Range), scenes.View, Number }, {})
 			-- The attributes that a part is drawn with: what the GPU's shaders read, too.
 			local function uses(primitive)
 				--: is(primitive, scenes.Primitive)
+				--: returns(Optional(scenes.View), Optional(scenes.View), Optional(scenes.View), Optional(scenes.Material), Optional(scenes.Texture))
 				local material = primitive.material and scene.materials[primitive.material]
 				local texture = material and material.base_color_texture
 				local attributes = primitive.attributes
 				local normal, color, uv = attributes.normal, attributes.color_0, texture and attributes["texcoord_" .. texture.set]
 				return normal and is_taken(normal, false) and normal or nil, color and is_taken(color, false) and color or nil, uv and is_taken(uv, false) and uv or nil, material, uv and is_taken(uv, false) and texture or nil
 			end
-			--: is_function(uses, { scenes.Primitive }, { Optional(scenes.View), Optional(scenes.View), Optional(scenes.View), Optional(scenes.Material), Optional(scenes.Texture) })
 			local function primitive_of(key)
 				--: is(key, String)
+				--: returns(Optional(scenes.Primitive))
 				local mesh, number = key:match("^(%d+)/(%d+)$")
 				local of = scene.meshes[tonumber(mesh) or 0]
 				return of and of.primitives[tonumber(number) or 0]
 			end
-			--: is_function(primitive_of, { String }, { Optional(scenes.Primitive) })
 			for _, key in ipairs(order) do
 				local primitive, much = primitive_of(key), importance[key] or 0
 				local position = primitive and primitive.attributes.position
@@ -234,11 +237,11 @@ function M.new(o)
 			--: is(parts, List(Part)); is(part_of, Map(String, Number)); is(images, List(Number)); is(is_named, Set(Number))
 			local function run(view, find)
 				--: is(view, scenes.View); is(find, Function({ Number, Number }, { Optional(Number) }))
+				--: returns(Run, Number)
 				local at = find(view.buffer, view.at)
 				local out = { at = at or 0, stride = view.stride, kind = view.kind, parts = view.parts, is_normalized = view.is_normalized } --: is(out, Run)
 				return out, (at or 0) + (view.count - 1) * view.stride + (SIZES[view.kind] or 1) * view.parts
 			end
-			--: is_function(run, { scenes.View, Function({ Number, Number }, { Optional(Number) }) }, { Run, Number })
 			for _, key in ipairs(order) do
 				local primitive = primitive_of(key)
 				local position = primitive and primitive.attributes.position
@@ -247,12 +250,12 @@ function M.new(o)
 					local vertex_end, index_end = 0, 0
 					local function vertex(view)
 						--: is(view, Optional(scenes.View))
+						--: returns(Optional(Run))
 						if not view then return nil end
 						local out, ends = run(view, vertex_at)
 						vertex_end = max(vertex_end, ends)
 						return out
 					end
-					--: is_function(vertex, { Optional(scenes.View) }, { Optional(Run) })
 					local placed, indices, indexed = run(position, vertex_at), primitive.indices, nil
 					--: is(indexed, Optional(Run))
 					local _, position_end = run(position, vertex_at)
@@ -302,6 +305,7 @@ function M.new(o)
 			--: is(description, Description)
 			local function read(is_indices, at)
 				--: is(is_indices, Boolean); is(at, Number)
+				--: returns(String)
 				local ranges, size = is_indices and indices_of or vertices, is_indices and index_bytes or vertex_bytes
 				if is_closed or not (at >= 0 and at < size and at % 1 == 0) then return "" end
 				local low, high = 1, #ranges
@@ -326,18 +330,17 @@ function M.new(o)
 				end
 				return table.concat(out)
 			end
-			--: is_function(read, { Boolean, Number }, { String })
 			told({ description = description, read = read, close = function()
 				is_closed = true
 				views = {}
 			end }, nil)
 		end
-		--: is_function(describe, { checking.Has }, {})
 
 		local unread = {}
 		--: is(unread, List(String))
 		local function fill(at)
 			--: is(at, Number)
+			--: returns()
 			local buffer = scene.buffers[at]
 			if is_closed then return end
 			if not buffer then
@@ -359,13 +362,10 @@ function M.new(o)
 				o.wake(function() fill(at + 1) end, 0)
 			end)
 		end
-		--: is_function(fill, { Number }, {})
 		fill(1)
 	end
-	--: is_function(send, { scenes.Scene, drawing.Source, Function({ Optional(Sent), Optional(String) }, {}) }, {})
 	local own = { send = send } --: is(own, Sending)
 	return own
 end
---: is_function(M.new, { Options }, { Sending })
 
 return M

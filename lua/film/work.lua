@@ -43,6 +43,7 @@ return function(sys)
 	local function entries(ok, text)
 		--: is(ok, Boolean)
 		--: is(text, Optional(String))
+		--: returns(List(String))
 		local list = {}
 		--: is(list, List(String))
 		if not ok or not text then return list end
@@ -69,7 +70,6 @@ return function(sys)
 		end
 		return list
 	end
-	--: is_function(entries, { Boolean, Optional(String) }, { List(String) })
 	local function entry(list, key)
 		--: is(list, List(String))
 		for i = 1, #list - 1, 2 do
@@ -184,17 +184,18 @@ return function(sys)
 		local function begin(number, clock)
 			--: is(number, Optional(Number))
 			--: is(clock, Optional(Number))
+			--: returns(tracks.Track)
 			-- It belongs to the track from now on, which may open it anew.
 			local it = track or open_track.track(opened(), number or -1, clock)
 			track = it
 			return it
 		end
-		--: is_function(begin, { Optional(Number), Optional(Number) }, { tracks.Track })
 
 		-- When each picture is seen, sorted: they are read in the order in which they are decoded, which is nearly the same. The
 		-- times are those that film.track finds while it decodes.
 		local function index(it)
 			--: is(it, tracks.Track)
+			--: returns(Go)
 			local ticks, packet, says_when_seen, waits = {}, it.packet, nil, false
 			--: is(ticks, List(Number))
 			local function add(tick)
@@ -244,7 +245,6 @@ return function(sys)
 				return nil
 			end
 		end
-		--: is_function(index, { tracks.Track }, { Go })
 
 		local looker, listener, reader = nil, nil, nil
 		--: is(reader, Optional(lines.Lines))
@@ -266,6 +266,7 @@ return function(sys)
 		-- What this process can't do with the film, as "about" says it.
 		local function lacks(it)
 			--: is(it, ffmpeg.AVFormatContext)
+			--: returns(Number)
 			local can_all, can_hear = true, false
 			for i = 0, f.AVFormatContext_nb_streams(it) - 1 do
 				local stream = f.AVFormatContext_streams(it, i)
@@ -279,7 +280,6 @@ return function(sys)
 			end
 			return not can_hear and 2 or can_all and 0 or 1
 		end
-		--: is_function(lacks, { ffmpeg.AVFormatContext }, { Number })
 		local function has_pictures()
 			local it = open_track.open(true)
 			local has = false
@@ -324,6 +324,7 @@ return function(sys)
 		-- The first track of that kind, but no cover.
 		local function first_of(kind)
 			--: is(kind, Number)
+			--: returns(Optional(Number), Optional(Number))
 			local it = opened()
 			for i = 0, f.AVFormatContext_nb_streams(it) - 1 do
 				local stream = f.AVFormatContext_streams(it, i)
@@ -335,7 +336,6 @@ return function(sys)
 			end
 			return nil, nil
 		end
-		--: is_function(first_of, { Number }, { Optional(Number), Optional(Number) })
 		local function choose_lines(numbers)
 			--: is(numbers, List(Number))
 			local clock, unit = first_of(f.AVMEDIA_TYPE_AUDIO)

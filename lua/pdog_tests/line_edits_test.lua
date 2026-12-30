@@ -28,6 +28,8 @@ local function new(marked)
 end
 
 local function shown(on)
+	--: is(on, edits.Text)
+	--: returns(String)
 	local out, at = {}, 0
 	local function upto(place, mark)
 		out[#out + 1] = on:between(at, place) .. mark
@@ -43,7 +45,6 @@ local function shown(on)
 	upto(on:length(), "")
 	return table.concat(out)
 end
---: is_function(shown, { edits.Text }, { String })
 
 -- What it makes of a text, and that undoing and redoing it leads there and back.
 local function does(run, before, after)

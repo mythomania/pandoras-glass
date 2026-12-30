@@ -29,20 +29,24 @@ local TAGS = { emphasized = "Emph", strong = "Strong", struck = "Strikeout", und
 local CHECKED, UNCHECKED = "\226\152\146", "\226\152\144"
 
 local fields, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
-local function items(value) return items_of(value) or {} end
---: is_function(items, { Optional(Json) }, { List(Json) })
+local function items(value)
+	--: is(value, Optional(Json))
+	--: returns(List(Json))
+	return items_of(value) or {}
+end
 
 -- What a node is, and what is in it.
 local function node_of(value)
 	--: is(value, Optional(Json))
+	--: returns(String, Optional(Json))
 	local own = fields(value)
 	return own and text_of(own.t) or "", own and own.c
 end
---: is_function(node_of, { Optional(Json) }, { String, Optional(Json) })
 
 --: Attributes = { id = String, classes = List(String), values = Map(String, String) }
 local function attributes_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Attributes)
 	local own, classes, values = items(value), {}, {}
 	--: is(classes, List(String)); is(values, Map(String, String))
 	for _, one in ipairs(items(own[2])) do classes[#classes + 1] = text_of(one) end
@@ -52,13 +56,13 @@ local function attributes_of(value)
 	end
 	return { id = text_of(own[1]) or "", classes = classes, values = values }
 end
---: is_function(attributes_of, { Optional(Json) }, { Attributes })
 
 local blocks_of = nil
 --: is(blocks_of, Optional(Function({ List(Json) }, { List(Block) })))
 
 local function text_in(list)
 	--: is(list, List(Json))
+	--: returns(Text)
 	local out, marks, length = {}, {}, 0
 	--: is(out, List(String)); is(marks, List(Mark))
 	local comments = {}
@@ -72,6 +76,7 @@ local function text_in(list)
 	--: is(add, Optional(Function({ List(Json) }, {})))
 	local function one_inline(value)
 		--: is(value, Json)
+		--: returns()
 		local kind, inside = node_of(value)
 		local own, from_byte = items(inside), length
 		local function go(list_)
@@ -135,15 +140,14 @@ local function text_in(list)
 			end
 		end
 	end
-	--: is_function(one_inline, { Json }, {})
 	add = function(values) for _, value in ipairs(values) do one_inline(value) end end
 	add(list)
 	return { text = table.concat(out), marks = marks }
 end
---: is_function(text_in, { List(Json) }, { Text })
 
 local function rows_of(list, is_heading, heading_columns, out)
 	--: is(list, List(Json)); is(is_heading, Boolean); is(heading_columns, Number); is(out, List(List(documents.Cell)))
+	--: returns()
 	for _, row in ipairs(list) do
 		local cells = {}
 		--: is(cells, List(documents.Cell))
@@ -154,16 +158,22 @@ local function rows_of(list, is_heading, heading_columns, out)
 		out[#out + 1] = cells
 	end
 end
---: is_function(rows_of, { List(Json), Boolean, Number, List(List(documents.Cell)) }, {})
 
 local function one_block(value, out)
 	--: is(value, Json); is(out, List(Block))
+	--: returns()
 	local kind, inside = node_of(value)
 	local own = items(inside)
-	local function inner(list) return blocks_of and blocks_of(list) or {} end
-	--: is_function(inner, { List(Json) }, { List(Block) })
-	local function group(what, blocks) if #blocks > 0 then out[#out + 1] = { is = "group", what = what, blocks = blocks } end end
-	--: is_function(group, { String, List(Block) }, {})
+	local function inner(list)
+		--: is(list, List(Json))
+		--: returns(List(Block))
+		return blocks_of and blocks_of(list) or {}
+	end
+	local function group(what, blocks)
+		--: is(what, String); is(blocks, List(Block))
+		--: returns()
+		if #blocks > 0 then out[#out + 1] = { is = "group", what = what, blocks = blocks } end
+	end
 	if kind == "Para" or kind == "Plain" then
 		local text = text_in(own)
 		out[#out + 1] = { is = "paragraph", text = text.text, marks = text.marks }
@@ -231,7 +241,6 @@ local function one_block(value, out)
 	elseif kind == "Div" then group(attributes_of(own[1]).classes[1] or "part", inner(items(own[2])))
 	elseif kind ~= "Null" then out[#out + 1] = { is = "unknown", what = kind } end
 end
---: is_function(one_block, { Json, List(Block) }, {})
 blocks_of = function(list)
 	--: is(list, List(Json))
 	local out = {}
@@ -243,15 +252,16 @@ end
 -- The text of a value of the metadata, however it's said.
 local function said_in(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local kind, inside = node_of(value)
 	if kind == "MetaInlines" then return text_in(items(inside)).text
 	elseif kind == "MetaString" then return text_of(inside) or ""
 	elseif kind == "MetaBlocks" then return documents.plain(blocks_of and blocks_of(items(inside)) or {}) else return "" end
 end
---: is_function(said_in, { Optional(Json) }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Read), Optional(String))
 	local value, why = json.read(text, M.DEEPEST)
 	local top = fields(value)
 	if not top or not top.blocks then return nil, why or "this isn't what pandoc writes" end
@@ -266,15 +276,16 @@ function M.read(text)
 	local title = said_in(meta and meta.title)
 	return { blocks = blocks_of and blocks_of(items(top.blocks)) or {}, title = title ~= "" and title or nil, author_names = names }, nil
 end
---: is_function(M.read, { String }, { Optional(Read), Optional(String) })
 
 -- All pictures in a tree: their fields, whose address is the first item of the third.
 function M.pictures(value)
 	--: is(value, Json)
+	--: returns(List(schema.Fields))
 	local found = {}
 	--: is(found, List(schema.Fields))
 	local function look(one)
 		--: is(one, Json)
+		--: returns()
 		local list, own = items_of(one), fields(one)
 		if list then for _, inner in ipairs(list) do look(inner) end
 		elseif own then
@@ -282,35 +293,34 @@ function M.pictures(value)
 			for _, inner in pairs(own) do look(inner) end
 		end
 	end
-	--: is_function(look, { Json }, {})
 	look(value)
 	return found
 end
---: is_function(M.pictures, { Json }, { List(schema.Fields) })
 
 -- Each node ends with a sign that JSON never has in it as such, which becomes the comma between two of them.
 local NEXT = "\1"
 local function joined(text)
 	--: is(text, String)
+	--: returns(String)
 	return "[" .. (text:gsub("\1$", ""):gsub("\1%]", "]"):gsub("\1", ",")) .. "]"
 end
---: is_function(joined, { String }, { String })
 local function node(kind, inside)
 	--: is(kind, String); is(inside, Optional(String))
+	--: returns(String)
 	return '{"t":"' .. kind .. '"' .. (inside and ',"c":' .. inside or "") .. "}" .. NEXT
 end
---: is_function(node, { String, Optional(String) }, { String })
 local function attributes(id, class, values)
 	--: is(id, String); is(class, Optional(String)); is(values, Optional(List(List(String))))
+	--: returns(String)
 	local pairs_ = {}
 	--: is(pairs_, List(String))
 	for i, one in ipairs(values or {}) do pairs_[i] = "[" .. json.text(one[1] or "") .. "," .. json.text(one[2] or "") .. "]" end
 	return "[" .. json.text(id) .. ",[" .. (class and json.text(class) or "") .. "],[" .. table.concat(pairs_, ",") .. "]]"
 end
---: is_function(attributes, { String, Optional(String), Optional(List(List(String))) }, { String })
 
 local function inlines(text)
 	--: is(text, String)
+	--: returns(String)
 	local out, at = {}, 1
 	--: is(out, List(String))
 	while at <= #text do
@@ -322,19 +332,22 @@ local function inlines(text)
 	end
 	return table.concat(out)
 end
---: is_function(inlines, { String }, { String })
 
 function M.write(blocks, title, lose)
 	--: is(blocks, List(Block)); is(title, Optional(String)); is(lose, Lose)
+	--: returns(String)
 	local comments, written = 0, nil
 	--: is(written, Optional(Function({ List(Block) }, { String })))
-	local function inner(list) return written and written(list) or "" end
-	--: is_function(inner, { List(Block) }, { String })
+	local function inner(list)
+		--: is(list, List(Block))
+		--: returns(String)
+		return written and written(list) or ""
+	end
 	local function around(kind, before)
 		--: is(kind, String); is(before, Optional(String))
+		--: returns(nesting.Written)
 		return { opening = '{"t":"' .. kind .. '","c":' .. (before and "[" .. before .. "," or "") .. "[", closing = "]" .. (before and "]" or "") .. "}" .. NEXT, instead = nil }
 	end
-	--: is_function(around, { String, Optional(String) }, { nesting.Written })
 	local function who(by, at_unix_seconds, id)
 		--: is(by, Optional(String)); is(at_unix_seconds, Optional(Number)); is(id, Optional(String))
 		local values = {}
@@ -346,6 +359,7 @@ function M.write(blocks, title, lose)
 	end
 	local function text_of_block(block)
 		--: is(block, TextBlock)
+		--: returns(String)
 		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
 			if mark.is == "look" and mark.look == "highlighted" then return around("Span", attributes("", "mark"))
 			elseif mark.is == "look" then return around(TAGS[mark.look] or "Emph")
@@ -390,10 +404,10 @@ function M.write(blocks, title, lose)
 		end)
 		return text
 	end
-	--: is_function(text_of_block, { TextBlock }, { String })
 	-- A single paragraph in a cell or an item is written without space around it.
 	local function tight(list)
 		--: is(list, List(Block))
+		--: returns(String)
 		local first = list[1]
 		if first and first.is == "paragraph" then
 			local rest = {}
@@ -403,7 +417,6 @@ function M.write(blocks, title, lose)
 		end
 		return joined(inner(list))
 	end
-	--: is_function(tight, { List(Block) }, { String })
 	written = function(list)
 		--: is(list, List(Block))
 		local out = {}
@@ -463,6 +476,5 @@ function M.write(blocks, title, lose)
 	local text = joined(inner(blocks))
 	return '{"pandoc-api-version":[1,23,1],"meta":' .. meta .. ',"blocks":' .. text .. "}"
 end
---: is_function(M.write, { List(Block), Optional(String), Lose }, { String })
 
 return M

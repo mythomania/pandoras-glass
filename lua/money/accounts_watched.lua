@@ -22,9 +22,9 @@ local Accounts_originals = weak_map() --: is(Accounts_originals, Map(accounts.Ac
 
 local function amount_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(amount_watched.Watcher)
 	return {  }
 end
---: is_function(amount_watcher, { Watcher }, { amount_watched.Watcher })
 local function kind_amount_Amount(watcher)
 	--: is(watcher, Watcher)
 	return amount_watched.kinds.Amount(amount_watcher(watcher))
@@ -32,36 +32,39 @@ end
 
 local function days_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(days_watched.Watcher)
 	return {  }
 end
---: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
 function kinds.Said(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(accounts.Said, accounts.Said))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Said, { Watcher }, { watching.Kind(accounts.Said, accounts.Said) })
 function texts.Said(value)
 	--: is(value, accounts.Said)
 	return watching.fields("Said", watching.field("on", days_watched.texts.Day(value.on)) .. watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("with", watching.quoted(value.with)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("is_pending", watching.boolean_text(value.is_pending)) .. watching.field("categories", watching.list_text(watching.quoted)(value.categories)))
 end
 
 function kinds.Booking(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(accounts.Booking, accounts.Booking))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Booking, { Watcher }, { watching.Kind(accounts.Booking, accounts.Booking) })
 function texts.Booking(value)
 	--: is(value, accounts.Booking)
 	return watching.fields("Booking", watching.field("key", watching.quoted(value.key)) .. watching.field("on", days_watched.texts.Day(value.on)) .. watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("with", watching.quoted(value.with)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("is_pending", watching.boolean_text(value.is_pending)) .. watching.field("categories", watching.list_text(watching.quoted)(value.categories)))
 end
 
 function kinds.Balance(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(accounts.Balance, accounts.Balance))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Balance, { Watcher }, { watching.Kind(accounts.Balance, accounts.Balance) })
 function texts.Balance(value)
 	--: is(value, accounts.Balance)
 	return watching.fields("Balance", watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("on", watching.optional_text(days_watched.texts.Day)(value.on)))
@@ -69,13 +72,15 @@ end
 
 function kinds.Account(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(accounts.Account, accounts.Account))
 	local function unwrap(value)
 		--: is(value, accounts.Account)
+		--: returns(accounts.Account)
 		return Account_originals[value] or value
 	end
-	--: is_function(unwrap, { accounts.Account }, { accounts.Account })
 	local function wrap(value)
 		--: is(value, accounts.Account)
+		--: returns(accounts.Account)
 		local own_read_balances = value.read_balances
 		local own_list_bookings = value.list_bookings
 		local own_find_one = value.find_one
@@ -103,10 +108,8 @@ function kinds.Account(watcher)
 		Account_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { accounts.Account }, { accounts.Account })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Account, { Watcher }, { watching.Kind(accounts.Account, accounts.Account) })
 function texts.Account(value)
 	--: is(value, accounts.Account)
 	return watching.fields("Account", watching.field("name", watching.quoted(value.name)))
@@ -120,13 +123,15 @@ end
 
 function kinds.Accounts(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(accounts.Accounts, accounts.Accounts))
 	local function unwrap(value)
 		--: is(value, accounts.Accounts)
+		--: returns(accounts.Accounts)
 		return Accounts_originals[value] or value
 	end
-	--: is_function(unwrap, { accounts.Accounts }, { accounts.Accounts })
 	local function wrap(value)
 		--: is(value, accounts.Accounts)
+		--: returns(accounts.Accounts)
 		local own_list_accounts = value.list_accounts
 		local kept = {} --: is(kept, List(accounts.Accounts))
 		local function on() return kept[1] or value end
@@ -140,10 +145,8 @@ function kinds.Accounts(watcher)
 		Accounts_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { accounts.Accounts }, { accounts.Accounts })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Accounts, { Watcher }, { watching.Kind(accounts.Accounts, accounts.Accounts) })
 function texts.Accounts(_)
 	--: is(_, accounts.Accounts)
 	return "Accounts"
@@ -158,16 +161,16 @@ end
 function M.Account(value, watcher)
 	--: is(value, accounts.Account)
 	--: is(watcher, Watcher)
+	--: returns(accounts.Account)
 	return kinds.Account(watcher).wrap(value)
 end
---: is_function(M.Account, { accounts.Account, Watcher }, { accounts.Account })
 
 function M.Accounts(value, watcher)
 	--: is(value, accounts.Accounts)
 	--: is(watcher, Watcher)
+	--: returns(accounts.Accounts)
 	return kinds.Accounts(watcher).wrap(value)
 end
---: is_function(M.Accounts, { accounts.Accounts, Watcher }, { accounts.Accounts })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -186,6 +189,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "accounts.Account.read_balances" then
 		return texts.Account(call.on) .. ": read_balances()" .. watching.result_text(watching.list_text(texts.Balance))(call.result)
 	elseif call.does == "accounts.Account.list_bookings" then
@@ -196,7 +200,6 @@ function M.to_text(call)
 		return texts.Accounts(call.on) .. ": list_accounts()" .. watching.result_text(watching.losses_text(watching.list_text(texts.Account)))(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

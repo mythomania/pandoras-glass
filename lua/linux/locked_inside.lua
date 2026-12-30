@@ -17,6 +17,7 @@ local function inside(sys, parent, limits, paths)
 	--: is(parent, Number)
 	--: is(limits, processes.Limits)
 	--: is(paths, List(String))
+	--: returns(Optional(child.Inside))
 	local c, memory = sys.c, sys.memory
 
 	-- If the other side ends, so does this, whatever it does then.
@@ -37,13 +38,13 @@ local function inside(sys, parent, limits, paths)
 		--: is(file, libc.Descriptor)
 		--: is(at, Number)
 		--: is(room, memories.Bytes)
+		--: returns(Optional(Number))
 		while true do
 			local got, reason = c.pread(file, room, at)
 			if got then return got end
 			if reason ~= c.EINTR then return nil end
 		end
 	end
-	--: is_function(read_from, { libc.Descriptor, Number, memories.Bytes }, { Optional(Number) })
 	local readable = {} --: is(readable, List(child.Readable))
 	for i, path in ipairs(paths) do
 		local file = c.open(path, c.O_RDONLY + c.O_CLOEXEC)
@@ -52,6 +53,7 @@ local function inside(sys, parent, limits, paths)
 	local function write(at, bytes)
 		--: is(at, Number)
 		--: is(bytes, memories.Bytes)
+		--: returns(Boolean)
 		local sent = 0
 		while sent < bytes:size() do
 			local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), at + sent)
@@ -60,7 +62,6 @@ local function inside(sys, parent, limits, paths)
 		end
 		return true
 	end
-	--: is_function(write, { Number, memories.Bytes }, { Boolean })
 
 	return { memory = memory, film = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable = readable, place = { write = write }, now_ms = function()
 		c.clock_gettime(c.CLOCK_MONOTONIC, time)
@@ -90,6 +91,5 @@ local function inside(sys, parent, limits, paths)
 		return table.concat(parts)
 	end }
 end
---: is_function(inside, { System, Number, processes.Limits, List(String) }, { Optional(child.Inside) })
 
 return inside

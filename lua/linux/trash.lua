@@ -45,12 +45,14 @@ end
 
 local function trash(o)
 	--: is(o, Options)
+	--: returns(trashes.Trash)
 	local files = o.files
 	local own, on_others = o.data .. "/Trash", "/.Trash-" .. o.user
 
 	-- "Trash directories": what is on another disk goes to a trash there, as nothing can be moved from one to another in one step.
 	local function top_of(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local mine, device = files.status(o.home), nil
 		--: is(device, Optional(Number))
 		repeat
@@ -66,10 +68,10 @@ local function trash(o)
 		end
 		return path == "/" and "" or path
 	end
-	--: is_function(top_of, { String }, { Optional(String) })
 
 	local function place_for(path)
 		--: is(path, String)
+		--: returns(Optional(Place), Optional(String))
 		local top = top_of(path)
 		local trash = top and top .. on_others or own
 		local place = { things = trash .. "/files", notes = trash .. "/info", top = top or "" } --: is(place, Place)
@@ -79,7 +81,6 @@ local function trash(o)
 		end
 		return place, nil
 	end
-	--: is_function(place_for, { String }, { Optional(Place), Optional(String) })
 
 	local function note_of(path, top, at)
 		--: is(path, String)
@@ -99,6 +100,7 @@ local function trash(o)
 		--: is(path, String)
 		--: is(told, Function({ Optional(Place), String }, {}))
 		--: is(as, Optional(Noted))
+		--: returns()
 		local place, why = place_for(path)
 		if not place then return told(nil, why or "") end
 		local there, notes, name = place, o.at(place.notes), name_of(as and as.origin or path)
@@ -106,6 +108,7 @@ local function trash(o)
 		if not add then return told(nil, "can't write to " .. there.notes) end
 		local function try(number)
 			--: is(number, Number)
+			--: returns()
 			local free = number == 1 and name or (stem or name) .. " " .. number .. (ending or "")
 			if not files.is_free(there.things .. "/" .. free) then return try(number + 1) end
 			add({ name = free .. NOTE, content = note_of(as and as.origin or path, there.top, as and as.trashed_at_unix_seconds) }, function(added)
@@ -114,19 +117,17 @@ local function trash(o)
 				told(nil, results.why(added))
 			end)
 		end
-		--: is_function(try, { Number }, {})
 		try(1)
 	end
-	--: is_function(take_name, { String, Function({ Optional(Place), String }, {}), Optional(Noted) }, {})
 
 	local move = moving({ at = o.at, files = files })
 	local shared = "/.Trash/" .. o.user
 
 	local function is_in(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		return path:sub(1, #own + 7) == own .. "/files/" or path:find(on_others .. "/files/", 1, true) ~= nil or path:find(shared .. "/files/", 1, true) ~= nil
 	end
-	--: is_function(is_in, { String }, { Boolean })
 
 	-- Without it nothing is lost, so nobody is told if that can't be done.
 	local function forget(path)
@@ -138,14 +139,15 @@ local function trash(o)
 	-- proc_pid_mountinfo(5): what would break the line is written in octal.
 	local function whole(text)
 		--: is(text, String)
+		--: returns(String)
 		return (text:gsub("\\(%d%d%d)", function(digits)
 			--: is(digits, String)
 			return string.char((tonumber(digits, 8) or 0) % 256)
 		end))
 	end
-	--: is_function(whole, { String }, { String })
 	-- Every trash that is there now. "Trash directories": an administrator's "$topdir/.Trash" counts only as a directory, not a link, with the sticky bit.
 	local function places()
+		--: returns(List(Place))
 		local out, is_taken = {}, {} --: is(out, List(Place)); is(is_taken, Set(String))
 		local function add(trash, top)
 			--: is(trash, String); is(top, String)
@@ -165,11 +167,11 @@ local function trash(o)
 		end
 		return out
 	end
-	--: is_function(places, {}, { List(Place) })
 
 	-- "Contents of a trash directory": Path is written as in a URL, from the top directory on unless it begins with "/"; DeletionDate is what the clocks here showed.
 	local function read_note(place, name)
 		--: is(place, Place); is(name, String)
+		--: returns(Optional(Noted))
 		local text = files.read_file(place.notes .. "/" .. name .. NOTE)
 		local path = text and text:match("^%[Trash Info%]") and text:match("\nPath=([^\r\n]*)")
 		if not text or not path then return nil end
@@ -185,7 +187,6 @@ local function trash(o)
 		local noted = { path = place.things .. "/" .. name, origin = path, trashed_at_unix_seconds = at } --: is(noted, Noted)
 		return noted
 	end
-	--: is_function(read_note, { Place, String }, { Optional(Noted) })
 
 	return { put = function(path, seen, told, as)
 		take_name(path, function(place, name)
@@ -257,6 +258,5 @@ local function trash(o)
 		end)
 	end, is_in = is_in }
 end
---: is_function(trash, { Options }, { trashes.Trash })
 
 return trash

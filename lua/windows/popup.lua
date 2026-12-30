@@ -23,15 +23,16 @@ Popup.__index = Popup
 
 local function whole(m)
 	--: is(m, Optional(Margin))
+	--: returns(Margin)
 	if not m then return { top = 0, right = 0, bottom = 0, left = 0 } end
 	local function up(v) return math.max(0, math.ceil(v)) end
 	return { top = up(m.top), right = up(m.right), bottom = up(m.bottom), left = up(m.left) }
 end
---: is_function(whole, { Optional(Margin) }, { Margin })
 
 -- Where it goes on the screen, with its margin.
 local function placed(self, base, around, place)
 	--: is(self, Popups); is(base, Pane); is(around, Margin); is(place, Place)
+	--: returns(Number, Number, Number, Number)
 	base:look()
 	local r = place.rect
 	local rect = { x = base.x + r.x, y = base.y + r.y, w = r.w, h = r.h }
@@ -40,10 +41,10 @@ local function placed(self, base, around, place)
 	local x, y, w, h = placing.place(place, rect, screen and screen.free or rect)
 	return x - around.left, y - around.top, w + around.left + around.right, h + around.top + around.bottom
 end
---: is_function(placed, { Popups, Pane, Margin, Place }, { Number, Number, Number, Number })
 
 function Popups:open(parent, place)
 	--: is(parent, Optional(Popup)); is(place, Place)
+	--: returns(Optional(Popup), Optional(String))
 	local sys, root = self.sys, self.root
 	if not root then return nil, "the window isn't shown" end
 	local base = parent and parent.pane or root
@@ -75,16 +76,15 @@ function Popups:open(parent, place)
 	end)
 	return popup, nil
 end
---: is_function(Popups.open, { Popups, Optional(Popup), Place }, { Optional(Popup), Optional(String) })
 
 function Popups:own(popup)
 	--: is(popup, popups.Popup)
+	--: returns(Optional(Popup))
 	for _, p in ipairs(self.list) do
 		if p == popup then return p end
 	end
 	return nil
 end
---: is_function(Popups.own, { Popups, popups.Popup }, { Optional(Popup) })
 
 function Popups:close(told)
 	--: is(told, Boolean)
@@ -113,16 +113,20 @@ end
 
 function Popup:ready() return self.is_told and self.pane:ready() end
 -- A move takes effect at once here.
-function Popup:is_placed() return self.is_told end
---: is_function(Popup.is_placed, { Popup }, { Boolean })
+function Popup:is_placed()
+	--: returns(Boolean)
+	return self.is_told
+end
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	if self.is_told then self.pane:show(list, changed) end
 end
 
 -- What lies behind it is blurred by nobody here.
-function Popup:blur() return false end
---: is_function(Popup.blur, { Popup, List(popups.Part) }, { Boolean })
+function Popup:blur()
+	--: returns(Boolean)
+	return false
+end
 
 function Popup:open_popup(place)
 	--: is(place, Place)

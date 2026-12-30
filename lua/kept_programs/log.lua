@@ -20,6 +20,7 @@ local M = {}
 local EACH = 200
 
 function M.new()
+	--: returns(MessageLog)
 	-- Before the first: never gone.
 	local nothing = { is = "message", message_number = 0, stands_from = 0, written_by = "us", message_text = "", told_at_unix_seconds = 0 } --: is(nothing, KeptMessage)
 	local head = { kept_message = nothing, was_dropped = false } --: is(head, KeptLink)
@@ -29,6 +30,7 @@ function M.new()
 
 	local function drop(link)
 		--: is(link, KeptLink)
+		--: returns()
 		local earlier, later = link.link_before or head, link.link_after
 		earlier.link_after = later
 		if later then later.link_before = earlier else tail = earlier end
@@ -36,7 +38,6 @@ function M.new()
 		by_number[link.kept_message.message_number] = nil
 		bytes = bytes - #link.kept_message.message_text - EACH
 	end
-	--: is_function(drop, { KeptLink }, {})
 
 	return { add_message = function(written_by, text, at)
 		last = last + 1
@@ -97,6 +98,5 @@ function M.new()
 		return reader
 	end }
 end
---: is_function(M.new, {}, { MessageLog })
 
 return M

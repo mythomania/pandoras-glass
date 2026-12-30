@@ -58,10 +58,10 @@ return function(o)
 	end
 	local function read_kept_schema(address) return saving.read(kept_schema(address)) end
 	local function web_rules()
+		--: returns(web_rule.Settings)
 		local access = settings.now().web_access
 		return { allow = access.allow.value, block = access.block.value }
 	end
-	--: is_function(web_rules, {}, { web_rule.Settings })
 	local function allow(rule)
 		local setting, all = settings.now().web_access.allow, { rule }
 		for i, one in ipairs(setting.value) do all[i], all[i + 1] = one, rule end

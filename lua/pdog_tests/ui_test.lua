@@ -40,13 +40,13 @@ local styles = {}
 --: is(styles, Map(Number, layouts.Wanted))
 local function person(rtl)
 	--: is(rtl, Boolean)
+	--: returns(elements.Person)
 	return { rtl = rtl, style = function(size)
 		local style = styles[size] or support.style(size)
 		styles[size] = style
 		return style
 	end }
 end
---: is_function(person, { Boolean }, { elements.Person })
 local body = person(false).style(16)
 
 --: Root = Function({ String }, { elements.Element })
@@ -56,16 +56,16 @@ local function start(root, kept, w, h, rtl)
 	--: is(w, Optional(Number))
 	--: is(h, Optional(Number))
 	--: is(rtl, Optional(Boolean))
+	--: returns(trials.Trial)
 	return trials.new({ person = person(rtl or false), glyphs = glyphs, memory = support.memory, kept = kept or keeping.new(nil),
 		root = root, w = w or 300, h = h or 400, clock = { now = 0 } })
 end
---: is_function(start, { Root, Optional(keeping.Kept), Optional(Number), Optional(Number), Optional(Boolean) }, { trials.Trial })
 
 local function words(text)
 	--: is(text, String)
+	--: returns(elements.Element)
 	return { kind = "text", text = text, style = body, color = INK }
 end
---: is_function(words, { String }, { elements.Element })
 
 local function box(list, w, h, _, status)
 	list:fill(0, 0, w, h, status.pressed and 0xff0000ff or status.focused and 0xff00ff00 or status.hovered and 0xffff0000 or 0xffcccccc)
@@ -75,29 +75,31 @@ end
 local COLUMN = arrange.column(4)
 local function column(children)
 	--: is(children, List(elements.Element))
+	--: returns(elements.Element)
 	return { kind = "group", arrange = COLUMN, children = children }
 end
---: is_function(column, { List(elements.Element) }, { elements.Element })
 
 local function control(key, is)
 	--: is(key, String)
 	--: is(is, controls.Is)
+	--: returns(elements.Element)
 	return { kind = "drawing", key = key, draw = box, args = {}, w = 80, h = 20, is = is }
 end
---: is_function(control, { String, controls.Is }, { elements.Element })
 
 local function field_element(key, field, done)
 	--: is(key, String)
 	--: is(field, fields.Field)
 	--: is(done, Optional(Function({ String }, {})))
+	--: returns(elements.Element)
 	return { kind = "text", key = key, text = field.on:text(), style = body, color = INK, editor = typing.wear(field, body),
 		stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
 		is = typing.edit({ name = key, field = field, done = done }) }
 end
---: is_function(field_element, { String, fields.Field, Optional(Function({ String }, {})) }, { elements.Element })
 
-local function zero() return 0 end
---: is_function(zero, {}, { Number })
+local function zero()
+	--: returns(Number)
+	return 0
+end
 
 -- count items called b1, b2 and so on, of heights that can be set later.
 --: Boxes = { root = Root, set = Function({ String, Number }, {}) }
@@ -105,6 +107,7 @@ local function boxes(count, kept, place)
 	--: is(count, Number)
 	--: is(kept, keeping.Kept)
 	--: is(place, Optional(String))
+	--: returns(Boxes)
 	local heights, noted = {}, changes.new()
 	--: is(heights, Map(String, Number))
 	local source = {
@@ -115,11 +118,12 @@ local function boxes(count, kept, place)
 	}
 	--: is(source, controls.Source)
 	local function item(key)
+		--: is(key, String)
+		--: returns(elements.Element)
 		noted:read(key)
 		if heights[key] == -1 then error("broken", 0) end
 		return { kind = "drawing", draw = box, args = {}, w = 0, h = heights[key] or 40 }
 	end
-	--: is_function(item, { String }, { elements.Element })
 	local view = { kind = "view", key = "v", source = source, item = item, fill = arrange.lines,
 		place = place and kept:place(place) }
 	--: is(view, elements.View)
@@ -130,20 +134,20 @@ local function boxes(count, kept, place)
 	--: is(made, Boxes)
 	return made
 end
---: is_function(boxes, { Number, keeping.Kept, Optional(String) }, { Boxes })
 
 -- The first item seen, and where it starts.
 local function top(t)
 	--: is(t, trials.Trial)
+	--: returns(Optional(String))
 	local view = t.ui.hub.by_path["/v"]
 	local first = view and view.nodes[1]
 	return first and first.key .. " " .. first.y
 end
---: is_function(top, { trials.Trial }, { Optional(String) })
 
 local T = {}
 
 function T.a_button_by_mouse_and_keyboard()
+	--: returns()
 	local pressed, off = 0, false
 	local noted = changes.new()
 	local t = start(function()
@@ -162,9 +166,9 @@ function T.a_button_by_mouse_and_keyboard()
 	noted:wrote("off") t:settle()
 	t:press("button", "Go") t:key("enter") eq(pressed, 3, "disabled")
 end
---: is_function(T.a_button_by_mouse_and_keyboard, {}, {})
 
 function T.a_text_drawn_larger_covers_a_button()
+	--: returns()
 	local pressed, larger, noted = 0, 1.5, changes.new()
 	local t = start(function()
 		noted:read("larger")
@@ -172,23 +176,24 @@ function T.a_text_drawn_larger_covers_a_button()
 			{ kind = "group", key = "over", arrange = COLUMN, as = { scaled = larger }, children = { words("Some words") } } })
 	end)
 	local function press()
+		--: returns()
 		t.input:down(40, 4, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 		t.input:up(40, 4)
 		t:settle()
 	end
-	--: is_function(press, {}, {})
 	press() eq(pressed, 1, "beside it")
 	larger = 4
 	noted:wrote("larger") t:settle()
 	press() eq(pressed, 1, "behind it")
 end
---: is_function(T.a_text_drawn_larger_covers_a_button, {}, {})
 
 function T.tab_goes_through_what_can_be_used()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { now_ms = zero })
-	local function none() end
-	--: is_function(none, {}, {})
+	local function none()
+		--: returns()
+	end
 	local t = start(function()
 		return column({
 			control("a", behaviors.button({ name = "a", press = none })),
@@ -208,10 +213,10 @@ function T.tab_goes_through_what_can_be_used()
 	t:key("tab", "shift") eq(t.ui.hub.focus, "/c")
 	t:press("button", "a") eq(t.ui.hub.by_key, false)
 end
---: is_function(T.tab_goes_through_what_can_be_used, {}, {})
 
 -- As in browsers: from where the focus was, though it can't be used any more.
 function T.tab_goes_on_from_what_was_disabled()
+	--: returns()
 	local off = false
 	local noted = changes.new()
 	local t = start(function()
@@ -231,10 +236,10 @@ function T.tab_goes_on_from_what_was_disabled()
 		t:press("button", "b") t:key("tab", one[1]) eq(t.ui.hub.focus, one[2])
 	end
 end
---: is_function(T.tab_goes_on_from_what_was_disabled, {}, {})
 
 -- Something was typed into it, some of that chosen, copied, cut and pasted.
 function T.a_text_field()
+	--: returns()
 	local kept, saved = keeping.new(nil), {}
 	--: is(saved, List(String))
 	local field = kept:field("f", { text = "one", now_ms = zero,
@@ -249,10 +254,10 @@ function T.a_text_field()
 	t:key("z", "ctrl shift") eq(field.on:text(), "one twotwo")
 	t:double("textbox", "f") eq(field.on:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
---: is_function(T.a_text_field, {}, {})
 
 -- One that is there for reading only: chosen and copied from, but not changed, and what would change it is left to others.
 function T.a_text_that_cant_be_changed()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = "one two", can_change = false, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
@@ -266,9 +271,9 @@ function T.a_text_that_cant_be_changed()
 	kept:field("f", { can_change = false, now_ms = zero }) t:settle()
 	eq(t:key("z", "ctrl"), false) eq(field.on:text(), "one x")
 end
---: is_function(T.a_text_that_cant_be_changed, {}, {})
 
 function T.selecting_with_the_mouse_is_shown()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = "some words", now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
@@ -286,10 +291,10 @@ function T.selecting_with_the_mouse_is_shown()
 	t.input:down(290, 10, "middle", mouse) t:settle()
 	eq(field.on:text(), "some words" .. (t.copied.primary or "nothing"))
 end
---: is_function(T.selecting_with_the_mouse_is_shown, {}, {})
 
 -- The caret is seen at the end of a text longer than the field, and a press there hits what one sees.
 function T.a_long_text_slides()
+	--: returns()
 	for _, rtl in ipairs({ false, true }) do
 		local kept = keeping.new(nil)
 		local field = kept:field("f", { text = ("long "):rep(30), now_ms = zero })
@@ -303,9 +308,9 @@ function T.a_long_text_slides()
 		t:key("home") eq(tree.slide_of(node), 0, "back to the start")
 	end
 end
---: is_function(T.a_long_text_slides, {}, {})
 
 function T.a_password_is_kept_from_everybody()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { password = true, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
@@ -315,10 +320,10 @@ function T.a_password_is_kept_from_everybody()
 	eq(is and is.value, "")
 	eq(kept:out().fields.f, nil)
 end
---: is_function(T.a_password_is_kept_from_everybody, {}, {})
 
 -- Code: line numbers beside it, what the keys and actions do to its lines, and several carets.
 function T.a_text_of_code()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = "one(\n\ttwo)\n", multiline = true, now_ms = zero })
 	field:write_as({ line = "--", around = nil, indent = nil })
@@ -352,10 +357,10 @@ function T.a_text_of_code()
 	eq(#field.on.selected, 2) eq(field.on.caret, 6)
 	t:key("tab", "ctrl") t:type("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
 end
---: is_function(T.a_text_of_code, {}, {})
 
 -- What a screen reader gets of a comparison, which is only drawn.
 function T.a_comparison_is_said()
+	--: returns()
 	local kept, lines = keeping.new(nil), {} --: is(lines, List(String))
 	for i = 1, 30 do lines[i] = ("line %d\n"):format(i) end
 	local before = table.concat(lines)
@@ -368,6 +373,7 @@ function T.a_comparison_is_said()
 	local said = meanings.new(t.ui)
 	local id = t:need("textbox", "f").path
 	local function all()
+		--: returns(String)
 		local about, out = said:about(id), {} --: is(out, List(String))
 		for i = 1, about and about.count or 0 do
 			local child = said:child(id, i)
@@ -378,7 +384,6 @@ function T.a_comparison_is_said()
 		end
 		return table.concat(out, "|")
 	end
-	--: is_function(all, {}, { String })
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|button 20 unchanged lines, lines 7 to 26|deletion Removed before line 30: line 29")
 	local fold = said:child(id, 3) or ""
 	local about = said:about(fold)
@@ -389,19 +394,20 @@ function T.a_comparison_is_said()
 	field:compare(nil, nil, nil) t:settle()
 	eq(all(), "")
 end
---: is_function(T.a_comparison_is_said, {}, {})
 
 -- Two texts, of which one is edited at a time.
 function T.swapping_the_sides()
+	--: returns()
 	local kept, told = keeping.new(nil), 0
 	local one = kept:field("one", { text = "a\nb\nc\n", multiline = true, now_ms = zero })
 	local other = kept:field("other", { text = "a\nx\ny\nc\n", multiline = true, now_ms = zero })
 	local own = compared.new(one, other, { ignores_space = false }, function() return nil end, function() told = told + 1 end)
 	local function run(id)
+		--: is(id, String)
+		--: returns()
 		for _, action in ipairs(typing.actions(own.field)) do if action.id == id then action.run() return end end
 		error("no action " .. id)
 	end
-	--: is_function(run, { String }, {})
 	typing.wear(one, body) typing.wear(other, body)
 	one.on:select(4, 4) one.on:type("1")
 	-- The base can change while it isn't shown.
@@ -417,10 +423,10 @@ function T.swapping_the_sides()
 	run("swap_sides") one.on:undo() eq(one.on:text(), "a\nb\nc\n")
 	own:close() eq(one.comparison, nil)
 end
---: is_function(T.swapping_the_sides, {}, {})
 
 -- What an edit does never depends on what is folded, and nothing that it changed is hidden afterwards.
 function T.folds_change_no_edit()
+	--: returns()
 	local kept, lines, edits_of = keeping.new(nil), {}, 0 --: is(lines, List(String))
 	for i = 1, 60 do lines[i] = ("\tline %d (a) b\n"):format(i) end
 	local before = table.concat(lines)
@@ -437,6 +443,7 @@ function T.folds_change_no_edit()
 	places = { { first.to }, { second.from - 1 }, { second.from - 5 }, { first.to, second.from - 1 }, { first.to + 3, first.to + 20, second.from - 3 } }
 	local function run(command, at, is_wide, is_compared)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
+		--: returns(fields.Field, editors.Editor)
 		local one = kept:field("g" .. edits_of, { text = text, multiline = true, now_ms = zero })
 		edits_of = edits_of + 1
 		one:write_as({ line = "--", around = nil, indent = nil })
@@ -451,14 +458,13 @@ function T.folds_change_no_edit()
 		ed:show(0, 3000)
 		return one, ed
 	end
-	--: is_function(run, { text_commands.Command, List(Number), Boolean, Boolean }, { fields.Field, editors.Editor })
 	local commands = {} --: is(commands, List(text_commands.Command))
 	for _, one in ipairs(text_commands.list) do if one.changes and not one.compares then commands[#commands + 1] = one end end
 	local function by_hand(id, go)
 		--: is(id, String); is(go, Function({ fields.Field }, {}))
+		--: returns()
 		commands[#commands + 1] = { id = id, keys = {}, changes = true, lines = true, code = false, compares = false, swaps = false, label = nil, run = function(_, one) go(one) return true end }
 	end
-	--: is_function(by_hand, { String, Function({ fields.Field }, {}) }, {})
 	by_hand("typing", function(one) one.on:type("x") end) by_hand("pasting", function(one) one.on:paste("some\nlines\n") end)
 	local changed = 0
 	for _, command in ipairs(commands) do
@@ -477,14 +483,15 @@ function T.folds_change_no_edit()
 	end
 	assert(changed > 100, "edits: " .. changed)
 end
---: is_function(T.folds_change_no_edit, {}, {})
 
 -- The same for code that is folded.
 function T.code_folds_change_no_edit()
+	--: returns()
 	local kept, count, changed = keeping.new(nil), 0, 0
 	local text = "if a then\n\tb()\n\tif c then\n\t\td(1)\n\tend\nend\n\nfor i do\n\te()\nend\nf()\n"
 	local function run(command, at, is_wide, is_folded)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_folded, Boolean)
+		--: returns(fields.Field, editors.Editor)
 		count = count + 1
 		local one = kept:field("c" .. count, { text = text, multiline = true, now_ms = zero })
 		one:write_as({ line = "--", around = nil, indent = nil })
@@ -499,7 +506,6 @@ function T.code_folds_change_no_edit()
 		ed:show(0, 3000)
 		return one, ed
 	end
-	--: is_function(run, { text_commands.Command, List(Number), Boolean, Boolean }, { fields.Field, editors.Editor })
 	local first, last = (text:find("then", 1, true) or 0) + 3, (text:find("do", 1, true) or 0) + 1
 	for _, command in ipairs(text_commands.list) do
 		if command.changes and not command.compares then
@@ -521,10 +527,10 @@ function T.code_folds_change_no_edit()
 	end
 	assert(changed > 100, "edits: " .. changed)
 end
---: is_function(T.code_folds_change_no_edit, {}, {})
 
 -- The base is beside the text where there is room, and can be selected and copied.
 function T.copying_from_the_base()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = "one\nnew\nthree\n", multiline = true, now_ms = zero })
 	field:compare(pieces.of("one\nold\nthree\n"), nil, nil)
@@ -537,18 +543,20 @@ function T.copying_from_the_base()
 	eq(is and is.copy and is.copy(false), "old")
 	eq(is and is.copy and is.copy(true), "old") eq(field.on:text(), "one\nnew\nthree\n")
 end
---: is_function(T.copying_from_the_base, {}, {})
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
 function T.a_text_of_several_lines()
+	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
 	local source = { count = function() return 1 end, key_at = function() return "text" end,
 		index_of = function() return 1, true end, name = function() return "" end }
 	--: is(source, controls.Source)
 	local bar = bars.new()
-	local function item() return field_element("f", field) end
-	--: is_function(item, { String }, { elements.Element })
+	local function item()
+		--: returns(elements.Element)
+		return field_element("f", field)
+	end
 	local view = { kind = "view", key = "v", source = source, item = item, fill = arrange.whole, bar = bar }
 	--: is(view, elements.View)
 	local t = start(function() return view end, kept)
@@ -574,10 +582,10 @@ function T.a_text_of_several_lines()
 	field.on:set_text("short") field:touched() t:settle()
 	t:press_at(100, 390) eq(field.on.caret, 5)
 end
---: is_function(T.a_text_of_several_lines, {}, {})
 
 -- Items that come later: something stands for them, and nothing seen moves when they come.
 function T.items_that_are_not_here_yet()
+	--: returns()
 	local here, noted, asked = 100, changes.new(), {}
 	--: is(asked, Map(Number, Boolean))
 	local source = { count = function() return 1000 end, key_at = function(i)
@@ -587,10 +595,15 @@ function T.items_that_are_not_here_yet()
 		return nil
 	end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
 	--: is(source, controls.Source)
-	local function item() return { kind = "drawing", draw = box, args = {}, w = 0, h = 40 } end
-	--: is_function(item, { String }, { elements.Element })
-	local function waiting(index) return words("item " .. index .. " is on its way") end
-	--: is_function(waiting, { String }, { elements.Element })
+	local function item()
+		--: returns(elements.Element)
+		return { kind = "drawing", draw = box, args = {}, w = 0, h = 40 }
+	end
+	local function waiting(index)
+		--: is(index, String)
+		--: returns(elements.Element)
+		return words("item " .. index .. " is on its way")
+	end
 	local view = { kind = "view", key = "v", source = source, item = item, waiting = waiting, fill = arrange.lines }
 	--: is(view, elements.View)
 	local t = start(function() return view end)
@@ -611,9 +624,9 @@ function T.items_that_are_not_here_yet()
 	here = 1000 noted:wrote("") t:settle()
 	eq(seen and seen.first, index)
 end
---: is_function(T.items_that_are_not_here_yet, {}, {})
 
 function T.sizes_that_come_later_move_nothing_that_is_seen()
+	--: returns()
 	local kept = keeping.new(nil)
 	local made = boxes(1000, kept)
 	local t = start(made.root, kept)
@@ -631,9 +644,9 @@ function T.sizes_that_come_later_move_nothing_that_is_seen()
 		if first.parent then eq(first.sy, before + 30, "scrolling back up") end
 	end
 end
---: is_function(T.sizes_that_come_later_move_nothing_that_is_seen, {}, {})
 
 function T.a_part_that_fails_keeps_what_it_showed()
+	--: returns()
 	local kept = keeping.new(nil)
 	local made = boxes(1000, kept)
 	local t = start(made.root, kept)
@@ -645,17 +658,19 @@ function T.a_part_that_fails_keeps_what_it_showed()
 	made.set("b3", 50) t:settle()
 	eq(b3 and b3.h, 50)
 end
---: is_function(T.a_part_that_fails_keeps_what_it_showed, {}, {})
 
 function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
+	--: returns()
 	local ok, why = attempt(function()
 		start(function() return column({ part("a", words, "x"), part("a", words, "y") }) end)
 		return true
 	end)
 	eq(ok, nil) assert((why or ""):find("two elements are called /a", 1, true), why)
 	local text = "before"
-	local function shows() return words(text) end
-	--: is_function(shows, { String }, { elements.Element })
+	local function shows()
+		--: returns(elements.Element)
+		return words(text)
+	end
 	local t = start(function() return column({ part("p", shows) }) end)
 	text = "after"
 	ok, why = attempt(function()
@@ -664,10 +679,10 @@ function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	end)
 	eq(ok, nil) assert((why or ""):find("not shown: ", 1, true), why)
 end
---: is_function(T.a_trial_finds_names_used_twice_and_what_wasnt_noted, {}, {})
 
 -- Two UIs show the same place, or each its own; only the program says which.
 function T.places_shared_or_not()
+	--: returns()
 	local kept = keeping.new(nil)
 	local one = start(boxes(1000, kept, "where").root, kept:under("one"))
 	one:wheel(100, 100, 1234)
@@ -680,9 +695,9 @@ function T.places_shared_or_not()
 	second:wheel(100, 100, 77) one:settle()
 	eq(top(one), top(other)) eq(top(second), "b2 -37")
 end
---: is_function(T.places_shared_or_not, {}, {})
 
 function T.what_is_chosen_shared_or_not()
+	--: returns()
 	local kept = keeping.new(nil)
 	local source = { count = function() return 5 end, key_at = function(i) return "k" .. i end,
 		index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
@@ -694,10 +709,11 @@ function T.what_is_chosen_shared_or_not()
 		local list = lists.new({ name = "List", source = source, asked = in_kept:asking():of(source), choice = choice,
 			open = function() end })
 		local function row(key)
+			--: is(key, String)
+			--: returns(elements.Element)
 			return { kind = "drawing", key = "row", draw = box, args = { choice:has(key) and 1 or 0 },
 				w = 0, h = 20, is = list:option(key) }
 		end
-		--: is_function(row, { String }, { elements.Element })
 		return start(function()
 			return { kind = "view", key = "v", source = source, item = row, fill = arrange.lines, is = list:is() }
 		end, kept:under(name)), choice
@@ -713,22 +729,24 @@ function T.what_is_chosen_shared_or_not()
 	local focus, by_key = saved:under("one"):focus(), saved:under("other"):focus()
 	eq(focus and focus.path, "/v") eq(focus and focus.by_key, false) eq(by_key and by_key.by_key, true)
 end
---: is_function(T.what_is_chosen_shared_or_not, {}, {})
 
 -- What a view makes while it is measured must not make those around it forget that they are.
 function T.beside_a_view_as_high_as_its_items()
+	--: returns()
 	local source = { count = function() return 2 end, key_at = function(i) return ({ "a", "b" })[i] end, index_of = function(key) return key == "b" and 2 or 1, true end,
 		name = function(key) return key end }
 	--: is(source, controls.Source)
 	local high, told = 20, changes.new()
-	local function item() return words("item") end
-	--: is_function(item, { String }, { elements.Element })
+	local function item()
+		--: returns(elements.Element)
+		return words("item")
+	end
 	local bar, inner_bar = bars.new(), bars.new()
 	local function grower()
+		--: returns(elements.Element)
 		told:read("high")
 		return { kind = "drawing", draw = box, args = {}, w = 0, h = high }
 	end
-	--: is_function(grower, { String }, { elements.Element })
 	local column = arrange.column(0)
 	local t = start(function()
 		return elements.only({ kind = "group", arrange = column, children = { elements.part("grower", grower, ""),
@@ -741,24 +759,24 @@ function T.beside_a_view_as_high_as_its_items()
 	t:settle()
 	eq(below.y, 50)
 end
---: is_function(T.beside_a_view_as_high_as_its_items, {}, {})
 
 -- What is below something that gets higher stays where it is in the window, wherever it was scrolled to, and also if all of it is one thing.
 function T.what_is_above_a_view_moves_nothing_in_it()
+	--: returns()
 	local high, told, sheet = 20, changes.new(), looks.sheet({})
 	local function above()
+		--: returns(elements.Element)
 		told:read("high")
 		return { kind = "drawing", draw = box, args = {}, w = 0, h = high }
 	end
-	--: is_function(above, { String }, { elements.Element })
 	for _, most in ipairs({ 100, 1000 }) do
 		high = 20
 		local more = 0
 		local function item()
+			--: returns(elements.Element)
 			told:read("item")
 			return { kind = "drawing", draw = box, args = {}, w = 0, h = most + more }
 		end
-		--: is_function(item, { String }, { elements.Element })
 		local source = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function(key) return key end }
 		--: is(source, controls.Source)
 		local column = arrange.column(0, { 0, 1 })
@@ -768,17 +786,17 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 				{ kind = "view", key = "v", source = source, item = item, fill = arrange.lines, holds = sheet } } }
 		end)
 		local function y_of()
+			--: returns(Number)
 			local view = t.ui.hub.by_path["/v"]
 			local one = view and view.nodes[1]
 			return one and one.sy or error("nothing is there", 0)
 		end
-		--: is_function(y_of, {}, { Number })
 		local function set(to)
 			--: is(to, Number)
+			--: returns()
 			high = to
 			told:wrote("high") told:wrote("all") t:settle()
 		end
-		--: is_function(set, { Number }, {})
 		eq(y_of(), 20)
 		high = 30 told:wrote("high") t:settle()
 		eq(y_of(), 30, "only another look of what is above")
@@ -806,11 +824,11 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		eq(y_of(), 30, "another size")
 	end
 end
---: is_function(T.what_is_above_a_view_moves_nothing_in_it, {}, {})
 
 -- As :hover and :active of a page: what is held down and all around it, even where nothing happens.
 -- As a result of a query does, which is asked for when it's read, and may be there at once.
 function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
+	--: returns()
 	local change, count, is_asked, bar, inner_bar = changes.new(), 0, false, bars.new(), bars.new()
 	local source = { count = function()
 		change:read("")
@@ -821,16 +839,18 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 		return count
 	end, key_at = function(i) return ("k%d"):format(i) end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
 	--: is(source, controls.Source)
-	local function item() return { kind = "drawing", w = 0, h = 20, draw = box, args = {} } end
-	--: is_function(item, { String }, { elements.Element })
+	local function item()
+		--: returns(elements.Element)
+		return { kind = "drawing", w = 0, h = 20, draw = box, args = {} }
+	end
 	local inner = { kind = "view", key = "v", source = source, item = item, fill = arrange.lines, bar = inner_bar, grows = true }
 	--: is(inner, elements.Element)
 	local t = start(function() return elements.only(column({ column({ inner }) }), arrange.lines, bar, true) end)
 	local function high()
+		--: returns(Number)
 		local view = t.ui.root.nodes[1] or error("no view", 0)
 		return view.h
 	end
-	--: is_function(high, {}, { Number })
 	eq(high(), 0)
 	is_asked = true
 	change:wrote("") t:settle()
@@ -841,13 +861,14 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 		eq(high(), n * 20, "with " .. n)
 	end
 end
---: is_function(T.what_grows_in_a_view_after_it_changed_while_it_was_filled, {}, {})
 
 function T.what_is_held_down()
+	--: returns()
 	local function felt(key, text)
+		--: is(key, String); is(text, String)
+		--: returns(elements.Element)
 		return { kind = "group", key = key, felt = true, arrange = COLUMN, children = { words(text) } }
 	end
-	--: is_function(felt, { String, String }, { elements.Element })
 	local t = start(function()
 		return { kind = "group", key = "all", felt = true, arrange = COLUMN, children = { felt("title", "Title"),
 			{ kind = "group", key = "row", is = { role = "button", name = "Row", press = function() end }, arrange = COLUMN, children = { felt("first", "First"), felt("second", "Second") } } } }
@@ -856,6 +877,7 @@ function T.what_is_held_down()
 	local function so(want, what)
 		--: is(want, String)
 		--: is(what, String)
+		--: returns()
 		local out = {}
 		--: is(out, List(String))
 		for _, name in ipairs({ "/all", "/all/title", "/all/row", "/all/row/first", "/all/row/second" }) do
@@ -863,20 +885,19 @@ function T.what_is_held_down()
 		end
 		eq(table.concat(out, " "), want, what)
 	end
-	--: is_function(so, { String, String }, {})
 	local function middle(path)
 		--: is(path, String)
+		--: returns(Number, Number)
 		local node = t.ui.hub.by_path[path] or error("no " .. path, 0)
 		return node.sx + 5, node.sy + node.h / 2
 	end
-	--: is_function(middle, { String }, { Number, Number })
 	local function down(path)
 		--: is(path, String)
+		--: returns()
 		local x, y = middle(path)
 		t.input:move(x, y)
 		t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 	end
-	--: is_function(down, { String }, {})
 	down("/all/title") so("hp hp -- -- --", "a text that does nothing")
 	eq(t.ui.hub.pressed, nil, "nothing happens there")
 	t.input:up(middle("/all/title")) so("h- h- -- -- --", "let go")
@@ -884,6 +905,5 @@ function T.what_is_held_down()
 	eq(t.ui.hub.pressed, "/all/row")
 	t.input:cancel() so("h- -- h- h- --", "taken away")
 end
---: is_function(T.what_is_held_down, {}, {})
 
 return T

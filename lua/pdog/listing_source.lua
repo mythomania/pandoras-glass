@@ -48,6 +48,7 @@ local BY_PROPERTIES = 4
 -- Whether each word is in the row's name or in the text of one of its properties. A number fits a word that is exactly it, such as a process number.
 local function fits_properties(row, folded)
 	--: is(row, listing.Row); is(folded, List(String))
+	--: returns(Boolean)
 	local said, numbers = { row.name }, {} --: is(said, List(String)); is(numbers, Set(String))
 	for _, one in ipairs(row.properties) do
 		if one.is == "text" then said[#said + 1] = one.text elseif one.is == "number" then numbers[tostring(one.number)] = true else continue end
@@ -56,14 +57,15 @@ local function fits_properties(row, folded)
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) and not numbers[word] then return false end end
 	return true
 end
---: is_function(fits_properties, { listing.Row, List(String) }, { Boolean })
 
 function M.new(o)
 	--: is(o, Options(T))
+	--: returns(sources.Source)
 	local labels = {} --: is(labels, Map(String, arranging.Part))
 	for _, part in ipairs(o.kind.parts) do labels[part.id] = part end
 	local function note_of(row)
 		--: is(row, listing.Row)
+		--: returns(String)
 		local parts = { o.said } --: is(parts, List(String))
 		for _, id in ipairs(o.shows) do
 			local part = labels[id]
@@ -76,7 +78,6 @@ function M.new(o)
 		end
 		return table.concat(parts, " · ")
 	end
-	--: is_function(note_of, { listing.Row }, { String })
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -128,6 +129,5 @@ function M.new(o)
 		end }, nil
 	end }
 end
---: is_function(M.new, { Options(T) }, { sources.Source })
 
 return M

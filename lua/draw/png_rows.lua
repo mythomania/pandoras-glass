@@ -27,9 +27,9 @@ return function(memory)
 	local pack, chunk = deflates(memory).pack, png_chunk(memory)
 	local function four(value)
 		--: is(value, Number)
+		--: returns(String)
 		return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 	end
-	--: is_function(four, { Number }, { String })
 	return function(o)
 		--: is(o, Options)
 		local bytes, size, a, b, w = memory.Bytes(PART), 0, 1, 0, o.w
@@ -56,6 +56,7 @@ return function(memory)
 		local is_wide, row, sent = o.bits == 16, memory.Int32s(w * 4), memory.Bytes(w * 8)
 		-- Each byte as the difference to the previous pixel (9.2), which makes both photographs and flat graphics compress better. Returns how many there are.
 		local function differences()
+			--: returns(Number)
 			local last_color, count = o.is_gray and 0 or 2, 0
 			local r, g, b_, alpha = 0, 0, 0, 0
 			for x = 0, w - 1 do
@@ -75,7 +76,6 @@ return function(memory)
 			end
 			return count
 		end
-		--: is_function(differences, {}, { Number })
 		local rows = {
 			add = function(read, count, pause)
 				for y = 0, count - 1 do

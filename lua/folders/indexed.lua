@@ -49,8 +49,11 @@ local M = {}
 local MOST_UNREAD = 500
 -- A property for each reason why a text isn't in the index, so that these can be counted and found. "directly": it's large, and searched without the index.
 local SKIPPED = { "hidden", "ignored", "private", "binary", "encoded", "large", "directly" }
-local function name_of(what) return "skipped_" .. what end
---: is_function(name_of, { String }, { String })
+local function name_of(what)
+	--: is(what, String)
+	--: returns(String)
+	return "skipped_" .. what
+end
 -- A key that somebody has pasted into a file with another name (RFC 7468).
 local KEY = "%-%-%-%-%-BEGIN [A-Z ]*PRIVATE KEY"
 -- Changes when the same file would give another text or other properties.
@@ -65,6 +68,7 @@ end
 
 function M.open(o)
 	--: is(o, Options)
+	--: returns(Optional(Index), Optional(String))
 	local tools = o.tools
 	local noted = left_out.noted({ tools = tools, folder_at = o.folder_at, path = o.path, private = o.private })
 	-- What was found out while reading a file, until it's put into the index.
@@ -150,13 +154,14 @@ function M.open(o)
 
 	local function is_seen(one)
 		--: is(one, Found)
+		--: returns(Boolean)
 		local about = noted.about(one.entry)
 		return not about:find("hidden", 1, true) and not about:find("ignored", 1, true)
 	end
-	--: is_function(is_seen, { Found }, { Boolean })
 	-- As they are from the folder at `below`.
 	local function from_there(below, list, wanted)
 		--: is(below, String); is(list, List(Found)); is(wanted, Optional(Function({ Found }, { Boolean })))
+		--: returns(List(Found))
 		local _, depth = below:gsub("/", "")
 		local out = {} --: is(out, List(Found))
 		for _, one in ipairs(list) do
@@ -167,11 +172,12 @@ function M.open(o)
 		end
 		return out
 	end
-	--: is_function(from_there, { String, List(Found), Optional(Function({ Found }, { Boolean })) }, { List(Found) })
 	local function find(below, conditions, told)
 		--: is(below, String); is(conditions, List(property.Condition)); is(told, results.Told(results.Part(Found)))
+		--: returns(Running)
 		local function hear(tell)
 			--: is(tell, results.Told(results.Part(Found)))
+			--: returns(results.Told(results.Part(Found)))
 			return function(part)
 				--: is(part, results.Result(results.Part(Found)))
 				if part.is ~= "done" then return tell(part) end
@@ -179,20 +185,19 @@ function M.open(o)
 				tell(results.part(from_there(below, part.value.items, is_seen), more and function(told_more) return more(hear(told_more)) end or nil, part.value.losses))
 			end
 		end
-		--: is_function(hear, { results.Told(results.Part(Found)) }, { results.Told(results.Part(Found)) })
 		return index.find_below(below, conditions, hear(told))
 	end
-	--: is_function(find, { String, List(property.Condition), results.Told(results.Part(Found)) }, { Running })
 	local function list_with(below, whats, told)
 		--: is(below, String); is(whats, List(String)); is(told, results.Told(List(Found)))
+		--: returns(Running)
 		local any = {} --: is(any, List(property.Condition))
 		for i, what in ipairs(whats) do any[i] = { is = "is so", name = name_of(what), is_so = true } end
 		return results.list_all(function(part) return index.find_below(below, { { is = "any of", conditions = any } }, part, true) end, told)
 	end
-	--: is_function(list_with, { String, List(String), results.Told(List(Found)) }, { Running })
 
 	local function find_names(below, words, most, told)
 		--: is(below, String); is(words, List(String)); is(most, Number); is(told, results.Told(finding_indexed.Keys))
+		--: returns(Running)
 		local any = {} --: is(any, List(property.Condition))
 		for i, word in ipairs(words) do any[i] = { is = "text has", name = property.names.title, text = word } end
 		local wanted = { { is = "any of", conditions = any } } --: is(wanted, List(property.Condition))
@@ -205,9 +210,9 @@ function M.open(o)
 			told(results.done(all))
 		end)
 	end
-	--: is_function(find_names, { String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running })
 	local function fetch(below, paths, told)
 		--: is(below, String); is(paths, List(String)); is(told, results.Told(List(Found)))
+		--: returns(Running)
 		local keys = {} --: is(keys, List(String))
 		for i, path in ipairs(paths) do keys[i] = below .. path end
 		return index.find_several(keys, function(found)
@@ -221,7 +226,6 @@ function M.open(o)
 			told(results.done(from_there(below, all, is_seen)))
 		end)
 	end
-	--: is_function(fetch, { String, List(String), results.Told(List(Found)) }, { Running })
 
 	local keeper = { kept = index.kept, waiting = index.waiting, queue = index.queue, look_again = index.look_again, hold = index.hold, close = index.close, mark = function() return tostring(forgotten) end } --: is(keeper, keeping.Keeper)
 	return { keeper = keeper, about = noted.about, find_names = find_names, fetch = fetch, find = find, list_unread = function(below, told)
@@ -260,8 +264,11 @@ function M.open(o)
 		return index.count(names, function(counted)
 			if counted.is ~= "done" then return told(counted) end
 			local now = counted.value
-			local function so(what) return now.so[name_of(what)] or 0 end
-			--: is_function(so, { String }, { Number })
+			local function so(what)
+				--: is(what, String)
+				--: returns(Number)
+				return now.so[name_of(what)] or 0
+			end
 			local counts = { count = now.count, count_unread = now.count_unread, count_failed = now.count_failed, hidden = so("hidden"), ignored = so("ignored"), private = so("private"), binary = so("binary"), encoded = so("encoded"), large = so("large") } --: is(counts, Counts)
 			told(results.done(counts))
 		end)
@@ -271,11 +278,11 @@ function M.open(o)
 		return index.look_up(keys, names, told)
 	end, state = index.state, look_again = index.look_again, hold = index.hold, take_out = index.take_out, give_up = index.give_up, close = index.close }, nil
 end
---: is_function(M.open, { Options }, { Optional(Index), Optional(String) })
 
 --: ToKeep = { tools = finding_indexed.Tools, folder_at = left_out.FolderAt, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_finding.ReadProperties) }
 function M.keeper(o)
 	--: is(o, ToKeep)
+	--: returns(keeping.Make)
 	return function(filed, given, changed)
 		--: is(filed, filing.Filed); is(given, List(String)); is(changed, Function({}, {}))
 		local path, followed, bytes, searched = given[1], tonumber(given[3]), tonumber(given[4]), tonumber(given[5])
@@ -288,17 +295,18 @@ function M.keeper(o)
 		return index.keeper, nil
 	end
 end
---: is_function(M.keeper, { ToKeep }, { keeping.Make })
 
 --: ToFind = { tools = results.Tools, index = Index, below = String, walk = finding.Findable(Found), read_text = file_finding.ReadText, read_properties = Optional(file_finding.ReadProperties) }
 function M.findable(o)
 	--: is(o, ToFind)
+	--: returns(finding.Findable(Found))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		local steps, taken = results.steps(), {} --: is(taken, Set(String))
 		-- As they come, but each only once: a file can be in both.
 		local function once(tell, next_)
 			--: is(tell, results.Told(results.Part(Found))); is(next_, Optional(Function({ results.Told(results.Part(Found)) }, {})))
+			--: returns(results.Told(results.Part(Found)))
 			return function(part)
 				--: is(part, results.Result(results.Part(Found)))
 				if part.is ~= "done" then return tell(part) end
@@ -316,7 +324,6 @@ function M.findable(o)
 				tell(results.part(out, go_on, part.value.losses))
 			end
 		end
-		--: is_function(once, { results.Told(results.Part(Found)), Optional(Function({ results.Told(results.Part(Found)) }, {})) }, { results.Told(results.Part(Found)) })
 		steps.now(o.index.list_unread(o.below, function(unread)
 			if unread.is == "stopped" then return told(unread) end
 			local list = unread.is == "done" and unread.value or nil
@@ -329,6 +336,5 @@ function M.findable(o)
 		return steps.running
 	end }
 end
---: is_function(M.findable, { ToFind }, { finding.Findable(Found) })
 
 return M

@@ -14,6 +14,7 @@ local huge, max = math.huge, math.max
 -- corners their digits, which a card would spend on the distance.
 function M.fold(least, most)
 	--: is(least, List(Number)); is(most, List(Number))
+	--: returns(Fold)
 	local size, center = 0, {}
 	--: is(center, List(Number))
 	for axis = 1, 3 do
@@ -27,11 +28,11 @@ function M.fold(least, most)
 	end
 	return { scale = scale, center = center }
 end
---: is_function(M.fold, { List(Number), List(Number) }, { Fold })
 
 -- A projection of the scene as one of the folded scene: to_screen and where the eye is.
 function M.folded(fold, to_screen, eye)
 	--: is(fold, Fold); is(to_screen, List(Number)); is(eye, List(Number))
+	--: returns(List(Number), List(Number))
 	local out, c, s = {}, fold.center, fold.scale
 	--: is(out, List(Number))
 	for i = 1, 12 do out[#out + 1] = (to_screen[i] or 0) / s end
@@ -41,6 +42,5 @@ function M.folded(fold, to_screen, eye)
 	end
 	return out, { s * ((eye[1] or 0) - (c[1] or 0)), s * ((eye[2] or 0) - (c[2] or 0)), s * ((eye[3] or 0) - (c[3] or 0)) }
 end
---: is_function(M.folded, { Fold, List(Number), List(Number) }, { List(Number), List(Number) })
 
 return M

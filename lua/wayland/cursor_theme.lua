@@ -111,6 +111,8 @@ local MAGIC, IMAGE = 0x72756358, 0xfffd0002
 
 -- The image whose chunk begins at byte `at`, or nil.
 local function image_at(bytes, at)
+	--: is(bytes, String); is(at, Number)
+	--: returns(Optional(Image))
 	local header, type = u32(bytes, at), u32(bytes, at + 4)
 	local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
 	local xhot, yhot, delay = u32(bytes, at + 24), u32(bytes, at + 28), u32(bytes, at + 32)
@@ -120,7 +122,6 @@ local function image_at(bytes, at)
 	return { width = w, height = h, xhot = math.min(xhot, w - 1), yhot = math.min(yhot, h - 1),
 		pixels = bytes:sub(start + 1, start + w * h * 4) }
 end
---: is_function(image_at, { String, Number }, { Optional(Image) })
 
 function M.parse(bytes, size)
 	--: is(bytes, String)

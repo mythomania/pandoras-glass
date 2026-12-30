@@ -56,6 +56,7 @@ local AT, REMOVED = "shared", "removed"
 -- The same settings, in which the paths of background pictures are what name_of gives for them.
 local function without_paths(value, name_of)
 	--: is(value, Json); is(name_of, Function({ String }, { String }))
+	--: returns(Json)
 	if type(value) ~= "table" or value.is ~= "object" then return value end
 	local own = {} --: is(own, Map(String, Json))
 	for name, one in pairs(value.fields) do
@@ -69,11 +70,11 @@ local function without_paths(value, name_of)
 	end
 	return { is = "object", fields = own }
 end
---: is_function(without_paths, { Json, Function({ String }, { String }) }, { Json })
 
 -- Only what a page can use. Not the settings for single things, because these contain paths, also of things that the device can't access.
 local function look_for_page(all, name_of)
 	--: is(all, Map(String, Json)); is(name_of, Function({ String }, { String }))
+	--: returns(String)
 	local out = {} --: is(out, Map(String, Json))
 	out.color_notation = all.color_notation
 	local function only(from, is_kept)
@@ -87,14 +88,15 @@ local function look_for_page(all, name_of)
 	only("sound", function() return true end)
 	return json.write_any({ is = "object", fields = out })
 end
---: is_function(look_for_page, { Map(String, Json), Function({ String }, { String }) }, { String })
 
 function M.serve(o)
 	--: is(o, Options)
+	--: returns(Optional(servers.Handing), Optional(String))
 	local files = files_of.new({ ["base.css"] = pages.BASE, ["pdog.js"] = o.script })
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(path)
 		--: is(path, String)
+		--: returns(String)
 		local name = names[path]
 		if not name then
 			count = count + 1
@@ -103,18 +105,18 @@ function M.serve(o)
 		end
 		return name
 	end
-	--: is_function(name_of, { String }, { String })
 	local handing, why = nil, nil
 	--: is(handing, Optional(servers.Handing)); is(why, Optional(String))
 	local function begin(device)
 		--: is(device, String)
+		--: returns(Optional(Beginning), Optional(String))
 		local gives = handing and handing.devices:gives(device)
 		if not gives then return nil, "Nothing is shared with this device." end
 		return o.begin(gives, device, handing and handing.devices:is_private(device) or false)
 	end
-	--: is_function(begin, { String }, { Optional(Beginning), Optional(String) })
 	local function page(device)
 		--: is(device, String)
+		--: returns(String)
 		local one, trouble = begin(device)
 		local look, at = look_for_page(o.look(), name_of), AT
 		if one and one.shows then at = AT .. one.shows end
@@ -123,7 +125,6 @@ function M.serve(o)
 		return pages.html({ title = "Pandora's Glass", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
 			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
-	--: is_function(page, { String }, { String })
 	handing, why = o.web:hand_out({ name = "pdog", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(o.bases) do all[i] = one end
@@ -164,6 +165,5 @@ function M.serve(o)
 	end, things = function() return {} end, stamp = "" })
 	return handing, why
 end
---: is_function(M.serve, { Options }, { Optional(servers.Handing), Optional(String) })
 
 return M

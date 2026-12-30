@@ -58,13 +58,13 @@ return function(options)
 		return #listening > 0 or #waiting > 0
 	end
 	local function in_order()
+		--: returns(List(Number))
 		local ids = {}
 		--: is(ids, List(Number))
 		for id in pairs(questions) do ids[#ids + 1] = id end
 		table.sort(ids)
 		return ids
 	end
-	--: is_function(in_order, {}, { List(Number) })
 
 	local function broke(why)
 		--: is(why, String)
@@ -89,6 +89,7 @@ return function(options)
 
 	local function ask(question)
 		--: is(question, Question)
+		--: returns(Running, Number)
 		last = last + 1
 		local id = last
 		questions[id] = question
@@ -106,7 +107,6 @@ return function(options)
 			tools.wake(function() question.take(nil, { is = "stopped" }) end, tools.now_ms())
 		end }, id
 	end
-	--: is_function(ask, { Question }, { Running, Number })
 
 	-- One without a value.
 	local function change(own, what, put, told)
@@ -114,6 +114,7 @@ return function(options)
 		--: is(what, String)
 		--: is(put, Function({ wire.Out }, {}))
 		--: is(told, results.Told(Nothing))
+		--: returns(Running)
 		if instance and own.instance ~= instance then return results.later(tools, told, results.failed("what kept this terminal has ended, and with it the program")) end
 		return (ask({ put = function(out)
 			out:text(what)
@@ -124,10 +125,10 @@ return function(options)
 			if why then told(why) else told(results.nothing) end
 		end }))
 	end
-	--: is_function(change, { Own, String, Function({ wire.Out }, {}), results.Told(Nothing) }, { Running })
 
 	local function take_lines(told)
 		--: is(told, results.Told(results.Part(terminal.Line)))
+		--: returns(Take, Function({ Number }, {}))
 		local from_instance, id = nil, 0
 		--: is(from_instance, Optional(String)); is(id, Number)
 		local function take(from, trouble)
@@ -156,14 +157,15 @@ return function(options)
 		--: is(take, Take)
 		return take, function(own_id) id = own_id end
 	end
-	--: is_function(take_lines, { results.Told(results.Part(terminal.Line)) }, { Take, Function({ Number }, {}) })
 
-	local function none() end
-	--: is_function(none, { wire.Out }, {})
+	local function none()
+		--: returns()
+	end
 
 	local function made(from, now)
 		--: is(from, wire.From)
 		--: is(now, String)
+		--: returns(Terminal)
 		local number, name = from:number(), from:text()
 		local can_point, can_focus, can_resize, can_rename, has_history, can_forget = from:flag(), from:flag(), from:flag(), from:flag(), from:flag(), from:flag()
 		for _, one in ipairs(owns) do
@@ -177,20 +179,20 @@ return function(options)
 			--: is(what, String)
 			--: is(put, Function({ wire.Out }, {}))
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			local it = own
 			if not it then error("this isn't made yet") end
 			return change(it, what, put, told)
 		end
-		--: is_function(with, { String, Function({ wire.Out }, {}), results.Told(Nothing) }, { Running })
 		local function put_number(what)
 			--: is(what, String)
+			--: returns(Function({ wire.Out }, {}))
 			return function(out)
 				out:text(what)
 				-- One of an earlier process isn't there.
 				out:number(now == instance and number or -1)
 			end
 		end
-		--: is_function(put_number, { String }, { Function({ wire.Out }, {}) })
 
 		local new_one = {
 			name = name,
@@ -267,7 +269,6 @@ return function(options)
 		owns[#owns + 1], own_of[new_one] = entry, entry
 		return new_one
 	end
-	--: is_function(made, { wire.From, String }, { Terminal })
 
 	local function heard(message)
 		--: is(message, String)

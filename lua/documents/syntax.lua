@@ -22,6 +22,7 @@ local M = {}
 
 function M.at(node, byte)
 	--: is(node, Node); is(byte, Number)
+	--: returns(List(Node))
 	local path = { node }
 	--: is(path, List(Node))
 	while true do
@@ -32,28 +33,27 @@ function M.at(node, byte)
 		path[#path + 1], node = inner, inner
 	end
 end
---: is_function(M.at, { Node, Number }, { List(Node) })
 
 function M.all(node, what)
 	--: is(node, Node); is(what, What)
+	--: returns(List(Node))
 	local found = {}
 	--: is(found, List(Node))
 	local function look(one)
 		--: is(one, Node)
+		--: returns()
 		if one.what == what then found[#found + 1] = one end
 		for _, inner in ipairs(one.nodes) do look(inner) end
 	end
-	--: is_function(look, { Node }, {})
 	look(node)
 	return found
 end
---: is_function(M.all, { Node, What }, { List(Node) })
 
 function M.is_text(node, byte)
 	--: is(node, Node); is(byte, Number)
+	--: returns(Boolean)
 	for _, one in ipairs(M.at(node, byte)) do if one.what == "text" or one.what == "comment" then return true end end
 	return false
 end
---: is_function(M.is_text, { Node, Number }, { Boolean })
 
 return M

@@ -35,23 +35,26 @@ return function(options, film, wanted)
 		local left = (source and on.picture and 1 or 0) + (sound and on.sound and 1 or 0)
 		local function tell(result)
 			--: is(result, results.Result(results.Nothing))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			if painting_now then painting_now.stop() end
 			if mixing_now then mixing_now.stop() end
 			told(result)
 		end
-		--: is_function(tell, { results.Result(results.Nothing) }, {})
 		local function one_ended()
+			--: returns()
 			left = left - 1
 			if left <= 0 then tell(results.nothing) end
 		end
-		--: is_function(one_ended, {}, {})
-		local function now() return (tools.now_ms() - begun_ms) / 1000 end
-		--: is_function(now, {}, { Number })
+		local function now()
+			--: returns(Number)
+			return (tools.now_ms() - begun_ms) / 1000
+		end
 
 		local function paint(number)
 			--: is(number, Number)
+			--: returns()
 			local hear = on.picture
 			if is_over or not source or not hear then return end
 			local at = number / wanted.pictures_per_second
@@ -69,10 +72,10 @@ return function(options, film, wanted)
 				tools.wake(function() paint(following) end, begun_ms + following / wanted.pictures_per_second * 1000)
 			end)
 		end
-		--: is_function(paint, { Number }, {})
 		-- A piece of sound is there once its time is over, as with a microphone.
 		local function mix(first)
 			--: is(first, Number)
+			--: returns()
 			local hear = on.sound
 			if is_over or not sound or not hear then return end
 			local count = min(floor(PIECE * rate + 0.5), floor(film.seconds * rate + 0.5) - first)
@@ -87,7 +90,6 @@ return function(options, film, wanted)
 				end, begun_ms + (first + count) / rate * 1000)
 			end)
 		end
-		--: is_function(mix, { Number }, {})
 		tools.wake(function()
 			if left == 0 then return tell(results.nothing) end
 			paint(0)

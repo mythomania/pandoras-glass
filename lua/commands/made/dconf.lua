@@ -13,25 +13,39 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfDconf)
 		return { is = "dconf", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfDconf })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfDconf))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("dconf", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfDconf) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfDconf })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfDconf })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfDconf })
-	function command.d() return made({ "-d" }, {}) end
-	--: is_function(command.d, {  }, { OfDconf })
-	function command.f() return made({ "-f" }, {}) end
-	--: is_function(command.f, {  }, { OfDconf })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfDconf)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfDconf)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfDconf)
+		return made({ words.text(value) }, {})
+	end
+	function command.d()
+		--: returns(OfDconf)
+		return made({ "-d" }, {})
+	end
+	function command.f()
+		--: returns(OfDconf)
+		return made({ "-f" }, {})
+	end
 	M.itself = command
 end
 

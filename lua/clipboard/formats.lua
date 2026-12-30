@@ -28,44 +28,45 @@ local RICH = { "text/rtf", "application/rtf", "text/richtext" }
 
 local function set_of(list)
 	--: is(list, List(String))
+	--: returns(Set(String))
 	local out = {} --: is(out, Set(String))
 	for _, one in ipairs(list) do out[one] = true end
 	return out
 end
---: is_function(set_of, { List(String) }, { Set(String) })
 
 local IS_UNCOMPRESSED = set_of(UNCOMPRESSED)
 
 function M.of_name(name)
 	--: is(name, String)
+	--: returns(String)
 	local ending = (name:match("%.%w+$") or ""):lower()
 	if ending == ".jpeg" then ending = ".jpg" end
 	local best = nil --: is(best, Optional(String))
 	for type_, one in pairs(ENDINGS) do if one == ending and ending ~= ".txt" and (not best or type_ < best) then best = type_ end end
 	return best or "application/octet-stream"
 end
---: is_function(M.of_name, { String }, { String })
 
 function M.is_picture(type_)
 	--: is(type_, String)
+	--: returns(Boolean)
 	return type_:find("^image/") ~= nil
 end
---: is_function(M.is_picture, { String }, { Boolean })
 function M.is_text(type_)
 	--: is(type_, String)
+	--: returns(Boolean)
 	return type_ == M.TEXT or selections.text_type({ [type_] = true }) ~= nil
 end
---: is_function(M.is_text, { String }, { Boolean })
 
 function M.is_secret(types)
 	--: is(types, List(String))
+	--: returns(Boolean)
 	for _, one in ipairs(types) do if SECRETS[one] then return true end end
 	return false
 end
---: is_function(M.is_secret, { List(String) }, { Boolean })
 
 function M.chosen(types)
 	--: is(types, List(String))
+	--: returns(List(String))
 	local there, out, is_in, others = set_of(types), {}, {}, {}
 	--: is(out, List(String)); is(is_in, Set(String)); is(others, List(String))
 	local function add(type_)
@@ -96,16 +97,16 @@ function M.chosen(types)
 	for _, one in ipairs(others) do add(one) end
 	return out
 end
---: is_function(M.chosen, { List(String) }, { List(String) })
 
 function M.ending(type_)
 	--: is(type_, String)
+	--: returns(String)
 	return ENDINGS[type_] or M.is_text(type_) and ".txt" or ".bin"
 end
---: is_function(M.ending, { String }, { String })
 
 function M.label(type_)
 	--: is(type_, String)
+	--: returns(Optional(String))
 	if M.is_text(type_) then return "Plain text" end
 	if type_ == "text/html" then return "Formatted text" end
 	if type_ == "text/rtf" or type_ == "application/rtf" then return "Formatted text (RTF)" end
@@ -115,24 +116,23 @@ function M.label(type_)
 	if picture then return "Image (" .. (picture == "jpeg" and "JPEG" or picture:upper()) .. ")" end
 	return nil
 end
---: is_function(M.label, { String }, { Optional(String) })
 
 function M.line(text, most_bytes)
 	--: is(text, String); is(most_bytes, Number)
+	--: returns(Optional(String))
 	local line = text:match("[^%c%s][^\r\n]*")
 	if not line then return nil end
 	local short = line:sub(1, most_bytes + 1):gsub("%c", " "):gsub("%s+", " ")
 	if #short > most_bytes then short = short:sub(1, most_bytes):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
 	return (short:gsub("%s+$", ""))
 end
---: is_function(M.line, { String, Number }, { Optional(String) })
 
 function M.file_name(text, ending)
 	--: is(text, String); is(ending, String)
+	--: returns(String)
 	-- Names with a dot at the beginning count as hidden.
 	local line = (M.line(text, 60) or "Text"):gsub("[/\\:*?\"<>|]", " "):gsub("%s+", " "):gsub("^[%s.]+", ""):gsub("[%s.]+$", "")
 	return (line == "" and "Text" or line) .. ending
 end
---: is_function(M.file_name, { String, String }, { String })
 
 return M

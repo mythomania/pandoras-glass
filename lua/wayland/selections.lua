@@ -63,9 +63,9 @@ local KINDS = {
 -- Data control: the clipboard for programs without focus. Both protocols are the same apart from their names; the newer one comes first.
 local function data_control(global)
 	--: is(global, String)
+	--: returns(Kind)
 	return { global = global, version = 1, has_serial = false, ev_primary = 3, set_selection = 0, receive = 0, offer_destroy = 1, ev_send = 0, ev_cancelled = 1, ev_selection = 1, ev_enter = nil }
 end
---: is_function(data_control, { String }, { Kind })
 local DATA_CONTROLS = { data_control("ext_data_control_manager_v1"), data_control("zwlr_data_control_manager_v1") }
 -- wl_data_device_manager.dnd_action. As a target we only ever answer COPY, also if we move the files ourselves: after MOVE, the source may delete them.
 -- As a source we offer MOVE only for files and with Shift held at the start, as file managers prefer moving if it's offered. We never delete anything afterwards.
@@ -87,6 +87,7 @@ local function read(self, sel, offer, mime, fn, most)
 	--: is(offer, Number)
 	--: is(mime, String)
 	--: is(fn, Function({ Optional(String) }, {}))
+	--: returns(Function({}, {}))
 	local is_stopped, close = false, nothing --: is(close, Function({}, {}))
 	local function stop()
 		is_stopped = true
@@ -94,9 +95,9 @@ local function read(self, sel, offer, mime, fn, most)
 	end
 	local function answer(data)
 		--: is(data, Optional(String))
+		--: returns()
 		self.later(function() if not is_stopped then fn(data) end end)
 	end
-	--: is_function(answer, { Optional(String) }, {})
 	local types = sel.offers[offer]
 	if not types or not types[mime] then
 		answer(nil)
@@ -112,7 +113,6 @@ local function read(self, sel, offer, mime, fn, most)
 	close = self.pipes.read_all(pipe.read, answer, most)
 	return stop
 end
---: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}), Optional(Number) }, { Function({}, {}) })
 
 function Selections:hear(on_drag, keys)
 	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
@@ -137,6 +137,8 @@ end
 local function entered(self, sel, payload)
 	--: is(self, Selections)
 	--: is(sel, Selection)
+	--: is(payload, String)
+	--: returns()
 	local serial, on, id = read_u32(payload, 0), read_u32(payload, 4), read_u32(payload, 16)
 	self.over = nil
 	local types = sel.offers[id]
@@ -165,7 +167,6 @@ local function entered(self, sel, payload)
 	self.over = over
 	self:over_here("enter")
 end
---: is_function(entered, { Selections, Selection, String }, {})
 
 function Selections:device_event(sel, opcode, payload)
 	--: is(sel, Selection)
@@ -231,6 +232,7 @@ local function source_of(self, sel, offered, ended, event)
 	--: is(offered, Offered)
 	--: is(ended, Function({ Number }, {}))
 	--: is(event, Function({ Number, String }, {}))
+	--: returns(Number)
 	local conn, k = self.conn, sel.kind
 	local source = conn:new_id(nil, { [k.ev_send] = true })
 	conn:adopt(source, function(opcode, payload, fd)
@@ -250,7 +252,6 @@ local function source_of(self, sel, offered, ended, event)
 	for _, mime in ipairs(offered.types) do conn:send(source, 0, wire.string(mime)) end
 	return source
 end
---: is_function(source_of, { Selections, Selection, Offered, Function({ Number }, {}), Function({ Number, String }, {}) }, { Number })
 
 function Selections:offer(which, offered, serial)
 	--: is(which, String)
@@ -281,17 +282,17 @@ function Selections:offer(which, offered, serial)
 end
 
 function Selections:is_owner()
+	--: returns(Boolean)
 	for _, sel in pairs(self.selections) do if sel.source then return true end end
 	return false
 end
---: is_function(Selections.is_owner, { Selections }, { Boolean })
 
 -- Whether what was copied here is still on the clipboard. The primary selection doesn't count: nobody expects a program to go on for that.
 function Selections:lends()
+	--: returns(Boolean)
 	local sel = self.selections.clipboard
 	return sel ~= nil and sel.source ~= nil
 end
---: is_function(Selections.lends, { Selections }, { Boolean })
 
 function Selections:drag(offered, serial, from, icon, keys)
 	--: is(keys, Keys)
@@ -304,13 +305,13 @@ function Selections:drag(offered, serial, from, icon, keys)
 	local conn, is_over = self.conn, false
 	local function ended(is_taken, is_let_go)
 		--: is(is_taken, Boolean); is(is_let_go, Boolean)
+		--: returns()
 		if is_over then return end
 		is_over = true
 		if started == keys then started, let_go = nil, nil end
 		local tell = offered.ended
 		if tell then tell(is_taken, is_let_go) end
 	end
-	--: is_function(ended, { Boolean, Boolean }, {})
 	local ours = nil
 	--: is(ours, Optional(Number))
 	local source = source_of(self, sel, offered, function() ended(false, false) end, function(opcode)
@@ -327,6 +328,7 @@ end
 
 function Selections:given(which)
 	--: is(which, String)
+	--: returns(Optional(Given))
 	local sel = self.selections[which]
 	if not sel then return nil end
 	local ours, offer = sel.ours, sel.offer
@@ -334,7 +336,6 @@ function Selections:given(which)
 	if not offer then return nil end
 	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, take = nothing, done = nothing }
 end
---: is_function(Selections.given, { Selections, String }, { Optional(Given) })
 
 function Selections:set(which, text, serial)
 	--: is(text, Optional(String))
@@ -351,6 +352,7 @@ end
 -- Adds the selection `which` if the compositor has that kind.
 local function add(self, which, k, seat)
 	--: is(self, Selections); is(which, String); is(k, Kind); is(seat, Number)
+	--: returns(Optional(Selection))
 	local conn = self.conn
 	local global = conn:global(k.global)
 	if not global then return nil end
@@ -364,7 +366,6 @@ local function add(self, which, k, seat)
 	self.selections[which] = sel
 	return sel
 end
---: is_function(add, { Selections, String, Kind, Number }, { Optional(Selection) })
 
 function M.new(conn, seat, pipes, later)
 	--: is(conn, Connection)
@@ -381,6 +382,7 @@ end
 
 function M.of_desktop(conn, seat, pipes, later, in_front)
 	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {})); is(in_front, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
+	--: returns(Optional(system_clipboard.SystemClipboard))
 	local all = {} --: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, is_meant = nil, on_drag = function() end, keys = function() return nil end }, Selections)
 	--: is(self.over, Optional(Over)); is(self.is_meant, Optional(Function({ Number, Function({ Boolean }, {}) }, {}))); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
@@ -395,7 +397,6 @@ function M.of_desktop(conn, seat, pipes, later, in_front)
 		end
 	end, offer = function(offered) self:offer("clipboard", offered, 0) end, close = function() own.changed = nil end }
 end
---: is_function(M.of_desktop, { Connection, Number, descriptors.M, Function({ Function({}, {}) }, {}), Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }) }, { Optional(system_clipboard.SystemClipboard) })
 
 M.Selections = Selections
 

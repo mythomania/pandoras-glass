@@ -89,9 +89,9 @@ local M = {}
 function M.color(name, value)
 	--: is(name, String)
 	--: is(value, Number)
+	--: returns(Color)
 	return { name = name, value = value }
 end
---: is_function(M.color, { String, Number }, { Color })
 
 local HEX = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" } --: is(HEX, List(String))
 local VALUES = {} --: is(VALUES, Map(String, Number))
@@ -100,24 +100,25 @@ for i, digit in ipairs(HEX) do VALUES[digit] = i - 1 end
 -- As in CSS: "#20242b", or "#20242b80" for one that is seen through.
 function M.hex(value)
 	--: is(value, Number)
+	--: returns(String)
 	local out, a = "#", math.floor(value / 2 ^ 24) % 256
 	for _, byte in ipairs({ math.floor(value / 2 ^ 16) % 256, math.floor(value / 2 ^ 8) % 256, value % 256 }) do out = out .. (HEX[math.floor(byte / 16) + 1] or "") .. (HEX[byte % 16 + 1] or "") end
 	return a == 255 and out or out .. (HEX[math.floor(a / 16) + 1] or "") .. (HEX[a % 16 + 1] or "")
 end
---: is_function(M.hex, { Number }, { String })
 
 -- The opaque color with these six digits.
 function M.of_hex(digits)
 	--: is(digits, String)
+	--: returns(Number)
 	local out = 255
 	for digit in digits:gmatch("%x") do out = out * 16 + (VALUES[texts.fold(digit)] or 0) end
 	return out
 end
---: is_function(M.of_hex, { String }, { Number })
 
 -- What M.hex gives, also with spaces around it or without "#"; nil: it isn't one.
 function M.any_hex(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local digits, clear = text:match("^%s*#?(%x%x%x%x%x%x)(%x%x)%s*$")
 	if not digits then digits = text:match("^%s*#?(%x%x%x%x%x%x)%s*$") end
 	if not digits then return nil end
@@ -125,16 +126,15 @@ function M.any_hex(text)
 	local a = clear and M.of_hex(clear) % 256 or 255
 	return a * 2 ^ 24 + M.of_hex(digits) % 2 ^ 24
 end
---: is_function(M.any_hex, { String }, { Optional(Number) })
 
 -- The background of selected text of the color `ink`, and the color of a line around it, or nil for none. halo: the color around the letters: what is behind isn't known then, and the two can be recognized over anything (ui.highlight).
 function M.selected(ink, halo)
 	--: is(ink, Number); is(halo, Optional(Number))
+	--: returns(Number, Optional(Number))
 	if not halo then return ink % 2 ^ 24 + 0x40 * 2 ^ 24, nil end
 	local found = highlights.of(ink, halo, ink)
 	return found.fill, found.edge
 end
---: is_function(M.selected, { Number, Optional(Number) }, { Number, Optional(Number) })
 
 M.INK, M.NONE = M.color("currentcolor", 0xff000000), M.color("transparent", 0)
 -- Dark in light, so that it can be seen on any picture.
@@ -163,18 +163,19 @@ end
 
 local function words(rule)
 	--: is(rule, Rule)
+	--: returns(When)
 	return { lay = rule.lay, across = rule.across, down = rule.down, before = rule.before, after = rule.after, top = rule.top,
 		bottom = rule.bottom, least_w = rule.least_w, most_w = rule.most_w, least_h = rule.least_h, most_h = rule.most_h, size = rule.size,
 		weight = rule.weight, color = rule.color, halo = rule.halo, selected = rule.selected, selected_line = rule.selected_line, align = rule.align, fill = rule.fill, line = rule.line, round = rule.round, ring = rule.ring,
 		behind = rule.behind, front = rule.front, shadows = rule.shadows, solid = rule.solid, turned = rule.turned, scaled = rule.scaled,
 		blend = rule.blend, cut = rule.cut }
 end
---: is_function(words, { Rule }, { When })
 M.words = words
 
 function M.over(rule, other)
 	--: is(rule, Optional(Rule))
 	--: is(other, Optional(Rule))
+	--: returns(Rule)
 	local out, all, parts = { name = other and other.name, of = other and other.of }, {}, {}
 	--: is(out, Rule)
 	--: is(all, List(When)); is(parts, List(Rule))
@@ -188,11 +189,11 @@ function M.over(rule, other)
 	if #all > 0 then out.when = all end
 	return out
 end
---: is_function(M.over, { Optional(Rule), Optional(Rule) }, { Rule })
 
 function M.now(rule, met)
 	--: is(rule, Rule)
 	--: is(met, Function({ Number }, { Boolean }))
+	--: returns(Rule)
 	local out = {}
 	--: is(out, Rule)
 	put(out, words(rule))
@@ -201,7 +202,6 @@ function M.now(rule, met)
 	end
 	return out
 end
---: is_function(M.now, { Rule, Function({ Number }, { Boolean }) }, { Rule })
 
 -- Who has the keys ------------------------------------------------------------------------------------
 
@@ -235,6 +235,7 @@ function M.focus(kind, under, over)
 	--: is(kind, String)
 	--: is(under, Optional(Rule))
 	--: is(over, Optional(Rule))
+	--: returns(Optional(Shown))
 	if not TAKES[kind] or shows(under) or shows(over) then return nil end
 	local when, at = over and over.when or {}, nil
 	--: is(at, Optional(Number))
@@ -243,7 +244,6 @@ function M.focus(kind, under, over)
 	end
 	return { when = { active = true, usual = true, ring = M.INK }, at = at or #when + 1 }
 end
---: is_function(M.focus, { String, Optional(Rule), Optional(Rule) }, { Optional(Shown) })
 
 M.TAKES = TAKES
 
@@ -316,6 +316,7 @@ end
 
 function M.sheet(rules)
 	--: is(rules, Sheet)
+	--: returns(Sheet)
 	for name, rule in pairs(rules) do
 		rule.name = name
 		for _, w in ipairs(rule.when or {}) do
@@ -326,6 +327,5 @@ function M.sheet(rules)
 	end
 	return rules
 end
---: is_function(M.sheet, { Sheet }, { Sheet })
 
 return M

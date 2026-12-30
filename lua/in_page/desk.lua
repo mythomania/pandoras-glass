@@ -34,6 +34,7 @@ local LEAST_PART, BETWEEN = 120, 8
 
 function M.new(browser, activated)
 	--: is(browser, browsers.Window); is(activated, Function({ Optional(String) }, {}))
+	--: returns(Desk)
 	local document = browser.document
 	local page, node = document.documentElement, document.createElement("main")
 	node.className = "desk"
@@ -44,37 +45,37 @@ function M.new(browser, activated)
 	-- What is docked to the element that the window shows.
 	local function dock_of(id)
 		--: is(id, String)
+		--: returns(Optional(Dock))
 		local own = all[id]
 		for _, one in ipairs(docks[id] or {}) do if own and one.root == own.root then return one end end
 		return nil
 	end
-	--: is_function(dock_of, { String }, { Optional(Dock) })
 	local stack = stacks.new(browser.innerWidth, browser.innerHeight)
 	-- The window is wider by what is docked to what it shows, as far as the desk has room.
 	local function grow(id, dock)
 		--: is(id, String); is(dock, Dock)
+		--: returns()
 		local one = stack:find(id)
 		if not one or not dock.grows or dock.grown or one.is_filling then return end
 		local w = math.max(one.w, math.min(one.w + dock.width() + BETWEEN, page.clientWidth))
 		dock.before, dock.grown = one.w, w
 		stack:resize(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
 	end
-	--: is_function(grow, { String, Dock }, {})
 	-- It gives that back, if nobody has resized the window since.
 	local function shrink(id, dock)
 		--: is(id, String); is(dock, Dock)
+		--: returns()
 		local now, grown = stack:find(id), dock.grown
 		dock.grown = nil
 		if now and grown and now.w == grown then stack:resize(id, now.x, now.y, dock.before, now.h) end
 	end
-	--: is_function(shrink, { String, Dock }, {})
 	local held = nil --: is(held, Optional(Held))
 
 	local function docked_width(dock, w)
 		--: is(dock, Dock); is(w, Number)
+		--: returns(Number)
 		return math.max(LEAST_PART, math.min(dock.dragged or dock.width(), w - LEAST_PART - BETWEEN))
 	end
-	--: is_function(docked_width, { Dock, Number }, { Number })
 
 	-- Has every window where the stack says it is.
 	local function place()
@@ -140,6 +141,7 @@ function M.new(browser, activated)
 	-- Resizing, by what is just outside of the edges, so that nothing in a window is covered: the highest window whose edge is there, and which of its edges: -1 for the left or upper one, 1 for the others.
 	local function edge_at(e)
 		--: is(e, browsers.PointerEvent)
+		--: returns(Optional(Edge))
 		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil end
 		local x, y, found = e.clientX, e.clientY, nil --: is(found, Optional(Edge))
 		for id in pairs(all) do
@@ -150,10 +152,10 @@ function M.new(browser, activated)
 		end
 		return found
 	end
-	--: is_function(edge_at, { browsers.PointerEvent }, { Optional(Edge) })
 	-- The window whose edge to what is docked is there.
 	local function between_at(e)
 		--: is(e, browsers.PointerEvent)
+		--: returns(Optional(String), Optional(Dock))
 		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil, nil end
 		for id in pairs(docks) do
 			local at, dock = stack:placed(id), dock_of(id)
@@ -162,7 +164,6 @@ function M.new(browser, activated)
 		end
 		return nil, nil
 	end
-	--: is_function(between_at, { browsers.PointerEvent }, { Optional(String), Optional(Dock) })
 	local function hold(e, by, done)
 		--: is(e, browsers.PointerEvent); is(by, Function({ Number, Number }, {})); is(done, Function({}, {}))
 		node.setPointerCapture(e.pointerId)
@@ -291,6 +292,5 @@ function M.new(browser, activated)
 		return true
 	end, drag = drag }
 end
---: is_function(M.new, { browsers.Window, Function({ Optional(String) }, {}) }, { Desk })
 
 return M

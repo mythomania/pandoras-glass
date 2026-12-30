@@ -49,26 +49,27 @@ end
 -- The next command, as "\\foo" or "\\,", or letter, and where it ends; nil at the end.
 local function peek(p)
 	--: is(p, Parser)
+	--: returns(Optional(String), Number)
 	skip(p)
 	local source, at = p.source, p.at
 	local name, after = source:match("^(\\%a+)()", at)
 	if not name then name, after = source:match("^(\\?[^\128-\191][\128-\191]*)()", at) end
 	return name, after or at
 end
---: is_function(peek, { Parser }, { Optional(String), Number })
 
 local function next_is(p, text)
 	--: is(p, Parser); is(text, String)
+	--: returns(Boolean)
 	local token, after = peek(p)
 	if token ~= text then return false end
 	p.at = after
 	return true
 end
---: is_function(next_is, { Parser, String }, { Boolean })
 
 -- The source between braces, or a single token.
 local function raw(p, what)
 	--: is(p, Parser); is(what, String)
+	--: returns(String)
 	local token, after = peek(p)
 	if not token then
 		fail(p, what .. " without an argument")
@@ -94,81 +95,83 @@ local function raw(p, what)
 		end
 	end
 end
---: is_function(raw, { Parser, String }, { String })
 
 -- What is between brackets, or nil.
 local function raw_option(p)
 	--: is(p, Parser)
+	--: returns(Optional(String))
 	if peek(p) ~= "[" then return nil end
 	local text, after = p.source:match("^%[([^%]]*)%]()", p.at)
 	if text and after then p.at = after end
 	return text
 end
---: is_function(raw_option, { Parser }, { Optional(String) })
 
 -- Building ------------------------------------------------------------------------------
 
 local function new(name, attributes)
 	--: is(name, String); is(attributes, Optional(Map(String, String)))
+	--: returns(Element)
 	return trees.element(name, attributes or {}, -1, "math")
 end
---: is_function(new, { String, Optional(Map(String, String)) }, { Element })
 
 local function token(name, text, attributes)
 	--: is(name, String); is(text, String); is(attributes, Optional(Map(String, String)))
+	--: returns(Element)
 	local element = new(name, attributes)
 	trees.add(element, trees.text(text))
 	return element
 end
---: is_function(token, { String, String, Optional(Map(String, String)) }, { Element })
 
 local function around(name, attributes, nodes)
 	--: is(name, String); is(attributes, Optional(Map(String, String))); is(nodes, List(Element))
+	--: returns(Element)
 	local element = new(name, attributes)
 	for _, one in ipairs(nodes) do trees.add(element, one) end
 	return element
 end
---: is_function(around, { String, Optional(Map(String, String)), List(Element) }, { Element })
 
 local function row_of(nodes)
 	--: is(nodes, List(Element))
+	--: returns(Element)
 	local first = nodes[1]
 	if first and #nodes == 1 then return first end
 	return around("mrow", nil, nodes)
 end
---: is_function(row_of, { List(Element) }, { Element })
 
-local function em(value) return (("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")) .. "em" end
---: is_function(em, { Number }, { String })
+local function em(value)
+	--: is(value, Number)
+	--: returns(String)
+	return (("%.4f"):format(value):gsub("0+$", ""):gsub("%.$", "")) .. "em"
+end
 local function space(width)
 	--: is(width, Number)
+	--: returns(Element)
 	return new("mspace", { width = em(width) })
 end
---: is_function(space, { Number }, { Element })
 
 local function new_atom(class, node, core, limits)
 	--: is(class, String); is(node, Element); is(core, Optional(Element)); is(limits, Optional(String))
+	--: returns(Atom)
 	return { class = class, node = node, core = core, limits = limits or "never" }
 end
---: is_function(new_atom, { String, Element, Optional(Element), Optional(String) }, { Atom })
 
 local function operator(p, class, text, form)
 	--: is(p, Parser); is(class, String); is(text, String); is(form, Optional(String))
+	--: returns(Atom)
 	local element = token("mo", text)
 	p.wanted[element] = { left = 0, right = 0, form = form, is_stretchy = false, is_movable = false }
 	return new_atom(class, element, element, nil)
 end
---: is_function(operator, { Parser, String, String, Optional(String) }, { Atom })
 
 -- An operator that is as large as what is beside it, or as its element says.
 local function stretching(p, class, text, form)
 	--: is(p, Parser); is(class, String); is(text, String); is(form, Optional(String))
+	--: returns(Atom)
 	local atom = operator(p, class, text, form)
 	local wanted = p.wanted[atom.node]
 	if wanted then wanted.is_stretchy = true end
 	return atom
 end
---: is_function(stretching, { Parser, String, String, Optional(String) }, { Atom })
 
 -- The TeXbook, chapter 18: the space after an atom of the first class before one of the second, in eighteenths of an em. Below 0: none in scripts.
 local GAPS = {
@@ -183,6 +186,7 @@ local OPENS, CLOSES = { bin = true, op = true, rel = true, open = true, punct = 
 -- Atoms beside each other with the spaces between them. before: the class of what is before the first, or nil.
 local function spaced(p, state, atoms, before)
 	--: is(p, Parser); is(state, State); is(atoms, List(Atom)); is(before, Optional(String))
+	--: returns(List(Element))
 	local last = nil
 	--: is(last, Optional(Atom))
 	for _, atom in ipairs(atoms) do
@@ -217,36 +221,36 @@ local function spaced(p, state, atoms, before)
 	end
 	return out
 end
---: is_function(spaced, { Parser, State, List(Atom), Optional(String) }, { List(Element) })
 
 local function with_style(state, style)
 	--: is(state, State); is(style, Number)
+	--: returns(State)
 	return { style = math.min(3, style), variant = state.variant }
 end
---: is_function(with_style, { State, Number }, { State })
 local function with_variant(state, variant)
 	--: is(state, State); is(variant, Optional(String))
+	--: returns(State)
 	return { style = state.style, variant = variant }
 end
---: is_function(with_variant, { State, Optional(String) }, { State })
 -- Of what is above or below something.
 local function in_script(state) --: is(state, State)
+	--: returns(State)
 	return with_style(state, state.style < 2 and 2 or 3)
 end
---: is_function(in_script, { State }, { State })
 
 -- Letters ------------------------------------------------------------------------------
 
 local function is_letter(cp)
 	--: is(cp, Number)
+	--: returns(Boolean)
 	return cp >= 0x41 and cp <= 0x5A or cp >= 0x61 and cp <= 0x7A or cp >= 0xC0 and cp <= 0x24F and cp ~= 0xD7 and cp ~= 0xF7 or cp >= 0x370 and cp <= 0x52F or cp >= 0x2135 and cp <= 0x2138 or
 		cp >= 0x1D400 and cp <= 0x1D7CB
 end
---: is_function(is_letter, { Number }, { Boolean })
 
 -- Letters or digits of one style. A single one alone in its <mi> would be slanted, if it doesn't say otherwise.
 local function letter(name, text, variant)
 	--: is(name, String); is(text, String); is(variant, Optional(String))
+	--: returns(Element)
 	local cps, out = utf8.decode(text), {}
 	--: is(out, List(String))
 	local first = 0
@@ -260,19 +264,19 @@ local function letter(name, text, variant)
 	local is_changed = name == "mi" and #cps == 1 and letters.styled(first, "italic") ~= first
 	return token(name, table.concat(out), variant and is_changed and { mathvariant = "normal" } or nil)
 end
---: is_function(letter, { String, String, Optional(String) }, { Element })
 
 -- Atoms ------------------------------------------------------------------------------
 
 local function atoms_until(p, state, close)
 	--: is(p, Parser); is(state, State); is(close, Optional(String))
+	--: returns(List(Atom))
 	return p.read(p, state, close)
 end
---: is_function(atoms_until, { Parser, State, Optional(String) }, { List(Atom) })
 
 -- A group or a single atom, as what it is made of.
 local function argument_atoms(p, state, what)
 	--: is(p, Parser); is(state, State); is(what, String)
+	--: returns(List(Atom))
 	local one, after = peek(p)
 	if one == "{" then
 		p.at = after
@@ -290,27 +294,27 @@ local function argument_atoms(p, state, what)
 	end
 	return atoms_until(p, state, nil)
 end
---: is_function(argument_atoms, { Parser, State, String }, { List(Atom) })
 
 local function argument(p, state, what)
 	--: is(p, Parser); is(state, State); is(what, String)
+	--: returns(Element)
 	return row_of(spaced(p, state, argument_atoms(p, state, what), nil))
 end
---: is_function(argument, { Parser, State, String }, { Element })
 
 -- An argument as an atom that keeps its class if it is a single one.
 local function argument_atom(p, state, what)
 	--: is(p, Parser); is(state, State); is(what, String)
+	--: returns(Atom)
 	local atoms = argument_atoms(p, state, what)
 	local only = atoms[1]
 	if only and #atoms == 1 and only.class ~= "space" then return only end
 	return new_atom("ord", row_of(spaced(p, state, atoms, nil)), nil, nil)
 end
---: is_function(argument_atom, { Parser, State, String }, { Atom })
 
 -- What is after an atom: ^, _, primes, \limits.
 local function scripted(p, state, atom)
 	--: is(p, Parser); is(state, State); is(atom, Atom)
+	--: returns(Atom)
 	local sub, sup, primes = nil, nil, 0
 	--: is(sub, Optional(Element)); is(sup, Optional(Element))
 	while true do
@@ -349,10 +353,10 @@ local function scripted(p, state, atom)
 	if sup then trees.add(node, sup) end
 	return new_atom(atom.class, node, atom.core, nil)
 end
---: is_function(scripted, { Parser, State, Atom }, { Atom })
 
 local function sign(p, state, class, text)
 	--: is(p, Parser); is(state, State); is(class, String); is(text, String)
+	--: returns(Atom)
 	if class == "letter" then return new_atom("ord", letter("mi", text, state.variant), nil, nil) end
 	if class == "upright" then return new_atom("ord", letter("mi", text, state.variant or "normal"), nil, nil) end
 	if class == "inner" then return new_atom("inner", token("mi", text), nil, nil) end
@@ -364,7 +368,6 @@ local function sign(p, state, class, text)
 	end
 	return operator(p, class, text, class == "open" and "prefix" or class == "close" and "postfix" or nil)
 end
---: is_function(sign, { Parser, State, String, String }, { Atom })
 
 -- What single characters are; any other is looked up in the operator dictionary.
 local PLAIN = { ["+"] = "bin", ["-"] = "bin", ["*"] = "bin", ["="] = "rel", ["<"] = "rel", [">"] = "rel", [":"] = "rel", ["("] = "open", ["["] = "open", [")"] = "close", ["]"] = "close", ["!"] = "close", ["?"] = "close",
@@ -373,6 +376,7 @@ local PLAIN = { ["+"] = "bin", ["-"] = "bin", ["*"] = "bin", ["="] = "rel", ["<"
 
 local function character(p, state, text)
 	--: is(p, Parser); is(state, State); is(text, String)
+	--: returns(Atom)
 	local class = PLAIN[text]
 	if class then
 		if class == "bar" then return operator(p, "ord", "|", "prefix") end
@@ -389,7 +393,6 @@ local function character(p, state, text)
 	if postfix and postfix.is_stretchy then return sign(p, state, "close", text) end
 	return new_atom("ord", letter("mi", text, state.variant or "normal"), nil, nil)
 end
---: is_function(character, { Parser, State, String }, { Atom })
 
 -- Text ------------------------------------------------------------------------------
 
@@ -405,9 +408,11 @@ local IN_TEXT = { ["\\%"] = "%", ["\\$"] = "$", ["\\&"] = "&", ["\\#"] = "#", ["
 -- Text up to its "}", which is read, as <mtext>, with the formulas in it.
 local function text_until(p, state, style, variant, out)
 	--: is(p, Parser); is(state, State); is(style, String); is(variant, Optional(String)); is(out, List(Element))
+	--: returns()
 	local parts = {}
 	--: is(parts, List(String))
 	local function finish()
+		--: returns()
 		-- What is at the ends of a token isn't drawn, unless it can't be a line's end.
 		local text = table.concat(parts):gsub("%s+", " "):gsub("^ ", "\194\160"):gsub(" $", "\194\160"):gsub("``", "“"):gsub("''", "”"):gsub("%-%-%-", "—"):gsub("%-%-", "–"):gsub("'", "’"):gsub("`", "‘")
 		parts = {}
@@ -420,7 +425,6 @@ local function text_until(p, state, style, variant, out)
 		end
 		out[#out + 1] = token("mtext", text, style ~= "" and { style = style } or nil)
 	end
-	--: is_function(finish, {}, {})
 	p.deep = p.deep + 1
 	if p.deep > DEEPEST then fail(p, ("more than %d nested groups"):format(DEEPEST)) end
 	while true do
@@ -457,7 +461,6 @@ local function text_until(p, state, style, variant, out)
 	finish()
 	p.deep = p.deep - 1
 end
---: is_function(text_until, { Parser, State, String, Optional(String), List(Element) }, {})
 
 -- Tables ------------------------------------------------------------------------------
 
@@ -471,15 +474,16 @@ local LENGTHS = { em = 1, ex = 0.431, mu = 1 / 18, pt = 0.1, pc = 1.2, px = 0.07
 -- In em of a font of 10 points.
 local function length(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local number, unit = text:match("^%s*([+-]?%s*%d*%.?%d*)%s*(%a%a)")
 	local by, value = unit and LENGTHS[unit], number and tonumber((number:gsub("%s", "")))
 	return by and value and value * by
 end
---: is_function(length, { String }, { Optional(Number) })
 
 -- Cells up to a token that isn't read.
 local function table_until(p, how, close)
 	--: is(p, Parser); is(how, Table); is(close, String)
+	--: returns(Element)
 	local element = new("mtable", how.attributes)
 	local is_lined = false
 	while true do
@@ -523,7 +527,6 @@ local function table_until(p, how, close)
 		is_lined = false
 	end
 end
---: is_function(table_until, { Parser, Table, String }, { Element })
 
 -- What is in a cell of MathML is a block, which only the second of these moves in Chromium.
 local LEFT, RIGHT = "text-align: left", "text-align: right; text-align: -webkit-right"
@@ -534,27 +537,30 @@ local NARROW = "padding-left: 0; padding-right: 0"
 -- Right, left, right, left, with a space after each pair.
 local function in_pairs(index)
 	--: is(index, Number)
+	--: returns(Optional(Column))
 	if index % 2 == 0 then return { style = "text-align: left; " .. NARROW, class = "ord" } end
 	return { style = "text-align: right; text-align: -webkit-right; padding-left: " .. (index == 1 and "0" or "2em") .. "; padding-right: 0", class = nil }
 end
---: is_function(in_pairs, { Number }, { Optional(Column) })
-local function in_middle() return { style = "", class = nil } end
---: is_function(in_middle, { Number }, { Optional(Column) })
+local function in_middle()
+	--: returns(Optional(Column))
+	return { style = "", class = nil }
+end
 local function in_one(index)
 	--: is(index, Number)
+	--: returns(Optional(Column))
 	if index > 1 then return nil end
 	return { style = NARROW, class = nil }
 end
---: is_function(in_one, { Number }, { Optional(Column) })
 local function on_left(index)
 	--: is(index, Number)
+	--: returns(Optional(Column))
 	return { style = "text-align: left" .. (index == 1 and "; padding-left: 0.1em" or ""), class = nil }
 end
---: is_function(on_left, { Number }, { Optional(Column) })
 
 -- The columns of \begin{array}{...}.
 local function columns_of(p, text)
 	--: is(p, Parser); is(text, String)
+	--: returns(List(Column))
 	local columns, line = {}, ""
 	--: is(columns, List(Column))
 	local at = 1
@@ -577,7 +583,6 @@ local function columns_of(p, text)
 	end
 	return columns
 end
---: is_function(columns_of, { Parser, String }, { List(Column) })
 
 --: Kind = { column = Function({ Number }, { Optional(Column) }), open = String, close = String, style = Number }
 local KINDS = {
@@ -609,10 +614,11 @@ local function environment(p, state)
 	elseif name:find("alignat", 1, true) or name:find("alignedat", 1, true) then raw(p, "\\begin{" .. name .. "}")
 	elseif name == "eqnarray" or name == "eqnarray*" then
 		column = function(index)
+			--: is(index, Number)
+			--: returns(Optional(Column))
 			if index > 3 then return nil end
 			return { style = (index == 1 and RIGHT .. "; " or index == 3 and LEFT .. "; " or "") .. NARROW, class = index > 1 and "ord" or nil }
 		end
-		--: is_function(column, { Number }, { Optional(Column) })
 	elseif kind.style == 0 then raw_option(p) end
 	local is_small = name == "smallmatrix"
 	local style = name == "darray" and 0 or kind.style
@@ -641,6 +647,7 @@ end
 
 local function fence(p, what)
 	--: is(p, Parser); is(what, String)
+	--: returns(String)
 	local one, after = peek(p)
 	local text = one and (FENCES[one] or (operators.known(one, "prefix") or operators.known(one, "postfix")) and one)
 	if not text then
@@ -650,7 +657,6 @@ local function fence(p, what)
 	p.at = after
 	return text
 end
---: is_function(fence, { Parser, String }, { String })
 
 local COMMANDS = {}
 --: is(COMMANDS, Map(String, Command))
@@ -658,13 +664,14 @@ local COMMANDS = {}
 -- The styles of formulas, as <mstyle> says them.
 local function styled(style, nodes)
 	--: is(style, Number); is(nodes, List(Element))
+	--: returns(Element)
 	return around("mstyle", { displaystyle = style == 0 and "true" or "false", scriptlevel = tostring(math.max(0, style - 1)) }, nodes)
 end
---: is_function(styled, { Number, List(Element) }, { Element })
 
 -- line: how thick it is, nil: as usual. style: nil: that of the formula.
 local function fraction(p, state, what, line, style)
 	--: is(p, Parser); is(state, State); is(what, String); is(line, Optional(String)); is(style, Optional(Number))
+	--: returns(Element)
 	local own = with_style(state, style or state.style)
 	local inner = with_style(own, own.style + 1)
 	local above = argument(p, inner, what)
@@ -672,7 +679,6 @@ local function fraction(p, state, what, line, style)
 	if style and style ~= state.style then node = styled(style, { node }) end
 	return node
 end
---: is_function(fraction, { Parser, State, String, Optional(String), Optional(Number) }, { Element })
 for name, style in pairs({ frac = -1, dfrac = 0, cfrac = 0, tfrac = 1 }) do
 	COMMANDS[name] = function(p, state)
 		if name == "cfrac" then raw_option(p) end
@@ -682,9 +688,9 @@ end
 
 local function between(p, open, node, close)
 	--: is(p, Parser); is(open, String); is(node, Element); is(close, String)
+	--: returns(Element)
 	return around("mrow", nil, { stretching(p, "open", open, "prefix").node, node, stretching(p, "close", close, "postfix").node })
 end
---: is_function(between, { Parser, String, Element, String }, { Element })
 for name, style in pairs({ binom = -1, dbinom = 0, tbinom = 1 }) do
 	COMMANDS[name] = function(p, state) return new_atom("ord", between(p, "(", fraction(p, state, "\\" .. name, "0", style >= 0 and style or nil), ")"), nil, nil) end
 end
@@ -858,9 +864,9 @@ for name, text in ("xrightarrow → xleftarrow ← xleftrightarrow ↔ xRightarr
 		local atom = stretching(p, "rel", text, nil)
 		local function wide(node)
 			--: is(node, Element)
+			--: returns(Element)
 			return around("mrow", nil, { space(0.4), node, space(0.4) })
 		end
-		--: is_function(wide, { Element }, { Element })
 		local above = wide(argument(p, inner, "\\" .. name))
 		local node = below and around("munderover", nil, { atom.node, wide(below), above }) or around("mover", nil, { atom.node, above })
 		return new_atom("rel", node, atom.core, nil)
@@ -949,6 +955,7 @@ local INFIX = { ["\\over"] = true, ["\\atop"] = true, ["\\choose"] = true }
 -- One atom without what is after it. one: its first token, which is read.
 local function nucleus(p, state, one)
 	--: is(p, Parser); is(state, State); is(one, String)
+	--: returns(Atom)
 	local name = one:match("^\\(.+)$")
 	if name then
 		local command, symbol = COMMANDS[name], symbols[name]
@@ -981,10 +988,10 @@ local function nucleus(p, state, one)
 	end
 	return character(p, state, one)
 end
---: is_function(nucleus, { Parser, State, String }, { Atom })
 
 local function read_atoms(p, state, close)
 	--: is(p, Parser); is(state, State); is(close, Optional(String))
+	--: returns(List(Atom))
 	local atoms = {}
 	--: is(atoms, List(Atom))
 	p.deep = p.deep + 1
@@ -1017,11 +1024,11 @@ local function read_atoms(p, state, close)
 	p.deep = p.deep - 1
 	return atoms
 end
---: is_function(read_atoms, { Parser, State, Optional(String) }, { List(Atom) })
 
 -- What each operator is to be, where MathML's dictionary has it otherwise.
 local function said(p, root)
 	--: is(p, Parser); is(root, Element)
+	--: returns()
 	for _, one in ipairs(trees.all(root, "mo")) do
 		local wanted, text, parent = p.wanted[one], trees.words(one), one.parent
 		if wanted and parent then
@@ -1045,10 +1052,10 @@ local function said(p, root)
 		end
 	end
 end
---: is_function(said, { Parser, Element }, {})
 
 function M.read(source, is_display)
 	--: is(source, String); is(is_display, Boolean)
+	--: returns(Optional(Element), Optional(String))
 	local p = { source = source, at = 1, deep = 0, wanted = {}, problem = nil, read = read_atoms }
 	--: is(p, Parser)
 	local state = { style = is_display and 0 or 1, variant = nil }
@@ -1070,6 +1077,5 @@ function M.read(source, is_display)
 	said(p, root)
 	return root
 end
---: is_function(M.read, { String, Boolean }, { Optional(Element), Optional(String) })
 
 return M

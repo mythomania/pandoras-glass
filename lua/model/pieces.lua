@@ -63,6 +63,7 @@ local SNAPS = 1 / 16
 -- be made larger by more than FAR is one whose stored numbers a GPU may take for 0.
 function M.check(draw_of, to_screen, scale)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(scale, Number)
+	--: returns(OneOf("fits", "small", "large", "far"))
 	if not (scale < FAR) then return "small" end
 	local index, draw = 1, draw_of(1)
 	while draw do
@@ -87,10 +88,10 @@ function M.check(draw_of, to_screen, scale)
 	end
 	return "fits"
 end
---: is_function(M.check, { Function({ Number }, { Optional(Drawn) }), List(Number), Number }, { OneOf("fits", "small", "large", "far") })
 
 function M.new(draw_of, to_screen, w, h)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(w, Number); is(h, Number)
+	--: returns(Walk)
 	-- next: the draw that is walked, from triangle `triangle` once it's entered. by: its matrix to the screen.
 	-- reach: the largest entry of the draw's matrix times the largest of to_screen, each at least 1.
 	local next, triangle, is_entered, by, sizes_by, reach = 1, 0, false, {}, {}, huge
@@ -105,6 +106,7 @@ function M.new(draw_of, to_screen, w, h)
 	-- puts it (pixels).
 	local function rectangle(lx, ly, lz, mx, my, mz)
 		--: is(lx, Number); is(ly, Number); is(lz, Number); is(mx, Number); is(my, Number); is(mz, Number)
+		--: returns(Number, Number, Number, Number, Number, Number)
 		worked = worked + 1
 		local x0, y0, x1, y1, behind, nearest, farthest = huge, huge, -huge, -huge, 0, huge, -huge
 		local ax, ay, az = max(abs(lx), abs(mx)), max(abs(ly), abs(my)), max(abs(lz), abs(mz))
@@ -152,31 +154,31 @@ function M.new(draw_of, to_screen, w, h)
 		end
 		return left_x, top, right - left_x, bottom - top, sqrt(across * w * w + down * h * h) / 2 / nearest, off
 	end
-	--: is_function(rectangle, { Number, Number, Number, Number, Number, Number }, { Number, Number, Number, Number, Number, Number })
 
 	-- The most fragments of these triangles. area, around: the sums of their areas and perimeters in the mesh. off: how
 	-- far each corner can be from where it's calculated here (pixels): a triangle whose corners move by that much
 	-- stays within that distance of itself, and each side grows by twice as much at most.
 	local function pixels_of(count, wide, high, times, area, around, off)
 		--: is(count, Number); is(wide, Number); is(high, Number); is(times, Number); is(area, Number); is(around, Number); is(off, Number)
+		--: returns(Number)
 		local most = most_pixels(count, wide, high)
 		-- Also not if one of them isn't a number.
 		if not (times * times * area < huge and times * around < huge and off < huge) then return most end
 		local on_screen, around_it = area * times * times, around * times
 		return min(most, solid.pixels_of(count, on_screen + around_it * off + count / 3 * math.pi * off * off, around_it + count / 3 * 6 * off))
 	end
-	--: is_function(pixels_of, { Number, Number, Number, Number, Number, Number, Number }, { Number })
 
 	local function box_of(boxes, index)
 		--: is(boxes, List(Number)); is(index, Number)
+		--: returns(Number, Number, Number, Number, Number, Number)
 		local at = 6 * index
 		return rectangle(boxes[at + 1] or 0, boxes[at + 2] or 0, boxes[at + 3] or 0, boxes[at + 4] or 0, boxes[at + 5] or 0, boxes[at + 6] or 0)
 	end
-	--: is_function(box_of, { List(Number), Number }, { Number, Number, Number, Number, Number, Number })
 
 	-- Puts what is next of the draws on the stack. Returns false if there is nothing more.
 	local function go_on(cost, limit)
 		--: is(cost, Cost); is(limit, Number)
+		--: returns(Boolean)
 		local draw = draw_of(next)
 		if not draw then return false end
 		local boxes, sizes, triangles = draw.boxes, draw.sizes or {}, draw.count / 3
@@ -226,9 +228,9 @@ function M.new(draw_of, to_screen, w, h)
 		-- Of the triangles of one box, in this rectangle.
 		local function pixels_in(index, count, wide, high, times, off)
 			--: is(index, Number); is(count, Number); is(wide, Number); is(high, Number); is(times, Number); is(off, Number)
+			--: returns(Number)
 			return pixels_of(3 * count, wide, high, times, sizes[2 * index + 1] or huge, sizes[2 * index + 2] or huge, off)
 		end
-		--: is_function(pixels_in, { Number, Number, Number, Number, Number, Number }, { Number })
 		local x, y, wide, high, times, off = box_of(boxes, first / scenes.BOX)
 		local count = min(scenes.BOX, triangles - first)
 		triangle = first + count
@@ -250,10 +252,10 @@ function M.new(draw_of, to_screen, w, h)
 		stack[#stack + 1] = { draw = next, first = 3 * first, count = 3 * count, x = x, y = y, w = wide, h = high, pixels = pixels }
 		return true
 	end
-	--: is_function(go_on, { Cost, Number }, { Boolean })
 
 	local function fill(cost, limit, work, add)
 		--: is(cost, Cost); is(limit, Number); is(work, Number); is(add, Add)
+		--: returns(OneOf("full", "more", "done", "stuck"))
 		if not is_open then left, is_used, is_open = limit, false, true end
 		worked = 0
 		while true do
@@ -274,9 +276,10 @@ function M.new(draw_of, to_screen, w, h)
 					local none, one = cost(0, 0), cost(3, most_pixels(3, task.w, task.h))
 					local fits = all > limit * PART and one > none and floor((left - none) / (one - none)) or 0
 					local function rest(first, count, x, y, w, h)
+						--: is(first, Number); is(count, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+						--: returns()
 						stack[#stack + 1] = { draw = task.draw, first = first, count = count, x = x, y = y, w = w, h = h, pixels = min(task.pixels, most_pixels(count, w, h)) }
 					end
-					--: is_function(rest, { Number, Number, Number, Number, Number, Number }, {})
 					if fits >= 1 and fits * 3 < task.count then
 						add(task.draw, task.first, 3 * fits, task.x, task.y, task.w, task.h, most_pixels(3 * fits, task.w, task.h))
 						rest(task.first + 3 * fits, task.count - 3 * fits, task.x, task.y, task.w, task.h)
@@ -301,10 +304,8 @@ function M.new(draw_of, to_screen, w, h)
 			end
 		end
 	end
-	--: is_function(fill, { Cost, Number, Number, Add }, { OneOf("full", "more", "done", "stuck") })
 
 	return { fill = fill }
 end
---: is_function(M.new, { Function({ Number }, { Optional(Drawn) }), List(Number), Number, Number }, { Walk })
 
 return M

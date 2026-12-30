@@ -9,6 +9,7 @@ local M = {}
 -- by type
 local function put(browser, texts)
 	--: is(browser, browsers.Window); is(texts, Map(String, String))
+	--: returns(Boolean)
 	local is_done = false
 	local function give(e)
 		--: is(e, browsers.ClipboardEvent)
@@ -23,10 +24,10 @@ local function put(browser, texts)
 	browser.unlisten.copy(give, { capture = true })
 	return is_done
 end
---: is_function(put, { browsers.Window, Map(String, String) }, { Boolean })
 
 function M.offered(browser, offered, with_own)
 	--: is(browser, browsers.Window); is(offered, selections.Offered); is(with_own, Boolean)
+	--: returns(Boolean)
 	local types, texts = {}, {} --: is(types, Map(String, Boolean)); is(texts, Map(String, String))
 	for _, one in ipairs(offered.types) do types[one] = true end
 	local plain = selections.text_type(types)
@@ -38,6 +39,5 @@ function M.offered(browser, offered, with_own)
 	if next(texts) == nil then return true end
 	return put(browser, texts)
 end
---: is_function(M.offered, { browsers.Window, selections.Offered, Boolean }, { Boolean })
 
 return M

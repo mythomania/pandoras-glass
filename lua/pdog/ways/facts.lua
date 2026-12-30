@@ -39,6 +39,7 @@ return function(o)
 	local reading = o.reading
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		around.begins(function(begins)
 			local name = around.thing.name
 			local is_named = reading.is_named(name)
@@ -47,6 +48,7 @@ return function(o)
 			local unfolded = {} --: is(unfolded, List(json.Json))
 			local function read(hear)
 				--: is(hear, results.Told(String))
+				--: returns()
 				file.look(function(looked)
 					if looked.is ~= "done" then return hear(looked) end
 					reading.show(looked.value, name, function(found)
@@ -59,7 +61,6 @@ return function(o)
 					end)
 				end)
 			end
-			--: is_function(read, { results.Told(String) }, {})
 			read(function(first)
 				if first.is ~= "done" then
 					-- A file that only begins like one of these by chance is left to the other Ways without a word.
@@ -71,9 +72,9 @@ return function(o)
 				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = unfolded } } } end
 				local function part_of(one)
 					--: is(one, thing.Thing)
+					--: returns(thing.Thing)
 					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
 				end
-				--: is_function(part_of, { thing.Thing }, { thing.Thing })
 				local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
 					log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.done(text)) end, read_again = read,
 					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
@@ -82,7 +83,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local icon, picture_of = reading.icon, o.picture_of
 	local small = nil --: is(small, Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})))
 	if icon and picture_of then

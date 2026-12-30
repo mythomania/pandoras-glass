@@ -26,6 +26,7 @@ local MOST = 20
 -- The notebook that a file is in, the innermost if one is in another, and its path from there.
 function M.place(folders, path)
 	--: is(folders, List(Folder)); is(path, String)
+	--: returns(Optional(Folder), String)
 	local best = nil --: is(best, Optional(Folder))
 	for _, one in ipairs(folders) do
 		if path:sub(1, #one.path + 1) == one.path .. "/" and (not best or #one.path > #best.path) then best = one end
@@ -33,11 +34,11 @@ function M.place(folders, path)
 	if not best then return nil, "" end
 	return best, path:sub(#best.path + 2)
 end
---: is_function(M.place, { List(Folder), String }, { Optional(Folder), String })
 
 -- Of what was found, the notes: at most `most`.
 function M.notes(folders, path_of, found, most)
 	--: is(folders, List(Folder)); is(path_of, Function({ String }, { Optional(String) })); is(found, List(looking.Found)); is(most, Number)
+	--: returns(List(NoteFile))
 	local out = {} --: is(out, List(NoteFile))
 	for _, one in ipairs(found) do
 		if #out >= most then break end
@@ -49,17 +50,17 @@ function M.notes(folders, path_of, found, most)
 	end
 	return out
 end
---: is_function(M.notes, { List(Folder), Function({ String }, { Optional(String) }), List(looking.Found), Number }, { List(NoteFile) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(sources.Source)
 	local function entry(note, content)
 		--: is(note, NoteFile); is(content, Optional(String))
+		--: returns(sources.Entry)
 		local found, inside = note.found, note.from:match("^(.*)/[^/]*$")
 		local title = note_files.title(note.folder, note.from, content)
 		return { item = { key = o.path_of(found.thing.at) or found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end, replaces = true }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.at }
 	end
-	--: is_function(entry, { NoteFile, Optional(String) }, { sources.Entry })
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -72,13 +73,14 @@ function M.new(o)
 			local left, reading, is_stopped, is_told, stops, taken, counts = 0, 0, false, false, {}, {}, { 0, 0, 0, 0 }
 			--: is(stops, List(results.Running)); is(taken, Set(String)); is(counts, List(Number))
 			local function maybe_end()
+				--: returns()
 				if left > 0 or reading > 0 or is_stopped or is_told then return end
 				is_told = true
 				ended(nil)
 			end
-			--: is_function(maybe_end, {}, {})
 			local function heard(found)
 				--: is(found, List(looking.Found))
+				--: returns()
 				if is_stopped then return end
 				local now, later = {}, {}
 				--: is(now, List(sources.Entry)); is(later, Map(Folder, List(NoteFile)))
@@ -107,14 +109,13 @@ function M.new(o)
 					end)
 				end
 			end
-			--: is_function(heard, { List(looking.Found) }, {})
 			-- Two searches. By names, to its end and with a limit for each kind of fit, so that the note that is called as the text isn't left out because many others have the word.
 			-- And in the texts, where a folder has an index: it tells its notes in no order, and is stopped when enough of them are listed, as the work is for what is shown, not for all that is there.
 			local function over()
+				--: returns()
 				left = left - 1
 				maybe_end()
 			end
-			--: is_function(over, {}, {})
 			left = 1
 			stops[#stops + 1] = o.look(words, heard, function(_) over() end, "names")
 			local has_texts = false
@@ -122,12 +123,12 @@ function M.new(o)
 			if has_texts then
 				local in_texts, is_enough = nil, false --: is(in_texts, Optional(results.Running))
 				local function enough()
+					--: returns()
 					if is_enough or not in_texts or (counts[4] or 0) < MOST then return end
 					is_enough = true
 					in_texts.stop()
 					over()
 				end
-				--: is_function(enough, {}, {})
 				left = left + 1
 				in_texts = o.look(words, function(found)
 					heard(found)
@@ -143,6 +144,5 @@ function M.new(o)
 		end }, nil
 	end }
 end
---: is_function(M.new, { Options }, { sources.Source })
 
 return M

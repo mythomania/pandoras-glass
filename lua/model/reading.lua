@@ -57,6 +57,7 @@ return function(opts)
 	local function new_model(file, scene)
 		--: is(file, files.File)
 		--: is(scene, scenes.Scene)
+		--: returns(Model)
 		local is_closed = false
 		local model = { scene = scene, read = function(at, into)
 			--: is(at, Number)
@@ -71,7 +72,6 @@ return function(opts)
 		--: is(model, Model)
 		return model
 	end
-	--: is_function(new_model, { files.File, scenes.Scene }, { Model })
 
 	-- The Scene that the process has written: `count` numbers and then `size` bytes. Fetches each byte once, as the process
 	-- can change them at any time. rest: called wherever the app can do something else.
@@ -80,6 +80,7 @@ return function(opts)
 		--: is(count, Number)
 		--: is(size, Number)
 		--: is(rest, Function({}, {}))
+		--: returns(scenes.Scene)
 		local function fetch(at, into)
 			--: is(at, Number)
 			--: is(into, memories.Bytes)
@@ -95,6 +96,7 @@ return function(opts)
 		local ahead, ahead_at, ahead_size = memory.Bytes(AHEAD), 0, 0
 		local function take_bytes(wanted)
 			--: is(wanted, Number)
+			--: returns(String)
 			if wanted > text_end - text_at then error("fewer bytes than its texts need", 0) end
 			local at = text_at
 			text_at = at + wanted
@@ -110,7 +112,6 @@ return function(opts)
 			end
 			return ahead:text(at - ahead_at, wanted)
 		end
-		--: is_function(take_bytes, { Number }, { String })
 		local scene = flat.read({ take_number = function()
 			if next_number >= count then error("fewer numbers than a Scene has", 0) end
 			if next_number >= numbers_at + AHEAD / 8 then
@@ -131,11 +132,11 @@ return function(opts)
 		if next_number ~= count or text_at ~= text_end then error("more than a Scene has", 0) end
 		return scene
 	end
-	--: is_function(take_scene, { processes.Process, Number, Number, Function({}, {}) }, { scenes.Scene })
 
 	local function read(file, done)
 		--: is(file, files.File)
 		--: is(done, Done)
+		--: returns(Request)
 		local process = nil --: is(process, Optional(processes.Process))
 		local is_over = false
 		local step = function() end
@@ -238,7 +239,6 @@ return function(opts)
 		started:ask({ size, most_made, most_described }, "read", opts.most_ms or MOST_MS, answered)
 		return request
 	end
-	--: is_function(read, { files.File, Done }, { Request })
 
 	local reading = { read = read }
 	--: is(reading, Reading)

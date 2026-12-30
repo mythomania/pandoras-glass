@@ -30,11 +30,13 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	--: is(read_text, Optional(ReadText))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
+	--: returns()
 	local list_properties, unread = file.list_properties, nil
 	--: is(unread, Optional(List(property.UnreadText)))
 	if read_text then unread = { { name = property.names.text, read = function(told) return read_text(file, name, told) end } } end
 	local function add_read(own)
 		--: is(own, List(property.Property))
+		--: returns()
 		if not read_properties then return next_(own, unread) end
 		steps.now(read_properties.read(file, name, function(read)
 			if read.is ~= "done" then return fail(read) end
@@ -47,25 +49,24 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 			return next_(all, unread)
 		end))
 	end
-	--: is_function(add_read, { List(property.Property) }, {})
 	if not list_properties then return add_read({}) end
 	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
 	steps.now(list_properties(function(known) if known.is == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
 end
---: is_function(M.ask_for, { results.Steps, files.File, Optional(String), Optional(ReadText), Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}), Optional(ReadProperties) }, {})
 
 function M.by_properties(list, read_text, read_properties)
 	--: is(read_properties, Optional(ReadProperties))
 	--: is(list, Function({ results.Told(results.Part(files.File)) }, { Running })); is(read_text, Optional(ReadText))
+	--: returns(finding.Findable(files.File))
 	return finding.by_asking(list, function(steps, file, fail, next_)
 		--: is(file, files.File)
 		return M.ask_for(steps, file, nil, read_text, fail, next_, read_properties)
 	end)
 end
---: is_function(M.by_properties, { Function({ results.Told(results.Part(files.File)) }, { Running }), Optional(ReadText), Optional(ReadProperties) }, { finding.Findable(files.File) })
 
 function M.with_texts(findable, read_text)
 	--: is(findable, finding.Findable(files.File)); is(read_text, ReadText)
+	--: returns(finding.Findable(files.File))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
 		local known, rest = {}, {}
@@ -75,6 +76,5 @@ function M.with_texts(findable, read_text)
 		return M.by_properties(function(hear) return findable.find(known, hear) end, read_text).find(rest, told)
 	end }
 end
---: is_function(M.with_texts, { finding.Findable(files.File), ReadText }, { finding.Findable(files.File) })
 
 return M

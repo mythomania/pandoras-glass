@@ -25,36 +25,37 @@ local MOST_TEXTS, MOST_TEXT, MOST_IN_ALL, MOST_PICTURES = 20000, 20000, 400000, 
 
 local function list_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	if type(value) ~= "table" or value.is ~= "list" then return {} end
 	return value.items
 end
---: is_function(list_of, { Optional(Json) }, { List(Json) })
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
+	--: returns(Optional(Json))
 	if type(value) ~= "table" or value.is ~= "object" then return nil end
 	return value.fields[name]
 end
---: is_function(field, { Optional(Json), String }, { Optional(Json) })
 local function number(value, least, most)
 	--: is(value, Optional(Json)); is(least, Number); is(most, Number)
+	--: returns(Optional(Number))
 	if type(value) ~= "number" or not (value >= least and value <= most) then return nil end
 	return value
 end
---: is_function(number, { Optional(Json), Number, Number }, { Optional(Number) })
 
 -- What a data: address stands for (RFC 2397), or "".
 local function data_of(address)
 	--: is(address, String)
+	--: returns(String)
 	local comma = address:find(",", 1, true)
 	if not comma then return "" end
 	local data = address:sub(comma + 1)
 	if address:sub(1, comma - 1):lower():find(";%s*base64%s*$") then return hash.from_base64(data:find("%", 1, true) and percent.decoded(data) or data) end
 	return percent.decoded(data)
 end
---: is_function(data_of, { String }, { String })
 
 function M.want(scene)
 	--: is(scene, scenes.Scene)
+	--: returns(Optional(String))
 	if #scene.texts == 0 and #scene.pictures == 0 then return nil end
 	local its_texts, its_pictures, all = {}, {}, {} --: is(its_texts, List(Json)); is(its_pictures, List(Json)); is(all, List(String))
 	for i, one in ipairs(scene.texts) do its_texts[i] = one end
@@ -65,10 +66,10 @@ function M.want(scene)
 	local said = json.write_any({ is = "object", fields = { texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } })
 	return #said .. "\n" .. said .. table.concat(all)
 end
---: is_function(M.want, { scenes.Scene }, { Optional(String) })
 
 function M.wanted(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Wants))
 	local size = tonumber(bytes:match("^(%d+)\n") or "")
 	if not size then return nil end
 	local at = #tostring(size) + 2
@@ -89,18 +90,18 @@ function M.wanted(bytes)
 	end
 	return out
 end
---: is_function(M.wanted, { String }, { Optional(Wants) })
 
 local function words_of(path)
 	--: is(path, Path)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(path) do out[i] = ("%.5g"):format(one) end
 	return table.concat(out, " ")
 end
---: is_function(words_of, { Path }, { String })
 
 function M.write(svg, count, shaped, pictures, picture_count)
 	--: is(svg, String); is(count, Number); is(shaped, Map(Number, texts.Shaped)); is(pictures, Map(Number, Picture)); is(picture_count, Number)
+	--: returns(String)
 	local outlines, number_of, its_texts, its_pictures, pixels = {}, {}, {}, {}, {} --: is(outlines, List(Json)); is(number_of, Map(Path, Number)); is(its_texts, List(Json)); is(its_pictures, List(Json)); is(pixels, List(String))
 	for i = 1, count do
 		local one = shaped[i]
@@ -126,10 +127,10 @@ function M.write(svg, count, shaped, pictures, picture_count)
 	local said, all = json.write({ is = "object", fields = { outlines = { is = "list", items = outlines }, texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } }), table.concat(pixels)
 	return ("%s%d %d\n"):format(BEGINS, #said, #all) .. said .. all .. svg
 end
---: is_function(M.write, { String, Number, Map(Number, texts.Shaped), Map(Number, Picture), Number }, { String })
 
 function M.read(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(String), Optional(Map(Number, texts.Shaped)), Optional(Map(Number, Picture)))
 	if bytes:sub(1, #BEGINS) ~= BEGINS then return nil end
 	local said, all, from = bytes:match("^(%d+) (%d+)\n()", #BEGINS + 1)
 	local size, pixels, at = tonumber(said), tonumber(all), tonumber(from)
@@ -160,6 +161,5 @@ function M.read(bytes)
 	end
 	return bytes:sub(at + size + pixels), shaped, pictures
 end
---: is_function(M.read, { String }, { Optional(String), Optional(Map(Number, texts.Shaped)), Optional(Map(Number, Picture)) })
 
 return M

@@ -16,6 +16,7 @@ local ceil, floor, max, min, huge = math.ceil, math.floor, math.max, math.min, m
 function M.column(gap, shares)
 	--: is(gap, Number)
 	--: is(shares, Optional(List(Number)))
+	--: returns(elements.Arrange)
 	return {
 		widths = function(children)
 			local narrow, wide = 0, 0
@@ -50,12 +51,12 @@ function M.column(gap, shares)
 		end,
 	}
 end
---: is_function(M.column, { Number, Optional(List(Number)) }, { elements.Arrange })
 
 -- Three children: one that is always visible; one that fills the rest; and one beside that, with width `wide`, or below it if there is less space than `least`. All of them have a fixed height then.
 function M.beside_main(wide, least)
 	--: is(wide, Number)
 	--: is(least, Number)
+	--: returns(elements.Arrange)
 	return {
 		widths = function(children)
 			local least_w, most_w = children.at(1):widths()
@@ -81,13 +82,13 @@ function M.beside_main(wide, least)
 		end,
 	}
 end
---: is_function(M.beside_main, { Number, Number }, { elements.Arrange })
 
 -- Children side by side in reading direction, vertically centered. If there isn't enough space, they get narrower,
 -- each in proportion to how much it can shrink.
 function M.row(gap, shares)
 	--: is(gap, Number)
 	--: is(shares, Optional(List(Number)))
+	--: returns(elements.Arrange)
 	return {
 		widths = function(children)
 			local narrow, wide = max(0, children.count - 1) * gap, max(0, children.count - 1) * gap
@@ -129,12 +130,12 @@ function M.row(gap, shares)
 		end,
 	}
 end
---: is_function(M.row, { Number, Optional(List(Number)) }, { elements.Arrange })
 
 -- The last child determines the size, with a margin around it; the others are behind it and fill that size.
 function M.behind(across, down)
 	--: is(across, Number)
 	--: is(down, Number)
+	--: returns(elements.Arrange)
 	return {
 		widths = function(children)
 			if children.count == 0 then return 0, 0 end
@@ -157,7 +158,6 @@ function M.behind(across, down)
 		end,
 	}
 end
---: is_function(M.behind, { Number, Number }, { elements.Arrange })
 
 -- For a view: items below each other. Starts at an item whose position is known and continues in both directions until the view is
 -- full. So it doesn't need the heights of invisible items, and visible items don't move when such a height turns out to be
@@ -171,6 +171,7 @@ local function lines(items, room, index, offset, lead, tail)
 	--: is(offset, Number)
 	--: is(lead, Number)
 	--: is(tail, Number)
+	--: returns(Number, Number)
 	local height, count, over = room.h or 0, items.count, room.over or 0
 	if count == 0 then return 1, 0 end
 	index = max(1, min(index, count))
@@ -211,28 +212,30 @@ local function lines(items, room, index, offset, lead, tail)
 		index, offset = first, first_offset + height - y
 	end
 end
---: is_function(lines, { elements.Items, elements.Room, Number, Number, Number, Number }, { Number, Number })
 
 -- columns(room) -> the number of columns.
 local function by_columns(columns)
 	--: is(columns, Function({ elements.Room }, { Number }))
+	--: returns(Function({ String, elements.Room, Number, Number, Number }, { Optional(Number) }))
 	return function(key, room, seen, index, count)
 		return steps(key, columns(room), room.rtl, seen, index, count)
 	end
 end
---: is_function(by_columns, { Function({ elements.Room }, { Number }) }, { Function({ String, elements.Room, Number, Number, Number }, { Optional(Number) }) })
 
 -- Several items side by side, as an item for lines(). below: the space below it.
 local Line = {}
 Line.__index = Line
 
 function Line:widths() return 0, self.w end
-function Line:least() return nil, 0 end
---: is_function(Line.least, { Line }, { Optional(Number), Number })
+function Line:least()
+	--: returns(Optional(Number), Number)
+	return nil, 0
+end
 
 function Line:measure(w, _)
 	--: is(w, Number)
 	--: is(_, Optional(Number))
+	--: returns(Number, Number)
 	local high, same, items = 0, true, self.items
 	--: is(items, elements.Items)
 	for i = self.first, self.last do
@@ -243,7 +246,6 @@ function Line:measure(w, _)
 	self.high = not same and high or nil
 	return w, high + self.below
 end
---: is_function(Line.measure, { Line, Number, Optional(Number) }, { Number, Number })
 
 function Line:put(_, y)
 	--: is(_, Number)
@@ -256,11 +258,16 @@ function Line:put(_, y)
 		child:put((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
 	end
 end
-function Line:content() return nil end
---: is_function(Line.content, { Line }, { Optional(Number) })
+function Line:content()
+	--: returns(Optional(Number))
+	return nil
+end
 --: extends(Line, elements.Child)
-local function as_child(line) return line end
---: is_function(as_child, { Line }, { elements.Child })
+local function as_child(line)
+	--: is(line, Line)
+	--: returns(elements.Child)
+	return line
+end
 
 -- For a view: items in as many equal columns of at least `least` as fit, each row as high as
 -- its highest item; without `least`, a single column. ui.lays.tiles and ui.lays.down do the same for few items.
@@ -270,6 +277,7 @@ function M.grid(least, gap, lead, tail)
 	--: is(gap, Number)
 	--: is(lead, Optional(Number))
 	--: is(tail, Optional(Number))
+	--: returns(elements.Fill)
 	local before, after = lead or 0, tail or 0
 	local function columns(room)
 		--: is(room, elements.Room)
@@ -281,6 +289,8 @@ function M.grid(least, gap, lead, tail)
 		local w, rows, made = (room.w - (n - 1) * gap) / n, ceil(count / n), {}
 		--: is(made, Map(Number, elements.Child))
 		local function line(row)
+			--: is(row, Number)
+			--: returns(elements.Child)
 			local known = made[row]
 			if known then return known end
 			local child = as_child(setmetatable({ items = items, first = (row - 1) * n + 1, last = min(count, row * n), w = w,
@@ -288,12 +298,10 @@ function M.grid(least, gap, lead, tail)
 			made[row] = child
 			return child
 		end
-		--: is_function(line, { Number }, { elements.Child })
 		local row, at = lines({ count = rows, at = line }, room, floor((index - 1) / n) + 1, offset, before, after)
 		return (row - 1) * n + 1, at
 	end }
 end
---: is_function(M.grid, { Optional(Number), Number, Optional(Number), Optional(Number) }, { elements.Fill })
 
 -- For a view with a single item that can be larger than the view, such as a text: at least as high as the view.
 M.whole = { fill = function(items, room, _, offset)
@@ -316,6 +324,7 @@ function M.plane(plane, w, h, across, path, on)
 	--: is(across, bars.Bar)
 	--: is(path, String)
 	--: is(on, Function({}, { planes.On }))
+	--: returns(elements.Fill)
 	return { fill = function(items, room, _, offset)
 		plane.changes:read("wanted")
 		plane:follow(on())
@@ -335,13 +344,13 @@ function M.plane(plane, w, h, across, path, on)
 		return 1, top
 	end, by = function() return nil end }
 end
---: is_function(M.plane, { planes.Plane, Number, Number, bars.Bar, String, Function({}, { planes.On }) }, { elements.Fill })
 
 -- The content of a plane: its picture below all others, which are placed at these positions. w, h: of the plane.
 function M.places_on(places, w, h)
 	--: is(places, List(planes.Area))
 	--: is(w, Number)
 	--: is(h, Number)
+	--: returns(elements.Arrange)
 	return {
 		widths = function() return 0, 0 end,
 		place = function(children, room)
@@ -360,7 +369,6 @@ function M.places_on(places, w, h)
 		end,
 	}
 end
---: is_function(M.places_on, { List(planes.Area), Number, Number }, { elements.Arrange })
 
 local LINES = { up = -1, down = 1 }
 --: is(LINES, Map(String, Number))
@@ -386,13 +394,13 @@ local function size(child, least, room)
 	--: is(child, elements.Child)
 	--: is(least, Number)
 	--: is(room, elements.Room)
+	--: returns(Number, Number)
 	local _, wide = child:widths()
 	local w = min(room.w, max(least, wide))
 	local cw, ch = child:measure(w, nil)
 	if room.h and ch > room.h then cw, ch = child:measure(w, room.h) end
 	return cw, ch
 end
---: is_function(size, { elements.Child, Number, elements.Room }, { Number, Number })
 
 -- Below the element it belongs to, or above if there's only space there; at least as wide as that element.
 function M.below(child, around, room)
@@ -421,12 +429,12 @@ end
 function M.at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Function({ elements.Child, controls.Box, elements.Room }, {}))
 	return function(child, around, room)
 		local w, h = size(child, 0, room)
 		put_at(child, w, h, around.x + x - (room.rtl and w or 0), around.y + y, room)
 	end
 end
---: is_function(M.at, { Number, Number }, { Function({ elements.Child, controls.Box, elements.Room }, {}) })
 
 function M.middle(child, _, room)
 	--: is(child, elements.Child)

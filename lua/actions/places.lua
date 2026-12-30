@@ -14,23 +14,23 @@ M.WANTS = "place"
 
 function M.value(folder, name)
 	--: is(folder, String); is(name, String)
+	--: returns(json.Json)
 	return { is = "object", fields = { folder = folder, name = name } }
 end
---: is_function(M.value, { String, String }, { json.Json })
 
 function M.param(begins)
 	--: is(begins, Function({ invoking.Args }, { String }))
+	--: returns(invoking.Param)
 	return { name = "to", wants = M.WANTS, label = "Save as", begins = begins }
 end
---: is_function(M.param, { Function({ invoking.Args }, { String }) }, { invoking.Param })
 
 function M.read(value)
 	--: is(value, Optional(json.Json))
+	--: returns(Optional(String), Optional(String))
 	local f = values.fields(value)
 	local folder, name = f.folder, f.name
 	if type(folder) ~= "string" or type(name) ~= "string" or name == "" or name:find("/", 1, true) then return nil, nil end
 	return folder, name
 end
---: is_function(M.read, { Optional(json.Json) }, { Optional(String), Optional(String) })
 
 return M

@@ -44,16 +44,18 @@ local TAKING = ".pdog-taking-"
 
 function M.new(files, view)
 	--: is(files, on_disk.Files); is(view, Function({ String }, { memories.View }))
+	--: returns(StandIns)
 	local function mark_of(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local there = files.status(path)
 		if not there or there.kind ~= "file" and there.kind ~= "link" then return nil end
 		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.kind, there.size, there.mtime, there.mtime_ns, there.number)
 	end
-	--: is_function(mark_of, { String }, { Optional(String) })
 	-- fill(file) -> why it can't be written, or nil
 	local function made(to, fill, coming)
 		--: is(to, String); is(fill, Function({ on_disk.File }, { Optional(String) })); is(coming, Optional(BeforeNaming))
+		--: returns(Optional(Boolean), Optional(String))
 		local ok, trouble = files.make_private(paths.dirname(to))
 		if not ok then return nil, trouble end
 		-- One that an attempt left which was cut off.
@@ -76,9 +78,9 @@ function M.new(files, view)
 		files.remove(new)
 		return nil, reason or "it can't be written"
 	end
-	--: is_function(made, { String, Function({ on_disk.File }, { Optional(String) }), Optional(BeforeNaming) }, { Optional(Boolean), Optional(String) })
 	local function copied(from, to, coming)
 		--: is(from, String); is(to, String); is(coming, Optional(BeforeNaming))
+		--: returns(Optional(Boolean), Optional(String))
 		local read, why = files.open(from)
 		if not read then return nil, why end
 		local size, at = read:size() or 0, 0
@@ -95,9 +97,9 @@ function M.new(files, view)
 		read:close()
 		return ok, trouble
 	end
-	--: is_function(copied, { String, String, Optional(BeforeNaming) }, { Optional(Boolean), Optional(String) })
 	local function is_same_file(one, other)
 		--: is(one, String); is(other, String)
+		--: returns(Boolean)
 		local first, second = files.open(one), files.open(other)
 		local size = first and first:size()
 		local is_so, at = first ~= nil and second ~= nil and size ~= nil and size == second:size(), 0
@@ -111,10 +113,10 @@ function M.new(files, view)
 		if second then second:close() end
 		return is_so
 	end
-	--: is_function(is_same_file, { String, String }, { Boolean })
 	-- Calls each(name, kind) for all that isn't a folder, and into(name) for folders, before what is in them.
 	local function walk(path, inside, each, into)
 		--: is(path, String); is(inside, String); is(each, Function({ String, String }, {})); is(into, Function({ String }, {}))
+		--: returns()
 		for _, one in ipairs(files.list(path) or {}) do
 			local name = inside .. one.name
 			local there = files.status(path .. "/" .. one.name)
@@ -125,17 +127,17 @@ function M.new(files, view)
 			elseif there.kind ~= "other" then each(name, there.kind) end
 		end
 	end
-	--: is_function(walk, { String, String, Function({ String, String }, {}), Function({ String }, {}) }, {})
 	local function write_marks(stand_in, marks)
 		--: is(stand_in, String); is(marks, Map(String, StandInMarks))
+		--: returns(Boolean)
 		local fields = {} --: is(fields, Map(String, json.Json))
 		for name, one in pairs(marks) do fields[name] = { is = "list", items = { one.folder_mark or "", one.stand_in_mark or "", one.coming_mark or "" } } end
 		-- A name can be any bytes. It isn't to be there half, but it needs no waiting for a disk.
 		return files.replace_file(stand_in .. "/" .. NOTE, json.write_any({ is = "object", fields = fields }), true) == true
 	end
-	--: is_function(write_marks, { String, Map(String, StandInMarks) }, { Boolean })
 	local function read_marks(stand_in)
 		--: is(stand_in, String)
+		--: returns(Map(String, StandInMarks))
 		local out = {} --: is(out, Map(String, StandInMarks))
 		local text = files.read_file(stand_in .. "/" .. NOTE)
 		attempt(function()
@@ -148,9 +150,9 @@ function M.new(files, view)
 		end)
 		return out
 	end
-	--: is_function(read_marks, { String }, { Map(String, StandInMarks) })
 	local function remove_tree(path)
 		--: is(path, String)
+		--: returns()
 		for _, one in ipairs(files.list(path) or {}) do
 			local own = path .. "/" .. one.name
 			local there = files.status(own)
@@ -158,15 +160,15 @@ function M.new(files, view)
 		end
 		files.remove_dir(path)
 	end
-	--: is_function(remove_tree, { String }, {})
 	local function numbered(path, number)
 		--: is(path, String); is(number, Number)
+		--: returns(String)
 		local before, ending = path:match("^(.*[^/])(%.[^./]*)$")
 		return (before or path) .. " " .. ("%d"):format(number) .. (ending or "")
 	end
-	--: is_function(numbered, { String, Number }, { String })
 	local function first_free(path)
 		--: is(path, String)
+		--: returns(String)
 		local number, now = 1, path
 		while not files.is_free(now) do
 			number = number + 1
@@ -174,9 +176,9 @@ function M.new(files, view)
 		end
 		return now
 	end
-	--: is_function(first_free, { String }, { String })
 	local function renamed_in(folder)
 		--: is(folder, String)
+		--: returns(Map(String, String))
 		local out = {} --: is(out, Map(String, String))
 		local text = files.read_file(folder .. "/" .. RENAMED)
 		if text then attempt(function()
@@ -185,7 +187,6 @@ function M.new(files, view)
 		end) end
 		return out
 	end
-	--: is_function(renamed_in, { String }, { Map(String, String) })
 
 	local own = { copy_safely = copied, mark_at = mark_of, write_safely = function(bytes, to, coming)
 		return made(to, function(file)
@@ -276,6 +277,5 @@ function M.new(files, view)
 	end } --: is(own, StandIns)
 	return own
 end
---: is_function(M.new, { on_disk.Files, Function({ String }, { memories.View }) }, { StandIns })
 
 return M

@@ -63,6 +63,7 @@ end
 
 function M.collect(reading, part, text, is_xhtml)
 	--: is(reading, Reading); is(part, Number); is(text, String); is(is_xhtml, Boolean)
+	--: returns(Optional(String))
 	local top, why = tags.read(text, true, is_xhtml)
 	if not top then return why end
 	local by_id, is_note, is_used = {}, {}, {}
@@ -72,6 +73,7 @@ function M.collect(reading, part, text, is_xhtml)
 	local body = top
 	local function look(element)
 		--: is(element, Element)
+		--: returns()
 		for _, one in ipairs(tags.children(element, nil)) do
 			local id = one.attributes.id or one.name == "a" and one.attributes.name or nil
 			if id and not by_id[id] then by_id[id] = one end
@@ -83,7 +85,6 @@ function M.collect(reading, part, text, is_xhtml)
 			look(one)
 		end
 	end
-	--: is_function(look, { Element }, {})
 	look(top)
 	local ids = {} --: is(ids, Map(String, Number))
 	for id, one in pairs(by_id) do ids[id] = one.from end
@@ -92,18 +93,18 @@ function M.collect(reading, part, text, is_xhtml)
 	-- The spaces before it belong to it, so that none are left when it's gone.
 	local function place(from, to)
 		--: is(from, Number); is(to, Number)
+		--: returns(source.BlockPlace)
 		local start = from
 		while start > 0 and text:find("^%s", start) do start = start - 1 end
 		return { part = part, from_source = start, to_source = to, before = text:sub(start + 1, from):match("\n([ \t]*)$") or "" }
 	end
-	--: is_function(place, { Number, Number }, { source.BlockPlace })
 
 	--: Flow = { own = source.Builder, is_after_space = Boolean, is_code = Boolean }
 	local function flow_of(is_code)
 		--: is(is_code, Boolean)
+		--: returns(Flow)
 		return { own = source.texts(part, reading.marks), is_after_space = true, is_code = is_code }
 	end
-	--: is_function(flow_of, { Boolean }, { Flow })
 	local function say(flow, from, to, run)
 		--: is(flow, Flow); is(from, Number); is(to, Number); is(run, String)
 		tags.decoded(text, from, to, true, function(said, at, stop, is_exact)
@@ -221,9 +222,9 @@ function M.collect(reading, part, text, is_xhtml)
 	end
 	local function paragraph(said, marks)
 		--: is(said, String); is(marks, List(Mark))
+		--: returns(documents.TextBlock)
 		return { is = "paragraph", text = said, marks = marks }
 	end
-	--: is_function(paragraph, { String, List(Mark) }, { documents.TextBlock })
 	local function put(out, block, at)
 		--: is(out, List(Block)); is(block, Block); is(at, source.BlockPlace)
 		out[#out + 1] = block
@@ -232,6 +233,7 @@ function M.collect(reading, part, text, is_xhtml)
 
 	local function rows_of(element, rows)
 		--: is(element, Element); is(rows, List(List(documents.Cell)))
+		--: returns()
 		for _, one in ipairs(tags.children(element, nil)) do
 			if one.name == "tr" then
 				local cells = {}
@@ -249,18 +251,18 @@ function M.collect(reading, part, text, is_xhtml)
 			elseif one.name == "thead" or one.name == "tbody" or one.name == "tfoot" then rows_of(one, rows) end
 		end
 	end
-	--: is_function(rows_of, { Element, List(List(documents.Cell)) }, {})
 
 	-- Whether a block is in it, however deep, so that it can't be a part of a text.
 	local function holds_blocks(element)
 		--: is(element, Element)
+		--: returns(Boolean)
 		for _, one in ipairs(tags.children(element, nil)) do if is_block(one.name) or holds_blocks(one) then return true end end
 		return false
 	end
-	--: is_function(holds_blocks, { Element }, { Boolean })
 
 	local function one_block(element, out)
 		--: is(element, Element); is(out, List(Block))
+		--: returns()
 		local name, at, go = element.name, place(element.from, element.to), blocks_in
 		if not go or is_note[element] and refers[element.attributes.id or ""] then return end
 		if has_role(element, "endnotes") or has_role(element, "footnotes") then
@@ -270,9 +272,9 @@ function M.collect(reading, part, text, is_xhtml)
 			--: is(notes, List(Element))
 			local function gather(own)
 				--: is(own, Element)
+				--: returns()
 				for _, one in ipairs(tags.children(own, nil)) do if is_note[one] then notes[#notes + 1] = one else gather(one) end end
 			end
-			--: is_function(gather, { Element }, {})
 			gather(element)
 			local are_known = #notes > 0
 			for _, one in ipairs(notes) do are_known = are_known and refers[one.attributes.id or ""] == true end
@@ -309,6 +311,7 @@ function M.collect(reading, part, text, is_xhtml)
 					--: is(inner, List(Block)); is(is_checked, Optional(Boolean))
 					local function box(own, deep)
 						--: is(own, Element); is(deep, Number)
+						--: returns()
 						for i, node in ipairs(own.nodes) do
 							if node.is == "element" then
 								if node.name == "input" and node.attributes.type == "checkbox" then
@@ -319,7 +322,6 @@ function M.collect(reading, part, text, is_xhtml)
 							elseif text:find("^%s*%S", node.from + 1) and (text:find("%S", node.from + 1) or 0) <= node.to then return end
 						end
 					end
-					--: is_function(box, { Element, Number }, {})
 					box(one, 0)
 					go(one, inner)
 					items[#items + 1] = { blocks = inner, is_checked = is_checked }
@@ -345,7 +347,6 @@ function M.collect(reading, part, text, is_xhtml)
 			put(out, { is = "group", what = GROUPS[name] or name, blocks = inner }, at)
 		else go(element, out) end
 	end
-	--: is_function(one_block, { Element, List(Block) }, {})
 
 	blocks_in = function(element, out)
 		--: is(element, Element); is(out, List(Block))
@@ -382,19 +383,21 @@ function M.collect(reading, part, text, is_xhtml)
 	if go then go(body, reading.blocks) end
 	return nil
 end
---: is_function(M.collect, { Reading, Number, String, Boolean }, { Optional(String) })
 
-local function escape(text) return (tags.escaped(text):gsub("\n", "<br/>\n")) end
---: is_function(escape, { String }, { String })
+local function escape(text)
+	--: is(text, String)
+	--: returns(String)
+	return (tags.escaped(text):gsub("\n", "<br/>\n"))
+end
 
 local function person(mark)
 	--: is(mark, Mark)
+	--: returns(String)
 	local by, at = nil, nil
 	--: is(by, Optional(String)); is(at, Optional(Number))
 	if mark.is == "insertion" then by, at = mark.by, mark.at_unix_seconds elseif mark.is == "deletion" then by, at = mark.by, mark.at_unix_seconds else return "" end
 	return (by and ' data-by="' .. tags.escaped(by) .. '"' or "") .. (at and ' datetime="' .. dates.write(at) .. '"' or "")
 end
---: is_function(person, { Mark }, { String })
 
 local function titled(title)
 	--: is(title, Optional(String))
@@ -404,11 +407,12 @@ end
 -- What stands around a text for a mark, but not for notes. nil: HTML has nothing for that.
 function M.around(mark, under, lose)
 	--: is(mark, Mark); is(under, String); is(lose, Lose)
+	--: returns(Optional(nesting.Written))
 	local function both(name, attributes)
 		--: is(name, String); is(attributes, Optional(String))
+		--: returns(nesting.Written)
 		return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", instead = nil }
 	end
-	--: is_function(both, { String, Optional(String) }, { nesting.Written })
 	if mark.is == "look" then return both(TAGS[mark.look] or "span")
 	elseif mark.is == "code" then return both("code")
 	elseif mark.is == "link" then return both("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title))
@@ -437,19 +441,26 @@ function M.around(mark, under, lose)
 	else return nil end
 	return nil
 end
---: is_function(M.around, { Mark, String, Lose }, { Optional(nesting.Written) })
 
-local function reference(name) return '<a href="#' .. name .. '" role="doc-noteref"><sup>' .. (name:match("%d+$") or "*") .. "</sup></a>" end
---: is_function(reference, { String }, { String })
+local function reference(name)
+	--: is(name, String)
+	--: returns(String)
+	return '<a href="#' .. name .. '" role="doc-noteref"><sup>' .. (name:match("%d+$") or "*") .. "</sup></a>"
+end
 
 function M.written(blocks, lose, first_note)
 	--: is(blocks, List(Block)); is(lose, Lose); is(first_note, Number)
+	--: returns(String)
 	local out, count = {}, first_note - 1
 	--: is(out, List(String))
-	local function put(text) out[#out + 1] = text end
-	--: is_function(put, { String }, {})
+	local function put(text)
+		--: is(text, String)
+		--: returns()
+		out[#out + 1] = text
+	end
 	local function inner(list, indent)
 		--: is(list, List(Block)); is(indent, String)
+		--: returns()
 		for _, block in ipairs(list) do
 			local own = documents.text_block(block)
 			if own then
@@ -513,11 +524,9 @@ function M.written(blocks, lose, first_note)
 			else continue end
 		end
 	end
-	--: is_function(inner, { List(Block), String }, {})
 	inner(blocks, "")
 	return table.concat(out)
 end
---: is_function(M.written, { List(Block), Lose, Number }, { String })
 
 -- The first number that no note has yet.
 local function free_note(parts)
@@ -530,6 +539,7 @@ end
 -- Edits for a suggestion. written: the new text
 function M.suggested(place, new, suggestion, written)
 	--: is(place, source.TextPlace); is(new, documents.NewText); is(suggestion, documents.Suggestion); is(written, String)
+	--: returns(Optional(List(source.Edit)), Optional(String))
 	local who = ' data-by="' .. tags.escaped(suggestion.by) .. '"' .. (suggestion.at_unix_seconds and ' datetime="' .. dates.write(suggestion.at_unix_seconds) .. '"' or "")
 	local inserted, edits = "<ins" .. who .. ">" .. written .. "</ins>", {}
 	--: is(edits, List(source.Edit))
@@ -552,20 +562,20 @@ function M.suggested(place, new, suggestion, written)
 	end
 	return edits, nil
 end
---: is_function(M.suggested, { source.TextPlace, documents.NewText, documents.Suggestion, String }, { Optional(List(source.Edit)), Optional(String) })
 
 function M.language(read)
 	--: is(read, Function({ List(String) }, { Optional(Reading), Optional(String) }))
+	--: returns(source.Language)
 	local notes = 1
 	local function strict(blocks, first)
 		--: is(blocks, List(Block)); is(first, Number)
+		--: returns(Optional(String), Optional(String))
 		local lost = nil
 		--: is(lost, Optional(String))
 		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first)
 		if lost then return nil, lost end
 		return text, nil
 	end
-	--: is_function(strict, { List(Block), Number }, { Optional(String), Optional(String) })
 	return {
 		read = function(parts)
 			notes = free_note(parts)
@@ -624,19 +634,19 @@ function M.language(read)
 		mend = function(_, edits) return edits end,
 	}
 end
---: is_function(M.language, { Function({ List(String) }, { Optional(Reading), Optional(String) }) }, { source.Language })
 
 local function read(parts)
 	--: is(parts, List(String))
+	--: returns(Optional(Reading), Optional(String))
 	local reading, text = source.reading(), parts[1] or ""
 	local why = M.collect(reading, 1, text, text:find("^%s*<%?xml") ~= nil)
 	if why then return nil, why end
 	return reading, nil
 end
---: is_function(read, { List(String) }, { Optional(Reading), Optional(String) })
 
 function M.reader(tools)
 	--: is(tools, results.Tools)
+	--: returns(documents.Reader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -647,10 +657,10 @@ function M.reader(tools)
 		return results.later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function(document, its) document.leads_to = source.leads_to(its, source.place_here) end, is_text = true }), none))
 	end }
 end
---: is_function(M.reader, { results.Tools }, { documents.Reader })
 
 function M.writer(tools)
 	--: is(tools, results.Tools)
+	--: returns(documents.Writer)
 	return { formats = { M.FORMAT }, write = function(new, told)
 		--: is(new, documents.New)
 		--: is(told, results.Told(results.WithLosses(String)))
@@ -660,6 +670,5 @@ function M.writer(tools)
 		return results.later(tools, told, results.with_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
 	end }
 end
---: is_function(M.writer, { results.Tools }, { documents.Writer })
 
 return M

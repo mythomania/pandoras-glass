@@ -27,8 +27,11 @@ local SINGLE = 4096
 
 local PLACE = {} --: is(PLACE, Map(String, Number))
 for index, name in ipairs(solid.draw) do PLACE[name] = index - 1 end
-local function place(name) return PLACE[name] or error("a draw has no " .. name) end
---: is_function(place, { String }, { Number })
+local function place(name)
+	--: is(name, String)
+	--: returns(Number)
+	return PLACE[name] or error("a draw has no " .. name)
+end
 
 return function(card, memory, now_ms, is_software)
 	--: is(card, gpu.Card); is(memory, memories.Memory); is(now_ms, Function({}, { Number })); is(is_software, Boolean)
@@ -51,8 +54,11 @@ return function(card, memory, now_ms, is_software)
 		words:set(first + 3, parts)
 		words:set(first + 4, 0)
 	end
-	local function set(at, name, value) words:set(at + place(name), value) end
-	--: is_function(set, { Number, String, Number }, {})
+	local function set(at, name, value)
+		--: is(at, Number); is(name, String); is(value, Number)
+		--: returns()
+		words:set(at + place(name), value)
+	end
 	for at = 0, solid.DRAW, solid.DRAW do
 		set(at, "matrix", 4 * matrix)
 		set(at, "alpha", solid.alphas.blend)
@@ -98,13 +104,13 @@ return function(card, memory, now_ms, is_software)
 	-- How long these steps take, or nil and why it isn't known.
 	local function timed(steps)
 		--: is(steps, List(gpu.Step))
+		--: returns(Optional(Number), Optional(String))
 		local since = now_ms()
 		local ticket, trouble = card:run(steps)
 		if not ticket then return nil, trouble end
 		if ticket:wait(LONGEST_MS) ~= "done" then return nil, "the card is gone, or hangs" end
 		return now_ms() - since, nil
 	end
-	--: is_function(timed, { List(gpu.Step) }, { Optional(Number), Optional(String) })
 	local uploaded, trouble = timed({ { kind = "upload", from = texels, into = texture, parts = { { at = 0, x = 0, y = 0, w = TEXTURE, h = TEXTURE } } } })
 	if not uploaded then return nil, trouble end
 
@@ -113,6 +119,7 @@ return function(card, memory, now_ms, is_software)
 	for i = 0, 3 do bits:floats():set(#solid.constants + 5 * i, 1) end
 	local function draws(at, count, how_many)
 		--: is(at, Number); is(count, Number); is(how_many, Number)
+		--: returns(List(gpu.Step))
 		local constants = { at }
 		--: is(constants, List(Number))
 		for i = 1, solid.CONSTANTS - 1 do constants[i + 1] = bits:get(i) end
@@ -122,10 +129,10 @@ return function(card, memory, now_ms, is_software)
 		for i = 1, how_many do list[i] = { records = records, count = count, picture = i % 2 == 1 and texture or nil, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, pixels = math.huge, index_at = 0, index_size = 0, constants = constants } end
 		return { { kind = "solid", into = into, clear = true, draws = list } }
 	end
-	--: is_function(draws, { Number, Number, Number }, { List(gpu.Step) })
 	-- For one of what steps_of(n) has n of.
 	local function cost(few, many, steps_of)
 		--: is(few, Number); is(many, Number); is(steps_of, Function({ Number }, { List(gpu.Step) }))
+		--: returns(Optional(Number), Optional(String))
 		local n = few
 		while true do
 			local took, why_not = timed(steps_of(n))
@@ -134,7 +141,6 @@ return function(card, memory, now_ms, is_software)
 			n = math.min(many, n * GROWS)
 		end
 	end
-	--: is_function(cost, { Number, Number, Function({ Number }, { List(gpu.Step) }) }, { Optional(Number), Optional(String) })
 	-- Nothing is refused while it's measured.
 	card:measured({ fragment = 0, vertex = 0, draw = 0, longest = 0 })
 	local triangle, no_triangle = cost(FEW, MANY, function(n) return draws(0, 3 * n, 1) end)

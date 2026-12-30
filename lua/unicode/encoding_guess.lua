@@ -21,17 +21,18 @@ local AHEAD = 0.2
 
 local function set_of(text)
 	--: is(text, String)
+	--: returns(Set(String))
 	local out = {} --: is(out, Set(String))
 	for letter in text:gmatch("[\192-\255][\128-\191]*") do out[letter] = true end
 	return out
 end
---: is_function(set_of, { String }, { Set(String) })
 
 -- What a letter can be in a language: "small", "often" (also small), "large". A large one that is often used counts as such in "OFTEN".
 --: Known = { encodings = List(String), kinds = Map(String, String), is_latin = Boolean }
 local languages = nil --: is(languages, Optional(List(Known)))
 local signs = set_of(SIGNS)
 local function known_languages()
+	--: returns(List(Known))
 	local before = languages
 	if before then return before end
 	local out = {} --: is(out, List(Known))
@@ -51,11 +52,11 @@ local function known_languages()
 	languages = out
 	return out
 end
---: is_function(known_languages, {}, { List(Known) })
 
 -- The lines that have more than ASCII.
 local function sample_of(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	local out, size, at = {}, 0, bytes:find("[\128-\255]")
 	--: is(out, List(String))
 	while at and size < MOST do
@@ -74,11 +75,11 @@ local function sample_of(bytes)
 	end
 	return table.concat(out, "\n")
 end
---: is_function(sample_of, { String }, { String })
 
 -- How well the letters of a text are those of a language: 1 at best.
 local function score_of(text, one)
 	--: is(text, String); is(one, Known)
+	--: returns(Optional(Number))
 	local sum, count = 0, 0
 	for before, run, after in text:gmatch("([%z\1-\127]?)([\128-\255]+)([%z\1-\127]?)") do
 		--: is(before, String); is(run, String); is(after, String)
@@ -105,14 +106,15 @@ local function score_of(text, one)
 	end
 	return count > 0 and sum / count or nil
 end
---: is_function(score_of, { String, Known }, { Optional(Number) })
 
 -- Two bytes a letter ----------------------------------------------------------------------------------------------
 
 -- Whether a code is one of those that are used all the time: signs, the scripts of the language, and the first of the two levels in which the standards sort the others.
 --: Double = { id = String, code = String, is_usual = Function({ Number, Number }, { Boolean }), is_kana = Function({ Number, Number }, { Boolean }) }
-local function never() return false end
---: is_function(never, {}, { Boolean })
+local function never()
+	--: returns(Boolean)
+	return false
+end
 local DOUBLES = {
 	{ id = "euc-kr", code = "[\129-\254][A-Za-z\129-\254]", is_usual = function(a, b) return b >= 0xA1 and (a >= 0xB0 and a <= 0xC8 or a == 0xA1 or a == 0xA3) end, is_kana = never },
 	{ id = "gb18030", code = "[\129-\254][@-~\128-\254]", is_usual = function(a, b) return b >= 0xA1 and (a >= 0xB0 and a <= 0xD7 or a == 0xA1 or a == 0xA3) end, is_kana = never },
@@ -125,6 +127,7 @@ local DOUBLES = {
 -- nil: something doesn't fit.
 local function double_score(sample, one, letter_of)
 	--: is(sample, String); is(one, Double); is(letter_of, Function({ String, String }, { Optional(String) }))
+	--: returns(Optional(Number))
 	local count, usual, kana, fits = 0, 0, 0, true
 	local pattern, is_japanese = "^" .. one.code, one.id == "shift_jis" or one.id == "euc-jp"
 	for run in sample:gmatch("[\128-\255][\48-\255]*") do
@@ -157,15 +160,18 @@ local function double_score(sample, one, letter_of)
 	if is_japanese and kana / count < 0.05 then score = score * 0.65 end
 	return score
 end
---: is_function(double_score, { String, Double, Function({ String, String }, { Optional(String) }) }, { Optional(Number) })
 
 -- Others ----------------------------------------------------------------------------------------------------------
 
-local function has_controls(text) return text:find("[%z\1-\8\14-\26\28-\31\127]") ~= nil end
---: is_function(has_controls, { String }, { Boolean })
+local function has_controls(text)
+	--: is(text, String)
+	--: returns(Boolean)
+	return text:find("[%z\1-\8\14-\26\28-\31\127]") ~= nil
+end
 -- Without a mark: the higher bytes of spaces, line ends and Latin letters are 0, and they are all on the same side.
 local function utf16(bytes, decoded)
 	--: is(bytes, String); is(decoded, Function({ String, String }, { String }))
+	--: returns(Optional(String))
 	if not bytes:find("%z") then return nil end
 	local sample = bytes:sub(1, 4096)
 	sample = sample:sub(1, #sample - #sample % 2)
@@ -175,17 +181,16 @@ local function utf16(bytes, decoded)
 	end
 	return nil
 end
---: is_function(utf16, { String, Function({ String, String }, { String }) }, { Optional(String) })
 -- UTF-8 where some bytes are damaged, such as a log that was cut: letters of several bytes that fit are rare in other encodings.
 local function is_mostly_utf8(sample)
 	--: is(sample, String)
+	--: returns(Boolean)
 	local rest, fit = sample:gsub("[\194-\223][\128-\191]", ""):gsub("[\224-\239][\128-\191][\128-\191]", ""), 0
 	rest = rest:gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", "")
 	local _, wrong = rest:gsub("[\128-\255]", "")
 	for _ in sample:gmatch("[\194-\244][\128-\191]+") do fit = fit + 1 end
 	return fit > wrong
 end
---: is_function(is_mostly_utf8, { String }, { Boolean })
 
 return function(decode, letter_of)
 	--: is(decode, Function({ String, String }, { String })); is(letter_of, Function({ String, String }, { Optional(String) }))

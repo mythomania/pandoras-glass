@@ -71,6 +71,7 @@ local MOST = 300
 local seen = nil --: is(seen, Optional(Function({ folders.Folder }, { folders.Folder })))
 local function without(told)
 	--: is(told, results.Told(results.Part(folders.Entry)))
+	--: returns(results.Told(results.Part(folders.Entry)))
 	local function hear(listed)
 		--: is(listed, results.Result(results.Part(folders.Entry)))
 		if listed.is ~= "done" then return told(listed) end
@@ -89,20 +90,21 @@ local function without(told)
 	--: is(hear, results.Told(results.Part(folders.Entry)))
 	return hear
 end
---: is_function(without, { results.Told(results.Part(folders.Entry)) }, { results.Told(results.Part(folders.Entry)) })
 local function visible(folder)
 	--: is(folder, folders.Folder)
+	--: returns(folders.Folder)
 	return { list = function(told) return folder.list(without(told)) end, find_one = folder.find_one }
 end
---: is_function(visible, { folders.Folder }, { folders.Folder })
 seen = visible
 
 -- The part of a folder that `wanted` names. It lists the folder, so what the folder leaves out stays left out. A folder on the way to something is an entry of it
 -- as well, as there is no other way to what is in it; whoever asked takes of what is found only what was asked about.
 local function only_these(tools, folder, wanted)
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(wanted, Wanted)
+	--: returns(folders.Folder)
 	local function some(told)
 		--: is(told, results.Told(results.Part(folders.Entry)))
+		--: returns(results.Told(results.Part(folders.Entry)))
 		local function hear(listed)
 			--: is(listed, results.Result(results.Part(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
@@ -125,14 +127,13 @@ local function only_these(tools, folder, wanted)
 		--: is(hear, results.Told(results.Part(folders.Entry)))
 		return hear
 	end
-	--: is_function(some, { results.Told(results.Part(folders.Entry)) }, { results.Told(results.Part(folders.Entry)) })
 	return { list = function(told) return folder.list(some(told)) end, find_one = folder.find_one }
 end
---: is_function(only_these, { results.Tools, folders.Folder, Wanted }, { folders.Folder })
 
 -- What of the folder at `root` these paths name; nil: nothing.
 local function wanted_below(top, root, only, with_inside)
 	--: is(top, Optional(Wanted)); is(root, String); is(only, List(String)); is(with_inside, Boolean)
+	--: returns(Optional(Wanted))
 	local base = root:sub(-1) == "/" and root or root .. "/"
 	for _, path in ipairs(only) do
 		if path:sub(1, #base) ~= base then continue end
@@ -148,11 +149,11 @@ local function wanted_below(top, root, only, with_inside)
 	end
 	return top
 end
---: is_function(wanted_below, { Optional(Wanted), String, List(String), Boolean }, { Optional(Wanted) })
 
 local function line_with(text, word)
 	--: is(text, String)
 	--: is(word, Optional(String))
+	--: returns(Optional(String))
 	local first = word and word:lower()
 	if not first then return nil end
 	local at = text:lower():find(first, 1, true)
@@ -162,18 +163,18 @@ local function line_with(text, word)
 	while from < at and (text:byte(from) or 0) >= 128 and (text:byte(from) or 0) < 192 do from = from + 1 end
 	return words_of.line(text:sub(from, from + 200):gsub("[\192-\255]?[\128-\191]*$", ""))
 end
---: is_function(line_with, { String, Optional(String) }, { Optional(String) })
 
 local function has_all(text, words)
 	--: is(text, String); is(words, List(String))
+	--: returns(Boolean)
 	for _, word in ipairs(words) do if not text:find(word, 1, true) then return false end end
 	return true
 end
---: is_function(has_all, { String, List(String) }, { Boolean })
 
 -- folded: the words as in unicode.texts' fold. names: of the folders around it. nil: it doesn't fit
 local function rank_of(name, names, folded)
 	--: is(name, String); is(names, List(String)); is(folded, List(String))
+	--: returns(Optional(Number))
 	local own, first = unicode_texts.fold(name), folded[1]
 	if not first then return nil end
 	local whole = table.concat(folded, " ")
@@ -185,10 +186,10 @@ local function rank_of(name, names, folded)
 	if not is_in_name then return nil end
 	return has_all(unicode_texts.fold(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
 end
---: is_function(rank_of, { String, List(String), List(String) }, { Optional(Number) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Look)
 	local reach = o.reach
 	return function(words, add, told_end, reads_what, only)
 		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String)); is(only, Optional(Only))
@@ -197,6 +198,7 @@ function M.new(o)
 		-- Only says why a file was found, so any of the properties that fit will do.
 		local function line_of(all)
 			--: is(all, List(property.Property))
+			--: returns(Optional(String))
 			for _, wanted in ipairs(conditions) do
 				local name = wanted.is ~= "not" and wanted.is ~= "any of" and wanted.name or nil
 				for _, one in ipairs(all) do
@@ -210,7 +212,6 @@ function M.new(o)
 			end
 			return nil
 		end
-		--: is_function(line_of, { List(property.Property) }, { Optional(String) })
 		local reads, read_properties = o.read_properties, nil --: is(read_properties, Optional(file_finding.ReadProperties))
 		if reads then
 			read_properties = { version = reads.version, read = function(file, name, told)
@@ -280,6 +281,7 @@ function M.new(o)
 		for i, word in ipairs(plain) do folded[i] = unicode_texts.fold(word) end
 		local function found_of(root, entry, names, rank)
 			--: is(root, Root); is(entry, folders.Entry); is(names, List(String)); is(rank, Number)
+			--: returns(Optional(Found))
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
 			for _, name in ipairs(names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
 			local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
@@ -289,10 +291,10 @@ function M.new(o)
 			local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
 			return { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil, rank = rank }
 		end
-		--: is_function(found_of, { Root, folders.Entry, List(String), Number }, { Optional(Found) })
 		-- The same of a name that is kept. Whether it's a file or something else that isn't a folder shows when it's opened.
 		local function found_by_name(root, hit, rank)
 			--: is(root, Root); is(hit, known_names.Hit); is(rank, Number)
+			--: returns(Optional(Found))
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
 			for _, name in ipairs(hit.folder_names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
 			local there = thing.in_folder(reach, at, hit.name)
@@ -302,10 +304,10 @@ function M.new(o)
 			local found = { thing = own, places = places, line = nil, rank = rank } --: is(found, Found)
 			return found
 		end
-		--: is_function(found_by_name, { Root, known_names.Hit, Number }, { Optional(Found) })
 		-- By names alone, one folder after the other.
 		local function find_names(next_)
 			--: is(next_, Function({}, {}))
+			--: returns()
 			-- The limit is for each rank, so that a name that is the text isn't left out because many poorer ones came before it.
 			local at, counts, by_words = 0, { 0, 0, 0, 0 }, #folded > 0 and not has_conditions
 			--: is(counts, List(Number))
@@ -348,6 +350,7 @@ function M.new(o)
 				local known = walk.known
 				local function from_known(own)
 					--: is(own, known_names.Known)
+					--: returns()
 					local out = {} --: is(out, List(Found))
 					for _, hit in ipairs(own.find(folded, o.titled)) do
 						local rank, title = rank_of(hit.name, hit.folder_names, folded), hit.title
@@ -362,7 +365,6 @@ function M.new(o)
 					end
 					return next_walk()
 				end
-				--: is_function(from_known, { known_names.Known }, {})
 				if known and known.is_whole() then return from_known(known) end
 				local function heard_names(told)
 					--: is(told, results.Result(results.Part(folder_finding.Found)))
@@ -388,10 +390,10 @@ function M.new(o)
 			end
 			next_walk()
 		end
-		--: is_function(find_names, { Function({}, {}) }, {})
 		-- An index says that a file fits, but not why.
 		local function add_lines(out, entries, next_)
 			--: is(out, List(Found)); is(entries, List(folders.Entry)); is(next_, Function({}, {}))
+			--: returns()
 			local at = 0
 			local function go_on()
 				at = at + 1
@@ -413,7 +415,6 @@ function M.new(o)
 			end
 			go_on()
 		end
-		--: is_function(add_lines, { List(Found), List(folders.Entry), Function({}, {}) }, {})
 		local after_contents = ended
 		local function heard(told)
 			--: is(told, results.Result(results.Part(finding.Arrival(folder_finding.Found))))
@@ -451,6 +452,5 @@ function M.new(o)
 		return steps.running
 	end
 end
---: is_function(M.new, { Options }, { Look })
 
 return M

@@ -26,10 +26,10 @@ function M.trust(library, memory, pem)
 	--: is(library, c_tls.Library)
 	--: is(memory, memories.Memory)
 	--: is(pem, String)
+	--: returns(Optional(Trust))
 	local certificates = library.tls_trust_these(memory.view(pem))
 	return certificates and { library = library, memory = memory, certificates = certificates }
 end
---: is_function(M.trust, { c_tls.Library, memories.Memory, String }, { Optional(Trust) })
 
 local function why(self)
 	--: is(self, Inside)
@@ -64,6 +64,7 @@ end
 
 function Inside:read(count)
 	--: is(count, Number)
+	--: returns(Optional(String), Optional(String))
 	if self.is_closed then return nil, "closed" end
 	local n, code = self.library.tls_read(self.session, self.room:part(0, math.min(count, ROOM)))
 	pump(self)
@@ -79,10 +80,10 @@ function Inside:read(count)
 	if over then return nil, over == "closed" and CUT or over end
 	return "", nil
 end
---: is_function(Inside.read, { Inside, Number }, { Optional(String), Optional(String) })
 
 function Inside:write(data)
 	--: is(data, String)
+	--: returns(Optional(Number), Optional(String))
 	local link, over = self.link, self.over
 	if self.is_closed or not link then return nil, "closed" end
 	if over then return nil, over end
@@ -93,15 +94,14 @@ function Inside:write(data)
 	if n > 0 and n < #data then self.has_more = true end
 	return n, nil
 end
---: is_function(Inside.write, { Inside, String }, { Optional(Number), Optional(String) })
 
 function Inside:watch(on_ready, _)
 	--: is(on_ready, Optional(Function({}, {})))
 	--: is(_, Optional(String))
+	--: returns()
 	self.on_ready = on_ready
 	if on_ready then tell(self) end
 end
---: is_function(Inside.watch, { Inside, Optional(Function({}, {})), Optional(String) }, {})
 
 function Inside:close()
 	if self.is_closed then return end
@@ -123,6 +123,7 @@ function M.upgrade(tools, trust, stream, host, done)
 	--: is(stream, streams.Stream)
 	--: is(host, String)
 	--: is(done, streams.Opened)
+	--: returns(Function({}, {}))
 	local library = trust.library
 	local session = library.tls_open(trust.certificates, host)
 	if not session then
@@ -175,13 +176,13 @@ function M.upgrade(tools, trust, stream, host, done)
 		self:close()
 	end
 end
---: is_function(M.upgrade, { Tools, Trust, streams.Stream, String, streams.Opened }, { Function({}, {}) })
 
 function M.over(tools, trust, reach, host)
 	--: is(tools, Tools)
 	--: is(trust, Trust)
 	--: is(reach, streams.Reach)
 	--: is(host, String)
+	--: returns(streams.Reach)
 	return { name = reach.name, open = function(done)
 		--: is(done, streams.Opened)
 		local stop = function() end
@@ -191,6 +192,5 @@ function M.over(tools, trust, reach, host)
 		return function() stop() end
 	end }
 end
---: is_function(M.over, { Tools, Trust, streams.Reach, String }, { streams.Reach })
 
 return M

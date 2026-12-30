@@ -19,17 +19,18 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 	--: is(rtl, Boolean)
 	--: is(weighted, Optional(Function({ Number }, { layouts.Fonts })))
 	--: is(lettered, Optional(Function({ String }, { Optional(layouts.Fonts) })))
+	--: returns(elements.Person)
 	-- Text is laid out again if it gets another style object.
 	local styles = {} --: is(styles, Map(layouts.Fonts, Map(Number, layouts.Wanted)))
 	local function style_of(fonts, size)
 		--: is(fonts, layouts.Fonts); is(size, Number)
+		--: returns(layouts.Wanted)
 		local by = styles[fonts] or {} --: is(by, Map(Number, layouts.Wanted))
 		local style = by[size] or { fonts = fonts, size = size * scale } --: is(style, layouts.Wanted)
 		by[size] = style
 		styles[fonts] = by
 		return style
 	end
-	--: is_function(style_of, { layouts.Fonts, Number }, { layouts.Wanted })
 	return { rtl = rtl, em = 16 * scale, has_weights = weighted ~= nil, lettered = lettered and function(size, letters)
 		--: is(size, Number)
 		--: is(letters, String)
@@ -46,6 +47,5 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 		return style_of(fonts, size * (own and own.size or 1))
 	end }
 end
---: is_function(M.new, { layouts.Fonts, Number, Boolean, Optional(Function({ Number }, { layouts.Fonts })), Optional(Function({ String }, { Optional(layouts.Fonts) })), Optional(Function({ Optional(String) }, { Optional(Chosen) })) }, { elements.Person })
 
 return M

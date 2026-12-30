@@ -30,6 +30,7 @@ local ZONES = { EST = -5, EDT = -4, CST = -6, CDT = -5, MST = -7, MDT = -6, PST 
 
 local function seconds(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local day, month, year, rest = text:match("(%d%d?) (%a%a%a)%a* (%d%d%d?%d?)(.*)$")
 	local number = MONTHS[(month or ""):lower()]
 	if not day or not year or not rest or not number then return times.seconds(text) or times.seconds(text .. "T00:00:00Z") end
@@ -41,40 +42,39 @@ local function seconds(text)
 	local away = sign and ((tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60) * (sign == "-" and -1 or 1) or (ZONES[rest:match("(%u%u%u)%s*$") or ""] or 0) * 3600
 	return http.days(full, number, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - away
 end
---: is_function(seconds, { String }, { Optional(Number) })
 
 -- "3723", "62:03" or "01:02:03".
 local function length_of(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(Number))
 	if not text or not text:find("^[%d:]+$") then return nil end
 	local all = 0
 	for part in text:gmatch("%d+") do all = all * 60 + (tonumber(part) or 0) end
 	return all
 end
---: is_function(length_of, { Optional(String) }, { Optional(Number) })
 
 local function text_of(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	local own = value ~= nil and schema.fields(value) or nil
 	return schema.text(own and own[""] or value) or ""
 end
---: is_function(text_of, { Optional(Json) }, { String })
 -- One, or several as a list, or none.
 local function each(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	return schema.items(value) or value ~= nil and { value } or {}
 end
---: is_function(each, { Optional(Json) }, { List(Json) })
 
 return function(options)
 	--: is(options, Options)
 	local tools, visitor = options.tools, options.visitor
 	local function without_marks(text)
 		--: is(text, String)
+		--: returns(String)
 		if not text:find("[<&]") then return text end
 		return html.text(options.read_html(text))
 	end
-	--: is_function(without_marks, { String }, { String })
 
 	local function medium(base, from, kind, bytes, duration, label)
 		--: is(base, addresses.Address)
@@ -83,27 +83,28 @@ return function(options)
 		--: is(bytes, Optional(Number))
 		--: is(duration, Optional(Number))
 		--: is(label, String)
+		--: returns(Optional(feeds.Medium))
 		local address = addresses.inside(base, from)
 		if from == "" or not address then return nil end
 		return { is = kind:find("^audio/") and "sound" or kind:find("^video/") and "film" or "other", label = label ~= "" and label or address.path:match("[^/]*$") or "", content_type = kind, size_bytes = bytes ~= 0 and bytes or nil, seconds = duration, height_pixels = nil,
 			save = function(place, told) return saving(tools, visitor, address, place, told) end }
 	end
-	--: is_function(medium, { addresses.Address, String, String, Optional(Number), Optional(Number), String }, { Optional(feeds.Medium) })
 
 	local function read(is, value, base)
 		--: is(is, String)
 		--: is(value, Json)
 		--: is(base, addresses.Address)
+		--: returns(Read)
 		local all = schema.fields(value) or {}
 		--: is(all, schema.Fields)
 		local made = { about = { title = "", text = "", page_address = "" }, entries = {} } --: is(made, Read)
 		local distinct = keys.new()
 		local function whole(text)
 			--: is(text, String)
+			--: returns(String)
 			local address = text ~= "" and addresses.inside(base, text)
 			return address and addresses.write(address) or ""
 		end
-		--: is_function(whole, { String }, { String })
 		local function add(id, title, text, page, authors, tags, published, media)
 			--: is(id, String)
 			--: is(title, String)
@@ -113,13 +114,14 @@ return function(options)
 			--: is(tags, List(String))
 			--: is(published, String)
 			--: is(media, List(feeds.Medium))
+			--: returns()
 			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.of_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.later(tools, told, results.done(media)) end } --: is(entry, feeds.Entry)
 			made.entries[#made.entries + 1] = entry
 		end
-		--: is_function(add, { String, String, String, String, List(String), List(String), String, List(feeds.Medium) }, {})
 		local function texts(list, name)
 			--: is(list, Optional(Json))
 			--: is(name, Optional(String))
+			--: returns(List(String))
 			local own = {}
 			--: is(own, List(String))
 			for _, one in ipairs(each(list)) do
@@ -129,24 +131,23 @@ return function(options)
 			end
 			return own
 		end
-		--: is_function(texts, { Optional(Json), Optional(String) }, { List(String) })
 		if is:find("^Atom") then
 			local function marked(part)
 				--: is(part, Optional(Json))
+				--: returns(String)
 				local fields = schema.fields(part)
 				local kind = fields and schema.text(fields.type) or "text"
 				return kind == "text" and text_of(part) or without_marks(text_of(part))
 			end
-			--: is_function(marked, { Optional(Json) }, { String })
 			local function page_of(links)
 				--: is(links, Optional(Json))
+				--: returns(String)
 				for _, one in ipairs(each(links)) do
 					local link = schema.fields(one)
 					if link and (link.rel == nil or link.rel == "alternate") then return schema.text(link.href) or "" end
 				end
 				return ""
 			end
-			--: is_function(page_of, { Optional(Json) }, { String })
 			made.about = { title = marked(all.title), text = marked(all.subtitle), page_address = whole(page_of(all.link)) }
 			for _, one in ipairs(is == "Atom entry" and { value } or each(all.entry)) do
 				local own = schema.fields(one)
@@ -195,13 +196,13 @@ return function(options)
 		end
 		return made
 	end
-	--: is_function(read, { String, Json, addresses.Address }, { Read })
 
 	-- What it was last, for a site that says that nothing has changed.
 	local last, tag, modified = nil, nil, nil
 	--: is(last, Optional(Read)); is(tag, Optional(String)); is(modified, Optional(String))
 	local function ask(told)
 		--: is(told, results.Told(Read))
+		--: returns(results.Running)
 		local address = addresses.read(options.address)
 		if not address then return results.later(tools, told, results.failed("it isn't an address")) end
 		local parts, status, reason, from, count, headers, after_ms = {}, 0, "", address, 0, {}, nil
@@ -229,11 +230,11 @@ return function(options)
 			told(results.done(made))
 		end })
 	end
-	--: is_function(ask, { results.Told(Read) }, { results.Running })
 	local function entries(told)
+		--: is(told, results.Told(List(feeds.Entry)))
+		--: returns(results.Running)
 		return ask(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
 	end
-	--: is_function(entries, { results.Told(List(feeds.Entry)) }, { results.Running })
 	return { read_about = function(told)
 		return ask(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)

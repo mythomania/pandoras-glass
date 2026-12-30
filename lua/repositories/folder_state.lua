@@ -40,14 +40,15 @@ local RANK = { ignored = 1, new = 2, changed = 3, conflicted = 4 } --: is(RANK, 
 
 function M.worse(a, b)
 	--: is(a, Optional(Status)); is(b, Optional(Status))
+	--: returns(Optional(Status))
 	if not a then return b end
 	if not b then return a end
 	return (RANK[a] or 0) >= (RANK[b] or 0) and a or b
 end
---: is_function(M.worse, { Optional(Status), Optional(Status) }, { Optional(Status) })
 
 function M.first(list)
 	--: is(list, List(FolderStates))
+	--: returns(FolderStates)
 	local first = list[1]
 	local own = { label = first and first.label or "", read = function(path, heard)
 		for _, one in ipairs(list) do
@@ -58,6 +59,5 @@ function M.first(list)
 	end } --: is(own, FolderStates)
 	return own
 end
---: is_function(M.first, { List(FolderStates) }, { FolderStates })
 
 return M

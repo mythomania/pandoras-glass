@@ -32,10 +32,14 @@ local INVALID = "it isn't valid JSON"
 -- The Place of the value that begins at this byte. `own` is that value, so that it's known to be right.
 local function placed(text, at, own, pause)
 	--: is(text, String); is(at, Number); is(own, Json); is(pause, Optional(Function({}, {})))
-	local function space() at = text:match("^[ \t\r\n]*()", at) or at end
-	--: is_function(space, {}, {})
+	--: returns(Place)
+	local function space()
+		--: returns()
+		at = text:match("^[ \t\r\n]*()", at) or at
+	end
 	local function take(own)
 		--: is(own, Json)
+		--: returns(Place)
 		space()
 		if pause then pause() end
 		local is_object, is_list = false, false
@@ -80,49 +84,49 @@ local function placed(text, at, own, pause)
 		place.to_byte = at - 1
 		return place
 	end
-	--: is_function(take, { Json }, { Place })
 	return take(own)
 end
---: is_function(placed, { String, Number, Json, Optional(Function({}, {})) }, { Place })
 
 function M.read(text, pause)
 	--: is(text, String); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(Place), Optional(String))
 	if not text:find("%S") then text = "{}" end
 	local value = json.read(text, DEEPEST, pause)
 	if value == nil then return nil, INVALID end
 	return placed(text, 1, value, pause), nil
 end
---: is_function(M.read, { String, Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
 
 function M.open(text, place)
 	--: is(text, String); is(place, Place)
+	--: returns(Place)
 	if place.is_open then return place end
 	local value = json.read_at(text, place.from_byte, DEEPEST)
 	if value == nil then error("another text", 0) end
 	return placed(text, place.from_byte, value, nil)
 end
---: is_function(M.open, { String, Place }, { Place })
 
 local function closed(from_byte, to_byte, value)
 	--: is(from_byte, Number); is(to_byte, Number); is(value, Json)
+	--: returns(Place)
 	return { from_byte = from_byte, to_byte = to_byte, value = value, is_open = false, fields = NO_FIELDS, items = NO_PLACES, names = NO_NAMES, name_places = NO_PLACES }
 end
---: is_function(closed, { Number, Number, Json }, { Place })
 
 function M.outline(text, each, pause)
 	--: is(text, String); is(each, Map(String, Function({ Number, Json }, {}))); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(Place), Optional(String))
 	if not text:find("%S") then text = "{}" end
 	local at = 1
 	-- Whether this sign comes next; then it's behind that.
 	local function comes(sign)
 		--: is(sign, String)
+		--: returns(Boolean)
 		at = text:match("^[ \t\r\n]*()", at) or at
 		if text:sub(at, at) ~= sign then return false end
 		at = at + 1
 		return true
 	end
-	--: is_function(comes, { String }, { Boolean })
 	local function value_here()
+		--: returns(Optional(Json), Number)
 		at = text:match("^[ \t\r\n]*()", at) or at
 		if pause then pause() end
 		local from_byte = at
@@ -130,7 +134,6 @@ function M.outline(text, each, pause)
 		at = after
 		return value, from_byte
 	end
-	--: is_function(value_here, {}, { Optional(Json), Number })
 	if not comes("{") then return nil, json.read(text, DEEPEST, pause) ~= nil and "it isn't an object" or INVALID end
 	local root = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = {}, items = NO_PLACES, names = {}, name_places = {} } --: is(root, Place)
 	local is_over = comes("}")
@@ -167,11 +170,11 @@ function M.outline(text, each, pause)
 	if text:find("[^ \t\r\n]", at) then return nil, INVALID end
 	return root, nil
 end
---: is_function(M.outline, { String, Map(String, Function({ Number, Json }, {})), Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
 
 -- The first byte after the value that begins here, in a text that is known to be JSON. Nothing is made of the value: json.read_at takes about 300 bytes for each, which is half a gigabyte for the fields of 20,000 objects.
 local function end_of(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	local first, size = byte(text, at), #text
 	if first == QUOTE then
 		local stop = at + 1
@@ -193,21 +196,24 @@ local function end_of(text, at)
 	end
 	return size + 1
 end
---: is_function(end_of, { String, Number }, { Number })
 
 function M.object_with(text, place, set, gone)
 	--: is(text, String); is(place, Place); is(set, Map(String, Json)); is(gone, Set(String))
+	--: returns(Optional(String))
 	local at = place.from_byte
 	local function comes(sign)
 		--: is(sign, String)
+		--: returns(Boolean)
 		at = text:match("^[ \t\r\n]*()", at) or at
 		if text:sub(at, at) ~= sign then return false end
 		at = at + 1
 		return true
 	end
-	--: is_function(comes, { String }, { Boolean })
-	local function between(from_byte, to_byte) return (text:sub(from_byte, to_byte):gsub("[^ \t\r\n]", "")) end
-	--: is_function(between, { Number, Number }, { String })
+	local function between(from_byte, to_byte)
+		--: is(from_byte, Number); is(to_byte, Number)
+		--: returns(String)
+		return (text:sub(from_byte, to_byte):gsub("[^ \t\r\n]", ""))
+	end
 	if not comes("{") then return nil end
 	-- Of each field: where its name begins, where its value begins and ends.
 	local names, starts, values, ends, has = {}, {}, {}, {}, {} --: is(names, List(String)); is(starts, List(Number)); is(values, List(Number)); is(ends, List(Number)); is(has, Set(String))
@@ -236,9 +242,9 @@ function M.object_with(text, place, set, gone)
 	local out, copied = {}, place.from_byte --: is(out, List(String))
 	local function put(from_byte, to_byte, new)
 		--: is(from_byte, Number); is(to_byte, Number); is(new, String)
+		--: returns()
 		out[#out + 1], out[#out + 2], copied = text:sub(copied, from_byte - 1), new, math.max(copied, to_byte + 1)
 	end
-	--: is_function(put, { Number, Number, String }, {})
 	local has_before = false
 	for i, name in ipairs(names) do
 		local value, from_byte, to_byte, before, after = set[name], starts[i] or 0, ends[i] or 0, ends[i - 1], starts[i + 1]
@@ -262,25 +268,28 @@ function M.object_with(text, place, set, gone)
 	out[#out + 1] = text:sub(copied, place.to_byte)
 	return table.concat(out)
 end
---: is_function(M.object_with, { String, Place, Map(String, Json), Set(String) }, { Optional(String) })
 
 function M.changes(text)
 	--: is(text, String)
+	--: returns(Changes)
 	if not text:find("%S") then text = "{}" end
 	--: Pending = { place = Place, values = Map(String, Json), gone = Set(String), new = List(String), removed = Map(Number, Boolean), added = List(Json) }
 	local all, by_place, puts = {}, {}, {} --: is(puts, List({ place = Place, text = String }))
 	--: is(all, List(Pending)); is(by_place, Map(Number, Pending))
 	local function of(place)
 		--: is(place, Place)
+		--: returns(Pending)
 		local own = by_place[place.from_byte]
 		if own then return own end
 		local new = { place = M.open(text, place), values = {}, gone = {}, new = {}, removed = {}, added = {} } --: is(new, Pending)
 		all[#all + 1], by_place[place.from_byte] = new, new
 		return new
 	end
-	--: is_function(of, { Place }, { Pending })
-	local function between(from_byte, to_byte) return (text:sub(from_byte, to_byte):gsub("[^ \t\r\n]", "")) end
-	--: is_function(between, { Number, Number }, { String })
+	local function between(from_byte, to_byte)
+		--: is(from_byte, Number); is(to_byte, Number)
+		--: returns(String)
+		return (text:sub(from_byte, to_byte):gsub("[^ \t\r\n]", ""))
+	end
 
 	return { set = function(object, name, value)
 		local own = of(object)
@@ -294,11 +303,15 @@ function M.changes(text)
 	end, remove = function(list, number) of(list).removed[number] = true end, put = function(place, new) puts[#puts + 1] = { place = place, text = new } end, text = function(pause)
 		local splices = {}
 		--: is(splices, List(Splice))
-		local function put(from_byte, to_byte, new) splices[#splices + 1] = { from_byte = from_byte, to_byte = to_byte, text = new, order = #splices } end
-		--: is_function(put, { Number, Number, String }, {})
+		local function put(from_byte, to_byte, new)
+			--: is(from_byte, Number); is(to_byte, Number); is(new, String)
+			--: returns()
+			splices[#splices + 1] = { from_byte = from_byte, to_byte = to_byte, text = new, order = #splices }
+		end
 		-- starts, ends: of each part of a list or an object. Each that goes takes the comma before it, or the one after it if nothing before it stays.
 		local function write(place, starts, ends, is_gone, new)
 			--: is(place, Place); is(starts, List(Number)); is(ends, List(Number)); is(is_gone, Function({ Number }, { Boolean })); is(new, List(String))
+			--: returns()
 			local has_before = false
 			for i, from_byte in ipairs(starts) do
 				local to_byte, before, after = ends[i] or 0, ends[i - 1], starts[i + 1]
@@ -312,7 +325,6 @@ function M.changes(text)
 			if first and last then gap = second and one and between(one + 1, second - 1) or between(place.from_byte + 1, first - 1) end
 			for i, value in ipairs(new) do put((last or place.from_byte) + 1, last or place.from_byte, ((has_before or i > 1) and "," .. gap or "") .. value) end
 		end
-		--: is_function(write, { Place, List(Number), List(Number), Function({ Number }, { Boolean }), List(String) }, {})
 		for _, one in ipairs(puts) do put(one.place.from_byte, one.place.to_byte, one.text) end
 		for _, own in ipairs(all) do
 			if pause then pause() end
@@ -349,6 +361,5 @@ function M.changes(text)
 		return table.concat(out) .. text:sub(at)
 	end }
 end
---: is_function(M.changes, { String }, { Changes })
 
 return M

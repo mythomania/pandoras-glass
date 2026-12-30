@@ -21,12 +21,13 @@ local STAYS_MS = 10000
 
 function M.open(o, text, clicked)
 	--: is(o, Options); is(text, String); is(clicked, Optional(Function({}, {})))
+	--: returns(Optional(Function({}, {})), Optional(String))
 	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.Opened))
 	local function finish()
+		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	--: is_function(finish, {}, {})
 	-- The window has to be as high as the text when that wraps: nothing in it scrolls. A long word, such as a path, can break a line early, which the last line is for.
 	local wide, lines = 0, 0
 	for part in (text .. "\n"):gmatch("([^\n]*)\n") do
@@ -57,6 +58,5 @@ function M.open(o, text, clicked)
 	if clicked then o.wake(finish, o.now_ms() + STAYS_MS) end
 	return finish
 end
---: is_function(M.open, { Options, String, Optional(Function({}, {})) }, { Optional(Function({}, {})), Optional(String) })
 
 return M

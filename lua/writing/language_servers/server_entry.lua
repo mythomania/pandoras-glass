@@ -26,12 +26,12 @@ local M = {}
 -- For an entry whose server is one installed program.
 function M.installed(name, words)
 	--: is(name, String); is(words, List(String))
+	--: returns(Function({ String, StartLookup }, { Optional(ServerStart) }))
 	return function(_, lookup)
 		--: is(lookup, StartLookup)
 		local path = lookup.find_installed(name)
 		return path and { start_path = path, start_words = words } or nil
 	end
 end
---: is_function(M.installed, { String, List(String) }, { Function({ String, StartLookup }, { Optional(ServerStart) }) })
 
 return M

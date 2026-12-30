@@ -57,6 +57,7 @@ local function named(name, press, input)
 	--: is(name, String)
 	--: is(press, Press)
 	--: is(input, Input)
+	--: returns(String)
 	local how, flags = modifiers(press), input.kitty_flags
 	local letter, number, code = LETTERS[name], NUMBERS[name], CODES[name]
 	if flags > 0 and name == "f3" then letter, number = nil, 13 end
@@ -78,11 +79,11 @@ local function named(name, press, input)
 	if name == "backspace" then return before .. ((press.has_ctrl ~= input.backspace_is_bs) and "\8" or "\127") end
 	return before .. "\27"
 end
---: is_function(named, { String, Press, Input }, { String })
 
 function M.pressed(press, input)
 	--: is(press, Press)
 	--: is(input, Input)
+	--: returns(String)
 	local key = press.key
 	if key.is == "named" then return named(key.name, press, input) end
 	local text, flags = key.text, input.kitty_flags
@@ -104,7 +105,6 @@ function M.pressed(press, input)
 	end
 	return (press.has_alt and "\27" or "") .. out
 end
---: is_function(M.pressed, { Press, Input }, { String })
 
 local BUTTONS = { left = 0, middle = 1, right = 2 }
 --: is(BUTTONS, Map(String, Number))
@@ -116,6 +116,7 @@ function M.pointed(point, input, cell_width, cell_height)
 	--: is(input, Input)
 	--: is(cell_width, Number)
 	--: is(cell_height, Number)
+	--: returns(String)
 	local wish, wheel = input.pointer, WHEEL[point.is]
 	if wish == "none" then
 		-- Where nothing scrolls, as in a pager, the wheel is for the arrow keys.
@@ -145,16 +146,15 @@ function M.pointed(point, input, cell_width, cell_height)
 	if point.column > 223 or point.row > 223 then return "" end
 	return "\27[M" .. char(32 + code) .. char(32 + point.column) .. char(32 + point.row)
 end
---: is_function(M.pointed, { Point, Input, Number, Number }, { String })
 
 function M.pasted(text, input)
 	--: is(text, String)
 	--: is(input, Input)
+	--: returns(String, Boolean)
 	local clean = text:gsub("\r\n", "\r"):gsub("\n", "\r"):gsub("[%z\1-\8\11\12\14-\31\127]", ""):gsub("\194[\128-\159]", "")
 	if input.marks_pasted then return "\27[200~" .. clean .. "\27[201~", false end
 	return clean, clean:find("\r", 1, true) ~= nil
 end
---: is_function(M.pasted, { String, Input }, { String, Boolean })
 
 function M.focused(is_focused, input)
 	--: is(is_focused, Boolean)

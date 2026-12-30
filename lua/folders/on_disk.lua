@@ -77,12 +77,12 @@ return function(options)
 	local function is_same(one, other)
 		--: is(one, Optional(Known))
 		--: is(other, Optional(Known))
+		--: returns(Boolean)
 		if not one or not other then return false end
 		if one.identity == other.identity then return true end
 		-- Inode numbers are reused after deletion, so they only prove identity if there are several hard links.
 		return (one.status.places > 1 or other.status.places > 1) and one.status.number == other.status.number and one.status.device == other.status.device
 	end
-	--: is_function(is_same, { Optional(Known), Optional(Known) }, { Boolean })
 
 	-- Must use the same fields as disk_work's comparison. folders.told_by reads it.
 	local function told_by(status)
@@ -94,6 +94,7 @@ return function(options)
 	local function on(disk, outermost)
 		--: is(disk, disks.Disk)
 		--: is(outermost, String)
+		--: returns(folders.Folder)
 		local M = {}
 
 		local function ask(name, given, is_change, fail, next_)
@@ -102,6 +103,7 @@ return function(options)
 			--: is(is_change, Boolean)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ List(Value) }, {}))
+			--: returns()
 			disk.ask(name, given, function(values, why)
 				if values then return next_(values) end
 				if why then return fail(results.failed(why or "")) end
@@ -109,12 +111,12 @@ return function(options)
 				if is_change then fail({ is = "unclear", why = ended }) else fail({ is = "not now", why = ended, again_in_ms = nil }) end
 			end)
 		end
-		--: is_function(ask, { String, List(Value), Boolean, Function({ results.Trouble }, {}), Function({ List(Value) }, {}) }, {})
 
 		-- Read-only operations can be stopped at any time, because their outcome doesn't matter.
 		local function looking(begin, told)
 			--: is(begin, Function({ results.Told(T) }, {}))
 			--: is(told, results.Told(T))
+			--: returns(Running)
 			local is_over = false
 			local function tell(result)
 				if is_over then return end
@@ -125,15 +127,14 @@ return function(options)
 			begin(tell)
 			return { stop = function() results.later(tools, tell, { is = "stopped" }) end }
 		end
-		--: is_function(looking, { Function({ results.Told(T) }, {}), results.Told(T) }, { Running })
 
 		-- The arguments that identify a folder for disk_work.
 		local function folder_values(where)
 			--: is(where, Where)
+			--: returns(String, Value)
 			if where.is == "outermost" then return where.path, disk_work.OUTERMOST end
 			return where.path, disk_work.to_value(where.status)
 		end
-		--: is_function(folder_values, { Where }, { String, Value })
 		local function below(where, name)
 			--: is(where, Where); is(name, String)
 			return where.path .. (where.path:sub(-1) == "/" and "" or "/") .. name
@@ -146,11 +147,13 @@ return function(options)
 			--: is(from, Number)
 			--: is(count, Optional(Number))
 			--: is(told, results.Told(String))
+			--: returns(Running)
 			local steps, parts, at, last = results.steps_with_progress(), {}, 0, before
 			--: is(parts, List(String)); is(last, Optional(Status))
 			if count and count <= 0 then return results.later(tools, told, results.done("")) end
 			local running = looking(function(tell)
 				local function go_on()
+					--: returns()
 					local size = math.min(PIECE, count and count - at or PIECE)
 					if size <= 0 or steps.is_stopped() then return tell(results.done(table.concat(parts))) end
 					local how, given = "read_now", { full, from + at, size } --: is(given, List(Value))
@@ -166,7 +169,6 @@ return function(options)
 						go_on()
 					end)
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end, told)
 			return { stop = function()
@@ -174,16 +176,15 @@ return function(options)
 				running.stop()
 			end, follow_progress = steps.running.follow_progress }
 		end
-		--: is_function(read, { String, Optional(Status), Number, Optional(Number), results.Told(String) }, { Running })
 
 		local function change(name, given, told)
 			--: is(name, String)
 			--: is(given, List(Value))
 			--: is(told, results.Told(Nothing))
+			--: returns(Running)
 			ask(name, given, true, told, function() told(results.nothing) end)
 			return { stop = function() end }
 		end
-		--: is_function(change, { String, List(Value), results.Told(Nothing) }, { Running })
 
 		-- how, given: "begin" or "begin_again" of disk_work, and its arguments. make: creates the result.
 		local function begin(how, given, make, fail, next_)
@@ -192,6 +193,7 @@ return function(options)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(make, Function({ Status }, { T }))
 			--: is(next_, Function({ results.Writing(T) }, {}))
+			--: returns()
 			ask(how, given, false, fail, function(values)
 				local part, is_open = values[1], true
 				if type(part) ~= "string" then return fail(results.failed("it can't be written")) end
@@ -204,13 +206,13 @@ return function(options)
 					local at = 0
 					local steps = results.steps()
 					local function go_on()
+						--: returns()
 						if steps.is_stopped() then return told({ is = "stopped" }) end
 						if at >= #piece and at > 0 then return told(results.nothing) end
 						local some = piece:sub(at + 1, at + PIECE)
 						at = at + math.max(1, #some)
 						ask("write", { part, some }, false, told, go_on)
 					end
-					--: is_function(go_on, {}, {})
 					go_on()
 					return steps.running
 				end, finish = function(told)
@@ -235,31 +237,30 @@ return function(options)
 				end })
 			end)
 		end
-		--: is_function(begin, { OneOf("begin", "begin_again"), List(Value), Function({ Status }, { T }), Function({ results.Trouble }, {}), Function({ results.Writing(T) }, {}) }, {})
 
 		local function beginning(how, given, make)
 			--: is(how, OneOf("begin", "begin_again"))
 			--: is(given, List(Value))
 			--: is(make, Function({ Status }, { T }))
+			--: returns(Function({ results.Told(results.Writing(T)) }, { Running }))
 			return function(told)
 				begin(how, given, make, told, function(writing) told(results.done(writing)) end)
 				return { stop = function() end }
 			end
 		end
-		--: is_function(beginning, { OneOf("begin", "begin_again"), List(Value), Function({ Status }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
 		-- Fails for invalid names, after this function has returned.
 		local function checked(name, told, next_)
 			--: is(name, String)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, { Running }))
+			--: returns(Running)
 			local problem = folders.problem_of_name(name)
 			if not problem then return next_() end
 			local why = results.failed(problem)
 			tools.wake(function() told(why) end, tools.now_ms())
 			return { stop = function() end }
 		end
-		--: is_function(checked, { String, Function({ results.Trouble }, {}), Function({}, { Running }) }, { Running })
 
 		-- before: the status when it was listed
 		local function rename(full, before, to_folder, to_name, told, next_)
@@ -268,6 +269,7 @@ return function(options)
 			--: is(to_folder, Where); is(to_name, String)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, Status }, {}))
+			--: returns(Running)
 			local to, folder_path, folder_status = below(to_folder, to_name), folder_values(to_folder)
 			ask("rename", { full, disk_work.to_value(before), folder_path, folder_status, to_name }, true, told, function(values)
 				local status = disk_work.to_status(values[1])
@@ -276,22 +278,22 @@ return function(options)
 			end)
 			return { stop = function() end }
 		end
-		--: is_function(rename, { String, Status, Where, String, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 		-- Renames within the current parent folder, whichever that is.
 		local function rename_beside(full, name, before, to_name, told, next_)
 			--: is(full, String); is(name, String); is(before, Status); is(to_name, String)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, Status }, {}))
+			--: returns(Running)
 			local folder_path = full:sub(1, #full - #name - 1)
 			return checked(to_name, told, function() return rename(full, before, { is = "outermost", path = folder_path == "" and "/" or folder_path }, to_name, told, next_) end)
 		end
-		--: is_function(rename_beside, { String, String, Status, String, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 		local function move(full, before, place, told, next_)
 			--: is(full, String)
 			--: is(before, Status)
 			--: is(place, folders.NewPlace)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, Status }, {}))
+			--: returns(Running)
 			return checked(place.name, told, function()
 				local folder = places[place.folder]
 				if not folder then
@@ -301,7 +303,6 @@ return function(options)
 				return rename(full, before, folder, place.name, told, next_)
 			end)
 		end
-		--: is_function(move, { String, Status, folders.NewPlace, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 
 		-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 		function M.file(full, name, status, latest)
@@ -309,11 +310,13 @@ return function(options)
 			--: is(name, String)
 			--: is(status, Status)
 			--: is(latest, Latest)
+			--: returns(files.File)
 			local function changed(now)
+				--: is(now, Status)
+				--: returns(files.File)
 				latest.status = now
 				return M.file(full, name, now, latest)
 			end
-			--: is_function(changed, { Status }, { files.File })
 			local known = { path = full, identity = identities.of(full), status = status } --: is(known, Known)
 			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_work.version_of(status), is_program = status.rights % 128 >= 64,
 				unpacks_before_bytes = nil, loses_if_changed = {},
@@ -351,13 +354,15 @@ return function(options)
 					end)
 				end, told)
 			end
-			local function changing(how) return function(this_property, told)
+			local function changing(how)
+				--: is(how, String)
+				--: returns(Function({ property.Property, results.Told(Nothing) }, { Running }))
+				return function(this_property, told)
 				local _, why = named_texts.write(this_property)
 				-- A property that can't be stored doesn't exist, so removing it succeeds.
 				if why or this_property.is ~= "text" then return results.later(tools, told, how == "remove" and results.nothing or results.failed(why or "")) end
 				return change("change_properties", { full, disk_work.to_value(status), how, this_property.name, this_property.text }, told)
 			end end
-			--: is_function(changing, { String }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
 			own.set_property, own.add_another_property, own.remove_property = changing("set"), changing("add another"), changing("remove")
 			if status.places <= 1 then
 				own.delete_everywhere = function(told)
@@ -373,12 +378,12 @@ return function(options)
 			known_files[own] = known
 			return own
 		end
-		--: is_function(M.file, { String, String, Status, Latest }, { files.File })
 
 		function M.placed(full, name, status)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(status, Status)
+			--: returns(folders.PlacedFile)
 			local latest = { status = status } --: is(latest, Latest)
 			local file = M.file(full, name, status, latest)
 			local make_separate = nil
@@ -403,12 +408,12 @@ return function(options)
 			known_places[own] = full
 			return own
 		end
-		--: is_function(M.placed, { String, String, Status }, { folders.PlacedFile })
 
 		function M.subfolder(full, name, status)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(status, Status)
+			--: returns(folders.Subfolder)
 			local known = { identity = identities.of(full), status = status } --: is(known, KnownFolder)
 			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, told_by = told_by(status), is_same_as = function(other)
 				local known_other = known_folders[other]
@@ -430,24 +435,25 @@ return function(options)
 			places[own] = { is = "listed", path = full, status = status }
 			return own
 		end
-		--: is_function(M.subfolder, { String, String, Status }, { folders.Subfolder })
 
 		-- Of what is neither a file nor a folder.
 		local function removable(full, status)
 			--: is(full, String)
 			--: is(status, Status)
+			--: returns(Function({ results.Told(Nothing) }, { Running }))
 			return function(told) return change("remove", { full, disk_work.to_value(status) }, told) end
 		end
-		--: is_function(removable, { String, Status }, { Function({ results.Told(Nothing) }, { Running }) })
 
 		local function follow(where)
 			--: is(where, Where)
+			--: returns(Optional(Function({ results.Follower(String) }, { Running })))
 			local path, watch = where.path, options.watch
 			if not watch then return nil end
 			return function(follower)
 				local steady, stop, is_over, is_first = results.steady(follower), nil, false, true
 				--: is(stop, Optional(Function({}, {})))
 				local function begin_again()
+					--: returns()
 					if is_over then return end
 					local own, why = watch(path, function(what, name)
 						if is_over then return end
@@ -482,7 +488,6 @@ return function(options)
 						tools.wake(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
 					end, start_telling)
 				end
-				--: is_function(begin_again, {}, {})
 				tools.wake(begin_again, tools.now_ms())
 				return { stop = function()
 					is_over = true
@@ -492,21 +497,22 @@ return function(options)
 				end }
 			end
 		end
-		--: is_function(follow, { Where }, { Optional(Function({ results.Follower(String) }, { Running })) })
 
 		function M.folder(where)
 			--: is(where, Where)
+			--: returns(folders.Folder)
 			local path, was = folder_values(where)
 			local function adding(name)
 				--: is(name, String)
+				--: returns(Function({ results.Told(folders.NewFileWriting) }, { Running }))
 				return beginning("begin", { path, was, name }, function(now)
 					--: is(now, Status)
 					return M.placed(below(where, name), name, now)
 				end)
 			end
-			--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
 			local function entry_of(name, status, leads_to)
 				--: is(name, String); is(status, Status); is(leads_to, String)
+				--: returns(folders.Entry)
 				local full, met = below(where, name), options.met
 				if met then met(full, status) end
 				if status.kind == "file" then return M.placed(full, name, status) end
@@ -514,9 +520,9 @@ return function(options)
 				if status.kind == "link" then return { is = "link", is_hidden = status.is_hidden, told_by = told_by(status), name = name, leads_to = leads_to, remove = removable(full, status) } end
 				return { is = "other", is_hidden = status.is_hidden, told_by = told_by(status), name = name, remove = removable(full, status) }
 			end
-			--: is_function(entry_of, { String, Status, String }, { folders.Entry })
 			local function entry(one)
 				--: is(one, Value)
+				--: returns(Optional(folders.Entry))
 				local status = disk_work.to_status(one)
 				local name, leads_to = nil, nil
 				--: is(name, Optional(Value)); is(leads_to, Optional(Value))
@@ -526,7 +532,6 @@ return function(options)
 				if not status or type(name) ~= "string" then return nil end
 				return entry_of(name, status, type(leads_to) == "string" and leads_to or "")
 			end
-			--: is_function(entry, { Value }, { Optional(folders.Entry) })
 			local function outline(told)
 				--: is(told, Function({ Optional(Outline), String }, {}))
 				ask("list", { path, was }, false, function(trouble) told(nil, results.why(trouble)) end, function(values)
@@ -541,6 +546,7 @@ return function(options)
 					end } --: is(own, Outline)
 					local at = 0
 					local function go_on()
+						--: returns()
 						-- For a few ms, then others have their turn.
 						local until_ms = tools.now_ms() + TURN_MS
 						while at < #packed do
@@ -559,7 +565,6 @@ return function(options)
 						end
 						told(own, "")
 					end
-					--: is_function(go_on, {}, {})
 					go_on()
 				end)
 			end
@@ -588,6 +593,7 @@ return function(options)
 							-- with many names doesn't hold up everything else. from: where in the i-th packed text it goes on; values: that text unpacked.
 							local function part(i, from, values)
 								--: is(i, Number); is(from, Number); is(values, Optional(List(Value)))
+								--: returns(results.Done(results.Part(folders.Entry)))
 								local text, items, until_ms = packed[i], {}, tools.now_ms() + TURN_MS
 								--: is(items, List(folders.Entry))
 								local all = values or type(text) == "string" and apart_values.unpacked(text) or {}
@@ -604,7 +610,6 @@ return function(options)
 								if i >= #packed then return results.part(items, nil) end
 								return results.part(items, function(next_told) return results.later(tools, next_told, part(i + 1, 1, nil)) end)
 							end
-							--: is_function(part, { Number, Number, Optional(List(Value)) }, { results.Done(results.Part(folders.Entry)) })
 							tell(part(1, 1, nil))
 						end)
 					end, told)
@@ -647,17 +652,16 @@ return function(options)
 			places[own], outlines[own] = where, { outline = outline, glance = glance }
 			return own
 		end
-		--: is_function(M.folder, { Where }, { folders.Folder })
 
 		return M.folder({ is = "outermost", path = outermost })
 	end
-	--: is_function(on, { disks.Disk, String }, { folders.Folder })
 
 	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
 	local function copy(entry, place, told, takes)
 		--: is(takes, Optional(Boolean))
 		--: is(entry, OneOf(folders.PlacedFile, folders.Subfolder)); is(place, folders.NewPlace)
 		--: is(told, results.Told(results.WithLosses(results.Nothing)))
+		--: returns(Optional(Running))
 		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
 		if entry.is == "file" then
 			local known = known_files[entry.file]
@@ -685,6 +689,7 @@ return function(options)
 			if not id then return fail(why) end
 			local is_late = false
 			local function go_on()
+				--: returns()
 				if is_stopped and not is_late then
 					return disk.ask("stop_copying", { id }, function() finish({ is = "stopped" }) end)
 				end
@@ -708,39 +713,39 @@ return function(options)
 					finish(results.with_losses(results.nothing.value, losses))
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 		return { stop = function() is_stopped = true end, follow_progress = steps.running.follow_progress }
 	end
-	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(Running) })
 
 	-- As space_use.walk, in the process of the disk. With what it has so far every USES_MS, as that is all that it keeps.
 	local function measure(path, share, most_depth, hear)
 		--: is(path, String); is(share, Number); is(most_depth, Number); is(hear, Function({ space_use.State }, {}))
+		--: returns(Function({}, {}))
 		local disk, is_over, told_at = start(), false, options.now_ms()
 		-- What the disk's process calls the pass while it has one.
 		local measured = nil --: is(measured, Optional(Value))
 		disk.hold()
 		local function finish(state)
 			--: is(state, space_use.State)
+			--: returns()
 			if is_over then return end
 			is_over = true
 			disk.let_go()
 			hear(state)
 		end
-		--: is_function(finish, { space_use.State }, {})
 		local function fail(why)
 			--: is(why, Optional(String))
+			--: returns()
 			finish({ uses = {}, files = 0, bytes = 0, is_done = true, why = why or "the process for disk access ended unexpectedly" })
 		end
-		--: is_function(fail, { Optional(String) }, {})
 		disk.ask("begin_measure", { path, disk_work.OUTERMOST, share, most_depth }, function(begun, why)
 			local id = begun and begun[1]
 			if not id then return fail(why) end
 			if is_over then return disk.ask("stop_measuring", { id }, function() end) end
 			measured = id
 			local function go_on()
+				--: returns()
 				local with_uses = options.now_ms() - told_at >= USES_MS
 				disk.ask("go_on_measuring", { id, with_uses }, function(got, trouble)
 					if is_over then return end
@@ -764,7 +769,6 @@ return function(options)
 					told_at = options.now_ms()
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 		return function()
@@ -775,7 +779,6 @@ return function(options)
 			disk.let_go()
 		end
 	end
-	--: is_function(measure, { String, Number, Number, Function({ space_use.State }, {}) }, { Function({}, {}) })
 
 	local all = { copy = copy, measure = measure, at = function(path)
 		--: is(path, String)

@@ -37,6 +37,7 @@ local LINES = 22
 -- The sections to expand at first: always the most common ones, with their children, or the first one if there are none of these; then others, as long as there's room for all their lines.
 local function expanded(sections)
 	--: is(sections, List(Entry))
+	--: returns(List(json.Json))
 	local out, is_common, left, has_any = {}, {}, LINES - #sections, false --: is(out, List(json.Json)); is(is_common, Set(String))
 	for _, name in ipairs(interpreting.MOST_COMMON) do is_common[name] = true end
 	for _, one in ipairs(sections) do
@@ -53,21 +54,21 @@ local function expanded(sections)
 	end
 	return out
 end
---: is_function(expanded, { List(Entry) }, { List(json.Json) })
 
 -- Of a font: what is short.
 local function opened_of(sections)
 	--: is(sections, List(Entry))
+	--: returns(List(json.Json))
 	local out = {} --: is(out, List(json.Json))
 	for _, one in ipairs(sections) do if one.entries then out[#out + 1] = "/0/" .. one.name end end
 	return out
 end
---: is_function(opened_of, { List(Entry) }, { List(json.Json) })
 
 return function(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local read_font = kinds.of(around.thing.name) == "font" and o.read_font or nil
 		around.begins(function(begins)
 			if begins.is ~= "done" or not read_font and not recognized.is(begins.value, "picture") then return told(nil) end
@@ -75,6 +76,7 @@ return function(o)
 			-- A long text of a card as the document that the card's own view has for it, with the length that view says.
 			local function render(names, text)
 				--: is(names, List(String)); is(text, String)
+				--: returns(Optional(way.Rendered))
 				local label = names[2]
 				if names[1] ~= CARD or not label or not (CARD_TEXTS[label] or label == GREETINGS or label == EXAMPLES) or #names ~= ((label == GREETINGS or label == "Group only greetings") and 3 or 2) then return nil end
 				if not as_document.is_long(text) then return nil end
@@ -88,11 +90,11 @@ return function(o)
 				end
 				return { content = front .. own, format = "chat_markdown", summary = as_document.counted(cards.words(own), "word", "words") }
 			end
-			--: is_function(render, { List(String), String }, { Optional(way.Rendered) })
 			local has_set = false
 			-- Tells the sections, after the one of what people set, where each name is one line with all that it has.
 			local function tell(all, hear)
 				--: is(all, List(Entry)); is(hear, results.Told(String))
+				--: returns()
 				local set = o.set
 				if not set then
 					sections = all
@@ -114,9 +116,9 @@ return function(o)
 					hear(results.done(entries.write(with)))
 				end)
 			end
-			--: is_function(tell, { List(Entry), results.Told(String) }, {})
 			local function read_with(read, hear)
 				--: is(read, Function({ results.Told(String) }, {})); is(hear, results.Told(String))
+				--: returns()
 				if read_font then
 					return read_font(around.at(), function(all, why)
 						if not all then return hear(results.failed("Can't read this font: " .. (why or "it can't be read") .. ".")) end
@@ -128,7 +130,6 @@ return function(o)
 					o.reading.read(content.value, function(found) tell(found.sections, hear) end)
 				end)
 			end
-			--: is_function(read_with, { Function({ results.Told(String) }, {}), results.Told(String) }, {})
 			read_with(around.read, function(first)
 				if first.is ~= "done" then return told(nil) end
 				local text = first.value
@@ -140,9 +141,9 @@ return function(o)
 				end
 				local function part_of(one)
 					--: is(one, thing.Thing)
+					--: returns(thing.Thing)
 					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
 				end
-				--: is_function(part_of, { thing.Thing }, { thing.Thing })
 				local derived = { is_draft = false, is_derived = true, render = render, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
 					log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.done(text)) end, read_again = function(hear) read_with(around.read_again, hear) end,
 					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
@@ -151,7 +152,6 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local own = { id = "metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by)
 		return shown_by == "picture" or o.read_font ~= nil and kinds.of(name) == "font" and (shown_by == "font" or shown_by == nil) or shown_by == nil and ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
 	end, title = function(name) return "Metadata of " .. name end } } --: is(own, way.Way)

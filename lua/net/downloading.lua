@@ -17,8 +17,10 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Function({ String, Told }, { results.Running }))
 	local function fetch(address, told)
 		--: is(address, String); is(told, Told)
+		--: returns(results.Running)
 		local goal, no = addresses.read(address), nil --: is(no, Optional(String))
 		if not goal or goal.scheme ~= "http" and goal.scheme ~= "https" then
 			told(nil, "only http and https URLs can be downloaded")
@@ -29,12 +31,12 @@ function M.new(o)
 			local was_public = is_public_so_far
 			local function allowed(one)
 				--: is(one, String)
+				--: returns(Boolean)
 				local is_public = dns.is_public(one)
 				if was_public and not is_public then return false end
 				is_public_so_far = is_public_so_far or is_public
 				return true
 			end
-			--: is_function(allowed, { String }, { Boolean })
 			if scheme == "https" then
 				local reach, why = o.secure(host, port, allowed)
 				no = why
@@ -54,9 +56,7 @@ function M.new(o)
 		--: is(ended, results.Told(visiting.Fetched))
 		return visitor.fetch(goal, o.most_bytes, ended)
 	end
-	--: is_function(fetch, { String, Told }, { results.Running })
 	return fetch
 end
---: is_function(M.new, { Options }, { Function({ String, Told }, { results.Running }) })
 
 return M

@@ -12,6 +12,7 @@ local zones = require("times.zones")
 -- nil if there is none in that year.
 local function birthday_in(person, year)
 	--: is(person, people.Person); is(year, Number)
+	--: returns(Optional(Event))
 	local birthday = person.birthday
 	if not birthday then return nil end
 	local born, day = birthday.year, { year = year, month = birthday.month, day = birthday.day } --: is(day, days.Day)
@@ -19,7 +20,6 @@ local function birthday_in(person, year)
 	return { key = year .. " " .. person.key, icalendar = nil, title = person.name, when = { is = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
 		organizer = nil, reminders = {}, series = nil, change = nil, remove = nil, answer = nil }
 end
---: is_function(birthday_in, { people.Person, Number }, { Optional(Event) })
 
 return function(book, here)
 	--: is(book, people.AddressBook)

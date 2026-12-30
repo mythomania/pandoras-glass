@@ -1,7 +1,11 @@
 -- shrink(sources, holds) -> sources: leaves out lines and parts of lines as long as holds(sources) is true.
 local function shrink(sources, holds)
 	--: is(sources, Map(String, String))
+	--: is(holds, Function({ Map(String, String) }, { Optional(Boolean) }))
+	--: returns(Map(String, String))
 	local function copy_with(name, text)
+		--: is(name, String); is(text, String)
+		--: returns(Map(String, String))
 		local result = {}
 		for key, value in pairs(sources) do
 			result[key] = value
@@ -9,10 +13,11 @@ local function shrink(sources, holds)
 		result[name] = text
 		return result
 	end
-	--: is_function(copy_with, { String, String }, { Map(String, String) })
 
 	-- Leaves out runs of the pieces that `split` finds, shorter and shorter ones.
 	local function pass(name, text, split, glue)
+		--: is(name, String); is(text, String); is(split, Function({ String }, { List(String) })); is(glue, String)
+		--: returns(Boolean)
 		local changed = false
 		local pieces = split(text)
 		local size = #pieces
@@ -36,17 +41,19 @@ local function shrink(sources, holds)
 		end
 		return changed
 	end
-	--: is_function(pass, { String, String, Function({ String }, { List(String) }), String }, { Boolean })
 
 	local function lines(text)
+		--: is(text, String)
+		--: returns(List(String))
 		local list = {}
 		for line in (text .. "\n"):gmatch("(.-)\n") do
 			list[#list + 1] = line
 		end
 		return list
 	end
-	--: is_function(lines, { String }, { List(String) })
 	local function tokens(text)
+		--: is(text, String)
+		--: returns(List(String))
 		local list = {}
 		local position = 1
 		while position <= #text do
@@ -60,7 +67,6 @@ local function shrink(sources, holds)
 		end
 		return list
 	end
-	--: is_function(tokens, { String }, { List(String) })
 
 	local changed
 	repeat
@@ -82,5 +88,4 @@ local function shrink(sources, holds)
 	until not changed
 	return sources
 end
---: is_function(shrink, { Map(String, String), Function({ Map(String, String) }, { Optional(Boolean) }) }, { Map(String, String) })
 return shrink

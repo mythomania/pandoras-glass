@@ -17,11 +17,13 @@ local LONGEST = 200
 
 function M.listed(field, go)
 	--: is(field, fields.Field); is(go, Function({ fields.Place }, {}))
+	--: returns(Optional(finders.Listed))
 	local outline = field.outline
 	if not outline then return nil end
 	local known, is_asked, waits = nil, false, nil
 	--: is(known, Optional(List(palettes.Item))); is(is_asked, Boolean); is(waits, Optional(Function({}, {})))
 	local function read()
+		--: returns()
 		is_asked = true
 		outline(function(marks)
 			--: is(marks, List(colorers.Mark))
@@ -37,7 +39,6 @@ function M.listed(field, go)
 			if waits then waits() end
 		end)
 	end
-	--: is_function(read, {}, {})
 	return { title = "Go to symbol", help = "Function, class or heading", nothing = function(words) return not known and "Reading…" or words == "" and "No symbols" or "No symbols with “" .. words .. "”" end, ask = function(words, add)
 		--: is(words, String); is(add, Function({ List(palettes.Item) }, {}))
 		waits = function()
@@ -52,6 +53,5 @@ function M.listed(field, go)
 		return nil
 	end }
 end
---: is_function(M.listed, { fields.Field, Function({ fields.Place }, {}) }, { Optional(finders.Listed) })
 
 return M

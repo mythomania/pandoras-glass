@@ -65,6 +65,7 @@ function M.slowly(on, base, how, told, later, ready)
 	local after, work, missed, is_over = on.content, difference.new(base, on.content, how), {}, false --: is(missed, List(Edit))
 	local unfollow = on:follow(function(from, to, text) missed[#missed + 1] = { from = from, to = to, text = text } end)
 	local function go_on()
+		--: returns()
 		if is_over then return end
 		if not work:step(SLICE) then return later(go_on) end
 		is_over = true
@@ -74,7 +75,6 @@ function M.slowly(on, base, how, told, later, ready)
 		for _, one in ipairs(missed) do own:replaced(one.from, one.to, one.text) end
 		ready(own)
 	end
-	--: is_function(go_on, {}, {})
 	later(go_on)
 	return function()
 		if not is_over then unfollow() end
@@ -107,6 +107,7 @@ end
 
 function Comparison:next(at, dir)
 	--: is(at, Number); is(dir, Number)
+	--: returns(Optional(difference.Region))
 	local regions = self.regions
 	local index = self:first(at)
 	if dir < 0 then return regions[index - 1] end
@@ -114,7 +115,6 @@ function Comparison:next(at, dir)
 	if one and one.from_after <= at then return regions[index + 1] end
 	return one
 end
---: is_function(Comparison.next, { Comparison, Number, Number }, { Optional(difference.Region) })
 
 function Comparison:base_text(region)
 	--: is(region, difference.Region)
@@ -123,6 +123,7 @@ end
 
 function Comparison:words(region)
 	--: is(region, difference.Region)
+	--: returns(Optional(List(difference.Range)), Optional(List(difference.Range)))
 	local found = self.known[region]
 	if not found then
 		local removed, added = nil, nil
@@ -135,7 +136,6 @@ function Comparison:words(region)
 	end
 	return found.removed, found.added
 end
---: is_function(Comparison.words, { Comparison, difference.Region }, { Optional(List(difference.Range)), Optional(List(difference.Range)) })
 
 function Comparison:revert(region)
 	--: is(region, difference.Region)
@@ -154,6 +154,7 @@ end
 
 function Comparison:in_base(at)
 	--: is(at, Number)
+	--: returns(Number)
 	local index = self:first(at)
 	local one = self.regions[index]
 	if one and one.from_after <= at and at < one.to_after then return min(one.to_before, one.from_before + at - one.from_after) end
@@ -161,7 +162,6 @@ function Comparison:in_base(at)
 	local last = self.regions[index - 1]
 	return min(self.base.bytes, at + (last and last.to_before - last.to_after or 0))
 end
---: is_function(Comparison.in_base, { Comparison, Number }, { Number })
 
 function Comparison:set_how(how)
 	--: is(how, difference.How)
@@ -172,6 +172,7 @@ function Comparison:set_how(how)
 end
 
 function Comparison:folds()
+	--: returns(List(Run))
 	local out, content, at = {}, self.after, 0
 	--: is(out, List(Run))
 	local regions = self.regions
@@ -199,7 +200,6 @@ function Comparison:folds()
 	end
 	return out
 end
---: is_function(Comparison.folds, { Comparison }, { List(Run) })
 
 function Comparison:unfold(from)
 	--: is(from, Number)

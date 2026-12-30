@@ -33,25 +33,26 @@ local PAUSE_MS, LOOK_MS = 100, 5000
 
 function M.key(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("[^%w_%-]", function(one)
 		--: is(one, String)
 		return (".%02x"):format(one:byte() or 0)
 	end))
 end
---: is_function(M.key, { String }, { String })
 
 local function row_of(noted)
 	--: is(noted, trashes.Noted)
+	--: returns(Known)
 	local at = noted.trashed_at_unix_seconds
 	local row = { key = M.key(noted.path), name = noted.origin:match("([^/]+)/*$") or noted.origin, properties = { { is = "text", name = trashed.PATH, text = noted.path }, { is = "text", name = trashed.ORIGIN, text = noted.origin } } } --: is(row, Row)
 	if at then row.properties[3] = { is = "time", name = trashed.TRASHED, unix_seconds = at } end
 	local known = { row = row, mark = noted.origin .. "\0" .. tostring(at) } --: is(known, Known)
 	return known
 end
---: is_function(row_of, { trashes.Noted }, { Known })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Optional(trashed.Listing))
 	local list, folders, tools = o.trash.list, o.trash.folders, o.tools
 	if not list or not folders then return nil end
 	local known, is_listed = {}, false --: is(known, Map(String, Known))
@@ -63,6 +64,7 @@ function M.new(o)
 	-- done(rows): all there are now. Followers hear what is different from before.
 	local function look(done)
 		--: is(done, Function({ List(Row) }, {}))
+		--: returns()
 		list(function(all)
 			local now, rows, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
 			for i, noted in ipairs(all) do
@@ -85,9 +87,9 @@ function M.new(o)
 			done(rows)
 		end)
 	end
-	--: is_function(look, { Function({ List(Row) }, {}) }, {})
 
 	local function ask()
+		--: returns()
 		if is_asked then return end
 		is_asked = true
 		tools.wake(function()
@@ -95,9 +97,9 @@ function M.new(o)
 			if #followers > 0 then look(function() end) end
 		end, tools.now_ms() + PAUSE_MS)
 	end
-	--: is_function(ask, {}, {})
 	-- Follows the folders that the trash has now -> whether they are others than before.
 	local function watch()
+		--: returns(Boolean)
 		local wanted, is_other = {}, false --: is(wanted, Set(String))
 		for _, path in ipairs(#followers > 0 and folders() or {}) do wanted[path] = true end
 		for path, one in pairs(watched) do
@@ -114,8 +116,8 @@ function M.new(o)
 		end
 		return is_other
 	end
-	--: is_function(watch, {}, { Boolean })
 	local function look_on()
+		--: returns()
 		if #followers == 0 then
 			looks = nil
 			return
@@ -123,7 +125,6 @@ function M.new(o)
 		if watch() then ask() end
 		tools.wake(look_on, tools.now_ms() + LOOK_MS)
 	end
-	--: is_function(look_on, {}, {})
 
 	local own = { list = function(told)
 		local is_over = false
@@ -132,13 +133,13 @@ function M.new(o)
 			is_over = true
 			local function part(from)
 				--: is(from, Number)
+				--: returns(results.Done(results.Part(Row)))
 				local items = {} --: is(items, List(Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
 				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 				return results.part(items, more, {})
 			end
-			--: is_function(part, { Number }, { results.Done(results.Part(Row)) })
 			results.later(tools, told, part(1))
 		end)
 		return { stop = function()
@@ -179,6 +180,5 @@ function M.new(o)
 	end } --: is(own, trashed.Listing)
 	return own
 end
---: is_function(M.new, { Options }, { Optional(trashed.Listing) })
 
 return M

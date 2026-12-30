@@ -269,6 +269,7 @@ return function(source, include)
 	function number_of(text, base)
 		--: is(text, String)
 		--: is(base, Number)
+		--: returns(Number)
 		text = text:gsub("[%s%(%)]", "")
 		local value, at = nil, 1
 		--: is(value, Optional(Number))
@@ -305,11 +306,11 @@ return function(source, include)
 		end
 		return value or base
 	end
-	--: is_function(number_of, { String, Number }, { Number })
 
 	-- Whether a condition holds, and what comes after it.
 	local function condition(rest)
 		--: is(rest, String)
+		--: returns(Boolean, String)
 		rest = rest:match("^%s*(.*)$") or ""
 		local negated = false
 		if rest:sub(1, 1) == "!" then negated, rest = true, rest:sub(2) end
@@ -335,9 +336,9 @@ return function(source, include)
 		if negated then holds = not holds end
 		return holds, (after:match("^%s*(.*)$") or "")
 	end
-	--: is_function(condition, { String }, { Boolean, String })
 
 	local function next_line()
+		--: returns(Optional(String))
 		while true do
 			local frame = frames[#frames]
 			if not frame then return nil end
@@ -355,7 +356,6 @@ return function(source, include)
 			table.remove(frames)
 		end
 	end
-	--: is_function(next_line, {}, { Optional(String) })
 
 	local run
 
@@ -587,6 +587,7 @@ return function(source, include)
 	function request(name, rest)
 		--: is(name, String)
 		--: is(rest, String)
+		--: returns()
 		name = renamed[name] or name
 		local own = macros[name]
 		if own then
@@ -750,10 +751,10 @@ return function(source, include)
 			repeat line = next_line() until not line or line:find("^[%.']%s*[EP][NE]")
 		end
 	end
-	--: is_function(request, { String, String }, {})
 
 	function run(line)
 		--: is(line, String)
+		--: returns()
 		-- "\}" ends a branch that was taken.
 		if line:find("\\}", 1, true) then
 			line = line:gsub("\\}", "")
@@ -768,7 +769,6 @@ return function(source, include)
 		end
 		text_line(interpolate(line))
 	end
-	--: is_function(run, { String }, {})
 
 	local count = 0
 	while true do

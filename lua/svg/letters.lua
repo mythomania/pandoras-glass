@@ -21,6 +21,7 @@ local SIZE = 1000
 
 local function families_of(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for one in text:gmatch("[^,]+") do
 		local name = one:gsub("^%s*[\"']?%s*", ""):gsub("%s*[\"']?%s*$", ""):gsub("%s+", " ")
@@ -29,14 +30,17 @@ local function families_of(text)
 	if not GENERIC[out[#out] or ""] then out[#out + 1] = "sans-serif" end
 	return out
 end
---: is_function(families_of, { String }, { List(String) })
 
 -- The outline of a glyph as svg.paths has it, 1 high and with y downwards.
 local function path_of(face, gid)
 	--: is(face, Face); is(gid, Number)
+	--: returns(Path)
 	local out, by = {}, 1 / face.units --: is(out, Path)
-	local function put(value) out[#out + 1] = value end
-	--: is_function(put, { Number }, {})
+	local function put(value)
+		--: is(value, Number)
+		--: returns()
+		out[#out + 1] = value
+	end
 	for _, contour in ipairs(face.font:outline(gid) or {}) do
 		local first, count = contour[1], #contour
 		if first then
@@ -61,13 +65,13 @@ local function path_of(face, gid)
 	end
 	return out
 end
---: is_function(path_of, { Face, Number }, { Path })
 
 return function(all)
 	--: is(all, All)
 	local lists, outlines = {}, {} --: is(lists, Map(String, layouts.Fonts)); is(outlines, Map(String, Path))
 	local function fonts_of(families, weight, is_italic)
 		--: is(families, String); is(weight, Number); is(is_italic, Boolean)
+		--: returns(Optional(layouts.Fonts))
 		local key = weight .. (is_italic and "i " or " ") .. families
 		local known = lists[key]
 		if known then return known end
@@ -90,10 +94,10 @@ return function(all)
 		lists[key] = list
 		return list
 	end
-	--: is_function(fonts_of, { String, Number, Boolean }, { Optional(layouts.Fonts) })
 
 	local function shape(key)
 		--: is(key, String)
+		--: returns(Optional(texts.Shaped))
 		local families, weight, is_italic, language, text = texts.unkey(key)
 		local list = fonts_of(families, weight, is_italic)
 		if not list or text == "" then return nil end
@@ -124,6 +128,5 @@ return function(all)
 		end
 		return out
 	end
-	--: is_function(shape, { String }, { Optional(texts.Shaped) })
 	return shape
 end

@@ -21,10 +21,12 @@ local RATIO, PRIOR = 2, 5
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Slots)
 	local count, usage, state = o.count, o.usage, o.state
 	local function own_of(context, initial)
 		--: is(context, String)
 		--: is(initial, Map(Number, String))
+		--: returns(Own)
 		local own, said = state[context], {} --: is(said, List(String))
 		for slot = 1, count do said[slot] = initial[slot] or "" end
 		local began = table.concat(said, " ")
@@ -46,7 +48,6 @@ function M.new(o)
 		o.changed()
 		return new
 	end
-	--: is_function(own_of, { String, Map(Number, String) }, { Own })
 	return {
 		arrange = function(contexts, available, initial)
 			local context, out = contexts[1], {}
@@ -125,6 +126,5 @@ function M.new(o)
 		end,
 	}
 end
---: is_function(M.new, { Options }, { Slots })
 
 return M

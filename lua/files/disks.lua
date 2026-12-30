@@ -31,6 +31,7 @@ return function(opts)
 	end
 	local function end_(process)
 		--: is(process, Process)
+		--: returns()
 		local own = process.link
 		if not own then return end
 		process.link = nil
@@ -44,13 +45,12 @@ return function(opts)
 		local next_ = table.remove(queue, 1)
 		if next_ then next_() end
 	end
-	--: is_function(end_, { Process }, {})
 	local function end_idle()
+		--: returns()
 		local before = opts.now_ms() - IDLE_MS
 		while free[1] and free[1].free_since <= before do end_(free[1]) end
 		opts.wake(end_idle, free[1] and free[1].free_since + IDLE_MS or nil)
 	end
-	--: is_function(end_idle, {}, {})
 	local function nothing() end
 	local function release(process)
 		--: is(process, Process)
@@ -62,6 +62,7 @@ return function(opts)
 		if #free == 1 then opts.wake(end_idle, process.free_since + IDLE_MS) end
 	end
 	local function start()
+		--: returns(Optional(Process), Optional(String))
 		local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
 		if not stream then return nil, why end
 		local read = apart_values.reader()
@@ -82,7 +83,6 @@ return function(opts)
 		all[#all + 1] = process
 		return process, nil
 	end
-	--: is_function(start, {}, { Optional(Process), Optional(String) })
 	local function send(process, name, given, done)
 		--: is(process, Process); is(name, String); is(given, List(Value)); is(done, Done)
 		local own = process.link
@@ -95,6 +95,7 @@ return function(opts)
 	end
 
 	local function disk()
+		--: returns(Disk)
 		local mine, held, asked = nil, 0, {}
 		--: is(mine, Optional(Process)); is(held, Number); is(asked, List({ name = String, given = List(Value), done = Done }))
 		local function rest()
@@ -104,6 +105,7 @@ return function(opts)
 			release(own)
 		end
 		local function go_on()
+			--: returns()
 			if is_closed then return end
 			local own, why = table.remove(free), nil
 			if not own then own, why = start() end
@@ -118,7 +120,6 @@ return function(opts)
 			own.rest, own.ended = rest, function() mine, held = nil, 0 end
 			for _, one in ipairs(all_asked) do send(own, one.name, one.given, one.done) end
 		end
-		--: is_function(go_on, {}, {})
 		local own = { ask = function(name, given, done)
 			--: is(name, String); is(given, List(Value)); is(done, Done)
 			local process = mine
@@ -133,7 +134,6 @@ return function(opts)
 		end } --: is(own, Disk)
 		return own
 	end
-	--: is_function(disk, {}, { Disk })
 	return disk, function()
 		is_closed = true
 		opts.wake(end_idle, nil)

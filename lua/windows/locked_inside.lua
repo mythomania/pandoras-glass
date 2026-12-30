@@ -15,12 +15,14 @@ local MOST_READ = 2 ^ 20
 local function inside(sys, files)
 	--: is(sys, System)
 	--: is(files, List(Read))
+	--: returns(child.Inside)
 	local c, memory = sys.c, sys.memory
 	local MISSING = { [c.SHUT_NO_CONTAINER] = "it isn't in a container", [c.SHUT_HAS_NETWORK] = "its container has a right that it shouldn't have", [c.SHUT_NO_JOB] = "nothing limits its memory",
 		[c.SHUT_HAS_CODE] = "it could make code", [c.SHUT_HAS_WINDOWS] = "it could use what belongs to windows", [c.SHUT_HAS_CHILDREN] = "it could start programs" }
 
 	local function say(written)
 		--: is(written, String)
+		--: returns(Boolean)
 		local bytes, sent = memory.view(written), 0
 		while sent < #written do
 			local n = c.shut_say(bytes:view(sent, #written - sent))
@@ -29,7 +31,6 @@ local function inside(sys, files)
 		end
 		return true
 	end
-	--: is_function(say, { String }, { Boolean })
 	local readable = {} --: is(readable, List(child.Readable))
 	for i, file in ipairs(files) do
 		readable[i] = { size = file.size, read = function(at, room)
@@ -59,6 +60,5 @@ local function inside(sys, files)
 		end } --: is(own, child.Inside)
 	return own
 end
---: is_function(inside, { System, List(Read) }, { child.Inside })
 
 return inside

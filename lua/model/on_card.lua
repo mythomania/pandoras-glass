@@ -50,14 +50,15 @@ local NAMES = {}
 for index, name in ipairs(solid.draw) do NAMES[name] = index - 1 end
 local function named(name)
 	--: is(name, String)
+	--: returns(Number)
 	return NAMES[name] or error("the draws have no " .. name)
 end
---: is_function(named, { String }, { Number })
 
 -- Calls f for each node below the roots that has a mesh, once, parents first.
 local function each_shown(scene, f)
 	--: is(scene, scenes.Scene)
 	--: is(f, Function({ Number, scenes.Node, scenes.Mesh }, {}))
+	--: returns()
 	local waiting, seen = {}, {}
 	--: is(waiting, List(Number)); is(seen, Set(Number))
 	for index = #scene.roots, 1, -1 do waiting[#waiting + 1] = scene.roots[index] end
@@ -72,11 +73,11 @@ local function each_shown(scene, f)
 		end
 	end
 end
---: is_function(each_shown, { scenes.Scene, Function({ Number, scenes.Node, scenes.Mesh }, {}) }, {})
 M.each_shown = each_shown
 
 function M.lay(scene)
 	--: is(scene, scenes.Scene)
+	--: returns(Optional(Layout), Optional(String))
 	local places, at = {}, 0
 	--: is(places, List(Number))
 	for index, buffer in ipairs(scene.buffers) do
@@ -96,19 +97,18 @@ function M.lay(scene)
 	if words * 4 > MOST then return nil, "it is too large for the graphics card" end
 	return { places = places, tables = tables, matrices = matrices, words = words, draws = draws, nodes = nodes }
 end
---: is_function(M.lay, { scenes.Scene }, { Optional(Layout), Optional(String) })
 
 -- The sign of what the upper left 3 x 3 of a matrix does to volumes.
 local function mirrors(m)
 	--: is(m, List(Number))
+	--: returns(Boolean)
 	local function at(i)
 		--: is(i, Number)
+		--: returns(Number)
 		return m[i] or 0
 	end
-	--: is_function(at, { Number }, { Number })
 	return at(1) * (at(6) * at(11) - at(7) * at(10)) - at(5) * (at(2) * at(11) - at(3) * at(10)) + at(9) * (at(2) * at(7) - at(3) * at(6)) < 0
 end
---: is_function(mirrors, { List(Number) }, { Boolean })
 M.mirrors = mirrors
 
 M.fold, M.folded = folds.fold, folds.folded
@@ -117,6 +117,7 @@ function M.write(scene, layout, words, has, fold)
 	--: is(scene, scenes.Scene); is(layout, Layout)
 	--: is(words, memories.UInt32s)
 	--: is(has, Has); is(fold, Fold)
+	--: returns(List(Draw))
 	local floats, world = words:floats(), scenes.calculate_world_matrices(scene)
 	local places = layout.places
 	local opaque, blended = {}, {}
@@ -126,6 +127,7 @@ function M.write(scene, layout, words, has, fold)
 	local function put(at, name, view, parts)
 		--: is(at, Number); is(name, String)
 		--: is(view, Optional(scenes.View)); is(parts, Optional(Number))
+		--: returns(Boolean)
 		local first = at + named(name)
 		for word = first, first + solid.VIEW - 1 do words:set(word, 0) end
 		local kind = view and KINDS[view.kind]
@@ -139,7 +141,6 @@ function M.write(scene, layout, words, has, fold)
 		words:set(first + 4, view.is_normalized and 1 or 0)
 		return true
 	end
-	--: is_function(put, { Number, String, Optional(scenes.View), Optional(Number) }, { Boolean })
 	each_shown(scene, function(index, node, mesh)
 		local given, matrix = world[index] or node.matrix, {}
 		--: is(matrix, List(Number))
@@ -208,11 +209,11 @@ function M.write(scene, layout, words, has, fold)
 	for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
 	return opaque
 end
---: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has, Fold }, { List(Draw) })
 
 function M.bound(scene, has)
 	--: is(scene, scenes.Scene)
 	--: is(has, Has)
+	--: returns(Optional(List(Number)), Optional(List(Number)))
 	local world = scenes.calculate_world_matrices(scene)
 	local least, most = { huge, huge, huge }, { -huge, -huge, -huge }
 	--: is(least, List(Number)); is(most, List(Number))
@@ -241,6 +242,5 @@ function M.bound(scene, has)
 	end
 	return least, most
 end
---: is_function(M.bound, { scenes.Scene, Has }, { Optional(List(Number)), Optional(List(Number)) })
 
 return M

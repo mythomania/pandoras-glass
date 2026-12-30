@@ -24,18 +24,23 @@ local PARTS = set("thead tbody tfoot")
 
 local function is_seen(element)
 	--: is(element, tags.Element)
+	--: returns(Boolean)
 	local style = element.attributes.style
 	return not UNSEEN[element.name] and element.attributes.hidden == nil and not (style and style:lower():find("display%s*:%s*none"))
 end
---: is_function(is_seen, { tags.Element }, { Boolean })
 
 local function text_of(source, element, is_left_out)
 	--: is(source, String); is(element, tags.Element); is(is_left_out, Function({ tags.Element }, { Boolean }))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
-	local function add(one) out[#out + 1] = one:gsub("[ \t\r\n\f]+", " ") end
-	--: is_function(add, { String }, {})
+	local function add(one)
+		--: is(one, String)
+		--: returns()
+		out[#out + 1] = one:gsub("[ \t\r\n\f]+", " ")
+	end
 	local function walk(own)
 		--: is(own, tags.Element)
+		--: returns()
 		for _, node in ipairs(own.nodes) do
 			if node.is == "text" then tags.decoded(source, node.from, node.to, true, add)
 			elseif node.name == "br" then out[#out + 1] = "\n"
@@ -47,30 +52,32 @@ local function text_of(source, element, is_left_out)
 			end
 		end
 	end
-	--: is_function(walk, { tags.Element }, {})
 	walk(element)
 	-- Spaces that can't break a line are how an empty cell or an indentation is written.
 	local all = table.concat(out):gsub("\194\160", " ")
 	return (all:gsub(" *(%z) *", "%1"):gsub("%z+", "\0"):gsub("^%z", ""):gsub("%z$", ""):gsub("%z", "\n"):gsub("^[ \n]+", ""):gsub("[ \n]+$", ""))
 end
---: is_function(text_of, { String, tags.Element, Function({ tags.Element }, { Boolean }) }, { String })
 
 -- LibreOffice says the number itself in sdval, also of a date, where only what is shown makes sense elsewhere. So it's taken if it has the digits that are shown, but for the last, which can be rounded.
 local function number_of(said, shown)
 	--: is(said, String); is(shown, String)
+	--: returns(Optional(Number))
 	local number = tonumber(said)
 	if not number or number ~= number or math.abs(number) == math.huge or shown:find("[/:]") then return nil end
-	local function digits(text) return (text:gsub("[eE].*$", ""):gsub("%D", ""):gsub("^0+", ""):gsub("0+$", "")) end
-	--: is_function(digits, { String }, { String })
+	local function digits(text)
+		--: is(text, String)
+		--: returns(String)
+		return (text:gsub("[eE].*$", ""):gsub("%D", ""):gsub("^0+", ""):gsub("0+$", ""))
+	end
 	local seen, own = digits(shown), digits(("%.15g"):format(number))
 	if not shown:find("%d") or own:sub(1, #seen - 1) ~= seen:sub(1, #seen - 1) then return nil end
 	return number
 end
---: is_function(number_of, { String, String }, { Optional(Number) })
 
 -- A date's sdval is the number of days since 1899-12-30. What is shown can be ambiguous, such as 1/2/2026, so it only confirms that this is a date: it has to contain the year, the day, and the month as a number or a name.
 local function date_of(said, shown)
 	--: is(said, String); is(shown, String)
+	--: returns(Optional(String))
 	local number = tonumber(said)
 	-- Before March 1900, spreadsheets disagree.
 	if not number or not (number >= 61 and number < 2958466) then return nil end
@@ -82,17 +89,17 @@ local function date_of(said, shown)
 	local rest = seconds % 86400
 	return ("%04d-%02d-%02d"):format(year, month, day) .. (rest > 0 and (" %02d:%02d:%02d"):format(math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) or "")
 end
---: is_function(date_of, { String, String }, { Optional(String) })
 
 local function span_of(cell, name)
 	--: is(cell, tags.Element); is(name, String)
+	--: returns(Number)
 	local count = tonumber(((cell.attributes[name] or ""):match("^%s*(%d+)"))) or 1
 	return math.max(1, math.min(WIDEST, count))
 end
---: is_function(span_of, { tags.Element, String }, { Number })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Cells))
 	if #text > MOST_BYTES or not json.is_utf8(text) then return nil end
 	local top = tags.read(text, true, false)
 	if not top then return nil end
@@ -112,11 +119,11 @@ function M.read(text)
 	local lines = {} --: is(lines, List(tags.Element))
 	local function gather(element)
 		--: is(element, tags.Element)
+		--: returns()
 		for _, one in ipairs(tags.children(element, nil)) do
 			if one.name == "tr" then if is_seen(one) then lines[#lines + 1] = one end elseif PARTS[one.name] then gather(one) end
 		end
 	end
-	--: is_function(gather, { tags.Element }, {})
 	gather(table_)
 
 	-- taken: for how many more rows a cell from above covers a column
@@ -159,6 +166,5 @@ function M.read(text)
 	for _, row in ipairs(rows) do for k = #row + 1, wide do row[k] = tables.NOTHING end end
 	return { rows = rows, typed = typed }
 end
---: is_function(M.read, { String }, { Optional(Cells) })
 
 return M

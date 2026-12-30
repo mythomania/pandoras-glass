@@ -62,6 +62,7 @@ return function(options)
 	local function in_turn(told, start)
 		--: is(told, Told)
 		--: is(start, Function({ results.Steps, Told }, {}))
+		--: returns(Running)
 		local steps, is_over, is_started = results.steps(), false, false
 		local function finish(result)
 			--: is(result, results.Result(pages.Page))
@@ -85,12 +86,12 @@ return function(options)
 			tools.wake(function() if is_started then finish({ is = "stopped" }) end end, tools.now_ms())
 		end }
 	end
-	--: is_function(in_turn, { Told, Function({ results.Steps, Told }, {}) }, { Running })
 
 	local function with_session(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Fail)
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		local own = session
 		if own then return next_(own) end
 		steps.now(webdriver.newSession(connection, { body = { capabilities = options.capabilities } }, function(answer, outcome)
@@ -99,7 +100,6 @@ return function(options)
 			next_(answer.value.sessionId)
 		end))
 	end
-	--: is_function(with_session, { results.Steps, Fail, Function({ String }, {}) }, {})
 	local function script(steps, own, text, arguments, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(own, String)
@@ -107,12 +107,12 @@ return function(options)
 		--: is(arguments, List(json.Json))
 		--: is(fail, Fail)
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		steps.now(webdriver.executeScript(connection, { session = own, body = { script = text, args = arguments } }, function(answer, outcome)
 			if not answer then return fail(outcomes.trouble(outcome, true)) end
 			next_(schema.text(answer.value) or "")
 		end))
 	end
-	--: is_function(script, { results.Steps, String, String, List(json.Json), Fail, Function({ String }, {}) }, {})
 
 	local go, page_of
 	-- Once nothing changes any more.
@@ -120,8 +120,10 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(own, String)
 		--: is(told, Told)
+		--: returns()
 		local last, since, first = "", tools.now_ms(), tools.now_ms()
 		local function look()
+			--: returns()
 			if steps.is_stopped() then return end
 			script(steps, own, LOOK, {}, told, function(state)
 				local now = tools.now_ms()
@@ -137,14 +139,13 @@ return function(options)
 				end))
 			end)
 		end
-		--: is_function(look, {}, {})
 		look()
 	end
-	--: is_function(settle, { results.Steps, String, Told }, {})
 	page_of = function(content, address, at)
 		--: is(content, String)
 		--: is(address, addresses.Address)
 		--: is(at, Number)
+		--: returns(pages.Page)
 		local seen = reading.reading(options.read(content), address)
 		local own_address, links, forms = addresses.write(address), {}, {}
 		--: is(links, List(pages.Link)); is(forms, List(pages.Form))
@@ -172,10 +173,10 @@ return function(options)
 		end
 		return { address = own_address, title = seen.title, language = seen.language, text = seen.text, links = links, forms = forms, feeds = seen.feeds, facts = seen.facts }
 	end
-	--: is_function(page_of, { String, addresses.Address, Number }, { pages.Page })
 	go = function(address, told)
 		--: is(address, String)
 		--: is(told, Told)
+		--: returns(Running)
 		return in_turn(told, function(steps, finish)
 			local read = addresses.read(address)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't the address of a web page")) end
@@ -194,7 +195,6 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(go, { String, Told }, { Running })
 	local web = { open = go } --: is(web, pages.Web)
 	return web, function(told)
 		--: is(told, results.Told(results.Nothing))

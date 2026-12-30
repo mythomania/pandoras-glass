@@ -21,6 +21,7 @@ local SLICE_MS, ELEMENTS = 4, 20000
 function M.run(o, scene, views, is_closed, done)
 	--: is(o, Tools); is(scene, scenes.Scene); is(views, Map(Number, memories.View))
 	--: is(is_closed, Function({}, { Boolean })); is(done, Function({ Has, List(String) }, {}))
+	--: returns()
 	local sound = {} --: is(sound, Map(Number, Set(Number)))
 	local mesh, number, checking, damaged = 1, 1, nil, {}
 	--: is(checking, Optional(scenes.Checking)); is(damaged, List(String))
@@ -60,6 +61,5 @@ function M.run(o, scene, views, is_closed, done)
 	end
 	go_on()
 end
---: is_function(M.run, { Tools, scenes.Scene, Map(Number, memories.View), Function({}, { Boolean }), Function({ Has, List(String) }, {}) }, {})
 
 return M

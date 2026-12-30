@@ -26,6 +26,7 @@ local USUAL = 90
 -- By number: 64 numbers in the order of the file.
 local function tables_of(jpeg)
 	--: is(jpeg, crops.Jpeg)
+	--: returns(Map(Number, List(Number)))
 	local out, s = {}, jpeg.bytes --: is(out, Map(Number, List(Number)))
 	for _, one in ipairs(jpeg.segments) do
 		local at = one.from
@@ -41,11 +42,11 @@ local function tables_of(jpeg)
 	end
 	return out
 end
---: is_function(tables_of, { crops.Jpeg }, { Map(Number, List(Number)) })
 
 -- As libjpeg decides it: whether three components are red, green and blue.
 local function is_in_rgb(jpeg)
 	--: is(jpeg, crops.Jpeg)
+	--: returns(Boolean)
 	local s, components, adobe = jpeg.bytes, jpeg.components, nil --: is(adobe, Optional(Number))
 	for _, one in ipairs(jpeg.segments) do
 		if one.marker == APP0 and s:sub(one.from, one.from + 4) == "JFIF\0" then return false end
@@ -55,7 +56,6 @@ local function is_in_rgb(jpeg)
 	local r, g, b = components[1], components[2], components[3]
 	return r ~= nil and g ~= nil and b ~= nil and r.id == 82 and g.id == 71 and b.id == 66
 end
---: is_function(is_in_rgb, { crops.Jpeg }, { Boolean })
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -63,6 +63,7 @@ return function(memory)
 
 	local function like(jpeg, wanted)
 		--: is(jpeg, Optional(crops.Jpeg)); is(wanted, Wanted)
+		--: returns(Form)
 		local light, color, components, tables, quality = 0, 1, {}, {}, wanted.quality --: is(components, List(writing.Component)); is(tables, Map(Number, List(Number)))
 		local is_same, bits, is_rgb = false, 8, false
 		if jpeg then
@@ -109,7 +110,6 @@ return function(memory)
 		end
 		return { step_x = step_x * 8, step_y = step_y * 8, size = size, bits = bits, most = 2 ^ bits - 1, is_rgb = is_rgb, keeps_adobe = is_same, components = components, quantizers = quantizers, by = by }
 	end
-	--: is_function(like, { Optional(crops.Jpeg), Wanted }, { Form })
 
 	-- At most 4 blocks in each direction belong together (B.2.2).
 	local SIDE = 32
@@ -117,6 +117,7 @@ return function(memory)
 	local small = memory.Floats(SIDE * SIDE)
 	local function group(form, pixel, left, top, width, height, out, to)
 		--: is(form, Form); is(pixel, Pixel); is(left, Number); is(top, Number); is(width, Number); is(height, Number); is(out, memories.Int16s); is(to, Number)
+		--: returns()
 		local step_x, step_y, components, middle = form.step_x, form.step_y, form.components, (form.most + 1) / 2
 		local one, two, three, is_rgb, has_colors = full[1], full[2], full[3], form.is_rgb, #components > 1
 		if not one or not two or not three then return end
@@ -173,7 +174,6 @@ return function(memory)
 			end
 		end
 	end
-	--: is_function(group, { Form, Pixel, Number, Number, Number, Number, memories.Int16s, Number }, {})
 
 	return { like = like, group = group }
 end

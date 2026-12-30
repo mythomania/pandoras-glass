@@ -20,45 +20,45 @@ local reading = {}
 
 function reading.SssoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sso)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:o() }
 	--: is(struct, Struct_sso)
 	return struct
 end
---: is_function(reading.SssoE, { wire.Reader }, { Struct_sso })
 
 function reading.aSssoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sso))
 	local list = wire.items(from, 8, reading.SssoE)
 	--: is(list, List(Struct_sso))
 	return list
 end
---: is_function(reading.aSssoE, { wire.Reader }, { List(Struct_sso) })
 
 function reading.StsuoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_tsuo)
 	from:struct()
 	local struct = { item1 = from:t(), item2 = from:s(), item3 = from:u(), item4 = from:o() }
 	--: is(struct, Struct_tsuo)
 	return struct
 end
---: is_function(reading.StsuoE, { wire.Reader }, { Struct_tsuo })
 
 function reading.aStsuoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_tsuo))
 	local list = wire.items(from, 8, reading.StsuoE)
 	--: is(list, List(Struct_tsuo))
 	return list
 end
---: is_function(reading.aStsuoE, { wire.Reader }, { List(Struct_tsuo) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function call.ListTargets(object, options, done)
 	--: is(object, services.Object)

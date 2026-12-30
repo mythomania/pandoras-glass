@@ -55,11 +55,11 @@ local function collect(node, whole, found)
 	--: is(node, tree.Node)
 	--: is(whole, Boolean)
 	--: is(found, List(tree.Node))
+	--: returns()
 	for _, child in ipairs(node.nodes) do
 		if child.el.is or is_text(child) and not whole then found[#found + 1] = child else collect(child, whole, found) end
 	end
 end
---: is_function(collect, { tree.Node, Boolean, List(tree.Node) }, {})
 
 local function below(node)
 	--: is(node, tree.Node)
@@ -71,15 +71,16 @@ end
 
 local function view_of(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(elements.View))
 	local el = node.el
 	if el.kind == "view" and el.is then return el end
 	return nil
 end
---: is_function(view_of, { tree.Node }, { Optional(elements.View) })
 
 -- The `is` in a description, without creating the element.
 local function is_in(el)
 	--: is(el, elements.Element)
+	--: returns(Optional(controls.Is))
 	for _ = 1, 10 do
 		if el.is then return el.is end
 		if el.kind == "part" then
@@ -90,12 +91,12 @@ local function is_in(el)
 	end
 	return nil
 end
---: is_function(is_in, { elements.Element }, { Optional(controls.Is) })
 
 -- For an item that isn't created: the view and the item's key.
 local function unmade(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
+	--: returns(Optional(tree.Node), Optional(elements.View), Optional(String))
 	local above, last = id:match("^(.*)/([^/]*)$")
 	local node = above and self.ui.hub.by_path[above]
 	local view = node and view_of(node)
@@ -105,43 +106,43 @@ local function unmade(self, id)
 	if not there then return nil, nil, nil end
 	return node, view, key
 end
---: is_function(unmade, { Meaning, String }, { Optional(tree.Node), Optional(elements.View), Optional(String) })
 
 -- The node for an id: the part of an item, or the element itself.
 local function node_of(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
+	--: returns(Optional(tree.Node))
 	if id == "" then return self.ui.root end
 	local node = self.ui.hub.by_path[id]
 	if node and node.parent then return node end
 	return nil
 end
---: is_function(node_of, { Meaning, String }, { Optional(tree.Node) })
 
 local function box_of(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(Box))
 	if node.y == -huge or node.sx == -huge or not node.drawn and #node.nodes == 0 then return nil end
 	local x, y, w, h = tree.box_of(node)
 	return { x = x, y = y, w = w, h = h }
 end
---: is_function(box_of, { tree.Node }, { Optional(Box) })
 
 -- Splits the id of a column into its table and its number.
 local function column_in(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
+	--: returns(Optional(String), Optional(String))
 	local above, number = id:match("^(.*[^/])#(%d+)$")
 	local node = above and self.ui.hub.by_path[above]
 	local columns = node and node.el.is and node.el.is.columns
 	return columns and columns[tonumber(number) or 0], above
 end
---: is_function(column_in, { Meaning, String }, { Optional(String), Optional(String) })
 
 -- For a cell that a table draws itself: the table, its cells, the number of columns, the column and the key of the row.
 --: Drawn = { path = String, node = tree.Node, cells = controls.Cells, columns = Number, column = Number, key = String }
 local function drawn(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
+	--: returns(Optional(Drawn))
 	local above, number, key = id:match("^(.-)##(%d+)#(.*)$")
 	local node = above and self.ui.hub.by_path[above]
 	local is = node and node.el.is
@@ -149,15 +150,18 @@ local function drawn(self, id)
 	if not above or not node or not is or not cells or not key then return nil end
 	return { path = above, node = node, cells = cells, columns = #(is.columns or {}), column = tonumber(number) or 0, key = key }
 end
---: is_function(drawn, { Meaning, String }, { Optional(Drawn) })
-local function cell_id(path, column, key) return ("%s##%d#%s"):format(path, column, key) end
---: is_function(cell_id, { String, Number, String }, { String })
+local function cell_id(path, column, key)
+	--: is(path, String); is(column, Number); is(key, String)
+	--: returns(String)
+	return ("%s##%d#%s"):format(path, column, key)
+end
 
 -- What is drawn in a control without elements: the control, what it is, and which one it is.
 --: Within = { path = String, node = tree.Node, one = controls.Inner, index = Number }
 local function within(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
+	--: returns(Optional(Within))
 	local above, key = id:match("^(.-)#~(.*)$")
 	local node = above and self.ui.hub.by_path[above]
 	local inner = node and node.el.is and node.el.is.inner
@@ -167,17 +171,17 @@ local function within(self, id)
 	end
 	return nil
 end
---: is_function(within, { Meaning, String }, { Optional(Within) })
 
 local function inner_of(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(List(controls.Inner)))
 	local inner = node.el.is and node.el.is.inner
 	return inner and inner() or nil
 end
---: is_function(inner_of, { tree.Node }, { Optional(List(controls.Inner)) })
 
 function Meaning:about(id)
 	--: is(id, String)
+	--: returns(Optional(About))
 	local inside = within(self, id)
 	if inside then
 		local box, at = box_of(inside.node), inside.one.box
@@ -230,7 +234,6 @@ function Meaning:about(id)
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
 		count = view and changes.aside(function() return view.source.count() end) or #(inner_of(said) or below(said)) }
 end
---: is_function(Meaning.about, { Meaning, String }, { Optional(About) })
 
 function Meaning:child(id, i)
 	--: is(id, String)
@@ -259,6 +262,7 @@ end
 
 function Meaning:parent(id)
 	--: is(id, String)
+	--: returns(Optional(String), Number)
 	if id == "" then return nil, 0 end
 	local inside = within(self, id)
 	if inside then return inside.path, inside.index end
@@ -290,7 +294,6 @@ function Meaning:parent(id)
 	if item and tree.speaker(item) == above then return item.path, index end
 	return above.path, index
 end
---: is_function(Meaning.parent, { Meaning, String }, { Optional(String), Number })
 
 function Meaning:focus()
 	local path = self.ui.hub.focus
@@ -319,6 +322,7 @@ function Meaning:at(x, y)
 	local id = ""
 	local function into(node)
 		--: is(node, tree.Node)
+		--: returns()
 		if node.sx == -huge or node.y == -huge then return end
 		for i = #node.nodes, 1, -1 do
 			local child = node.nodes[i]
@@ -330,7 +334,6 @@ function Meaning:at(x, y)
 			end
 		end
 	end
-	--: is_function(into, { tree.Node }, {})
 	local tops = self.ui.hub.tops
 	for i = #tops, 1, -1 do
 		local top = tops[i]

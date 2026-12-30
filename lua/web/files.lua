@@ -44,13 +44,13 @@ end
 
 function Files:content(path)
 	--: is(path, String)
+	--: returns(Optional(servers.Content))
 	local there = self.contents[path]
 	if there then return there end
 	local before, its = path:match("^/([%w_]+)%.(%x+)%.js$")
 	if not before or not its or #its ~= 32 or not self.scripts[before] then return nil end
 	return { type = TYPES.js or "", body = "location.reload();\n" }
 end
---: is_function(Files.content, { Files, String }, { Optional(servers.Content) })
 
 M.Files = Files
 

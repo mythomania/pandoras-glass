@@ -97,6 +97,7 @@ local function hits_beside(node, x, y, found)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
+	--: returns()
 	if node.sx == -huge or node.y == -huge then return end
 	local inside = lies_in(node, x, y)
 	if tree.clips(node.el) and not inside then return end
@@ -108,7 +109,6 @@ local function hits_beside(node, x, y, found)
 	end
 	if inside then add(node, found) end
 end
---: is_function(hits_beside, { tree.Node, Number, Number, List(tree.Node) }, {})
 
 -- Elements in node that are composited as a whole. They are above all others in node, the last one on top. Returns true if there is
 -- one at x, y: it covers everything behind it even if nothing in it takes input, as in browsers.
@@ -117,6 +117,7 @@ local function hits_over(node, x, y, found)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
+	--: returns(Boolean)
 	if node.hub.wholes == 0 then return false end
 	local wholes = tree.wholes_in(node)
 	for i = #wholes, 1, -1 do
@@ -137,23 +138,23 @@ local function hits_over(node, x, y, found)
 	end
 	return false
 end
---: is_function(hits_over, { tree.Node, Number, Number, List(tree.Node) }, { Boolean })
 
 local function hits(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
+	--: returns()
 	if tree.as_of(node.el) then hits_whole(node, x, y, found)
 	elseif hits_over(node, x, y, found) then add(node, found) else hits_beside(node, x, y, found) end
 end
---: is_function(hits, { tree.Node, Number, Number, List(tree.Node) }, {})
 
 function hits_whole(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
+	--: returns(Boolean)
 	x, y = tree.inward(node, x, y)
 	if not tree.in_cut(node, x, y) then return false end
 	local covered = hits_over(node, x, y, found)
@@ -165,7 +166,6 @@ function hits_whole(node, x, y, found)
 	if inside then add(node, found) end
 	return covered or inside or #found > 0
 end
---: is_function(hits_whole, { tree.Node, Number, Number, List(tree.Node) }, { Boolean })
 
 -- x, y: in coordinates of the UI.
 local function is_at(node, x, y)
@@ -196,15 +196,15 @@ end
 local function node_of(self, path)
 	--: is(self, Input)
 	--: is(path, Optional(String))
+	--: returns(Optional(tree.Node))
 	return path and self.ui.hub.by_path[path]
 end
---: is_function(node_of, { Input, Optional(String) }, { Optional(tree.Node) })
 
 local function is_of(node)
 	--: is(node, Optional(tree.Node))
+	--: returns(Optional(controls.Is))
 	return node and node.el.is
 end
---: is_function(is_of, { Optional(tree.Node) }, { Optional(controls.Is) })
 
 -- Whether the pointer is on the pressed element, or on its initial position. The press itself can have moved the element, for example because
 -- a focus change affected its surroundings, or because of an unrelated change. But a press on an item belongs to the item and not to the position,
@@ -224,18 +224,19 @@ end
 local function pressable(self, paths)
 	--: is(self, Input)
 	--: is(paths, List(String))
+	--: returns(Optional(String), Optional(controls.Is))
 	for _, path in ipairs(paths) do
 		local is = is_of(node_of(self, path))
 		if is and (is.press or is.drag or is.edit or is.left or is.disabled) then return path, is end
 	end
 	return nil, nil
 end
---: is_function(pressable, { Input, List(String) }, { Optional(String), Optional(controls.Is) })
 
 -- p.x, p.y: in coordinates of the UI. Returns whether node handled it.
 local function point_at(node, p)
 	--: is(node, Optional(tree.Node))
 	--: is(p, controls.Pointing)
+	--: returns(Boolean)
 	local is = is_of(node)
 	local point = is and is.point
 	if not node or not is or not point or is.disabled then return false end
@@ -243,18 +244,18 @@ local function point_at(node, p)
 	p.x, p.y, p.w, p.h = x - node.sx, y - node.sy, node.w, node.h
 	return point(p)
 end
---: is_function(point_at, { Optional(tree.Node), controls.Pointing }, { Boolean })
 
 local function pointing_of(what, x, y, button, how, count, dx, dy)
 	--: is(what, controls.PointingKind); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(How)); is(count, Number); is(dx, Number); is(dy, Number)
+	--: returns(controls.Pointing)
 	return { is = what, button = button, x = x, y = y, w = 0, h = 0, dx = dx, dy = dy, count = count, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, device = how and how.device or "mouse" }
 end
---: is_function(pointing_of, { controls.PointingKind, Number, Number, Optional(String), Optional(How), Number, Number, Number }, { controls.Pointing })
 
 -- The innermost element that takes raw pointer events, unless an element inside of it handles presses.
 local function pointed(self, nodes)
 	--: is(self, Input)
 	--: is(nodes, List(tree.Node))
+	--: returns(Optional(tree.Node))
 	for _, node in ipairs(nodes) do
 		local is = is_of(node)
 		if is and is.point then return node end
@@ -262,7 +263,6 @@ local function pointed(self, nodes)
 	end
 	return nil
 end
---: is_function(pointed, { Input, List(tree.Node) }, { Optional(tree.Node) })
 
 function Input:hover()
 	local gesture, hub = self.gesture, self.ui.hub
@@ -358,6 +358,7 @@ local function leave_tops(self, x, y)
 	--: is(self, Input)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Boolean)
 	local tops = {}
 	--: is(tops, List(tree.Node))
 	for i, top in ipairs(self.ui.hub.tops) do tops[i] = top end
@@ -379,7 +380,6 @@ local function leave_tops(self, x, y)
 	end
 	return true
 end
---: is_function(leave_tops, { Input, Number, Number }, { Boolean })
 
 -- Requests a menu at x, y in the UI from the innermost element that has one.
 local function ask_menu(node, x, y, device)
@@ -387,6 +387,7 @@ local function ask_menu(node, x, y, device)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(device, String)
+	--: returns(Boolean)
 	while node do
 		local is = node.el.is
 		local context = is and is.context
@@ -400,10 +401,10 @@ local function ask_menu(node, x, y, device)
 	end
 	return false
 end
---: is_function(ask_menu, { Optional(tree.Node), Number, Number, String }, { Boolean })
 
 local function pannable(self, nodes)
 	--: is(self, Input); is(nodes, List(tree.Node))
+	--: returns(Boolean)
 	for _, node in ipairs(nodes) do
 		local is = node.el.is
 		local can = is and is.can_pan
@@ -411,10 +412,10 @@ local function pannable(self, nodes)
 	end
 	return false
 end
---: is_function(pannable, { Input, List(tree.Node) }, { Boolean })
 
 function Input:pans(is_on)
 	--: is(is_on, Boolean)
+	--: returns(Boolean)
 	catch_up(self)
 	if is_on then
 		if not self.inside or self.gesture or self.pointing or not pannable(self, self:at(self.x, self.y)) then return false end
@@ -427,7 +428,6 @@ function Input:pans(is_on)
 	self:hover()
 	return was ~= nil and was.is_used
 end
---: is_function(Input.pans, { Input, Boolean }, { Boolean })
 
 function Input:down(x, y, button, how)
 	--: is(x, Number)
@@ -518,15 +518,16 @@ end
 
 local function paintable(node)
 	--: is(node, Optional(tree.Node))
+	--: returns(Optional(controls.Is))
 	local is = is_of(node)
 	if is and is.set and is.press and not is.disabled and (is.checked == "true" or is.checked == "false") then return is end
 	return nil
 end
---: is_function(paintable, { Optional(tree.Node) }, { Optional(controls.Is) })
 
 -- The nearest element with a key around node; nil beyond a group that is above the others.
 local function named_above(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(tree.Node))
 	if tree.above_of(node.el) then return nil end
 	local one = node.parent
 	while one and one.path ~= one.name do
@@ -535,35 +536,35 @@ local function named_above(node)
 	end
 	return one
 end
---: is_function(named_above, { tree.Node }, { Optional(tree.Node) })
 
 local function add_named(node, out)
 	--: is(node, tree.Node); is(out, List(tree.Node))
+	--: returns()
 	for _, child in ipairs(node.nodes) do
 		if child.path == child.name then out[#out + 1] = child else add_named(child, out) end
 	end
 end
---: is_function(add_named, { tree.Node, List(tree.Node) }, {})
 
 -- Whether the line from x0, y0 to x1, y1 touches the box (Liang–Barsky).
 local function crosses(x0, y0, x1, y1, x, y, w, h)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns(Boolean)
 	local from, to, dx, dy = 0, 1, x1 - x0, y1 - y0
 	local function cut(p, q)
 		--: is(p, Number); is(q, Number)
+		--: returns(Boolean)
 		if p == 0 then return q >= 0 end
 		local t = q / p
 		if p < 0 then from = max(from, t) else to = min(to, t) end
 		return from <= to
 	end
-	--: is_function(cut, { Number, Number }, { Boolean })
 	return cut(-dx, x0 - x) and cut(dx, x + w - x0) and cut(-dy, y0 - y) and cut(dy, y + h - y0)
 end
---: is_function(crosses, { Number, Number, Number, Number, Number, Number, Number, Number }, { Boolean })
 
 -- The elements like the pressed one in the siblings of `row` in `within` that the pointer has crossed on its way from x0, y0 to x1, y1. rest: the path of the pressed one from its row on.
 local function crossed(self, within, row, rest, x0, y0, x1, y1)
 	--: is(self, Input); is(within, tree.Node); is(row, tree.Node); is(rest, String); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(List(String))
 	local rows, siblings, out = {}, {}, {} --: is(rows, List(Row)); is(siblings, List(tree.Node)); is(out, List(String))
 	add_named(within, siblings)
 	local own = nil --: is(own, Optional(Row))
@@ -602,11 +603,11 @@ local function crossed(self, within, row, rest, x0, y0, x1, y1)
 	end
 	return out
 end
---: is_function(crossed, { Input, tree.Node, tree.Node, String, Number, Number, Number, Number }, { List(String) })
 
 -- Begins a stroke at the pressed element, if that holds a yes or no. Whether it did.
 local function begin_stroke(self, gesture, path)
 	--: is(self, Input); is(gesture, Gesture); is(path, Optional(String))
+	--: returns(Boolean)
 	local node, hub = node_of(self, path), self.ui.hub
 	local is = paintable(node)
 	local set = is and is.set
@@ -630,20 +631,20 @@ local function begin_stroke(self, gesture, path)
 	self.ui:answer()
 	return true
 end
---: is_function(begin_stroke, { Input, Gesture, Optional(String) }, { Boolean })
 
 local function end_stroke(self, gesture)
 	--: is(self, Input); is(gesture, Gesture)
+	--: returns()
 	local painting = gesture.painting
 	gesture.painting, gesture.over = nil, true
 	if painting then painting.stroke("ends") end
 	self.ui:answer()
 end
---: is_function(end_stroke, { Input, Gesture }, {})
 
 -- The pointer has moved to x, y during a stroke.
 local function paint_to(self, gesture, painting, x, y)
 	--: is(self, Input); is(gesture, Gesture); is(painting, Painting); is(x, Number); is(y, Number)
+	--: returns()
 	catch_up(self)
 	local x0, y0, first, within = painting.x, painting.y, node_of(self, painting.path), painting.within
 	painting.x, painting.y = x, y
@@ -679,7 +680,6 @@ local function paint_to(self, gesture, painting, x, y)
 		end
 	end
 end
---: is_function(paint_to, { Input, Gesture, Painting, Number, Number }, {})
 
 local function claim(self, gesture, x, y)
 	--: is(self, Input)
@@ -745,6 +745,7 @@ local function end_frame(self, framing)
 end
 local function frame_to(self, framing)
 	--: is(self, Input); is(framing, Framing)
+	--: returns()
 	catch_up(self)
 	local node = node_of(self, framing.path)
 	local is, seen, x, y = is_of(node), node and node.seen, self.x, self.y
@@ -774,7 +775,6 @@ local function frame_to(self, framing)
 		end)
 	end
 end
---: is_function(frame_to, { Input, Framing }, {})
 
 function Input:move(x, y)
 	--: is(x, Number)
@@ -915,6 +915,7 @@ end
 
 -- The pointer's shape: that of the innermost element that takes a press there. What began in it, such as selecting text, keeps the element's own.
 function Input:cursor()
+	--: returns(String)
 	if self.panned then return "grabbing" elseif self.panning then return "grab" end
 	local node = node_of(self, self.ui.hub.hovered)
 	local is = is_of(node)
@@ -925,7 +926,6 @@ function Input:cursor()
 	local x, y = tree.place_in(node, self.x, self.y)
 	return at(x - node.sx + (is.edit and tree.slide_of(node) or 0), y - node.sy) or own
 end
---: is_function(Input.cursor, { Input }, { String })
 
 function Input:leave()
 	self.inside = false
@@ -935,6 +935,7 @@ end
 -- Whether the view there handles zooming with Ctrl+wheel itself.
 function Input:zooms(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns(Boolean)
 	catch_up(self)
 	for _, node in ipairs(self:at(x, y)) do
 		local is = node.el.is
@@ -942,7 +943,6 @@ function Input:zooms(x, y)
 	end
 	return false
 end
---: is_function(Input.zooms, { Input, Number, Number }, { Boolean })
 
 function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(x, Number)
@@ -1008,14 +1008,15 @@ end
 -- Whether the key is for cut, copy or paste: Ctrl with X, C or V, or the older equivalents.
 local function common_of(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean, Boolean, Boolean)
 	local ctrl, shift, key = e.ctrl and not e.alt and not e.super, e.shift, e.key
 	return ctrl and key == "x" or shift and key == "delete", ctrl and (key == "c" or key == "insert"), ctrl and key == "v" or shift and key == "insert"
 end
---: is_function(common_of, { controls.Key }, { Boolean, Boolean, Boolean })
 
 local function common_key(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local cut, copy, paste = common_of(e)
 	if not cut and not copy and not paste then return false end
 	local node = node_of(self, self.ui.hub.focus)
@@ -1047,11 +1048,11 @@ local function common_key(self, e)
 	end
 	return false
 end
---: is_function(common_key, { Input, controls.Key }, { Boolean })
 
 -- Pastes `given` instead of what is on the clipboard, where the focus is. Whether something there takes it.
 function Input:paste(given)
 	--: is(given, selections.Given)
+	--: returns(Boolean)
 	local node = node_of(self, self.ui.hub.focus)
 	while node do
 		local is = node.el.is
@@ -1068,11 +1069,11 @@ function Input:paste(given)
 	end
 	return false
 end
---: is_function(Input.paste, { Input, selections.Given }, { Boolean })
 
 -- The text there that something can be dropped into, and where.
 local function drop_spot(self, x, y)
 	--: is(self, Input); is(x, Number); is(y, Number)
+	--: returns(Optional(tree.Node), Optional(fields.Field), Number)
 	local paths = {} --: is(paths, List(String))
 	for i, one in ipairs(self:at(x, y)) do paths[i] = one.path end
 	local path, is = pressable(self, paths)
@@ -1083,11 +1084,11 @@ local function drop_spot(self, x, y)
 	if typing.of(field):is_in_base(own) then return nil, nil, 0 end
 	return node, field, (typing.of(field):position_at(own, at_y - node.sy))
 end
---: is_function(drop_spot, { Input, Number, Number }, { Optional(tree.Node), Optional(fields.Field), Number })
 
 -- Something is held over what is here: shows where it would be inserted, if that is a text and it has a text. Returns as which type.
 function Input:hold(x, y, given)
 	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	--: returns(Optional(String))
 	local as = selections.text_type(given.types)
 	local node, _, at = nil, nil, 0 --: is(node, Optional(tree.Node))
 	if as then node, _, at = drop_spot(self, x, y) end
@@ -1098,7 +1099,6 @@ function Input:hold(x, y, given)
 	tree.show_drop(node, at)
 	return as
 end
---: is_function(Input.hold, { Input, Number, Number, selections.Given }, { Optional(String) })
 
 -- It isn't held here any more.
 function Input:let_go()
@@ -1110,6 +1110,7 @@ end
 -- Inserts what is dropped into the text there. What comes from the same text is moved.
 function Input:drop(x, y, given)
 	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	--: returns()
 	local node, field, at = drop_spot(self, x, y)
 	local lifted = self.lifted
 	self.lifted = nil
@@ -1129,7 +1130,6 @@ function Input:drop(x, y, given)
 		if text and paste then paste(text) end
 	end)
 end
---: is_function(Input.drop, { Input, Number, Number, selections.Given }, {})
 
 -- How many items key moves by, if node is a view whose arrangement supports that key.
 -- active: nil for the item that was active when it was last drawn.
@@ -1155,6 +1155,7 @@ end
 -- The outermost element that has an `is`.
 local function outermost(node)
 	--: is(node, tree.Node)
+	--: returns(Optional(tree.Node))
 	if node.el.is then return node end
 	for _, child in ipairs(node.nodes) do
 		local found = outermost(child)
@@ -1162,7 +1163,6 @@ local function outermost(node)
 	end
 	return nil
 end
---: is_function(outermost, { tree.Node }, { Optional(tree.Node) })
 
 -- In logical pixels, or 1 for almost a full view.
 local SCROLLS = { up = -40, down = 40, page_up = -1, page_down = 1 }
@@ -1175,6 +1175,7 @@ local ACROSS = { left = -40, right = 40 }
 local function hand_on(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	catch_up(self)
 	local is_kept = self:keeps(e)
 	if not is_kept and common_key(self, e) then return true end
@@ -1221,28 +1222,28 @@ local function hand_on(self, e)
 	end
 	return false
 end
---: is_function(hand_on, { Input, controls.Key }, { Boolean })
 
 function Input:keeps(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	local is = is_of(node_of(self, self.ui.hub.focus))
 	local keeps = is and is.keeps
 	return keeps ~= nil and keeps(e)
 end
---: is_function(Input.keeps, { Input, controls.Key }, { Boolean })
 
 -- Whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content: it keeps it, or can copy or paste.
 function Input:uses(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	if self:keeps(e) then return true end
 	local is, cut, copy, paste = is_of(node_of(self, self.ui.hub.focus)), common_of(e)
 	return is ~= nil and ((cut or copy) and is.copy ~= nil or paste and is.paste ~= nil)
 end
---: is_function(Input.uses, { Input, controls.Key }, { Boolean })
 
 -- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Or a stroke that paints a value: all that it changed is as before. Whether there was one. For Escape,
 -- before anything else gets it.
 function Input:give_up()
+	--: returns(Boolean)
 	local gesture = self.gesture
 	local framing, painting = gesture and gesture.framing, gesture and gesture.painting
 	if painting then
@@ -1273,7 +1274,6 @@ function Input:give_up()
 	self.ui:answer()
 	return true
 end
---: is_function(Input.give_up, { Input }, { Boolean })
 
 function Input:key(e)
 	--: is(e, controls.Key)
@@ -1298,12 +1298,12 @@ end
 -- those that would delete something in it, so that nobody deletes the file by mistake. e: nil: no key.
 function Input:types(e)
 	--: is(e, Optional(controls.Key))
+	--: returns(Boolean)
 	local is = is_of(node_of(self, self.ui.hub.focus))
 	local field = is and is.edit
 	if not field then return false end
 	return field.on.can_change or e ~= nil and (e.key == "delete" or e.key == "backspace" or self:uses(e))
 end
---: is_function(Input.types, { Input, Optional(controls.Key) }, { Boolean })
 
 function Input:field()
 	local node = node_of(self, self.ui.hub.focus)

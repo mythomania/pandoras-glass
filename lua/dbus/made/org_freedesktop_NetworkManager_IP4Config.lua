@@ -30,43 +30,43 @@ local reading = {}
 
 function reading.au(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Number))
 	local list = wire.items(from, 4, calls.reading.u)
 	--: is(list, List(Number))
 	return list
 end
---: is_function(reading.au, { wire.Reader }, { List(Number) })
 
 function reading.aau(from)
 	--: is(from, wire.Reader)
+	--: returns(List(List(Number)))
 	local list = wire.items(from, 4, reading.au)
 	--: is(list, List(List(Number)))
 	return list
 end
---: is_function(reading.aau, { wire.Reader }, { List(List(Number)) })
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.aaDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Map(String, values.Variant)))
 	local list = wire.items(from, 4, reading.aDsvE)
 	--: is(list, List(Map(String, values.Variant)))
 	return list
 end
---: is_function(reading.aaDsvE, { wire.Reader }, { List(Map(String, values.Variant)) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function read.Addresses(object, options, done)
 	--: is(object, services.Object)
@@ -231,6 +231,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -255,7 +256,6 @@ local function read_onto(old, from)
 		WinsServerData = calls.newer(all.WinsServerData, old.WinsServerData)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

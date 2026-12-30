@@ -24,6 +24,7 @@ local LONG, DEEPEST = 100000, 12
 
 local function value_of(element, name, depth)
 	--: is(element, xml.Element); is(name, String); is(depth, Number)
+	--: returns(entries.Entry, String)
 	if depth > DEEPEST then return entries.text(name, "…"), "" end
 	for _, kind in ipairs({ "Alt", "Bag", "Seq" }) do
 		local list = xml.child(element, kind, RDF)
@@ -53,10 +54,10 @@ local function value_of(element, name, depth)
 	if #text > LONG then return entries.text(name, #text .. " characters"), "" end
 	return entries.text(name, (text:find("^%d%d%d%d%-%d%d%-%d%d") and exif_tags.date(text) or text)), text
 end
---: is_function(value_of, { xml.Element, String, Number }, { entries.Entry, String })
 
 local function open(packet)
 	--: is(packet, String)
+	--: returns(xml.Element)
 	if packet:sub(1, 2) == "\254\255" or packet:sub(1, 2) == "\255\254" then packet = bytes.utf16(packet, false) end
 	-- The packet can be padded, also with zero bytes.
 	packet = packet:gsub("%z+$", "")
@@ -64,10 +65,10 @@ local function open(packet)
 	if not root then error("it isn't valid XML (" .. (why or "") .. ")", 0) end
 	return root
 end
---: is_function(open, { String }, { xml.Element })
 
 function M.read(packet)
 	--: is(packet, String)
+	--: returns(Xmp)
 	local root = open(packet)
 	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
 	local xmp = { properties = {} } --: is(xmp, Xmp)
@@ -89,22 +90,21 @@ function M.read(packet)
 	end
 	return xmp
 end
---: is_function(M.read, { String }, { Xmp })
 
 function M.find(xmp, wanted)
 	--: is(xmp, Xmp); is(wanted, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(xmp.properties) do if one.prefix .. ":" .. one.name == wanted and one.text ~= "" then return one.text end end
 	return nil
 end
---: is_function(M.find, { Xmp, String }, { Optional(String) })
 
 function M.entries(xmp)
 	--: is(xmp, Xmp)
+	--: returns(List(entries.Entry))
 	local out = {} --: is(out, List(entries.Entry))
 	for i, one in ipairs(xmp.properties) do out[i] = one.entry end
 	return out
 end
---: is_function(M.entries, { Xmp }, { List(entries.Entry) })
 
 -- Namespaces and properties that contain images, describe images appended to the file, or are outdated after cropping. Values: what to tell the user, "" for nothing.
 local PICTURES = { ["http://ns.adobe.com/xap/1.0/g/img/"] = "thumbnail", ["http://ns.google.com/photos/1.0/image/"] = "other images", ["http://ns.google.com/photos/1.0/depthmap/"] = "depth map", ["http://ns.google.com/photos/dd/1.0/device/"] = "depth map", ["http://ns.google.com/photos/1.0/camera/"] = "motion photo",
@@ -117,18 +117,20 @@ local LARGE = 1000
 
 function M.cropped(packet, w, h, leave)
 	--: is(packet, String); is(w, Number); is(h, Number); is(leave, Function({ String }, {}))
+	--: returns(Optional(String))
 	local root = open(packet)
 	-- What to tell the user if the property has to be removed ("" for nothing), or nil if it can stay.
 	local function trouble_with(name, space, text)
 		--: is(name, String); is(space, String); is(text, String)
+		--: returns(Optional(String))
 		local why = PICTURES[space] or STALE[name]
 		if why then return why end
 		if #text > LARGE and (not PREFIXES[space] or bytes.has_data(text)) then return "unknown data" end
 		return nil
 	end
-	--: is_function(trouble_with, { String, String, String }, { Optional(String) })
 	local function trouble_in(element)
 		--: is(element, xml.Element)
+		--: returns(Optional(String))
 		local first = PICTURES[element.space] or STALE[element.name] --: is(first, Optional(String))
 		for full, text in pairs(element.attributes) do
 			local space, name = full:match("^{(.*)}(.*)$")
@@ -140,12 +142,11 @@ function M.cropped(packet, w, h, leave)
 		-- List items are in the RDF namespace, whatever property they belong to.
 		return first or (element.space == RDF and bytes.has_data(text) and "unknown data" or element.space ~= RDF and trouble_with(element.name, element.space, text)) or nil
 	end
-	--: is_function(trouble_in, { xml.Element }, { Optional(String) })
 	local function value_of_name(name, was)
 		--: is(name, String); is(was, String)
+		--: returns(String)
 		return name == "Orientation" and "1" or DIMENSIONS[name] == "w" and tostring(w) or DIMENSIONS[name] == "h" and tostring(h) or was
 	end
-	--: is_function(value_of_name, { String, String }, { String })
 	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
 	local new = xml.element("RDF", RDF)
 	local is_empty = true
@@ -184,6 +185,5 @@ function M.cropped(packet, w, h, leave)
 	xml.add(meta, new)
 	return '<?xpacket begin="\239\187\191" id="W5M0MpCehiHzreSzNTczkc9d"?>' .. xml.write(meta):gsub("^<%?xml.-%?>", "") .. '<?xpacket end="w"?>'
 end
---: is_function(M.cropped, { String, Number, Number, Function({ String }, {}) }, { Optional(String) })
 
 return M

@@ -133,27 +133,27 @@ local plan = {}
 
 function plan.param(how, label)
 	--: is(how, String); is(label, String)
+	--: returns(Param)
 	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {}, part = "", part_of = 0, is_at = false,
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false, pieces = {}, threads = -1, origin = "", is_sealed = false,
 		is_on_stack = false, slot = { of = 0, name = "", index = 0 } }
 end
---: is_function(plan.param, { String, String }, { Param })
 
 function plan.result(how, from)
 	--: is(how, String); is(from, Number)
+	--: returns(Result)
 	return { how = how, from = from, type = "", memory = "", kind = "", nullable = false, length = 0, times = 1,
 		size_field = "", release = "", owners = {}, needs = {}, count = 1, is_new = false, except = 0, wide = false, is_own = false,
 		length_call = "", factor_call = "", less = 0, is_sealed = false, freed = "", length_with = {}, is_both = false }
 end
---: is_function(plan.result, { String, Number }, { Result })
 
 function plan.field(name, how)
 	--: is(name, String); is(how, String)
+	--: returns(Field)
 	return { name = name, path = name, how = how, offset = 0, lo = 0, hi = 0, wide = false, can_set = false, is_limited = false,
 		masks = {}, values = {}, never = {}, count = 1, memory = "", length_path = "", scale = 1, nullable = false, kind = "",
 		reads = false, outer = "", outer_count = 0, outer_size = 0, float = 0, threads = -1, is_copied = false, is_fixed = false, per = 1, factors = {}, less = 0, nothing = "nil" }
 end
---: is_function(plan.field, { String, String }, { Field })
 
 return plan

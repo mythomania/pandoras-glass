@@ -16,6 +16,7 @@ M.OWN = "application/x-pdog-cells"
 
 local function to_json(value)
 	--: is(value, Value)
+	--: returns(Json)
 	if type(value) == "string" then return { is = "object", fields = { text = value } }
 	elseif type(value) == "number" or type(value) == "boolean" then return value
 	elseif value.is == "nothing" then return { is = "null" }
@@ -28,10 +29,10 @@ local function to_json(value)
 	elseif value.is == "moment" then return { is = "object", fields = { moment = value.text } }
 	else return { is = "object", fields = { formula = value.source } } end
 end
---: is_function(to_json, { Value }, { Json })
 
 local function from_json(value)
 	--: is(value, Optional(Json))
+	--: returns(Value)
 	if type(value) == "number" or type(value) == "boolean" then return value end
 	local all = {} --: is(all, Map(String, Json))
 	if type(value) == "table" then if value.is == "object" then all = value.fields else all = {} end end
@@ -46,10 +47,10 @@ local function from_json(value)
 	elseif type(formula) == "string" then return { is = "formula", source = formula, result = nil } end
 	return tables.NOTHING
 end
---: is_function(from_json, { Optional(Json) }, { Value })
 
 function M.write(rows, cut)
 	--: is(rows, List(List(Value))); is(cut, Optional(String))
+	--: returns(String)
 	local all = {} --: is(all, List(Json))
 	for i, row in ipairs(rows) do
 		local cells = {} --: is(cells, List(Json))
@@ -58,10 +59,10 @@ function M.write(rows, cut)
 	end
 	return json.write_any({ is = "object", fields = { rows = { is = "list", items = all }, cut = cut } })
 end
---: is_function(M.write, { List(List(Value)), Optional(String) }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(List(List(Value))), Optional(String))
 	local id = nil --: is(id, Optional(String))
 	local found = attempt(function()
 		local rows, wide, all = {}, nil, values.fields(json.read_any(text))
@@ -79,13 +80,13 @@ function M.read(text)
 	end)
 	return found, id
 end
---: is_function(M.read, { String }, { Optional(List(List(Value))), Optional(String) })
 
 local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" } --: is(ESCAPED, Map(String, String))
 -- sdval and sdnum are what LibreOffice writes and reads, mso-number-format is what Excel does. "@" is the format for text, 1033 is English (US), whose point the numbers here have.
 local TEXT, NUMBER = ' style="mso-number-format:\'\\@\'" sdnum="1033;0;@"', ' sdval="%s" sdnum="1033;"'
 function M.html(rows)
 	--: is(rows, List(List(Value)))
+	--: returns(String)
 	local out = { '<meta charset="utf-8"><table>' }
 	--: is(out, List(String))
 	for _, row in ipairs(rows) do
@@ -100,7 +101,6 @@ function M.html(rows)
 	out[#out + 1] = "</table>"
 	return table.concat(out)
 end
---: is_function(M.html, { List(List(Value)) }, { String })
 
 M.to_json, M.from_json = to_json, from_json
 

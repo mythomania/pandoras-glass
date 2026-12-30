@@ -26,6 +26,7 @@ M.SLOWEST, M.FASTEST = 0.25, 4
 
 function M.choices(film)
 	--: is(film, films.Film)
+	--: returns(List(Choice), List(Choice))
 	local tracks, subtitles = {}, {}
 	--: is(tracks, List(Choice))
 	--: is(subtitles, List(Choice))
@@ -33,6 +34,5 @@ function M.choices(film)
 	for i, one in ipairs(film.subtitles) do subtitles[i] = { language = one.language, title = one.title } end
 	return tracks, subtitles
 end
---: is_function(M.choices, { films.Film }, { List(Choice), List(Choice) })
 
 return M

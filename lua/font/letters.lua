@@ -25,6 +25,7 @@ local WIDE = 2 ^ 14
 
 local function new(placed, bounds, face, o)
 	--: is(placed, List(Placed)); is(bounds, Bounds); is(face, faces.Face); is(o, way.Drawing)
+	--: returns(Letters)
 	local function draw(list, w, h, args)
 		local wide, high = bounds.x1 - bounds.x0, bounds.y1 - bounds.y0
 		local by = math.min(w * FILLED / wide, h * FILLED / high)
@@ -39,21 +40,23 @@ local function new(placed, bounds, face, o)
 		end
 	end
 	--: is(draw, elements.Draw)
-	local function make() return { kind = "drawing", key = "letters", w = 0, h = o.high, draw = draw, args = { o.seen().document.ink } } end
-	--: is_function(make, {}, { elements.Element })
+	local function make()
+		--: returns(elements.Element)
+		return { kind = "drawing", key = "letters", w = 0, h = o.high, draw = draw, args = { o.seen().document.ink } }
+	end
 	return setmetatable({ bar = bars.new(), is_still = true, make = make }, Letters)
 end
---: is_function(new, { List(Placed), Bounds, faces.Face, way.Drawing }, { Letters })
 
 function Letters:element(key)
 	--: is(key, String)
+	--: returns(elements.Element)
 	return elements.part(key, self.make)
 end
---: is_function(Letters.element, { Letters, String, Boolean }, { elements.Element })
 --: extends(Letters, shown.Shown)
 
 function M.outlined(font, face, told)
 	--: is(font, readings.Font); is(face, faces.Face); is(told, Function({ Optional(List(Placed)), Optional(Bounds), Optional(Number) }, {}))
+	--: returns()
 	if face.letters == "" then return told(nil, nil, nil) end
 	font.lay(face.letters, SIZE, WIDE, function(laid)
 		if not laid then return told(nil, nil, nil) end
@@ -76,10 +79,10 @@ function M.outlined(font, face, told)
 		told(placed, bounds, nil)
 	end)
 end
---: is_function(M.outlined, { readings.Font, faces.Face, Function({ Optional(List(Placed)), Optional(Bounds), Optional(Number) }, {}) }, {})
 
 function M.small(font, face, side, told)
 	--: is(font, readings.Font); is(face, faces.Face); is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
+	--: returns()
 	M.outlined(font, face, function(placed, bounds, colored_id)
 		if colored_id then
 			return font.color(colored_id, math.max(1, math.min(1024, math.floor(side * FILLED))), 0xFF000000, function(colored) told(colored and { picture = colored.image, is_shaped = true } or nil) end)
@@ -88,6 +91,5 @@ function M.small(font, face, side, told)
 		told({ text = face.letters, drawn = function(o) return new(placed, bounds, face, o) end })
 	end)
 end
---: is_function(M.small, { readings.Font, faces.Face, Number, Function({ Optional(way.Small) }, {}) }, {})
 
 return M

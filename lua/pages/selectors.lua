@@ -58,6 +58,7 @@ end
 -- CSS Syntax 3, 6: an+b.
 local function nth(text)
 	--: is(text, String)
+	--: returns(Optional(Number), Number)
 	text = text:lower():match("^%s*(.-)%s*$") or ""
 	if text == "odd" then return 2, 1 end
 	if text == "even" then return 2, 0 end
@@ -70,7 +71,6 @@ local function nth(text)
 	if type(sign) ~= "string" or type(number) ~= "string" then return nil, 0 end
 	return by, (sign == "-" and -1 or 1) * number_of(number)
 end
---: is_function(nth, { String }, { Optional(Number), Number })
 
 -- The words as they were, for what is read from their signs.
 local function written(words)
@@ -88,6 +88,7 @@ local read_list
 -- One compound or more. nil: no browser takes it.
 local function read_one(words)
 	--: is(words, List(Word))
+	--: returns(Optional(Selector))
 	local steps, parts, before, of = {}, {}, "", ""
 	--: is(steps, List(Step)); is(parts, List(Part))
 	local a, b, c = 0, 0, 0
@@ -209,11 +210,11 @@ local function read_one(words)
 	steps[#steps + 1] = { before = before, parts = parts }
 	return { steps = steps, of = of, specificity = a * 1000000 + b * 1000 + c, text = css.written(words) }
 end
---: is_function(read_one, { List(Word) }, { Optional(Selector) })
 
 -- is_forgiving: one that can't be read leaves the others as they are, as in :is().
 function read_list(words, is_forgiving)
 	--: is(words, List(Word)); is(is_forgiving, Boolean)
+	--: returns(Optional(List(Selector)))
 	local all = {}
 	--: is(all, List(Selector))
 	for _, one in ipairs(css.split(words, ",")) do
@@ -222,13 +223,12 @@ function read_list(words, is_forgiving)
 	end
 	return all
 end
---: is_function(read_list, { List(Word), Boolean }, { Optional(List(Selector)) })
 
 function M.read(words)
 	--: is(words, List(Word))
+	--: returns(Optional(List(Selector)))
 	return read_list(words, false)
 end
---: is_function(M.read, { List(Word) }, { Optional(List(Selector)) })
 
 function M.key(selector)
 	--: is(selector, Selector)
@@ -250,23 +250,24 @@ end
 
 local function both(a, b)
 	--: is(a, Answer); is(b, Answer)
+	--: returns(Answer)
 	if a == "no" or b == "no" then return "no" end
 	if a == "maybe" or b == "maybe" then return "maybe" end
 	if a == "pointed" or b == "pointed" then return "pointed" end
 	return "yes"
 end
---: is_function(both, { Answer, Answer }, { Answer })
 local function either(a, b)
 	--: is(a, Answer); is(b, Answer)
+	--: returns(Answer)
 	if a == "yes" or b == "yes" then return "yes" end
 	if a == "maybe" or b == "maybe" then return "maybe" end
 	if a == "pointed" or b == "pointed" then return "pointed" end
 	return "no"
 end
---: is_function(either, { Answer, Answer }, { Answer })
 
 local function element_near(element, by)
 	--: is(element, Element); is(by, Number)
+	--: returns(Optional(Element))
 	local parent = element.parent
 	if not parent then return nil end
 	local at = element.index + by
@@ -277,7 +278,6 @@ local function element_near(element, by)
 		at = at + by
 	end
 end
---: is_function(element_near, { Element, Number }, { Optional(Element) })
 
 local function counts(element, part)
 	--: is(element, Element); is(part, NthPart)
@@ -297,6 +297,7 @@ end
 local FORMS = set_of("button input select textarea optgroup option fieldset")
 local function is_state(element, name)
 	--: is(element, Element); is(name, String)
+	--: returns(Answer)
 	local own = element.attributes
 	if POINTED[name] then return "pointed" end
 	local answer = false
@@ -313,7 +314,6 @@ local function is_state(element, name)
 	elseif name == "defined" then answer = element.kind ~= "html" or not element.name:find("-", 1, true) end
 	return answer and "yes" or "no"
 end
---: is_function(is_state, { Element, String }, { Answer })
 
 local function has_attribute(element, part)
 	--: is(element, Element); is(part, AttributePart)
@@ -335,6 +335,7 @@ local match
 
 local function has(element, part, is_loose)
 	--: is(element, Element); is(part, Part); is(is_loose, Boolean)
+	--: returns(Answer)
 	local answer = false
 	if part.is == "name" then
 		answer = part.name == "*" or element.name == (element.kind == "html" and part.name:lower() or part.name)
@@ -361,10 +362,10 @@ local function has(element, part, is_loose)
 	else return "maybe" end
 	return answer and "yes" or "no"
 end
---: is_function(has, { Element, Part, Boolean }, { Answer })
 
 local function step_from(selector, at, element, is_loose)
 	--: is(selector, Selector); is(at, Number); is(element, Element); is(is_loose, Boolean)
+	--: returns(Answer)
 	local step = selector.steps[at]
 	if not step then return "yes" end
 	local answer = "yes"
@@ -387,13 +388,12 @@ local function step_from(selector, at, element, is_loose)
 	end
 	return both(answer, found)
 end
---: is_function(step_from, { Selector, Number, Element, Boolean }, { Answer })
 
 function match(selector, element, is_loose)
 	--: is(selector, Selector); is(element, Element); is(is_loose, Boolean)
+	--: returns(Answer)
 	return step_from(selector, #selector.steps, element, is_loose)
 end
---: is_function(match, { Selector, Element, Boolean }, { Answer })
 M.match = match
 
 return M

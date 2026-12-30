@@ -17,20 +17,20 @@ local win = require("c.win")
 -- How programs there take their words apart: https://learn.microsoft.com/en-us/cpp/c-language/parsing-c-command-line-arguments
 local function quoted(word)
 	--: is(word, String)
+	--: returns(String)
 	if word ~= "" and not word:find('[%s"]') then return word end
 	-- Backslashes only count before a quotation mark.
 	return '"' .. word:gsub('(\\*)"', '%1%1\\"'):gsub("(\\+)$", "%1%1") .. '"'
 end
---: is_function(quoted, { String }, { String })
 
 local function line(name, words)
 	--: is(name, String); is(words, List(String))
+	--: returns(String)
 	-- The first is taken apart by simpler rules, and no file has a quotation mark in its name.
 	local all = { '"' .. name:gsub('"', "") .. '"' }
 	for _, word in ipairs(words) do all[#all + 1] = quoted(word) end
 	return table.concat(all, " ")
 end
---: is_function(line, { String, List(String) }, { String })
 
 return function(c, memory, turns)
 	--: is(c, win.Library)
@@ -41,6 +41,7 @@ return function(c, memory, turns)
 
 	function M.program(what)
 		--: is(what, What)
+		--: returns(Optional(Program), Optional(String), Optional(Number))
 		-- CreateProcess hands those to cmd.exe, which takes the words apart by rules of its own: what's in one could be a command.
 		if what.path:lower():find("%.bat$") or what.path:lower():find("%.cmd$") then return nil, "a script of cmd.exe can't be given words safely", nil end
 		for _, word in ipairs(what.words) do
@@ -72,6 +73,5 @@ return function(c, memory, turns)
 		end } --: is(program, Program)
 		return program, nil, nil
 	end
-	--: is_function(M.program, { What }, { Optional(Program), Optional(String), Optional(Number) })
 	return M
 end

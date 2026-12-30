@@ -26,6 +26,8 @@ return function(tools, memory)
 	--: is(kernel, Optional(memories.Doubles))
 	-- The modified Bessel function of order 0, by its series.
 	local function bessel(x)
+		--: is(x, Number)
+		--: returns(Number)
 		local sum, term, n = 1, 1, 1
 		while term > 1e-14 * sum do
 			term = term * (x / 2 / n) ^ 2
@@ -33,8 +35,8 @@ return function(tools, memory)
 		end
 		return sum
 	end
-	--: is_function(bessel, { Number }, { Number })
 	local function kernel_of()
+		--: returns(memories.Doubles)
 		local known = kernel
 		if known then return known end
 		local size = CROSSINGS * PLACES
@@ -46,11 +48,11 @@ return function(tools, memory)
 		kernel = all
 		return all
 	end
-	--: is_function(kernel_of, {}, { memories.Doubles })
 
 	local function resampled(step, pause)
 		--: is(step, mixing.ResampledStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Samples)
 		local old, channels, all = step.samples, step.samples.channels, kernel_of()
 		local out, from = mixing.new(memory, step.samples_per_second, channels, step.count), old.values
 		-- Where the kernel is 0 for the first time, in old samples.
@@ -72,11 +74,11 @@ return function(tools, memory)
 		end
 		return out
 	end
-	--: is_function(resampled, { mixing.ResampledStep, Function({}, {}) }, { Samples })
 
 	local function filtered(step, pause)
 		--: is(step, mixing.FilteredStep)
 		--: is(pause, Function({}, {}))
+		--: returns(Samples)
 		local old = step.samples
 		local channels, out = old.channels, mixing.new(memory, old.samples_per_second, old.channels, old.count)
 		-- Bristow-Johnson, "Cookbook formulae for audio equalizer biquad filter coefficients", with Q = 1/sqrt(2): Butterworth's.
@@ -99,11 +101,11 @@ return function(tools, memory)
 		end
 		return out
 	end
-	--: is_function(filtered, { mixing.FilteredStep, Function({}, {}) }, { Samples })
 
 	local function calculate(step, pause)
 		--: is(step, mixing.Step)
 		--: is(pause, Function({}, {}))
+		--: returns(Samples)
 		if step.is == "resampled" then return resampled(step, pause)
 		elseif step.is == "filtered" then return filtered(step, pause)
 		elseif step.is == "tone" then
@@ -179,7 +181,6 @@ return function(tools, memory)
 			return out
 		end
 	end
-	--: is_function(calculate, { mixing.Step, Function({}, {}) }, { Samples })
 
 	return { name = "our own", most_off = 1e-6, why_not = function() return nil end, mix = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
 end

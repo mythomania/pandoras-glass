@@ -107,6 +107,7 @@ local M = {}
 
 local function without_answers(state)
 	--: is(state, State)
+	--: returns(State)
 	if state.is ~= "waiting" then return state end
 	local all = {}
 	--: is(all, List(Wait))
@@ -115,10 +116,10 @@ local function without_answers(state)
 	end
 	return { is = "waiting", waits_for = all }
 end
---: is_function(without_answers, { State }, { State })
 
 function M.only_reading(session)
 	--: is(session, Session)
+	--: returns(Session)
 	local follow = session.follow
 	return { key = session.key, about = session.about, list_entries = session.list_entries, find_usage = session.find_usage, follow = follow and function(follower)
 		--: is(follower, results.Follower(Happening))
@@ -128,7 +129,6 @@ function M.only_reading(session)
 		end })
 	end }
 end
---: is_function(M.only_reading, { Session }, { Session })
 
 local function each_line(text, before)
 	--: is(text, String)
@@ -139,6 +139,7 @@ end
 
 function M.describe(doing)
 	--: is(doing, Doing)
+	--: returns(String)
 	if doing.is == "runs" then return doing.command .. (doing.directory and "\nin " .. doing.directory or "") end
 	if doing.is == "delegates" then return "delegate: " .. doing.task end
 	if doing.is == "other" then return doing.name .. " " .. doing.given end
@@ -156,10 +157,10 @@ function M.describe(doing)
 	end
 	return (table.concat(all, "\n"):gsub("\n$", ""))
 end
---: is_function(M.describe, { Doing }, { String })
 
 function M.properties_of(session)
 	--: is(session, Session)
+	--: returns(List(property.Property))
 	local about, all = session.about, {}
 	--: is(all, List(property.Property))
 	if about.title then all[#all + 1] = property.title(about.title) end
@@ -169,18 +170,17 @@ function M.properties_of(session)
 	if at then all[#all + 1] = { is = "time", name = "changed", unix_seconds = at } end
 	return all
 end
---: is_function(M.properties_of, { Session }, { List(property.Property) })
 
 function M.findable(saved)
 	--: is(saved, SavedSessions)
+	--: returns(finding.Findable(Session))
 	return finding.by_looking(saved.list_sessions, M.properties_of)
 end
---: is_function(M.findable, { SavedSessions }, { finding.Findable(Session) })
 
 function M.source(tools, saved)
 	--: is(tools, results.Tools); is(saved, SavedSessions)
+	--: returns(sources.Source(Session))
 	return sources.listed({ tools = tools, list = saved.list_sessions, key_of = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, SavedSessions }, { sources.Source(Session) })
 
 return M

@@ -165,6 +165,7 @@ end
 local function measure(memory, face)
 	--: is(memory, memories.Memory)
 	--: is(face, fonts.Face)
+	--: returns(Blues)
 	local zones, widths, eps = {}, {}, face.units / 1000
 	--: is(zones, List(Zone))
 	for _, b in ipairs(BLUES) do
@@ -195,7 +196,6 @@ local function measure(memory, face)
 	table.sort(widths)
 	return { zones = zones, std_width = widths[floor((#widths + 1) / 2)] }
 end
---: is_function(measure, { memories.Memory, fonts.Face }, { Blues })
 
 -- A stem's hinted width in pixels from its scaled width w: light
 -- quantization as in FreeType's af_latin_compute_stem_width without
@@ -306,13 +306,18 @@ return function(memory)
 	--: is(measured, Map(fonts.Face, Blues))
 
 	-- draw.area's, for whoever is handed this.
-	function M.coverage(contours, w, h, by) return (area.coverage(memory, contours, w, h, by)) end
-	--: is_function(M.coverage, { List(Contour), Number, Number, Affine }, { Floats })
+	function M.coverage(contours, w, h, by)
+		--: is(contours, List(Contour)); is(w, Number); is(h, Number); is(by, Affine)
+		--: returns(Floats)
+		return (area.coverage(memory, contours, w, h, by))
+	end
 
 	-- The coverage of glyph gid of face at `px` pixels per em with its origin dx
 	-- pixels (0 <= dx < 1) right of a whole pixel, hinted vertically: an Image.
 	function M.mask(face, gid, px, dx)
 		--: is(face, fonts.Face)
+		--: is(gid, Number); is(px, Number); is(dx, Number)
+		--: returns(Image)
 		local contours = face.font:outline(gid)
 		if not contours or #contours == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
 		local s = px / face.units
@@ -366,7 +371,6 @@ return function(memory)
 		end
 		return { w = w, h = h, left = left, top = top, alpha = alpha }
 	end
-	--: is_function(M.mask, { fonts.Face, Number, Number, Number }, { Image })
 
 	return M
 end

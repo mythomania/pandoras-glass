@@ -56,9 +56,11 @@ local M = {}
 
 function M.lines(text)
 	--: is(text, String)
+	--: returns(Lines)
 	local starts = nil --: is(starts, Optional(List(Number)))
 	local function byte_at(line, column)
 		--: is(line, Number); is(column, Number)
+		--: returns(Number)
 		local known = starts
 		if not known then
 			known = { 0 }
@@ -77,22 +79,23 @@ function M.lines(text)
 		end
 		return math.min(at, math.max(from, ends))
 	end
-	--: is_function(byte_at, { Number, Number }, { Number })
 	return { byte_at = byte_at }
 end
---: is_function(M.lines, { String }, { Lines })
 
 local OLD = "this text was changed or closed since"
 
 function M.helper(options)
 	--: is(options, Options)
+	--: returns(helpers.Helper)
 	local tools, checker = options.tools, options.checker
 	local is_closed = false
 	local function open_text(new)
 		--: is(new, helpers.NewText)
+		--: returns(helpers.OpenText)
 		local is_old = false
 		local function list_problems(told)
 			--: is(told, results.Told(List(helpers.Problem)))
+			--: returns(results.Running)
 			if is_old then return results.later(tools, told, results.failed(OLD)) end
 			local started = checker.fits(new.name, new.content) and options.start(new.name, new.content) or nil
 			if not started then return results.later(tools, told, results.done({})) end
@@ -107,11 +110,11 @@ function M.helper(options)
 			end
 			local function take(into, bytes)
 				--: is(into, List(String)); is(bytes, String)
+				--: returns()
 				size = size + #bytes
 				if size > limits.output_bytes then return give_up() end
 				into[#into + 1] = bytes
 			end
-			--: is_function(take, { List(String), String }, {})
 			local why
 			run, why = started.program:run({ program = started.program.name, words = checker.words(new.name, new.content), places = started.reads }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
 				output = function(bytes) take(output, bytes) end, said = function(bytes) take(said, bytes) end, ended = function(ending)
@@ -141,7 +144,6 @@ function M.helper(options)
 			tools.wake(give_up, tools.now_ms() + limits.seconds * 1000)
 			return { stop = function() if not is_over then own:stop() end end }
 		end
-		--: is_function(list_problems, { results.Told(List(helpers.Problem)) }, { results.Running })
 		return { name = new.name, content = new.content, list_problems = list_problems, change = function(content, told)
 			if is_old or is_closed then return results.later(tools, told, results.failed(OLD)) end
 			is_old = true
@@ -151,7 +153,6 @@ function M.helper(options)
 			return results.later(tools, told, results.nothing)
 		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 	end
-	--: is_function(open_text, { helpers.NewText }, { helpers.OpenText })
 	return { open = function(new, told)
 		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
 		return results.later(tools, told, results.done(open_text(new)))
@@ -160,6 +161,5 @@ function M.helper(options)
 		return results.later(tools, told, results.nothing)
 	end }
 end
---: is_function(M.helper, { Options }, { helpers.Helper })
 
 return M

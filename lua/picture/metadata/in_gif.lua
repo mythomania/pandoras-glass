@@ -19,19 +19,20 @@ local AFTER_XMP = 258
 
 local function parts_of(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
+	--: returns(List(Part), Number)
 	local out = {} --: is(out, List(Part))
 	local flags = number(s, 11, 1, true)
 	local at = 14 + (flags >= 128 and 3 * 2 ^ (flags % 8 + 1) or 0)
 	out[1] = { kind = 0, at = 1, data = 1, to = at - 1 }
 	local function after_blocks(from)
 		--: is(from, Number)
+		--: returns(Number)
 		while true do
 			local size = number(s, from, 1, true)
 			from = from + 1 + size
 			if size == 0 then return from end
 		end
 	end
-	--: is_function(after_blocks, { Number }, { Number })
 	local _, why = attempt(function()
 		while true do
 			local kind = number(s, at, 1, true)
@@ -58,10 +59,10 @@ local function parts_of(s, failed)
 	end
 	return out, at
 end
---: is_function(parts_of, { String, Optional(Function({ String }, {})) }, { List(Part), Number })
 
 local function joined(s, at)
 	--: is(s, String); is(at, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	while true do
 		local size = number(s, at, 1, true)
@@ -70,10 +71,10 @@ local function joined(s, at)
 		at = at + 1 + size
 	end
 end
---: is_function(joined, { String, Number }, { String })
 
 function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
+	--: returns()
 	found.width, found.height = number(s, 7, 2, true), number(s, 9, 2, true)
 	local all, ends = parts_of(s, function(why) founds.fail(found, "File", why) end)
 	for _, one in ipairs(all) do
@@ -87,10 +88,10 @@ function M.read(s, found)
 	end
 	if ends <= #s then founds.add(found, "other", "Data after the image", s:sub(ends)) end
 end
---: is_function(M.read, { String, founds.Found }, {})
 
 function M.without(s)
 	--: is(s, String)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs((parts_of(s, nil))) do
 		if one.kind == COMMENT or one.kind == APPLICATION and not NEEDED[s:sub(one.data + 1, one.data + 11)] then continue end
@@ -98,6 +99,5 @@ function M.without(s)
 	end
 	return table.concat(out)
 end
---: is_function(M.without, { String }, { String })
 
 return M

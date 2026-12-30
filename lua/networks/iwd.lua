@@ -62,11 +62,13 @@ return function(tools, bus)
 		--: is(protection, networks.Protection)
 		--: is(is_known, Boolean)
 		--: is(told, results.Told(networks.Joined))
+		--: returns(results.Running)
 		local object = service.object(path)
 		-- login: nil for the first time.
 		local function try(login, tell)
 			--: is(login, Optional(results.Login))
 			--: is(tell, results.Told(networks.Joined))
+			--: returns(results.Running)
 			local steps = results.steps()
 			local function need(is_first)
 				--: is(is_first, Boolean)
@@ -98,7 +100,6 @@ return function(tools, bus)
 			end })
 			return steps.running
 		end
-		--: is_function(try, { Optional(results.Login), results.Told(networks.Joined) }, { results.Running })
 		if protection == "password" and not is_known then
 			local needs = { is = "needs password", is_first = true, go_on = function(own, told_again) return try(own, told_again) end }
 			--: is(needs, networks.NeedsPassword)
@@ -106,21 +107,21 @@ return function(tools, bus)
 		end
 		return try(nil, told)
 	end
-	--: is_function(join, { String, networks.Protection, Boolean, results.Told(networks.Joined) }, { results.Running })
 
 	local function list(told)
 		--: is(told, results.Told(List(networks.Network)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_objects.find(steps, root, told, function(objects)
 			local all, strengths, met = {}, {}, {}
 			--: is(all, List(networks.Network)); is(strengths, Map(String, Number)); is(met, Set(String))
 			local function forget(path)
 				--: is(path, Optional(String))
+				--: returns(Optional(Function({ results.Told(Nothing) }, { results.Running })))
 				if not path then return nil end
 				local own = service.object(path)
 				return function(tell) return bus_outcomes.tell_done(function(done) return known_made.call.Forget(own, OPTIONS, done) end, tell) end
 			end
-			--: is_function(forget, { Optional(String) }, { Optional(Function({ results.Told(Nothing) }, { results.Running })) })
 			local function finish()
 				for _, one in ipairs(bus_objects.each(objects, network_made.NAME)) do
 					local own, station = one.own, bus_objects.text(one.own, "Device")
@@ -149,6 +150,7 @@ return function(tools, bus)
 			end
 			local stations = bus_objects.each(objects, station_made.NAME)
 			local function next_one()
+				--: returns()
 				local station = table.remove(stations, 1)
 				if not station then return finish() end
 				bus_outcomes.ask(steps, false, function(done) return station_made.call.GetOrderedNetworks(service.object(station.path), OPTIONS, done) end, told, function(answer)
@@ -157,12 +159,10 @@ return function(tools, bus)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(networks.Network)) }, { results.Running })
 
 	-- Runs f for the path of each object with this interface, one after the other.
 	local function for_each(steps, interface, fail, f, finish)
@@ -175,11 +175,11 @@ return function(tools, bus)
 			local left = bus_objects.each(objects, interface)
 			if #left == 0 then return fail(results.failed("there is no Wi-Fi here")) end
 			local function next_one()
+				--: returns()
 				local one = table.remove(left, 1)
 				if not one then return finish() end
 				f(service.object(one.path), one.own, next_one)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 	end

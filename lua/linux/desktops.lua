@@ -41,22 +41,24 @@ local QUIET = { windowtitle = true, windowtitlev2 = true, activelayout = true, s
 
 local function desktops(o)
 	--: is(o, Options)
+	--: returns(Desktops)
 	local c, socket, env = o.c, o.socket, o.getenv
 	local connect_stream = connections(c, o.memory, socket)
 
 	local function connect(at)
 		--: is(at, String)
+		--: returns(Optional(streams.Stream))
 		local own = socket.connect(at, false)
 		local fd = own and own.fd
 		if not fd then return nil end
 		c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
 		return connect_stream(fd)
 	end
-	--: is_function(connect, { String }, { Optional(streams.Stream) })
 
 	-- The signature of the running Hyprland that WAYLAND_DISPLAY belongs to, or nil. Its hyprland.lock holds its process id and the name of its Wayland socket (Compositor.cpp, createLockFile).
 	local runtime_directory = env("XDG_RUNTIME_DIR")
 	local function find_hyprland()
+		--: returns(Optional(String))
 		local display = env("WAYLAND_DISPLAY")
 		if not runtime_directory or not display then return nil end
 		local newest, found = -1, nil --: is(found, Optional(String))
@@ -68,12 +70,12 @@ local function desktops(o)
 		end
 		return found
 	end
-	--: is_function(find_hyprland, {}, { Optional(String) })
 
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
 	-- Hyprland's event socket: a line "name>>data" for each thing that happens, as long as the connection is open (wiki.hypr.land, IPC). Moving or resizing a window isn't one (0.57).
 	local events, hearing = nil, {} --: is(events, Optional(streams.Link)); is(hearing, List(Function({}, {})))
 	local function listen()
+		--: returns()
 		if events or #hearing == 0 or not signature or not runtime_directory then return end
 		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
 		if not stream then return end
@@ -84,7 +86,6 @@ local function desktops(o)
 			if is_about_windows then for _, hear in ipairs(hearing) do hear() end end
 		end, ended = function() events = nil end })
 	end
-	--: is_function(listen, {}, {})
 	local function ask_hyprland(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
 		local stream = signature and runtime_directory and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
@@ -121,11 +122,11 @@ local function desktops(o)
 		local pieces, size, length, link = {}, 0, nil, nil --: is(pieces, List(String)); is(length, Optional(Number)); is(link, Optional(streams.Link))
 		local function done(answer)
 			--: is(answer, Optional(String))
+			--: returns()
 			local own = link
 			if own then own:close() end
 			told(answer)
 		end
-		--: is_function(done, { Optional(String) }, {})
 		link = streams.link(stream, { got = function(data)
 			pieces[#pieces + 1] = data
 			size = size + #data
@@ -176,6 +177,5 @@ local function desktops(o)
 		set(so, function(ok) done(ok, not ok and needs or nil) end)
 	end }
 end
---: is_function(desktops, { Options }, { Desktops })
 
 return desktops

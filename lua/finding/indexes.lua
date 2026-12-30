@@ -19,6 +19,7 @@ local AGAIN_MS = 5000
 
 local function process(opts, how)
 	--: is(opts, Options); is(how, String)
+	--: returns(filing.Ask, Function({}, {}), filing.Listen)
 	-- Who hears what the process says of an index by itself, by the path of its file.
 	local listening = {} --: is(listening, Map(String, Function({ List(String) }, {})))
 	local urgent, waiting, asked, connection, is_closed, ended_at = {}, {}, nil, nil, false, nil
@@ -27,13 +28,14 @@ local function process(opts, how)
 
 	local function tell(one, answer)
 		--: is(one, Question); is(answer, results.Result(List(String)))
+		--: returns()
 		if one.is_over then return end
 		one.is_over = true
 		one.told(answer)
 	end
-	--: is_function(tell, { Question, results.Result(List(String)) }, {})
 
 	local function ended()
+		--: returns()
 		local own, question = connection, asked
 		connection, asked = nil, nil
 		if own then own:close() end
@@ -42,9 +44,9 @@ local function process(opts, how)
 		for _, hear in pairs(listening) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do hear({ filing.HEARD, "", "ended" }) end
 	end
-	--: is_function(ended, {}, {})
 
 	local function start()
+		--: returns(Optional(String))
 		local stream, why = opts.start(how == "write" and opts.keeping or "finding/filing_start.lua", { how })
 		if not stream then return why or "it can't be started" end
 		local read = telling.reader()
@@ -69,10 +71,10 @@ local function process(opts, how)
 		end })
 		return nil
 	end
-	--: is_function(start, {}, { Optional(String) })
 
 	-- Sends one question at a time, so that the process reads all of it before it answers, and the two sides can't block each other with full sockets. Urgent questions come first.
 	next_one = function()
+		--: returns()
 		while not asked do
 			local one = table.remove(urgent, 1) or table.remove(waiting, 1)
 			if not one then return end
@@ -90,7 +92,6 @@ local function process(opts, how)
 			end
 		end
 	end
-	--: is_function(next_one, {}, {})
 
 	local function ask(question, is_urgent, told)
 		--: is(question, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
@@ -108,7 +109,6 @@ local function process(opts, how)
 		listening[path] = hear
 	end
 end
---: is_function(process, { Options, String }, { filing.Ask, Function({}, {}), filing.Listen })
 
 return function(opts)
 	--: is(opts, Options)

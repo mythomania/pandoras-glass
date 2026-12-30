@@ -25,12 +25,12 @@ return function(o)
 	end
 	local function find_program(name)
 		--: is(name, String)
+		--: returns(Optional(String))
 		if name:sub(1, 1) == "/" then return o.kind(name) == "file" and name or nil end
 		if name:find("/", 1, true) then return nil end
 		for place in (o.getenv("PATH") or ""):gmatch("[^:]+") do if o.kind(place .. "/" .. name) == "file" then return place .. "/" .. name end end
 		return nil
 	end
-	--: is_function(find_program, { String }, { Optional(String) })
 	local languages, desktops = {}, {}
 	--: is(languages, List(String)); is(desktops, List(String))
 	local language = (o.getenv("LC_ALL") or o.getenv("LC_MESSAGES") or o.getenv("LANG") or ""):match("^[%a_]+")

@@ -26,6 +26,7 @@ end
 function Ahead:add(text, time)
 	--: is(text, String)
 	--: is(time, Number)
+	--: returns(String, Boolean)
 	local before, letters = self:going(time) and self.typed or "", texts.fold(text)
 	local typed = before .. letters
 	self.typed, self.at = typed, time
@@ -34,16 +35,15 @@ function Ahead:add(text, time)
 	-- With a longer prefix, the active item may still match.
 	return typed, false
 end
---: is_function(Ahead.add, { Ahead, String, Number }, { String, Boolean })
 
 -- The text that a key types, or nil.
 function M.typed(e)
 	--: is(e, controls.Key)
+	--: returns(Optional(String))
 	local text = e.text
 	if not text or not text:find("^[^%c]") or e.ctrl or e.alt or e.super then return nil end
 	return text
 end
---: is_function(M.typed, { controls.Key }, { Optional(String) })
 
 M.Ahead = Ahead
 

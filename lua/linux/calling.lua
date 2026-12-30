@@ -8,6 +8,7 @@ local one_name = require("linux.one_name")
 
 local function calling(c, memory, name)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(name, String)
+	--: returns(Boolean)
 	-- The name in the abstract namespace, as in linux.only_one, and the address as in linux.sockets' connect.
 	local address = string.char(c.AF_UNIX, 0) .. "\0" .. one_name(name, c.getuid())
 	local fd = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
@@ -16,6 +17,5 @@ local function calling(c, memory, name)
 	c.close(fd)
 	return ok == true
 end
---: is_function(calling, { libc.Library, memories.Memory, String }, { Boolean })
 
 return calling

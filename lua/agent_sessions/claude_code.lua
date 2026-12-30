@@ -46,18 +46,19 @@ for name in ("system command_lifecycle rate_limit_event tool_progress auth_statu
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 
 -- RFC 9562, version 4.
 local function new_uuid(random)
 	--: is(random, Function({ Number }, { String }))
+	--: returns(String)
 	local hex = random(16):gsub(".", function(one)
 		--: is(one, String)
 		return ("%02x"):format(one:byte() or 0)
@@ -65,11 +66,11 @@ local function new_uuid(random)
 	local variant = (tonumber(hex:sub(17, 17), 16) or 0) % 4 + 1
 	return ("%s-%s-4%s-%s%s-%s"):format(hex:sub(1, 8), hex:sub(9, 12), hex:sub(14, 16), ("89ab"):sub(variant, variant), hex:sub(18, 20), hex:sub(21, 32))
 end
---: is_function(new_uuid, { Function({ Number }, { String }) }, { String })
 
 -- What the program proposes to allow besides, but only until the session ends: it would write some of it into the settings. nil if there's something in it that isn't known.
 local function alike(suggestions)
 	--: is(suggestions, List(Json))
+	--: returns(Optional(Json), String)
 	local all, covers = {}, {}
 	--: is(all, List(Json)); is(covers, List(String))
 	for _, one in ipairs(suggestions) do
@@ -93,10 +94,10 @@ local function alike(suggestions)
 	if #all == 0 then return nil, "" end
 	return list(all), table.concat(covers, ", ")
 end
---: is_function(alike, { List(Json) }, { Optional(Json), String })
 
 local function questions_in(input)
 	--: is(input, Json)
+	--: returns(List(sessions.Question))
 	local all = {}
 	--: is(all, List(sessions.Question))
 	for i, one in ipairs(items_of((fields_of(input) or NONE).questions) or {}) do
@@ -110,7 +111,6 @@ local function questions_in(input)
 	end
 	return all
 end
---: is_function(questions_in, { Json }, { List(sessions.Question) })
 
 return function(options)
 	--: is(options, Options)
@@ -153,23 +153,24 @@ return function(options)
 		local function control(number, request)
 			--: is(number, Number)
 			--: is(request, Fields)
+			--: returns(String)
 			return json.write(object({ type = "control_request", request_id = ("%d"):format(number), request = object(request) }))
 		end
-		--: is_function(control, { Number, Fields }, { String })
 		local own = nil --: is(own, Optional(running.Live))
 		local function reply(request_id, response, hear)
 			--: is(request_id, String)
 			--: is(response, Fields)
 			--: is(hear, results.Told(results.Nothing))
+			--: returns()
 			say(function()
 				if not questions[request_id] then return nil, NOT_OPEN end
 				return json.write(object({ type = "control_response", response = object({ subtype = "success", request_id = request_id, response = object(response) }) })), nil
 			end, hear)
 		end
-		--: is_function(reply, { String, Fields, results.Told(results.Nothing) }, {})
 
 		local function find_usage(hear)
 			--: is(hear, results.Told(sessions.Usage))
+			--: returns(Running)
 			local now, old = usage, before and before.taken_before
 			local none = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 } --: is(none, sessions.Usage)
 			-- It goes on counting where it left off, unless it was ended before it could save that.
@@ -181,7 +182,6 @@ return function(options)
 			end
 			return results.later(tools, hear, results.done(now or old or none))
 		end
-		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
 		local own_talk = { hears_while_working = true, send_text = function(text, hear)
 			--: is(hear, results.Told(sessions.Entry))
@@ -230,13 +230,14 @@ return function(options)
 		--: is(readers, Map(String, Function({ Fields, Function({ String }, { Optional(sessions.Session) }) }, { List(claude_lines.Piece) })))
 		local function find_session(tool_id)
 			--: is(tool_id, String)
+			--: returns(Optional(sessions.Session))
 			local one = delegated[tool_id]
 			return one and sessions.only_reading(one.session)
 		end
-		--: is_function(find_session, { String }, { Optional(sessions.Session) })
 		local function delegate(tool_id, title)
 			--: is(tool_id, String)
 			--: is(title, Optional(String))
+			--: returns(running.Live)
 			local side = id .. "/" .. tool_id
 			readers[tool_id] = claude_lines.new(known, side)
 			local talk_not = { hears_while_working = false, send_text = function(_, hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end, stop_working = function(hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end,
@@ -248,20 +249,20 @@ return function(options)
 			delegated[tool_id] = one
 			return one
 		end
-		--: is_function(delegate, { String, Optional(String) }, { running.Live })
 		-- The entry that began it can be lost, and what it says comes all the same.
 		local function live_of(message)
 			--: is(message, Fields)
+			--: returns(running.Live, String)
 			local parent = text_of(message.parent_tool_use_id)
 			if not parent then return main, "" end
 			return delegated[parent] or delegate(parent, nil), parent
 		end
-		--: is_function(live_of, { Fields }, { running.Live, String })
 
 		local function hear_message(message, number, count_bytes)
 			--: is(message, Fields)
 			--: is(number, Number)
 			--: is(count_bytes, Number)
+			--: returns()
 			local into, parent = live_of(message)
 			local reader = readers[parent] or read
 			if message.type == "assistant" then
@@ -303,11 +304,11 @@ return function(options)
 			local to = talk
 			if not is_any then junk[#junk + 1] = number elseif to then to.may_be_lost(number, count_bytes) end
 		end
-		--: is_function(hear_message, { Fields, Number, Number }, {})
 
 		local function hear_question(request_id, request)
 			--: is(request_id, String)
 			--: is(request, Fields)
+			--: returns()
 			local what, name, input = text_of(request.subtype) or "", text_of(request.tool_name) or "", request.input or object({})
 			if what ~= "can_use_tool" then
 				refusals[#refusals + 1] = request_id
@@ -349,11 +350,11 @@ return function(options)
 				reply(request_id, { behavior = "deny", message = why ~= "" and why or "The user refused this." }, hear)
 			end })
 		end
-		--: is_function(hear_question, { String, Fields }, {})
 
 		local function hear_end_of_turn(message, number)
 			--: is(message, Fields)
 			--: is(number, Number)
+			--: returns()
 			local all = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0, estimated_us_dollars = number_of(message.total_cost_usd) } --: is(all, sessions.Usage)
 			for _, one in pairs(fields_of(message.modelUsage) or {}) do
 				local of = fields_of(one) or NONE
@@ -375,12 +376,12 @@ return function(options)
 			pieces, until_result = {}, went_wrong and {} or { number }
 			main.set_working(false)
 		end
-		--: is_function(hear_end_of_turn, { Fields, Number }, {})
 
 		-- What was said to the program, by this client or another.
 		local function hear_own(message, number)
 			--: is(message, Fields)
 			--: is(number, Number)
+			--: returns()
 			local request, response = fields_of(message.request), fields_of(message.response)
 			if message.type == "user" then own_messages[text_of(message.uuid) or ""] = number
 			elseif request then
@@ -402,11 +403,11 @@ return function(options)
 				if asked then drop({ asked, number }) end
 			end
 		end
-		--: is_function(hear_own, { Fields, Number }, {})
 
 		local function hear_response(message, number)
 			--: is(message, Fields)
 			--: is(number, Number)
+			--: returns()
 			local response = fields_of(message.response) or NONE
 			local key = text_of(response.request_id) or ""
 			local control_said = controls[key]
@@ -437,7 +438,6 @@ return function(options)
 			end
 			drop(done)
 		end
-		--: is_function(hear_response, { Fields, Number }, {})
 
 		local function begin_if_it_can()
 			if not was_begun or not is_there or beginning.was_told() then return end
@@ -450,6 +450,7 @@ return function(options)
 			--: is(kind, String)
 			--: is(number, Number)
 			--: is(line, String)
+			--: returns()
 			if kind == "control_response" then hear_response(message, number)
 			elseif kind == "control_request" then
 				local key = text_of(message.request_id) or ""
@@ -485,7 +486,6 @@ return function(options)
 			elseif QUIET[kind] then junk[#junk + 1] = number
 			else main.add(known.unknown({ session = id, id = ("line %d"):format(number) }, kind, line)) end
 		end
-		--: is_function(hear_program, { Fields, String, Number, String }, {})
 
 		local own_talk_there = talking.new(tools, options.random_bytes, program, { heard_message = function(heard)
 			local message, number = fields_of((json.read(heard.message_text, 200))), heard.message_number
@@ -536,6 +536,7 @@ return function(options)
 		--: is(from, From)
 		--: is(title, Optional(String))
 		--: is(told, results.Told(sessions.Started))
+		--: returns(Running)
 		local id, before, model_name = from.id, from.goes_on_with, options.model_name
 		local given = { claude.itself.print(), claude.itself.input_format("stream-json"), claude.itself.output_format("stream-json"), claude.itself.verbose(), claude.itself.permission_prompt_tool("stdio"), claude.itself.permission_mode("manual"),
 			claude.itself.replay_user_messages(), claude.itself.include_partial_messages(), claude.itself.forward_subagent_text(), claude.itself.setting_sources(table.concat(options.setting_sources, ",")) }
@@ -554,11 +555,13 @@ return function(options)
 		return running_ones.start_session_program({ kept_id = KIND .. " " .. id, program_kind = KIND, program_note = json.write_any(object(note)), runs_in_directory = options.works_in, program_path = options.claude_path, program_words = claude.itself.call(given).words, program_variables = options.program_environment,
 			message_framing = "lines", lives_on = true }, told)
 	end
-	--: is_function(start, { From, Optional(String), results.Told(sessions.Started) }, { Running })
 
 	-- One that was delegated has a "/" in it.
-	local function is_own(id) return id:find("^[%x%-]+$") ~= nil end
-	--: is_function(is_own, { String }, { Boolean })
+	local function is_own(id)
+		--: is(id, String)
+		--: returns(Boolean)
+		return id:find("^[%x%-]+$") ~= nil
+	end
 	return { start_session = function(told) return start({ id = new_uuid(options.random_bytes) }, nil, told) end, list_running = function(told) return running_ones.list_kept(told) end, go_on = function(session, told)
 		--: is(session, sessions.Session)
 		local id = known.session_id(session)

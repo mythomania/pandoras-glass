@@ -27,24 +27,25 @@ local function number(s, at, size)
 	--: is(s, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Number)
 	local value = 0
 	for i = at, at + size - 1 do value = value * 256 + (s:byte(i) or 0) end
 	return value
 end
---: is_function(number, { String, Number, Number }, { Number })
 
 local function signed(s, at)
 	--: is(s, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local value = number(s, at, 4)
 	return value >= 2 ^ 31 and value - 2 ^ 32 or value
 end
---: is_function(signed, { String, Number }, { Number })
 
 local function boxes(s, from, to)
 	--: is(s, String)
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns(List(Box))
 	local list = {}
 	--: is(list, List(Box))
 	while from + 7 <= to do
@@ -57,17 +58,16 @@ local function boxes(s, from, to)
 	end
 	return list
 end
---: is_function(boxes, { String, Number, Number }, { List(Box) })
 
 local function find(list, kind)
 	--: is(list, List(Box))
 	--: is(kind, String)
+	--: returns(Optional(Box))
 	for _, box in ipairs(list) do
 		if box.kind == kind then return box end
 	end
 	return nil
 end
---: is_function(find, { List(Box), String }, { Optional(Box) })
 
 return function(read)
 	--: is(read, Function({ Number, Number }, { String }))
@@ -101,6 +101,7 @@ return function(read)
 	-- Which properties an item has, in the order in which they are meant.
 	local function list_of(id)
 		--: is(id, Number)
+		--: returns(List(Box))
 		local list = {}
 		--: is(list, List(Box))
 		for _, box in ipairs(parts) do
@@ -122,7 +123,6 @@ return function(read)
 		end
 		return list
 	end
-	--: is_function(list_of, { Number }, { List(Box) })
 
 	return function(id)
 		--: is(id, Number)

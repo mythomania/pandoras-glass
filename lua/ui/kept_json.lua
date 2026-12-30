@@ -17,42 +17,43 @@ local M = {}
 
 local function object(own)
 	--: is(own, Fields)
+	--: returns(Json)
 	return { is = "object", fields = own }
 end
---: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 local function texts(all)
 	--: is(all, List(String))
+	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for i, one in ipairs(all) do out[i] = one end
 	return list(out)
 end
---: is_function(texts, { List(String) }, { Json })
 
 local function text_or_nil(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(text_or_nil, { Optional(Json) }, { Optional(String) })
 local function number_or_nil(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	return type(value) == "number" and value or nil
 end
---: is_function(number_or_nil, { Optional(Json) }, { Optional(Number) })
 local function read_texts(value)
 	--: is(value, Optional(Json))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(values.items(value)) do out[i] = values.text(one) end
 	return out
 end
---: is_function(read_texts, { Optional(Json) }, { List(String) })
 
 local function write_selections(all)
 	--: is(all, List(edits.Selection))
+	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for _, one in ipairs(all) do
 		out[#out + 1] = one.anchor
@@ -60,32 +61,32 @@ local function write_selections(all)
 	end
 	return list(out)
 end
---: is_function(write_selections, { List(edits.Selection) }, { Json })
 -- Whether what an edit needs can still be read.
 local function is_there(edit)
 	--: is(edit, edits.Edit)
+	--: returns(Boolean)
 	local function can(own)
 		--: is(own, Optional(edits.Held))
+		--: returns(Boolean)
 		return not own or own.between(own.bytes - 1, own.bytes) ~= nil
 	end
-	--: is_function(can, { Optional(edits.Held) }, { Boolean })
 	for _, part in ipairs(edit.parts) do if not can(part.removed_held) or not can(part.inserted_held) then return false end end
 	return true
 end
---: is_function(is_there, { edits.Edit }, { Boolean })
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
 -- held: gets the long texts that only undo needs, and there is the number of bytes in place of each. Without it, they are written like the others.
 local function write_edits(all, held)
 	--: is(all, List(edits.Edit)); is(held, Optional(List(edits.Held)))
+	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	local function written(text, own)
 		--: is(text, String); is(own, Optional(edits.Held))
+		--: returns(Json)
 		if not own then return text end
 		if not held then return own.between(0, own.bytes) or "" end
 		held[#held + 1] = own
 		return own.bytes
 	end
-	--: is_function(written, { String, Optional(edits.Held) }, { Json })
 	-- Those before one that can't be undone or redone any more can't be either.
 	local first = 1
 	for i, one in ipairs(all) do if not is_there(one) then first = i + 1 end end
@@ -102,26 +103,26 @@ local function write_edits(all, held)
 	end
 	return list(out)
 end
---: is_function(write_edits, { List(edits.Edit), Optional(List(edits.Held)) }, { Json })
 M.write_edits = write_edits
 local function read_selections(value)
 	--: is(value, Optional(Json))
+	--: returns(List(edits.Selection))
 	local v, out = values.items(value), {} --: is(out, List(edits.Selection))
 	for i = 1, #v, 2 do out[#out + 1] = { anchor = values.number(v[i]), caret = values.number(v[i + 1]) } end
 	if #out == 0 then error("an edit without a selection", 0) end
 	return out
 end
---: is_function(read_selections, { Optional(Json) }, { List(edits.Selection) })
 -- take(bytes): the next of the texts that write_edits put in `held`.
 local function read_edits(value, take)
 	--: is(value, Optional(Json)); is(take, Optional(Function({ Number }, { edits.Held })))
+	--: returns(List(edits.Edit))
 	local out = {} --: is(out, List(edits.Edit))
 	local function read(one)
 		--: is(one, Optional(Json))
+		--: returns(String, Optional(edits.Held))
 		if type(one) == "number" and take then return "", take(one) end
 		return values.text(one), nil
 	end
-	--: is_function(read, { Optional(Json) }, { String, Optional(edits.Held) })
 	for _, one in ipairs(values.items(value)) do
 		local v = values.items(one)
 		if type(v[3]) == "string" then
@@ -141,11 +142,11 @@ local function read_edits(value, take)
 	end
 	return out
 end
---: is_function(read_edits, { Optional(Json), Optional(Function({ Number }, { edits.Held })) }, { List(edits.Edit) })
 M.read_edits = read_edits
 
 function M.write(saved)
 	--: is(saved, keeping.Saved)
+	--: returns(Json)
 	local by_choice, by_place, by_field, by_focus, by_plane = {}, {}, {}, {}, {}
 	--: is(by_choice, Fields); is(by_place, Fields); is(by_field, Fields); is(by_focus, Fields); is(by_plane, Fields)
 	for name, one in pairs(saved.choices) do
@@ -173,13 +174,13 @@ function M.write(saved)
 	end
 	return object({ choices = object(by_choice), places = object(by_place), fields = object(by_field), focus = object(by_focus), planes = object(by_plane) })
 end
---: is_function(M.write, { keeping.Saved }, { Json })
 
 -- Reads the entries that are valid.
 local function each(value, name, read)
 	--: is(value, Json)
 	--: is(name, String)
 	--: is(read, Function({ Fields }, { T }))
+	--: returns(Map(String, T))
 	local out = {} --: is(out, Map(String, T))
 	attempt(function()
 		for key, one in pairs(values.fields(values.fields(value)[name])) do
@@ -190,10 +191,10 @@ local function each(value, name, read)
 	end)
 	return out
 end
---: is_function(each, { Json, String, Function({ Fields }, { T }) }, { Map(String, T) })
 
 function M.read(value)
 	--: is(value, Json)
+	--: returns(keeping.Saved)
 	return {
 		choices = each(value, "choices", function(own)
 			local many, some = nil, nil --: is(many, Optional(choices.Many)); is(some, Optional(List(String)))
@@ -224,6 +225,5 @@ function M.read(value)
 		end),
 	}
 end
---: is_function(M.read, { Json }, { keeping.Saved })
 
 return M

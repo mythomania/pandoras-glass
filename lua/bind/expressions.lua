@@ -51,12 +51,12 @@ end
 -- An integer, truncated or extended to its type.
 local function integer(hi, lo, bits, unsigned)
 	--: is(hi, Number); is(lo, Number); is(bits, Number); is(unsigned, Boolean)
+	--: returns(Value)
 	if bits == 32 then
 		hi = (not unsigned and lo >= SIGN) and HALF - 1 or 0
 	end
 	return { kind = "integer", hi = hi, lo = lo, bits = bits, unsigned = unsigned, number = 0, text = "" }
 end
---: is_function(integer, { Number, Number, Number, Boolean }, { Value })
 
 local function boolean(yes)
 	--: is(yes, Boolean)
@@ -65,9 +65,9 @@ end
 
 local function float(number)
 	--: is(number, Number)
+	--: returns(Value)
 	return { kind = "float", hi = 0, lo = 0, bits = 64, unsigned = false, number = number, text = "" }
 end
---: is_function(float, { Number }, { Value })
 
 function expressions.integer(number)
 	--: is(number, Number)

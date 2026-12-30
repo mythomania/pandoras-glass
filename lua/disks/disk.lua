@@ -71,6 +71,7 @@ local M = {}
 
 function M.written(all)
 	--: is(all, List(Disk))
+	--: returns(String)
 	local parts = {} --: is(parts, List(String))
 	for _, disk in ipairs(all) do
 		parts[#parts + 1] = ("%s %s %d %s"):format(disk.id, disk.name, disk.size_bytes, tostring(disk.take_out ~= nil))
@@ -80,6 +81,5 @@ function M.written(all)
 	end
 	return table.concat(parts, "\n")
 end
---: is_function(M.written, { List(Disk) }, { String })
 
 return M

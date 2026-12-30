@@ -26,6 +26,7 @@ return function(sys)
 
 	local function read(file, at, size)
 		--: is(file, child.Film); is(at, Number); is(size, Number)
+		--: returns(memories.Bytes)
 		local room, got = memory.Bytes(size), 0
 		while got < size do
 			local n = file.read(at + got, room:part(got, size - got))
@@ -34,7 +35,6 @@ return function(sys)
 		end
 		return room
 	end
-	--: is_function(read, { child.Film, Number, Number }, { memories.Bytes })
 
 	return function()
 		local given = assert(sys.film, "there are no languages")

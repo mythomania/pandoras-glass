@@ -22,6 +22,7 @@ function M.name(space, name)
 end
 
 function M.reader()
+	--: returns(Reader)
 	local names, properties = {}, {}
 	--: is(names, types.Names); is(properties, List(Property))
 	local attributes, is_property = {}, {}
@@ -33,12 +34,12 @@ function M.reader()
 	local function split(name, space)
 		--: is(name, String)
 		--: is(space, String)
+		--: returns(String, String)
 		local own, rest = name:match("^(.*:)([^:]*)$")
 		if not own or not rest then return space, name end
 		-- "urn:ietf:params:xml:ns:caldav:calendar": of these only "DAV:" itself ends with a colon.
 		return own == "DAV:" and own or own:sub(1, -2), rest
 	end
-	--: is_function(split, { String, String }, { String, String })
 
 	local function read(text, around)
 		--: is(text, String)
@@ -83,6 +84,7 @@ function M.reader()
 
 	local function content(element)
 		--: is(element, Element)
+		--: returns(List(types.Field), Boolean, Boolean)
 		local fields, by_name = {}, {}
 		--: is(fields, List(types.Field)); is(by_name, Map(String, Number))
 		local text, at, has_text = element.content, 1, false
@@ -108,6 +110,7 @@ function M.reader()
 		local function group(is_required, is_many)
 			--: is(is_required, Boolean)
 			--: is(is_many, Boolean)
+			--: returns()
 			-- Whether it's a choice, and how often the whole group comes, stands after what is in it.
 			local depth, i, is_choice = 0, at, false
 			while i <= #text do
@@ -140,14 +143,12 @@ function M.reader()
 			at = i + 1
 			if text:find("^[?*+]", at) then at = at + 1 end
 		end
-		--: is_function(group, { Boolean, Boolean }, {})
 		if text:find("^%s*%(") then
 			at = (text:find("(", 1, true) or 0) + 1
 			group(true, false)
 		end
 		return fields, has_text or text:find("^#?P?CDATA") ~= nil, text:find("^%s*ANY") ~= nil
 	end
-	--: is_function(content, { Element }, { List(types.Field), Boolean, Boolean })
 
 	return { read = read, names = names, properties = properties, finish = function()
 		for _, key in ipairs(order) do
@@ -165,6 +166,5 @@ function M.reader()
 		end
 	end }
 end
---: is_function(M.reader, {}, { Reader })
 
 return M

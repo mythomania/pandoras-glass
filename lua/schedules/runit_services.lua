@@ -28,6 +28,7 @@ local SETTLED_MS = 3000
 
 local function new(options)
 	--: is(options, Options)
+	--: returns(schedules.Services)
 	local tools, folder = options.tools, options.folder
 
 	-- It says everything on its standard output, also what went wrong.
@@ -38,6 +39,7 @@ local function new(options)
 		--: is(is_change, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		local said = {} --: is(said, List(String))
 		local function hear(bytes) said[#said + 1] = bytes end
 		local own, why = options.program:run(sv.itself.call({ sv.itself.w(tostring(PATIENCE_SECONDS)), sv.itself.text(what), sv.itself.text(name) }),
@@ -53,7 +55,6 @@ local function new(options)
 		if not own then return fail(results.failed(why or "sv can't be started")) end
 		steps.now({ stop = function() own:stop() end })
 	end
-	--: is_function(say, { results.Steps, String, String, Boolean, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 	-- "run: NAME: (pid 5) 7s, normally down, got TERM", "down: NAME: 7s, normally up, want up", "finish: NAME: ..."; with a log service, that comes after ";".
 	local function look(steps, name, fail, next_)
@@ -61,6 +62,7 @@ local function new(options)
 		--: is(name, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ schedules.ServiceState }, {}))
+		--: returns()
 		say(steps, "status", name, false, fail, function(text)
 			local own = text:match("^[^;]*") or ""
 			local what, seconds = own:match("^(%l+): "), own:match(" (%d+)s")
@@ -72,26 +74,27 @@ local function new(options)
 			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = { is = "nobody counts" } })
 		end)
 	end
-	--: is_function(look, { results.Steps, String, Function({ results.Trouble }, {}), Function({ schedules.ServiceState }, {}) }, {})
 
 	local function service_of(name, own_folder)
 		--: is(name, String)
 		--: is(own_folder, folders.Folder)
+		--: returns(schedules.Service)
 		-- For a moment after sv says that it's done, it can still be on the way.
 		local function change(what, wanted, told)
 			--: is(what, String)
 			--: is(wanted, schedules.Phase)
 			--: is(told, results.Told(results.Nothing))
+			--: returns(results.Running)
 			local steps = results.steps()
 			local again, is_over = function() end, false
 			local function finish(result)
 				--: is(result, results.Result(results.Nothing))
+				--: returns()
 				if is_over then return end
 				is_over = true
 				tools.wake(again, nil)
 				told(result)
 			end
-			--: is_function(finish, { results.Result(results.Nothing) }, {})
 			local last = nil --: is(last, Optional(Number))
 			again = function()
 				look(steps, name, finish, function(state)
@@ -110,11 +113,11 @@ local function new(options)
 				finish({ is = "unclear", why = "it was told to, and nobody waits for it any more" })
 			end }
 		end
-		--: is_function(change, { String, schedules.Phase, results.Told(results.Nothing) }, { results.Running })
 		local function find_down(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Optional(folders.Entry) }, {}))
+			--: returns()
 			steps.now(results.list_all(own_folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then return fail(listed) end
@@ -122,7 +125,6 @@ local function new(options)
 				next_(nil)
 			end))
 		end
-		--: is_function(find_down, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 		local own = { name = name, about = nil, find_state = function(told)
 			local steps = results.steps()
 			look(steps, name, told, function(state) told(results.done(state)) end)
@@ -207,7 +209,6 @@ local function new(options)
 		--: is(own, schedules.Service)
 		return own
 	end
-	--: is_function(service_of, { String, folders.Folder }, { schedules.Service })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(schedules.Service)))
@@ -226,6 +227,5 @@ local function new(options)
 		end)
 	end }
 end
---: is_function(new, { Options }, { schedules.Services })
 
 return new

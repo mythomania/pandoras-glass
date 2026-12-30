@@ -14,6 +14,7 @@ local M = {}
 -- The first line break after this byte (from 1 on) that isn't escaped, or nil if the string is closed before.
 local function line_end(text, at, to, quote)
 	--: is(text, String); is(at, Number); is(to, Number); is(quote, String)
+	--: returns(Optional(Number))
 	while at <= to do
 		local byte = text:byte(at)
 		if byte == quote:byte() then return nil
@@ -25,11 +26,11 @@ local function line_end(text, at, to, quote)
 	end
 	return nil
 end
---: is_function(line_end, { String, Number, Number, String }, { Optional(Number) })
 
 -- first: where the string's quote is, and ends: where its line ends, both from 1 on.
 local function patch_of(text, first, ends, quote)
 	--: is(text, String); is(first, Number); is(ends, Number); is(quote, String)
+	--: returns(Patch)
 	local last = ends - 1
 	-- The whole last character, and not one that is escaped: the backslash would be before the quote.
 	while last > first and (text:byte(last) or 0) >= 128 and (text:byte(last) or 0) < 192 do last = last - 1 end
@@ -41,10 +42,10 @@ local function patch_of(text, first, ends, quote)
 	local is = (last > first and quote or "0") .. (" "):rep(#was - 1)
 	return { at = last - 1, was = was, is = is, from = first - 1, to = ends - 1 }
 end
---: is_function(patch_of, { String, Number, Number, String }, { Patch })
 
 function M.loose(text, marks, quotes, from, to)
 	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String); is(from, Number); is(to, Number)
+	--: returns(Optional(Patch))
 	if quotes == "" then return nil end
 	local i, at = 1, from + 1
 	to = math.min(to, #text)
@@ -63,10 +64,10 @@ function M.loose(text, marks, quotes, from, to)
 		end
 	end
 end
---: is_function(M.loose, { String, List(colorers.Mark), String, Number, Number }, { Optional(Patch) })
 
 function M.find(text, marks, quotes)
 	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String)
+	--: returns(Optional(Patch))
 	for i, one in ipairs(marks) do
 		local first = one.from_byte + 1
 		local quote = text:sub(first, first)
@@ -82,10 +83,10 @@ function M.find(text, marks, quotes)
 	end
 	return nil
 end
---: is_function(M.find, { String, List(colorers.Mark), String }, { Optional(Patch) })
 
 function M.widen(marks, patches, to)
 	--: is(marks, List(colorers.Mark)); is(patches, List(Patch)); is(to, Number)
+	--: returns(List(colorers.Mark))
 	if #patches == 0 then return marks end
 	local out, all, i = {}, {}, 1 --: is(out, List(colorers.Mark)); is(all, List(Patch)); is(i, Number)
 	for j, one in ipairs(patches) do all[j] = one end
@@ -99,6 +100,5 @@ function M.widen(marks, patches, to)
 	end
 	return out
 end
---: is_function(M.widen, { List(colorers.Mark), List(Patch), Number }, { List(colorers.Mark) })
 
 return M

@@ -17,6 +17,7 @@ local M = {}
 -- What the style sheet depends on, besides the look: which kinds of things there are.
 local function kinds(thing)
 	--: is(thing, things.Thing)
+	--: returns(String)
 	local look = thing.look
 	local name = thing.kind .. " " .. (look and look.name or "")
 	if thing.kind ~= "group" then return name end
@@ -24,7 +25,6 @@ local function kinds(thing)
 	for i, one in ipairs(thing.children) do all[i] = kinds(one) end
 	return name .. "(" .. table.concat(all, ",") .. ")"
 end
---: is_function(kinds, { things.Thing }, { String })
 
 -- Those of pages that are one of several, which share them.
 local shared = weak.create() --: is(shared, weak.Weak(looks.Sheet, Shared))
@@ -33,6 +33,7 @@ local count = 0
 -- What is in the rows of its main table says so in its rules, and isn't asked for only to be looked at here.
 local function without_rows(page)
 	--: is(page, things.Page)
+	--: returns(things.Page)
 	local main = page.main --: is(main, things.Thing)
 	if main.kind ~= "table" then return page end
 	local source = main.source
@@ -40,10 +41,10 @@ local function without_rows(page)
 	local whole = { like = main.like, kind = "table", key = main.key, look = main.look, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, shows = main.shows, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
 	return { menu = page.menu, title = page.title, look = page.look, top = page.top, main = whole, side = page.side, dialogs = page.dialogs }
 end
---: is_function(without_rows, { things.Page }, { things.Page })
 
 function M.new(browser, pictures, root)
 	--: is(browser, browsers.Window); is(pictures, filling_css.Pictures); is(root, browsers.Element)
+	--: returns(Function({ things.Page }, { Boolean }))
 	local worn = nil --: is(worn, Optional(String))
 	return function(page)
 		--: is(page, things.Page)
@@ -71,6 +72,5 @@ function M.new(browser, pictures, root)
 		return true
 	end
 end
---: is_function(M.new, { browsers.Window, filling_css.Pictures, browsers.Element }, { Function({ things.Page }, { Boolean }) })
 
 return M

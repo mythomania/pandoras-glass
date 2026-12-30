@@ -87,18 +87,18 @@ end
 local function whole(value, from)
 	--: is(value, Optional(Json))
 	--: is(from, Number)
+	--: returns(Number)
 	if type(value) ~= "number" or value < from or value ~= floor(value) or value >= 2 ^ 53 then error("not a number of this kind", 0) end
 	return value
 end
---: is_function(whole, { Optional(Json), Number }, { Number })
 
 local text_of, items_of = values.text, values.items
 
 local function done(n)
 	--: is(n, Number)
+	--: returns(String)
 	return '["done",' .. json.number(n) .. "]"
 end
---: is_function(done, { Number }, { String })
 M.done = done
 
 function M.new(o)
@@ -116,6 +116,7 @@ end
 local function pages_of(self, device)
 	--: is(self, Line)
 	--: is(device, String)
+	--: returns(Map(String, Page))
 	local known, none = self.devices[device], {}
 	--: is(none, Map(String, Page))
 	if known then return known end
@@ -124,29 +125,29 @@ local function pages_of(self, device)
 	self.devices[device] = pages
 	return pages
 end
---: is_function(pages_of, { Line, String }, { Map(String, Page) })
 
 local function find(things, thing, name)
 	--: is(things, Things)
 	--: is(thing, Optional(Json))
 	--: is(name, Optional(Json))
+	--: returns(Crossing)
 	local functions = things[text_of(thing)]
 	return functions and functions[text_of(name)] or error("nothing of this name is handed out", 0)
 end
---: is_function(find, { Things, Optional(Json), Optional(Json) }, { Crossing })
 
 local function handed_to(self, device)
 	--: is(self, Line)
 	--: is(device, String)
+	--: returns(Things)
 	local things = self.handed[device] or self.things(device)
 	self.handed[device] = things
 	return things
 end
---: is_function(handed_to, { Line, String }, { Things })
 
 function Line:first(device, asked)
 	--: is(device, String)
 	--: is(asked, List(String))
+	--: returns(String)
 	local things, out = handed_to(self, device), {}
 	--: is(out, List(String))
 	for _, text in ipairs(asked) do
@@ -158,7 +159,6 @@ function Line:first(device, asked)
 	end
 	return "[" .. table.concat(out, ",") .. "]"
 end
---: is_function(Line.first, { Line, String, List(String) }, { String })
 
 function Line:connect(device, wire)
 	--: is(device, String)
@@ -233,6 +233,7 @@ end
 local function hello(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
+	--: returns()
 	local line = self.line
 	local stamp, id, known, sent = text_of(entry[2]), text_of(entry[3]), whole(entry[4], 0), whole(entry[5], 0)
 	if #id ~= 32 or not id:find("^[0-9a-f]+$") then wrong("not the name of a page") end
@@ -287,7 +288,6 @@ local function hello(self, entry)
 	end
 	page.known = known
 end
---: is_function(hello, { Connection, List(Json) }, {})
 
 local function read(self, entry)
 	--: is(self, Connection)
@@ -460,13 +460,14 @@ end
 
 local function is_open(self)
 	--: is(self, Connection)
+	--: returns(Boolean)
 	return self.page ~= nil and self.page.is_open
 end
---: is_function(is_open, { Connection }, { Boolean })
 
 -- The changes that waited, up to one that hasn't ended yet. -> whether there was any
 local function go_on(self)
 	--: is(self, Connection)
+	--: returns(Boolean)
 	local is_something = false
 	strictly(self, function()
 		-- A change can end the connection of any page, also this one.
@@ -479,7 +480,6 @@ local function go_on(self)
 	end)
 	return is_something
 end
---: is_function(go_on, { Connection }, { Boolean })
 
 local function deal(self, message)
 	--: is(self, Connection)
@@ -538,6 +538,7 @@ local function tell(self, now)
 end
 
 function Line:turn()
+	--: returns(Optional(Number))
 	local now, more, open = self.now_ms(), false, {}
 	--: is(open, List(Open))
 	for _, one in ipairs(self.open) do
@@ -571,7 +572,6 @@ function Line:turn()
 	end
 	return more and 0 or next_time
 end
---: is_function(Line.turn, { Line }, { Optional(Number) })
 
 M.Line = Line
 M.Connection = Connection

@@ -49,28 +49,29 @@ local STRINGS = { { "FileDescription", "Description" }, { "ProductName", "Produc
 
 local function is_named(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local ending = (name:match("%.([^.]+)$") or ""):lower()
 	-- Libraries with a version: libc.so.6.
 	return ENDINGS[ending] == true or name:find("%.so%.[%d.]+$") ~= nil
 end
---: is_function(is_named, { String }, { Boolean })
 
 local function matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return elfs.matches(begins) or pes.matches(begins)
 end
---: is_function(matches, { String }, { Boolean })
 
 local function list_texts(texts)
 	--: is(texts, List(String))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(texts) do out[i] = json.text(bytes.text(one)) end
 	return "[" .. table.concat(out, ", ") .. "]"
 end
---: is_function(list_texts, { List(String) }, { String })
 
 local function show_elf(found, is_there)
 	--: is(found, elfs.Found); is(is_there, Optional(Function({ String }, { Boolean })))
+	--: returns(Shown)
 	local out = {} --: is(out, List(Entry))
 	entries.add(out, "Format", ("ELF %d-bit, %s-endian"):format(found.class, found.is_big_endian and "big" or "little"))
 	entries.add(out, "Type", found.type)
@@ -92,27 +93,27 @@ local function show_elf(found, is_there)
 	local shown = { json = entries.write(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
 	return shown
 end
---: is_function(show_elf, { elfs.Found, Optional(Function({ String }, { Boolean })) }, { Shown })
 
 -- "Jul 4, 2024 18:30:05 UTC".
 local function write_time(unix_seconds)
 	--: is(unix_seconds, Number)
+	--: returns(String)
 	local day, hour, minute, second = days.parts(unix_seconds)
 	return ("%s %d, %d %02d:%02d:%02d UTC"):format(MONTHS[day.month] or "", day.day, day.year, hour, minute, second)
 end
---: is_function(write_time, { Number }, { String })
 
 -- The first language's string with this key.
 local function string_of(found, key)
 	--: is(found, pes.Found); is(key, String)
+	--: returns(Optional(String))
 	local first = found.versions[1]
 	for _, one in ipairs(first and first.strings or {}) do if one.key == key and one.value ~= "" then return one.value end end
 	return nil
 end
---: is_function(string_of, { pes.Found, String }, { Optional(String) })
 
 local function show_pe(found)
 	--: is(found, pes.Found)
+	--: returns(Shown)
 	local out, open = {}, { "/0/Imported libraries" } --: is(out, List(Entry)); is(open, List(String))
 	entries.add(out, "Format", found.format)
 	entries.add(out, "Type", found.is_library and "DLL" or "Executable")
@@ -149,16 +150,16 @@ local function show_pe(found)
 	local shown = { json = entries.write(out), open = open } --: is(shown, Shown)
 	return shown
 end
---: is_function(show_pe, { pes.Found }, { Shown })
 
 local function list_properties(found)
 	--: is(found, Found)
+	--: returns(List(property.Property))
 	local out = {} --: is(out, List(property.Property))
 	local function add(name, text)
 		--: is(name, String); is(text, Optional(String))
+		--: returns()
 		if text and text ~= "" then out[#out + 1] = { is = "text", name = name, text = text:sub(1, 1000):gsub("[\192-\255]?[\128-\191]*$", "") } end
 	end
-	--: is_function(add, { String, Optional(String) }, {})
 	local elf, pe = found.elf, found.pe
 	if elf then
 		add("format", "ELF")
@@ -179,10 +180,10 @@ local function list_properties(found)
 	end
 	return out
 end
---: is_function(list_properties, { Found }, { List(property.Property) })
 
 local function read(file, name, told)
 	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Found)))
+	--: returns(results.Running)
 	local steps, size, is_over = results.steps(), file.size_bytes, false
 	if not size then
 		told(results.done(nil))
@@ -215,10 +216,10 @@ local function read(file, name, told)
 	end)
 	return steps.running
 end
---: is_function(read, { files.File, Optional(String), results.Told(Optional(Found)) }, { results.Running })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Reading)
 	local function show(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
 		return read(file, name, function(read_)
@@ -259,6 +260,5 @@ function M.new(o)
 	local new = { is_named = is_named, matches = matches, show = show, icon = icon, find_by = find_by } --: is(new, Reading)
 	return new
 end
---: is_function(M.new, { Options }, { Reading })
 
 return M

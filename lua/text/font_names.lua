@@ -36,11 +36,11 @@ local CODEPAGES = {
 -- Whether all letters of a face are as wide as each other, by what it says of itself. os2: as for M.names. pitch: isFixedPitch of its post table, or nil.
 function M.is_fixed(os2, pitch)
 	--: is(os2, Optional(String)); is(pitch, Optional(memories.View))
+	--: returns(Boolean)
 	if pitch then for i = 0, pitch:size() - 1 do if pitch:get(i) ~= 0 then return true end end end
 	-- PANOSE: Latin text, monospaced.
 	return os2 ~= nil and os2:byte(33) == 2 and os2:byte(36) == 9
 end
---: is_function(M.is_fixed, { Optional(String), Optional(memories.View) }, { Boolean })
 
 -- A face's families (English first), English style name and declared
 -- languages ({ [tag] = strength: 3 meta design language, 2 localized

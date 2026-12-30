@@ -30,6 +30,7 @@ local M = {}
 
 function M.source(options)
 	--: is(options, ToFind(T))
+	--: returns(sources.Source(T))
 	local tools, find_one, properties_of = options.tools, options.find_one, options.properties_of
 	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
 	--: is(ask_for, sources.AskFor(T))
@@ -46,22 +47,22 @@ function M.source(options)
 	end), ask_for = ask_for, follow = function(tell)
 		local is_over = false
 		local function again()
+			--: returns()
 			if is_over then return end
 			tell(nil, false)
 			tools.wake(again, tools.now_ms() + options.poll_ms)
 		end
-		--: is_function(again, {}, {})
 		tools.wake(again, tools.now_ms() + options.poll_ms)
 		return { stop = function() is_over = true end }
 	end, is_heard = function() return false end, again_ms = options.poll_ms, is_tree = false, version = "1" }
 end
---: is_function(M.source, { ToFind(T) }, { sources.Source(T) })
 
 function M.followed(tools, poll_ms, cards, given)
 	--: is(tools, results.Tools)
 	--: is(poll_ms, Number)
 	--: is(cards, Cards)
 	--: is(given, results.Follower(Changed))
+	--: returns(Running)
 	local steps, follower, is_over, known, stamps, token, is_first = results.steps(), results.steady(given), false, {}, {}, "", true
 	--: is(known, Map(String, Card)); is(stamps, Map(String, String)); is(token, String)
 	local look
@@ -69,6 +70,7 @@ function M.followed(tools, poll_ms, cards, given)
 		tools.wake(function() if not is_over then look() end end, tools.now_ms() + poll_ms)
 	end
 	look = function()
+		--: returns()
 		steps.now(cards.list_changes(changes.remembered(tools, token, stamps), function(listed)
 			if is_over then return end
 			if listed.is ~= "done" then
@@ -103,13 +105,11 @@ function M.followed(tools, poll_ms, cards, given)
 			again()
 		end))
 	end
-	--: is_function(look, {}, {})
 	look()
 	return { stop = function()
 		is_over = true
 		steps.running.stop()
 	end }
 end
---: is_function(M.followed, { results.Tools, Number, Cards, results.Follower(Changed) }, { Running })
 
 return M

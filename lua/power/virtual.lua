@@ -18,6 +18,7 @@ return function(tools, conversation)
 		--: is(steps, results.Steps)
 		--: is(told, results.Told(results.Nothing))
 		--: is(next_, Function({}, {}))
+		--: returns()
 		local is_over, was_pressed = false, false
 		local stop_following = function() end
 		local function finish(f)
@@ -34,7 +35,6 @@ return function(tools, conversation)
 			steps.now({ stop = function() finish(function() told({ is = "unclear", why = "the button was pressed, and it may still turn off" }) end) end })
 		end)
 	end
-	--: is_function(press, { results.Steps, results.Told(results.Nothing), Function({}, {}) }, {})
 
 	return { turn_off = function(told)
 		--: is(told, results.Told(results.Nothing))
@@ -49,9 +49,9 @@ return function(tools, conversation)
 			--: is(whether, String)
 			--: is(fail, results.Told(results.Nothing))
 			--: is(next_, Function({}, {}))
+			--: returns()
 			conversation.ask(steps, "set-action", { shutdown = whether }, true, fail, function() next_() end)
 		end
-		--: is_function(set, { String, results.Told(results.Nothing), Function({}, {}) }, {})
 		set("pause", told, function()
 			press(steps, function(result)
 				-- As before, or it would stay once somebody turns it off.

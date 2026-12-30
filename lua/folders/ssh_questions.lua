@@ -11,16 +11,21 @@ local M = {}
 
 local function typed(text)
 	--: is(text, String)
+	--: returns(String)
 	return text
 end
---: is_function(typed, { String }, { String })
-local function yes() return "yes" end
---: is_function(yes, { String }, { String })
-local function nothing() return "" end
---: is_function(nothing, { String }, { String })
+local function yes()
+	--: returns(String)
+	return "yes"
+end
+local function nothing()
+	--: returns(String)
+	return ""
+end
 
 function M.read(kind, text, host, times)
 	--: is(kind, String); is(text, String); is(host, String); is(times, Number)
+	--: returns(Question)
 	local shown = text:match("^%s*(.-)%s*$") or ""
 	if kind == "confirm" then
 		local own = { title = "“" .. host .. "” needs your confirmation", about = shown, yes = "Continue", field = nil, is_hidden = false, answer = nothing } --: is(own, Question)
@@ -52,6 +57,5 @@ function M.read(kind, text, host, times)
 	local own = { title = "“" .. host .. "” asks", about = shown, yes = "Continue", field = "Answer", is_hidden = true, answer = typed } --: is(own, Question)
 	return own
 end
---: is_function(M.read, { String, String, String, Number }, { Question })
 
 return M

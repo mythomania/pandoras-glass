@@ -20,25 +20,26 @@ local INDENT = "  "
 
 function M.source(name, source)
 	--: is(name, String); is(source, String)
+	--: returns(Entry)
 	return { name = name, source = source, entries = nil }
 end
---: is_function(M.source, { String, String }, { Entry })
 
 function M.text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(Entry)
 	return { name = name, source = json.text(bytes.text(value)), entries = nil }
 end
---: is_function(M.text, { String, String }, { Entry })
 
 function M.group(name, entries)
 	--: is(name, String); is(entries, List(Entry))
+	--: returns(Entry)
 	return { name = name, source = nil, entries = entries }
 end
---: is_function(M.group, { String, List(Entry) }, { Entry })
 
 -- Changes JSON outside of its texts.
 local function outside(text, change)
 	--: is(text, String); is(change, Function({ String }, { String }))
+	--: returns(String)
 	local out, at = {}, 1 --: is(out, List(String))
 	while at <= #text do
 		local quote = text:find('"', at, true) or #text + 1
@@ -54,53 +55,53 @@ local function outside(text, change)
 	end
 	return table.concat(out)
 end
---: is_function(outside, { String, Function({ String }, { String }) }, { String })
 
 local function without_nan(text)
 	--: is(text, String)
+	--: returns(String)
 	if not text:find("NaN", 1, true) and not text:find("Infinity", 1, true) then return text end
 	return outside(text, function(part) return (part:gsub("%-?Infinity", "null"):gsub("NaN", "null")) end)
 end
---: is_function(without_nan, { String }, { String })
 
 function M.exact(source)
 	--: is(source, String)
+	--: returns(String)
 	return outside(source, function(part) return (part:gsub("%f[%w%-%.]%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d+%f[^%w%.]", '"%0"')) end)
 end
---: is_function(M.exact, { String }, { String })
 
 function M.json_of(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	text = without_nan(bytes.text(text))
 	return json.read(text) ~= nil and text or nil
 end
---: is_function(M.json_of, { String }, { Optional(String) })
 
 function M.value(name, text)
 	--: is(name, String); is(text, String)
+	--: returns(Entry)
 	local source = text:find("^%s*[{%[]") and M.json_of(text)
 	return source and M.source(name, source) or M.text(name, text)
 end
---: is_function(M.value, { String, String }, { Entry })
 
 function M.text_of(entries, name)
 	--: is(entries, List(Entry)); is(name, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(entries) do
 		local own = one.name == name and one.source and json.read(one.source)
 		if type(own) == "string" then return own end
 	end
 	return nil
 end
---: is_function(M.text_of, { List(Entry), String }, { Optional(String) })
 
 function M.add(entries, name, value)
 	--: is(entries, List(Entry)); is(name, String); is(value, Optional(String))
+	--: returns()
 	if value and value ~= "" then entries[#entries + 1] = M.text(name, value) end
 end
---: is_function(M.add, { List(Entry), String, Optional(String) }, {})
 
 local function write(entries, indent)
 	--: is(entries, List(Entry)); is(indent, String)
+	--: returns(String)
 	if #entries == 0 then return "{}" end
 	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
 	for i, one in ipairs(entries) do
@@ -115,12 +116,11 @@ local function write(entries, indent)
 	end
 	return "{\n" .. table.concat(out, ",\n") .. "\n" .. indent .. "}"
 end
---: is_function(write, { List(Entry), String }, { String })
 
 function M.write(entries)
 	--: is(entries, List(Entry))
+	--: returns(String)
 	return write(entries, "") .. "\n"
 end
---: is_function(M.write, { List(Entry) }, { String })
 
 return M

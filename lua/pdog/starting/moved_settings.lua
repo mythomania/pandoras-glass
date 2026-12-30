@@ -15,6 +15,7 @@ local SECTION, EARLIER_LUA, LUA = "code_help", "everything_lua", "pdog_lua"
 
 function M.text(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
+	--: returns(String)
 	local before, address, rest = text:match("^(#:schema )file://([^\r\n]*)(.*)$")
 	local path = address and percent.decoded(address)
 	local now = path and led(path)
@@ -24,10 +25,10 @@ function M.text(text, led)
 	return text
 
 end
---: is_function(M.text, { String, Function({ String }, { String }) }, { String })
 
 function M.change(settings, looks, led)
 	--: is(settings, own_settings.Settings); is(looks, looks_of.Looks); is(led, Function({ String }, { String }))
+	--: returns(Optional(String))
 	local value = declared.at(settings.fields(), { SECTION, EARLIER_LUA })
 	local trouble = nil --: is(trouble, Optional(String))
 	if value ~= nil then
@@ -40,6 +41,5 @@ function M.change(settings, looks, led)
 		return now ~= path and now or nil
 	end) or trouble
 end
---: is_function(M.change, { own_settings.Settings, looks_of.Looks, Function({ String }, { String }) }, { Optional(String) })
 
 return M

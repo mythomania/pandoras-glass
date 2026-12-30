@@ -30,18 +30,23 @@ local PIECE, SLICE_MS = 16384, 3
 
 local M = {}
 
-local function path_in(folder, build) return folder .. "/" .. build.sha256 .. ".so" end
---: is_function(path_in, { String, Build }, { String })
+local function path_in(folder, build)
+	--: is(folder, String); is(build, Build)
+	--: returns(String)
+	return folder .. "/" .. build.sha256 .. ".so"
+end
 
 function M.find(o)
 	--: is(o, Options)
+	--: returns(Libraries)
 	local native = o.root .. "/native/linux-" .. o.architecture .. "/lib"
 	local function script()
+		--: returns(String)
 		local root = o.files.realpath(o.root) or o.root
 		return o.files.shown(root .. "/bin/luajit") .. " " .. o.files.shown(root .. "/lua/built_from_source/films.lua")
 	end
-	--: is_function(script, {}, { String })
 	local function full()
+		--: returns(Optional(String), Optional(String))
 		local build, folder = BUILDS[o.architecture], o.folder
 		if build and folder then
 			-- What it consists of was compared when it was put there. lua/bind looks at all of it again whenever it's loaded.
@@ -52,25 +57,24 @@ function M.find(o)
 		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
 		return nil, "FFmpeg isn't installed. To build it, run " .. script() .. "."
 	end
-	--: is_function(full, {}, { Optional(String), Optional(String) })
 	local function broken(library, why)
 		--: is(library, String); is(why, String)
+		--: returns(Optional(String))
 		local name = library:match("[^/]*$") or library
 		local at = why:find(name .. ": ", 1, true)
 		if at then return "FFmpeg can't be loaded (" .. why:sub(at) .. "). To rebuild it, run " .. script() .. "." end
 		local signal = why:match("^signal (%d+) ended it$")
 		return signal and "FFmpeg crashed (signal " .. signal .. "). If it crashes on every video, rebuild it: run " .. script() .. "." or nil
 	end
-	--: is_function(broken, { String, String }, { Optional(String) })
 	local small = native .. "ffmpeg_small.so"
 	-- There is none for ARM yet.
 	return { small = o.files.kind(small) and "ffmpeg=" .. small or nil, full = full, broken = broken }
 end
---: is_function(M.find, { Options }, { Libraries })
 
 function M.fetch(o, told)
 	--: is(o, Fetching)
 	--: is(told, results.Told(String))
+	--: returns(results.Running)
 	local build = BUILDS[o.architecture]
 	if not build then error("there is no build for " .. o.architecture) end
 	local steps = results.steps()
@@ -79,6 +83,7 @@ function M.fetch(o, told)
 		local content, path = got.value.content, path_in(o.folder, build)
 		local sum, at = hash.sha256_in_pieces(), 1
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			local until_ = o.tools.now_ms() + SLICE_MS
 			while at <= #content and o.tools.now_ms() < until_ do
@@ -91,11 +96,9 @@ function M.fetch(o, told)
 				told(ok and results.done(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
 			end)
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 	return steps.running
 end
---: is_function(M.fetch, { Fetching, results.Told(String) }, { results.Running })
 
 return M

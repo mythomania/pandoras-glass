@@ -66,41 +66,43 @@ M.MOST = 150
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(OnShelf)
 	local folder, history = o.folder, o.history
 	local function keep(items)
 		--: is(items, List(shelf_folders.Item))
+		--: returns()
 		local keep_all, paths = o.keep, {} --: is(paths, List(String))
 		for _, item in ipairs(items) do paths[#paths + 1] = item.path end
 		if keep_all then keep_all(paths) end
 	end
-	--: is_function(keep, { List(shelf_folders.Item) }, {})
 
 	-- The item that this address is or is in, and the rest of the address behind it.
 	local function item_at(at)
 		--: is(at, String)
+		--: returns(Optional(shelf_folders.Item), String)
 		local name, rest = thing.place(at):match("^shelf/list/([^/]+)(.*)$")
 		if not name or not rest then return nil, "" end
 		return folder.item(percent.decoded(name)), rest
 	end
-	--: is_function(item_at, { String }, { Optional(shelf_folders.Item), String })
 	local function real_at(at)
 		--: is(at, String)
+		--: returns(String)
 		local item, rest = item_at(at)
 		local path, kept_at = item and item.path, item and item.at
 		return path and disk.at_of(o.reach, path) .. rest or kept_at and kept_at .. rest or at
 	end
-	--: is_function(real_at, { String }, { String })
 	local function real(one)
 		--: is(one, Thing)
+		--: returns(Thing)
 		local at = real_at(one.at)
 		if at == one.at then return one end
 		local _, name = thing.place_of(at)
 		return { at = at, seen = at, type = one.type, name = name or one.name, value = one.value, can = one.can }
 	end
-	--: is_function(real, { Thing }, { Thing })
 	-- Only if all of them are entries of the shelf itself.
 	local function items_of(all)
 		--: is(all, List(Thing))
+		--: returns(List(shelf_folders.Item))
 		local out = {} --: is(out, List(shelf_folders.Item))
 		for i, one in ipairs(all) do
 			local item, rest = item_at(one.at)
@@ -109,50 +111,50 @@ function M.new(o)
 		end
 		return out
 	end
-	--: is_function(items_of, { List(Thing) }, { List(shelf_folders.Item) })
 	local function called(count, name)
 		--: is(count, Number); is(name, Optional(String))
+		--: returns(String)
 		return count == 1 and name and "“" .. name .. "”" or count .. " items"
 	end
-	--: is_function(called, { Number, Optional(String) }, { String })
 
 	-- One change for the undo of a window: these copies are on the shelf now, or not anymore.
 	local function change_of(copies, is_on, name, told)
 		--: is(copies, List(Copy)); is(is_on, Boolean); is(name, Optional(String)); is(told, doing.Done)
+		--: returns()
 		local function set(is_so)
 			--: is(is_so, Boolean)
+			--: returns(Function({ Function({ Optional(String) }, {}) }, {}))
 			return function(hear)
 				--: is(hear, Function({ Optional(String) }, {}))
 				history.set_on_shelf(copies, is_so, function(why) hear(why) end)
 			end
 		end
-		--: is_function(set, { Boolean }, { Function({ Function({ Optional(String) }, {}) }, {}) })
 		local what = called(#copies, name or copies[1] and copies[1].name)
 		told({ text = is_on and "put " .. what .. " on the shelf" or "remove " .. what .. " from the shelf", back = set(not is_on), forth = set(is_on) }, "")
 	end
-	--: is_function(change_of, { List(Copy), Boolean, Optional(String), doing.Done }, {})
 
 	local function source_of(types, read, origin, place)
 		--: is(types, List(String)); is(read, Function({ String, Function({ Optional(String) }, {}) }, {})); is(origin, String); is(place, Optional(indexed.Place))
+		--: returns(histories.Source)
 		return { types = types, read = read, keeps = nil, origin = origin, program = nil, is_guess = false, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true }
 	end
-	--: is_function(source_of, { List(String), Function({ String, Function({ Optional(String) }, {}) }, {}), String, Optional(indexed.Place) }, { histories.Source })
 	local function whole_of(bytes_by_type)
 		--: is(bytes_by_type, Map(String, String))
+		--: returns(Function({ String, Function({ Optional(String) }, {}) }, {}))
 		return function(type_, give)
 			--: is(type_, String); is(give, Function({ Optional(String) }, {}))
 			give(bytes_by_type[type_])
 		end
 	end
-	--: is_function(whole_of, { Map(String, String) }, { Function({ String, Function({ Optional(String) }, {}) }, {}) })
 	local function reference(at)
 		--: is(at, String)
+		--: returns(String)
 		return json.write_any({ is = "object", fields = { verb = "copy", at = { is = "list", items = { at } } } })
 	end
-	--: is_function(reference, { String }, { String })
 	--: Kept = Function({ Optional(Copy), Optional(String) }, {})
 	local function put_path(path, origin, only_copies, at, told)
 		--: is(path, String); is(origin, String); is(only_copies, Boolean); is(at, Optional(Number)); is(told, Kept)
+		--: returns()
 		local name = path:match("([^/]+)/*$") or path
 		local lasts = o.lasts(path)
 		if lasts ~= "stays" and o.kind(path) == "file" and o.size(path) <= MOST_KEPT then
@@ -162,11 +164,11 @@ function M.new(o)
 		if lasts == "removed" then return told(nil, "“" .. name .. "” is a folder or a large file in an archive. Extract it first.") end
 		history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk.at_of(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, at = at }, told)
 	end
-	--: is_function(put_path, { String, String, Boolean, Optional(Number), Kept }, {})
 	-- An entry is written with the path that its file had then. One whose file was found elsewhere since (pdog.keeping) is written anew, whenever that shows: a move
 	-- can be learned of before anything here hears of moves.
 	local function renew(items)
 		--: is(items, List(shelf_folders.Item))
+		--: returns()
 		keep(items)
 		for _, item in ipairs(items) do
 			local copy, path = item.copy, item.path
@@ -175,13 +177,13 @@ function M.new(o)
 			end
 		end
 	end
-	--: is_function(renew, { List(shelf_folders.Item) }, {})
 	folder.read(renew)
 	folder.follow(function() renew(folder.items()) end)
 	-- What has no path is kept as its address, under the name that it has now; name: the one that the caller knows, or "". It stays on the shelf when it's dragged out,
 	-- as nothing moves it. An entry of a folder has no "/" in its name, so the division slash stands for one.
 	local function put_address(at, name, told)
 		--: is(at, String); is(name, String); is(told, Kept)
+		--: returns()
 		o.things.find(at, function(found)
 			if found.is == "gone" then return told(nil, "no longer there") end
 			local called = ((name ~= "" and name or found.name):gsub("[/%z]", "∕"))
@@ -189,15 +191,16 @@ function M.new(o)
 			history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(at) }), rules.THIS, nil), { name = called, title = called, only_copies = true, at = nil }, told)
 		end)
 	end
-	--: is_function(put_address, { String, String, Kept }, {})
 
 	-- One after the other: each(i, told).
 	local function put_all(count, each, name, told)
 		--: is(count, Number); is(each, Function({ Number, Kept }, {})); is(name, Optional(String)); is(told, doing.Done)
+		--: returns()
 		if #folder.items() + count > M.MOST then return told(nil, "The shelf holds up to " .. M.MOST .. " items. To keep more together, put their folder on it.") end
 		local done, trouble = {}, nil --: is(done, List(Copy)); is(trouble, Optional(String))
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			if i <= count then
 				return each(i, function(copy, why)
 					if copy then done[#done + 1] = copy else trouble = trouble or why end
@@ -207,13 +210,12 @@ function M.new(o)
 			if #done > 0 then change_of(done, true, name, told) end
 			if trouble then told(nil, "Can't put it on the shelf: " .. trouble) end
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(put_all, { Number, Function({ Number, Kept }, {}), Optional(String), doing.Done }, {})
 	-- names: what the things are called, as far as the caller knows, in the same order.
 	local function add_addresses(addresses, names, told)
 		--: is(addresses, List(String)); is(names, List(String)); is(told, doing.Done)
+		--: returns()
 		if #addresses == 0 then return told(nil, "This can't be put on the shelf.") end
 		local first = disk.path_of(thing.place(addresses[1] or ""))
 		put_all(#addresses, function(i, hear)
@@ -222,9 +224,9 @@ function M.new(o)
 			if path then put_path(path, rules.THIS, false, nil, hear) else put_address(at, names[i] or "", hear) end
 		end, first and first:match("([^/]+)/*$") or nil, told)
 	end
-	--: is_function(add_addresses, { List(String), List(String), doing.Done }, {})
 	local function add(all, told)
 		--: is(all, List(Thing)); is(told, doing.Done)
+		--: returns()
 		local copies = o.copies(all)
 		if #copies > 0 then
 			return history.set_on_shelf(copies, true, function(why)
@@ -236,12 +238,12 @@ function M.new(o)
 		for i, one in ipairs(all) do addresses[i], names[i] = real_at(one.at), one.name end
 		add_addresses(addresses, names, told)
 	end
-	--: is_function(add, { List(Thing), doing.Done }, {})
 
 	-- The formats of a text that is dropped, besides the text.
 	local RICH = { "text/html", "text/rtf", "application/rtf" }
 	local function put_came(given, came, only_copies, told)
 		--: is(given, selections.Given); is(came, taking.Came); is(only_copies, Boolean); is(told, Kept)
+		--: returns()
 		local path, bytes, text, link, origin = came.path, came.bytes, came.text, came.link, rules.ANOTHER
 		if path then return put_path(path, origin, only_copies, nil, told) end
 		if bytes then
@@ -259,9 +261,9 @@ function M.new(o)
 		if not came.type then for _, one in ipairs(RICH) do if given.types[one] then types[#types + 1] = one end end end
 		history.put(source_of(types, function(type_, give) if type_ == types[1] then give(own) else given.read(type_, give) end end, origin, nil), { name = nil, title = nil, only_copies = true, at = nil }, told)
 	end
-	--: is_function(put_came, { selections.Given, taking.Came, Boolean, Kept }, {})
 	local function take(given, told)
 		--: is(given, selections.Given); is(told, doing.Done)
+		--: returns()
 		if given.types[M.MARK] then
 			-- It's there already.
 			given.done()
@@ -318,13 +320,13 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(take, { selections.Given, doing.Done }, {})
 
 	-- Things that are on their way from the shelf to another folder, by path.
 	-- kept: of these, the ones that are only copied while others are moved.
 	local leaving, kept, usual_now, left = {}, {}, "move", {} --: is(leaving, Set(String)); is(kept, Set(String)); is(usual_now, String); is(left, Map(String, Left))
 	local function stays(one)
 		--: is(one, Thing)
+		--: returns(Boolean)
 		local item = item_at(one.at)
 		if item then return true end
 		local path = disk.path_of(one.at)
@@ -332,11 +334,11 @@ function M.new(o)
 		kept[path] = nil
 		return true
 	end
-	--: is_function(stays, { Thing }, { Boolean })
 
 	-- What only the shelf has, as files for other programs, which are made once one asks for them.
 	local function files_of(items)
 		--: is(items, List(shelf_folders.Item))
+		--: returns(String)
 		local out = {} --: is(out, List(String))
 		for _, item in ipairs(items) do
 			local path, kept_at, first = item.path, item.at, item.copy.formats[1]
@@ -347,9 +349,9 @@ function M.new(o)
 		end
 		return table.concat(out, "\r\n") .. "\r\n"
 	end
-	--: is_function(files_of, { List(shelf_folders.Item) }, { String })
 	local function offered(all, verb)
 		--: is(all, List(Thing)); is(verb, String)
+		--: returns(Optional(selections.Offered), String)
 		local items = items_of(all)
 		local first = items[1]
 		if not first then return nil, "" end
@@ -382,7 +384,6 @@ function M.new(o)
 		types[#types + 1] = M.MARK
 		return { can_move = now.can_move and usual == "move", types = types, keeps = now.keeps, write = function(mime, give) if mime == M.MARK then give("") else now.write(mime, give) end end }, usual
 	end
-	--: is_function(offered, { List(Thing), String }, { Optional(selections.Offered), String })
 
 	return { holds = function(at)
 		local place = thing.place(at)
@@ -474,6 +475,5 @@ function M.new(o)
 		return out
 	end }
 end
---: is_function(M.new, { Options }, { OnShelf })
 
 return M

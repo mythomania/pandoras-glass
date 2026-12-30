@@ -16,9 +16,11 @@ end
 
 local function moving(o)
 	--: is(o, Options)
+	--: returns(Function({ String, String, Optional(String), Function({ Optional(String) }, {}) }, {}))
 	local function move(from, to, seen, told)
 		--: is(from, String); is(to, String); is(seen, Optional(String))
 		--: is(told, Function({ Optional(String) }, {}))
+		--: returns()
 		folder.find_seen(o.at(paths.dirname(from)), name_of(from), seen, function(found)
 			if found.is ~= "done" then return told(results.why(found)) end
 			local one, place = found.value, { folder = o.at(paths.dirname(to)), name = name_of(to) } --: is(place, folder.NewPlace)
@@ -30,9 +32,7 @@ local function moving(o)
 			end
 		end)
 	end
-	--: is_function(move, { String, String, Optional(String), Function({ Optional(String) }, {}) }, {})
 	return move
 end
---: is_function(moving, { Options }, { Function({ String, String, Optional(String), Function({ Optional(String) }, {}) }, {}) })
 
 return moving

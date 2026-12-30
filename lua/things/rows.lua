@@ -32,9 +32,9 @@ M.NOTHING = { is = "nothing" }
 
 function M.bytes(bytes)
 	--: is(bytes, String)
+	--: returns(Value)
 	return { is = "bytes", bytes = bytes }
 end
---: is_function(M.bytes, { String }, { Value })
 
 -- How long a change waits for another process, and how long opening does, when there is nothing to show yet.
 local WAIT_MS, OPENING_MS = 50, 5000
@@ -58,6 +58,7 @@ local function open(library, path, makes, first, ms)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String); is(makes, Boolean); is(first, String)
 	--: is(ms, Number)
+	--: returns(Optional(Database), Optional(String))
 	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + (makes and library.SQLITE_OPEN_CREATE or 0) + library.SQLITE_OPEN_EXRESCODE)
 	if not db then return nil, "cannot open " .. path end
 	-- No statement can damage the file on purpose, such as through writable_schema.
@@ -74,22 +75,21 @@ local function open(library, path, makes, first, ms)
 	self:wait(WAIT_MS)
 	return self
 end
---: is_function(open, { c_sqlite.Library, String, Boolean, String, Number }, { Optional(Database), Optional(String) })
 
 function M.open_to_read(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
+	--: returns(Optional(Database), Optional(String))
 	return open(library, path, false, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
 end
---: is_function(M.open_to_read, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
 function M.open(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
+	--: returns(Optional(Database), Optional(String))
 	-- With a write-ahead log a small change costs no wait for the disk, and a power cut never leaves half of one.
 	return open(library, path, true, "pragma journal_mode = wal", OPENING_MS)
 end
---: is_function(M.open, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
 function Database:run(sql)
 	--: is(sql, String)
@@ -105,6 +105,7 @@ end
 local function is_statement(self, sql)
 	--: is(self, Database)
 	--: is(sql, String)
+	--: returns(Boolean)
 	local library = self.library
 	while sql ~= "" do
 		local ok, statement, stop = library.sqlite3_prepare_v3(self.db, sql, -1, 0)
@@ -115,7 +116,6 @@ local function is_statement(self, sql)
 	end
 	return false
 end
---: is_function(is_statement, { Database, String }, { Boolean })
 
 function Database:query(sql)
 	--: is(sql, String)
@@ -138,6 +138,7 @@ end
 
 function Database:change(f)
 	--: is(f, Function({}, {}))
+	--: returns(Boolean)
 	if self.changing then error("a change inside of a change", 0) end
 	if self.reading > 0 then error("a change while rows are read", 0) end
 	-- Immediate: else another process could write between what f reads and what it writes, and the change would fail.
@@ -160,7 +161,6 @@ function Database:change(f)
 	end
 	return true
 end
---: is_function(Database.change, { Database, Function({}, {}) }, { Boolean })
 
 -- With its queries, as the file stays open while there is one.
 function Database:close()
@@ -175,6 +175,7 @@ end
 local function column_of(self, i)
 	--: is(self, Query)
 	--: is(i, Number)
+	--: returns(Optional(Column))
 	if not self.is_live then return self.row[i] end
 	local library, statement = self.library, self.statement
 	local kind = library.sqlite3_column_type(statement, i - 1)
@@ -192,7 +193,6 @@ local function column_of(self, i)
 	end
 	return nil
 end
---: is_function(column_of, { Query, Number }, { Optional(Column) })
 
 -- Ends the reading. What is still being read keeps the log from being emptied, and this process from writing after another did.
 -- keeps: the present row can still be asked for its columns.
@@ -209,6 +209,7 @@ end
 -- To the next row, if there is one.
 local function step(self)
 	--: is(self, Query)
+	--: returns(Boolean)
 	local library = self.library
 	local result = library.sqlite3_step(self.statement)
 	self.is_live = result == library.SQLITE_ROW
@@ -217,12 +218,12 @@ local function step(self)
 	if result ~= library.SQLITE_DONE then error(why(self.database), 0) end
 	return false
 end
---: is_function(step, { Query }, { Boolean })
 
 -- Starts it with these values -> whether there's a row.
 local function ask(self, values)
 	--: is(self, Query)
 	--: is(values, List(Value))
+	--: returns(Boolean)
 	if self.reading then error("this query is being read", 0) end
 	for i = 1, self.columns do self.row[i] = nil end
 	local library, statement, count = self.library, self.statement, 0
@@ -249,7 +250,6 @@ local function ask(self, values)
 	self.bound = count
 	return step(self)
 end
---: is_function(ask, { Query, List(Value) }, { Boolean })
 
 function Query:run(values)
 	--: is(values, List(Value))
@@ -258,11 +258,11 @@ end
 
 function Query:one(values)
 	--: is(values, List(Value))
+	--: returns(Boolean)
 	local found = ask(self, values)
 	if found then stop(self, true) end
 	return found
 end
---: is_function(Query.one, { Query, List(Value) }, { Boolean })
 
 function Query:each(values, f)
 	--: is(values, List(Value))
@@ -281,12 +281,12 @@ end
 
 function Query:text(i)
 	--: is(i, Number)
+	--: returns(Optional(String))
 	local value = column_of(self, i)
 	if type(value) == "string" then return value end
 	if type(value) == "table" and value.is == "bytes" then return value.bytes end
 	return nil
 end
---: is_function(Query.text, { Query, Number }, { Optional(String) })
 
 -- Whether it's bytes, not a text.
 function Query:is_bytes(i)
@@ -297,6 +297,7 @@ end
 
 function Query:number(i)
 	--: is(i, Number)
+	--: returns(Optional(Number))
 	local value = column_of(self, i)
 	if type(value) == "number" then return value end
 	if type(value) == "table" and value.is == "large" then
@@ -306,7 +307,6 @@ function Query:number(i)
 	end
 	return nil
 end
---: is_function(Query.number, { Query, Number }, { Optional(Number) })
 
 M.Database, M.Query = Database, Query
 

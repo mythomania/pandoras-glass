@@ -187,6 +187,7 @@ end
 local function place_in(page, w, h)
 	--: is(page, Page)
 	--: is(w, Number); is(h, Number)
+	--: returns(Optional(Number), Number)
 	for _, shelf in ipairs(page.shelves) do
 		if h <= shelf.h and shelf.h <= 1.5 * h + 4 and shelf.x + w <= page.w then
 			shelf.x = shelf.x + w
@@ -198,11 +199,11 @@ local function place_in(page, w, h)
 	page.bottom = page.bottom + h
 	return 0, page.bottom - h
 end
---: is_function(place_in, { Page, Number, Number }, { Optional(Number), Number })
 
 function Cards:find_place(kind, w, h)
 	--: is(kind, String)
 	--: is(w, Number); is(h, Number)
+	--: returns(Place)
 	local pages = self.pages[kind] or {}
 	if w <= PAGE and h <= PAGE then
 		for _, page in ipairs(pages) do
@@ -224,12 +225,12 @@ function Cards:find_place(kind, w, h)
 	local x, y = place_in(page, w, h)
 	return { page = page, x = x or 0, y = y, w = w, h = h }
 end
---: is_function(Cards.find_place, { Cards, String, Number, Number }, { Place })
 
 -- The position of w x h bytes of coverage on the card. is_kept: whether the content of this memory never changes, so that the mask can be cached
 function Cards:put_mask(alpha, w, h, is_kept)
 	--: is(alpha, Bytes)
 	--: is(w, Number); is(h, Number); is(is_kept, Boolean)
+	--: returns(Place)
 	local known = is_kept and self.masks[alpha]
 	if known then return known end
 	local place = self:find_place("mask", w, h)
@@ -239,7 +240,6 @@ function Cards:put_mask(alpha, w, h, is_kept)
 	if is_kept then self.masks[alpha] = place end
 	return place
 end
---: is_function(Cards.put_mask, { Cards, Bytes, Number, Number, Boolean }, { Place })
 
 function Cards:upload(place, px)
 	--: is(place, Place); is(px, Pixels)
@@ -254,6 +254,7 @@ end
 function Cards:put_picture(px, w, h)
 	--: is(px, Pixels)
 	--: is(w, Number); is(h, Number)
+	--: returns(Place)
 	local known = self.pictures[px]
 	if known then
 		local own = self.large[known.page.id]
@@ -277,11 +278,11 @@ function Cards:put_picture(px, w, h)
 	self.pictures[px] = there
 	return there
 end
---: is_function(Cards.put_picture, { Cards, Pixels, Number, Number }, { Place })
 
 -- Converts a picture of a film on the card to w x h pixels.
 function Cards:put_planes(p, w, h)
 	--: is(p, planes.Planes); is(w, Number); is(h, Number)
+	--: returns(Image)
 	local all, count = self.converted[p.words] or {}, rewritten.count(p.words)
 	--: is(all, Map(Number, Converted))
 	local size = w * 65536 + h
@@ -337,16 +338,15 @@ function Cards:put_planes(p, w, h)
 	orders.code.draw(self.before, id, 0, 0, w, h, is_new, 0, 0, { 0, 1, 0, 0, 0, orders.planes, 1 }, map)
 	return known.image
 end
---: is_function(Cards.put_planes, { Cards, planes.Planes, Number, Number }, { Image })
 
 function Cards:prepare()
+	--: returns(Boolean)
 	local film, before = self.next_planes, #self.before
 	if not film then return false end
 	self.next_planes = nil
 	self:put_planes(film, self.next_w, self.next_h)
 	return #self.before > before
 end
---: is_function(Cards.prepare, { Cards }, { Boolean })
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
@@ -355,6 +355,7 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	--: is(cards, Cards)
 	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
 	--: is(cover, covers.Cover)
+	--: returns(Target)
 	local draws = {}
 	--: is(draws, List(Number))
 	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
@@ -363,10 +364,10 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.Later))); is(self.own_map, Optional(Number))
 	return self
 end
---: is_function(new_target, { Cards, Number, Number, Number, Number, Number, Number, Number, Number, covers.Cover }, { Target })
 
 function Cards:cover_for(w)
 	--: is(w, Number)
+	--: returns(covers.Cover)
 	local cover = self.cover
 	if not cover or w > self.across then
 		cover = covers.new(self.memory, w)
@@ -374,7 +375,6 @@ function Cards:cover_for(w)
 	end
 	return cover
 end
---: is_function(Cards.cover_for, { Cards, Number }, { covers.Cover })
 
 function Cards:picture(id, w, h)
 	--: is(id, Number); is(w, Number); is(h, Number)
@@ -412,6 +412,7 @@ function Cards:copy(id, into, x, y, w, h)
 end
 
 function Cards:finish()
+	--: returns(List(Bytes))
 	for _, target in ipairs(self.draws) do target:close() end
 	local words, items, steps = self.words, self.items, {}
 	--: is(steps, List(Number))
@@ -471,7 +472,6 @@ function Cards:finish()
 	end
 	return order
 end
---: is_function(Cards.finish, { Cards }, { List(Bytes) })
 
 -- Records -------------------------------------------------------------------------------------------------------------
 
@@ -603,16 +603,17 @@ end
 function Cards:mask_at(place, x, y)
 	--: is(place, Place)
 	--: is(x, Number); is(y, Number)
+	--: returns(Kind)
 	local at = self.records:room(6)
 	local own = self.records.own
 	own:set(at, x % 2 ^ 32) own:set(at + 1, y % 2 ^ 32) own:set(at + 2, place.x) own:set(at + 3, place.y) own:set(at + 4, place.w) own:set(at + 5, place.h)
 	return { kind = COVERS.mask, at = at }
 end
---: is_function(Cards.mask_at, { Cards, Place, Number, Number }, { Kind })
 
 -- The record of a source without a hole, if the card can calculate it; nil for others.
 function Cards:covered(source)
 	--: is(source, covers.Source)
+	--: returns(Optional(Kind))
 	local is = source.is
 	if is.kind == "box" then
 		local b, r = is.at, is.r
@@ -628,16 +629,15 @@ function Cards:covered(source)
 	end
 	return nil
 end
---: is_function(Cards.covered, { Cards, covers.Source }, { Optional(Kind) })
 
 -- The bounds of a source in whole pixels.
 local function extent(source)
 	--: is(source, covers.Source)
+	--: returns(Number, Number, Number, Number)
 	local is = source.is
 	if is.kind == "hole" then return extent(is.source) end
 	return floor(is.at.x0), floor(is.at.y0), ceil(is.at.x1), ceil(is.at.y1)
 end
---: is_function(extent, { covers.Source }, { Number, Number, Number, Number })
 
 -- Paints what a source covers within pixels x0 to y1 and the clip, using masks. Only the edges get masks, because most of a large shape is covered evenly.
 function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
@@ -801,6 +801,7 @@ local PICTURE = { [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, 
 -- Writes the result of Paints.laid as records.
 function Cards:laid(laid)
 	--: is(laid, paints.Laid)
+	--: returns(Kind, Number)
 	local by, image = laid.by, laid.image
 	local place = self:put_picture(image.px, image.w, image.h)
 	local list = { by.a, by.b, by.c, by.d, by.e, by.f, laid.again and 1 or 0, place.x, place.y, image.w }
@@ -818,7 +819,6 @@ function Cards:laid(laid)
 	end
 	return { kind = PAINTS.picture, at = self:write(list, PICTURE) }, place.page.id
 end
---: is_function(Cards.laid, { Cards, paints.Laid }, { Kind, Number })
 
 function Target:image(px, w, h, x, y)
 	--: is(px, Pixels)
@@ -834,6 +834,7 @@ end
 -- The position of a gradient's colors.
 function Cards:colors(t)
 	--: is(t, paints.Table)
+	--: returns(Number)
 	local known = self.tables[t]
 	if known then return known end
 	local at = self.records:room(t.size)
@@ -841,13 +842,13 @@ function Cards:colors(t)
 	self.tables[t] = at
 	return at
 end
---: is_function(Cards.colors, { Cards, paints.Table }, { Number })
 
 local LINEAR, CIRCLES = { true, true, [10] = true }, { true, true, [13] = true }
 --: is(LINEAR, Map(Number, Boolean)); is(CIRCLES, Map(Number, Boolean))
 
 function Cards:weights(taps)
 	--: is(taps, scalings.Taps)
+	--: returns(Number)
 	local known = self.taps[taps]
 	if known then return known end
 	local size = taps.weights:size()
@@ -856,7 +857,6 @@ function Cards:weights(taps)
 	self.taps[taps] = at
 	return at
 end
---: is_function(Cards.weights, { Cards, scalings.Taps }, { Number })
 
 local SCALED = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
 --: is(SCALED, Map(Number, Boolean))
@@ -1042,11 +1042,11 @@ function Target:filtered(plan, x0, y0, x1, y1, contents)
 	-- A picture for a pass, or for the content, and what draws it.
 	local function picture(w, h, target)
 		--: is(w, Number); is(h, Number); is(target, Target)
+		--: returns()
 		target.scene, target.is_going_on, target.is_bending = scene, self.is_going_on, self.is_bending
 		orders.code.picture(cards.before, target.id, "color", w, h)
 		if scene then scene.layers[#scene.layers + 1] = target.id else cards.gone[#cards.gone + 1] = target.id end
 	end
-	--: is_function(picture, { Number, Number, Target }, {})
 	local from = new_target(cards, cards:new_id(), 0, 0, before.w, before.h, 0, 0, before.w, cards:cover_for(before.w))
 	picture(before.w, before.h, from)
 	contents(from)
@@ -1078,13 +1078,13 @@ end
 -- The translation from `from` to `to`, if it's in whole pixels and the only difference; nil otherwise.
 local function whole_step(from, to)
 	--: is(from, painters.Place); is(to, painters.Place)
+	--: returns(Optional(Number), Number)
 	local a, b, near = from.by, to.by, 1e-6
 	if (from.snap == nil) ~= (to.snap == nil) or a.a ~= b.a or a.b ~= b.b or a.c ~= b.c or a.d ~= b.d then return nil, 0 end
 	local x, y = floor(b.e - a.e + 0.5), floor(b.f - a.f + 0.5)
 	if math.abs(b.e - a.e - x) > near or math.abs(b.f - a.f - y) > near then return nil, 0 end
 	return x, y
 end
---: is_function(whole_step, { painters.Place, painters.Place }, { Optional(Number), Number })
 
 function Cards:drop_scene(scene)
 	--: is(scene, Scene)
@@ -1116,6 +1116,7 @@ end
 -- All bands as one scene, or nil if one is missing or outdated.
 function Cards:whole_scene(one)
 	--: is(one, Pending)
+	--: returns(Optional(Scene))
 	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
 	--: is(pieces, List(Piece)); is(layers, List(Number)); is(nested, Map(movables.Movable, Number)); is(looked, Map(changes.Changes, Number))
 	for index = 1, one.count do
@@ -1132,7 +1133,6 @@ function Cards:whole_scene(one)
 	--: is(scene, Scene)
 	return scene
 end
---: is_function(Cards.whole_scene, { Cards, Pending }, { Optional(Scene) })
 
 -- Records x0 to y1 of the group, drawn at place. top, bottom: records only these rows of pixels, or nil
 function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
@@ -1140,6 +1140,7 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(top, Optional(Number)); is(bottom, Optional(Number))
 	--: is(contents, painters.Contents)
+	--: returns(Scene)
 	local new = { id = self:new_id(), items = 0, draws = {} }
 	--: is(new, Piece)
 	local scene = { pieces = {}, what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layers = {}, nested = {}, looked = {}, stands_in = false, is_moving = false, epoch = self.epoch,
@@ -1173,7 +1174,6 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	end
 	return scene
 end
---: is_function(Cards.new_scene, { Cards, painters.What, painters.Place, Number, Number, Number, Number, Optional(Number), Optional(Number), painters.Contents }, { Scene })
 
 -- Whether the scene from the movement should still be shown, because the one at rest isn't finished. Requests the missing bands.
 function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)

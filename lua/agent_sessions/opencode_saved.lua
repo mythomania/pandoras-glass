@@ -31,17 +31,17 @@ local HOW = { completed = "done", error = "failed" } --: is(HOW, Map(String, ses
 -- What of an entry can change.
 local function words_of(entry)
 	--: is(entry, sessions.Entry)
+	--: returns(String)
 	if entry.is == "action" then return entry.how .. " " .. sessions.describe(entry.does) .. "\n" .. (entry.result or "") end
 	return entry.text
 end
---: is_function(words_of, { sessions.Entry }, { String })
 
 local function either(fields, one, other)
 	--: is(fields, Fields)
 	--: is(one, String); is(other, String)
+	--: returns(Optional(String))
 	return text_of(fields[one]) or text_of(fields[other])
 end
---: is_function(either, { Fields, String, String }, { Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -51,6 +51,7 @@ return function(options)
 	-- Reads with a database of its own. What goes wrong in SQLite is why it failed.
 	local function read(f)
 		--: is(f, Function({ rows.Database, Tables }, { T }))
+		--: returns(results.Result(T))
 		local db, why = options.open()
 		if not db then return results.failed(why or "it can't be opened") end
 		local result = results.failed("nothing was read")
@@ -70,18 +71,18 @@ return function(options)
 		if not ok then return results.failed(tostring(trouble)) end
 		return result
 	end
-	--: is_function(read, { Function({ rows.Database, Tables }, { T }) }, { results.Result(T) })
 
 	local function find_session(id)
 		--: is(id, Optional(String))
+		--: returns(Optional(sessions.Session))
 		if not id then return nil end
 		return open_session(id, { program_name = "OpenCode" })
 	end
-	--: is_function(find_session, { Optional(String) }, { Optional(sessions.Session) })
 
 	local function doing(tool, state)
 		--: is(tool, Fields)
 		--: is(state, Fields)
+		--: returns(sessions.Doing)
 		local name, input, metadata = text_of(tool.name) or "", fields_of(state.input) or NONE, fields_of(state.metadata) or NONE
 		local path, command, prompt = either(input, "path", "filePath"), text_of(input.command), text_of(input.prompt)
 		local content, old, new = text_of(input.content), text_of(input.oldString), text_of(input.newString)
@@ -91,10 +92,10 @@ return function(options)
 		if (name == "subagent" or name == "task") and prompt then return { is = "delegates", task = prompt, session = find_session(either(metadata, "sessionID", "sessionId")) } end
 		return { is = "other", name = name, given = json.write(state.input or "") }
 	end
-	--: is_function(doing, { Fields, Fields }, { sessions.Doing })
 
 	local function result_of(state)
 		--: is(state, Fields)
+		--: returns(Optional(String))
 		local failure = fields_of(state.error)
 		if failure then return text_of(failure.message) or json.write(state.error or "") end
 		local all = {}
@@ -106,13 +107,13 @@ return function(options)
 		if #all == 0 then return text_of(state.error) or text_of(state.output) end
 		return table.concat(all, "\n")
 	end
-	--: is_function(result_of, { Fields }, { Optional(String) })
 
 	-- is_new: it was written just now, so what isn't done in it is still running.
 	local function entries_of(session_id, message, is_new)
 		--: is(session_id, String)
 		--: is(message, Message)
 		--: is(is_new, Boolean)
+		--: returns(List(sessions.Entry))
 		local all = {}
 		--: is(all, List(sessions.Entry))
 		local read_data = fields_of((json.read(message.data, 200)))
@@ -120,9 +121,9 @@ return function(options)
 		local created = number_of((fields_of(data.time) or NONE).created)
 		local function place(part)
 			--: is(part, String)
+			--: returns(known_ones.Id)
 			return { session = session_id, id = message.id .. " " .. part, at_unix_seconds = created and created / 1000 }
 		end
-		--: is_function(place, { String }, { known_ones.Id })
 		if not read_data then return { known.unknown(place("whole"), "a broken message", message.data) } end
 		local text, parts = text_of(data.text), items_of(data.content)
 		if message.type == "user" and text then
@@ -156,12 +157,12 @@ return function(options)
 		if failure then all[#all + 1] = known.notice(place("error"), text_of(failure.message) or json.write(data.error or ""), true) end
 		return all
 	end
-	--: is_function(entries_of, { String, Message, Boolean }, { List(sessions.Entry) })
 
 	local function messages(db, condition, values)
 		--: is(db, rows.Database)
 		--: is(condition, String)
 		--: is(values, List(rows.Value))
+		--: returns(List(Message))
 		local all, query = {}, db:query("select id, type, seq, time_updated, data from session_message where session_id = ? and " .. condition)
 		--: is(all, List(Message))
 		query:each(values, function()
@@ -171,15 +172,16 @@ return function(options)
 		end)
 		return all
 	end
-	--: is_function(messages, { rows.Database, String, List(rows.Value) }, { List(Message) })
 
 	function open_session(id, about)
 		--: is(id, String)
 		--: is(about, sessions.About)
+		--: returns(sessions.Session)
 
 		local function list(before, told)
 			--: is(before, Number)
 			--: is(told, results.Told(results.Part(sessions.Entry)))
+			--: returns(Running)
 			local found = read(function(db) return messages(db, "seq < ? order by seq desc limit " .. MESSAGES_AT_ONCE, { id, before }) end)
 			if found.is ~= "done" then return results.later(tools, told, found) end
 			local all, last = {}, found.value[#found.value]
@@ -191,10 +193,10 @@ return function(options)
 			if not last or #found.value < MESSAGES_AT_ONCE then return results.later(tools, told, results.part(all, nil)) end
 			return results.later(tools, told, results.part(all, function(hear) return list(last.seq, hear) end))
 		end
-		--: is_function(list, { Number, results.Told(results.Part(sessions.Entry)) }, { Running })
 
 		local function sums(tables)
 			--: is(tables, Tables)
+			--: returns(String)
 			if tables.columns.tokens_input and tables.columns.tokens_cache_write then
 				return "select sum(tokens_input), sum(tokens_cache_read), sum(tokens_cache_write), sum(tokens_output + tokens_reasoning), sum(cost) from " .. tables.sessions .. " where id in (select id from own)"
 			end
@@ -203,9 +205,9 @@ return function(options)
 			for i, path in ipairs({ "tokens.input", "tokens.cache.read", "tokens.cache.write", "tokens.output", "cost" }) do all[i] = "sum(json_extract(data, '$." .. path .. "'))" end
 			return "select " .. table.concat(all, ", ") .. " from session_message where json_valid(data) and session_id in (select id from own)"
 		end
-		--: is_function(sums, { Tables }, { String })
 		local function find_usage(told)
 			--: is(told, results.Told(sessions.Usage))
+			--: returns(Running)
 			return results.later(tools, told, read(function(db, tables)
 				local query = db:query("with recursive own(id) as (select ? union select s.id from " .. tables.sessions .. " s join own on s.parent_id = own.id) " .. sums(tables))
 				query:one({ id })
@@ -215,12 +217,12 @@ return function(options)
 				return usage
 			end))
 		end
-		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
 		local folder_changes = options.folder.follow_changes
 		local function follow(changes, follower)
 			--: is(changes, Function({ results.Follower(String) }, { Running }))
 			--: is(follower, results.Follower(sessions.Happening))
+			--: returns(Running)
 			local is_over, from_ms, last_seq, is_waiting = false, 0, -1, false
 			-- The data of each message as it was told, and its entries as text.
 			local told_before = {}
@@ -229,6 +231,7 @@ return function(options)
 			-- is_first: what is there already isn't told.
 			local function look(is_first)
 				--: is(is_first, Boolean)
+				--: returns()
 				local found = read(function(db)
 					if is_first then return messages(db, "seq >= (select coalesce(max(seq), 0) from session_message where session_id = ?) order by seq", { id, id }) end
 					return messages(db, "(seq > ? or time_updated >= ?) order by seq", { id, last_seq, from_ms })
@@ -251,7 +254,6 @@ return function(options)
 					end
 				end
 			end
-			--: is_function(look, { Boolean }, {})
 			steps.now(changes({ started = function(gap)
 				look(last_seq < 0)
 				if not is_over then follower.started(gap) end
@@ -270,7 +272,6 @@ return function(options)
 			end }))
 			return steps.running
 		end
-		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
 		local session = { key = id, about = about, list_entries = function(told) return list(math.huge, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
@@ -278,11 +279,11 @@ return function(options)
 		known.session(id, session)
 		return session
 	end
-	--: is_function(open_session, { String, sessions.About }, { sessions.Session })
 
 	-- which: SQL that says which of all, with what it's given.
 	local function read_sessions(which, given)
 		--: is(which, String); is(given, List(rows.Value))
+		--: returns(results.Result(List(sessions.Session)))
 		return read(function(db, tables)
 			local all = {}
 			--: is(all, List(sessions.Session))
@@ -297,16 +298,15 @@ return function(options)
 			return all
 		end)
 	end
-	--: is_function(read_sessions, { String, List(rows.Value) }, { results.Result(List(sessions.Session)) })
 	local function list_sessions(from, told)
 		--: is(from, Number)
 		--: is(told, results.Told(results.Part(sessions.Session)))
+		--: returns(Running)
 		local found = read_sessions("1 order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?", { from })
 		if found.is ~= "done" then return results.later(tools, told, found) end
 		if #found.value < SESSIONS_AT_ONCE then return results.later(tools, told, results.part(found.value, nil)) end
 		return results.later(tools, told, results.part(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
 	end
-	--: is_function(list_sessions, { Number, results.Told(results.Part(sessions.Session)) }, { Running })
 
 	return { find_one = function(key, told)
 		local steps = results.steps()

@@ -209,6 +209,7 @@ for i = 1, #LETTERS do NUMBERS[byte(LETTERS, i) or 0] = i - 1 end
 -- The bytes that a text in Base64 stands for. What isn't one of its letters is passed over, and the end is where "=" is.
 function M.from_base64(s)
 	--: is(s, String)
+	--: returns(String)
 	if s:find("[^%w+/=]") then s = s:gsub("[^%w+/=]", "") end
 	s = s:sub(1, (s:find("=", 1, true) or #s + 1) - 1)
 	local out, whole = {}, #s - #s % 16
@@ -231,6 +232,5 @@ function M.from_base64(s)
 	end
 	return table.concat(out)
 end
---: is_function(M.from_base64, { String }, { String })
 
 return M

@@ -14,6 +14,7 @@ local M = {}
 
 function M.apply(text, edits)
 	--: is(text, String); is(edits, List(Edit))
+	--: returns(Optional(String))
 	local parts, at = {}, 0 --: is(parts, List(String))
 	for _, edit in ipairs(edits) do
 		if edit.from_byte < at or edit.to_byte < edit.from_byte or edit.to_byte > #text then return nil end
@@ -24,13 +25,13 @@ function M.apply(text, edits)
 	parts[#parts + 1] = text:sub(at + 1)
 	return table.concat(parts)
 end
---: is_function(M.apply, { String, List(Edit) }, { Optional(String) })
 
 -- A stretch of the text between the two steps: of the original, from `from` to before `to`, or new.
 --: Piece = { from = Number, to = Number, new = Optional(String) }
 
 local function pieces_of(text, edits)
 	--: is(text, String); is(edits, List(Edit))
+	--: returns(Optional(List(Piece)))
 	local out, at = {}, 0 --: is(out, List(Piece))
 	for _, edit in ipairs(edits) do
 		if edit.from_byte < at or edit.to_byte < edit.from_byte or edit.to_byte > #text then return nil end
@@ -41,10 +42,10 @@ local function pieces_of(text, edits)
 	if at < #text then out[#out + 1] = { from = at, to = #text, new = nil } end
 	return out
 end
---: is_function(pieces_of, { String, List(Edit) }, { Optional(List(Piece)) })
 
 function M.compose(text, first, second)
 	--: is(text, String); is(first, List(Edit)); is(second, List(Edit))
+	--: returns(Optional(List(Edit)))
 	local pieces = pieces_of(text, first)
 	if not pieces then return nil end
 	local kept = {} --: is(kept, List(Piece))
@@ -53,6 +54,7 @@ function M.compose(text, first, second)
 	-- Goes on to `to`, and keeps what is on the way or leaves it out.
 	local function go(to, is_kept)
 		--: is(to, Number); is(is_kept, Boolean)
+		--: returns(Boolean)
 		while at < to do
 			local piece = pieces[index]
 			if not piece then return false end
@@ -66,7 +68,6 @@ function M.compose(text, first, second)
 		end
 		return true
 	end
-	--: is_function(go, { Number, Boolean }, { Boolean })
 	for _, edit in ipairs(second) do
 		if edit.from_byte < at or edit.to_byte < edit.from_byte or not go(edit.from_byte, true) or not go(edit.to_byte, false) then return nil end
 		if edit.replacement ~= "" then kept[#kept + 1] = { from = 0, to = 0, new = edit.replacement } end
@@ -78,11 +79,11 @@ function M.compose(text, first, second)
 	local out, reached, new = {}, 0, {} --: is(out, List(Edit)); is(new, List(String))
 	local function close(to)
 		--: is(to, Number)
+		--: returns()
 		local replacement = table.concat(new)
 		if (to > reached or replacement ~= "") and text:sub(reached + 1, to) ~= replacement then out[#out + 1] = { from_byte = reached, to_byte = to, replacement = replacement } end
 		new = {}
 	end
-	--: is_function(close, { Number }, {})
 	for _, piece in ipairs(kept) do
 		if piece.new then
 			new[#new + 1] = piece.new
@@ -94,12 +95,12 @@ function M.compose(text, first, second)
 	close(#text)
 	return out
 end
---: is_function(M.compose, { String, List(Edit), List(Edit) }, { Optional(List(Edit)) })
 
 local CHANGED = "it was changed after it was read"
 
 function M.put(disk, hash, path, known, bytes)
 	--: is(disk, on_disk.Files); is(hash, Function({ String }, { String })); is(path, String); is(known, String); is(bytes, String)
+	--: returns(Optional(Boolean), Optional(String))
 	-- A link stays one.
 	local own, missing = disk.realpath(path)
 	if not own then return nil, missing or "it isn't there" end
@@ -144,6 +145,5 @@ function M.put(disk, hash, path, known, bytes)
 	end
 	return true, nil
 end
---: is_function(M.put, { on_disk.Files, Function({ String }, { String }), String, String, String }, { Optional(Boolean), Optional(String) })
 
 return M

@@ -40,26 +40,27 @@ local KINDS = { program = "app", device = "device", monitor = "monitor" } --: is
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
 local function key_of(thing_key)
 	--: is(thing_key, String)
+	--: returns(String)
 	return (thing_key:gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end))
 end
---: is_function(key_of, { String }, { String })
 
 function M.thing_key(key)
 	--: is(key, String)
+	--: returns(String)
 	return (key:gsub("_(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end))
 end
---: is_function(M.thing_key, { String }, { String })
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 
 -- The graph without what an app put there for its own use, and without what is remembered: only what is there.
 local function others_of(graph)
 	--: is(graph, sound_connections.Graph)
+	--: returns(sound_connections.Graph)
 	local out, has = { things = {}, lines = {}, remembered = {} }, {} --: is(out, sound_connections.Graph); is(has, Set(String))
 	for _, one in ipairs(graph.things) do
 		if one.kind ~= "made here" then out.things[#out.things + 1], has[one.key] = one, true end
@@ -67,10 +68,10 @@ local function others_of(graph)
 	for _, line in ipairs(graph.lines) do if has[line.from] and has[line.to] then out.lines[#out.lines + 1] = line end end
 	return out
 end
---: is_function(others_of, { sound_connections.Graph }, { sound_connections.Graph })
 
 function M.listing(options)
 	--: is(options, Options)
+	--: returns(Listing)
 	local tools, views = options.tools, options.graph
 	local known = {} --: is(known, Map(String, Known))
 	local is_listed = false
@@ -79,14 +80,15 @@ function M.listing(options)
 
 	local function disconnect(members, name)
 		--: is(members, Set(String)); is(name, String)
+		--: returns(Function({ results.Told(Nothing) }, { Running }))
 		return function(told)
 			--: is(told, results.Told(Nothing))
 			local running, is_over = nil, false --: is(running, Optional(Running))
 			local function fail(why)
 				--: is(why, String)
+				--: returns()
 				told(results.failed("Can't disconnect “" .. name .. "”: " .. (why:gsub("%.$", "")) .. "."))
 			end
-			--: is_function(fail, { String }, {})
 			running = views.look(function(looked)
 				if is_over then return end
 				if looked.is ~= "done" then
@@ -126,10 +128,10 @@ function M.listing(options)
 			end }
 		end
 	end
-	--: is_function(disconnect, { Set(String), String }, { Function({ results.Told(Nothing) }, { Running }) })
 
 	local function rows_of(graph, windows)
 		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.Window))
+		--: returns(List(Known))
 		local laid = sound_connections.lay(sound_connections.shown(sound_connections.called(others_of(graph), options.called), true, {}), {}, windows)
 		local is_busy = {} --: is(is_busy, Map(String, Boolean))
 		for _, one in ipairs(graph.things) do is_busy[one.key] = one.is_busy end
@@ -170,11 +172,11 @@ function M.listing(options)
 		end
 		return found
 	end
-	--: is_function(rows_of, { sound_connections.Graph, List(other_windows.Window) }, { List(Known) })
 
 	-- Looks at what there is now: done(the rows), or done(nil, why). Whoever asked, those that follow are told what is different from the last time.
 	local function look(done)
 		--: is(done, Function({ Optional(List(Row)), Optional(String) }, {}))
+		--: returns(Running)
 		local is_over = false
 		local running = views.look(function(looked)
 			if is_over then return end
@@ -211,7 +213,6 @@ function M.listing(options)
 			running.stop()
 		end }
 	end
-	--: is_function(look, { Function({ Optional(List(Row)), Optional(String) }, {}) }, { Running })
 
 	local own = { list = function(told)
 		--: is(told, results.Told(results.Part(Row)))
@@ -222,13 +223,13 @@ function M.listing(options)
 			if not found then return told(results.failed("Can't list audio apps and devices: " .. ((why or "unknown"):gsub("%.$", "")) .. ".")) end
 			local function part(from)
 				--: is(from, Number)
+				--: returns(results.Done(results.Part(Row)))
 				local items = {} --: is(items, List(Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
 				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 				return results.part(items, more, {})
 			end
-			--: is_function(part, { Number }, { results.Done(results.Part(Row)) })
 			told(part(1))
 		end)
 		return { stop = function()
@@ -241,10 +242,10 @@ function M.listing(options)
 		--: is(key, String)
 		--: is(told, results.Told(Optional(Row)))
 		local function answer()
+			--: returns(results.Done(Optional(Row)))
 			local one = known[key]
 			return results.done(one and one.row or nil)
 		end
-		--: is_function(answer, {}, { results.Done(Optional(Row)) })
 		-- While it's followed, what is known is what there is.
 		if is_listed and following then return results.later(tools, told, answer()) end
 		local is_over = false
@@ -289,6 +290,5 @@ function M.listing(options)
 	end } --: is(own, Listing)
 	return own
 end
---: is_function(M.listing, { Options }, { Listing })
 
 return M

@@ -24,8 +24,11 @@ local function number(text, at, count)
 	for i = count, 1, -1 do value = value * 256 + (text:byte(at + i) or 0) end
 	return value
 end
-local function text_property(name, text) return { is = "text", name = name, text = text } end
---: is_function(text_property, { String, String }, { property.Text })
+local function text_property(name, text)
+	--: is(name, String); is(text, String)
+	--: returns(property.Text)
+	return { is = "text", name = name, text = text }
+end
 
 --: Section = { address = Number, from_byte = Number, count_bytes = Number }
 
@@ -49,6 +52,7 @@ return function(tools)
 		--: is(sections, List(Section))
 		--: is(take, Function({ Number, Number, List(property.Property) }, {}))
 		--: is(next_, Function({ Optional(results.Trouble), Optional(String) }, {}))
+		--: returns()
 		steps.now(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
 			if got.is ~= "done" then return next_(got, nil) end
 			local text, count, problem = got.value, 0, nil
@@ -73,6 +77,7 @@ return function(tools)
 			local function look(at, level, properties)
 				--: is(at, Number); is(level, Number)
 				--: is(properties, List(property.Property))
+				--: returns()
 				-- The tables of strangers can lead back to themselves, but no deeper than this.
 				for i = 0, number(text, at + 12, 2) + number(text, at + 14, 2) - 1 do
 					local id, to = number(text, at + 16 + 8 * i, 4), number(text, at + 20 + 8 * i, 4)
@@ -101,12 +106,10 @@ return function(tools)
 					end
 				end
 			end
-			--: is_function(look, { Number, Number, List(property.Property) }, {})
 			look(0, 1, { text_property("kind", "resource") })
 			next_(nil, problem)
 		end))
 	end
-	--: is_function(find_resources, { results.Steps, files.File, Number, Number, List(Section), Function({ Number, Number, List(property.Property) }, {}), Function({ Optional(results.Trouble), Optional(String) }, {}) }, {})
 
 	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
 		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.is == "done" then told(results.done(pe_of(got.value) ~= "")) else told(got) end end)

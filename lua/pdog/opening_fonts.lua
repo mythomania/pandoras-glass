@@ -43,10 +43,10 @@ return function(o)
 			local own = font
 			local function done(small)
 				--: is(small, Optional(way.Small))
+				--: returns()
 				own.close()
 				told(small)
 			end
-			--: is_function(done, { Optional(way.Small) }, {})
 			own.face(1, function(face)
 				if not face then return done(nil) end
 				letters.small(own, face, side, done)

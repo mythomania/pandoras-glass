@@ -34,28 +34,28 @@ local Document = {}
 Document.__index = Document
 function Document:element(key)
 	--: is(key, String)
+	--: returns(elements.Element)
 	return self.make(key)
 end
---: is_function(Document.element, { Document, String, Boolean }, { elements.Element })
 --: extends(Document, shown.Shown)
 
 local function lacks_of(all)
 	--: is(all, List(scenes.Lack))
+	--: returns(List(model_way.Lack))
 	local out = {} --: is(out, List(model_way.Lack))
 	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor, is_mark = one.kind == "texture size" } end
 	return out
 end
---: is_function(lacks_of, { List(scenes.Lack) }, { List(model_way.Lack) })
 
 return function(o)
 	--: is(o, Options)
 	local function file_of(reach, types, at, part)
 		--: is(reach, reaching.Reach); is(types, described.Types); is(at, String); is(part, thing.Thing)
+		--: returns(model_opening.File)
 		local path = o.path_of(at)
 		if path then return o.files.on_disk(path) end
 		return o.files.reached(file_at.of(reach, types, part), function(names, told) file_at.beside(reach, types, at, names, told) end)
 	end
-	--: is_function(file_of, { reaching.Reach, described.Types, String, thing.Thing }, { model_opening.File })
 	local opener = { open = function(around, told)
 		local path = o.path_of(around.at()) or around.at()
 		o.opening.open(file_of(around.reach, around.types, around.at(), around.part), false, function(model, why)
@@ -63,6 +63,7 @@ return function(o)
 			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(raster.Image))
 			local function show(done)
 				--: is(done, Function({ Optional(model_way.Shown), Optional(String) }, {}))
+				--: returns()
 				model.show(function(now, trouble)
 					if not now then return done(nil, trouble) end
 					local out = { least = now.least, most = now.most, lacks = lacks_of(now.lacks), changed = now.changed, load = nil, draw = function(projection, w, h, drawn)
@@ -82,7 +83,6 @@ return function(o)
 					done(out, nil)
 				end)
 			end
-			--: is_function(show, { Function({ Optional(model_way.Shown), Optional(String) }, {}) }, {})
 			told({ cameras = model.cameras, front = model.scene.front, lacks = lacks_of(model.lacks), show = show, surface = function(is, wants)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)

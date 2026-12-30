@@ -86,6 +86,7 @@ function M.notifier(tools, reach, topic)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(topic, Topic)
+	--: returns(notifiers.Notifier)
 	return { find_abilities = function(told)
 		--: is(told, results.Told(notifiers.Abilities))
 		local own = { has_answers = false, says_what_became_of_it = false } --: is(own, notifiers.Abilities)
@@ -112,12 +113,12 @@ function M.notifier(tools, reach, topic)
 		return steps.running
 	end }
 end
---: is_function(M.notifier, { Tools, streams.Reach, Topic }, { notifiers.Notifier })
 
 function M.notices(tools, reach, topic)
 	--: is(tools, Tools)
 	--: is(reach, streams.Reach)
 	--: is(topic, Topic)
+	--: returns(notices.Notices)
 	-- By which one the server knows it.
 	local ids = weak_map() --: is(ids, Map(notices.Notice, String))
 	return { follow = function(follower)
@@ -190,6 +191,5 @@ function M.notices(tools, reach, topic)
 		end }
 	end }
 end
---: is_function(M.notices, { Tools, streams.Reach, Topic }, { notices.Notices })
 
 return M

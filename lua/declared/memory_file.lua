@@ -15,15 +15,16 @@ return function(c, memory)
 	-- The numbers of all descriptors of this process that are files of this name.
 	local function numbers(name)
 		--: is(name, String)
+		--: returns(Set(String))
 		local all = {} --: is(all, Set(String))
 		for _, entry in ipairs(files.list("/proc/self/fd") or {}) do
 			if files.read_link("/proc/self/fd/" .. entry.name) == "/memfd:" .. name .. " (deleted)" then all[entry.name] = true end
 		end
 		return all
 	end
-	--: is_function(numbers, { String }, { Set(String) })
 	local function make(name)
 		--: is(name, String)
+		--: returns(Optional(MemoryFile), Optional(String))
 		local before = numbers(name)
 		local file, why = files.in_memory(name, "")
 		if not file then return nil, why end
@@ -35,6 +36,5 @@ return function(c, memory)
 		own:close()
 		return nil, "a file in memory can't be reached by other programs: /proc isn't there"
 	end
-	--: is_function(make, { String }, { Optional(MemoryFile), Optional(String) })
 	return make
 end

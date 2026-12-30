@@ -24,11 +24,11 @@ return function(o)
 	-- The same as what comes of a list at its address, also for the hash in it.
 	local function thing_of(folder_at, name, entry)
 		--: is(folder_at, String); is(name, String); is(entry, folders.Entry)
+		--: returns(Optional(thing.Thing))
 		local text = o.reached:put(thing.in_folder(o.reach, folder_at, name), function(side, way) return folder_carried.Entry(side).write(entry, way) end)
 		local value = text and json.read_any(text)
 		return value ~= nil and thing.read(o.types, "folders.folder.Entry", value) or nil
 	end
-	--: is_function(thing_of, { String, String, folders.Entry }, { Optional(thing.Thing) })
 	local here = { list = function(folder_at, before, told, with_hidden)
 		local path = o.path_of(folder_at)
 		if not path then return listed.list(o.reach, o.types, folder_at, told, with_hidden) end

@@ -19,56 +19,56 @@ local MOST = 2 ^ 53
 
 function M.usual_digits(currency)
 	--: is(currency, String)
+	--: returns(Number)
 	return DIGITS[currency] or 2
 end
---: is_function(M.usual_digits, { String }, { Number })
 
 function M.of(currency, units, digits)
 	--: is(currency, String)
 	--: is(units, Number)
 	--: is(digits, Number)
+	--: returns(Amount)
 	local usual = M.usual_digits(currency)
 	while digits > usual and units % 10 == 0 do units, digits = units / 10, digits - 1 end
 	while digits < usual do units, digits = units * 10, digits + 1 end
 	assert(units % 1 == 0 and math.abs(units) < MOST, "an amount is a whole number of units that isn't too large")
 	return { currency = currency, units = units, digits = digits }
 end
---: is_function(M.of, { String, Number, Number }, { Amount })
 
 function M.read(currency, text)
 	--: is(currency, String)
 	--: is(text, String)
+	--: returns(Optional(Amount), Optional(String))
 	local sign, whole, rest = text:match("^([+-]?)(%d+)%.?(%d*)$")
 	if not whole or not rest then return nil, ("%q isn't an amount"):format(text) end
 	rest = rest:gsub("0+$", "")
 	if #(whole:gsub("^0+", "")) + math.max(#rest, 4) > 15 then return nil, ("%q is too large or too exact"):format(text) end
 	return M.of(currency, (tonumber(whole .. rest) or 0) * (sign == "-" and -1 or 1), #rest)
 end
---: is_function(M.read, { String, String }, { Optional(Amount), Optional(String) })
 
 function M.write(amount)
 	--: is(amount, Amount)
+	--: returns(String)
 	local digits = ("%.0f"):format(math.abs(amount.units))
 	digits = ("0"):rep(amount.digits + 1 - #digits) .. digits
 	return (amount.units < 0 and "-" or "") .. digits:sub(1, #digits - amount.digits) .. (amount.digits > 0 and "." .. digits:sub(-amount.digits) or "") .. " " .. amount.currency
 end
---: is_function(M.write, { Amount }, { String })
 
 function M.add(a, b)
 	--: is(a, Amount)
 	--: is(b, Amount)
+	--: returns(Optional(Amount))
 	if a.currency ~= b.currency then return nil end
 	local digits = math.max(a.digits, b.digits)
 	return M.of(a.currency, a.units * 10 ^ (digits - a.digits) + b.units * 10 ^ (digits - b.digits), digits)
 end
---: is_function(M.add, { Amount, Amount }, { Optional(Amount) })
 
 function M.is_same(a, b)
 	--: is(a, Amount)
 	--: is(b, Amount)
+	--: returns(Boolean)
 	local digits = math.max(a.digits, b.digits)
 	return a.currency == b.currency and a.units * 10 ^ (digits - a.digits) == b.units * 10 ^ (digits - b.digits)
 end
---: is_function(M.is_same, { Amount, Amount }, { Boolean })
 
 return M

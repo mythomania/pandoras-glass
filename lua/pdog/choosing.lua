@@ -10,14 +10,15 @@ local M = {}
 
 function M.listed(title, help, param, got)
 	--: is(title, String); is(help, String); is(param, invoking.Param); is(got, Function({ json.Json }, {}))
+	--: returns(finders.Listed)
 	local choices, typed = param.choices or {}, param.typed
 	local function item(key, one)
 		--: is(key, String); is(one, invoking.Choice)
+		--: returns(palettes.Item)
 		local value = one.value
 		local out = { key = key, label = one.label, note = one.note, run = function() got(value) end } --: is(out, palettes.Item)
 		return out
 	end
-	--: is_function(item, { String, invoking.Choice }, { palettes.Item })
 	return { title = title, help = help, nothing = function(words) return "No results for “" .. words .. "”" end, ask = function(words, add)
 		--: is(words, String); is(add, Function({ List(palettes.Item) }, {}))
 		local out = {} --: is(out, List(palettes.Item))
@@ -27,6 +28,5 @@ function M.listed(title, help, param, got)
 		return nil
 	end }
 end
---: is_function(M.listed, { String, String, invoking.Param, Function({ json.Json }, {}) }, { finders.Listed })
 
 return M

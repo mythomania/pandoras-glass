@@ -32,6 +32,7 @@ local SCRIPTS = { [""] = true, module = true, ["text/javascript"] = true, ["appl
 
 function M.of(page, sheets, options)
 	--: is(page, tree.Page); is(sheets, styles.Sheets); is(options, Options)
+	--: returns(Report)
 	local found, order, pointed_order, wanted, has_scripts = {}, {}, {}, {}, false
 	--: is(found, Map(String, Item)); is(order, List(Item)); is(pointed_order, List(Item)); is(wanted, List(Wanted))
 	-- Which elements each is about, so that an element counts once, however many widths there are.
@@ -58,8 +59,11 @@ function M.of(page, sheets, options)
 		--: is(marks, List(styles.Mark)); is(element, Element)
 		for _, mark in ipairs(marks) do add(mark.what, mark.why, mark.place, element, mark.is_pointed) end
 	end
-	local function here(element) return { sheet = "", line = 0, from_byte = element.from_byte } end
-	--: is_function(here, { Element }, { styles.Place })
+	local function here(element)
+		--: is(element, Element)
+		--: returns(styles.Place)
+		return { sheet = "", line = 0, from_byte = element.from_byte }
+	end
 	local asked = {}
 	--: is(asked, Set(String))
 	local function want(address, what)
@@ -172,6 +176,7 @@ function M.of(page, sheets, options)
 	for _, address in ipairs(sheets.missing) do want(address, "style") end
 	local function sorted(list)
 		--: is(list, List(Item))
+		--: returns(List(Item))
 		local places = {}
 		--: is(places, Map(Item, Number))
 		for i, one in ipairs(list) do places[one] = i end
@@ -182,13 +187,12 @@ function M.of(page, sheets, options)
 		end)
 		return list
 	end
-	--: is_function(sorted, { List(Item) }, { List(Item) })
 	return { items = sorted(order), pointed = sorted(pointed_order), wanted = wanted, has_scripts = has_scripts }
 end
---: is_function(M.of, { tree.Page, styles.Sheets, Options }, { Report })
 
 function M.said(report)
 	--: is(report, Report)
+	--: returns(Optional(String))
 	if #report.items == 0 then return nil end
 	local names, seen = {}, {}
 	--: is(names, List(String)); is(seen, Set(String))
@@ -203,6 +207,5 @@ function M.said(report)
 	local shown = math.min(3, #names)
 	return "Not fully supported on this page: " .. table.concat(names, ", ", 1, shown) .. (#names > shown and " and " .. #names - shown .. " more" or "")
 end
---: is_function(M.said, { Report }, { Optional(String) })
 
 return M

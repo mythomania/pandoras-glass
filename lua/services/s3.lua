@@ -44,40 +44,41 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_AbortMultipartUpload_gives(value)
 	--: is(value, AbortMultipartUpload_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.RequestCharged
@@ -86,9 +87,9 @@ function M.write_AbortMultipartUpload_gives(value)
 	if v2 ~= nil then fields.VersionId = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_AbortMultipartUpload_gives, { AbortMultipartUpload_gives }, { Json })
 function M.read_AbortMultipartUpload_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(AbortMultipartUpload_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.RequestCharged)
@@ -97,10 +98,10 @@ function M.read_AbortMultipartUpload_gives(value)
 	if v2 == nil and M.is_something(fields.VersionId) then return nil end
 	return { RequestCharged = v1, VersionId = v2 }
 end
---: is_function(M.read_AbortMultipartUpload_gives, { Optional(Json) }, { Optional(AbortMultipartUpload_gives) })
 
 function M.write_CompletedPart(value)
 	--: is(value, CompletedPart)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.ChecksumCRC32
@@ -129,9 +130,9 @@ function M.write_CompletedPart(value)
 	if v12 ~= nil then fields.PartNumber = M.write_number(v12) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CompletedPart, { CompletedPart }, { Json })
 function M.read_CompletedPart(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CompletedPart))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.ChecksumCRC32)
@@ -160,18 +161,18 @@ function M.read_CompletedPart(value)
 	if v12 == nil and M.is_something(fields.PartNumber) then return nil end
 	return { ChecksumCRC32 = v1, ChecksumCRC32C = v2, ChecksumCRC64NVME = v3, ChecksumMD5 = v4, ChecksumSHA1 = v5, ChecksumSHA256 = v6, ChecksumSHA512 = v7, ChecksumXXHASH128 = v8, ChecksumXXHASH3 = v9, ChecksumXXHASH64 = v10, ETag = v11, PartNumber = v12 }
 end
---: is_function(M.read_CompletedPart, { Optional(Json) }, { Optional(CompletedPart) })
 
 function M.write_List_of_CompletedPart(value)
 	--: is(value, List(CompletedPart))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_CompletedPart(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_CompletedPart, { List(CompletedPart) }, { Json })
 function M.read_List_of_CompletedPart(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(CompletedPart)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(CompletedPart))
 	if not items then return nil end
@@ -182,29 +183,29 @@ function M.read_List_of_CompletedPart(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_CompletedPart, { Optional(Json) }, { Optional(List(CompletedPart)) })
 
 function M.write_CompletedMultipartUpload(value)
 	--: is(value, CompletedMultipartUpload)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Parts
 	if v1 ~= nil then fields.Parts = M.write_List_of_CompletedPart(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CompletedMultipartUpload, { CompletedMultipartUpload }, { Json })
 function M.read_CompletedMultipartUpload(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CompletedMultipartUpload))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_CompletedPart(fields.Parts)
 	if v1 == nil and M.is_something(fields.Parts) then return nil end
 	return { Parts = v1 }
 end
---: is_function(M.read_CompletedMultipartUpload, { Optional(Json) }, { Optional(CompletedMultipartUpload) })
 
 function M.write_CompleteMultipartUpload_gives(value)
 	--: is(value, CompleteMultipartUpload_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Bucket
@@ -251,9 +252,9 @@ function M.write_CompleteMultipartUpload_gives(value)
 	if v21 ~= nil then fields.VersionId = M.write_text(v21) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CompleteMultipartUpload_gives, { CompleteMultipartUpload_gives }, { Json })
 function M.read_CompleteMultipartUpload_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CompleteMultipartUpload_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Bucket)
@@ -300,18 +301,18 @@ function M.read_CompleteMultipartUpload_gives(value)
 	if v21 == nil and M.is_something(fields.VersionId) then return nil end
 	return { Bucket = v1, BucketKeyEnabled = v2, ChecksumCRC32 = v3, ChecksumCRC32C = v4, ChecksumCRC64NVME = v5, ChecksumMD5 = v6, ChecksumSHA1 = v7, ChecksumSHA256 = v8, ChecksumSHA512 = v9, ChecksumType = v10, ChecksumXXHASH128 = v11, ChecksumXXHASH3 = v12, ChecksumXXHASH64 = v13, ETag = v14, Expiration = v15, Key = v16, Location = v17, RequestCharged = v18, SSEKMSKeyId = v19, ServerSideEncryption = v20, VersionId = v21 }
 end
---: is_function(M.read_CompleteMultipartUpload_gives, { Optional(Json) }, { Optional(CompleteMultipartUpload_gives) })
 
 function M.write_Map_of_text(value)
 	--: is(value, Map(String, String))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_text(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_text, { Map(String, String) }, { Json })
 function M.read_Map_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, String)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, String))
 	if not fields then return nil end
@@ -322,10 +323,10 @@ function M.read_Map_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_text, { Optional(Json) }, { Optional(Map(String, String)) })
 
 function M.write_CreateMultipartUpload_gives(value)
 	--: is(value, CreateMultipartUpload_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.AbortDate
@@ -360,9 +361,9 @@ function M.write_CreateMultipartUpload_gives(value)
 	if v15 ~= nil then fields.VersionId = M.write_text(v15) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CreateMultipartUpload_gives, { CreateMultipartUpload_gives }, { Json })
 function M.read_CreateMultipartUpload_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CreateMultipartUpload_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.AbortDate)
@@ -397,10 +398,10 @@ function M.read_CreateMultipartUpload_gives(value)
 	if v15 == nil and M.is_something(fields.VersionId) then return nil end
 	return { AbortDate = v1, AbortRuleId = v2, Bucket = v3, BucketKeyEnabled = v4, ChecksumAlgorithm = v5, ChecksumType = v6, Key = v7, RequestCharged = v8, SSECustomerAlgorithm = v9, SSECustomerKeyMD5 = v10, SSEKMSEncryptionContext = v11, SSEKMSKeyId = v12, ServerSideEncryption = v13, UploadId = v14, VersionId = v15 }
 end
---: is_function(M.read_CreateMultipartUpload_gives, { Optional(Json) }, { Optional(CreateMultipartUpload_gives) })
 
 function M.write_DeleteObject_gives(value)
 	--: is(value, DeleteObject_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.DeleteMarker
@@ -411,9 +412,9 @@ function M.write_DeleteObject_gives(value)
 	if v3 ~= nil then fields.VersionId = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_DeleteObject_gives, { DeleteObject_gives }, { Json })
 function M.read_DeleteObject_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(DeleteObject_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.DeleteMarker)
@@ -424,10 +425,10 @@ function M.read_DeleteObject_gives(value)
 	if v3 == nil and M.is_something(fields.VersionId) then return nil end
 	return { DeleteMarker = v1, RequestCharged = v2, VersionId = v3 }
 end
---: is_function(M.read_DeleteObject_gives, { Optional(Json) }, { Optional(DeleteObject_gives) })
 
 function M.write_GetObject_gives(value)
 	--: is(value, GetObject_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.AcceptRanges
@@ -524,9 +525,9 @@ function M.write_GetObject_gives(value)
 	if v46 ~= nil then fields.WebsiteRedirectLocation = M.write_text(v46) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetObject_gives, { GetObject_gives }, { Json })
 function M.read_GetObject_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetObject_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.AcceptRanges)
@@ -623,19 +624,19 @@ function M.read_GetObject_gives(value)
 	if v46 == nil and M.is_something(fields.WebsiteRedirectLocation) then return nil end
 	return { AcceptRanges = v1, Body = v2, BucketKeyEnabled = v3, CacheControl = v4, ChecksumCRC32 = v5, ChecksumCRC32C = v6, ChecksumCRC64NVME = v7, ChecksumMD5 = v8, ChecksumSHA1 = v9, ChecksumSHA256 = v10, ChecksumSHA512 = v11, ChecksumType = v12, ChecksumXXHASH128 = v13, ChecksumXXHASH3 = v14, ChecksumXXHASH64 = v15, ContentDisposition = v16, ContentEncoding = v17, ContentLanguage = v18, ContentLength = v19, ContentRange = v20, ContentType = v21, DeleteMarker = v22, ETag = v23, Expiration = v24, Expires = v25, LastModified = v26, Metadata = v27, MissingMeta = v28, ObjectLockEventHold = v29, ObjectLockEventHoldDurationDays = v30, ObjectLockEventHoldDurationYears = v31, ObjectLockLegalHoldStatus = v32, ObjectLockMode = v33, ObjectLockRetainUntilDate = v34, PartsCount = v35, ReplicationStatus = v36, RequestCharged = v37, Restore = v38, SSECustomerAlgorithm = v39, SSECustomerKeyMD5 = v40, SSEKMSKeyId = v41, ServerSideEncryption = v42, StorageClass = v43, TagCount = v44, VersionId = v45, WebsiteRedirectLocation = v46 }
 end
---: is_function(M.read_GetObject_gives, { Optional(Json) }, { Optional(GetObject_gives) })
 
 function M.write_Tag(value)
 	--: is(value, Tag)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.Key = M.write_text(value.Key)
 	fields.Value = M.write_text(value.Value)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Tag, { Tag }, { Json })
 function M.read_Tag(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Tag))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Key)
@@ -644,18 +645,18 @@ function M.read_Tag(value)
 	if v2 == nil then return nil end
 	return { Key = v1, Value = v2 }
 end
---: is_function(M.read_Tag, { Optional(Json) }, { Optional(Tag) })
 
 function M.write_List_of_Tag(value)
 	--: is(value, List(Tag))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Tag(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Tag, { List(Tag) }, { Json })
 function M.read_List_of_Tag(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Tag)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Tag))
 	if not items then return nil end
@@ -666,10 +667,10 @@ function M.read_List_of_Tag(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Tag, { Optional(Json) }, { Optional(List(Tag)) })
 
 function M.write_GetObjectTagging_gives(value)
 	--: is(value, GetObjectTagging_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.TagSet = M.write_List_of_Tag(value.TagSet)
@@ -677,9 +678,9 @@ function M.write_GetObjectTagging_gives(value)
 	if v2 ~= nil then fields.VersionId = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GetObjectTagging_gives, { GetObjectTagging_gives }, { Json })
 function M.read_GetObjectTagging_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GetObjectTagging_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Tag(fields.TagSet)
@@ -688,10 +689,10 @@ function M.read_GetObjectTagging_gives(value)
 	if v2 == nil and M.is_something(fields.VersionId) then return nil end
 	return { TagSet = v1, VersionId = v2 }
 end
---: is_function(M.read_GetObjectTagging_gives, { Optional(Json) }, { Optional(GetObjectTagging_gives) })
 
 function M.write_HeadObject_gives(value)
 	--: is(value, HeadObject_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.AcceptRanges
@@ -788,9 +789,9 @@ function M.write_HeadObject_gives(value)
 	if v46 ~= nil then fields.WebsiteRedirectLocation = M.write_text(v46) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_HeadObject_gives, { HeadObject_gives }, { Json })
 function M.read_HeadObject_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(HeadObject_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.AcceptRanges)
@@ -887,18 +888,18 @@ function M.read_HeadObject_gives(value)
 	if v46 == nil and M.is_something(fields.WebsiteRedirectLocation) then return nil end
 	return { AcceptRanges = v1, ArchiveStatus = v2, BucketKeyEnabled = v3, CacheControl = v4, ChecksumCRC32 = v5, ChecksumCRC32C = v6, ChecksumCRC64NVME = v7, ChecksumMD5 = v8, ChecksumSHA1 = v9, ChecksumSHA256 = v10, ChecksumSHA512 = v11, ChecksumType = v12, ChecksumXXHASH128 = v13, ChecksumXXHASH3 = v14, ChecksumXXHASH64 = v15, ContentDisposition = v16, ContentEncoding = v17, ContentLanguage = v18, ContentLength = v19, ContentRange = v20, ContentType = v21, DeleteMarker = v22, ETag = v23, Expiration = v24, Expires = v25, LastModified = v26, Metadata = v27, MissingMeta = v28, ObjectLockEventHold = v29, ObjectLockEventHoldDurationDays = v30, ObjectLockEventHoldDurationYears = v31, ObjectLockLegalHoldStatus = v32, ObjectLockMode = v33, ObjectLockRetainUntilDate = v34, PartsCount = v35, ReplicationStatus = v36, RequestCharged = v37, Restore = v38, SSECustomerAlgorithm = v39, SSECustomerKeyMD5 = v40, SSEKMSKeyId = v41, ServerSideEncryption = v42, StorageClass = v43, TagCount = v44, VersionId = v45, WebsiteRedirectLocation = v46 }
 end
---: is_function(M.read_HeadObject_gives, { Optional(Json) }, { Optional(HeadObject_gives) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -909,37 +910,37 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_CommonPrefix(value)
 	--: is(value, CommonPrefix)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.Prefix
 	if v1 ~= nil then fields.Prefix = M.write_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CommonPrefix, { CommonPrefix }, { Json })
 function M.read_CommonPrefix(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CommonPrefix))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.Prefix)
 	if v1 == nil and M.is_something(fields.Prefix) then return nil end
 	return { Prefix = v1 }
 end
---: is_function(M.read_CommonPrefix, { Optional(Json) }, { Optional(CommonPrefix) })
 
 function M.write_List_of_CommonPrefix(value)
 	--: is(value, List(CommonPrefix))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_CommonPrefix(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_CommonPrefix, { List(CommonPrefix) }, { Json })
 function M.read_List_of_CommonPrefix(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(CommonPrefix)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(CommonPrefix))
 	if not items then return nil end
@@ -950,10 +951,10 @@ function M.read_List_of_CommonPrefix(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_CommonPrefix, { Optional(Json) }, { Optional(List(CommonPrefix)) })
 
 function M.write_Owner(value)
 	--: is(value, Owner)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.DisplayName
@@ -962,9 +963,9 @@ function M.write_Owner(value)
 	if v2 ~= nil then fields.ID = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Owner, { Owner }, { Json })
 function M.read_Owner(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Owner))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.DisplayName)
@@ -973,10 +974,10 @@ function M.read_Owner(value)
 	if v2 == nil and M.is_something(fields.ID) then return nil end
 	return { DisplayName = v1, ID = v2 }
 end
---: is_function(M.read_Owner, { Optional(Json) }, { Optional(Owner) })
 
 function M.write_RestoreStatus(value)
 	--: is(value, RestoreStatus)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.IsRestoreInProgress
@@ -985,9 +986,9 @@ function M.write_RestoreStatus(value)
 	if v2 ~= nil then fields.RestoreExpiryDate = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_RestoreStatus, { RestoreStatus }, { Json })
 function M.read_RestoreStatus(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(RestoreStatus))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.IsRestoreInProgress)
@@ -996,10 +997,10 @@ function M.read_RestoreStatus(value)
 	if v2 == nil and M.is_something(fields.RestoreExpiryDate) then return nil end
 	return { IsRestoreInProgress = v1, RestoreExpiryDate = v2 }
 end
---: is_function(M.read_RestoreStatus, { Optional(Json) }, { Optional(RestoreStatus) })
 
 function M.write_Object(value)
 	--: is(value, Object)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.ChecksumAlgorithm
@@ -1022,9 +1023,9 @@ function M.write_Object(value)
 	if v9 ~= nil then fields.StorageClass = M.write_text(v9) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Object, { Object }, { Json })
 function M.read_Object(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Object))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_text(fields.ChecksumAlgorithm)
@@ -1047,18 +1048,18 @@ function M.read_Object(value)
 	if v9 == nil and M.is_something(fields.StorageClass) then return nil end
 	return { ChecksumAlgorithm = v1, ChecksumType = v2, ETag = v3, Key = v4, LastModified = v5, Owner = v6, RestoreStatus = v7, Size = v8, StorageClass = v9 }
 end
---: is_function(M.read_Object, { Optional(Json) }, { Optional(Object) })
 
 function M.write_List_of_Object(value)
 	--: is(value, List(Object))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Object(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Object, { List(Object) }, { Json })
 function M.read_List_of_Object(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Object)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Object))
 	if not items then return nil end
@@ -1069,10 +1070,10 @@ function M.read_List_of_Object(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Object, { Optional(Json) }, { Optional(List(Object)) })
 
 function M.write_ListObjectsV2_gives(value)
 	--: is(value, ListObjectsV2_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.CommonPrefixes
@@ -1103,9 +1104,9 @@ function M.write_ListObjectsV2_gives(value)
 	if v13 ~= nil then fields.StartAfter = M.write_text(v13) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_ListObjectsV2_gives, { ListObjectsV2_gives }, { Json })
 function M.read_ListObjectsV2_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(ListObjectsV2_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_CommonPrefix(fields.CommonPrefixes)
@@ -1136,10 +1137,10 @@ function M.read_ListObjectsV2_gives(value)
 	if v13 == nil and M.is_something(fields.StartAfter) then return nil end
 	return { CommonPrefixes = v1, Contents = v2, ContinuationToken = v3, Delimiter = v4, EncodingType = v5, IsTruncated = v6, KeyCount = v7, MaxKeys = v8, Name = v9, NextContinuationToken = v10, Prefix = v11, RequestCharged = v12, StartAfter = v13 }
 end
---: is_function(M.read_ListObjectsV2_gives, { Optional(Json) }, { Optional(ListObjectsV2_gives) })
 
 function M.write_PutObject_gives(value)
 	--: is(value, PutObject_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.BucketKeyEnabled
@@ -1188,9 +1189,9 @@ function M.write_PutObject_gives(value)
 	if v22 ~= nil then fields.VersionId = M.write_text(v22) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_PutObject_gives, { PutObject_gives }, { Json })
 function M.read_PutObject_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(PutObject_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.BucketKeyEnabled)
@@ -1239,47 +1240,47 @@ function M.read_PutObject_gives(value)
 	if v22 == nil and M.is_something(fields.VersionId) then return nil end
 	return { BucketKeyEnabled = v1, ChecksumCRC32 = v2, ChecksumCRC32C = v3, ChecksumCRC64NVME = v4, ChecksumMD5 = v5, ChecksumSHA1 = v6, ChecksumSHA256 = v7, ChecksumSHA512 = v8, ChecksumType = v9, ChecksumXXHASH128 = v10, ChecksumXXHASH3 = v11, ChecksumXXHASH64 = v12, ETag = v13, Expiration = v14, RequestCharged = v15, SSECustomerAlgorithm = v16, SSECustomerKeyMD5 = v17, SSEKMSEncryptionContext = v18, SSEKMSKeyId = v19, ServerSideEncryption = v20, Size = v21, VersionId = v22 }
 end
---: is_function(M.read_PutObject_gives, { Optional(Json) }, { Optional(PutObject_gives) })
 
 function M.write_Tagging(value)
 	--: is(value, Tagging)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.TagSet = M.write_List_of_Tag(value.TagSet)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Tagging, { Tagging }, { Json })
 function M.read_Tagging(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Tagging))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_List_of_Tag(fields.TagSet)
 	if v1 == nil then return nil end
 	return { TagSet = v1 }
 end
---: is_function(M.read_Tagging, { Optional(Json) }, { Optional(Tagging) })
 
 function M.write_PutObjectTagging_gives(value)
 	--: is(value, PutObjectTagging_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.VersionId
 	if v1 ~= nil then fields.VersionId = M.write_text(v1) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_PutObjectTagging_gives, { PutObjectTagging_gives }, { Json })
 function M.read_PutObjectTagging_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(PutObjectTagging_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.VersionId)
 	if v1 == nil and M.is_something(fields.VersionId) then return nil end
 	return { VersionId = v1 }
 end
---: is_function(M.read_PutObjectTagging_gives, { Optional(Json) }, { Optional(PutObjectTagging_gives) })
 
 function M.write_UploadPart_gives(value)
 	--: is(value, UploadPart_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.BucketKeyEnabled
@@ -1320,9 +1321,9 @@ function M.write_UploadPart_gives(value)
 	if v18 ~= nil then fields.VersionId = M.write_text(v18) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_UploadPart_gives, { UploadPart_gives }, { Json })
 function M.read_UploadPart_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(UploadPart_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_boolean(fields.BucketKeyEnabled)
@@ -1363,13 +1364,13 @@ function M.read_UploadPart_gives(value)
 	if v18 == nil and M.is_something(fields.VersionId) then return nil end
 	return { BucketKeyEnabled = v1, ChecksumCRC32 = v2, ChecksumCRC32C = v3, ChecksumCRC64NVME = v4, ChecksumMD5 = v5, ChecksumSHA1 = v6, ChecksumSHA256 = v7, ChecksumSHA512 = v8, ChecksumXXHASH128 = v9, ChecksumXXHASH3 = v10, ChecksumXXHASH64 = v11, ETag = v12, RequestCharged = v13, SSECustomerAlgorithm = v14, SSECustomerKeyMD5 = v15, SSEKMSKeyId = v16, ServerSideEncryption = v17, VersionId = v18 }
 end
---: is_function(M.read_UploadPart_gives, { Optional(Json) }, { Optional(UploadPart_gives) })
 
 function M.AbortMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, AbortMultipartUpload_takes)
 	--: is(done, Function({ Optional(AbortMultipartUpload_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1385,13 +1386,13 @@ function M.AbortMultipartUpload(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_AbortMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.AbortMultipartUpload, { services.Connection, AbortMultipartUpload_takes, Function({ Optional(AbortMultipartUpload_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.CompleteMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CompleteMultipartUpload_takes)
 	--: is(done, Function({ Optional(CompleteMultipartUpload_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1441,13 +1442,13 @@ function M.CompleteMultipartUpload(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_CompleteMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.CompleteMultipartUpload, { services.Connection, CompleteMultipartUpload_takes, Function({ Optional(CompleteMultipartUpload_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.CreateMultipartUpload(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CreateMultipartUpload_takes)
 	--: is(done, Function({ Optional(CreateMultipartUpload_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.ACL
@@ -1520,13 +1521,13 @@ function M.CreateMultipartUpload(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_CreateMultipartUpload_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.CreateMultipartUpload, { services.Connection, CreateMultipartUpload_takes, Function({ Optional(CreateMultipartUpload_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.DeleteObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteObject_takes)
 	--: is(done, Function({ Optional(DeleteObject_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1551,13 +1552,13 @@ function M.DeleteObject(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_DeleteObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.DeleteObject, { services.Connection, DeleteObject_takes, Function({ Optional(DeleteObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.GetObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetObject_takes)
 	--: is(done, Function({ Optional(GetObject_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1604,13 +1605,13 @@ function M.GetObject(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_GetObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.GetObject, { services.Connection, GetObject_takes, Function({ Optional(GetObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.GetObjectTagging(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetObjectTagging_takes)
 	--: is(done, Function({ Optional(GetObjectTagging_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1625,13 +1626,13 @@ function M.GetObjectTagging(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_GetObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.GetObjectTagging, { services.Connection, GetObjectTagging_takes, Function({ Optional(GetObjectTagging_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.HeadObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, HeadObject_takes)
 	--: is(done, Function({ Optional(HeadObject_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1678,13 +1679,13 @@ function M.HeadObject(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_HeadObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.HeadObject, { services.Connection, HeadObject_takes, Function({ Optional(HeadObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.ListObjectsV2(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, ListObjectsV2_takes)
 	--: is(done, Function({ Optional(ListObjectsV2_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1712,13 +1713,13 @@ function M.ListObjectsV2(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_ListObjectsV2_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.ListObjectsV2, { services.Connection, ListObjectsV2_takes, Function({ Optional(ListObjectsV2_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.PutObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, PutObject_takes)
 	--: is(done, Function({ Optional(PutObject_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.ACL
@@ -1821,13 +1822,13 @@ function M.PutObject(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_PutObject_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.PutObject, { services.Connection, PutObject_takes, Function({ Optional(PutObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.PutObjectTagging(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, PutObjectTagging_takes)
 	--: is(done, Function({ Optional(PutObjectTagging_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.Bucket = M.write_text(arguments.Bucket)
@@ -1847,13 +1848,13 @@ function M.PutObjectTagging(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_PutObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.PutObjectTagging, { services.Connection, PutObjectTagging_takes, Function({ Optional(PutObjectTagging_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.UploadPart(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, UploadPart_takes)
 	--: is(done, Function({ Optional(UploadPart_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.Body
@@ -1902,6 +1903,5 @@ function M.UploadPart(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_UploadPart_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.UploadPart, { services.Connection, UploadPart_takes, Function({ Optional(UploadPart_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

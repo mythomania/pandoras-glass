@@ -15,12 +15,16 @@ local command = magick.itself
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
-	local function sized(image) return command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px)) end
-	--: is_function(sized, { images.Image }, { magick.OfMagick })
+	local function sized(image)
+		--: is(image, images.Image)
+		--: returns(magick.OfMagick)
+		return command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px))
+	end
 
 	local function find_inside(wanted, told)
 		--: is(wanted, finding.BorderSearch)
 		--: is(told, results.Told(finding.Inside))
+		--: returns(results.Running)
 		local image = wanted.image
 		local values, color, none = image.values, wanted.color, { frame = nil }
 		--: is(none, finding.Inside)
@@ -42,22 +46,22 @@ return function(workshop, memory)
 			end)
 		end, told)
 	end
-	--: is_function(find_inside, { finding.BorderSearch, results.Told(finding.Inside) }, { results.Running })
 
 	-- One of its four numbers for each pixel, as a gray picture of doubles.
 	local function gray(image, channel)
 		--: is(image, images.Image)
 		--: is(channel, Number)
+		--: returns(workshops.Input)
 		local count = image.frame.width_px * image.frame.height_px
 		local all = memory.Doubles(math.max(1, count))
 		images.channel(image, channel, all)
 		return { ending = "gray", content = all:bytes():text(0, count * 8) }
 	end
-	--: is_function(gray, { images.Image, Number }, { workshops.Input })
 
 	local function measure_similarity(pair, told)
 		--: is(pair, finding.Pair)
 		--: is(told, results.Told(Number))
+		--: returns(results.Running)
 		local one, other = pair.one, pair.other
 		if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then return results.later(workshop.tools, told, results.failed("these images have different sizes")) end
 		if one.frame.width_px * one.frame.height_px == 0 then return results.later(workshop.tools, told, results.done(1)) end
@@ -80,7 +84,6 @@ return function(workshop, memory)
 			end)
 		end, told)
 	end
-	--: is_function(measure_similarity, { finding.Pair, results.Told(Number) }, { results.Running })
 
 	return { name = "ImageMagick", most_off = 1e-5, find_inside = find_inside, measure_similarity = measure_similarity }
 end

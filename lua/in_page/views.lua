@@ -66,6 +66,8 @@ local M = {}
 -- What the computer has under this name, for all who ask for it, once it's there.
 local function coming(name, kind, side, log)
 	--: is(side, carried.Side); is(log, Function({ String }, {}))
+	--: is(name, String); is(kind, carried.Carried(T))
+	--: returns(Function({ Function({ T }, {}) }, {}))
 	local there, waiting = nil, {} --: is(there, Optional(T)); is(waiting, List(Function({ T }, {})))
 	carried.ask(side, name, "", "reads", nil, kind, function(found)
 		if found.is ~= "done" then return log(name .. ": " .. results.why(found)) end
@@ -76,10 +78,10 @@ local function coming(name, kind, side, log)
 		if there then told(there) else waiting[#waiting + 1] = told end
 	end
 end
---: is_function(coming, { String, carried.Carried(T), carried.Side, Function({ String }, {}) }, { Function({ Function({ T }, {}) }, {}) })
 
 function M.new(o, told)
 	--: is(o, Options); is(told, Function({ Optional(List(way.Way)), String }, {}))
+	--: returns()
 	local parts, side, reach, file_of, seen, log, now_ms = o.parts, o.side, o.reach, o.file_of, o.seen, o.log, o.now_ms
 	local colors, helping = coming("colors", text_colors_carried.TextColors(side), side, log), coming("helping", text_helping_carried.TextHelping(side), side, log)
 	local function color(what, told)
@@ -154,12 +156,12 @@ function M.new(o, told)
 		local open_derived = {} --: is(open_derived, Map(String, Function({ way.Around, Function({ Optional(way.View) }, {}) }, {})))
 		local function derived_other(format, as, action, endings, cant)
 			--: is(format, String); is(as, String); is(action, String); is(endings, Set(String)); is(cant, String)
+			--: returns(also.Other)
 			return derived.other({ format = format, as = as, action = action, endings = endings, cant = cant, open = function(around, hear)
 				local open = open_derived[format]
 				if open then open(around, hear) else hear(nil) end
 			end, first = function() return o.view_of(format) == as end })
 		end
-		--: is_function(derived_other, { String, String, String, Set(String), String }, { also.Other })
 		local card = derived_other("character_card", "card", "as_card", { png = true, apng = true, json = true }, "Can't show the file as a card: no character card.")
 		local chat = derived_other("sillytavern_chat", "chat", "as_chat", { jsonl = true }, "Can't show the file as a chat: it can't be read.")
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
@@ -206,9 +208,9 @@ function M.new(o, told)
 		end })
 		local function documents_as(format)
 			--: is(format, Optional(String))
+			--: returns(way.Way)
 			return document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = drawing, format = format })
 		end
-		--: is_function(documents_as, { Optional(String) }, { way.Way })
 		ways[#ways + 1] = documents_as(nil)
 		for _, format in ipairs({ "character_card", "sillytavern_chat" }) do open_derived[format] = documents_as(format).open end
 		ways[#ways + 1] = pdf.new(o.browser, parts.framed_pdf, o.types)
@@ -224,6 +226,5 @@ function M.new(o, told)
 		told(ways, "")
 	end)
 end
---: is_function(M.new, { Options, Function({ Optional(List(way.Way)), String }, {}) }, {})
 
 return M

@@ -40,6 +40,7 @@ local PROGRESS_MS = 500
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Pasting)
 	local reach, work, own_folder = o.reach, o.work, o.own_folder
 
 	-- What was cut and hasn't been pasted yet, by its key.
@@ -75,13 +76,15 @@ function M.new(o)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
 		--: is(told, Optional(Function({ Optional(Own), String }, {})))
+		--: returns()
 		local function tell(own, why)
 			--: is(own, Optional(Own)); is(why, String)
+			--: returns()
 			if told then told(own, why) end
 		end
-		--: is_function(tell, { Optional(Own), String }, {})
 		local function put(to, is_open)
 			--: is(to, String); is(is_open, Boolean)
+			--: returns()
 			o.busy(1)
 			work.add(name, content, to, function(change, why, at)
 				o.busy(-1)
@@ -102,7 +105,6 @@ function M.new(o)
 				end, spot)
 			end, properties)
 		end
-		--: is_function(put, { String, Boolean }, {})
 		if folder_at then return put(folder_at, opens == true) end
 		own_folder(function(own, why)
 			if own then return put(own, true) end
@@ -110,7 +112,6 @@ function M.new(o)
 			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, doing.Content, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {})
 	-- What is being copied, and the window that says so.
 	local copying = {} --: is(copying, List(Copying))
 	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
@@ -118,6 +119,7 @@ function M.new(o)
 	local function transfer(how, things, folder_at, from, told, name_of_new, format)
 		--: is(how, String); is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
 		--: is(name_of_new, Optional(String)); is(format, Optional(String))
+		--: returns()
 		o.busy(1)
 		local many = o.many and o.many.of(things)
 		local files, of, percent, is_over = 0, "", nil, false --: is(percent, Optional(Number)); is(of, String)
@@ -151,17 +153,28 @@ function M.new(o)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)
 	end
-	--: is_function(transfer, { String, List(Thing), String, Optional(Own), doing.Done, Optional(String), Optional(String) }, {})
-	local function pack(things, folder_at, name, format, from, told) transfer("pack", things, folder_at, from, told, name, format) end
-	--: is_function(pack, { List(Thing), String, String, String, Optional(Own), doing.Done }, {})
-	local function copy(things, folder_at, from, told) transfer("copy", things, folder_at, from, told) end
-	--: is_function(copy, { List(Thing), String, Optional(Own), doing.Done }, {})
-	local function move(things, folder_at, from, told) transfer("move", things, folder_at, from, told) end
-	--: is_function(move, { List(Thing), String, Optional(Own), doing.Done }, {})
+	local function pack(things, folder_at, name, format, from, told)
+		--: is(things, List(Thing)); is(folder_at, String); is(name, String); is(format, String); is(from, Optional(Own))
+		--: is(told, doing.Done)
+		--: returns()
+		transfer("pack", things, folder_at, from, told, name, format)
+	end
+	local function copy(things, folder_at, from, told)
+		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		--: returns()
+		transfer("copy", things, folder_at, from, told)
+	end
+	local function move(things, folder_at, from, told)
+		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		--: returns()
+		transfer("move", things, folder_at, from, told)
+	end
 	local function unpack(things, from, told)
 		--: is(things, List(Thing)); is(from, Optional(Own)); is(told, doing.Done)
+		--: returns()
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local one = things[i]
 			if not one then return end
 			transfer("unpack", { one }, "", from, function(change, why)
@@ -170,13 +183,12 @@ function M.new(o)
 				if change or why == "" then go_on(i + 1) end
 			end)
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(unpack, { List(Thing), Optional(Own), doing.Done }, {})
 	local fetch = o.download
 	local function download(address, folder_at, from, opens)
 		--: is(address, String); is(folder_at, String); is(from, Own); is(opens, Boolean)
+		--: returns()
 		if not fetch then return end
 		o.busy(1)
 		local key, one = o.cancel_key(), nil --: is(one, Optional(Copying))
@@ -201,9 +213,9 @@ function M.new(o)
 		end }, told = function() end }
 		copying[#copying + 1] = one
 	end
-	--: is_function(download, { String, String, Own, Boolean }, {})
 	local function stop_copying(from)
 		--: is(from, Own)
+		--: returns(Boolean)
 		local is_any = false
 		local all = {} --: is(all, List(Copying))
 		for i, one in ipairs(copying) do all[i] = one end
@@ -215,10 +227,10 @@ function M.new(o)
 		end
 		return is_any
 	end
-	--: is_function(stop_copying, { Own }, { Boolean })
 	-- As put_things, for a list that stands for many things, into a folder.
 	local function put_list(things, verb, folder_at, from, does)
 		--: is(things, List(Thing)); is(verb, String); is(folder_at, String); is(from, Optional(Own)); is(does, Optional(String))
+		--: returns()
 		if verb == "carry" then verb = does or "move" end
 		local function told(change, why)
 			if from then from.did(change, why) elseif why ~= "" then o.log(why) end
@@ -234,7 +246,6 @@ function M.new(o)
 		if not many then return end
 		many.whole(things, function(all) if verb == "link" then work.link(all, folder_at, told) else copy(all, folder_at, from, told) end end)
 	end
-	--: is_function(put_list, { List(Thing), String, String, Optional(Own), Optional(String) }, {})
 	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move". "trash": into the trash (pdog.trash_place), which moves them there.
 	local function put_things(text, folder_at, from, spot, does)
 		--: is(does, Optional(String))
@@ -242,6 +253,7 @@ function M.new(o)
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
+		--: returns()
 		local verb, addresses = handed.read(text)
 		if not verb then return end
 		local is_dragged = verb == "carry"
@@ -310,6 +322,7 @@ function M.new(o)
 		end
 		local function ask(i)
 			--: is(i, Number)
+			--: returns()
 			local at = addresses[i]
 			if not at then return put() end
 			local place = thing.place(at)
@@ -336,15 +349,12 @@ function M.new(o)
 				end)
 			end)
 		end
-		--: is_function(ask, { Number }, {})
 		ask(1)
 	end
 
-	--: is_function(put_things, { String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {})
 
 	local pasting = { unpack = unpack, pack = pack, download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, move = move, put = put_things, put_list = put_list } --: is(pasting, Pasting)
 	return pasting
 end
---: is_function(M.new, { Options }, { Pasting })
 
 return M

@@ -49,6 +49,7 @@ local MOST_SAID = 65536
 -- What went wrong, of all that Node.js writes on standard error.
 local function reason(said, name)
 	--: is(said, String); is(name, String)
+	--: returns(String)
 	if said:find("EACCES", 1, true) or said:find("EROFS", 1, true) or said:find("EPERM", 1, true) or said:find("NoPermissions", 1, true) then return "its extensions folder can't be written to" end
 	for line in said:gmatch("[^\r\n]+") do
 		if not line:find("^%s") and not line:find("Warning:", 1, true) and not line:find("^%(Use `") then
@@ -58,35 +59,40 @@ local function reason(said, name)
 	end
 	return name .. " didn't say why"
 end
---: is_function(reason, { String, String }, { String })
 
-local function folder_of(path) return path:match("^(.+)/[^/]+/*$") or "/" end
---: is_function(folder_of, { String }, { String })
+local function folder_of(path)
+	--: is(path, String)
+	--: returns(String)
+	return path:match("^(.+)/[^/]+/*$") or "/"
+end
 
 function M.new(o)
 	--: is(o, RelativeParts)
+	--: returns(extensible.ExtensibleProgram)
 	local tools, disk, called = o.event_loop, o.disk_files, o.relative.relative_name
 
 	-- One command after the other, as two that change the same list of extensions could each write it without what the other did.
 	local waiting, is_busy = {}, false --: is(waiting, List(WaitingCommand))
 	local function go_on()
+		--: returns()
 		local asked = waiting[1]
 		if is_busy or not asked then return end
 		table.remove(waiting, 1)
 		is_busy = true
 		local output, said, is_late, is_over = {}, {}, false, false --: is(output, List(String)); is(said, List(String))
 		local kept_bytes = 0
-		local function late() end
-		--: is_function(late, {}, {})
+		local function late()
+			--: returns()
+		end
 		local function finish(result)
 			--: is(result, results.Result(String))
+			--: returns()
 			if is_over then return end
 			is_over, is_busy = true, false
 			tools.wake(late, nil)
 			asked.tell_output(result)
 			go_on()
 		end
-		--: is_function(finish, { results.Result(String) }, {})
 		local arguments = {} --: is(arguments, List(words.Argument))
 		for i, one in ipairs(asked.given_words) do arguments[i] = words.raw(one) end
 		local run, why = o.own_command:run(words.call(o.own_command.name, {}, arguments), { directory = o.runs_in, environment = o.handed_environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes)
@@ -106,10 +112,10 @@ function M.new(o)
 		end
 		tools.wake(late, tools.now_ms() + (asked.changes_something and CHANGE_MS or LIST_MS))
 	end
-	--: is_function(go_on, {}, {})
 	-- What was begun isn't stopped halfway: nobody would know what is installed then. Only what still waits can be called off.
 	local function ask(arguments, is_change, told)
 		--: is(arguments, List(String)); is(is_change, Boolean); is(told, results.Told(String))
+		--: returns(results.Running)
 		local asked = { given_words = arguments, changes_something = is_change, tell_output = told } --: is(asked, WaitingCommand)
 		waiting[#waiting + 1] = asked
 		tools.wake(go_on, tools.now_ms())
@@ -122,11 +128,11 @@ function M.new(o)
 			end
 		end }
 	end
-	--: is_function(ask, { List(String), Boolean, results.Told(String) }, { results.Running })
 
 	-- Why an extension's folder can't be changed, and why nothing can beside it.
 	local function fixed_by(folder)
 		--: is(folder, String)
+		--: returns(Optional(String), Optional(String))
 		local real, around = disk.realpath(folder) or folder, folder_of(folder)
 		local real_around = (disk.realpath(around) or around) .. "/"
 		if real_around:sub(1, #STORE) == STORE then return "it's managed by Nix", "its extensions are managed by Nix" end
@@ -135,16 +141,15 @@ function M.new(o)
 		if disk.is_link(folder) then return "it's a link to another folder", nil end
 		return nil, nil
 	end
-	--: is_function(fixed_by, { String }, { Optional(String), Optional(String) })
 
 	local function changing(arguments, told)
 		--: is(arguments, List(String)); is(told, results.Told(Nothing))
+		--: returns(results.Running)
 		return ask(arguments, true, function(result)
 			if result.is ~= "done" then return told(result) end
 			told(results.nothing)
 		end)
 	end
-	--: is_function(changing, { List(String), results.Told(Nothing) }, { results.Running })
 
 	local own = { program_id = o.relative.command_name, app_name = called, file_ending = "vsix", afterwards = "Windows of " .. called .. " that are open now may need “Restart Extensions”.", file_notice = called .. " won't update it by itself.", list_extensions = function(told)
 		local steps = results.steps()
@@ -182,6 +187,7 @@ function M.new(o)
 					local taken = { [one.extension_id:lower()] = true } --: is(taken, Set(String))
 					local function take(id)
 						--: is(id, String)
+						--: returns()
 						for _, other in ipairs(packs[id] or {}) do
 							local found = by_id[other:lower()]
 							if found and not taken[other:lower()] then
@@ -191,7 +197,6 @@ function M.new(o)
 							end
 						end
 					end
-					--: is_function(take, { String }, {})
 					take(one.extension_id:lower())
 				end
 				told(results.with_losses(state, losses))
@@ -206,6 +211,5 @@ function M.new(o)
 		end } --: is(own, extensible.ExtensibleProgram)
 	return own
 end
---: is_function(M.new, { RelativeParts }, { extensible.ExtensibleProgram })
 
 return M

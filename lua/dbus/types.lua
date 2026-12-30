@@ -20,6 +20,7 @@ local function read(text, at, arrays, structs)
 	--: is(at, Number)
 	--: is(arrays, Number)
 	--: is(structs, Number)
+	--: returns(Type, Number)
 	local code, of = text:sub(at, at), {}
 	--: is(of, List(Type))
 	if BASIC[code] or code == "v" then return { code = code, text = code, of = of }, at + 1 end
@@ -51,7 +52,6 @@ local function read(text, at, arrays, structs)
 	end
 	error(code == "" and "it ends too early" or "no type is written " .. code, 0)
 end
---: is_function(read, { String, Number, Number, Number }, { Type, Number })
 
 local known = {}
 --: is(known, Map(String, List(Type)))
@@ -61,6 +61,7 @@ local MOST_KNOWN = 4096
 
 function M.parse(signature)
 	--: is(signature, String)
+	--: returns(Optional(List(Type)), Optional(String))
 	local found = known[signature]
 	if found then return found end
 	if #signature > LONGEST then return nil, "a signature is longer than 255 bytes" end
@@ -80,15 +81,14 @@ function M.parse(signature)
 	count = count + 1
 	return list
 end
---: is_function(M.parse, { String }, { Optional(List(Type)), Optional(String) })
 
 function M.one(signature)
 	--: is(signature, String)
+	--: returns(Optional(Type), Optional(String))
 	local list, why = M.parse(signature)
 	if not list then return nil, why end
 	if #list ~= 1 then return nil, ("%q isn't one type"):format(signature) end
 	return list[1]
 end
---: is_function(M.one, { String }, { Optional(Type), Optional(String) })
 
 return M

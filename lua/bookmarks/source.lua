@@ -32,6 +32,7 @@ M.names = { folder = "folder", added_at = "added_at" }
 -- The properties that both browsers have for a bookmark. title, added_unix_seconds: nil if the browser has none. folders: from the outermost
 function M.properties(title, folders, tags, added_unix_seconds)
 	--: is(title, Optional(String)); is(folders, List(String)); is(tags, List(String)); is(added_unix_seconds, Optional(Number))
+	--: returns(List(property.Property))
 	local all = {} --: is(all, List(property.Property))
 	if title and title ~= "" then all[#all + 1] = property.title(title) end
 	if #folders > 0 then all[#all + 1] = { is = "text", name = M.names.folder, text = table.concat(folders, "/") } end
@@ -39,6 +40,5 @@ function M.properties(title, folders, tags, added_unix_seconds)
 	if added_unix_seconds then all[#all + 1] = { is = "time", name = M.names.added_at, unix_seconds = added_unix_seconds } end
 	return all
 end
---: is_function(M.properties, { Optional(String), List(String), List(String), Optional(Number) }, { List(property.Property) })
 
 return M

@@ -20,6 +20,7 @@ local words = require("commands.words")
 
 local function amounts_of(value)
 	--: is(value, Optional(Json))
+	--: returns(List(amounts.Amount))
 	local all = {}
 	--: is(all, List(amounts.Amount))
 	for _, one in ipairs(schema.items(value) or {}) do
@@ -29,13 +30,13 @@ local function amounts_of(value)
 	end
 	return all
 end
---: is_function(amounts_of, { Optional(Json) }, { List(amounts.Amount) })
 
 return function(options)
 	--: is(options, Options)
 	local function run(call, told)
 		--: is(call, words.Call)
 		--: is(told, results.Told(Json))
+		--: returns(Running)
 		local output, said, is_stopped = {}, "", false
 		--: is(output, List(String))
 		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said = (said .. bytes):sub(-2000) end, ended = function(ending)
@@ -50,10 +51,10 @@ return function(options)
 			started:stop()
 		end }
 	end
-	--: is_function(run, { words.Call, results.Told(Json) }, { Running })
 
 	local function read(value)
 		--: is(value, Json)
+		--: returns(List(Known))
 		local all, by_name = {}, {}
 		--: is(all, List(Known)); is(by_name, Map(String, Known))
 		for _, one in ipairs(schema.items(value) or {}) do
@@ -84,7 +85,6 @@ return function(options)
 		end
 		return all
 	end
-	--: is_function(read, { Json }, { List(Known) })
 
 	return { list_accounts = function(told)
 		return run(hledger.print.call({ hledger.print.raw("--no-conf"), hledger.print.file(options.file_name), hledger.print.output_format("json") }), function(result)

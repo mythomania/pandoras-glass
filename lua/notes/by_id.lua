@@ -40,40 +40,43 @@ local LONGEST = 80
 
 local function without(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
+	--: returns(List(property.Property))
 	local all = {}
 	--: is(all, List(property.Property))
 	for _, one in ipairs(properties) do if one.name ~= name then all[#all + 1] = one end end
 	return all
 end
---: is_function(without, { List(property.Property), String }, { List(property.Property) })
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
+	--: returns(Boolean)
 	if a.name ~= b.name then return false end
 	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
 	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
 end
---: is_function(same, { property.Property, property.Property }, { Boolean })
 local function time_in(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
+	--: returns(Optional(Number))
 	for _, one in ipairs(properties) do if one.name == name and one.is == "time" then return one.unix_seconds end end
 	return nil
 end
---: is_function(time_in, { List(property.Property), String }, { Optional(Number) })
 local function is_so(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
+	--: returns(Boolean)
 	for _, one in ipairs(properties) do if one.name == name and one.is == "yes or no" then return one.is_so end end
 	return false
 end
---: is_function(is_so, { List(property.Property), String }, { Boolean })
 
 function M.notation(options)
 	--: is(options, Options)
+	--: returns(keepings.Notation)
 	local tools, clock, scheme, parts, own_signs, headings = options.tools, options.clock, options.scheme, options.parts, options.own, options.headings
 	local take_tag = options.take_tag or function() return nil, nil end
 	--: is(take_tag, boxes.Take)
 
 	local function read(_, content)
 		--: is(content, String)
+		--: is(_, String)
+		--: returns(Optional(keepings.Read), Optional(String))
 		local document, reading, why = noted.open(tools, content, parts)
 		if not document or not reading then return nil, why end
 		local said, body_from = header.read(content)
@@ -92,10 +95,10 @@ function M.notation(options)
 		for _, box in ipairs(noted.tasks(document, reading, content)) do own.tasks[#own.tasks + 1] = boxes.read(box, parts, take_tag) end
 		return own, nil
 	end
-	--: is_function(read, { String, String }, { Optional(keepings.Read), Optional(String) })
 
 	local function meaning(index, key, address)
 		--: is(index, Index); is(key, String); is(address, String)
+		--: returns(keepings.Meaning)
 		local target, part = address:match("^([^#]*)#?(.*)$")
 		target = target or ""
 		local own_part = part and part ~= "" and noted.decoded(part) or nil
@@ -115,10 +118,10 @@ function M.notation(options)
 		end
 		return { is = "address", address = address }
 	end
-	--: is_function(meaning, { Index, String, String }, { keepings.Meaning })
 
 	local function target_of(key, meant)
 		--: is(key, String); is(meant, keepings.Meaning)
+		--: returns(Optional(String), Optional(String))
 		local nothing = scheme.nothing
 		if meant.is == "note" then
 			local part = meant.part and noted.encoded(meant.part):gsub("%%5E", "^")
@@ -129,11 +132,11 @@ function M.notation(options)
 		elseif meant.is == "nothing yet" and nothing then return nothing(meant.title), nil
 		else return nil, nil end
 	end
-	--: is_function(target_of, { String, keepings.Meaning }, { Optional(String), Optional(String) })
 
 	-- All headings, with what links call them. The second "Part" is "part-2".
 	local function headings_of(read_, name_of)
 		--: is(read_, keepings.Read); is(name_of, Function({ String }, { String }))
+		--: returns(List(Called))
 		local all, known = {}, {}
 		--: is(all, List(Called)); is(known, Set(String))
 		for _, block in ipairs(documents.texts(read_.document.blocks)) do
@@ -146,16 +149,16 @@ function M.notation(options)
 		end
 		return all
 	end
-	--: is_function(headings_of, { keepings.Read, Function({ String }, { String }) }, { List(Called) })
 
 	local function problem_of_title(title)
 		--: is(title, String)
+		--: returns(Optional(String))
 		if not title:find("%S") or title:find("[\r\n]") or title:find("^%s") or title:find("%s$") then return "a title has to be a single line, without spaces at the start or end" end
 		return nil
 	end
-	--: is_function(problem_of_title, { String }, { Optional(String) })
 	local function problem_of(one)
 		--: is(one, property.Property)
+		--: returns(Optional(String))
 		if one.name == header.name or one.name == M.names.day and options.has_days then return "this property is determined by the name of the note" end
 		if one.name == property.names.tag then
 			if one.is ~= "text" or one.text == "" then return "a tag has to be a non-empty text" end
@@ -163,10 +166,10 @@ function M.notation(options)
 		if one.name == "" then return "a property needs a name" end
 		return options.can_have(one)
 	end
-	--: is_function(problem_of, { property.Property }, { Optional(String) })
 	-- An empty line is between what is said about it and the text, but isn't a part of either.
 	local function changed(content, taken, put)
 		--: is(content, String); is(taken, List(property.Property)); is(put, List(property.Property))
+		--: returns(Optional(String), Optional(String))
 		local said, body_from = header.read(content)
 		local all = {}
 		--: is(all, List(property.Property))
@@ -195,10 +198,10 @@ function M.notation(options)
 		end
 		return header.written(all, content:sub(body_from + 1)), nil
 	end
-	--: is_function(changed, { String, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
 
 	local function add(new)
 		--: is(new, keepings.NewText)
+		--: returns(Optional(Placed), Optional(String))
 		local title, day = new.title, new.day
 		if day then title = ("%04d-%02d-%02d"):format(day.year, day.month, day.day) end
 		title = title or "Untitled"
@@ -216,7 +219,6 @@ function M.notation(options)
 		if not content then return nil, why end
 		return { key = day and M.names.day .. " " .. title or nil, content = content }, nil
 	end
-	--: is_function(add, { keepings.NewText }, { Optional(Placed), Optional(String) })
 
 	local own = { read = read, names_of = function(_, read_) return { folded(read_.title) } end, meaning = meaning, find_part = function(read_, part)
 		if not options.has_parts then return nil end
@@ -308,6 +310,5 @@ function M.notation(options)
 	end } --: is(own, keepings.Notation)
 	return own
 end
---: is_function(M.notation, { Options }, { keepings.Notation })
 
 return M

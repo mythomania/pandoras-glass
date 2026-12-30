@@ -35,6 +35,7 @@ local LENGTHS = { "size", "len", "length", "count", "n", "num", "cap", "max", "b
 -- The name of the typedef behind a pointer: `cmsHPROFILE` is a typedef of void *, and CURL in `CURL *` one of void.
 local function named(type)
 	--: is(type, Type)
+	--: returns(Optional(String))
 	if type.kind == "name" and resolve(type).kind == "pointer" then
 		local to = type.to
 		return to and (to.kind == "name" and to.to and to.to.kind == "pointer" and named(to) or type.name) or nil
@@ -42,7 +43,6 @@ local function named(type)
 	local to = type.to
 	return type.kind == "pointer" and to and to.kind == "name" and to.name or nil
 end
---: is_function(named, { Type }, { Optional(String) })
 
 -- Matches git_index_free, XML_ParserFree and xmlFreeDoc, but not sqlite3_db_release_memory.
 local function ends_with(name, ending)
@@ -101,6 +101,7 @@ end
 -- Whether a type is complete and contains no addresses, so that it can be copied.
 local function is_plain(type)
 	--: is(type, Type)
+	--: returns(Boolean)
 	local target = resolve(type)
 	local record, to = target.record, target.to
 	if target.kind == "record" and record then
@@ -112,18 +113,17 @@ local function is_plain(type)
 	elseif target.kind == "array" and to then return is_plain(to) end
 	return target.kind == "integer" or target.kind == "float" or target.kind == "boolean" or target.kind == "enum"
 end
---: is_function(is_plain, { Type }, { Boolean })
 
 -- The name of an object type: that of the struct, or of the typedef for `void *`. nil if it isn't an object.
 local function object_of(type)
 	--: is(type, Type)
+	--: returns(Optional(String))
 	local to = pointee(type)
 	if to and to.kind == "record" and to.record and not to.record.is_enum then
 		return to.record.tag:match("^%a+ ([%w_]+)$") or named(type)
 	end
 	return to and to.kind == "void" and named(type) or nil
 end
---: is_function(object_of, { Type }, { Optional(String) })
 
 -- `typedef void CURL;` and `typedef void *cmsHPROFILE;` declare object types like `struct x;` does. derive.lua only supports structs, so
 -- each is converted to an incomplete struct. To C, both are just addresses.
@@ -176,6 +176,7 @@ return function(library, wanted)
 	-- The function that ends an object of that type. maker: the function that creates it, or "": if there are several, the one with the longest common prefix is used.
 	local function releaser(type, maker)
 		--: is(type, Type); is(maker, Optional(String))
+		--: returns(Optional(String))
 		local object = object_of(type)
 		if not object then return nil end
 		for _, ending in ipairs(ENDINGS) do
@@ -192,7 +193,6 @@ return function(library, wanted)
 		end
 		return nil
 	end
-	--: is_function(releaser, { Type, Optional(String) }, { Optional(String) })
 
 	-- The function that ends a text created by the library: the library's own for any memory, or free.
 	local function text_releaser()
@@ -256,6 +256,7 @@ return function(library, wanted)
 	-- The callback that a `void *` belongs to: the closest one before it, or the first after it.
 	local function called_with(fn, index)
 		--: is(fn, Function_); is(index, Number)
+		--: returns(Optional(Number))
 		local param = fn.params[index]
 		local to = param and pointee(param.type)
 		if not param or not to or to.kind ~= "void" or object_of(param.type) then return nil end
@@ -266,7 +267,6 @@ return function(library, wanted)
 		end
 		return found
 	end
-	--: is_function(called_with, { Function_, Number }, { Optional(Number) })
 
 	-- Types that the library has a function to end are objects, even if the header declares their fields.
 	local function handle(subject, type)
@@ -277,6 +277,7 @@ return function(library, wanted)
 
 	local function answer(fn, missing, subject, index, inner)
 		--: is(fn, Function_); is(missing, Missing); is(subject, String); is(index, Number); is(inner, String)
+		--: returns(Optional(String), Optional(String))
 		local question, param = missing.question, fn.params[index]
 		if question:find("has to be started first", 1, true) then return "needs_no_start()", "a library needs no initialization" end
 		if question:find("can be used in any state", 1, true) then
@@ -375,7 +376,6 @@ return function(library, wanted)
 		elseif question:find("doesn't write to", 1, true) then return "only_reads(" .. subject .. ")", "strings aren't changed" end
 		return nil
 	end
-	--: is_function(answer, { Function_, Missing, String, Number, String }, { Optional(String), Optional(String) })
 
 	-- Splits the subject of a question: "p2", "p2.name" or "result". For "p2.name", also returns the index and the part after it.
 	local function subject_of(fn, label)

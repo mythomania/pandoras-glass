@@ -39,6 +39,7 @@ return function(tools, open)
 			end
 			--: is(finish, results.Told(String))
 			local function go_on()
+				--: returns()
 				if steps.is_stopped() or is_over then return finish({ is = "stopped" }) end
 				if archive and (archive.is_closed() or at > index or at == index and given > own_given) then begin() end
 				local own = archive or open()
@@ -66,7 +67,6 @@ return function(tools, open)
 					finish(results.done(new))
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			if is_busy then queue[#queue + 1] = go_on
 			else
 				is_busy = true

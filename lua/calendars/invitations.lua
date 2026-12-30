@@ -35,15 +35,19 @@ local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] 
 local function whole_of(format, text)
 	--: is(format, content_lines.Format)
 	--: is(text, String)
+	--: returns(Optional(Component))
 	return schema.fields(content_lines.parse(format, text)[1])
 end
---: is_function(whole_of, { content_lines.Format, String }, { Optional(Component) })
-local function id_of(event) return fields.text(event, "RECURRENCE-ID") end
---: is_function(id_of, { Component }, { String })
+local function id_of(event)
+	--: is(event, Component)
+	--: returns(String)
+	return fields.text(event, "RECURRENCE-ID")
+end
 
 function M.of(options, sender)
 	--: is(options, kept.Options)
 	--: is(sender, mails.MailSender)
+	--: returns(Invitations)
 	local cards, format, own = options.cards, options.format, kept.of(options)
 	local mine = {}
 	--: is(mine, Set(String))
@@ -51,15 +55,16 @@ function M.of(options, sender)
 
 	local function text_of(whole)
 		--: is(whole, Component)
+		--: returns(String)
 		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
 	end
-	--: is_function(text_of, { Component }, { String })
 	-- The card with this event, and what is in it; nil: there is none.
 	local function find(steps, uid, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(uid, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(card.Card), Component }, {}))
+		--: returns()
 		steps.now(cards.list({ component = "VEVENT", from_unix_seconds = nil, before_unix_seconds = nil }, function(listed)
 			if listed.is ~= "done" then return fail(listed) end
 			for _, one in ipairs(listed.value) do
@@ -70,7 +75,6 @@ function M.of(options, sender)
 			next_(nil, {})
 		end))
 	end
-	--: is_function(find, { results.Steps, String, Function({ results.Trouble }, {}), Function({ Optional(card.Card), Component }, {}) }, {})
 
 	local function send(method, whole, to, subject, text, told)
 		--: is(method, String)
@@ -79,6 +83,7 @@ function M.of(options, sender)
 		--: is(subject, String)
 		--: is(text, String)
 		--: is(told, results.Told(mails.SentMail))
+		--: returns(Running)
 		local message = fields.copy(whole)
 		fields.put(message, "METHOD", fields.property(method, nil))
 		local events = fields.inner(message, "VEVENT")
@@ -88,12 +93,12 @@ function M.of(options, sender)
 		return sender.send_mail({ recipients = to, copy_recipients = {}, hidden_recipients = {}, subject = subject, text = text, replies_to = nil,
 			attachments = { { name = "invite.ics", content_type = "text/calendar; method=" .. method .. "; charset=utf-8", content = text_of(message) } } }, told)
 	end
-	--: is_function(send, { String, Component, List(mails.Person), String, String, results.Told(mails.SentMail) }, { Running })
 
 	-- What came, put into what is there: whole times over each other, unless what is there is newer.
 	local function merged(there, came)
 		--: is(there, Component)
 		--: is(came, Component)
+		--: returns(Optional(Component))
 		local whole, events = fields.copy(there), {}
 		--: is(events, List(Component))
 		local new = fields.inner(came, "VEVENT")
@@ -115,12 +120,12 @@ function M.of(options, sender)
 		if #fields.inner(came, "VTIMEZONE") > 0 then fields.put_inner(whole, "VTIMEZONE", fields.inner(came, "VTIMEZONE")) end
 		return whole
 	end
-	--: is_function(merged, { Component, Component }, { Optional(Component) })
 
 	local function invited(came, uid, event)
 		--: is(came, Component)
 		--: is(uid, String)
 		--: is(event, Event)
+		--: returns(Function({ calendars.Answer, results.Told(Event) }, { Running }))
 		return function(answer, told)
 			--: is(answer, calendars.Answer)
 			--: is(told, results.Told(Event))
@@ -167,13 +172,13 @@ function M.of(options, sender)
 			return steps.running
 		end
 	end
-	--: is_function(invited, { Component, String, Event }, { Function({ calendars.Answer, results.Told(Event) }, { Running }) })
 
 	-- Changes each event in the calendar that one in the mail is about.
 	local function accepting(came, uid, edit)
 		--: is(came, Component)
 		--: is(uid, String)
 		--: is(edit, Function({ Component, Component }, {}))
+		--: returns(Function({ results.Told(Event) }, { Running }))
 		return function(told)
 			--: is(told, results.Told(Event))
 			local steps = results.steps()
@@ -207,7 +212,6 @@ function M.of(options, sender)
 			return steps.running
 		end
 	end
-	--: is_function(accepting, { Component, String, Function({ Component, Component }, {}) }, { Function({ results.Told(Event) }, { Running }) })
 
 	return { read = function(content, told)
 		local all, losses, known = {}, {}, {}
@@ -245,6 +249,7 @@ function M.of(options, sender)
 		local steps = results.steps()
 		local function read_from(i)
 			--: is(i, Number)
+			--: returns()
 			local one = wanted[i]
 			if not one then return told(results.with_losses(all, losses)) end
 			steps.now(one.read(function(got)
@@ -253,7 +258,6 @@ function M.of(options, sender)
 				read_from(i + 1)
 			end))
 		end
-		--: is_function(read_from, { Number }, {})
 		read_from(1)
 		return steps.running
 	end, invite = function(event, told)
@@ -280,6 +284,5 @@ function M.of(options, sender)
 		end)
 	end }
 end
---: is_function(M.of, { kept.Options, mails.MailSender }, { Invitations })
 
 return M

@@ -53,10 +53,10 @@ local BESIDE = 0.5
 
 function M.room(most_bytes)
 	--: is(most_bytes, Number)
+	--: returns(Room)
 	local all = {} --: is(all, List(Held))
 	return { most = most_bytes, taken = 0, clock = 0, all = all }
 end
---: is_function(M.room, { Number }, { Room })
 
 local function leave(room, held)
 	--: is(room, Room)
@@ -85,6 +85,7 @@ end
 
 function M.new(o)
 	--: is(o, Options(I))
+	--: returns(Stepped(I))
 	local source, room, noted = o.source, o.room, changes.new()
 	local last = steps.last(source.width, source.height)
 	local kept, failed, wanted, getting, why = {}, {}, {}, {}, nil
@@ -95,16 +96,17 @@ function M.new(o)
 	--: is(why, Optional(String))
 	local function is_wanted(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		for _, one in ipairs(wanted) do
 			for _, tile in ipairs(one.tiles) do if steps.name(tile) == name then return true end end
 			for _, tile in ipairs(one.later) do if steps.name(tile) == name then return true end end
 		end
 		return false
 	end
-	--: is_function(is_wanted, { String }, { Boolean })
 	-- Whether something can be drawn now that couldn't be before this tile came.
 	local function is_new(tile)
 		--: is(tile, Tile)
+		--: returns(Boolean)
 		local name = steps.name(tile)
 		for _, one in ipairs(wanted) do
 			local is_its, is_all = false, true
@@ -117,16 +119,16 @@ function M.new(o)
 		end
 		return false
 	end
-	--: is_function(is_new, { Tile }, { Boolean })
 	local function is_getting(name)
 		--: is(name, String)
+		--: returns(Boolean)
 		for _, one in ipairs(getting) do if one.name == name then return true end end
 		return false
 	end
-	--: is_function(is_getting, { String }, { Boolean })
 	local go_on
 	local function get(tile)
 		--: is(tile, Tile)
+		--: returns()
 		local name = steps.name(tile)
 		local stop_it = function() end
 		--: is_function(stop_it, {}, {})
@@ -159,25 +161,25 @@ function M.new(o)
 			if is_new(tile) then noted:wrote("") end
 		end)
 	end
-	--: is_function(get, { Tile }, {})
 	local function get_all(tiles)
 		--: is(tiles, List(Tile))
+		--: returns()
 		for _, tile in ipairs(tiles) do
 			if #getting >= o.at_once then return end
 			local name = steps.name(tile)
 			if not kept[name] and not failed[name] and not is_getting(name) then get(tile) end
 		end
 	end
-	--: is_function(get_all, { List(Tile) }, {})
 	function go_on()
+		--: returns()
 		for _, one in ipairs(wanted) do get_all(one.tiles) end
 		for _, one in ipairs(wanted) do get_all(one.later) end
 	end
-	--: is_function(go_on, {}, {})
 	local function want(who, tiles, later)
 		--: is(who, Who)
 		--: is(tiles, List(Tile))
 		--: is(later, Optional(List(Tile)))
+		--: returns()
 		local others = {}
 		--: is(others, List(Wants))
 		if #tiles > 0 then others[1] = { who = who, tiles = tiles, later = later or {} } end
@@ -193,16 +195,15 @@ function M.new(o)
 		end
 		go_on()
 	end
-	--: is_function(want, { Who, List(Tile), Optional(List(Tile)) }, {})
 	local function tile_of(tile)
 		--: is(tile, Tile)
+		--: returns(Optional(I))
 		local one = kept[steps.name(tile)]
 		if not one then return nil end
 		room.clock = room.clock + 1
 		one.held.used = room.clock
 		return one.image
 	end
-	--: is_function(tile_of, { Tile }, { Optional(I) })
 	local function stop()
 		wanted, failed = {}, {}
 		for _, one in ipairs(getting) do
@@ -220,29 +221,33 @@ function M.new(o)
 	return { width = source.width, height = source.height, last = last, finest = source.finest or 0, count = source.count, has_alpha = source.has_alpha, tile = tile_of, want = want, changes = noted,
 		why = function() return why end, stop = stop }
 end
---: is_function(M.new, { Options(I) }, { Stepped(I) })
 
 function M.viewer(o)
 	--: is(o, Seen(I))
+	--: returns(Viewer(I))
 	local of, who, shown = o.of, {}, nil
 	--: is(who, Who)
 	--: is(shown, Optional(Number))
 	local w, h, last, finest = of.width, of.height, of.last, of.finest
-	local function in_sight(step, seen, number) return steps.in_sight(w, h, step, seen, number) end
-	--: is_function(in_sight, { Number, Box, Number }, { List(Tile) })
+	local function in_sight(step, seen, number)
+		--: is(step, Number); is(seen, Box); is(number, Number)
+		--: returns(List(Tile))
+		return steps.in_sight(w, h, step, seen, number)
+	end
 	local function has_all(tiles)
 		--: is(tiles, List(Tile))
+		--: returns(Boolean)
 		for _, tile in ipairs(tiles) do
 			local image = of.tile(tile)
 			if not image then return false end
 		end
 		return #tiles > 0
 	end
-	--: is_function(has_all, { List(Tile) }, { Boolean })
 	local function add(pieces, tile, box)
 		--: is(pieces, List(Piece(I)))
 		--: is(tile, Tile)
 		--: is(box, Box)
+		--: returns(Boolean)
 		local image = of.tile(tile)
 		if not image then return false end
 		local piece = { tile = tile, image = image, at = steps.place(w, h, tile), box = box }
@@ -250,17 +255,17 @@ function M.viewer(o)
 		pieces[#pieces + 1] = piece
 		return true
 	end
-	--: is_function(add, { List(Piece(I)), Tile, Box }, { Boolean })
 	local function box_of(tile)
 		--: is(tile, Tile)
+		--: returns(Box)
 		local at = steps.place(w, h, tile)
 		return { x = at.x, y = at.y, w = min(at.w, w - at.x), h = min(at.h, h - at.y) }
 	end
-	--: is_function(box_of, { Tile }, { Box })
 	-- The tile, or the four of the next finer step, or a part of the finest coarser one that is there.
 	local function put(pieces, tile)
 		--: is(pieces, List(Piece(I)))
 		--: is(tile, Tile)
+		--: returns()
 		local box = box_of(tile)
 		if add(pieces, tile, box) then return end
 		if tile.step > finest then
@@ -277,11 +282,11 @@ function M.viewer(o)
 			if add(pieces, coarser, box) then return end
 		end
 	end
-	--: is_function(put, { List(Piece(I)), Tile }, {})
 	local function step_for(seen, scale, number)
 		--: is(seen, Box)
 		--: is(scale, Number)
 		--: is(number, Number)
+		--: returns(Number)
 		local share = o.share()
 		local step = steps.enough(last, scale, share, finest)
 		if not o.is_far or has_all(in_sight(step, seen, number)) then return step end
@@ -290,7 +295,6 @@ function M.viewer(o)
 		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS, finest) or step
 		return coarser > step and has_all(in_sight(coarser, seen, number)) and coarser or step
 	end
-	--: is_function(step_for, { Box, Number, Number }, { Number })
 
 	local function look(seen, scale, number, is_moving, ahead)
 		--: is(ahead, Optional(Number))
@@ -298,6 +302,7 @@ function M.viewer(o)
 		--: is(scale, Number)
 		--: is(number, Number)
 		--: is(is_moving, Boolean)
+		--: returns(List(Piece(I)), Boolean)
 		local step = step_for(seen, scale, number)
 		local tiles, wanted = in_sight(step, seen, number), {}
 		--: is(wanted, List(Tile))
@@ -333,9 +338,7 @@ function M.viewer(o)
 		for _, tile in ipairs(in_sight(step, seen, shown or number)) do put(pieces, tile) end
 		return pieces, is_all
 	end
-	--: is_function(look, { Box, Number, Number, Boolean, Optional(Number) }, { List(Piece(I)), Boolean })
 	return { look = look, stop = function() of.want(who, {}) end }
 end
---: is_function(M.viewer, { Seen(I) }, { Viewer(I) })
 
 return M

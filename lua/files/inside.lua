@@ -32,9 +32,11 @@ function M.find_formats(formats, file, told)
 	--: is(formats, List(Format))
 	--: is(file, files.File)
 	--: is(told, results.Told(List(Format)))
+	--: returns(Running)
 	local steps, found, at = results.steps(), {}, 0
 	--: is(found, List(Format))
 	local function go_on()
+		--: returns()
 		at = at + 1
 		local format = formats[at]
 		if not format then return told(results.done(found)) end
@@ -44,7 +46,6 @@ function M.find_formats(formats, file, told)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	if #formats > 0 then
 		go_on()
 		return steps.running
@@ -52,6 +53,5 @@ function M.find_formats(formats, file, told)
 	-- Not before this has returned.
 	return file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.done(found)) end)
 end
---: is_function(M.find_formats, { List(Format), files.File, results.Told(List(Format)) }, { Running })
 
 return M

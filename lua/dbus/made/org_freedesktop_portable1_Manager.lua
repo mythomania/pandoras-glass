@@ -38,61 +38,61 @@ local writing = {}
 
 function reading.SssbtttsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ssbtttso)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:b(), item4 = from:t(), item5 = from:t(), item6 = from:t(), item7 = from:s(), item8 = from:o() }
 	--: is(struct, Struct_ssbtttso)
 	return struct
 end
---: is_function(reading.SssbtttsoE, { wire.Reader }, { Struct_ssbtttso })
 
 function reading.aSssbtttsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ssbtttso))
 	local list = wire.items(from, 8, reading.SssbtttsoE)
 	--: is(list, List(Struct_ssbtttso))
 	return list
 end
---: is_function(reading.aSssbtttsoE, { wire.Reader }, { List(Struct_ssbtttso) })
 
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, String))
 	local map = wire.map(from, calls.reading.s, calls.reading.s)
 	--: is(map, Map(String, String))
 	return map
 end
---: is_function(reading.aDssE, { wire.Reader }, { Map(String, String) })
 
 function reading.aDsayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, String))
 	local map = wire.map(from, calls.reading.s, calls.reading.ay)
 	--: is(map, Map(String, String))
 	return map
 end
---: is_function(reading.aDsayE, { wire.Reader }, { Map(String, String) })
 
 function reading.SsssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s() }
 	--: is(struct, Struct_sss)
 	return struct
 end
---: is_function(reading.SsssE, { wire.Reader }, { Struct_sss })
 
 function reading.aSsssE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sss))
 	local list = wire.items(from, 8, reading.SsssE)
 	--: is(list, List(Struct_sss))
 	return list
 end
---: is_function(reading.aSsssE, { wire.Reader }, { List(Struct_sss) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)
@@ -478,6 +478,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -493,7 +494,6 @@ local function read_onto(old, from)
 		Profiles = calls.newer(all.Profiles, old.Profiles)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

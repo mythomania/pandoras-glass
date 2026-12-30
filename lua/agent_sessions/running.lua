@@ -37,6 +37,7 @@ local NOT_OPEN = "it isn't open any more"
 function M.up_to(list, is_it)
 	--: is(list, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }))
 	--: is(is_it, Function({ sessions.Entry }, { Boolean }))
+	--: returns(ListEntries)
 	return function(told)
 		--: is(told, results.Told(results.Part(sessions.Entry)))
 		local steps = results.steps()
@@ -60,10 +61,10 @@ function M.up_to(list, is_it)
 		return steps.running
 	end
 end
---: is_function(M.up_to, { Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }), Function({ sessions.Entry }, { Boolean }) }, { ListEntries })
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Live)
 	local tools, known = options.tools, options.known
 	local entries, places, followers, watchers, open, idle = {}, {}, {}, {}, {}, {}
 	--: is(entries, List(sessions.Entry)); is(places, Map(String, Number)); is(open, List(Open))
@@ -74,18 +75,19 @@ function M.new(options)
 
 	local function tell(happening)
 		--: is(happening, sessions.Happening)
+		--: returns()
 		-- Whoever hears can stop to follow, or begin.
 		local all = { unpack(followers) }
 		for _, one in ipairs(all) do one.heard(happening) end
 	end
-	--: is_function(tell, { sessions.Happening }, {})
 	local function tell_watchers(asking)
 		--: is(asking, sessions.Asking)
+		--: returns()
 		local all = { unpack(watchers) }
 		for _, one in ipairs(all) do one.heard(asking) end
 	end
-	--: is_function(tell_watchers, { sessions.Asking }, {})
 	local function state()
+		--: returns(sessions.State)
 		local why = ended
 		if why then return { is = "ended", why = why } end
 		if #open > 0 then
@@ -97,7 +99,6 @@ function M.new(options)
 		if is_working then return { is = "working" } end
 		return { is = "idle" }
 	end
-	--: is_function(state, {}, { sessions.State })
 	local function tell_state()
 		local now = state()
 		tell({ is = "state", state = now })
@@ -112,6 +113,7 @@ function M.new(options)
 		--: is(list, List(results.Follower(T)))
 		--: is(follower, results.Follower(T))
 		--: is(begin, Function({ results.Follower(T) }, {}))
+		--: returns(Running)
 		local is_over = false
 		tools.wake(function()
 			if is_over then return end
@@ -124,12 +126,12 @@ function M.new(options)
 			for i, one in ipairs(list) do if one == follower then return table.remove(list, i) end end
 		end }
 	end
-	--: is_function(follow, { List(results.Follower(T)), results.Follower(T), Function({ results.Follower(T) }, {}) }, { Running })
 
 	-- from: how many are left, the newest first. New ones only come after them.
 	local function list(from, told)
 		--: is(from, Number)
 		--: is(told, results.Told(results.Part(sessions.Entry)))
+		--: returns(Running)
 		local part, last = {}, math.max(0, from - AT_ONCE)
 		--: is(part, List(sessions.Entry))
 		for i = from, last + 1, -1 do part[#part + 1] = entries[i] end
@@ -137,10 +139,10 @@ function M.new(options)
 		if last > 0 then more = function(hear) return list(last, hear) end end
 		return results.later(tools, told, results.part(part, more, last == 0 and { unpack(losses) } or nil))
 	end
-	--: is_function(list, { Number, results.Told(results.Part(sessions.Entry)) }, { Running })
 
 	local function settle(key)
 		--: is(key, String)
+		--: returns()
 		for i, one in ipairs(open) do
 			if one.key == key then
 				table.remove(open, i)
@@ -150,23 +152,22 @@ function M.new(options)
 			end
 		end
 	end
-	--: is_function(settle, { String }, {})
 	local function is_open(key)
 		--: is(key, String)
+		--: returns(Boolean)
 		for _, one in ipairs(open) do if one.key == key then return true end end
 		return false
 	end
-	--: is_function(is_open, { String }, { Boolean })
 	local function answered(key, told, say)
 		--: is(key, String)
 		--: is(told, Told)
 		--: is(say, SayIt)
+		--: returns(Running)
 		if not is_open(key) then return results.later(tools, told, results.failed(NOT_OPEN)) end
 		say(told)
 		-- It can be said already, so it can't be stopped.
 		return { stop = function() end }
 	end
-	--: is_function(answered, { String, Told, SayIt }, { Running })
 
 	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.heard({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
 	known.session(options.id, session)
@@ -229,6 +230,5 @@ function M.new(options)
 		return { stop = function() end }
 	end }
 end
---: is_function(M.new, { Options }, { Live })
 
 return M

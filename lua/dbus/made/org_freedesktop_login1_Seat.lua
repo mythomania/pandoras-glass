@@ -27,20 +27,20 @@ local reading = {}
 
 function reading.SsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_so)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:o() }
 	--: is(struct, Struct_so)
 	return struct
 end
---: is_function(reading.SsoE, { wire.Reader }, { Struct_so })
 
 function reading.aSsoE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_so))
 	local list = wire.items(from, 8, reading.SsoE)
 	--: is(list, List(Struct_so))
 	return list
 end
---: is_function(reading.aSsoE, { wire.Reader }, { List(Struct_so) })
 
 function call.Terminate(object, options, done)
 	--: is(object, services.Object)
@@ -193,6 +193,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -212,7 +213,6 @@ local function read_onto(old, from)
 		IdleSinceHintMonotonic = calls.newer(all.IdleSinceHintMonotonic, old.IdleSinceHintMonotonic)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

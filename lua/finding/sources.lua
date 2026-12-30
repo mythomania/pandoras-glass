@@ -40,6 +40,7 @@ local AT_ONCE = 8
 
 function M.one_by_one(find_one, at_once)
 	--: is(find_one, Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running })); is(at_once, Optional(Number))
+	--: returns(FindSeveral(T))
 	return function(keys, told)
 		--: is(keys, List(String)); is(told, results.Told(Found(T)))
 		local found, asked, at, count, is_over, is_asking = { there = {}, losses = {} }, {}, 0, 0, false, false
@@ -81,10 +82,10 @@ function M.one_by_one(find_one, at_once)
 		end }
 	end
 end
---: is_function(M.one_by_one, { Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running }), Optional(Number) }, { FindSeveral(T) })
 
 function M.following(follow_changes, key_of)
 	--: is(follow_changes, Function({ results.Follower(T) }, { Running })); is(key_of, Function({ T }, { String }))
+	--: returns(Follow, Function({}, { Boolean }))
 	local is_hearing = false
 	return function(tell)
 		local is_first = true
@@ -95,19 +96,19 @@ function M.following(follow_changes, key_of)
 		end, heard = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() is_hearing = false end })
 	end, function() return is_hearing end
 end
---: is_function(M.following, { Function({ results.Follower(T) }, { Running }), Function({ T }, { String }) }, { Follow, Function({}, { Boolean }) })
 
 function M.listed(options)
 	--: is(options, Listed(T))
+	--: returns(Source(T))
 	local tools, key_of, properties_of, find_one = options.tools, options.key_of, options.properties_of, options.find_one
 	local function whole(thing)
 		--: is(thing, T)
+		--: returns(changes.Changed(T))
 		local out = {}
 		--: is(out, List(String))
 		telling.put_properties(out, properties_of(thing))
 		return { key = key_of(thing), stamp = keys_of.of_content(out), thing = thing }
 	end
-	--: is_function(whole, { T }, { changes.Changed(T) })
 	local function by_listing(keys, told)
 		--: is(keys, List(String)); is(told, results.Told(Found(T)))
 		return results.list_all(options.list, function(all)
@@ -149,6 +150,5 @@ function M.listed(options)
 		return steps.running
 	end, find_several = several or by_listing, ask_for = ask_for, follow = options.follow, is_heard = options.is_heard or function() return false end, again_ms = options.again_ms, is_tree = false, version = "1" }
 end
---: is_function(M.listed, { Listed(T) }, { Source(T) })
 
 return M

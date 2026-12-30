@@ -25,6 +25,7 @@ return function(runner, look)
 		--: is(code, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Level }, {}))
+		--: returns()
 		running.look(runner, steps, ddcutil.itself.call({ ddcutil.itself.terse(), ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("getvcp"), ddcutil.itself.raw(code) }), fail, function(output)
 			local now, most = output:match("VCP " .. code .. " C (%d+) (%d+)")
 			local own, all = tonumber(now), tonumber(most)
@@ -32,8 +33,9 @@ return function(runner, look)
 			next_({ now = own, most = all })
 		end)
 	end
-	--: is_function(read, { results.Steps, Cable, String, Function({ results.Trouble }, {}), Function({ Level }, {}) }, {})
 	local function knob(cable, code)
+		--: is(cable, Cable); is(code, String)
+		--: returns(lights.Contrast)
 		-- Known once it has been asked.
 		local most = nil --: is(most, Optional(Number))
 		--: is(cable, Cable)
@@ -67,7 +69,6 @@ return function(runner, look)
 			end, told)
 		end }
 	end
-	--: is_function(knob, { Cable, String }, { lights.Contrast })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(lights.ScreenLight)))

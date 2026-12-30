@@ -20,14 +20,15 @@ local MOST_EXTENDED = 16 * 2 ^ 20
 -- Up to and with EOI; then where the rest of the file begins.
 local function segments(s, failed)
 	--: is(s, String); is(failed, Optional(Function({ String }, {})))
+	--: returns(List(Segment), Number)
 	local out, at = {}, 3 --: is(out, List(Segment))
 	local function fail(why)
 		--: is(why, String)
+		--: returns(List(Segment), Number)
 		if not failed then error(why, 0) end
 		failed(why)
 		return out, #s + 1
 	end
-	--: is_function(fail, { String }, { List(Segment), Number })
 	while true do
 		-- Any number of 0xFF can be before a marker.
 		at = s:match("^\255*()\255[^\255]", at) or at
@@ -53,19 +54,22 @@ local function segments(s, failed)
 		end
 	end
 end
---: is_function(segments, { String, Optional(Function({ String }, {})) }, { List(Segment), Number })
 
 function M.segments(s)
 	--: is(s, String)
+	--: returns(List(Segment))
 	return (segments(s, nil))
 end
---: is_function(M.segments, { String }, { List(Segment) })
 
-function M.is_frame(marker) return marker >= 0xC0 and marker <= 0xCF and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC end
---: is_function(M.is_frame, { Number }, { Boolean })
+function M.is_frame(marker)
+	--: is(marker, Number)
+	--: returns(Boolean)
+	return marker >= 0xC0 and marker <= 0xCF and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC
+end
 
 local function label_of(marker, data)
 	--: is(marker, Number); is(data, String)
+	--: returns(String)
 	local app = "APP" .. marker - APP0
 	if data:sub(1, 4) == "MPF\0" then return "Other images (MPF)" end
 	if data:sub(1, 5) == "JFXX\0" then return "Thumbnail (JFIF)" end
@@ -73,10 +77,10 @@ local function label_of(marker, data)
 	local name = data:match("^([%w%p ]+)%z")
 	return name and #name < 60 and app .. " (" .. name .. ")" or app
 end
---: is_function(label_of, { Number, String }, { String })
 
 function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
+	--: returns()
 	local all, ends = segments(s, function(why) founds.fail(found, "File", why) end)
 	local extended, sizes, profiles, resources = {}, {}, {}, {}
 	--: is(extended, Map(String, List(bytes.Patch))); is(sizes, Map(String, Number)); is(profiles, List(String)); is(resources, List(String))
@@ -124,10 +128,10 @@ function M.read(s, found)
 	if #resources > 0 then founds.attempt_part(found, "Photoshop resources", function() founds.resources(found, table.concat(resources)) end) end
 	if ends <= #s then founds.add(found, "other", "Data after the image", s:sub(ends)) end
 end
---: is_function(M.read, { String, founds.Found }, {})
 
 function M.without(s, way)
 	--: is(s, String); is(way, Number)
+	--: returns(String)
 	local out, is_said = { "\255\216" }, way == 1 --: is(out, List(String)); is(is_said, Boolean)
 	local function say()
 		if is_said then return end
@@ -151,6 +155,5 @@ function M.without(s, way)
 	end
 	return table.concat(out)
 end
---: is_function(M.without, { String, Number }, { String })
 
 return M

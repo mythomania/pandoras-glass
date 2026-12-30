@@ -12,6 +12,7 @@ local M = {}
 function M.listed(windows, title, small)
 	--: is(windows, List(Window)); is(title, String)
 	--: is(small, Function({ String }, { Optional(palettes.Small) }))
+	--: returns(finders.Listed)
 	return { title = title, help = "Name, folder or type", nothing = function(words) return words == "" and "No other windows are open" or "No windows with “" .. words .. "”" end, ask = function(words, add)
 		local out = {} --: is(out, List(palettes.Item))
 		for _, one in ipairs(windows) do
@@ -23,6 +24,5 @@ function M.listed(windows, title, small)
 		return nil
 	end }
 end
---: is_function(M.listed, { List(Window), String, Function({ String }, { Optional(palettes.Small) }) }, { finders.Listed })
 
 return M

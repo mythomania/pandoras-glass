@@ -57,6 +57,7 @@ local DAMAGED = "brotli: the data is damaged"
 
 local function starts_of(bits, first)
 	--: is(bits, List(Number)); is(first, Number)
+	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))
 	for i, count in ipairs(bits) do
 		out[i] = first
@@ -64,7 +65,6 @@ local function starts_of(bits, first)
 	end
 	return out
 end
---: is_function(starts_of, { List(Number), Number }, { List(Number) })
 local INSERT_START, COPY_START, COUNT_START = starts_of(INSERT_BITS, 0), starts_of(COPY_BITS, 2), starts_of(COUNT_BITS, 1)
 
 local WORDS_AT = {} --: is(WORDS_AT, List(Number))
@@ -77,20 +77,21 @@ end
 -- Lut1 and Lut2 of section 7.1.
 local function kind_of(byte)
 	--: is(byte, Number)
+	--: returns(Number)
 	if byte >= 97 and byte <= 122 then return 3 end
 	if byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 224 then return 2 end
 	return byte > 32 and byte < 127 and 1 or 0
 end
---: is_function(kind_of, { Number }, { Number })
 local function size_of(byte)
 	--: is(byte, Number)
+	--: returns(Number)
 	return byte == 0 and 0 or byte < 16 and 1 or byte < 64 and 2 or byte < 128 and 3 or byte < 192 and 4 or byte < 240 and 5 or byte < 255 and 6 or 7
 end
---: is_function(size_of, { Number }, { Number })
 
 -- Section 8: FermentFirst and FermentAll.
 local function fermented(word, is_whole)
 	--: is(word, String); is(is_whole, Boolean)
+	--: returns(String)
 	local out, at = {}, 1 --: is(out, List(String))
 	while at <= #word do
 		local first = word:byte(at) or 0
@@ -103,10 +104,10 @@ local function fermented(word, is_whole)
 	end
 	return table.concat(out) .. word:sub(at)
 end
---: is_function(fermented, { String, Boolean }, { String })
 
 local function transformed(word, number)
 	--: is(word, String); is(number, Number)
+	--: returns(Optional(String))
 	local before, done, after = TRANSFORMS[number * 3 + 1], TRANSFORMS[number * 3 + 2], TRANSFORMS[number * 3 + 3]
 	if not before or not done or not after then return nil end
 	if done == FIRST or done == ALL then word = fermented(word, done == ALL)
@@ -114,7 +115,6 @@ local function transformed(word, number)
 	elseif done > 0 then word = word:sub(1, math.max(0, #word - done)) end
 	return (PARTS[before] or "") .. word .. (PARTS[after] or "")
 end
---: is_function(transformed, { String, Number }, { Optional(String) })
 
 return function(memory, dictionary)
 	--: is(memory, memories.Memory); is(dictionary, Function({}, { Optional(String) }))
@@ -133,6 +133,7 @@ return function(memory, dictionary)
 	-- The symbol that comes next in `hold`, whose code is longer than ROOT, and how many bits it has. The code starts at `from`.
 	local function long_symbol(codes, from, hold)
 		--: is(codes, memories.UInt16s); is(from, Number); is(hold, Number)
+		--: returns(Number, Number)
 		local code, first, index = 0, 0, 0
 		for length = 1, 15 do
 			code = code * 2 + band(rshift(hold, length - 1), 1)
@@ -142,7 +143,6 @@ return function(memory, dictionary)
 		end
 		return 0, 15
 	end
-	--: is_function(long_symbol, { memories.UInt16s, Number, Number }, { Number, Number })
 
 	-- input, at: what was given, and the next byte of it. hold, bits: bits that were taken from it and not used yet. Zeros follow the end of the input: a step that has used one of them starts again with more input.
 	-- out, filled, sent: the last decoded bytes, how many they are, and how many of them were emitted. gone: how many came before them. window: how far back a copy can reach. most: of all.

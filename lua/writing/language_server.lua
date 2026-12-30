@@ -42,32 +42,33 @@ local NULL = { is = "null" } --: is(NULL, Json)
 local SEVERITIES = { mistake = 1, doubt = 2, hint = 4 }
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 
 -- JSON only has valid UTF-8, and a file can have anything.
 local function valid(text)
 	--: is(text, String)
+	--: returns(String)
 	if json.is_utf8(text) then return text end
 	local parts = {} --: is(parts, List(String))
 	for i, code in ipairs((utf8.decode(text))) do parts[i] = utf8.char(code) end
 	return table.concat(parts)
 end
---: is_function(valid, { String }, { String })
 local function lined(content)
 	--: is(content, String)
+	--: returns(Lined)
 	return { whole_text = content, line_starts = lsp_texts.lines(content), is_unreadable = nil }
 end
---: is_function(lined, { String }, { Lined })
 
 function M.serve(tools, helper, folder, options)
 	--: is(tools, results.Tools); is(helper, helpers.Helper); is(folder, String); is(options, LanguageServing)
+	--: returns(Function({ String }, {}))
 	local root = "file://" .. lsp_texts.escaped((folder:gsub("/$", ""))) .. "/"
 	-- "new": before "initialize"; "ready"; "done": after "shutdown"; "over": after "exit"
 	local state, is_utf8, has_markdown, can_watch = "new", false, true, false
@@ -84,18 +85,19 @@ function M.serve(tools, helper, folder, options)
 
 	local function name_of(uri)
 		--: is(uri, String)
+		--: returns(Optional(String))
 		local whole, start = lsp_texts.plain(uri), lsp_texts.plain(root)
 		return whole:sub(1, #start) == start and #whole > #start and whole:sub(#start + 1) or nil
 	end
-	--: is_function(name_of, { String }, { Optional(String) })
 	local function uri_of(name)
 		--: is(name, String)
+		--: returns(String)
 		local own = all[name]
 		return own and own.wanted_text and own.editor_uri or root .. lsp_texts.escaped(name)
 	end
-	--: is_function(uri_of, { String }, { String })
 	local function range_of(text, from_byte, to_byte)
 		--: is(text, Lined); is(from_byte, Number); is(to_byte, Number)
+		--: returns(Json)
 		local function position(byte)
 			--: is(byte, Number)
 			local line, character = lsp_texts.position_of(text.whole_text, text.line_starts, byte, is_utf8)
@@ -103,21 +105,22 @@ function M.serve(tools, helper, folder, options)
 		end
 		return object({ start = position(from_byte), ["end"] = position(to_byte) })
 	end
-	--: is_function(range_of, { Lined, Number, Number }, { Json })
 	local function byte_at(text, position)
 		--: is(text, Lined); is(position, Optional(Json))
+		--: returns(Number)
 		local own = fields_of(position) or NOTHING
 		return lsp_texts.byte_of(text.whole_text, text.line_starts, number_of(own.line) or 0, number_of(own.character) or 0, is_utf8)
 	end
-	--: is_function(byte_at, { Lined, Optional(Json) }, { Number })
 
 	-- Places as Locations. steps: what this belongs to. next_(locations): in the same order; nil for a file that can't be read
 	local function locate(places, steps, next_)
 		--: is(places, List(helpers.TextPlace)); is(steps, results.Steps); is(next_, Function({ List(Json) }, {}))
+		--: returns()
 		local texts, out = {}, {}
 		--: is(texts, Map(String, Lined)); is(out, List(Json))
 		local function go(i)
 			--: is(i, Number)
+			--: returns()
 			local one = places[i]
 			if one == nil then return next_(out) end
 			local open = all[one.name]
@@ -132,15 +135,14 @@ function M.serve(tools, helper, folder, options)
 			if text.is_unreadable ~= true then out[#out + 1] = object({ uri = uri_of(one.name), range = range_of(text, one.from_byte, one.to_byte) }) end
 			go(i + 1)
 		end
-		--: is_function(go, { Number }, {})
 		go(1)
 	end
-	--: is_function(locate, { List(helpers.TextPlace), results.Steps, Function({ List(Json) }, {}) }, {})
 
 	-- Problems --------------------------------------------------------------------------------
 	local look
 	local function publish(own, problems, locations)
 		--: is(own, EditorText); is(problems, List(helpers.Problem)); is(locations, List(Json))
+		--: returns()
 		local text = own.wanted_text
 		if not text then return end
 		local out, at = {}, 0
@@ -157,9 +159,9 @@ function M.serve(tools, helper, folder, options)
 		end
 		note("textDocument/publishDiagnostics", { uri = own.editor_uri, version = own.told_version, diagnostics = list(out) })
 	end
-	--: is_function(publish, { EditorText, List(helpers.Problem), List(Json) }, {})
 	function look(own)
 		--: is(own, EditorText)
+		--: returns()
 		local before, text, wanted = own.problem_search, own.helper_text, own.wanted_text
 		own.problem_search = nil
 		if before then before.stop() end
@@ -180,7 +182,6 @@ function M.serve(tools, helper, folder, options)
 			locate(places, steps, function(locations) if is_current() and #locations == #places then publish(own, problems, locations) end end)
 		end))
 	end
-	--: is_function(look, { EditorText }, {})
 	local function look_at_all()
 		local names = {} --: is(names, List(String))
 		for name in pairs(all) do names[#names + 1] = name end
@@ -199,6 +200,7 @@ function M.serve(tools, helper, folder, options)
 	-- has_changed: whether it has another text than before, on which those of others can depend.
 	local function follow(own, has_changed)
 		--: is(own, EditorText); is(has_changed, Boolean)
+		--: returns()
 		if own.is_changing then return end
 		local text, wanted = own.helper_text, own.wanted_text
 		local took = function(result)
@@ -233,7 +235,6 @@ function M.serve(tools, helper, folder, options)
 		for _, one in ipairs(waiting) do one() end
 		if has_changed then look_at_all() end
 	end
-	--: is_function(follow, { EditorText, Boolean }, {})
 
 	local function opened(params)
 		--: is(params, Fields)
@@ -249,10 +250,10 @@ function M.serve(tools, helper, folder, options)
 	end
 	local function open_one(params)
 		--: is(params, Fields)
+		--: returns(Optional(EditorText))
 		local own = all[name_of(text_of((fields_of(params.textDocument) or NOTHING).uri) or "") or ""]
 		return own and own.wanted_text and own or nil
 	end
-	--: is_function(open_one, { Fields }, { Optional(EditorText) })
 	local function changed(params)
 		--: is(params, Fields)
 		local own = open_one(params)
@@ -301,6 +302,7 @@ function M.serve(tools, helper, folder, options)
 	-- Asks the Helper about a place once it has the text as the editor has it now. next_(text, at_byte, steps): asks. give(answer), fail(trouble): what came of it, of which only the first counts
 	local function ask(question, next_)
 		--: is(question, rpc.SlowQuestion); is(next_, Function({ helpers.OpenText, Number, results.Steps, Function({ Json }, {}), Function({ results.Trouble }, {}) }, {}))
+		--: returns()
 		local own = open_one(question.params)
 		local wanted = own and own.wanted_text
 		if not own or not wanted then return question.answer(NULL) end
@@ -330,7 +332,6 @@ function M.serve(tools, helper, folder, options)
 		end
 		follow(own, false)
 	end
-	--: is_function(ask, { rpc.SlowQuestion, Function({ helpers.OpenText, Number, results.Steps, Function({ Json }, {}), Function({ results.Trouble }, {}) }, {}) }, {})
 
 	local QUESTIONS = { ["textDocument/hover"] = function(question)
 		ask(question, function(text, at_byte, steps, give, fail)
@@ -377,6 +378,7 @@ function M.serve(tools, helper, folder, options)
 
 	local function begin(params)
 		--: is(params, Fields)
+		--: returns(Json)
 		local can = fields_of(params.capabilities) or NOTHING
 		local first = fields_of((items_of(params.workspaceFolders) or {})[1])
 		local uri = first and text_of(first.uri) or text_of(params.rootUri)
@@ -391,15 +393,14 @@ function M.serve(tools, helper, folder, options)
 			-- 2: only what changed is sent.
 			textDocumentSync = object({ openClose = true, change = 2 }) }) })
 	end
-	--: is_function(begin, { Fields }, { Json })
 
 	local function finish(is_good, why)
 		--: is(is_good, Boolean); is(why, Optional(String))
+		--: returns()
 		if state == "over" then return end
 		state = "over"
 		helper.close(function() options.editor_left(is_good, why) end)
 	end
-	--: is_function(finish, { Boolean, Optional(String) }, {})
 	local NOTES = { ["textDocument/didOpen"] = opened, ["textDocument/didChange"] = changed, ["textDocument/didClose"] = closed, ["workspace/didChangeWatchedFiles"] = files_changed,
 		["$/cancelRequest"] = function(params)
 			local id = params.id
@@ -447,6 +448,5 @@ function M.serve(tools, helper, folder, options)
 		if why then finish(false, why) end
 	end, function() finish(false, "a message without its length") end)
 end
---: is_function(M.serve, { results.Tools, helpers.Helper, String, LanguageServing }, { Function({ String }, {}) })
 
 return M

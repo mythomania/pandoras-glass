@@ -12,6 +12,7 @@ local results = require("results")
 local function send_draft(given, told)
 	--: is(given, DraftToSend)
 	--: is(told, results.Told(results.WithLosses(mails.SentMail)))
+	--: returns(results.Running)
 	local steps, own, remove, copies = results.steps(), given.draft.draft, given.draft.remove_for_good, given.sent_mails
 	local function send()
 		steps.now(given.sender.send_mail(given.mail, function(result)
@@ -52,6 +53,5 @@ local function send_draft(given, told)
 	end))
 	return steps.running
 end
---: is_function(send_draft, { DraftToSend, results.Told(results.WithLosses(mails.SentMail)) }, { results.Running })
 
 return send_draft

@@ -81,6 +81,7 @@ return function(o)
 		end
 	end
 	function begin_process()
+		--: returns()
 		local stream, why = o.start("files/saving_start.lua", {})
 		if not stream then
 			is_alone = true
@@ -113,28 +114,28 @@ return function(o)
 		end })
 		link = mine
 	end
-	--: is_function(begin_process, {}, {})
 	local function ask(words, done)
 		--: is(words, List(String)); is(done, Function({ String }, {}))
+		--: returns()
 		if not link and not is_alone then begin_process() end
 		local order = { words = words, bytes = #(words[#words] or ""), done = done, after = {} } --: is(order, Order)
 		last, waiting = last + 1, waiting + order.bytes
 		orders[last] = order
 		if is_alone then perform_all() else send(order) end
 	end
-	--: is_function(ask, { List(String), Function({ String }, {}) }, {})
 
 	local failing = {} --: is(failing, Set(String))
 	local function note(path, is_failing)
 		--: is(path, String); is(is_failing, Boolean)
+		--: returns()
 		if (failing[path] or false) == is_failing then return end
 		failing[path] = is_failing or nil
 		local told = o.told_failing
 		if told then told(path, is_failing) end
 	end
-	--: is_function(note, { String, Boolean }, {})
 	local function replace_now(path, bytes, done)
 		--: is(path, String); is(bytes, String); is(done, List(Done))
+		--: returns()
 		local own = { bytes = bytes, following = nil } --: is(own, Replacing)
 		replacing[path] = own
 		ask({ "replace", path, bytes }, function(why)
@@ -145,15 +146,15 @@ return function(o)
 			for _, f in ipairs(done) do f(why == "", why ~= "" and why or nil) end
 		end)
 	end
-	--: is_function(replace_now, { String, String, List(Done) }, {})
 
 	local function let_go(path, own)
 		--: is(path, String); is(own, Growing)
+		--: returns()
 		if growing[path] == own and own.saved == own.size and (own.is_closed or own.is_removed) then growing[path] = nil end
 	end
-	--: is_function(let_go, { String, Growing }, {})
 	local function part(path, from, count)
 		--: is(path, String); is(from, Number); is(count, Number)
+		--: returns(Optional(String))
 		local own = growing[path]
 		if own and own.is_removed then return nil end
 		local out, to = {}, from + count --: is(out, List(String))
@@ -174,7 +175,6 @@ return function(o)
 		end
 		return table.concat(out)
 	end
-	--: is_function(part, { String, Number, Number }, { Optional(String) })
 
 	local out = { replace = function(path, bytes, done)
 		local own = replacing[path]
@@ -200,6 +200,7 @@ return function(o)
 		growing[path] = own
 		local function done(size)
 			--: is(size, Number)
+			--: returns(Function({ String }, {}))
 			return function(why)
 				--: is(why, String)
 				if own.why then return end
@@ -218,7 +219,6 @@ return function(o)
 				let_go(path, own)
 			end
 		end
-		--: is_function(done, { Number }, { Function({ String }, {}) })
 		ask({ "begin", path }, done(0))
 		return { add = function(text)
 			if text == "" or own.why then return end

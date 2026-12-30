@@ -79,6 +79,7 @@ Player.__index = Player
 -- Where the film is.
 local function position(self)
 	--: is(self, Player)
+	--: returns(Number)
 	local at, stream, since = self.at, self.stream, self.since
 	if stream then
 		at = at + stream:heard() / self.stream_rate * self.speed
@@ -87,7 +88,6 @@ local function position(self)
 	end
 	return at
 end
---: is_function(position, { Player }, { Number })
 
 -- Makes the clock stand where it is.
 local function stand(self)
@@ -99,9 +99,9 @@ end
 
 local function runs(self)
 	--: is(self, Player)
+	--: returns(Boolean)
 	return self.stream ~= nil or self.since ~= nil
 end
---: is_function(runs, { Player }, { Boolean })
 
 -- Has `turn` run then or earlier.
 local function run_in(self, ms)
@@ -119,10 +119,10 @@ local function failed(self, count, why)
 	--: is(self, Player)
 	--: is(count, Number)
 	--: is(why, String)
+	--: returns(Optional(Number))
 	self.problem = why
 	return count < FAILURES and AGAIN * 2 ^ (count - 1) or nil
 end
---: is_function(failed, { Player, Number, String }, { Optional(Number) })
 
 -- Sound ---------------------------------------------------------------------
 
@@ -133,6 +133,7 @@ local function take(self, from, count)
 	--: is(self, Player)
 	--: is(from, Number)
 	--: is(count, Number)
+	--: returns(Optional(memories.Floats))
 	local sound, chunks = self.film.sounds[self.track or 0], self.chunks
 	if not sound then return nil end
 	local channels = sound.channels
@@ -154,7 +155,6 @@ local function take(self, from, count)
 	want_sound(self)
 	return got == count and out or nil
 end
---: is_function(take, { Player, Number, Number }, { Optional(memories.Floats) })
 
 local function forget_sound(self)
 	--: is(self, Player)
@@ -166,10 +166,10 @@ end
 -- Until where in the film there are samples.
 local function sound_until(self)
 	--: is(self, Player)
+	--: returns(Number)
 	local last = self.chunks[#self.chunks]
 	return last and last.from + last.count or self.used
 end
---: is_function(sound_until, { Player }, { Number })
 
 function want_sound(self)
 	--: is(self, Player)
@@ -480,6 +480,7 @@ end
 -- When everything of the film was seen and heard, or nil if it isn't known yet.
 local function ends(self)
 	--: is(self, Player)
+	--: returns(Optional(Number))
 	local film, last = self.film, self.last
 	local sound = film.sounds[self.track or 0]
 	local at = 0
@@ -498,7 +499,6 @@ local function ends(self)
 	if self.picture_failures >= FAILURES or self.sound_failures >= FAILURES then at = max(at, film.length or 0) end
 	return at
 end
---: is_function(ends, { Player }, { Optional(Number) })
 
 -- Keeps nothing but what is seen.
 local function sleep(self)
@@ -569,6 +569,7 @@ end
 
 function Player:now(ahead_ms)
 	--: is(ahead_ms, Optional(Number))
+	--: returns(Optional(films.Picture), Number)
 	local at = position(self)
 	if runs(self) then
 		advance(self, at + (ahead_ms or 0) / 1000 * self.speed)
@@ -578,9 +579,9 @@ function Player:now(ahead_ms)
 	end
 	return self.shown, at
 end
---: is_function(Player.now, { Player, Optional(Number) }, { Optional(films.Picture), Number })
 
 function Player:coming()
+	--: returns(Optional(films.Picture))
 	local shown = self.shown
 	local number = shown and self.numbers[shown]
 	if not number or not runs(self) then return nil end
@@ -594,10 +595,10 @@ function Player:coming()
 	for _, count in ipairs(gone) do step = min(step, count) end
 	return self.ahead[step < huge and step or 1]
 end
---: is_function(Player.coming, { Player }, { Optional(films.Picture) })
 
 function Player:lines(ahead_ms)
 	--: is(ahead_ms, Optional(Number))
+	--: returns(List(films.Line))
 	local at, before = position(self), self.seen_lines
 	if runs(self) then at = at + (ahead_ms or 0) / 1000 * self.speed end
 	local seen, is_same = {}, true
@@ -615,7 +616,6 @@ function Player:lines(ahead_ms)
 	if not is_same or #seen ~= #before then self.seen_lines = seen end
 	return self.seen_lines
 end
---: is_function(Player.lines, { Player, Optional(Number) }, { List(films.Line) })
 
 function Player:play()
 	awake(self)
@@ -714,6 +714,7 @@ end
 
 function Player:recent(count, out)
 	--: is(count, Number); is(out, List(Number))
+	--: returns(Optional(List(Number)), Number)
 	local sound = self.film.sounds[self.track or 0]
 	if not sound then return nil, 0 end
 	local to, channels = floor(position(self) * sound.rate + 0.5), sound.channels
@@ -733,7 +734,6 @@ function Player:recent(count, out)
 	if filled < count then return nil, 0 end
 	return out, sound.rate
 end
---: is_function(Player.recent, { Player, Number, List(Number) }, { Optional(List(Number)), Number })
 
 function Player:listen(n)
 	--: is(n, Optional(Number))

@@ -11,6 +11,7 @@ local layouts = require("text.layout")
 
 local function in_line(line, x)
 	--: is(line, layouts.Drawn); is(x, Number)
+	--: returns(Optional(Letter))
 	for _, run in ipairs(line.runs) do
 		local pen = run.x
 		for _, glyph in ipairs(run.glyphs) do
@@ -21,10 +22,10 @@ local function in_line(line, x)
 	end
 	return nil
 end
---: is_function(in_line, { layouts.Drawn, Number }, { Optional(Letter) })
 
 local function letter_at(contents, x, y)
 	--: is(contents, display.Contents); is(x, Number); is(y, Number)
+	--: returns(Optional(Letter))
 	for i = #contents.ops, 1, -1 do
 		local op = contents.ops[i]
 		if op and x >= op.x0 and x < op.x1 and y >= op.y0 and y < op.y1 then
@@ -48,6 +49,5 @@ local function letter_at(contents, x, y)
 	end
 	return nil
 end
---: is_function(letter_at, { display.Contents, Number, Number }, { Optional(Letter) })
 
 return letter_at

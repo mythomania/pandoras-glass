@@ -31,48 +31,49 @@ local MOST_WAS = 4
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Map(String, Json) }, { Json })
 local function list(items)
 	--: is(items, List(Json))
+	--: returns(Json)
 	return { is = "list", items = items }
 end
---: is_function(list, { List(Json) }, { Json })
 -- The fields of a JSON object, or none.
 local function fields_in(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Json))
 	return attempt(function() return values.fields(value) end) or {}
 end
---: is_function(fields_in, { Optional(Json) }, { Map(String, Json) })
 local function items_in(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	return attempt(function() return values.items(value) end) or {}
 end
---: is_function(items_in, { Optional(Json) }, { List(Json) })
 -- The same as tables of one's own, to change them.
 local function own_fields(value)
 	--: is(value, Optional(Json))
+	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
 	for name, one in pairs(fields_in(value)) do out[name] = one end
 	return out
 end
---: is_function(own_fields, { Optional(Json) }, { Map(String, Json) })
 local function own_items(value)
 	--: is(value, Optional(Json))
+	--: returns(List(Json))
 	local out = {} --: is(out, List(Json))
 	for i, one in ipairs(items_in(value)) do out[i] = one end
 	return out
 end
---: is_function(own_items, { Optional(Json) }, { List(Json) })
 local function text_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	return type(value) == "string" and value or nil
 end
---: is_function(text_of, { Optional(Json) }, { Optional(String) })
 
 function M.led(places)
 	--: is(places, List(MovedFolder))
+	--: returns(Function({ String }, { String }))
 	return function(path)
 		--: is(path, String)
 		for _, one in ipairs(places) do
@@ -82,10 +83,10 @@ function M.led(places)
 		return path
 	end
 end
---: is_function(M.led, { List(MovedFolder) }, { Function({ String }, { String }) })
 
 function M.kept_at(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
+	--: returns(String)
 	return attempt(function()
 		local all, records, is_another = {}, {}, false --: is(all, Map(String, Json)); is(records, List(Json))
 		for name, value in pairs(values.fields(json.read_any(text))) do all[name] = value end
@@ -106,17 +107,17 @@ function M.kept_at(text, led)
 		return is_another and json.write_any(object(all)) or text
 	end) or text
 end
---: is_function(M.kept_at, { String, Function({ String }, { String }) }, { String })
 
 -- As an address has a path in it: as JSON, and then encoded (web.reaching).
 local function in_address(path)
 	--: is(path, String)
+	--: returns(String)
 	return percent.key(json.write_any(path):sub(2, -2))
 end
---: is_function(in_address, { String }, { String })
 
 function M.steps_at(text, places)
 	--: is(text, String); is(places, List(MovedFolder))
+	--: returns(String)
 	local from, to = {}, {} --: is(from, List(String)); is(to, List(String))
 	for _, one in ipairs(places) do
 		local before = in_address(one.moved_from)
@@ -126,6 +127,7 @@ function M.steps_at(text, places)
 	if #from == 0 then return text end
 	local function now(value, name)
 		--: is(value, Json); is(name, String)
+		--: returns(Json)
 		if type(value) == "string" then
 			-- Only addresses: a person can have typed anything elsewhere.
 			if name ~= "at" then return value end
@@ -149,25 +151,24 @@ function M.steps_at(text, places)
 		end
 		return value
 	end
-	--: is_function(now, { Json, String }, { Json })
 	local read = json.read_any(text)
 	if read == nil then return text end
 	local all = read
 	return attempt(function() return json.write_any(now(all, "")) end) or text
 end
---: is_function(M.steps_at, { String, List(MovedFolder) }, { String })
 
 -- Whether one of these is the same as `value`.
 local function has(all, value)
 	--: is(all, List(Json)); is(value, Json)
+	--: returns(Boolean)
 	local wanted = json.write_any(value)
 	for _, one in ipairs(all) do if json.write_any(one) == wanted then return true end end
 	return false
 end
---: is_function(has, { List(Json), Json }, { Boolean })
 
 function M.join(there, came, tools)
 	--: is(there, KeptSession); is(came, KeptSession); is(tools, JoiningTools)
+	--: returns(JoinedSession)
 	local tells, added = {}, {} --: is(tells, List(String)); is(added, Map(Number, String))
 	local session = own_fields(there.open_text and json.read_any(there.open_text))
 	local kept = own_fields(there.kept_table and json.read_any(there.kept_table))
@@ -199,10 +200,10 @@ function M.join(there, came, tools)
 	-- All identifiers are as long, so this changes no length that is written down in a file.
 	local function with_ids(text)
 		--: is(text, String)
+		--: returns(String)
 		if next(is_now) == nil then return text end
 		return (text:gsub("%x%x%x%x%x%x%.%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x", is_now))
 	end
-	--: is_function(with_ids, { String }, { String })
 	local came_session = fields_in(came.open_text and json.read_any(with_ids(came.open_text)))
 
 	-- The typed texts, and what else views keep of things without a window.
@@ -213,6 +214,7 @@ function M.join(there, came, tools)
 	-- The file of a text begins with a line about it. Only that has its thing.
 	local function about(bytes, key)
 		--: is(bytes, String); is(key, String)
+		--: returns(String)
 		local line, rest = bytes:match("^([^\n]*)(.*)$")
 		local own = tools.text_in(bytes)
 		if not line or not rest or not own then return bytes end
@@ -221,14 +223,13 @@ function M.join(there, came, tools)
 		if not first or not final then return bytes end
 		return line:sub(1, first - 1) .. "\"of\":" .. to .. line:sub(final + 1) .. rest
 	end
-	--: is_function(about, { String, String }, { String })
 	local function add_file(bytes, key)
 		--: is(bytes, String); is(key, String)
+		--: returns(Number)
 		last = last + 1
 		added[last] = about(bytes, key)
 		return last
 	end
-	--: is_function(add_file, { String, String }, { Number })
 	-- By key and field: the files that no session names, as the program ended right after it began them.
 	local named = {} --: is(named, Set(Number))
 	for _, entry in pairs(came_entries) do for _, number in pairs(fields_in(fields_in(entry).texts)) do if type(number) == "number" then named[number] = true end end end
@@ -349,6 +350,5 @@ function M.join(there, came, tools)
 	local out = { joined_open = json.write_any(object(session)), joined_table = (there.kept_table or came.kept_table or #records > 0) and json.write_any(object(kept)) or nil, added_files = added, for_person = tells } --: is(out, JoinedSession)
 	return out
 end
---: is_function(M.join, { KeptSession, KeptSession, JoiningTools }, { JoinedSession })
 
 return M

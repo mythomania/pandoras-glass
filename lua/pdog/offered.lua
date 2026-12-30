@@ -13,6 +13,7 @@ local ORDER = { 5, 3, 7, 1, 4, 6, 8, 2 } --: is(ORDER, List(Number))
 
 function M.first(slots, is_left_out, most)
 	--: is(slots, Map(Number, String)); is(is_left_out, Function({ String }, { Boolean })); is(most, Number)
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, slot in ipairs(ORDER) do
 		local id = slots[slot]
@@ -20,10 +21,10 @@ function M.first(slots, is_left_out, most)
 	end
 	return out
 end
---: is_function(M.first, { Map(Number, String), Function({ String }, { Boolean }), Number }, { List(String) })
 
 function M.groups(ids, groups, choice_of)
 	--: is(ids, List(String)); is(groups, List(Group)); is(choice_of, Function({ String }, { choosers.Choice }))
+	--: returns(List(choosers.Group))
 	local there, lists = {}, {} --: is(there, Set(String)); is(lists, List(List(choosers.Choice)))
 	for _, id in ipairs(ids) do there[id] = true end
 	for i, group in ipairs(groups) do
@@ -45,6 +46,5 @@ function M.groups(ids, groups, choice_of)
 	end
 	return shown
 end
---: is_function(M.groups, { List(String), List(Group), Function({ String }, { choosers.Choice }) }, { List(choosers.Group) })
 
 return M

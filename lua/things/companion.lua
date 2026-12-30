@@ -16,8 +16,10 @@ return function(opts)
 	local heard, read, is_gone = {}, messages.reader(), false
 	--: is(heard, List(String))
 	local link = streams.link(sys.parent, { got = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, ended = function() is_gone = true end })
-	local function random() error("nothing is made here", 0) end
-	--: is_function(random, { Number }, { String })
+	local function random()
+		--: returns(String)
+		error("nothing is made here", 0)
+	end
 	local ok, why = attempt(function()
 		helping.serve({ library = opts.library, memory = sys.memory, path = opts.path, now_ms = sys.now_ms, clock = sys.unix_time, random = random,
 		contents = contents.open({ files = sys.files, memory = sys.memory, directory = opts.path .. "-contents", random = random, clock = sys.unix_time }),

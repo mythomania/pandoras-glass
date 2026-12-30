@@ -15,17 +15,18 @@ local M = {}
 
 function M.written(raw, keeping, at_of, path_of)
 	--: is(raw, written.Written_); is(keeping, keepings.Keeping); is(at_of, Function({ String }, { String })); is(path_of, Function({ String }, { Optional(String) }))
+	--: returns(written.Written_)
 	local function key(place)
 		--: is(place, String)
+		--: returns(String)
 		return place:sub(1, 1) == "/" and keeping.key(at_of(place)) or place
 	end
-	--: is_function(key, { String }, { String })
 	local function place(kept)
 		--: is(kept, String)
+		--: returns(String)
 		local at = keeping.at(kept)
 		return path_of(at) or at
 	end
-	--: is_function(place, { String }, { String })
 	-- What an earlier version kept by path.
 	raw.moved(function(kept)
 		local now = key(kept)
@@ -48,16 +49,16 @@ function M.written(raw, keeping, at_of, path_of)
 		end, out = raw.out } --: is(own, written.Written_)
 	return own
 end
---: is_function(M.written, { written.Written_, keepings.Keeping, Function({ String }, { String }), Function({ String }, { Optional(String) }) }, { written.Written_ })
 
 function M.visits(raw, keeping)
 	--: is(raw, visits.Visits); is(keeping, keepings.Keeping)
+	--: returns(visits.Visits)
 	local function kept(entry)
 		--: is(entry, visits.Entry)
+		--: returns(visits.Entry)
 		local out = { at = keeping.key(entry.at), name = entry.name, view = entry.view, kept = entry.kept, steps = entry.steps, w = entry.w, h = entry.h, place = entry.place } --: is(out, visits.Entry)
 		return out
 	end
-	--: is_function(kept, { visits.Entry }, { visits.Entry })
 	local own = { left = function(entry) raw.left(kept(entry)) end, next = function(is_forth)
 		local entry = raw.next(is_forth)
 		if not entry then return nil end
@@ -73,16 +74,16 @@ function M.visits(raw, keeping)
 	end, out = raw.out } --: is(own, visits.Visits)
 	return own
 end
---: is_function(M.visits, { visits.Visits, keepings.Keeping }, { visits.Visits })
 
 function M.in_store(raw, keeping, hold)
 	--: is(raw, settable_in_store.InStore); is(keeping, keepings.Keeping); is(hold, Function({ List(String) }, {}))
+	--: returns(settable_in_store.InStore)
 	-- For reading: nothing is kept anew by being asked about.
 	local function known(at)
 		--: is(at, String)
+		--: returns(String)
 		return keeping.key_at(at) or at
 	end
-	--: is_function(known, { String }, { String })
 	local own = { of = function(at)
 		local out = { list = function(told) return raw.of(known(at)).list(told) end, set = function(property, told) return raw.of(keeping.key(at)).set(property, told) end,
 			add_another = function(property, told) return raw.of(keeping.key(at)).add_another(property, told) end, remove = function(property, told) return raw.of(known(at)).remove(property, told) end } --: is(out, settable.Settable)
@@ -97,11 +98,11 @@ function M.in_store(raw, keeping, hold)
 			end
 			hold(keys)
 			local function tell()
+				--: returns()
 				local out = {} --: is(out, List(settable_in_store.Held))
 				for i, one in ipairs(all) do out[i] = { key = keeping.at(keepings.is_key(one.key) and one.key or keeping.key(one.key)), properties = one.properties } end
 				told(out)
 			end
-			--: is_function(tell, {}, {})
 			if #moves == 0 then return tell() end
 			raw.carry(moves, "Keep properties by what a thing is, not where it is", function() tell() end)
 		end)
@@ -135,6 +136,5 @@ function M.in_store(raw, keeping, hold)
 	end, note_used = raw.note_used, recent = raw.recent } --: is(own, settable_in_store.InStore)
 	return own
 end
---: is_function(M.in_store, { settable_in_store.InStore, keepings.Keeping, Function({ List(String) }, {}) }, { settable_in_store.InStore })
 
 return M

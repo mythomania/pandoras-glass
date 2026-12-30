@@ -9,9 +9,10 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 
 function kinds.Amount(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(amount.Amount, amount.Amount))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Amount, { Watcher }, { watching.Kind(amount.Amount, amount.Amount) })
 function texts.Amount(value)
 	--: is(value, amount.Amount)
 	return watching.fields("Amount", watching.field("currency", watching.quoted(value.currency)) .. watching.field("units", watching.number_text(value.units)) .. watching.field("digits", watching.number_text(value.digits)))

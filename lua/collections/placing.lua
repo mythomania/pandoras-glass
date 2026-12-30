@@ -16,11 +16,13 @@ local M = {}
 
 function M.new(options)
 	--: is(options, Options)
+	--: returns(Optional(Function({ collections.NewFile, results.Told(files.File) }, { Running })), Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })))
 	local folder, name_new_file = options.folder, options.name_new_file
 	local function describe(steps, properties, told)
 		--: is(steps, results.Steps)
 		--: is(properties, List(property.Property))
 		--: is(told, results.Told(files.File))
+		--: returns(results.Told(folders.PlacedFile))
 		return function(added)
 			--: is(added, results.Result(folders.PlacedFile))
 			if added.is ~= "done" then return told(added) end
@@ -37,7 +39,6 @@ function M.new(options)
 			end)
 		end
 	end
-	--: is_function(describe, { results.Steps, List(property.Property), results.Told(files.File) }, { results.Told(folders.PlacedFile) })
 	local add, begin = folder.add_file, folder.add_file_in_pieces
 	local add_file, add_file_in_pieces = nil, nil
 	--: is(add_file, Optional(Function({ collections.NewFile, results.Told(files.File) }, { Running })))
@@ -65,6 +66,5 @@ function M.new(options)
 	end
 	return add_file, add_file_in_pieces
 end
---: is_function(M.new, { Options }, { Optional(Function({ collections.NewFile, results.Told(files.File) }, { Running })), Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })) })
 
 return M

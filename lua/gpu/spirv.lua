@@ -39,6 +39,7 @@ function M.wrong(code, stage, like)
 	--: is(code, String)
 	--: is(stage, String)
 	--: is(like, Optional(Like))
+	--: returns(Optional(String))
 	local bindings, whole, real = like and like.bindings or interface.bindings, #(like and like.constants or interface.constants), #(like and like.reals or interface.reals)
 	local between, built_ins = like and like.between or { 0 }, like and like.built_ins or {}
 	--: is(between, List(Number)); is(built_ins, Set(Number))
@@ -146,6 +147,5 @@ function M.wrong(code, stage, like)
 	end
 	return nil
 end
---: is_function(M.wrong, { String, String, Optional(Like) }, { Optional(String) })
 
 return M

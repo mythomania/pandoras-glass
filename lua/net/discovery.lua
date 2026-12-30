@@ -25,13 +25,14 @@ local EFFECTS = { GET = "none", HEAD = "none", PUT = "once", DELETE = "once", PO
 
 local function repeated(of)
 	--: is(of, types.Type)
+	--: returns(types.Type)
 	return { is = "list", of = of }
 end
---: is_function(repeated, { types.Type }, { types.Type })
 
 -- { "$ref": "File" } means a schema by its id, and "any" nothing at all. Draft 3 has "required" in each property.
 local function modernize(value)
 	--: is(value, Json)
+	--: returns()
 	local items, own = items_of(value), fields_of(value)
 	for _, one in ipairs(items or {}) do modernize(one) end
 	if not own then return end
@@ -44,10 +45,10 @@ local function modernize(value)
 		if one ~= nil then modernize(one) end
 	end
 end
---: is_function(modernize, { Json }, {})
 
 function M.read(document)
 	--: is(document, Json)
+	--: returns(Optional(Read), Optional(String))
 	local top = fields_of(document)
 	if not top or not text_of(top.discoveryVersion) then return nil, "no discovery document" end
 	modernize(top.schemas or false)
@@ -98,6 +99,7 @@ function M.read(document)
 	end
 	local function collect(own)
 		--: is(own, Fields)
+		--: returns()
 		local methods, resources = fields_of(own.methods) or NONE, fields_of(own.resources) or NONE
 		for _, name in ipairs(sorted(methods)) do
 			local one = fields_of(methods[name]) or NONE
@@ -105,12 +107,10 @@ function M.read(document)
 		end
 		for _, name in ipairs(sorted(resources)) do collect(fields_of(resources[name]) or NONE) end
 	end
-	--: is_function(collect, { Fields }, {})
 	collect(top)
 	reader.finish()
 	return { about = { name = text_of(top.title) or text_of(top.name) or "", about = text_of(top.description) or "", operations = operations, names = reader.names, gaps = gaps }, routes = list,
 		base = (text_of(top.rootUrl) or "") .. (text_of(top.servicePath) or ""), keys = { oauth2 = { name = "oauth2", is = "bearer", called = "", about = "an access token" } } }
 end
---: is_function(M.read, { Json }, { Optional(Read), Optional(String) })
 
 return M

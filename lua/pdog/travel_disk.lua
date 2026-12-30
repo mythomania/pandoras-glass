@@ -12,19 +12,20 @@ local M = {}
 
 local function name_of(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("([^/]+)/*$") or path
 end
---: is_function(name_of, { String }, { String })
 
 function M.is_place(at)
 	--: is(at, String)
+	--: returns(Boolean)
 	return disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil
 end
---: is_function(M.is_place, { String }, { Boolean })
 
 -- The folder that contains what is shown, and the name that this has there.
 function M.parent_of(reach, at, above)
 	--: is(reach, reaching.Reach); is(at, String); is(above, Optional(Function({ String }, { Optional(String), String })))
+	--: returns(Optional(String), String, String)
 	local path, inside = disk.path_of(at), disk.inside_of(at)
 	local place, called = nil, "" --: is(place, Optional(String))
 	if above then place, called = above(at) end
@@ -58,6 +59,5 @@ function M.parent_of(reach, at, above)
 	for name in last:gmatch("[^/]+") do up = thing.in_folder(reach, up, name) end
 	return up, name_of(last), names[1] or ""
 end
---: is_function(M.parent_of, { reaching.Reach, String, Optional(Function({ String }, { Optional(String), String })) }, { Optional(String), String, String })
 
 return M

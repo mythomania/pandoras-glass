@@ -27,6 +27,7 @@ return function(options)
 		--: is(arguments, List(yt_dlp.OfYtDlp))
 		--: is(hear, Function({ String }, {}))
 		--: is(told, results.Told(results.Nothing))
+		--: returns(Running)
 		local said, is_stopped = "", false
 		local list = { yt_dlp.itself.ignore_config(), yt_dlp.itself.no_cache_dir(), yt_dlp.itself.no_warnings() }
 		--: is(list, List(yt_dlp.OfYtDlp))
@@ -47,10 +48,10 @@ return function(options)
 			started:stop()
 		end }
 	end
-	--: is_function(run, { List(yt_dlp.OfYtDlp), Function({ String }, {}), results.Told(results.Nothing) }, { Running })
 	local function ask(arguments, told)
 		--: is(arguments, List(yt_dlp.OfYtDlp))
 		--: is(told, results.Told(schema.Fields))
+		--: returns(Running)
 		local output = {}
 		--: is(output, List(String))
 		return run(arguments, function(bytes) output[#output + 1] = bytes end, function(result)
@@ -60,7 +61,6 @@ return function(options)
 			if fields then told(results.done(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
 		end)
 	end
-	--: is_function(ask, { List(yt_dlp.OfYtDlp), results.Told(schema.Fields) }, { Running })
 
 	local function save(address, format, ending, place, told)
 		--: is(address, String)
@@ -68,6 +68,7 @@ return function(options)
 		--: is(ending, String)
 		--: is(place, folders.NewPlace)
 		--: is(told, results.Told(folders.PlacedFile))
+		--: returns(Running)
 		local steps, line = results.steps_with_progress(), ""
 		count = count + 1
 		local name = ("%d.%s"):format(count, ending)
@@ -82,6 +83,7 @@ return function(options)
 		end, function(result)
 			local function clean(outcome)
 				--: is(outcome, results.Result(folders.PlacedFile))
+				--: returns()
 				steps.now(results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return told(outcome) end
@@ -93,7 +95,6 @@ return function(options)
 					told(outcome)
 				end))
 			end
-			--: is_function(clean, { results.Result(folders.PlacedFile) }, {})
 			if result.is ~= "done" then return clean(result) end
 			steps.now(folders.find(options.folder, name, function(found)
 				if found.is ~= "done" then return told(found) end
@@ -104,12 +105,13 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(save, { String, String, String, folders.NewPlace, results.Told(folders.PlacedFile) }, { Running })
 
 	-- item: which one of those at the address, if there are several and it has no address of its own.
 	local function media_of(address, item, told)
 		--: is(address, String)
 		--: is(told, results.Told(List(feeds.Medium)))
+		--: is(item, Optional(Number))
+		--: returns(Running)
 		local arguments = { yt_dlp.itself.dump_single_json() }
 		--: is(arguments, List(yt_dlp.OfYtDlp))
 		if item then arguments[2] = yt_dlp.itself.playlist_items(("%d"):format(item)) end
@@ -135,10 +137,10 @@ return function(options)
 			told(results.done(media))
 		end)
 	end
-	--: is_function(media_of, { String, Optional(Number), results.Told(List(feeds.Medium)) }, { Running })
 
 	local function read(told)
 		--: is(told, results.Told(Read))
+		--: returns(Running)
 		return ask({ yt_dlp.itself.dump_single_json(), yt_dlp.itself.flat_playlist(), yt_dlp.itself.text(options.address) }, function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = result.value
@@ -162,11 +164,11 @@ return function(options)
 			told(results.done(made))
 		end)
 	end
-	--: is_function(read, { results.Told(Read) }, { Running })
 	local function entries(told)
+		--: is(told, results.Told(List(feeds.Entry)))
+		--: returns(Running)
 		return read(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
 	end
-	--: is_function(entries, { results.Told(List(feeds.Entry)) }, { Running })
 	return { read_about = function(told)
 		return read(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)

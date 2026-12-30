@@ -36,6 +36,7 @@ local LONG = 60
 
 function M.is_table(doc, inside)
 	--: is(doc, Doc); is(inside, Inside)
+	--: returns(Boolean)
 	if inside.count == 0 or inside.kind ~= "list" and not (inside.kind == "file" and inside.count > 1) then return false end
 	local has_names = false
 	for i = 1, math.min(FIRST, inside.count) do
@@ -45,18 +46,18 @@ function M.is_table(doc, inside)
 	end
 	return has_names
 end
---: is_function(M.is_table, { Doc, Inside }, { Boolean })
 
 local function short(text)
 	--: is(text, String)
+	--: returns(String)
 	text = text:gsub("%s+", " ")
 	return #text > LONG and text:sub(1, LONG):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text
 end
---: is_function(short, { String }, { String })
 
 -- The parts of one edit that does what all of these do one after the other, or nil and why not. The quickest is the last place first.
 local function in_one(spoken, doc, steps)
 	--: is(spoken, language.Language); is(doc, Doc); is(steps, List(Step))
+	--: returns(Optional(List(Part)), Optional(String))
 	local now, done = doc, {} --: is(done, List(Replaced))
 	for _, step in ipairs(steps) do
 		local edit, why = step(now)
@@ -106,20 +107,20 @@ local function in_one(spoken, doc, steps)
 	end
 	return parts.in_order(out), nil
 end
---: is_function(in_one, { language.Language, Doc, List(Step) }, { Optional(List(Part)), Optional(String) })
 M.in_one = in_one
 
 -- The last one with this name, which is the one that counts.
 local function named(inside, name)
 	--: is(inside, Inside); is(name, String)
+	--: returns(Optional(Entry))
 	local found = nil --: is(found, Optional(Entry))
 	for _, one in ipairs(language.entries(inside)) do if one.name == name then found = one end end
 	return found
 end
---: is_function(named, { Inside, String }, { Optional(Entry) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Records)
 	local spoken, structure = o.language, o.structure
 	local has_null = spoken.pieces("null", false) ~= nil
 	local names, column_of = {}, {} --: is(names, List(String)); is(column_of, Map(String, Number))
@@ -129,13 +130,15 @@ function M.new(o)
 
 	local function list_in(doc)
 		--: is(doc, Doc)
+		--: returns(Optional(Inside))
 		if o.list == "" then return doc.inside(language.WHOLE, "") end
 		local one = structure.entry_of(o.list)
 		return one and one.kind == "list" and doc.inside(one.value_from, one.key) or nil
 	end
-	--: is_function(list_in, { Doc }, { Optional(Inside) })
-	local function list_now() return list_in(structure.doc()) end
-	--: is_function(list_now, {}, { Optional(Inside) })
+	local function list_now()
+		--: returns(Optional(Inside))
+		return list_in(structure.doc())
+	end
 	-- Names that aren't known yet are columns behind the others.
 	local function note(inside)
 		--: is(inside, Inside)
@@ -160,6 +163,7 @@ function M.new(o)
 
 	local function value_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
+		--: returns(tables.Value, Optional(tables.Look))
 		if one.kind == "record" or one.kind == "list" then return { is = "nested", text = one.count == 0 and (one.kind == "list" and "[ ]" or "{ }") or short(spoken.glimpse(doc, one)) }, nil end
 		if one.kind == "nothing" then return { is = "null" }, nil end
 		local said, is_source, lines = spoken.typed_of(doc, one)
@@ -176,9 +180,9 @@ function M.new(o)
 		-- Such as a date, or what stands for another value.
 		return { is = "nested", text = short(said) }, nil
 	end
-	--: is_function(value_of, { Doc, Entry }, { tables.Value, Optional(tables.Look) })
 	local function row_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
+		--: returns(tables.Row)
 		local row = { key = one.key, at = one.index, number = one.index, values = {} } --: is(row, tables.Row)
 		for i = 1, #columns do row.values[i] = tables.NOTHING end
 		if one.kind ~= "record" then
@@ -199,9 +203,9 @@ function M.new(o)
 		if has_look then row.looks = looks end
 		return row
 	end
-	--: is_function(row_of, { Doc, Entry }, { tables.Row })
 
 	local function table_now()
+		--: returns(tables.Table)
 		if has_more then columns, has_more = tables.columns(names, false), false end
 		local is_asked, columns_now = false, columns
 		-- The table has more columns than was known.
@@ -211,10 +215,10 @@ function M.new(o)
 			o.tools.wake(function() if has_more then o.changed("table") end end, o.tools.now_ms())
 		end
 		local function count()
+			--: returns(Number)
 			local list = list_now()
 			return list and list.count or 0
 		end
-		--: is_function(count, {}, { Number })
 		local blocks = { size = BLOCK, guess = function() return count(), true end, count = function(told) return results.later(o.tools, told, results.done(count())) end, index_of = function(key)
 			local list = list_now()
 			local item = list and list.item_of(key)
@@ -235,22 +239,22 @@ function M.new(o)
 		-- It keeps what it has read, which holds only for the text that it was read from.
 		local own, read_from = nil, nil --: is(own, Optional(walked.Walked)); is(read_from, Optional(Doc))
 		local function walk()
+			--: returns(walked.Walked)
 			local doc, known = structure.doc(), own
 			if known and read_from == doc then return known end
 			local new = walked.new({ tools = o.tools, columns = columns_now, blocks = blocks })
 			own, read_from = new, doc
 			return new
 		end
-		--: is_function(walk, {}, { walked.Walked })
 		local kinds = { "text", "number", "integer", "boolean", "nothing" } --: is(kinds, List(tables.Kind))
 		if has_null then kinds[#kinds + 1] = "null" end
 		return { name = o.list, columns = columns, kinds = kinds, adds = "anywhere", removes = true, are_keys_places = true, read_rows = function(asked, told) return walk().read_rows(asked, told) end, count_rows = function(conditions, told) return walk().count_rows(conditions, told) end }
 	end
-	--: is_function(table_now, {}, { tables.Table })
 
 	-- How it's written; typed: how somebody wrote it just now. nil: there is nothing.
 	local function source_of(value, typed)
 		--: is(value, tables.Value); is(typed, Optional(String))
+		--: returns(Optional(String), Optional(String))
 		local kind = tables.kind(value)
 		if type(value) == "string" then return spoken.source_of(value, "text") end
 		if kind == "null" then return spoken.source_of("null", "") end
@@ -266,10 +270,10 @@ function M.new(o)
 		if kind == "integer" then return spoken.source_of(tables.text(value), "number") end
 		return nil, "This value can't be written here."
 	end
-	--: is_function(source_of, { tables.Value, Optional(String) }, { Optional(String), Optional(String) })
 	-- A record with these values, as something new.
 	local function new_record(values, in_lines, is_tight)
 		--: is(values, List(tables.Value)); is(in_lines, Boolean); is(is_tight, Boolean)
+		--: returns(Optional(language.New), Optional(String))
 		local out = {} --: is(out, List(String))
 		for i, value in ipairs(values) do
 			local name = names[i]
@@ -287,9 +291,9 @@ function M.new(o)
 		if not one then return nil, why end
 		return one, nil
 	end
-	--: is_function(new_record, { List(tables.Value), Boolean, Boolean }, { Optional(language.New), Optional(String) })
 	local function news(rows, before)
 		--: is(rows, List(List(tables.Value))); is(before, Optional(Entry))
+		--: returns(Optional(List(language.New)), Optional(String))
 		local doc, out = structure.doc(), {} --: is(out, List(language.New))
 		local in_lines = before ~= nil and doc.between(before.value_from, before.value_to):find("\n", 1, true) ~= nil
 		-- As JSON without any spaces has it.
@@ -301,17 +305,17 @@ function M.new(o)
 		end
 		return out, nil
 	end
-	--: is_function(news, { List(List(tables.Value)), Optional(Entry) }, { Optional(List(language.New)), Optional(String) })
 
 	-- The entry with that number in the same list, in a text that had others changed before.
 	local function record_at(doc, at, key, index)
 		--: is(doc, Doc); is(at, Number); is(key, String); is(index, Number)
+		--: returns(Optional(Entry))
 		local one = doc.inside(at, key).entry(index)
 		return one and one.kind == "record" and one or nil
 	end
-	--: is_function(record_at, { Doc, Number, String, Number }, { Optional(Entry) })
 	local function run(steps, what, renamed)
 		--: is(steps, List(Step)); is(what, String); is(renamed, Optional(Function({ Number }, { Optional(Number) })))
+		--: returns(Optional(Boolean), Optional(String))
 		local counted, lost = {}, 0 --: is(counted, List(Step))
 		for i, step in ipairs(steps) do
 			counted[i] = function(doc)
@@ -330,18 +334,18 @@ function M.new(o)
 		if lost > 0 then o.say("Also deleted: " .. (lost == 1 and "1 comment" or lost .. " comments")) end
 		return true, nil
 	end
-	--: is_function(run, { List(Step), String, Optional(Function({ Number }, { Optional(Number) })) }, { Optional(Boolean), Optional(String) })
 	-- The number that a row's key has in it.
 	local function index_of(key)
 		--: is(key, String)
+		--: returns(Optional(Number))
 		local number = tonumber(key:match("^%d+", #o.list + 2) or "")
 		return number and number + 1
 	end
-	--: is_function(index_of, { String }, { Optional(Number) })
 
 	-- Why a change in this one can't be made in a table: what it would change, too, isn't seen there. nil: it can.
 	local function shared(doc, at, key)
 		--: is(doc, Doc); is(at, Number); is(key, String)
+		--: returns(Optional(String))
 		if at < 0 or not doc.whole():find("&", 1, true) then return nil end
 		for _, one in ipairs(doc.around(at)) do
 			local is_around = one.key == key or key:sub(1, #one.key + 1) == one.key .. "/"
@@ -349,14 +353,15 @@ function M.new(o)
 		end
 		return nil
 	end
-	--: is_function(shared, { Doc, Number, String }, { Optional(String) })
 
 	--: Change = { index = Number, column = Number, value = tables.Value, text = Optional(String) }
 	-- What is new in records, then other values, then what goes, each in one edit.
 	local function all_at_once(at, key, all, is_new)
 		--: is(at, Number); is(key, String); is(all, List(Change)); is(is_new, Map(Change, Boolean))
+		--: returns(List(Step))
 		local function each_in(doc, run_)
 			--: is(doc, Doc); is(run_, Function({ Entry, Inside, Change }, { Optional(String) }))
+			--: returns(Optional(String))
 			for _, one in ipairs(all) do
 				local record = record_at(doc, at, key, one.index)
 				if not record then return "This row isn't an object." end
@@ -365,7 +370,6 @@ function M.new(o)
 			end
 			return nil
 		end
-		--: is_function(each_in, { Doc, Function({ Entry, Inside, Change }, { Optional(String) }) }, { Optional(String) })
 		return { function(doc)
 			--: is(doc, Doc)
 			local places, by_index = {}, {} --: is(places, List(language.Place)); is(by_index, Map(Number, language.Place))
@@ -410,7 +414,6 @@ function M.new(o)
 			return doc.remove(gone)
 		end }
 	end
-	--: is_function(all_at_once, { Number, String, List(Change), Map(Change, Boolean) }, { List(Step) })
 	local writes = { set = function(what, puts, added)
 		--: is(what, String); is(puts, List(tables.Put)); is(added, List(List(tables.Value)))
 		local list, steps, all = list_now(), {}, {}
@@ -534,6 +537,5 @@ function M.new(o)
 		o.changed("table")
 	end }
 end
---: is_function(M.new, { Options }, { Records })
 
 return M

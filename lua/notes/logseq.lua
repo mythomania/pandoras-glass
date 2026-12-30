@@ -50,6 +50,7 @@ local SEVERAL = { tags = true, alias = true } --: is(SEVERAL, Set(String))
 
 function M.settings(text)
 	--: is(text, String)
+	--: returns(Settings)
 	-- Without comments, of which there are many.
 	text = ("\n" .. text):gsub("\n%s*;[^\n]*", "\n")
 	local function said(name)
@@ -60,27 +61,27 @@ function M.settings(text)
 	return { title_format = said("journal/page-title-format") or "MMM do, yyyy", file_format = said("journal/file-name-format") or "yyyy_MM_dd", pages = said("pages-directory") or "pages", journals = said("journals-directory") or "journals",
 		has_low_bars = text:find(":file/name%-format%s+:triple%-lowbar") ~= nil, is_now = text:find(":preferred%-workflow%s+:now") ~= nil }
 end
---: is_function(M.settings, { String }, { Settings })
 
 function M.file_name(title, settings)
 	--: is(title, String); is(settings, Settings)
+	--: returns(String)
 	local name = title:gsub("[%%<>:\"\\|?*#%c]", function(sign)
 		--: is(sign, String)
 		return ("%%%02X"):format(sign:byte() or 0)
 	end)
 	return (settings.has_low_bars and name:gsub("/", "___") or name:gsub("/", "%%2F")) .. ".md"
 end
---: is_function(M.file_name, { String, Settings }, { String })
 function M.title(name)
 	--: is(name, String)
+	--: returns(String)
 	return noted.decoded((name:gsub("%.md$", ""):gsub("___", "/")))
 end
---: is_function(M.title, { String }, { String })
 
 --: ValueThere = { value = String, from_byte = Number, to_byte = Number }
 -- "a, [[b c]], #d"
 local function values_of(text)
 	--: is(text, String)
+	--: returns(List(ValueThere))
 	local all = {}
 	--: is(all, List(ValueThere))
 	local at = 1
@@ -95,11 +96,11 @@ local function values_of(text)
 	end
 	return all
 end
---: is_function(values_of, { String }, { List(ValueThere) })
 
 -- What stands at `at`, the first byte of a line, if nobody is to see it: a property, or nil and where it ends, or nil.
 local function hidden_line(content, at)
 	--: is(content, String); is(at, Number)
+	--: returns(Optional(Line), Optional(Number))
 	local from, name, value_from, value, to = content:match("^[ \t]*()([%w_][%w_./%-]*)::[ \t]?()([^\n]*)()", at)
 	if from and name and value_from and value and to then
 		return { name = name:lower(), value = value:match("^(.-)%s*$") or "", from_source = at - 1, to_source = to - 1, value_from = value_from - 1 }, to - 1
@@ -112,11 +113,11 @@ local function hidden_line(content, at)
 	end
 	return nil, nil
 end
---: is_function(hidden_line, { String, Number }, { Optional(Line), Optional(Number) })
 
 -- The properties of the page: the first lines, or those of the first block if it has nothing else. next_at: the byte before what follows, with an empty line
 local function page_lines(content)
 	--: is(content, String)
+	--: returns(List(Line), Number, Boolean)
 	local at, lines, is_block = 1, {}, false
 	--: is(lines, List(Line))
 	local after = content:match("^%-[ \t]+()[%w_][%w_./%-]*::")
@@ -132,10 +133,10 @@ local function page_lines(content)
 	end
 	return lines, at - 1, is_block
 end
---: is_function(page_lines, { String }, { List(Line), Number, Boolean })
 
 local function property_of(line)
 	--: is(line, Line)
+	--: returns(List(property.Property))
 	local all, name = {}, TOLD[line.name] or line.name
 	--: is(all, List(property.Property))
 	if SEVERAL[line.name] then for _, one in ipairs(values_of(line.value)) do all[#all + 1] = { is = "text", name = name, text = one.value } end
@@ -144,19 +145,19 @@ local function property_of(line)
 	else all[1] = { is = "text", name = name, text = line.value } end
 	return all
 end
---: is_function(property_of, { Line }, { List(property.Property) })
 local function properties_of(lines)
 	--: is(lines, List(Line))
+	--: returns(List(property.Property))
 	local all = {}
 	--: is(all, List(property.Property))
 	for _, line in ipairs(lines) do for _, one in ipairs(property_of(line)) do all[#all + 1] = one end end
 	return all
 end
---: is_function(properties_of, { List(Line) }, { List(property.Property) })
 
 -- How it's written; nil and why if it would be another one.
 local function value_written(one)
 	--: is(one, property.Property)
+	--: returns(Optional(String), Optional(String))
 	if one.is == "number" then return ("%.14g"):format(one.number), nil
 	elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
 	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
@@ -170,18 +171,18 @@ local function value_written(one)
 	if not again or again.is ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
 	return text, nil
 end
---: is_function(value_written, { property.Property }, { Optional(String), Optional(String) })
 
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
+	--: returns(Boolean)
 	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
 	elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
 end
---: is_function(same, { property.Property, property.Property }, { Boolean })
 
 -- These lines with other properties: each without what is before it and without its end. A line that stays says exactly what it said.
 local function changed_lines(content, lines, taken, put)
 	--: is(content, String); is(lines, List(Line)); is(taken, List(property.Property)); is(put, List(property.Property))
+	--: returns(Optional(List(String)), Optional(String))
 	local out, of = {}, {}
 	--: is(out, List({ name = String, text = String, values = Optional(List(property.Property)) })); is(of, Map(String, Number))
 	for i, line in ipairs(lines) do
@@ -190,6 +191,7 @@ local function changed_lines(content, lines, taken, put)
 	end
 	local function values_at(name)
 		--: is(name, String)
+		--: returns(List(property.Property))
 		local number, line = of[name], nil
 		--: is(line, Optional(Line))
 		if not number then
@@ -203,7 +205,6 @@ local function changed_lines(content, lines, taken, put)
 		own.values = values
 		return values
 	end
-	--: is_function(values_at, { String }, { List(property.Property) })
 	for _, one in ipairs(taken) do
 		local values, found = values_at(WRITTEN[one.name] or one.name), nil
 		--: is(found, Optional(Number))
@@ -236,23 +237,22 @@ local function changed_lines(content, lines, taken, put)
 	end
 	return texts, nil
 end
---: is_function(changed_lines, { String, List(Line), List(property.Property), List(property.Property) }, { Optional(List(String)), Optional(String) })
 
 -- How Markdown is read there.
 local LETTERS = "\n:"
 for i = 1, 255 do if string.char(i):find("[%w_ \t]") then LETTERS = LETTERS .. string.char(i) end end
 local function marker_of(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local word = text:match("^([%u%-]+)%f[%s%z]")
 	return word and (OPEN[word] or OVER[word]) and word or nil
 end
---: is_function(marker_of, { String }, { Optional(String) })
 local function hide(run, from, to)
 	--: is(run, markdown.Run); is(from, Number); is(to, Number)
+	--: returns(Number)
 	run.mark(function() return nil end, from, to, to, to)
 	return to
 end
---: is_function(hide, { markdown.Run, Number, Number }, { Number })
 local hidden = { first = LETTERS, read = function(text, at, run)
 	local is_first = at == 1
 	if not is_first and text:sub(at, at) ~= "\n" then return nil end
@@ -272,12 +272,12 @@ end } --: is(hidden, markdown.SpanRule)
 
 local function link_mark(address, is_embedded)
 	--: is(address, String); is(is_embedded, Boolean)
+	--: returns(markdown.Make)
 	return function(from_byte, to_byte)
 		if is_embedded then return { is = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
 		return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
 	end
 end
---: is_function(link_mark, { String, Boolean }, { markdown.Make })
 local references = { first = "[({", read = function(text, at, run)
 	-- [text]([[Page]]) and [text](((id)))
 	local inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%[%[[^%[%]\n]+%]%])%s*%)()", at)
@@ -303,6 +303,7 @@ end } --: is(references, markdown.SpanRule)
 
 local function take_tag(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(String), Optional(Number))
 	local name, after = text:match("^%[%[([^%[%]\n]+)%]%]()", at)
 	if name and after then return name, after end
 	name = text:match("^[^%s#,.!?;'\"()%[%]{}:|`*~]+[^%s#,!?;'\"()%[%]{}|`*~]*", at)
@@ -310,7 +311,6 @@ local function take_tag(text, at)
 	name = name:gsub("[.:]+$", "")
 	return name ~= "" and name or nil, at + #name
 end
---: is_function(take_tag, { String, Number }, { Optional(String), Optional(Number) })
 
 -- The first lines of the page say something about it.
 local first_lines = { read = function(lines, number)
@@ -347,10 +347,12 @@ local PARTS = noted.parts({ first_lines }, { hidden, references, noted.wikilink,
 -- All blocks of the outline, from the first to the last. A block that is no item of a list is none.
 local function outline_of(document, reading, content)
 	--: is(document, documents.Document); is(reading, source.Reading); is(content, String)
+	--: returns(List(Outlined))
 	local all = {}
 	--: is(all, List(Outlined))
 	local function look(blocks)
 		--: is(blocks, List(documents.Block))
+		--: returns()
 		for _, block in ipairs(blocks) do
 			if block.is == "list" then
 				for _, item in ipairs(block.items) do
@@ -387,14 +389,13 @@ local function outline_of(document, reading, content)
 			else continue end
 		end
 	end
-	--: is_function(look, { List(documents.Block) }, {})
 	look(document.blocks)
 	return all
 end
---: is_function(outline_of, { documents.Document, source.Reading, String }, { List(Outlined) })
 
 local function timestamp(content, word)
 	--: is(content, String); is(word, String)
+	--: returns(Optional(days.Day), Optional({ hour = Number, minute = Number }), Optional(String))
 	local _, before = content:find(word .. ": *<")
 	if not before then return nil, nil, nil end
 	local year, month, day, rest = content:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)([^>\n]*)>", before + 1)
@@ -403,16 +404,17 @@ local function timestamp(content, word)
 	local hour, minute = rest:match("(%d%d?):(%d%d)")
 	return own, hour and minute and { hour = tonumber(hour) or 0, minute = tonumber(minute) or 0 } or nil, rest
 end
---: is_function(timestamp, { String, String }, { Optional(days.Day), Optional({ hour = Number, minute = Number }), Optional(String) })
 local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
 local function outlined(blocks, lose)
 	--: is(blocks, List(documents.Block)); is(lose, html.Lose)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	local function put(block, marker, depth, more)
 		--: is(block, documents.Block); is(marker, String); is(depth, Number); is(more, String)
+		--: returns()
 		local tabs, is_first = ("\t"):rep(depth), true
 		for line in (markdown.written({ block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
 			-- What would be a task without being meant as one.
@@ -422,9 +424,9 @@ local function outlined(blocks, lose)
 			is_first = false
 		end
 	end
-	--: is_function(put, { documents.Block, String, Number, String }, {})
 	local function items(list, depth)
 		--: is(list, documents.ListBlock); is(depth, Number)
+		--: returns()
 		for _, item in ipairs(list.items) do
 			local marker = item.is_checked == true and "DONE " or item.is_checked == false and "TODO " or ""
 			local is_first = true
@@ -442,17 +444,15 @@ local function outlined(blocks, lose)
 			if is_first then out[#out + 1] = ("\t"):rep(depth) .. "- " .. marker end
 		end
 	end
-	--: is_function(items, { documents.ListBlock, Number }, {})
 	for _, block in ipairs(blocks) do if block.is == "list" then items(block, 0) else put(block, "", 0, "") end end
 	return #out > 0 and table.concat(out, "\n") or "-"
 end
---: is_function(outlined, { List(documents.Block), html.Lose }, { String })
 
 local function typed(text)
 	--: is(text, String)
+	--: returns(String)
 	return outlined(noted.blocks_typed(text), function() end)
 end
---: is_function(typed, { String }, { String })
 local function appended(content, text)
 	--: is(content, String); is(text, String)
 	-- An empty page is one block without anything.
@@ -462,6 +462,7 @@ end
 
 function M.notation(options)
 	--: is(options, Options)
+	--: returns(keepings.Notation)
 	local tools, clock, settings = options.tools, options.clock, M.settings(options.settings)
 	local titles, no_titles = day_names.java(settings.title_format)
 	local files, no_files = day_names.java(settings.file_format)
@@ -469,13 +470,14 @@ function M.notation(options)
 
 	local function day_at(key)
 		--: is(key, String)
+		--: returns(Optional(days.Day))
 		if paths.folder(key) ~= settings.journals or not files then return nil end
 		return files.read((paths.split(paths.name(key))))
 	end
-	--: is_function(day_at, { String }, { Optional(days.Day) })
 
 	local function read(key, content)
 		--: is(key, String); is(content, String)
+		--: returns(Optional(keepings.Read), Optional(String))
 		local document, reading, why = noted.open(tools, content, PARTS)
 		if not document or not reading then return nil, why end
 		local lines, _, is_block = page_lines(content)
@@ -542,19 +544,19 @@ function M.notation(options)
 		end
 		return { title = title, properties = noted.with_tags(properties_of(lines), document), day = day, document = document, reading = reading, links = links, sayings = sayings, tasks = all }, nil
 	end
-	--: is_function(read, { String, String }, { Optional(keepings.Read), Optional(String) })
 
 	local function page(index, key, title)
 		--: is(index, Index); is(key, String); is(title, String)
+		--: returns(keepings.Meaning)
 		local name = folded(title:match("^%s*(.-)%s*$") or "")
 		for _, head in ipairs(index.called[name] or {}) do if folded(head.read.title) == name then return { is = "note", key = head.key, part = nil } end end
 		local other = (index.called[name] or {})[1]
 		if other then return { is = "note", key = other.key, part = nil } end
 		return { is = "nothing yet", title = title }
 	end
-	--: is_function(page, { Index, String, String }, { keepings.Meaning })
 	local function meaning(index, key, address)
 		--: is(index, Index); is(key, String); is(address, String)
+		--: returns(keepings.Meaning)
 		local title = address:match("^%[%[(.*)%]%]$") or address:match("^#(.*)$")
 		if title then return page(index, key, title) end
 		local id = address:match("^%(%((.*)%)%)$")
@@ -569,10 +571,10 @@ function M.notation(options)
 		if path and index.files[path] then return { is = "file", key = path } end
 		return { is = "unknown", why = "there is no such file" }
 	end
-	--: is_function(meaning, { Index, String, String }, { keepings.Meaning })
 
 	local function target_of(index, meant)
 		--: is(index, Index); is(meant, keepings.Meaning)
+		--: returns(Optional(String))
 		if meant.is == "note" then
 			if meant.part then return "((" .. meant.part .. "))" end
 			local head = index.by_key[meant.key]
@@ -580,19 +582,19 @@ function M.notation(options)
 		elseif meant.is == "nothing yet" then return "[[" .. meant.title .. "]]"
 		else return nil end
 	end
-	--: is_function(target_of, { Index, keepings.Meaning }, { Optional(String) })
 	local function problem_of_title(title)
 		--: is(title, String)
+		--: returns(Optional(String))
 		if not title:find("%S") or title:find("^%s") or title:find("%s$") then return "a page needs a name, without spaces at the start or end" end
 		if title:find("[%[%]\r\n]") then return "brackets can't be in the name of a page in Logseq" end
 		if title:find("^/") or title:find("/$") or title:find("___", 1, true) then return "this can't be the name of a page in Logseq" end
 		if #title > 180 then return "this is too long for a file name" end
 		return nil
 	end
-	--: is_function(problem_of_title, { String }, { Optional(String) })
 
 	local function link(index, key, meant, text, is_embedded)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
+		--: returns(Optional(String), Optional(String))
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Logseq" end
 		if meant.is == "file" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", nil end
 		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.outside(meant.address) .. ")", nil end
@@ -605,10 +607,10 @@ function M.notation(options)
 		if text == target:sub(3, -3) then return target, nil end
 		return "[" .. text .. "](" .. target .. ")", nil
 	end
-	--: is_function(link, { Index, String, keepings.Meaning, String, Boolean }, { Optional(String), Optional(String) })
 
 	local function relink(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
+		--: returns(Optional(String), Optional(String))
 		if meant.is == "file" then
 			local before = written:match("^(!?%[.*%]%()")
 			return before and before .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", "a link to a file can't be changed here"
@@ -624,17 +626,17 @@ function M.notation(options)
 		-- One of several in a property.
 		return target:sub(3, -3):find("[,#]") and target or target:sub(3, -3), nil
 	end
-	--: is_function(relink, { Index, String, String, keepings.Meaning }, { Optional(String), Optional(String) })
 
 	local function id_of(properties)
 		--: is(properties, List(property.Property))
+		--: returns(Optional(String))
 		for _, one in ipairs(properties) do if one.name == "id" and one.is == "text" then return one.text:lower() end end
 		return nil
 	end
-	--: is_function(id_of, { List(property.Property) }, { Optional(String) })
 	-- The block of the outline that this is in.
 	local function around(content, read_, block)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		--: returns(Optional(Outlined))
 		local at = read_.reading.blocks_at[block]
 		local found = nil
 		--: is(found, Optional(Outlined))
@@ -643,12 +645,15 @@ function M.notation(options)
 		end
 		return found
 	end
-	--: is_function(around, { String, keepings.Read, documents.Block }, { Optional(Outlined) })
-	local function break_of(content) return content:find("\r\n", 1, true) and "\r\n" or "\n" end
-	--: is_function(break_of, { String }, { String })
+	local function break_of(content)
+		--: is(content, String)
+		--: returns(String)
+		return content:find("\r\n", 1, true) and "\r\n" or "\n"
+	end
 	-- Properties are before the dates, right below the text.
 	local function say(content, read_, block, taken, put)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block); is(taken, List(property.Property)); is(put, List(property.Property))
+		--: returns(Optional(String), Optional(String))
 		local own = around(content, read_, block)
 		if not own then return nil, "only a block of the outline can have properties in Logseq" end
 		local texts, why = changed_lines(content, own.lines, taken, put)
@@ -669,17 +674,17 @@ function M.notation(options)
 		for _, text in ipairs(others) do out = out .. break_ .. text end
 		return out .. content:sub(own.to_source + 1), nil
 	end
-	--: is_function(say, { String, keepings.Read, documents.Block, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
 
 	local function is_taken(index, title, but)
 		--: is(index, Index); is(title, String); is(but, String)
+		--: returns(Boolean)
 		for _, head in ipairs(index.called[folded(title)] or {}) do if head.key ~= but then return true end end
 		return false
 	end
-	--: is_function(is_taken, { Index, String, String }, { Boolean })
 
 	local function set(content, taken, put)
 		--: is(content, String); is(taken, List(property.Property)); is(put, List(property.Property))
+		--: returns(Optional(String), Optional(String))
 		local lines, next_at, is_block = page_lines(content)
 		local texts, why = changed_lines(content, lines, taken, put)
 		if not texts then return nil, why end
@@ -690,10 +695,10 @@ function M.notation(options)
 		if #lines == 0 then rest = break_ .. rest end
 		return before .. rest, nil
 	end
-	--: is_function(set, { String, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
 
 	local function add(index, new)
 		--: is(index, Index); is(new, keepings.NewText)
+		--: returns(Optional(Placed), Optional(String))
 		local title, day, key = new.title, new.day, nil
 		--: is(key, Optional(String))
 		if day then
@@ -713,7 +718,6 @@ function M.notation(options)
 		if not content then return nil, why end
 		return { key = key or settings.pages .. "/" .. M.file_name(title, settings), content = content }, nil
 	end
-	--: is_function(add, { Index, keepings.NewText }, { Optional(Placed), Optional(String) })
 
 	local own = { read = read, names_of = function(_, read_)
 		local all = { folded(read_.title) }
@@ -820,12 +824,12 @@ function M.notation(options)
 	end } --: is(own, keepings.Notation)
 	return own
 end
---: is_function(M.notation, { Options }, { keepings.Notation })
 
 -- unfinished: as in notes.kept
 --: Graph = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
 function M.open(graph, told)
 	--: is(graph, Graph); is(told, results.Told(notebooks.Notebook))
+	--: returns(results.Running)
 	local tools = graph.tools
 	return in_folder.read(tools, graph.folder, { CONFIG }, function(found)
 		if found.is ~= "done" then return told(found) end
@@ -838,6 +842,5 @@ function M.open(graph, told)
 		told(results.done(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ tools = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
 	end)
 end
---: is_function(M.open, { Graph, results.Told(notebooks.Notebook) }, { results.Running })
 
 return M

@@ -36,21 +36,21 @@ return function(options)
 	for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
 	local function runner_of(program)
 		--: is(program, commands.Program)
+		--: returns(running.Runner)
 		return running.new({ tools = tools, program = program, place = options.place, environment = environment, is_busy = function(said)
 			return generations.is_busy(said) or said:find("Could not acquire lock", 1, true) ~= nil
 		end })
 	end
-	--: is_function(runner_of, { commands.Program }, { running.Runner })
 	local runner, of_nix_env = runner_of(options.nix), runner_of(options.nix_env)
 
 	local function switcher(system, action)
 		--: is(system, String)
 		--: is(action, String)
+		--: returns(Optional(running.Runner), Optional(words.Call), Optional(String))
 		local program, why = options.open(system .. "/bin/switch-to-configuration")
 		if not program then return nil, nil, why end
 		return runner_of(program), words.call("switch-to-configuration", { action }, {}), nil
 	end
-	--: is_function(switcher, { String, String }, { Optional(running.Runner), Optional(words.Call), Optional(String) })
 
 	-- set: what makes nix-env take this system for the next start
 	local function plan_to(steps, system, set, fail, next_)
@@ -59,6 +59,7 @@ return function(options)
 		--: is(set, List(nix_env_made.OfNixEnv))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ plans.Plan }, {}))
+		--: returns()
 		local current, kept = options.find_real_path(options.current), options.find_real_path(profile)
 		if not current then return fail(results.failed("this isn't NixOS: there is no " .. options.current)) end
 		local changes = {} --: is(changes, List(plans.Change))
@@ -115,7 +116,6 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(plan_to, { results.Steps, String, List(nix_env_made.OfNixEnv), Function({ results.Trouble }, {}), Function({ plans.Plan }, {}) }, {})
 
 	local all = { plan = function(told)
 		--: is(told, results.Told(plans.Plan))

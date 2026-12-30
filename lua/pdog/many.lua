@@ -32,6 +32,7 @@ local last, offers = {}, 0 --: is(last, Map(String, Last)); is(offers, Number)
 
 function M.sample(names, all, reach, folder_at)
 	--: is(names, List(String)); is(all, listed.Listed); is(reach, reaching.Reach); is(folder_at, String)
+	--: returns(List(Thing))
 	local out, kinds, count = {}, {}, 0 --: is(out, List(Thing)); is(kinds, Map(String, Boolean)); is(count, Number)
 	for i, name in ipairs(names) do
 		local at = all.index[name]
@@ -50,24 +51,24 @@ function M.sample(names, all, reach, folder_at)
 	known[out] = { folder_at = folder_at, status = function(i) return status and status(all.index[names[i] or ""] or 0) or "" end, is_folder = function(i) return all.is_folder(all.index[names[i] or ""] or 0) end, count = #names, at = function(i) return thing.in_folder(reach, folder_at, names[i] or "") end, name = function(i) return names[i] or "" end, thing = function(i) return all.thing(names[i] or "") end }
 	return out
 end
---: is_function(M.sample, { List(String), listed.Listed, reaching.Reach, String }, { List(Thing) })
 
 function M.of(list)
 	--: is(list, List(Thing))
+	--: returns(Optional(Many))
 	return known[list]
 end
---: is_function(M.of, { List(Thing) }, { Optional(Many) })
 
 function M.count(list)
 	--: is(list, List(Thing))
+	--: returns(Number)
 	local many = known[list]
 	return many and many.count or #list
 end
---: is_function(M.count, { List(Thing) }, { Number })
 
 -- each(i) for 1 to count.
 local function in_slices(count, tools, each, ended)
 	--: is(count, Number); is(tools, Tools); is(each, Function({ Number }, {})); is(ended, Function({}, {}))
+	--: returns(Function({}, {}))
 	local i, is_stopped = 0, false
 	local function go()
 		if is_stopped then return end
@@ -83,10 +84,10 @@ local function in_slices(count, tools, each, ended)
 	go()
 	return function() is_stopped = true end
 end
---: is_function(in_slices, { Number, Tools, Function({ Number }, {}), Function({}, {}) }, { Function({}, {}) })
 
 function M.whole(list, tools, told)
 	--: is(list, List(Thing)); is(tools, Tools); is(told, Function({ List(Thing) }, {}))
+	--: returns(Function({}, {}))
 	local many, out = known[list], {} --: is(out, List(Thing))
 	if not many then
 		told(list)
@@ -94,29 +95,29 @@ function M.whole(list, tools, told)
 	end
 	return in_slices(many.count, tools, function(i) out[#out + 1] = many.thing(i) end, function() told(out) end)
 end
---: is_function(M.whole, { List(Thing), Tools, Function({ List(Thing) }, {}) }, { Function({}, {}) })
 
 function M.given(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(Optional(List(Thing)), String)
 	for _, one in pairs(last) do if types[one.id] then return one.list, one.verb end end
 	return nil, ""
 end
---: is_function(M.given, { Map(String, Boolean) }, { Optional(List(Thing)), String })
 
 function M.offer(list, verb, tools, needs_versions, offer)
 	--: is(needs_versions, Boolean)
 	--: is(verb, String)
 	--: is(list, List(Thing)); is(tools, Tools); is(offer, Function({ List(Thing) }, { selections.Offered }))
+	--: returns(selections.Offered)
 	local base, many = offer(list), known[list]
 	if not many then return base end
 	-- Only the addresses are needed, those with a version for this program itself.
 	local plain, versions, waiting = nil, nil, {} --: is(plain, Optional(selections.Offered)); is(versions, Optional(selections.Offered)); is(waiting, List(Function({ selections.Offered }, {})))
 	local function light(i, seen)
 		--: is(i, Number); is(seen, String)
+		--: returns(Thing)
 		local one = { at = many.at(i), seen = seen, type = "", name = many.name(i), value = {}, can = {} } --: is(one, Thing)
 		return one
 	end
-	--: is_function(light, { Number, String }, { Thing })
 	local own = base.types[1]
 	local types, place = {}, verb == "carry" and "drag" or "clipboard" --: is(types, List(String))
 	for i, one in ipairs(base.types) do types[i] = one end
@@ -150,6 +151,5 @@ function M.offer(list, verb, tools, needs_versions, offer)
 		end)
 	end }
 end
---: is_function(M.offer, { List(Thing), String, Tools, Boolean, Function({ List(Thing) }, { selections.Offered }) }, { selections.Offered })
 
 return M

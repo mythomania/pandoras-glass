@@ -39,6 +39,7 @@ local NONE = {}
 
 function M.over_stream(reach)
 	--: is(reach, streams.Reach)
+	--: returns(Carrier)
 	return { open = function(got, opened, lost)
 		--: is(got, Function({ String }, {}))
 		return reach.open(function(stream, why)
@@ -50,13 +51,13 @@ function M.over_stream(reach)
 		end)
 	end }
 end
---: is_function(M.over_stream, { streams.Reach }, { Carrier })
 
 function M.over_http(tools, reach, path, headers)
 	--: is(tools, http.Tools)
 	--: is(reach, streams.Reach)
 	--: is(path, String)
 	--: is(headers, List(http.Header))
+	--: returns(Carrier)
 	return { open = function(got, opened, lost)
 		--: is(got, Function({ String }, {}))
 		--: is(lost, Function({ String }, {}))
@@ -118,13 +119,13 @@ function M.over_http(tools, reach, path, headers)
 		return function() is_over = true end
 	end }
 end
---: is_function(M.over_http, { http.Tools, streams.Reach, String, List(http.Header) }, { Carrier })
 
 -- What the server's lists say, as operations.
 local function describe(info, instructions, all)
 	--: is(info, Fields)
 	--: is(instructions, String)
 	--: is(all, Map(String, List(Json)))
+	--: returns(services.Service)
 	local operations, names, gaps = {}, {}, {}
 	--: is(operations, List(services.Operation)); is(names, types.Names); is(gaps, List(schema.Gap))
 	for _, one in ipairs(all.tools or {}) do
@@ -132,16 +133,17 @@ local function describe(info, instructions, all)
 		local name = text_of(tool.name) or "?"
 		local function read(value)
 			--: is(value, Json)
+			--: returns(types.Type)
 			local reader = schema.reader(value, gaps)
 			local type_ = reader.type(value, name)
 			reader.finish()
 			-- Each tool has names of its own.
 			local function rename(own)
 				--: is(own, types.Type)
+				--: returns(types.Type)
 				if own.is == "named" then return { is = "named", name = name .. "." .. own.name } end
 				return own
 			end
-			--: is_function(rename, { types.Type }, { types.Type })
 			for inner, each in pairs(reader.names) do names[name .. "." .. inner] = each end
 			local renamed = types.map(type_, rename)
 			for inner in pairs(reader.names) do
@@ -150,7 +152,6 @@ local function describe(info, instructions, all)
 			end
 			return renamed
 		end
-		--: is_function(read, { Json }, { types.Type })
 		local input = types.as_record(types.flat(read(tool.inputSchema or { is = "object", fields = NONE }), names))
 		local marks = fields_of(tool.annotations) or NONE
 		local content = { is = "list", of = types.anything("what a tool gives has no other type") }
@@ -184,12 +185,12 @@ local function describe(info, instructions, all)
 	end
 	return { name = text_of(info.title) or text_of(info.name) or "", about = instructions, operations = operations, names = names, gaps = gaps }
 end
---: is_function(describe, { Fields, String, Map(String, List(Json)) }, { services.Service })
 
 function M.connect(tools, carrier, done)
 	--: is(tools, Tools)
 	--: is(carrier, Carrier)
 	--: is(done, Function({ Optional(services.Connection), Optional(String) }, {}))
+	--: returns()
 	local connection = nil
 	--: is(connection, Optional(services.Connection))
 	local hearings, tokens = {}, 0
@@ -205,6 +206,7 @@ function M.connect(tools, carrier, done)
 	local function open(opened, lost)
 		--: is(opened, Function({ Optional(Session), Optional(String) }, {}))
 		--: is(lost, Function({ String }, {}))
+		--: returns(Function({}, {}))
 		local peer, session, is_done = nil, nil, false
 		--: is(peer, Optional(rpc.Peer)); is(session, Optional(Session))
 		local function fail(why)
@@ -291,7 +293,6 @@ function M.connect(tools, carrier, done)
 			end)
 		end, fail)
 	end
-	--: is_function(open, { Function({ Optional(Session), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) })
 
 	local keeper = keeping.keep(tools, function(done_opening, lost)
 		return open(function(session, why) done_opening(session, why, nil) end, lost)
@@ -302,6 +303,7 @@ function M.connect(tools, carrier, done)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
+		--: returns(services.Call)
 		local is_over, stop_it = false, nil
 		--: is(stop_it, Optional(Function({}, {})))
 		tokens = tokens + 1
@@ -352,7 +354,6 @@ function M.connect(tools, carrier, done)
 			finish({ is = "stopped", was_sent = stop_it ~= nil })
 		end }
 	end
-	--: is_function(call, { String, services.Arguments, services.Hearing }, { services.Call })
 
 	keeper.with(function(session)
 		--: is(session, Session)
@@ -370,6 +371,5 @@ function M.connect(tools, carrier, done)
 		done(nil, why)
 	end)
 end
---: is_function(M.connect, { Tools, Carrier, Function({ Optional(services.Connection), Optional(String) }, {}) }, {})
 
 return M

@@ -128,8 +128,11 @@ return function(o)
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local function open_picture(from, told) return sys.open_picture(from, told, nil) end
-	--: is_function(open_picture, { sources.From, pictures.Opened }, { pictures.Request })
+	local function open_picture(from, told)
+		--: is(from, sources.From); is(told, pictures.Opened)
+		--: returns(pictures.Request)
+		return sys.open_picture(from, told, nil)
+	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = open_picture, chunk = require("draw.png_chunk")(sys.memory),
 		flattened = require("picture.flattened_reading").new({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }) })
 	local executables = executable_facts.new({ is_there = function(path) return sys.files.status(path) ~= nil end })
@@ -202,10 +205,10 @@ return function(o)
 	require("pdog.starting.media_controls")({ stage = stage, path_of = on_disk.path_of, bus = bus and function() return bus("session") end or nil, wake = sys.wake, now_ms = sys.now_ms, unix_time = sys.unix_time })
 	-- What moves with the sound that plays (pdog.moving_levels).
 	local function sound_display()
+		--: returns(moving_levels.Display)
 		local now = sound_now()
 		return { kind = moving_levels.kind_of(now.visualization.value, now.spectrum_shape.value), bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 	end
-	--: is_function(sound_display, {}, { moving_levels.Display })
 	local function show_sound(kind)
 		local visualization, shape = moving_levels.settings_of(kind)
 		local now = sound_now()
@@ -216,10 +219,10 @@ return function(o)
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
 		--: is(format, String)
+		--: returns(Optional(String))
 		local one = settings.now().default_view[format]
 		return one and one.value
 	end
-	--: is_function(view_of, { String }, { Optional(String) })
 	-- An audio file's spectrogram is another view in its window; its rows and colors are the settings'.
 	local spectrogram_tiles = require("pdog.sound_spectrograms").new({ memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake })
 	local function spectrogram_look()
@@ -235,9 +238,9 @@ return function(o)
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
+		--: returns(layouts.Wanted)
 		return { fonts = person.style(16).fonts, size = size }
 	end
-	--: is_function(letters, { Number }, { layouts.Wanted })
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, pictures.Part); is(by, Number)
 		return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters)

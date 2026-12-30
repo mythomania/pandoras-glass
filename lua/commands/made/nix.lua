@@ -13,105 +13,217 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixBuild)
 		return { is = "nix build", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixBuild })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixBuild))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "build" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixBuild) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixBuild })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixBuild })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixBuild })
-	function command.dry_run() return made({ "--dry-run" }, {}) end
-	--: is_function(command.dry_run, {  }, { OfNixBuild })
-	function command.json() return made({ "--json" }, {}) end
-	--: is_function(command.json, {  }, { OfNixBuild })
-	function command.no_link() return made({ "--no-link" }, {}) end
-	--: is_function(command.no_link, {  }, { OfNixBuild })
-	function command.no_pretty() return made({ "--no-pretty" }, {}) end
-	--: is_function(command.no_pretty, {  }, { OfNixBuild })
-	function command.out_link(value) return made({ "--out-link", value.path }, { value }) end
-	--: is_function(command.out_link, { Place }, { OfNixBuild })
-	function command.pretty() return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, {  }, { OfNixBuild })
-	function command.print_out_paths() return made({ "--print-out-paths" }, {}) end
-	--: is_function(command.print_out_paths, {  }, { OfNixBuild })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixBuild })
-	function command.rebuild() return made({ "--rebuild" }, {}) end
-	--: is_function(command.rebuild, {  }, { OfNixBuild })
-	function command.stdin() return made({ "--stdin" }, {}) end
-	--: is_function(command.stdin, {  }, { OfNixBuild })
-	function command.arg(value, value_2) return made({ "--arg", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.arg, { String, String }, { OfNixBuild })
-	function command.arg_from_file(value, value_2) return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 }) end
-	--: is_function(command.arg_from_file, { String, Place }, { OfNixBuild })
-	function command.arg_from_stdin(value) return made({ "--arg-from-stdin", words.text(value) }, {  }) end
-	--: is_function(command.arg_from_stdin, { String }, { OfNixBuild })
-	function command.argstr(value, value_2) return made({ "--argstr", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.argstr, { String, String }, { OfNixBuild })
-	function command.debugger() return made({ "--debugger" }, {}) end
-	--: is_function(command.debugger, {  }, { OfNixBuild })
-	function command.eval_store(value) return made({ "--eval-store", words.text(value) }, {  }) end
-	--: is_function(command.eval_store, { String }, { OfNixBuild })
-	function command.impure() return made({ "--impure" }, {}) end
-	--: is_function(command.impure, {  }, { OfNixBuild })
-	function command.include(value) return made({ "--include", value.path }, { value }) end
-	--: is_function(command.include, { Place }, { OfNixBuild })
-	function command.override_flake(value, value_2) return made({ "--override-flake", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.override_flake, { String, String }, { OfNixBuild })
-	function command.commit_lock_file() return made({ "--commit-lock-file" }, {}) end
-	--: is_function(command.commit_lock_file, {  }, { OfNixBuild })
-	function command.inputs_from(value) return made({ "--inputs-from", words.text(value) }, {  }) end
-	--: is_function(command.inputs_from, { String }, { OfNixBuild })
-	function command.no_registries() return made({ "--no-registries" }, {}) end
-	--: is_function(command.no_registries, {  }, { OfNixBuild })
-	function command.no_update_lock_file() return made({ "--no-update-lock-file" }, {}) end
-	--: is_function(command.no_update_lock_file, {  }, { OfNixBuild })
-	function command.no_write_lock_file() return made({ "--no-write-lock-file" }, {}) end
-	--: is_function(command.no_write_lock_file, {  }, { OfNixBuild })
-	function command.output_lock_file(value) return made({ "--output-lock-file", value.path }, { value }) end
-	--: is_function(command.output_lock_file, { Place }, { OfNixBuild })
-	function command.override_input(value, value_2) return made({ "--override-input", value.path, words.text(value_2) }, { value }) end
-	--: is_function(command.override_input, { Place, String }, { OfNixBuild })
-	function command.recreate_lock_file() return made({ "--recreate-lock-file" }, {}) end
-	--: is_function(command.recreate_lock_file, {  }, { OfNixBuild })
-	function command.reference_lock_file(value) return made({ "--reference-lock-file", value.path }, { value }) end
-	--: is_function(command.reference_lock_file, { Place }, { OfNixBuild })
-	function command.update_input(value) return made({ "--update-input", value.path }, { value }) end
-	--: is_function(command.update_input, { Place }, { OfNixBuild })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfNixBuild })
-	function command.log_format(value) return made({ "--log-format", words.text(value) }, {  }) end
-	--: is_function(command.log_format, { String }, { OfNixBuild })
-	function command.print_build_logs() return made({ "--print-build-logs" }, {}) end
-	--: is_function(command.print_build_logs, {  }, { OfNixBuild })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfNixBuild })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfNixBuild })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfNixBuild })
-	function command.offline() return made({ "--offline" }, {}) end
-	--: is_function(command.offline, {  }, { OfNixBuild })
-	function command.option(value, value_2) return made({ "--option", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.option, { String, String }, { OfNixBuild })
-	function command.refresh() return made({ "--refresh" }, {}) end
-	--: is_function(command.refresh, {  }, { OfNixBuild })
-	function command.repair() return made({ "--repair" }, {}) end
-	--: is_function(command.repair, {  }, { OfNixBuild })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfNixBuild })
-	function command.expr(value) return made({ "--expr", words.text(value) }, {  }) end
-	--: is_function(command.expr, { String }, { OfNixBuild })
-	function command.file(value) return made({ "--file", value.path }, { value }) end
-	--: is_function(command.file, { Place }, { OfNixBuild })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixBuild)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ words.text(value) }, {})
+	end
+	function command.dry_run()
+		--: returns(OfNixBuild)
+		return made({ "--dry-run" }, {})
+	end
+	function command.json()
+		--: returns(OfNixBuild)
+		return made({ "--json" }, {})
+	end
+	function command.no_link()
+		--: returns(OfNixBuild)
+		return made({ "--no-link" }, {})
+	end
+	function command.no_pretty()
+		--: returns(OfNixBuild)
+		return made({ "--no-pretty" }, {})
+	end
+	function command.out_link(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--out-link", value.path }, { value })
+	end
+	function command.pretty()
+		--: returns(OfNixBuild)
+		return made({ "--pretty" }, {})
+	end
+	function command.print_out_paths()
+		--: returns(OfNixBuild)
+		return made({ "--print-out-paths" }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--profile", value.path }, { value })
+	end
+	function command.rebuild()
+		--: returns(OfNixBuild)
+		return made({ "--rebuild" }, {})
+	end
+	function command.stdin()
+		--: returns(OfNixBuild)
+		return made({ "--stdin" }, {})
+	end
+	function command.arg(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixBuild)
+		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.arg_from_file(value, value_2)
+		--: is(value, String); is(value_2, Place)
+		--: returns(OfNixBuild)
+		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+	end
+	function command.arg_from_stdin(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ "--arg-from-stdin", words.text(value) }, {  })
+	end
+	function command.argstr(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixBuild)
+		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.debugger()
+		--: returns(OfNixBuild)
+		return made({ "--debugger" }, {})
+	end
+	function command.eval_store(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ "--eval-store", words.text(value) }, {  })
+	end
+	function command.impure()
+		--: returns(OfNixBuild)
+		return made({ "--impure" }, {})
+	end
+	function command.include(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--include", value.path }, { value })
+	end
+	function command.override_flake(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixBuild)
+		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.commit_lock_file()
+		--: returns(OfNixBuild)
+		return made({ "--commit-lock-file" }, {})
+	end
+	function command.inputs_from(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ "--inputs-from", words.text(value) }, {  })
+	end
+	function command.no_registries()
+		--: returns(OfNixBuild)
+		return made({ "--no-registries" }, {})
+	end
+	function command.no_update_lock_file()
+		--: returns(OfNixBuild)
+		return made({ "--no-update-lock-file" }, {})
+	end
+	function command.no_write_lock_file()
+		--: returns(OfNixBuild)
+		return made({ "--no-write-lock-file" }, {})
+	end
+	function command.output_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--output-lock-file", value.path }, { value })
+	end
+	function command.override_input(value, value_2)
+		--: is(value, Place); is(value_2, String)
+		--: returns(OfNixBuild)
+		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+	end
+	function command.recreate_lock_file()
+		--: returns(OfNixBuild)
+		return made({ "--recreate-lock-file" }, {})
+	end
+	function command.reference_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--reference-lock-file", value.path }, { value })
+	end
+	function command.update_input(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--update-input", value.path }, { value })
+	end
+	function command.debug()
+		--: returns(OfNixBuild)
+		return made({ "--debug" }, {})
+	end
+	function command.log_format(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ "--log-format", words.text(value) }, {  })
+	end
+	function command.print_build_logs()
+		--: returns(OfNixBuild)
+		return made({ "--print-build-logs" }, {})
+	end
+	function command.quiet()
+		--: returns(OfNixBuild)
+		return made({ "--quiet" }, {})
+	end
+	function command.verbose()
+		--: returns(OfNixBuild)
+		return made({ "--verbose" }, {})
+	end
+	function command.help()
+		--: returns(OfNixBuild)
+		return made({ "--help" }, {})
+	end
+	function command.offline()
+		--: returns(OfNixBuild)
+		return made({ "--offline" }, {})
+	end
+	function command.option(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixBuild)
+		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.refresh()
+		--: returns(OfNixBuild)
+		return made({ "--refresh" }, {})
+	end
+	function command.repair()
+		--: returns(OfNixBuild)
+		return made({ "--repair" }, {})
+	end
+	function command.version()
+		--: returns(OfNixBuild)
+		return made({ "--version" }, {})
+	end
+	function command.expr(value)
+		--: is(value, String)
+		--: returns(OfNixBuild)
+		return made({ "--expr", words.text(value) }, {  })
+	end
+	function command.file(value)
+		--: is(value, Place)
+		--: returns(OfNixBuild)
+		return made({ "--file", value.path }, { value })
+	end
 	M.build = command
 end
 
@@ -122,109 +234,224 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixPathInfo)
 		return { is = "nix path-info", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixPathInfo })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixPathInfo))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "path-info" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixPathInfo) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixPathInfo })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixPathInfo })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixPathInfo })
-	function command.closure_size() return made({ "--closure-size" }, {}) end
-	--: is_function(command.closure_size, {  }, { OfNixPathInfo })
-	function command.human_readable() return made({ "--human-readable" }, {}) end
-	--: is_function(command.human_readable, {  }, { OfNixPathInfo })
-	function command.json() return made({ "--json" }, {}) end
-	--: is_function(command.json, {  }, { OfNixPathInfo })
-	function command.json_format(value) return made({ "--json-format", words.text(value) }, {  }) end
-	--: is_function(command.json_format, { String }, { OfNixPathInfo })
-	function command.no_pretty() return made({ "--no-pretty" }, {}) end
-	--: is_function(command.no_pretty, {  }, { OfNixPathInfo })
-	function command.pretty() return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, {  }, { OfNixPathInfo })
-	function command.sigs() return made({ "--sigs" }, {}) end
-	--: is_function(command.sigs, {  }, { OfNixPathInfo })
-	function command.size() return made({ "--size" }, {}) end
-	--: is_function(command.size, {  }, { OfNixPathInfo })
-	function command.stdin() return made({ "--stdin" }, {}) end
-	--: is_function(command.stdin, {  }, { OfNixPathInfo })
-	function command.arg(value, value_2) return made({ "--arg", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.arg, { String, String }, { OfNixPathInfo })
-	function command.arg_from_file(value, value_2) return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 }) end
-	--: is_function(command.arg_from_file, { String, Place }, { OfNixPathInfo })
-	function command.arg_from_stdin(value) return made({ "--arg-from-stdin", words.text(value) }, {  }) end
-	--: is_function(command.arg_from_stdin, { String }, { OfNixPathInfo })
-	function command.argstr(value, value_2) return made({ "--argstr", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.argstr, { String, String }, { OfNixPathInfo })
-	function command.debugger() return made({ "--debugger" }, {}) end
-	--: is_function(command.debugger, {  }, { OfNixPathInfo })
-	function command.eval_store(value) return made({ "--eval-store", words.text(value) }, {  }) end
-	--: is_function(command.eval_store, { String }, { OfNixPathInfo })
-	function command.impure() return made({ "--impure" }, {}) end
-	--: is_function(command.impure, {  }, { OfNixPathInfo })
-	function command.include(value) return made({ "--include", value.path }, { value }) end
-	--: is_function(command.include, { Place }, { OfNixPathInfo })
-	function command.override_flake(value, value_2) return made({ "--override-flake", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.override_flake, { String, String }, { OfNixPathInfo })
-	function command.commit_lock_file() return made({ "--commit-lock-file" }, {}) end
-	--: is_function(command.commit_lock_file, {  }, { OfNixPathInfo })
-	function command.inputs_from(value) return made({ "--inputs-from", words.text(value) }, {  }) end
-	--: is_function(command.inputs_from, { String }, { OfNixPathInfo })
-	function command.no_registries() return made({ "--no-registries" }, {}) end
-	--: is_function(command.no_registries, {  }, { OfNixPathInfo })
-	function command.no_update_lock_file() return made({ "--no-update-lock-file" }, {}) end
-	--: is_function(command.no_update_lock_file, {  }, { OfNixPathInfo })
-	function command.no_write_lock_file() return made({ "--no-write-lock-file" }, {}) end
-	--: is_function(command.no_write_lock_file, {  }, { OfNixPathInfo })
-	function command.output_lock_file(value) return made({ "--output-lock-file", value.path }, { value }) end
-	--: is_function(command.output_lock_file, { Place }, { OfNixPathInfo })
-	function command.override_input(value, value_2) return made({ "--override-input", value.path, words.text(value_2) }, { value }) end
-	--: is_function(command.override_input, { Place, String }, { OfNixPathInfo })
-	function command.recreate_lock_file() return made({ "--recreate-lock-file" }, {}) end
-	--: is_function(command.recreate_lock_file, {  }, { OfNixPathInfo })
-	function command.reference_lock_file(value) return made({ "--reference-lock-file", value.path }, { value }) end
-	--: is_function(command.reference_lock_file, { Place }, { OfNixPathInfo })
-	function command.update_input(value) return made({ "--update-input", value.path }, { value }) end
-	--: is_function(command.update_input, { Place }, { OfNixPathInfo })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfNixPathInfo })
-	function command.log_format(value) return made({ "--log-format", words.text(value) }, {  }) end
-	--: is_function(command.log_format, { String }, { OfNixPathInfo })
-	function command.print_build_logs() return made({ "--print-build-logs" }, {}) end
-	--: is_function(command.print_build_logs, {  }, { OfNixPathInfo })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfNixPathInfo })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfNixPathInfo })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfNixPathInfo })
-	function command.offline() return made({ "--offline" }, {}) end
-	--: is_function(command.offline, {  }, { OfNixPathInfo })
-	function command.option(value, value_2) return made({ "--option", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.option, { String, String }, { OfNixPathInfo })
-	function command.refresh() return made({ "--refresh" }, {}) end
-	--: is_function(command.refresh, {  }, { OfNixPathInfo })
-	function command.repair() return made({ "--repair" }, {}) end
-	--: is_function(command.repair, {  }, { OfNixPathInfo })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfNixPathInfo })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfNixPathInfo })
-	function command.derivation() return made({ "--derivation" }, {}) end
-	--: is_function(command.derivation, {  }, { OfNixPathInfo })
-	function command.expr(value) return made({ "--expr", words.text(value) }, {  }) end
-	--: is_function(command.expr, { String }, { OfNixPathInfo })
-	function command.file(value) return made({ "--file", value.path }, { value }) end
-	--: is_function(command.file, { Place }, { OfNixPathInfo })
-	function command.recursive() return made({ "--recursive" }, {}) end
-	--: is_function(command.recursive, {  }, { OfNixPathInfo })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixPathInfo)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ words.text(value) }, {})
+	end
+	function command.closure_size()
+		--: returns(OfNixPathInfo)
+		return made({ "--closure-size" }, {})
+	end
+	function command.human_readable()
+		--: returns(OfNixPathInfo)
+		return made({ "--human-readable" }, {})
+	end
+	function command.json()
+		--: returns(OfNixPathInfo)
+		return made({ "--json" }, {})
+	end
+	function command.json_format(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--json-format", words.text(value) }, {  })
+	end
+	function command.no_pretty()
+		--: returns(OfNixPathInfo)
+		return made({ "--no-pretty" }, {})
+	end
+	function command.pretty()
+		--: returns(OfNixPathInfo)
+		return made({ "--pretty" }, {})
+	end
+	function command.sigs()
+		--: returns(OfNixPathInfo)
+		return made({ "--sigs" }, {})
+	end
+	function command.size()
+		--: returns(OfNixPathInfo)
+		return made({ "--size" }, {})
+	end
+	function command.stdin()
+		--: returns(OfNixPathInfo)
+		return made({ "--stdin" }, {})
+	end
+	function command.arg(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.arg_from_file(value, value_2)
+		--: is(value, String); is(value_2, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+	end
+	function command.arg_from_stdin(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--arg-from-stdin", words.text(value) }, {  })
+	end
+	function command.argstr(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.debugger()
+		--: returns(OfNixPathInfo)
+		return made({ "--debugger" }, {})
+	end
+	function command.eval_store(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--eval-store", words.text(value) }, {  })
+	end
+	function command.impure()
+		--: returns(OfNixPathInfo)
+		return made({ "--impure" }, {})
+	end
+	function command.include(value)
+		--: is(value, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--include", value.path }, { value })
+	end
+	function command.override_flake(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.commit_lock_file()
+		--: returns(OfNixPathInfo)
+		return made({ "--commit-lock-file" }, {})
+	end
+	function command.inputs_from(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--inputs-from", words.text(value) }, {  })
+	end
+	function command.no_registries()
+		--: returns(OfNixPathInfo)
+		return made({ "--no-registries" }, {})
+	end
+	function command.no_update_lock_file()
+		--: returns(OfNixPathInfo)
+		return made({ "--no-update-lock-file" }, {})
+	end
+	function command.no_write_lock_file()
+		--: returns(OfNixPathInfo)
+		return made({ "--no-write-lock-file" }, {})
+	end
+	function command.output_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--output-lock-file", value.path }, { value })
+	end
+	function command.override_input(value, value_2)
+		--: is(value, Place); is(value_2, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+	end
+	function command.recreate_lock_file()
+		--: returns(OfNixPathInfo)
+		return made({ "--recreate-lock-file" }, {})
+	end
+	function command.reference_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--reference-lock-file", value.path }, { value })
+	end
+	function command.update_input(value)
+		--: is(value, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--update-input", value.path }, { value })
+	end
+	function command.debug()
+		--: returns(OfNixPathInfo)
+		return made({ "--debug" }, {})
+	end
+	function command.log_format(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--log-format", words.text(value) }, {  })
+	end
+	function command.print_build_logs()
+		--: returns(OfNixPathInfo)
+		return made({ "--print-build-logs" }, {})
+	end
+	function command.quiet()
+		--: returns(OfNixPathInfo)
+		return made({ "--quiet" }, {})
+	end
+	function command.verbose()
+		--: returns(OfNixPathInfo)
+		return made({ "--verbose" }, {})
+	end
+	function command.help()
+		--: returns(OfNixPathInfo)
+		return made({ "--help" }, {})
+	end
+	function command.offline()
+		--: returns(OfNixPathInfo)
+		return made({ "--offline" }, {})
+	end
+	function command.option(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.refresh()
+		--: returns(OfNixPathInfo)
+		return made({ "--refresh" }, {})
+	end
+	function command.repair()
+		--: returns(OfNixPathInfo)
+		return made({ "--repair" }, {})
+	end
+	function command.version()
+		--: returns(OfNixPathInfo)
+		return made({ "--version" }, {})
+	end
+	function command.all()
+		--: returns(OfNixPathInfo)
+		return made({ "--all" }, {})
+	end
+	function command.derivation()
+		--: returns(OfNixPathInfo)
+		return made({ "--derivation" }, {})
+	end
+	function command.expr(value)
+		--: is(value, String)
+		--: returns(OfNixPathInfo)
+		return made({ "--expr", words.text(value) }, {  })
+	end
+	function command.file(value)
+		--: is(value, Place)
+		--: returns(OfNixPathInfo)
+		return made({ "--file", value.path }, { value })
+	end
+	function command.recursive()
+		--: returns(OfNixPathInfo)
+		return made({ "--recursive" }, {})
+	end
 	M.path_info = command
 end
 
@@ -235,23 +462,36 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileAdd)
 		return { is = "nix profile add", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileAdd })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileAdd))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "add" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileAdd) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileAdd })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileAdd })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileAdd })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileAdd })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileAdd)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileAdd)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileAdd)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileAdd)
+		return made({ "--profile", value.path }, { value })
+	end
 	M.profile_add = command
 end
 
@@ -262,23 +502,36 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileHistory)
 		return { is = "nix profile history", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileHistory })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileHistory))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "history" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileHistory) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileHistory })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileHistory })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileHistory })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileHistory })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileHistory)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileHistory)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileHistory)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileHistory)
+		return made({ "--profile", value.path }, { value })
+	end
 	M.profile_history = command
 end
 
@@ -289,25 +542,40 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileList)
 		return { is = "nix profile list", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileList })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileList))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "list" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileList) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileList })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileList })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileList })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileList })
-	function command.json() return made({ "--json" }, {}) end
-	--: is_function(command.json, {  }, { OfNixProfileList })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileList)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileList)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileList)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileList)
+		return made({ "--profile", value.path }, { value })
+	end
+	function command.json()
+		--: returns(OfNixProfileList)
+		return made({ "--json" }, {})
+	end
 	M.profile_list = command
 end
 
@@ -318,23 +586,36 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileRemove)
 		return { is = "nix profile remove", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileRemove })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileRemove))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "remove" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileRemove) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileRemove })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileRemove })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileRemove })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileRemove })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileRemove)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileRemove)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileRemove)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileRemove)
+		return made({ "--profile", value.path }, { value })
+	end
 	M.profile_remove = command
 end
 
@@ -345,25 +626,41 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileRollback)
 		return { is = "nix profile rollback", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileRollback })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileRollback))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "rollback" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileRollback) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileRollback })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileRollback })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileRollback })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileRollback })
-	function command.to(value) return made({ "--to", words.number(value) }, {  }) end
-	--: is_function(command.to, { Number }, { OfNixProfileRollback })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileRollback)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileRollback)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileRollback)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileRollback)
+		return made({ "--profile", value.path }, { value })
+	end
+	function command.to(value)
+		--: is(value, Number)
+		--: returns(OfNixProfileRollback)
+		return made({ "--to", words.number(value) }, {  })
+	end
 	M.profile_rollback = command
 end
 
@@ -374,25 +671,40 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixProfileUpgrade)
 		return { is = "nix profile upgrade", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixProfileUpgrade })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixProfileUpgrade))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "profile", "upgrade" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixProfileUpgrade) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixProfileUpgrade })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixProfileUpgrade })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixProfileUpgrade })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixProfileUpgrade })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfNixProfileUpgrade })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixProfileUpgrade)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixProfileUpgrade)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixProfileUpgrade)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixProfileUpgrade)
+		return made({ "--profile", value.path }, { value })
+	end
+	function command.all()
+		--: returns(OfNixProfileUpgrade)
+		return made({ "--all" }, {})
+	end
 	M.profile_upgrade = command
 end
 
@@ -403,93 +715,192 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixSearch)
 		return { is = "nix search", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixSearch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixSearch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "search" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixSearch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixSearch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixSearch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixSearch })
-	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
-	--: is_function(command.exclude, { String }, { OfNixSearch })
-	function command.json() return made({ "--json" }, {}) end
-	--: is_function(command.json, {  }, { OfNixSearch })
-	function command.no_pretty() return made({ "--no-pretty" }, {}) end
-	--: is_function(command.no_pretty, {  }, { OfNixSearch })
-	function command.pretty() return made({ "--pretty" }, {}) end
-	--: is_function(command.pretty, {  }, { OfNixSearch })
-	function command.arg(value, value_2) return made({ "--arg", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.arg, { String, String }, { OfNixSearch })
-	function command.arg_from_file(value, value_2) return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 }) end
-	--: is_function(command.arg_from_file, { String, Place }, { OfNixSearch })
-	function command.arg_from_stdin(value) return made({ "--arg-from-stdin", words.text(value) }, {  }) end
-	--: is_function(command.arg_from_stdin, { String }, { OfNixSearch })
-	function command.argstr(value, value_2) return made({ "--argstr", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.argstr, { String, String }, { OfNixSearch })
-	function command.debugger() return made({ "--debugger" }, {}) end
-	--: is_function(command.debugger, {  }, { OfNixSearch })
-	function command.eval_store(value) return made({ "--eval-store", words.text(value) }, {  }) end
-	--: is_function(command.eval_store, { String }, { OfNixSearch })
-	function command.impure() return made({ "--impure" }, {}) end
-	--: is_function(command.impure, {  }, { OfNixSearch })
-	function command.include(value) return made({ "--include", value.path }, { value }) end
-	--: is_function(command.include, { Place }, { OfNixSearch })
-	function command.override_flake(value, value_2) return made({ "--override-flake", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.override_flake, { String, String }, { OfNixSearch })
-	function command.commit_lock_file() return made({ "--commit-lock-file" }, {}) end
-	--: is_function(command.commit_lock_file, {  }, { OfNixSearch })
-	function command.inputs_from(value) return made({ "--inputs-from", words.text(value) }, {  }) end
-	--: is_function(command.inputs_from, { String }, { OfNixSearch })
-	function command.no_registries() return made({ "--no-registries" }, {}) end
-	--: is_function(command.no_registries, {  }, { OfNixSearch })
-	function command.no_update_lock_file() return made({ "--no-update-lock-file" }, {}) end
-	--: is_function(command.no_update_lock_file, {  }, { OfNixSearch })
-	function command.no_write_lock_file() return made({ "--no-write-lock-file" }, {}) end
-	--: is_function(command.no_write_lock_file, {  }, { OfNixSearch })
-	function command.output_lock_file(value) return made({ "--output-lock-file", value.path }, { value }) end
-	--: is_function(command.output_lock_file, { Place }, { OfNixSearch })
-	function command.override_input(value, value_2) return made({ "--override-input", value.path, words.text(value_2) }, { value }) end
-	--: is_function(command.override_input, { Place, String }, { OfNixSearch })
-	function command.recreate_lock_file() return made({ "--recreate-lock-file" }, {}) end
-	--: is_function(command.recreate_lock_file, {  }, { OfNixSearch })
-	function command.reference_lock_file(value) return made({ "--reference-lock-file", value.path }, { value }) end
-	--: is_function(command.reference_lock_file, { Place }, { OfNixSearch })
-	function command.update_input(value) return made({ "--update-input", value.path }, { value }) end
-	--: is_function(command.update_input, { Place }, { OfNixSearch })
-	function command.debug() return made({ "--debug" }, {}) end
-	--: is_function(command.debug, {  }, { OfNixSearch })
-	function command.log_format(value) return made({ "--log-format", words.text(value) }, {  }) end
-	--: is_function(command.log_format, { String }, { OfNixSearch })
-	function command.print_build_logs() return made({ "--print-build-logs" }, {}) end
-	--: is_function(command.print_build_logs, {  }, { OfNixSearch })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfNixSearch })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfNixSearch })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfNixSearch })
-	function command.offline() return made({ "--offline" }, {}) end
-	--: is_function(command.offline, {  }, { OfNixSearch })
-	function command.option(value, value_2) return made({ "--option", words.text(value), words.text(value_2) }, {  }) end
-	--: is_function(command.option, { String, String }, { OfNixSearch })
-	function command.refresh() return made({ "--refresh" }, {}) end
-	--: is_function(command.refresh, {  }, { OfNixSearch })
-	function command.repair() return made({ "--repair" }, {}) end
-	--: is_function(command.repair, {  }, { OfNixSearch })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfNixSearch })
-	function command.expr(value) return made({ "--expr", words.text(value) }, {  }) end
-	--: is_function(command.expr, { String }, { OfNixSearch })
-	function command.file(value) return made({ "--file", value.path }, { value }) end
-	--: is_function(command.file, { Place }, { OfNixSearch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixSearch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ words.text(value) }, {})
+	end
+	function command.exclude(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--exclude", words.text(value) }, {  })
+	end
+	function command.json()
+		--: returns(OfNixSearch)
+		return made({ "--json" }, {})
+	end
+	function command.no_pretty()
+		--: returns(OfNixSearch)
+		return made({ "--no-pretty" }, {})
+	end
+	function command.pretty()
+		--: returns(OfNixSearch)
+		return made({ "--pretty" }, {})
+	end
+	function command.arg(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixSearch)
+		return made({ "--arg", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.arg_from_file(value, value_2)
+		--: is(value, String); is(value_2, Place)
+		--: returns(OfNixSearch)
+		return made({ "--arg-from-file", words.text(value), value_2.path }, { value_2 })
+	end
+	function command.arg_from_stdin(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--arg-from-stdin", words.text(value) }, {  })
+	end
+	function command.argstr(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixSearch)
+		return made({ "--argstr", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.debugger()
+		--: returns(OfNixSearch)
+		return made({ "--debugger" }, {})
+	end
+	function command.eval_store(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--eval-store", words.text(value) }, {  })
+	end
+	function command.impure()
+		--: returns(OfNixSearch)
+		return made({ "--impure" }, {})
+	end
+	function command.include(value)
+		--: is(value, Place)
+		--: returns(OfNixSearch)
+		return made({ "--include", value.path }, { value })
+	end
+	function command.override_flake(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixSearch)
+		return made({ "--override-flake", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.commit_lock_file()
+		--: returns(OfNixSearch)
+		return made({ "--commit-lock-file" }, {})
+	end
+	function command.inputs_from(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--inputs-from", words.text(value) }, {  })
+	end
+	function command.no_registries()
+		--: returns(OfNixSearch)
+		return made({ "--no-registries" }, {})
+	end
+	function command.no_update_lock_file()
+		--: returns(OfNixSearch)
+		return made({ "--no-update-lock-file" }, {})
+	end
+	function command.no_write_lock_file()
+		--: returns(OfNixSearch)
+		return made({ "--no-write-lock-file" }, {})
+	end
+	function command.output_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixSearch)
+		return made({ "--output-lock-file", value.path }, { value })
+	end
+	function command.override_input(value, value_2)
+		--: is(value, Place); is(value_2, String)
+		--: returns(OfNixSearch)
+		return made({ "--override-input", value.path, words.text(value_2) }, { value })
+	end
+	function command.recreate_lock_file()
+		--: returns(OfNixSearch)
+		return made({ "--recreate-lock-file" }, {})
+	end
+	function command.reference_lock_file(value)
+		--: is(value, Place)
+		--: returns(OfNixSearch)
+		return made({ "--reference-lock-file", value.path }, { value })
+	end
+	function command.update_input(value)
+		--: is(value, Place)
+		--: returns(OfNixSearch)
+		return made({ "--update-input", value.path }, { value })
+	end
+	function command.debug()
+		--: returns(OfNixSearch)
+		return made({ "--debug" }, {})
+	end
+	function command.log_format(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--log-format", words.text(value) }, {  })
+	end
+	function command.print_build_logs()
+		--: returns(OfNixSearch)
+		return made({ "--print-build-logs" }, {})
+	end
+	function command.quiet()
+		--: returns(OfNixSearch)
+		return made({ "--quiet" }, {})
+	end
+	function command.verbose()
+		--: returns(OfNixSearch)
+		return made({ "--verbose" }, {})
+	end
+	function command.help()
+		--: returns(OfNixSearch)
+		return made({ "--help" }, {})
+	end
+	function command.offline()
+		--: returns(OfNixSearch)
+		return made({ "--offline" }, {})
+	end
+	function command.option(value, value_2)
+		--: is(value, String); is(value_2, String)
+		--: returns(OfNixSearch)
+		return made({ "--option", words.text(value), words.text(value_2) }, {  })
+	end
+	function command.refresh()
+		--: returns(OfNixSearch)
+		return made({ "--refresh" }, {})
+	end
+	function command.repair()
+		--: returns(OfNixSearch)
+		return made({ "--repair" }, {})
+	end
+	function command.version()
+		--: returns(OfNixSearch)
+		return made({ "--version" }, {})
+	end
+	function command.expr(value)
+		--: is(value, String)
+		--: returns(OfNixSearch)
+		return made({ "--expr", words.text(value) }, {  })
+	end
+	function command.file(value)
+		--: is(value, Place)
+		--: returns(OfNixSearch)
+		return made({ "--file", value.path }, { value })
+	end
 	M.search = command
 end
 
@@ -500,23 +911,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixStoreCat)
 		return { is = "nix store cat", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixStoreCat })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixStoreCat))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "store", "cat" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixStoreCat) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixStoreCat })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixStoreCat })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixStoreCat })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfNixStoreCat })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixStoreCat)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixStoreCat)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixStoreCat)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfNixStoreCat)
+		return made({ "--help" }, {})
+	end
 	M.store_cat = command
 end
 
@@ -527,23 +950,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixStoreDiffClosures)
 		return { is = "nix store diff-closures", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixStoreDiffClosures })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixStoreDiffClosures))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix", { "store", "diff-closures" }, list)
-	 end
-	--: is_function(command.call, { List(OfNixStoreDiffClosures) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixStoreDiffClosures })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixStoreDiffClosures })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixStoreDiffClosures })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfNixStoreDiffClosures })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixStoreDiffClosures)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixStoreDiffClosures)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixStoreDiffClosures)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfNixStoreDiffClosures)
+		return made({ "--help" }, {})
+	end
 	M.store_diff_closures = command
 end
 

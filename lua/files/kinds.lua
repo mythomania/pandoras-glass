@@ -43,16 +43,16 @@ for id, endings in pairs(ENDINGS) do for one in endings:gmatch("%S+") do by_endi
 
 function M.ending(name)
 	--: is(name, String)
+	--: returns(String)
 	-- What only begins with a dot has no ending.
 	return texts.fold(name:match("^.+%.([^.%s]+)$") or "")
 end
---: is_function(M.ending, { String }, { String })
 
 function M.of(name)
 	--: is(name, String)
+	--: returns(String)
 	return by_ending[M.ending(name)] or "other"
 end
---: is_function(M.of, { String }, { String })
 
 local ones = {} --: is(ones, Map(String, String))
 for _, one in ipairs(M.all) do ones[one.id] = one.one end
@@ -67,6 +67,7 @@ for letter in SMALL:gmatch("%l") do
 end
 function M.type_text(name)
 	--: is(name, String)
+	--: returns(String)
 	local ending, one = M.ending(name), ones[M.of(name)] or "file"
 	if ending == "" then return "File" end
 	if not ending:find("^%w+$") then return ending .. " " .. one end
@@ -74,6 +75,5 @@ function M.type_text(name)
 	for letter in ending:gmatch("%w") do out[#out + 1] = large[letter] or letter end
 	return table.concat(out) .. " " .. one
 end
---: is_function(M.type_text, { String }, { String })
 
 return M

@@ -37,6 +37,7 @@ local ABOUT = { PROMISED, PROMISED_NAME, HTML, MOZ_URL }
 -- Of all types that fit, in the order in which they are tried.
 local function candidates(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(List(String))
 	local out, text = {}, selections.text_type(types)
 	--: is(out, List(String))
 	for _, one in ipairs(FILES) do if types[one] then out[#out + 1] = one end end
@@ -57,31 +58,31 @@ local function candidates(types)
 	if #out == 0 and types[HTML] then out[1] = HTML end
 	return out
 end
---: is_function(candidates, { Map(String, Boolean) }, { List(String) })
 
 function M.type_of(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(Optional(String))
 	return candidates(types)[1]
 end
---: is_function(M.type_of, { Map(String, Boolean) }, { Optional(String) })
 
 function M.picture_types(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(candidates(types)) do if one:find("^image/") or one:find(ANY) then out[#out + 1] = one end end
 	return out
 end
---: is_function(M.picture_types, { Map(String, Boolean) }, { List(String) })
 
 function M.name_type(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(Optional(String))
 	return types[PROMISED_NAME] and PROMISED_NAME or nil
 end
---: is_function(M.name_type, { Map(String, Boolean) }, { Optional(String) })
 
 -- The paths in a list of addresses (RFC 2483), and the first other address.
 function M.addresses(list)
 	--: is(list, String)
+	--: returns(List(String), Optional(String))
 	local paths, other = {}, nil
 	--: is(paths, List(String))
 	--: is(other, Optional(String))
@@ -96,27 +97,27 @@ function M.addresses(list)
 	end
 	return paths, other
 end
---: is_function(M.addresses, { String }, { List(String), Optional(String) })
 
 -- Firefox writes UTF-16, without a mark.
 local function plain(data)
 	--: is(data, String)
+	--: returns(String)
 	if data:find("%z") then data = encodings.decoded(data, "utf-16le") end
 	return (data:gsub("%z", ""))
 end
---: is_function(plain, { String }, { String })
 M.plain = plain
 
 local function is_address(text)
 	--: is(text, String)
+	--: returns(Boolean)
 	return text:find("^%a[%w+.-]*:%S+$") ~= nil and not text:find("^[Dd][Aa][Tt][Aa]:") and not text:find("^[Bb][Ll][Oo][Bb]:") and #text < 8192
 end
---: is_function(is_address, { String }, { Boolean })
 
 local NAMED = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " " } --: is(NAMED, Map(String, String))
 -- An attribute of the first tag with this name.
 local function attribute(html, tag, name)
 	--: is(html, String); is(tag, String); is(name, String)
+	--: returns(Optional(String))
 	local inside = html:match("<" .. tag .. "%s([^>]*)>")
 	if not inside then return nil end
 	inside = " " .. inside
@@ -128,13 +129,13 @@ local function attribute(html, tag, name)
 		return code < 128 and string.char(code) or "&#" .. one .. ";"
 	end))
 end
---: is_function(attribute, { String, String, String }, { Optional(String) })
 
 -- What data of one of ABOUT adds to what is known.
 local function add_about(about, mime, data)
 	--: is(about, About)
 	--: is(mime, String)
 	--: is(data, String)
+	--: returns()
 	local text = plain(data)
 	if mime == PROMISED then
 		local address = text:match("^%s*(.-)%s*$") or ""
@@ -152,24 +153,25 @@ local function add_about(about, mime, data)
 		if title and title ~= "" then about.title = title end
 	end
 end
---: is_function(add_about, { About, String, String }, {})
 
 function M.about(types)
 	--: is(types, Map(String, Boolean))
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(ABOUT) do if types[one] then out[#out + 1] = one end end
 	return out
 end
---: is_function(M.about, { Map(String, Boolean) }, { List(String) })
 
 -- Reads what is known about it, but a file has its own name. read(told)
 local function read_about(given, tools, told)
 	--: is(given, selections.Given)
 	--: is(tools, Tools)
 	--: is(told, Function({ About }, {}))
+	--: returns()
 	local about, all = {}, M.about(given.types) --: is(about, About)
 	local function go_on(i)
 		--: is(i, Number)
+		--: returns()
 		local mime, is_answered = all[i], false
 		if not mime then return told(about) end
 		local function answer(data)
@@ -182,10 +184,8 @@ local function read_about(given, tools, told)
 		given.read(mime, answer)
 		tools.later(function() answer(nil) end)
 	end
-	--: is_function(go_on, { Number }, {})
 	go_on(1)
 end
---: is_function(read_about, { selections.Given, Tools, Function({ About }, {}) }, {})
 
 function M.take(given, tools, done)
 	--: is(given, selections.Given)
@@ -203,10 +203,10 @@ function M.take(given, tools, done)
 	-- Whether a text is only the address that is known already.
 	local function is_link(text)
 		--: is(text, String)
+		--: returns(Boolean)
 		local one = text:match("^%s*(%S+)%s*$")
 		return one ~= nil and is_address(one) and (one == address or one == about.link or one == about.picture)
 	end
-	--: is_function(is_link, { String }, { Boolean })
 	local function go_on(at)
 		--: is(at, Number)
 		local mime = tried[at]
@@ -217,6 +217,7 @@ function M.take(given, tools, done)
 		local is_text = mime == selections.text_type(given.types)
 		local function came_in(data)
 			--: is(data, Optional(String))
+			--: returns()
 			local came = {}
 			--: is(came, List(Came))
 			if not data or data == "" then return go_on(at + 1) end
@@ -239,7 +240,6 @@ function M.take(given, tools, done)
 			end
 			if #came > 0 then finish(came) else go_on(at + 1) end
 		end
-		--: is_function(came_in, { Optional(String) }, {})
 		if is_text then selections.read_text(given, came_in) else given.read(mime, came_in) end
 	end
 	read_about(given, tools, function(found)

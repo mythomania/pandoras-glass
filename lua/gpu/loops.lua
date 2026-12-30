@@ -27,12 +27,12 @@ local function giver(block, id, op)
 	--: is(block, Block)
 	--: is(id, Number)
 	--: is(op, Number)
+	--: returns(Optional(Step))
 	for _, step in ipairs(block.steps) do
 		if step.op == op and step.words[2] == id then return step end
 	end
 	return nil
 end
---: is_function(giver, { Block, Number, Number }, { Optional(Step) })
 
 -- Why a loop might not end, or nil. blocks: of its function, by id
 local function unending(first, blocks, list, constants)
@@ -40,6 +40,7 @@ local function unending(first, blocks, list, constants)
 	--: is(blocks, Map(Number, Block))
 	--: is(list, List(Block))
 	--: is(constants, Map(Number, Number))
+	--: returns(Optional(String))
 	local loop = first.loop
 	if not loop then return "it goes back without a loop" end
 	local test, again, after = blocks[first.to[1] or 0], blocks[loop.next], blocks[loop.after]
@@ -87,7 +88,6 @@ local function unending(first, blocks, list, constants)
 	if starts ~= 1 or counts ~= 1 or not is_own then return "a loop doesn't count" end
 	return nil
 end
---: is_function(unending, { Block, Map(Number, Block), List(Block), Map(Number, Number) }, { Optional(String) })
 
 return function(words)
 	--: is(words, List(Number))
@@ -148,6 +148,7 @@ return function(words)
 	--: is(state, Map(Number, String))
 	local function repeats(id)
 		--: is(id, Number)
+		--: returns(Boolean)
 		if state[id] == "running" then return true end
 		if state[id] then return false end
 		state[id] = "running"
@@ -157,7 +158,6 @@ return function(words)
 		state[id] = "done"
 		return false
 	end
-	--: is_function(repeats, { Number }, { Boolean })
 	for id in pairs(calls) do
 		if repeats(id) then return "a function calls itself" end
 	end

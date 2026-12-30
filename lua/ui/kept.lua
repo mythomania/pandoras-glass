@@ -158,9 +158,9 @@ end
 
 function Kept:stroke(how)
 	--: is(how, String)
+	--: returns()
 	for _, field in pairs(self.store.fields) do field.on:together(how == "begins", how == "gives up") end
 end
---: is_function(Kept.stroke, { Kept, String }, {})
 
 function Kept:state()
 	local all = self.store.states
@@ -175,10 +175,10 @@ function Kept:timers() return self.store.timers end
 
 function Kept:guest(is_quiet)
 	--: is(is_quiet, Boolean)
+	--: returns(elements.Guest)
 	local own = self
 	return { stroke = function(how) own:stroke(how) end, at = nil, is_quiet = is_quiet, place = function(name) return own:place(name) end, let_go = function(name) own:let_go(name) end, state = own:state(), timers = own:timers(), asking = own:asking() }
 end
---: is_function(Kept.guest, { Kept, Boolean }, { elements.Guest })
 
 -- The focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end

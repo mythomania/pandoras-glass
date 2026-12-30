@@ -25,28 +25,28 @@ local writing = {}
 
 function reading.ao(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.o)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.ao, { wire.Reader }, { List(String) })
 
 function reading.SuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uu)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:u() }
 	--: is(struct, Struct_uu)
 	return struct
 end
---: is_function(reading.SuuE, { wire.Reader }, { Struct_uu })
 
 function reading.aSuuE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_uu))
 	local list = wire.items(from, 8, reading.SuuE)
 	--: is(list, List(Struct_uu))
 	return list
 end
---: is_function(reading.aSuuE, { wire.Reader }, { List(Struct_uu) })
 
 function writing.SuuE(to, value)
 	--: is(to, wire.Writer)
@@ -152,6 +152,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -165,7 +166,6 @@ local function read_onto(old, from)
 		Channels = calls.newer(all.Channels, old.Channels)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

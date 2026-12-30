@@ -46,12 +46,13 @@ local M
 -- Who only has a name.
 function M.new(name)
 	--: is(name, String)
+	--: returns(NewPerson)
 	return { name = name, nicknames = {}, organization = "", position = "", mail_addresses = {}, phone_numbers = {}, postal_addresses = {}, links = {}, birthday = nil, notes = "", labels = {}, picture = nil }
 end
---: is_function(M.new, { String }, { NewPerson })
 
 function M.properties_of(person)
 	--: is(person, Person)
+	--: returns(List(property.Property))
 	local all = { property.title(person.name) }
 	--: is(all, List(property.Property))
 	local function add(kind, text)
@@ -73,19 +74,19 @@ function M.properties_of(person)
 	for _, one in ipairs(person.postal_addresses) do add("postal_address", table.concat({ one.street, one.postal_code, one.city, one.region, one.country }, " ")) end
 	return all
 end
---: is_function(M.properties_of, { Person }, { List(property.Property) })
 
 function M.findable(book)
 	--: is(book, AddressBook)
+	--: returns(finding.Findable(Person))
 	return finding.by_looking(book.list_people, M.properties_of)
 end
---: is_function(M.findable, { AddressBook }, { finding.Findable(Person) })
 
 -- For impls that can tell what has changed without listing all: their Source goes in here.
 M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.Source(Person)))
 
 function M.source(tools, book)
 	--: is(tools, results.Tools); is(book, AddressBook)
+	--: returns(sources.Source(Person))
 	local known, follow_changes, follow, is_heard = M.sources[book], book.follow_changes, nil, nil
 	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
@@ -93,6 +94,5 @@ function M.source(tools, book)
 	return sources.listed({ tools = tools, list = book.list_people, key_of = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
 		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, AddressBook }, { sources.Source(Person) })
 
 return M

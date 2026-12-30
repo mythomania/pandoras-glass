@@ -39,6 +39,7 @@ local TEXT = { is = "text" }
 -- "1setOf (type2 keyword | name(MAX))"
 local function parse(syntax)
 	--: is(syntax, String)
+	--: returns(Attribute)
 	local kinds, attribute = {}, nil
 	--: is(kinds, List(Kind))
 	for one in (syntax:gsub("1setOf", ""):gsub("type%d", "") .. "|"):gmatch("(.-)|") do
@@ -51,10 +52,10 @@ local function parse(syntax)
 	--: is(attribute, Attribute)
 	return attribute
 end
---: is_function(parse, { String }, { Attribute })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Registry)
 	local registry = { groups = {}, enums = {}, tags = {}, group_tags = {}, statuses = {} }
 	--: is(registry, Registry)
 	-- Which has the members of which.
@@ -99,16 +100,15 @@ function M.read(text)
 	end
 	return registry
 end
---: is_function(M.read, { String }, { Registry })
 
 -- "finishings-supported" has the numbers of "finishings".
 local function enum_of(registry, name)
 	--: is(registry, Registry)
 	--: is(name, String)
+	--: returns(Optional(Map(Number, String)))
 	return registry.enums[name] or registry.enums[(name:gsub("%-supported$", ""):gsub("%-default$", ""):gsub("%-ready$", ""):gsub("%-actual$", ""))]
 		or registry.enums[(name:gsub("%-default$", ""):gsub("%-ready$", "")) .. "-supported"]
 end
---: is_function(enum_of, { Registry, String }, { Optional(Map(Number, String)) })
 
 -- Tags by the names that the syntaxes have, where the two differ (RFC 8010, section 3.9).
 local TAGS = { text = "textWithoutLanguage", name = "nameWithoutLanguage", octetString = "octetString", collection = "begCollection" }
@@ -120,13 +120,14 @@ local function type_of(registry, name, attribute)
 	--: is(registry, Registry)
 	--: is(name, String)
 	--: is(attribute, Attribute)
+	--: returns(Type)
 	local list = {}
 	--: is(list, List(Type))
 	local function whole(kind)
 		--: is(kind, Kind)
+		--: returns(Type)
 		return { is = "number", is_whole = true, least = kind.least, most = kind.most }
 	end
-	--: is_function(whole, { Kind }, { Type })
 	local has_text = false
 	for _, kind in ipairs(attribute.kinds) do
 		local called = kind.name
@@ -165,7 +166,6 @@ local function type_of(registry, name, attribute)
 	if attribute.is_many then return { is = "list", of = own } end
 	return own
 end
---: is_function(type_of, { Registry, String, Attribute }, { Type })
 
 -- Writing (RFC 8010, section 3).
 local function short(text)
@@ -183,6 +183,7 @@ local function encode(registry, name, attribute, value)
 	--: is(name, String)
 	--: is(attribute, Optional(Attribute))
 	--: is(value, Json)
+	--: returns(Optional(Number), String, String)
 	local function tag(called)
 		--: is(called, String)
 		return registry.tags[TAGS[called] or called] or 0
@@ -230,7 +231,6 @@ local function encode(registry, name, attribute, value)
 	end
 	return nil, "", ""
 end
---: is_function(encode, { Registry, String, Optional(Attribute), Json }, { Optional(Number), String, String })
 
 function write_attribute(registry, name, attribute, value, is_member)
 	--: is(registry, Registry)
@@ -238,6 +238,7 @@ function write_attribute(registry, name, attribute, value, is_member)
 	--: is(attribute, Optional(Attribute))
 	--: is(value, Json)
 	--: is(is_member, Boolean)
+	--: returns(String)
 	local items = schema.items(value) or { value }
 	local parts = {}
 	--: is(parts, List(String))
@@ -250,7 +251,6 @@ function write_attribute(registry, name, attribute, value, is_member)
 	end
 	return table.concat(parts)
 end
---: is_function(write_attribute, { Registry, String, Optional(Attribute), Json, Boolean }, { String })
 
 -- Reading. A value says itself what it is.
 --: Reader = { text = String, at = Number, registry = Registry }
@@ -260,6 +260,7 @@ local function value_at(self, tag, name, length, attribute)
 	--: is(name, String)
 	--: is(length, Number)
 	--: is(attribute, Optional(Attribute))
+	--: returns(Json)
 	local text, at, tags = self.text, self.at, self.registry.tags
 	local bytes = text:sub(at, at + length - 1)
 	self.at = at + length
@@ -316,7 +317,6 @@ local function value_at(self, tag, name, length, attribute)
 	elseif tag < 0x20 then return NULL end
 	return bytes
 end
---: is_function(value_at, { Reader, Number, String, Number, Optional(Attribute) }, { Json })
 
 -- By the group that an attribute comes in: where the registry has it.
 local COLLECTIONS = { ["operation-attributes"] = { "Operation" }, ["job-attributes"] = { "Job Status", "Job Template", "Job Description" }, ["printer-attributes"] = { "Printer Description", "Printer Status", "Job Template" },
@@ -327,18 +327,19 @@ local function attribute_of(registry, group, name)
 	--: is(registry, Registry)
 	--: is(group, String)
 	--: is(name, String)
+	--: returns(Optional(Attribute))
 	for _, one in ipairs(COLLECTIONS[group] or {}) do
 		local own = (registry.groups[one] or {})[name]
 		if own then return own end
 	end
 	return nil
 end
---: is_function(attribute_of, { Registry, String, String }, { Optional(Attribute) })
 
 -- The status, and the groups by name, each a list of records.
 function M.parse(registry, text)
 	--: is(registry, Registry)
 	--: is(text, String)
+	--: returns(Optional(Number), Optional(Map(String, List(Json))))
 	local status = packets.number_at(text, 3, 2)
 	if not status or #text < 9 then return nil end
 	local self = { text = text, at = 9, registry = registry }
@@ -387,7 +388,6 @@ function M.parse(registry, text)
 	end
 	return status, out
 end
---: is_function(M.parse, { Registry, String }, { Optional(Number), Optional(Map(String, List(Json))) })
 
 -- What the text of RFC 8011, section 4, and its extensions say of single operations. Everything else is unknown.
 local HAS_DOCUMENT = { ["Print-Job"] = true, ["Send-Document"] = true, ["Validate-Job"] = false }
@@ -401,10 +401,12 @@ local HAS_SUBSCRIPTION = { ["Create-Printer-Subscriptions"] = true, ["Create-Job
 local function describe(registry, can)
 	--: is(registry, Registry)
 	--: is(can, Optional(Fields))
+	--: returns(services.Service, Map(String, Number))
 	local own = can or NONE
 	local function record(group, narrow)
 		--: is(group, String)
 		--: is(narrow, Boolean)
+		--: returns(types.Record)
 		local fields = {}
 		--: is(fields, List(types.Field))
 		for name, attribute in pairs(registry.groups[group] or {}) do
@@ -429,7 +431,6 @@ local function describe(registry, can)
 		table.sort(fields, function(a, b) return a.name < b.name end)
 		return { is = "record", fields = fields, others = types.anything("a printer can have more") }
 	end
-	--: is_function(record, { String, Boolean }, { types.Record })
 	local names, numbers, operations = {}, {}, {}
 	--: is(names, types.Names); is(numbers, Map(String, Number)); is(operations, List(services.Operation))
 	names["Job"] = record("Job Template", true)
@@ -484,7 +485,6 @@ local function describe(registry, can)
 	local called = own["printer-name"]
 	return { name = type(called) == "string" and called or "IPP", about = "", operations = operations, names = names, gaps = {} }, numbers
 end
---: is_function(describe, { Registry, Optional(Fields) }, { services.Service, Map(String, Number) })
 M.describe = describe
 
 function M.request(registry, number, options, arguments)
@@ -492,6 +492,7 @@ function M.request(registry, number, options, arguments)
 	--: is(number, Number)
 	--: is(options, Options)
 	--: is(arguments, services.Arguments)
+	--: returns(String)
 	local parts = { "\2\0", packets.number(number, 2), "\0\0\0\1", "\1" }
 	--: is(parts, List(String))
 	local function add(group, name, value)
@@ -531,7 +532,6 @@ function M.request(registry, number, options, arguments)
 	local document = rest.document
 	return table.concat(parts) .. "\3" .. (type(document) == "string" and document or "")
 end
---: is_function(M.request, { Registry, Number, Options, services.Arguments }, { String })
 
 function M.connect(tools, reach, registry, options, done)
 	--: is(tools, routes.Tools)
@@ -539,6 +539,7 @@ function M.connect(tools, reach, registry, options, done)
 	--: is(registry, Registry)
 	--: is(options, Options)
 	--: is(done, Done)
+	--: returns(Function({}, {}))
 	local BYTES = { is = "bytes" }
 	--: is(BYTES, Type)
 	local inner = { name = "", about = "", operations = { { name = "ask", about = "", takes = { is = "record", fields = { { name = "body", type = BYTES, is_required = true } }, others = nil }, gives = BYTES, effect = "unknown", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
@@ -549,6 +550,7 @@ function M.connect(tools, reach, registry, options, done)
 		--: is(number, Number)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
+		--: returns(services.Call)
 		local text, why = attempt(function() return M.request(registry, number, options, arguments) end)
 		if not text then
 			tools.wake(function() hearing.ended({ is = "wrong", problems = { why or "" } }) end, tools.now_ms())
@@ -575,7 +577,6 @@ function M.connect(tools, reach, registry, options, done)
 			hearing.ended({ is = "refused", code = name, why = reason, value = value })
 		end })
 	end
-	--: is_function(ask, { Number, services.Arguments, services.Hearing }, { services.Call })
 	local call = ask(0x000B, { ["requested-attributes"] = { is = "list", items = { "all", "media-col-database" } } }, { ended = function(outcome)
 		if outcome.is ~= "answer" then
 			local why = outcome.is
@@ -603,6 +604,5 @@ function M.connect(tools, reach, registry, options, done)
 	end })
 	return call.stop
 end
---: is_function(M.connect, { routes.Tools, streams.Reach, Registry, Options, Done }, { Function({}, {}) })
 
 return M

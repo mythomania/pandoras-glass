@@ -37,6 +37,7 @@ function M.around(looks, path, small)
 	--: is(looks, Looks)
 	--: is(path, String)
 	--: is(small, Small)
+	--: returns(Small)
 	local function around(begins, read, side, told)
 		--: is(begins, String)
 		--: is(read, Function({ results.Told(String) }, {}))
@@ -86,7 +87,6 @@ function M.around(looks, path, small)
 	--: is(around, Small)
 	return around
 end
---: is_function(M.around, { Looks, String, Small }, { Small })
 
 -- As large as a list shows them, so that what was kept for one is found; and more than any that is kept.
 local ASKED, MOST = 320, 1024

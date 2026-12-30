@@ -93,6 +93,7 @@ end
 
 local function read_argument(reading)
 	--: is(reading, Reading)
+	--: returns(Argument)
 	local token = reading.items[reading.at]
 	local kind = token and token.kind or ""
 	local negative = accept(reading, "-")
@@ -117,7 +118,6 @@ local function read_argument(reading)
 	end
 	return { kind = "name", text = path, number = 0 }
 end
---: is_function(read_argument, { Reading }, { Argument })
 
 -- The arguments in parentheses after a name.
 local function read_arguments(reading)
@@ -152,6 +152,7 @@ end
 
 local function evidence_of(reading, how, arguments)
 	--: is(reading, Reading); is(how, String); is(arguments, List(Argument))
+	--: returns(Evidence)
 	local source, place = arguments[1], arguments[2]
 	if not source or not place or source.kind ~= "string" or place.kind ~= "string" then
 		fail(reading, how .. " takes a source with its version, and a place, both in quotes")
@@ -160,7 +161,6 @@ local function evidence_of(reading, how, arguments)
 	local name, version = source.text:match("^(.*) (%S+)$")
 	return { how = how, source = name or source.text, version = version or "", place = place.text }
 end
---: is_function(evidence_of, { Reading, String, List(Argument) }, { Evidence })
 
 function claims.read(path, text)
 	--: is(path, String); is(text, String)

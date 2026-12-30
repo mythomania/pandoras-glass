@@ -34,14 +34,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -49,20 +49,22 @@ end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_rows.Row, Row))
 	local function note(value)
 		--: is(value, program_rows.Row)
+		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties), pause = value.pause, go_on = value.go_on, ask_to_end = value.ask_to_end, end_now = value.end_now } --: is(own, Row)
 		if keeps(watcher, "Text.text") then Row_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { program_rows.Row }, { Row })
 	local function unwrap(value)
 		--: is(value, program_rows.Row)
+		--: returns(program_rows.Row)
 		return Row_originals[value] or value
 	end
-	--: is_function(unwrap, { program_rows.Row }, { program_rows.Row })
 	local function wrap(value)
 		--: is(value, program_rows.Row)
+		--: returns(program_rows.Row)
 		local own_pause = value.pause
 		local own_go_on = value.go_on
 		local own_ask_to_end = value.ask_to_end
@@ -94,10 +96,8 @@ function kinds.Row(watcher)
 		Row_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { program_rows.Row }, { program_rows.Row })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Row, { Watcher }, { watching.Kind(program_rows.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
 	return watching.fields("Row", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -111,28 +111,28 @@ end
 
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_rows.Changes, Changes))
 	local function note(value)
 		--: is(value, program_rows.Changes)
+		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).note(value.rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
-	--: is_function(note, { program_rows.Changes }, { Changes })
 	local function unwrap(value)
 		--: is(value, program_rows.Changes)
+		--: returns(program_rows.Changes)
 		return { rows = watching.list(kinds.Row(watcher)).unwrap(value.rows), gone = value.gone }
 	end
-	--: is_function(unwrap, { program_rows.Changes }, { program_rows.Changes })
 	local function wrap(value)
 		--: is(value, program_rows.Changes)
+		--: returns(program_rows.Changes)
 		return {
 			rows = watching.list(kinds.Row(watcher)).wrap(value.rows),
 			gone = value.gone,
 		}
 	end
-	--: is_function(wrap, { program_rows.Changes }, { program_rows.Changes })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Changes, { Watcher }, { watching.Kind(program_rows.Changes, Changes) })
 function texts.Changes(value)
 	--: is(value, Changes)
 	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
@@ -145,13 +145,15 @@ end
 
 function kinds.Listing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(program_rows.Listing, program_rows.Listing))
 	local function unwrap(value)
 		--: is(value, program_rows.Listing)
+		--: returns(program_rows.Listing)
 		return Listing_originals[value] or value
 	end
-	--: is_function(unwrap, { program_rows.Listing }, { program_rows.Listing })
 	local function wrap(value)
 		--: is(value, program_rows.Listing)
+		--: returns(program_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_follow_changes = value.follow_changes
@@ -178,10 +180,8 @@ function kinds.Listing(watcher)
 		Listing_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { program_rows.Listing }, { program_rows.Listing })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Listing, { Watcher }, { watching.Kind(program_rows.Listing, program_rows.Listing) })
 function texts.Listing(_)
 	--: is(_, program_rows.Listing)
 	return "Listing"
@@ -196,22 +196,22 @@ end
 function M.Row(value, watcher)
 	--: is(value, program_rows.Row)
 	--: is(watcher, Watcher)
+	--: returns(program_rows.Row)
 	return kinds.Row(watcher).wrap(value)
 end
---: is_function(M.Row, { program_rows.Row, Watcher }, { program_rows.Row })
 
 function M.Listing(value, watcher)
 	--: is(value, program_rows.Listing)
 	--: is(watcher, Watcher)
+	--: returns(program_rows.Listing)
 	return kinds.Listing(watcher).wrap(value)
 end
---: is_function(M.Listing, { program_rows.Listing, Watcher }, { program_rows.Listing })
 
 function M.whole_Row(value)
 	--: is(value, Row)
+	--: returns(Optional(program_rows.Row))
 	return Row_whole[value]
 end
---: is_function(M.whole_Row, { Row }, { Optional(program_rows.Row) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -240,6 +240,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "program_rows.Row.pause" then
@@ -258,7 +259,6 @@ function M.to_text(call)
 		return texts.Listing(call.on) .. ": follow_changes()" .. watching.heard_text(texts.Changes)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

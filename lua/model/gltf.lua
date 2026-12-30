@@ -61,62 +61,63 @@ local NONE = {}
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return nil
 end
---: is_function(fields_of, { Optional(Json) }, { Optional(Map(String, Json)) })
 
 local function items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return nil
 end
---: is_function(items_of, { Optional(Json) }, { Optional(List(Json)) })
 
 local function text_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	if type(value) == "string" then return value end
 	return nil
 end
---: is_function(text_of, { Optional(Json) }, { Optional(String) })
 
 -- json.read gives only finite numbers.
 local function number_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	if type(value) == "number" then return value end
 	return nil
 end
---: is_function(number_of, { Optional(Json) }, { Optional(Number) })
 
 -- A count, an offset or a length.
 local function whole_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	if type(value) == "number" and value >= 0 and value < MOST_WHOLE and value % 1 == 0 then return value end
 	return nil
 end
---: is_function(whole_of, { Optional(Json) }, { Optional(Number) })
 
 -- These three: `default` if the field is missing, and nil if it's there and wrong.
 local function whole_or(value, default)
 	--: is(value, Optional(Json))
 	--: is(default, Number)
+	--: returns(Optional(Number))
 	if value == nil then return default end
 	return whole_of(value)
 end
---: is_function(whole_or, { Optional(Json), Number }, { Optional(Number) })
 
 local function number_or(value, default)
 	--: is(value, Optional(Json))
 	--: is(default, Number)
+	--: returns(Optional(Number))
 	if value == nil then return default end
 	return number_of(value)
 end
---: is_function(number_or, { Optional(Json), Number }, { Optional(Number) })
 
 local function numbers_or(value, count, default)
 	--: is(value, Optional(Json))
 	--: is(count, Number)
 	--: is(default, List(Number))
+	--: returns(Optional(List(Number)))
 	if value == nil then return default end
 	local items = items_of(value)
 	if not items or #items ~= count then return nil end
@@ -128,17 +129,16 @@ local function numbers_or(value, count, default)
 	end
 	return numbers
 end
---: is_function(numbers_or, { Optional(Json), Number, List(Number) }, { Optional(List(Number)) })
 
 -- The place in a list of `count` items that a glTF index names, counted from 1.
 local function index_of(value, count)
 	--: is(value, Optional(Json))
 	--: is(count, Number)
+	--: returns(Optional(Number))
 	local index = whole_of(value)
 	if index and index < count then return index + 1 end
 	return nil
 end
---: is_function(index_of, { Optional(Json), Number }, { Optional(Number) })
 
 local function name_of(fields)
 	--: is(fields, Map(String, Json))
@@ -150,16 +150,17 @@ local function number_at(text, at, size)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Number)
 	local a, b, c, d = byte(text, at + 1, at + size)
 	return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
---: is_function(number_at, { String, Number, Number }, { Number })
 
 -- The names of folders and a file that a relative URI leads through, or nil if it leads anywhere else than below
 -- the folder it starts from: another scheme, a root, a drive, "..". Also nil for what no file is named on some system.
 -- "?" and "#" are taken as letters of a name, since files are written with such names and it's no way out.
 local function check_name(address)
 	--: is(address, String)
+	--: returns(Optional(List(String)))
 	if address:find("^%a[%w+.-]*:") then return nil end
 	local decoded = percent.decoded(address)
 	if decoded == "" or decoded:find("[%z\\]") or decoded:find("^/") or decoded:find("^%a[%w+.-]*:") then return nil end
@@ -171,18 +172,17 @@ local function check_name(address)
 	end
 	return names
 end
---: is_function(check_name, { String }, { Optional(List(String)) })
 
 -- The bytes of a `data:` URI (RFC 2397), or nil if it isn't one.
 local function decode_data(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	if address:sub(1, 5):lower() ~= "data:" then return nil end
 	local comma = address:find(",", 1, true)
 	if not comma then return nil end
 	if address:sub(6, comma - 1):lower():find(";base64$") then return hash.from_base64(address:sub(comma + 1)) end
 	return percent.decoded(address:sub(comma + 1))
 end
---: is_function(decode_data, { String }, { Optional(String) })
 
 local function is_data(address)
 	--: is(address, String)
@@ -192,6 +192,7 @@ end
 -- The JSON of a file, and where the binary chunk of a `.glb` lies.
 local function open(source)
 	--: is(source, Source)
+	--: returns(Optional(Container), Optional(String))
 	local size = source.size
 	if not (size >= 0 and size < MOST_WHOLE and size % 1 == 0) then return nil, NOT_GLTF end
 	local head = size >= 12 and source.read(0, 12) or nil
@@ -232,7 +233,6 @@ local function open(source)
 	end
 	return { text = text, bin = bin }, nil
 end
---: is_function(open, { Source }, { Optional(Container), Optional(String) })
 
 -- glTF's numbers for the types of components (specification, 3.6.2.2).
 local KINDS = { [5120] = "int8", [5121] = "uint8", [5122] = "int16", [5123] = "uint16", [5125] = "uint32", [5126] = "float32" }
@@ -258,12 +258,12 @@ local INTERPOLATIONS = { LINEAR = "linear", STEP = "step", CUBICSPLINE = "cubic"
 local function rule(parts, kinds)
 	--: is(parts, List(Number))
 	--: is(kinds, Map(String, String))
+	--: returns(Rule)
 	local allowed = {}
 	--: is(allowed, Map(Number, Boolean))
 	for _, count in ipairs(parts) do allowed[count] = true end
 	return { parts = allowed, kinds = kinds }
 end
---: is_function(rule, { List(Number), Map(String, String) }, { Rule })
 
 -- What the specification's tables allow (3.7.2.1 for attributes, 3.7.2.2 for morph targets, 3.11 for animations),
 -- together with what KHR_mesh_quantization adds to them. By the name without the number of its set.
@@ -303,6 +303,7 @@ local PATHS = {
 local function find_attribute(name, rules)
 	--: is(name, String)
 	--: is(rules, Map(String, Rule))
+	--: returns(Optional(String), Optional(Rule))
 	local found = rules[name]
 	if found and not NUMBERED[name] then return name:lower(), found end
 	local set, number = name:match("^(%u+)_(%d+)$")
@@ -311,7 +312,6 @@ local function find_attribute(name, rules)
 	if found and NUMBERED[set] then return set:lower() .. "_" .. number, found end
 	return nil, nil
 end
---: is_function(find_attribute, { String, Map(String, Rule) }, { Optional(String), Optional(Rule) })
 
 -- The texts for `lacks`: for one part, and for several, after their number.
 local TEXTS = {
@@ -350,6 +350,7 @@ local SAID_MINOR = { KHR_lights_punctual = "The file's lights are ignored." }
 -- A name from the file, for a message: without control characters and not longer than a line.
 local function quote(name)
 	--: is(name, String)
+	--: returns(String)
 	local clean = name:gsub("[%z\1-\31\127]", "")
 	if #clean > 80 then
 		-- Not in the middle of a character of several bytes.
@@ -359,13 +360,13 @@ local function quote(name)
 	end
 	return "“" .. clean .. "”"
 end
---: is_function(quote, { String }, { String })
 
 local function build(root, source, bin, most_made)
 	--: is(root, Map(String, Json))
 	--: is(source, Source)
 	--: is(bin, Optional(Range))
 	--: is(most_made, Number)
+	--: returns(scenes.Scene)
 
 	local counts, details, kinds = {}, {}, {}
 	--: is(counts, Map(String, Number))
@@ -438,6 +439,7 @@ local function build(root, source, bin, most_made)
 	-- A buffer view, or nil, the kind of lack and what is wrong.
 	local function read_buffer_view(value)
 		--: is(value, Optional(Json))
+		--: returns(Optional(BufferView), String, String)
 		local position = index_of(value, #file_views)
 		local fields = fields_of(position and file_views[position] or nil)
 		if not fields then return nil, "damaged", "a buffer view that doesn't exist" end
@@ -457,13 +459,13 @@ local function build(root, source, bin, most_made)
 		end
 		return { buffer = index, at = at, size = size, stride = stride }, "", ""
 	end
-	--: is_function(read_buffer_view, { Optional(Json) }, { Optional(BufferView), String, String })
 
 	-- Bytes of a buffer that this process can read, or nil.
 	local function read_bytes(index, at, count)
 		--: is(index, Number)
 		--: is(at, Number)
 		--: is(count, Number)
+		--: returns(Optional(String))
 		local buffer = buffers[index]
 		if not buffer then return nil end
 		if buffer.from == "made" then
@@ -475,7 +477,6 @@ local function build(root, source, bin, most_made)
 		end
 		return nil
 	end
-	--: is_function(read_bytes, { Number, Number, Number }, { Optional(String) })
 
 	local function is_beside(index)
 		--: is(index, Number)
@@ -491,6 +492,7 @@ local function build(root, source, bin, most_made)
 		--: is(count, Number)
 		--: is(stride, Number)
 		--: is(element, Number)
+		--: returns(Optional(String), String, String)
 		local fields = fields_of(sparse)
 		local indices, values = fields_of(fields and fields.indices or nil), fields_of(fields and fields.values or nil)
 		local changes = fields and whole_of(fields.count)
@@ -525,10 +527,10 @@ local function build(root, source, bin, most_made)
 		pieces[#pieces + 1] = base:sub(done + 1)
 		return table.concat(pieces), "", ""
 	end
-	--: is_function(replace_sparse, { String, Optional(Json), Number, Number, Number }, { Optional(String), String, String })
 
 	local function read_accessor(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.View), String, String)
 		local kind = KINDS[number_of(fields.componentType) or 0]
 		local parts = PARTS[text_of(fields.type) or ""]
 		local count, offset = whole_of(fields.count), whole_or(fields.byteOffset, 0)
@@ -571,7 +573,6 @@ local function build(root, source, bin, most_made)
 		end
 		return { buffer = make(base), at = 0, stride = stride, count = count, kind = kind, parts = parts, is_normalized = is_normalized }, "", ""
 	end
-	--: is_function(read_accessor, { Map(String, Json) }, { Optional(scenes.View), String, String })
 
 	-- Each accessor is read once, so that what is made for it is made once.
 	local file_accessors = items_of(root.accessors) or NONE
@@ -583,6 +584,7 @@ local function build(root, source, bin, most_made)
 	local function find_view(value, allowed)
 		--: is(value, Optional(Json))
 		--: is(allowed, Rule)
+		--: returns(Optional(scenes.View), String, String)
 		local position = index_of(value, #file_accessors)
 		if not position then return nil, "damaged", "an accessor that doesn't exist" end
 		local view, problem = accessor_views[position], accessor_problems[position]
@@ -604,7 +606,6 @@ local function build(root, source, bin, most_made)
 		end
 		return view, "", ""
 	end
-	--: is_function(find_view, { Optional(Json), Rule }, { Optional(scenes.View), String, String })
 
 	-- Images. Each is read once and reported missing once, however many textures use it.
 	local file_images = items_of(root.images) or NONE
@@ -614,6 +615,7 @@ local function build(root, source, bin, most_made)
 	--: is(is_image_read, Map(Number, Boolean))
 	local function read_image(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.Image), String, String)
 		local address, name, kind = fields.uri, name_of(fields), text_of(fields.mimeType)
 		if type(address) == "string" then
 			if is_data(address) then
@@ -630,9 +632,9 @@ local function build(root, source, bin, most_made)
 		if not view then return nil, problem == "outside" and "texture_outside" or "damaged", why end
 		return { name = name, type = kind, buffer = view.buffer, at = view.at, size = view.size, file = nil }, "", ""
 	end
-	--: is_function(read_image, { Map(String, Json) }, { Optional(scenes.Image), String, String })
 	local function find_image(value)
 		--: is(value, Optional(Json))
+		--: returns(Optional(Number), Boolean)
 		local position = index_of(value, #file_images)
 		if not position then return nil, true end
 		if not is_image_read[position] then
@@ -650,7 +652,6 @@ local function build(root, source, bin, most_made)
 		return image_at[position], false
 	end
 	-- The place of the image in the Scene, or nil; and whether the index itself is wrong.
-	--: is_function(find_image, { Optional(Json) }, { Optional(Number), Boolean })
 
 	local file_textures, file_samplers = items_of(root.textures) or NONE, items_of(root.samplers) or NONE
 	local is_ktx2_said = {}
@@ -659,6 +660,7 @@ local function build(root, source, bin, most_made)
 	-- says then; nil and true if the reference is wrong.
 	local function read_texture(value)
 		--: is(value, Optional(Json))
+		--: returns(Optional(scenes.Texture), Boolean)
 		if value == nil then return nil, false end
 		local info = fields_of(value)
 		local position = index_of(info and info.index or nil, #file_textures)
@@ -721,10 +723,10 @@ local function build(root, source, bin, most_made)
 		return { image = image, set = set, wrap_u = wrap_u, wrap_v = wrap_v, magnify = magnify, minify = minify, between_levels = between_levels,
 			offset = offset, rotation = rotation, scale = scale }, false
 	end
-	--: is_function(read_texture, { Optional(Json) }, { Optional(scenes.Texture), Boolean })
 
 	local function read_material(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.Material))
 		local pbr = fields.pbrMetallicRoughness == nil and EMPTY or fields_of(fields.pbrMetallicRoughness)
 		if not pbr then return nil end
 		local base_color, color_from = numbers_or(pbr.baseColorFactor, 4, { 1, 1, 1, 1 }), pbr.baseColorTexture
@@ -759,7 +761,6 @@ local function build(root, source, bin, most_made)
 			occlusion_texture = occlusion_texture, occlusion_strength = occlusion_strength, emissive = emissive, emissive_texture = emissive_texture,
 			alpha_mode = alpha_mode, alpha_cutoff = alpha_cutoff, is_double_sided = is_double_sided, is_unlit = is_unlit }
 	end
-	--: is_function(read_material, { Map(String, Json) }, { Optional(scenes.Material) })
 
 	local file_materials = items_of(root.materials) or NONE
 	-- VRM 0 says the shader of each material in a list beside them.
@@ -787,6 +788,7 @@ local function build(root, source, bin, most_made)
 		--: is(value, Optional(Json))
 		--: is(rules, Map(String, Rule))
 		--: is(count, Optional(Number))
+		--: returns(Optional(Map(String, scenes.View)), String, String)
 		local fields = fields_of(value)
 		if not fields then return nil, "damaged", "no attributes" end
 		local views = {}
@@ -803,10 +805,10 @@ local function build(root, source, bin, most_made)
 		end
 		return views, "", ""
 	end
-	--: is_function(read_attributes, { Optional(Json), Map(String, Rule), Optional(Number) }, { Optional(Map(String, scenes.View)), String, String })
 
 	local function read_primitive(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.Primitive), String, String)
 		local extensions = fields_of(fields.extensions)
 		local attribute_fields = fields_of(fields.attributes)
 		if extensions and extensions.KHR_draco_mesh_compression ~= nil and attribute_fields then
@@ -847,7 +849,6 @@ local function build(root, source, bin, most_made)
 		return { mode = mode, count = position.count, indices = indices, attributes = attributes, targets = targets, material = material,
 			least = nil, most = nil }, "", ""
 	end
-	--: is_function(read_primitive, { Map(String, Json) }, { Optional(scenes.Primitive), String, String })
 
 	local meshes, mesh_at = {}, {}
 	--: is(meshes, List(scenes.Mesh))
@@ -885,6 +886,7 @@ local function build(root, source, bin, most_made)
 
 	local function read_camera(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.Camera))
 		local name, perspective, orthographic = name_of(fields), fields_of(fields.perspective), fields_of(fields.orthographic)
 		if fields.type == "perspective" and perspective then
 			local field, near = number_of(perspective.yfov), number_of(perspective.znear)
@@ -909,7 +911,6 @@ local function build(root, source, bin, most_made)
 		end
 		return nil
 	end
-	--: is_function(read_camera, { Map(String, Json) }, { Optional(scenes.Camera) })
 
 	local cameras, camera_at = {}, {}
 	--: is(cameras, List(scenes.Camera))
@@ -934,6 +935,7 @@ local function build(root, source, bin, most_made)
 	--: is(skin_at, Map(Number, Number))
 	local function read_skin(fields)
 		--: is(fields, Map(String, Json))
+		--: returns(Optional(scenes.Skin), String)
 		local joints = {}
 		--: is(joints, List(Number))
 		for _, raw in ipairs(items_of(fields.joints) or NONE) do
@@ -957,7 +959,6 @@ local function build(root, source, bin, most_made)
 		end
 		return { name = name_of(fields), joints = joints, inverse_bind = inverse_bind, root = root_node }, ""
 	end
-	--: is_function(read_skin, { Map(String, Json) }, { Optional(scenes.Skin), String })
 	for position, raw in ipairs(items_of(root.skins) or NONE) do
 		local fields = fields_of(raw)
 		local skin, why = nil, "not an object"
@@ -988,12 +989,12 @@ local function build(root, source, bin, most_made)
 		--: is(at, Map(Number, Number))
 		--: is(position, Number)
 		--: is(what, String)
+		--: returns(Optional(Number))
 		if value == nil then return nil end
 		local in_file = index_of(value, count)
 		if not in_file then lack_node(position, what .. " that doesn't exist") end
 		return in_file and at[in_file]
 	end
-	--: is_function(find, { Optional(Json), Number, Map(Number, Number), Number, String }, { Optional(Number) })
 	for position, raw in ipairs(file_nodes) do
 		local fields = fields_of(raw)
 		if not fields then
@@ -1086,6 +1087,7 @@ local function build(root, source, bin, most_made)
 		--: is(channels, List(scenes.Channel))
 		local function read_channel(channel)
 			--: is(channel, Map(String, Json))
+			--: returns(Optional(scenes.Channel), String)
 			local target = fields_of(channel.target)
 			local sampler_at = index_of(channel.sampler, #samplers)
 			local sampler = fields_of(sampler_at and samplers[sampler_at] or nil)
@@ -1104,7 +1106,6 @@ local function build(root, source, bin, most_made)
 			if each % 1 ~= 0 or (path ~= "weights" and each ~= 1) then return nil, "not as many values as times" end
 			return { node = node, path = path, times = times, values = values, interpolation = interpolation }, ""
 		end
-		--: is_function(read_channel, { Map(String, Json) }, { Optional(scenes.Channel), String })
 		if fields then
 			for number, raw_channel in ipairs(items_of(fields.channels) or NONE) do
 				local channel_fields = fields_of(raw_channel)
@@ -1180,13 +1181,13 @@ local function build(root, source, bin, most_made)
 	return { nodes = nodes, roots = first and first.roots or {}, places = places, meshes = meshes, materials = materials, images = images,
 		cameras = cameras, skins = skins, animations = animations, buffers = buffers, lacks = lacks, front = vrm_0 and math.pi or 0 }
 end
---: is_function(build, { Map(String, Json), Source, Optional(Range), Number }, { scenes.Scene })
 
 -- Why a file that requires this extension can't be shown, or nil if it can.
 local function refuse(name, root, has_bin)
 	--: is(name, String)
 	--: is(root, Map(String, Json))
 	--: is(has_bin, Boolean)
+	--: returns(Optional(String))
 	if READ[name] or name == "KHR_texture_basisu" or name == "EXT_texture_webp" or name == "EXT_texture_avif" then return nil end
 	if name == "KHR_draco_mesh_compression" then
 		-- Shown if every primitive that is compressed also has its bytes uncompressed: then the accessor of its positions has a buffer view.
@@ -1225,12 +1226,12 @@ local function refuse(name, root, has_bin)
 	end
 	return "Can't show this model: the required extension " .. quote(name) .. " isn't supported."
 end
---: is_function(refuse, { String, Map(String, Json), Boolean }, { Optional(String) })
 
 -- The fields of a file's JSON and where its binary chunk lies, or nil, nil and why not. The text of the JSON
 -- is held only in here, so that it can go while the Scene is built.
 local function describe(source)
 	--: is(source, Source)
+	--: returns(Optional(Map(String, Json)), Optional(Range), Optional(String))
 	local container, why = open(source)
 	if not container then return nil, nil, why or NOT_GLTF end
 	if not json.is_utf8(container.text) then return nil, nil, NOT_GLTF end
@@ -1238,11 +1239,11 @@ local function describe(source)
 	if not root then return nil, nil, NOT_GLTF end
 	return root, container.bin, nil
 end
---: is_function(describe, { Source }, { Optional(Map(String, Json)), Optional(Range), Optional(String) })
 
 function M.read(source, most_made)
 	--: is(source, Source)
 	--: is(most_made, Optional(Number))
+	--: returns(Optional(scenes.Scene), Optional(String))
 	local root, bin, why = describe(source)
 	local asset = fields_of(root and root.asset or nil)
 	if not root or not asset then return nil, why or NOT_GLTF end
@@ -1261,10 +1262,10 @@ function M.read(source, most_made)
 	end
 	return build(root, source, bin, most_made or MOST_MADE), nil
 end
---: is_function(M.read, { Source, Optional(Number) }, { Optional(scenes.Scene), Optional(String) })
 
 function M.make_source(bytes)
 	--: is(bytes, String)
+	--: returns(Source)
 	return {
 		size = #bytes,
 		read = function(at, count)
@@ -1275,6 +1276,5 @@ function M.make_source(bytes)
 		end,
 	}
 end
---: is_function(M.make_source, { String }, { Source })
 
 return M

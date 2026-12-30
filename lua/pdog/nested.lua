@@ -29,31 +29,35 @@ local count = 0
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Nested)
 	count = count + 1
 	local key, noted, is_over = "nested " .. count, changes.new(), false
 	local given, guest, element, chooser = nil, nil, nil, nil
 	--: is(given, Optional(presentations.Options)); is(guest, Optional(elements.Guest)); is(element, Optional(elements.Element)); is(chooser, Optional(String))
 	local function within(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local at = guest and guest.at
 		if not at then return nil end
 		if path == at then return "" end
 		return texts.starts(path, at .. "/") and path:sub(#at + 1) or nil
 	end
-	--: is_function(within, { String }, { Optional(String) })
 	local function box_of(is_it)
 		--: is(is_it, Function({ String }, { Boolean }))
+		--: returns(Optional(presentations.Box))
 		local window = o.window()
 		return window and window.box(function(path)
 			local inner = within(path)
 			return inner ~= nil and is_it(inner)
 		end)
 	end
-	--: is_function(box_of, { Function({ String }, { Boolean }) }, { Optional(presentations.Box) })
-	local function box() return box_of(function(path) return path == "" end) end
-	--: is_function(box, {}, { Optional(presentations.Box) })
+	local function box()
+		--: returns(Optional(presentations.Box))
+		return box_of(function(path) return path == "" end)
+	end
 	local function open(options)
 		--: is(options, presentations.Options)
+		--: returns(Optional(presentations.Window), Optional(String))
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
 		local new = elements.part(key, shown.new({ person = options.person or o.person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }))
@@ -109,7 +113,6 @@ function M.new(o)
 			return window ~= nil and window.drag(offered, nil)
 		end, tools = {} }, nil
 	end
-	--: is_function(open, { presentations.Options }, { Optional(presentations.Window), Optional(String) })
 	return { presentation = { preview_beside = nil, REMEMBERED = {}, open = open, open_palette = function() return nil, "there is no room for it here" end }, element = function()
 		noted:read("element")
 		return element
@@ -138,13 +141,14 @@ function M.new(o)
 		return out
 	end }
 end
---: is_function(M.new, { Options }, { Nested })
 
 function M.route(options, all)
 	--: is(options, presentations.Options); is(all, Function({}, { List(Nested) }))
+	--: returns(presentations.Options)
 	-- The one that what lies there is in, from the inside out, and the same paths in it.
 	local function in_one(paths)
 		--: is(paths, List(String))
+		--: returns(Optional(Nested), List(String))
 		for _, one in ipairs(all()) do
 			local inner = {} --: is(inner, List(String))
 			for _, path in ipairs(paths) do
@@ -155,16 +159,15 @@ function M.route(options, all)
 		end
 		return nil, paths
 	end
-	--: is_function(in_one, { List(String) }, { Optional(Nested), List(String) })
 	-- held: what is dragged over the window is over this one. taker: the one that was asked last whether it takes something.
 	local held, taker = nil, nil --: is(held, Optional(Nested)); is(taker, Optional(Nested))
 	local own = options.passing
 	local function passing_of(one)
 		--: is(one, Optional(Nested))
+		--: returns(presentations.Passing)
 		local there = one and one.given()
 		return there and there.passing or own
 	end
-	--: is_function(passing_of, { Optional(Nested) }, { presentations.Passing })
 	return {
 		drop_beside = options.drop_beside,
 		spot = options.spot,
@@ -262,6 +265,5 @@ function M.route(options, all)
 		end,
 	}
 end
---: is_function(M.route, { presentations.Options, Function({}, { List(Nested) }) }, { presentations.Options })
 
 return M

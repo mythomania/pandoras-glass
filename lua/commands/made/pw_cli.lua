@@ -13,31 +13,51 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPwCli)
 		return { is = "pw-cli", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPwCli })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPwCli))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("pw-cli", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfPwCli) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPwCli })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPwCli })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPwCli })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfPwCli })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfPwCli })
-	function command.daemon() return made({ "--daemon" }, {}) end
-	--: is_function(command.daemon, {  }, { OfPwCli })
-	function command.remote() return made({ "--remote" }, {}) end
-	--: is_function(command.remote, {  }, { OfPwCli })
-	function command.monitor() return made({ "--monitor" }, {}) end
-	--: is_function(command.monitor, {  }, { OfPwCli })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPwCli)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPwCli)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPwCli)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfPwCli)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfPwCli)
+		return made({ "--version" }, {})
+	end
+	function command.daemon()
+		--: returns(OfPwCli)
+		return made({ "--daemon" }, {})
+	end
+	function command.remote()
+		--: returns(OfPwCli)
+		return made({ "--remote" }, {})
+	end
+	function command.monitor()
+		--: returns(OfPwCli)
+		return made({ "--monitor" }, {})
+	end
 	M.itself = command
 end
 

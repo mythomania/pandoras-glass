@@ -10,15 +10,15 @@ M.PACKED = { docx = true, epub = true, odt = true, character_card = true, sillyt
 
 function M.of(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	local ending = name:match("%.([^.]+)$")
 	return ending and ENDINGS[texts.fold(ending)] or nil
 end
---: is_function(M.of, { String }, { Optional(String) })
 function M.is_pdf(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local ending = name:match("%.([^.]+)$")
 	return ending ~= nil and texts.fold(ending) == "pdf"
 end
---: is_function(M.is_pdf, { String }, { Boolean })
 
 return M

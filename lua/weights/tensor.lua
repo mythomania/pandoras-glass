@@ -28,14 +28,15 @@ local UNITS = { "bytes", "kB", "MB", "GB", "TB", "PB" }
 
 function M.write_bytes(n)
 	--: is(n, Number)
+	--: returns(String)
 	local unit = 1
 	while n >= 1000 and unit < #UNITS do n, unit = n / 1000, unit + 1 end
 	return (unit > 1 and n < 100 and ("%.2f"):format(n) or ("%.0f"):format(n)) .. " " .. (UNITS[unit] or "")
 end
---: is_function(M.write_bytes, { Number }, { String })
 
 function M.write_count(n)
 	--: is(n, Number)
+	--: returns(String)
 	for _, one in ipairs({ { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" } }) do
 		local from, letter = one[1], one[2]
 		if type(from) == "number" and type(letter) == "string" and n >= from then return (n / from < 100 and ("%.2f"):format(n / from) or ("%.0f"):format(n / from)) .. " " .. letter end
@@ -44,10 +45,10 @@ function M.write_count(n)
 	local grouped = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 	return grouped
 end
---: is_function(M.write_count, { Number }, { String })
 
 function M.sum(tensors)
 	--: is(tensors, List(Tensor))
+	--: returns(Totals)
 	local parameters, size, by_type, types = 0, 0, {}, {} --: is(by_type, Map(String, Number)); is(types, List(String))
 	for _, one in ipairs(tensors) do
 		parameters, size = parameters + one.parameters, size + (one.size_bytes or 0)
@@ -57,10 +58,10 @@ function M.sum(tensors)
 	table.sort(types, function(a, b) return (by_type[a] or 0) > (by_type[b] or 0) end)
 	return { parameters = parameters, size_bytes = size, types = types }
 end
---: is_function(M.sum, { List(Tensor) }, { Totals })
 
 function M.write_rows(tensors)
 	--: is(tensors, List(Tensor))
+	--: returns(String)
 	if #tensors == 0 then return "[]" end
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(tensors) do
@@ -71,6 +72,5 @@ function M.write_rows(tensors)
 	end
 	return "[\n" .. table.concat(out, ",\n") .. "\n  ]"
 end
---: is_function(M.write_rows, { List(Tensor) }, { String })
 
 return M

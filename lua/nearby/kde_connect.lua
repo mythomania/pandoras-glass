@@ -30,11 +30,13 @@ return function(tools, service)
 	local function pair(path, told)
 		--: is(path, String)
 		--: is(told, results.Told(nearby.Pairing))
+		--: returns(results.Running)
 		local device, steps, tell, ended = service.object(path), results.steps(), told, nil
 		--: is(tell, Optional(results.Told(nearby.Pairing))); is(ended, Optional(results.Result(nearby.Pairing)))
 		local stop_state, stop_failed = function() end, function() end
 		local function finish(result)
 			--: is(result, results.Result(nearby.Pairing))
+			--: returns()
 			if ended then return end
 			ended = result
 			stop_state()
@@ -43,7 +45,6 @@ return function(tools, service)
 			tell = nil
 			if own then own(result) end
 		end
-		--: is_function(finish, { results.Result(nearby.Pairing) }, {})
 		local function give_up(result)
 			--: is(result, results.Result(nearby.Pairing))
 			if ended then return end
@@ -86,26 +87,27 @@ return function(tools, service)
 		end)
 		return stopped
 	end
-	--: is_function(pair, { String, results.Told(nearby.Pairing) }, { results.Running })
 
 	local function device_of(known)
 		--: is(known, Known)
+		--: returns(nearby.NearbyDevice)
 		local own, object = known.own, service.object(known.path)
 		local type_, is_paired, is_there = own.type, own.isPaired == true, own.isReachable == true
 		return { name = own.name or "", what = type_ and WHAT[type_], belongs_here = is_paired, is_connected = is_paired and is_there, charge = nil,
 			pair = not is_paired and is_there and function(told) return pair(known.path, told) end or nil, connect = nil, disconnect = nil,
 			forget = is_paired and function(told) return bus_outcomes.tell_done(function(done) return device_made.call.unpair(object, OPTIONS, done) end, told) end or nil }
 	end
-	--: is_function(device_of, { Known }, { nearby.NearbyDevice })
 
 	local function find(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Known) }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return daemon_made.call.devices(daemon, false, false, OPTIONS, done) end, fail, function(answer)
 			local all, at = {}, 0
 			--: is(all, List(Known))
 			local function next_one()
+				--: returns()
 				at = at + 1
 				local id = answer.item1[at]
 				if not id then return next_(all) end
@@ -127,11 +129,9 @@ return function(tools, service)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 	end
-	--: is_function(find, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Known) }, {}) }, {})
 
 	return { list = function(told)
 		--: is(told, results.Told(List(nearby.NearbyDevice)))

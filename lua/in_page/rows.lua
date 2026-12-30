@@ -44,8 +44,11 @@ local floor, max, min = math.floor, math.max, math.min
 local Rows = {}
 Rows.__index = Rows
 
-local function group_at(self, index) return self.groups[floor((index - 1) / self.size) + 1] end
---: is_function(group_at, { Rows, Number }, { Optional(Group) })
+local function group_at(self, index)
+	--: is(self, Rows); is(index, Number)
+	--: returns(Optional(Group))
+	return self.groups[floor((index - 1) / self.size) + 1]
+end
 
 local function add(self, node)
 	--: is(self, Rows); is(node, Element)
@@ -88,6 +91,7 @@ end
 
 local function same_lines(before, lines)
 	--: is(before, Optional(List(Line))); is(lines, List(Line))
+	--: returns(Boolean)
 	if not before or #before ~= #lines then return false end
 	for i, line in ipairs(lines) do
 		local other = before[i]
@@ -95,11 +99,11 @@ local function same_lines(before, lines)
 	end
 	return true
 end
---: is_function(same_lines, { Optional(List(Line)), List(Line) }, { Boolean })
 
 -- at: which group it is, from 1.
 local function show(self, group, at)
 	--: is(self, Rows); is(group, Group); is(at, Number)
+	--: returns()
 	local node, from, el = group.node, (at - 1) * self.size + 1, self.el
 	local source = el.source
 	local ids, wrong = changes.reading(group.reader, function()
@@ -166,7 +170,6 @@ local function show(self, group, at)
 		end
 	end
 end
---: is_function(show, { Rows, Group, Number }, {})
 
 local function show_near(self)
 	--: is(self, Rows)
@@ -221,6 +224,7 @@ end
 -- Fills the next groups that aren't near, as long as a slice lasts.
 local function fill_some(self)
 	--: is(self, Rows)
+	--: returns()
 	local now_ms = self.browser.performance
 	local ends = now_ms.now() + SLICE_MS
 	local source, all = self.el.source, has_all(self)
@@ -251,7 +255,6 @@ local function fill_some(self)
 		end
 	end
 end
---: is_function(fill_some, { Rows }, {})
 
 -- Brings the groups that aren't near up to date, a few at a time: with their lines, or only the names of these.
 local function fill_later(self)
@@ -271,6 +274,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Rows)
 	local node, browser = o.table, o.browser
 	local groups, lines = {}, {} --: is(groups, List(Group)); is(lines, Map(String, Line))
 	local seen = function(_) end --: is(seen, Function({ List(browsers.IntersectionEntry) }, {}))
@@ -314,11 +318,11 @@ function M.new(o)
 	watcher.observe(node)
 	return self
 end
---: is_function(M.new, { Options }, { Rows })
 
 function Rows:across() return self.wide end
 
 function Rows:seen()
+	--: returns(Number)
 	local top, bottom, count = self.port.below_header(), self.port.bottom(), 0
 	for _, group in ipairs(self.groups) do
 		if group.lines and group.is_near and group.node.getBoundingClientRect().bottom > top then
@@ -333,15 +337,14 @@ function Rows:seen()
 	end
 	return max(1, count - 1)
 end
---: is_function(Rows.seen, { Rows }, { Number })
 
 function Rows:node(id)
 	--: is(id, String)
+	--: returns(Optional(Element))
 	local line = self.lines[id]
 	local group = line and group_at(self, line.index)
 	return line and group and group.node.children.item((line.index - 1) % self.size) or nil
 end
---: is_function(Rows.node, { Rows, String }, { Optional(Element) })
 
 function Rows:forget_heights()
 	for _, group in ipairs(self.groups) do group.height = nil end
@@ -405,6 +408,7 @@ end
 -- first: index of the first line that is whole on the screen, if that is known.
 local function place_of(self, id, first)
 	--: is(self, Rows); is(id, String); is(first, Optional(Number))
+	--: returns(Optional(Place))
 	local line = self.lines[id]
 	local group = line and group_at(self, line.index)
 	-- The browser hasn't laid out the others.
@@ -414,10 +418,10 @@ local function place_of(self, id, first)
 	if box.top <= top - 1 or box.bottom >= self.port.bottom() + 1 then return nil end
 	return { id = id, index = line.index, top = box.top - top, first = first or line.index }
 end
---: is_function(place_of, { Rows, String, Optional(Number) }, { Optional(Place) })
 
 local function first_place(self)
 	--: is(self, Rows)
+	--: returns(Optional(Place))
 	local top = self.port.below_header()
 	for _, group in ipairs(self.groups) do
 		if group.is_near and group.node.getBoundingClientRect().bottom >= top then
@@ -429,10 +433,10 @@ local function first_place(self)
 	end
 	return nil
 end
---: is_function(first_place, { Rows }, { Optional(Place) })
 
 function Rows:place(active)
 	--: is(active, Optional(String))
+	--: returns(Optional(Place))
 	if self.held then return self.held end
 	local begins = first_place(self)
 	local index, stood = begins and begins.index, self.stood
@@ -443,11 +447,11 @@ function Rows:place(active)
 	self.stood = found and found.id
 	return found
 end
---: is_function(Rows.place, { Rows, Optional(String) }, { Optional(Place) })
 
 -- Without its lines, what is seen there is asked for, and they are as high as there is room for them.
 local function come_near(self, group)
 	--: is(self, Rows); is(group, Group)
+	--: returns(Boolean)
 	if not group.is_near then
 		group.is_near = true
 		fill(self)
@@ -457,7 +461,6 @@ local function come_near(self, group)
 	if box.bottom < self.port.below_header() or box.top > self.port.bottom() then group.node.scrollIntoView({}) end
 	return false
 end
---: is_function(come_near, { Rows, Group }, { Boolean })
 
 function Rows:go(place)
 	--: is(place, Optional(Place))
@@ -490,6 +493,7 @@ end
 
 function Rows:reveal(id, first)
 	--: is(id, String); is(first, Optional(Number))
+	--: returns(Optional(Element))
 	local index, is_there = self.el.source.index_of(id)
 	local group = index and group_at(self, index)
 	if not index or not is_there or not group then return nil end
@@ -503,7 +507,6 @@ function Rows:reveal(id, first)
 	end
 	return node
 end
---: is_function(Rows.reveal, { Rows, String, Optional(Number) }, { Optional(Element) })
 
 function Rows:mark(node)
 	--: is(node, Optional(Element))

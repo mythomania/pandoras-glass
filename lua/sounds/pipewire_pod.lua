@@ -80,17 +80,17 @@ function Reader:long()
 	return read_word(self.bytes, from) + read_word(self.bytes, from + 4) * 4294967296
 end
 function Reader:text()
+	--: returns(Optional(String))
 	local from, size, kind = self:take(nil)
 	if kind == NONE then return nil end
 	if kind ~= STRING or size < 1 then error("a message has no text where one belongs") end
 	return self.bytes:sub(from, from + size - 2)
 end
---: is_function(Reader.text, { Reader }, { Optional(String) })
 function Reader:struct()
+	--: returns(Reader)
 	local from, size = self:take(STRUCT)
 	return setmetatable({ bytes = self.bytes, pos = from, last = from + size - 1 }, Reader)
 end
---: is_function(Reader.struct, { Reader }, { Reader })
 function Reader:dict()
 	local inside, map = self:struct(), {} --: is(map, Map(String, String))
 	for _ = 1, inside:int() do
@@ -102,8 +102,8 @@ end
 
 function M.reader(bytes)
 	--: is(bytes, String)
+	--: returns(Reader)
 	return setmetatable({ bytes = bytes, pos = 1, last = #bytes }, Reader)
 end
---: is_function(M.reader, { String }, { Reader })
 
 return M

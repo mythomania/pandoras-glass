@@ -9,9 +9,10 @@ local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 
 function kinds.Day(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(days.Day, days.Day))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Day, { Watcher }, { watching.Kind(days.Day, days.Day) })
 function texts.Day(value)
 	--: is(value, days.Day)
 	return watching.fields("Day", watching.field("year", watching.number_text(value.year)) .. watching.field("month", watching.number_text(value.month)) .. watching.field("day", watching.number_text(value.day)))

@@ -56,6 +56,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	--: is(expected, Number)
 	--: is(write, Function({ memories.Bytes }, {}))
 	--: is(words, Function({ String, Optional(Number) }, { String }))
+	--: returns(Peaks)
 	local f, memory = sys.libraries.ffmpeg, sys.memory
 	local stream = f.AVFormatContext_streams(track.film, track.number)
 	local about = stream and f.AVStream_codecpar(stream)
@@ -95,6 +96,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- FFmpeg's frame as floats of one channel.
 	local function mixed(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns(Optional(ffmpeg.AVFrame))
 		local target = f.av_frame_alloc()
 		if not target then error("there isn't enough memory", 0) end
 		local ok, reason = false, nil
@@ -119,11 +121,11 @@ function M.new(sys, track, start_us, expected, write, words)
 		track.problem = words("a sound can't be converted", reason)
 		return nil
 	end
-	--: is_function(mixed, { ffmpeg.AVFrame }, { Optional(ffmpeg.AVFrame) })
 
 	-- FFmpeg's frame, which stays, as floats of its channels alternately in `beside` -> how many channels and samples; nil: it has one channel, or it can't be done.
 	local function apart(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns(Optional(Number), Optional(Number))
 		local channels = f.AVFrame_ch_layout_nb_channels(frame)
 		if channels < 2 then return nil, nil end
 		local target = f.av_frame_alloc()
@@ -152,7 +154,6 @@ function M.new(sys, track, start_us, expected, write, words)
 		if count == 0 then return nil, nil end
 		return channels, count
 	end
-	--: is_function(apart, { ffmpeg.AVFrame }, { Optional(Number), Optional(Number) })
 
 	local function halve()
 		local count = #least
@@ -168,6 +169,7 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- FFmpeg's frame, which is freed, for look() -> how many samples it has, or 0 if it can't be used, and where it begins by its time (in samples), or nil.
 	local function unpack_frame(frame)
 		--: is(frame, ffmpeg.AVFrame)
+		--: returns(Number, Optional(Number))
 		local tick = track:tick_of(frame)
 		local told = tick and (tick * track.num / track.den - start) * rate
 		local channels, had = apart(frame)
@@ -191,7 +193,6 @@ function M.new(sys, track, start_us, expected, write, words)
 		is_whole = had == count
 		return count, told
 	end
-	--: is_function(unpack_frame, { ffmpeg.AVFrame }, { Number, Optional(Number) })
 
 	-- Counts the i-th sample of the unpacked frame (0 is its first) for the stretch `index`.
 	local function look(index, i)
@@ -245,6 +246,7 @@ function M.new(sys, track, start_us, expected, write, words)
 
 	-- The stretch that is decoded next, in a track that is jumped through, or nil when all are.
 	local function choose()
+		--: returns(Optional(Number))
 		while round <= #ROUNDS do
 			local step = ROUNDS[round] or 1
 			while coming <= all do
@@ -256,18 +258,17 @@ function M.new(sys, track, start_us, expected, write, words)
 		end
 		return nil
 	end
-	--: is_function(choose, {}, { Optional(Number) })
 
 	-- Goes to an uneven place in the i-th stretch -> whether the file found it.
 	local function jump(i)
 		--: is(i, Number)
+		--: returns(Boolean)
 		seed = (seed * 1103515245 + 12345) % 2147483648
 		local from = (i - 1) * per + seed % max(1, per - burst)
 		if not track:enter(floor((from / rate + start) * track.den / track.num)) then return false end
 		target, sought, at, looked_at, is_settling = i, from, 0, 0, true
 		return true
 	end
-	--: is_function(jump, { Number }, { Boolean })
 
 	local function settle()
 		local i = target
@@ -295,6 +296,7 @@ function M.new(sys, track, start_us, expected, write, words)
 
 	-- One step in a track that is jumped through -> whether a round has just ended.
 	local function jump_on()
+		--: returns(Boolean)
 		local i = target
 		if not i then
 			local before = round
@@ -323,15 +325,15 @@ function M.new(sys, track, start_us, expected, write, words)
 		end
 		return false
 	end
-	--: is_function(jump_on, {}, { Boolean })
 
 	local function is_complete()
+		--: returns(Boolean)
 		if jumps then return round > #ROUNDS end
 		return track.is_over
 	end
-	--: is_function(is_complete, {}, { Boolean })
 
 	local function answer()
+		--: returns(Number, Number, Number, Number)
 		local count = jumps and all or #least
 		local bits = ceil(count / 8)
 		local bytes = memory.Bytes(max(1, 6 * count + bits))
@@ -358,7 +360,6 @@ function M.new(sys, track, start_us, expected, write, words)
 		write(bytes)
 		return count, per, is_complete() and 1 or jumps and 2 or 0, jumps and decoded or count
 	end
-	--: is_function(answer, {}, { Number, Number, Number, Number })
 
 	local own = { rate = rate, go_on = function(is_late)
 		local now = sys.now_ms()
@@ -380,6 +381,5 @@ function M.new(sys, track, start_us, expected, write, words)
 	end } --: is(own, Peaks)
 	return own
 end
---: is_function(M.new, { tracks.System, tracks.Track, Number, Number, Function({ memories.Bytes }, {}), Function({ String, Optional(Number) }, { String }) }, { Peaks })
 
 return M

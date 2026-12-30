@@ -38,36 +38,36 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(file_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(file_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
---: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 
 local function folder_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(folder_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(folder_watcher, { Watcher }, { folder_watched.Watcher })
 local function folder_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(folder_watched.Visitor)
 	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File, NewFileWriting = visitor.NewFileWriting, PlacedFile = visitor.PlacedFile, Folder = visitor.Folder, Subfolder = visitor.Subfolder, Link = visitor.Link, Other = visitor.Other, InAnother = visitor.InAnother }
 end
---: is_function(folder_visitor, { Visitor }, { folder_watched.Visitor })
 local function walk_folder_NewPlace(value, visitor)
 	--: is(value, folder.NewPlace)
 	--: is(visitor, Visitor)
@@ -89,24 +89,25 @@ end
 
 function kinds.About(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(feed.About, About))
 	local function note(value)
 		--: is(value, feed.About)
+		--: returns(About)
 		local own = { title = value.title, text = watching.content(keeps(watcher, "About.text")).note(value.text), page_address = value.page_address } --: is(own, About)
 		return own
 	end
-	--: is_function(note, { feed.About }, { About })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.About, { Watcher }, { watching.Kind(feed.About, About) })
 function texts.About(value)
 	--: is(value, About)
 	return watching.fields("About", watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)))
 end
 
 function kinds.MediumType(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(feed.MediumType, feed.MediumType))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.MediumType, { Watcher }, { watching.Kind(feed.MediumType, feed.MediumType) })
 function texts.MediumType(value)
 	--: is(value, feed.MediumType)
 	return watching.quoted(value)
@@ -114,13 +115,15 @@ end
 
 function kinds.Medium(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(feed.Medium, feed.Medium))
 	local function unwrap(value)
 		--: is(value, feed.Medium)
+		--: returns(feed.Medium)
 		return Medium_originals[value] or value
 	end
-	--: is_function(unwrap, { feed.Medium }, { feed.Medium })
 	local function wrap(value)
 		--: is(value, feed.Medium)
+		--: returns(feed.Medium)
 		local own_save = value.save
 		local kept = {} --: is(kept, List(feed.Medium))
 		local function on() return kept[1] or value end
@@ -143,10 +146,8 @@ function kinds.Medium(watcher)
 		Medium_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { feed.Medium }, { feed.Medium })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Medium, { Watcher }, { watching.Kind(feed.Medium, feed.Medium) })
 function texts.Medium(value)
 	--: is(value, feed.Medium)
 	return watching.fields("Medium", watching.field("is", texts.MediumType(value.is)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)) .. watching.field("height_pixels", watching.optional_text(watching.number_text)(value.height_pixels)))
@@ -160,20 +161,22 @@ end
 
 function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(feed.Entry, Entry))
 	local function note(value)
 		--: is(value, feed.Entry)
+		--: returns(Entry)
 		local own = { key = value.key, title = value.title, text = watching.content(keeps(watcher, "Entry.text")).note(value.text), page_address = value.page_address, authors = value.authors, tags = value.tags, published_at_unix_seconds = value.published_at_unix_seconds, list_media = value.list_media } --: is(own, Entry)
 		if keeps(watcher, "Entry.text") then Entry_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { feed.Entry }, { Entry })
 	local function unwrap(value)
 		--: is(value, feed.Entry)
+		--: returns(feed.Entry)
 		return Entry_originals[value] or value
 	end
-	--: is_function(unwrap, { feed.Entry }, { feed.Entry })
 	local function wrap(value)
 		--: is(value, feed.Entry)
+		--: returns(feed.Entry)
 		local own_list_media = value.list_media
 		local kept = {} --: is(kept, List(feed.Entry))
 		local function on() return note(kept[1] or value) end
@@ -194,10 +197,8 @@ function kinds.Entry(watcher)
 		Entry_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { feed.Entry }, { feed.Entry })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Entry, { Watcher }, { watching.Kind(feed.Entry, Entry) })
 function texts.Entry(value)
 	--: is(value, Entry)
 	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)) .. watching.field("authors", watching.list_text(watching.quoted)(value.authors)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("published_at_unix_seconds", watching.optional_text(watching.number_text)(value.published_at_unix_seconds)))
@@ -211,13 +212,15 @@ end
 
 function kinds.Feed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(feed.Feed, feed.Feed))
 	local function unwrap(value)
 		--: is(value, feed.Feed)
+		--: returns(feed.Feed)
 		return Feed_originals[value] or value
 	end
-	--: is_function(unwrap, { feed.Feed }, { feed.Feed })
 	local function wrap(value)
 		--: is(value, feed.Feed)
+		--: returns(feed.Feed)
 		local own_read_about = value.read_about
 		local own_list_entries = value.list_entries
 		local own_find_one = value.find_one
@@ -249,10 +252,8 @@ function kinds.Feed(watcher)
 		Feed_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { feed.Feed }, { feed.Feed })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Feed, { Watcher }, { watching.Kind(feed.Feed, feed.Feed) })
 function texts.Feed(_)
 	--: is(_, feed.Feed)
 	return "Feed"
@@ -267,29 +268,29 @@ end
 function M.Medium(value, watcher)
 	--: is(value, feed.Medium)
 	--: is(watcher, Watcher)
+	--: returns(feed.Medium)
 	return kinds.Medium(watcher).wrap(value)
 end
---: is_function(M.Medium, { feed.Medium, Watcher }, { feed.Medium })
 
 function M.Entry(value, watcher)
 	--: is(value, feed.Entry)
 	--: is(watcher, Watcher)
+	--: returns(feed.Entry)
 	return kinds.Entry(watcher).wrap(value)
 end
---: is_function(M.Entry, { feed.Entry, Watcher }, { feed.Entry })
 
 function M.Feed(value, watcher)
 	--: is(value, feed.Feed)
 	--: is(watcher, Watcher)
+	--: returns(feed.Feed)
 	return kinds.Feed(watcher).wrap(value)
 end
---: is_function(M.Feed, { feed.Feed, Watcher }, { feed.Feed })
 
 function M.whole_Entry(value)
 	--: is(value, Entry)
+	--: returns(Optional(feed.Entry))
 	return Entry_whole[value]
 end
---: is_function(M.whole_Entry, { Entry }, { Optional(feed.Entry) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -409,6 +410,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "file.Writing.write" then
@@ -515,7 +517,6 @@ function M.to_text(call)
 		return texts.Feed(call.on) .. ": follow_new_entries()" .. watching.heard_text(texts.Entry)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

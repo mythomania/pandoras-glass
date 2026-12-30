@@ -28,6 +28,7 @@ local M = {}
 function M.whole(ask, told)
 	--: is(ask, Function({ results.Told(results.Part(Piece)) }, { Running }))
 	--: is(told, results.Told(Answer))
+	--: returns(Running)
 	return results.list_all(ask, function(result)
 		--: is(result, results.Result(List(Piece)))
 		if result.is ~= "done" then return told(result) end
@@ -38,6 +39,5 @@ function M.whole(ask, told)
 		told(results.done(answer))
 	end)
 end
---: is_function(M.whole, { Function({ results.Told(results.Part(Piece)) }, { Running }), results.Told(Answer) }, { Running })
 
 return M

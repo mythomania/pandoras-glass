@@ -56,6 +56,7 @@ function M.record(tools, memory, wanted, impl, told)
 	--: is(wanted, Recording)
 	--: is(impl, Impl)
 	--: is(told, results.Told(results.WithLosses(Recorded)))
+	--: returns(results.Running)
 	local source, steps, losses = wanted.live, results.steps_with_progress(), {}
 	--: is(losses, List(results.Loss))
 	local shown, sounding = source.pictures, source.sound
@@ -71,8 +72,11 @@ function M.record(tools, memory, wanted, impl, told)
 	-- Without pictures, a piece has whole samples.
 	local pictures_in_piece = shown and max(1, ceil(wanted.seconds_per_piece * pictures_per_second - 1e-6)) or 0
 	local seconds_in_piece = shown and pictures_in_piece / pictures_per_second or max(1, floor(wanted.seconds_per_piece * rate + 0.5)) / rate
-	local function first_sample(number) return floor(number * seconds_in_piece * rate + 0.5) end
-	--: is_function(first_sample, { Number }, { Number })
+	local function first_sample(number)
+		--: is(number, Number)
+		--: returns(Number)
+		return floor(number * seconds_in_piece * rate + 0.5)
+	end
 
 	local open, first_open, count_open = {}, 0, 0
 	--: is(open, Map(Number, Open))
@@ -86,11 +90,17 @@ function M.record(tools, memory, wanted, impl, told)
 	--: is(broken_at, Optional(Number))
 	--: is(stop_source, Optional(Function({}, {})))
 
-	local function miss(what, seconds) missed[what] = (missed[what] or 0) + seconds end
-	--: is_function(miss, { live.Kind, Number }, {})
-	local function time() return max(shown and next_picture / pictures_per_second or 0, sounding and next_sample / rate or 0) end
-	--: is_function(time, {}, { Number })
+	local function miss(what, seconds)
+		--: is(what, live.Kind); is(seconds, Number)
+		--: returns()
+		missed[what] = (missed[what] or 0) + seconds
+	end
+	local function time()
+		--: returns(Number)
+		return max(shown and next_picture / pictures_per_second or 0, sounding and next_sample / rate or 0)
+	end
 	local function look_for_end()
+		--: returns()
 		if not is_ending or count_open > 0 or has_ended then return end
 		has_ended = true
 		for what, seconds in pairs(missed) do if seconds > 0 then losses[#losses + 1] = { what = ("%.2f s of %s"):format(seconds, what), why = "they didn't come in time" } end end
@@ -102,10 +112,10 @@ function M.record(tools, memory, wanted, impl, told)
 		if recorded.count_pieces == 0 then return told(results.failed(words or "nothing came")) end
 		told(results.with_losses(recorded, losses))
 	end
-	--: is_function(look_for_end, {}, {})
 
 	local function begin(number)
 		--: is(number, Number)
+		--: returns(Open)
 		local there = open[number]
 		if there then return there end
 		count_open = count_open + 1
@@ -113,29 +123,29 @@ function M.record(tools, memory, wanted, impl, told)
 		open[number] = own
 		return own
 	end
-	--: is_function(begin, { Number }, { Open })
 	local function add_picture(own, image, number)
 		--: is(own, Open)
 		--: is(image, images.Image)
 		--: is(number, Number)
+		--: returns()
 		-- What is seen at its beginning is what was seen before.
 		if own.pictures == 0 and number > 0 then own.writer.add_picture(last or image, 0) end
 		own.writer.add_picture(image, number)
 		own.pictures, own.last = number + 1, image
 	end
-	--: is_function(add_picture, { Open, images.Image, Number }, {})
 	local function add_silence(own, count)
 		--: is(own, Open)
 		--: is(count, Number)
+		--: returns()
 		if sounding and count > 0 then own.writer.add_samples(mixing.new(memory, rate, sounding.channels, count)) end
 	end
-	--: is_function(add_silence, { Open, Number }, {})
 
 	-- count_pictures, until_sample: how long this piece is
 	local function finish(number, count_pictures, until_sample)
 		--: is(number, Number)
 		--: is(count_pictures, Number)
 		--: is(until_sample, Number)
+		--: returns()
 		local own = begin(number)
 		if shown and own.pictures < count_pictures then
 			local image = own.last or last_finished
@@ -175,9 +185,9 @@ function M.record(tools, memory, wanted, impl, told)
 			look_for_end()
 		end)
 	end
-	--: is_function(finish, { Number, Number, Number }, {})
 	-- Finishes what both have gone past.
 	local function look_for_whole_ones()
+		--: returns()
 		while not is_ending do
 			local ends = (first_open + 1) * seconds_in_piece
 			local pictures_are = not shown or next_picture >= (first_open + 1) * pictures_in_piece
@@ -186,9 +196,9 @@ function M.record(tools, memory, wanted, impl, told)
 			finish(first_open, pictures_in_piece, first_sample(first_open + 1))
 		end
 	end
-	--: is_function(look_for_whole_ones, {}, {})
 
 	local function end_all()
+		--: returns()
 		if is_ending then return end
 		is_ending = true
 		local seconds = time()
@@ -202,7 +212,6 @@ function M.record(tools, memory, wanted, impl, told)
 		end
 		look_for_end()
 	end
-	--: is_function(end_all, {}, {})
 
 	local on = { picture = nil, sound = nil, missed = function(one) miss(one.what, one.seconds) end } --: is(on, live.On)
 	if shown then
@@ -266,11 +275,11 @@ function M.record(tools, memory, wanted, impl, told)
 		tools.wake(end_all, tools.now_ms())
 	end }
 end
---: is_function(M.record, { results.Tools, memories.Memory, Recording, Impl, results.Told(results.WithLosses(Recorded)) }, { results.Running })
 
 function M.list_pieces(folder, told)
 	--: is(folder, folders.Folder)
 	--: is(told, results.Told(List(files.File)))
+	--: returns(results.Running)
 	return results.list_all(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.is ~= "done" then return told(listed) end
@@ -291,6 +300,5 @@ function M.list_pieces(folder, told)
 		told(results.done(pieces))
 	end)
 end
---: is_function(M.list_pieces, { folders.Folder, results.Told(List(files.File)) }, { results.Running })
 
 return M

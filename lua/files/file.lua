@@ -49,33 +49,35 @@ M.PIECE = 8 * 2 ^ 20
 
 function M.problem_of_size(bytes)
 	--: is(bytes, Number)
+	--: returns(Optional(String))
 	if bytes > M.MOST_AT_ONCE then return ("it's too large to load at once (%.0f bytes)"):format(bytes) end
 	return nil
 end
---: is_function(M.problem_of_size, { Number }, { Optional(String) })
 
 local function finish(steps, writing, told)
 	--: is(steps, results.ProgressingSteps)
 	--: is(writing, results.Writing(T))
 	--: is(told, results.Told(T))
+	--: returns()
 	steps.now(writing.finish(function(result)
 		if result.is == "done" then return told(result) end
 		writing.give_up(function() told(result) end)
 	end))
 end
---: is_function(finish, { results.ProgressingSteps, results.Writing(T), results.Told(T) }, {})
 
 function M.write_whole(begin, content, piece_bytes, told)
 	--: is(begin, Function({ results.Told(results.Writing(T)) }, { Running }))
 	--: is(content, String)
 	--: is(piece_bytes, Number)
 	--: is(told, results.Told(T))
+	--: returns(Running)
 	local steps = results.steps_with_progress()
 	steps.now(begin(function(begun)
 		--: is(begun, results.Result(results.Writing(T)))
 		if begun.is ~= "done" then return told(begun) end
 		local writing, at = begun.value, 0
 		local function go_on()
+			--: returns()
 			if steps.is_stopped() then return writing.give_up(function() told({ is = "stopped" }) end) end
 			if at >= #content then return finish(steps, writing, told) end
 			steps.now(writing.write(content:sub(at + 1, at + piece_bytes), function(result)
@@ -85,20 +87,20 @@ function M.write_whole(begin, content, piece_bytes, told)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 	return steps.running
 end
---: is_function(M.write_whole, { Function({ results.Told(results.Writing(T)) }, { Running }), String, Number, results.Told(T) }, { Running })
 
 function M.read_in_pieces(file, piece_bytes, take, told)
 	--: is(file, File)
 	--: is(piece_bytes, Number)
 	--: is(take, Function({ String, results.Told(Nothing) }, { Running }))
 	--: is(told, results.Told(Nothing))
+	--: returns(Running)
 	local steps, at, size = results.steps_with_progress(), 0, file.size_bytes
 	local function go_on()
+		--: returns()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		steps.now(file.read_part({ from_byte = at, count_bytes = piece_bytes }, function(part)
 			if part.is ~= "done" then return told(part) end
@@ -116,18 +118,18 @@ function M.read_in_pieces(file, piece_bytes, take, told)
 			end))
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.read_in_pieces, { File, Number, Function({ String, results.Told(Nothing) }, { Running }), results.Told(Nothing) }, { Running })
 
 function M.read_whole(file, told)
 	--: is(file, File)
 	--: is(told, results.Told(String))
+	--: returns(Running)
 	local steps, pieces, count = results.steps_with_progress(), {}, 0
 	--: is(pieces, List(String))
 	local function go_on()
+		--: returns()
 		steps.now(file.read_part({ from_byte = count, count_bytes = M.PIECE }, function(part)
 			if part.is ~= "done" then return told(part) end
 			local piece = part.value
@@ -141,17 +143,17 @@ function M.read_whole(file, told)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.read_whole, { File, results.Told(String) }, { Running })
 
 function M.find_size(file, told)
 	--: is(file, File)
 	--: is(told, results.Told(Number))
+	--: returns(Running)
 	local steps, count, size = results.steps(), 0, file.size_bytes
 	local function go_on()
+		--: returns()
 		steps.now(file.read_part({ from_byte = count, count_bytes = size and 1 or M.PIECE }, function(part)
 			if part.is ~= "done" then return told(part) end
 			if size then return told(results.done(size)) end
@@ -161,16 +163,15 @@ function M.find_size(file, told)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.find_size, { File, results.Told(Number) }, { Running })
 
 function M.write_content(from, begin, told)
 	--: is(from, File)
 	--: is(begin, Function({ results.Told(results.Writing(T)) }, { Running }))
 	--: is(told, results.Told(T))
+	--: returns(Running)
 	local steps = results.steps_with_progress()
 	steps.now(begin(function(begun)
 		--: is(begun, results.Result(results.Writing(T)))
@@ -186,6 +187,5 @@ function M.write_content(from, begin, told)
 	end))
 	return steps.running
 end
---: is_function(M.write_content, { File, Function({ results.Told(results.Writing(T)) }, { Running }), results.Told(T) }, { Running })
 
 return M

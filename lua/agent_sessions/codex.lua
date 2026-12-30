@@ -44,13 +44,14 @@ local BEGINNINGS = { ["thread/start"] = true, ["thread/resume"] = true, ["thread
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 
 -- What a function of services.codex would send: call(connection) calls it.
 local function of_call(call)
 	--: is(call, Function({ services.Connection }, {}))
+	--: returns(String, Fields)
 	local name, given = "", {} --: is(given, Fields)
 	local about = { name = "codex", about = "", operations = {}, names = {}, gaps = {} } --: is(about, services.Service)
 	call({ about = about, call = function(what, arguments)
@@ -59,7 +60,6 @@ local function of_call(call)
 	end })
 	return name, given
 end
---: is_function(of_call, { Function({ services.Connection }, {}) }, { String, Fields })
 local function hear_nothing() end
 local hear_no_answer = function() end --: is(hear_no_answer, rpc_talking.HeardAnswer)
 
@@ -112,6 +112,7 @@ return function(options)
 
 		local function find_usage(hear)
 			--: is(hear, results.Told(sessions.Usage))
+			--: returns(Running)
 			local all, earlier_usage = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 }, before and before.taken_before
 			--: is(all, sessions.Usage)
 			for _, one in pairs(used) do
@@ -121,7 +122,6 @@ return function(options)
 			if earlier_usage and earlier_usage.input_tokens > all.input_tokens then all = earlier_usage end
 			return results.later(tools, hear, results.done(all))
 		end
-		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
 		local talk = { hears_while_working = true, send_text = function(text, hear)
 			--: is(hear, results.Told(sessions.Entry))
@@ -134,12 +134,13 @@ return function(options)
 			local input = { object({ type = "text", text = text }) } --: is(input, List(Json))
 			local function fail(result)
 				--: is(result, results.Trouble)
+				--: returns()
 				if one.is_over then return end
 				one.is_over, sent[number] = true, nil
 				hear(result)
 			end
-			--: is_function(fail, { results.Trouble }, {})
 			local function say()
+				--: returns()
 				local steers = nil --: is(steers, Optional(String))
 				ask(function()
 					if not is_wanted then return nil, NONE, "it was stopped" end
@@ -160,7 +161,6 @@ return function(options)
 					if steers and thread.turn ~= steers then say() else fail(results.failed(failure.message)) end
 				end)
 			end
-			--: is_function(say, {}, {})
 			say()
 			-- Only until it's said, as Codex can't be told to forget it.
 			return { stop = function() is_wanted = false end }
@@ -174,11 +174,11 @@ return function(options)
 			--: is(hear, results.Told(results.Nothing))
 			local thread, is_over = main, false
 			local function leave()
+				--: returns()
 				if is_over then return end
 				is_over = true
 				kept.end_program(program, hear)
 			end
-			--: is_function(leave, {}, {})
 			was_asked_to_end = true
 			if thread and thread.turn and how_it_is == "runs" then
 				interrupt(function() end)
@@ -192,6 +192,7 @@ return function(options)
 			--: is(id, String)
 			--: is(about, sessions.About)
 			--: is(own_talk, sessions.Talk)
+			--: returns(Thread)
 			local is_main = own_talk == talk
 			local from_before = is_main and before and (earlier_of[program.kept_id] or kept.earlier(tools, known, options.its_saved_sessions, before.began_with_session, before.last_entry_id)) or nil
 			local thread = { id = id, entries = {}, deltas = {}, live = running.new({ tools = tools, known = known, id = id, about = about, earlier = from_before, find_usage = is_main and find_usage or function(hear)
@@ -202,30 +203,30 @@ return function(options)
 			threads[id] = thread
 			return thread
 		end
-		--: is_function(add_thread, { String, sessions.About, sessions.Talk }, { Thread })
 		local function no_talk(hear)
 			--: is(hear, results.Told(T))
+			--: returns(Running)
 			return results.later(tools, hear, results.failed("it only hears who delegated to it"))
 		end
-		--: is_function(no_talk, { results.Told(T) }, { Running })
 		-- One that isn't known yet was delegated to.
 		local function thread_of(id)
 			--: is(id, String)
+			--: returns(Thread)
 			local others = { hears_while_working = false, send_text = function(_, hear) return no_talk(hear) end, stop_working = function(hear) return no_talk(hear) end, end_session = function(hear) return no_talk(hear) end } --: is(others, sessions.Talk)
 			return threads[id] or add_thread(id, { program_name = "Codex", directory = directory }, others)
 		end
-		--: is_function(thread_of, { String }, { Thread })
 		local function find_session(id)
 			--: is(id, String)
+			--: returns(Optional(sessions.Session))
 			return sessions.only_reading(thread_of(id).live.session)
 		end
-		--: is_function(find_session, { String }, { Optional(sessions.Session) })
 
 		local function hear_item(thread, item, is_done, message)
 			--: is(thread, Thread)
 			--: is(item, Fields)
 			--: is(is_done, Boolean)
 			--: is(message, kept_programs.KeptMessage)
+			--: returns()
 			local id, at = text_of(item.id) or "", number_of(item.startedAtMs)
 			local place = { session = thread.id, id = id, at_unix_seconds = at and at / 1000 or message.told_at_unix_seconds } --: is(place, known_ones.Id)
 			if is_done then
@@ -250,12 +251,12 @@ return function(options)
 				mine.told(results.done(entry))
 			end
 		end
-		--: is_function(hear_item, { Thread, Fields, Boolean, kept_programs.KeptMessage }, {})
 
 		local function hear_end_of_turn(thread, turn, at)
 			--: is(thread, Thread)
 			--: is(turn, Fields)
 			--: is(at, Number)
+			--: returns()
 			local id, status = text_of(turn.id) or "", text_of(turn.status)
 			local last = thread.last
 			local text = last and last.is == "text" and last
@@ -269,12 +270,12 @@ return function(options)
 			thread.turn, thread.last, thread.entries, thread.deltas = nil, nil, {}, {}
 			thread.live.set_working(false)
 		end
-		--: is_function(hear_end_of_turn, { Thread, Fields, Number }, {})
 
 		local function hear(name, given, message)
 			--: is(name, String)
 			--: is(given, Fields)
 			--: is(message, kept_programs.KeptMessage)
+			--: returns()
 			local id, number = text_of(given.threadId), message.message_number
 			if not id then
 				junk[#junk + 1] = number
@@ -333,10 +334,10 @@ return function(options)
 				junk = {}
 			end
 		end
-		--: is_function(hear, { String, Fields, kept_programs.KeptMessage }, {})
 
 		local function hear_question(question)
 			--: is(question, rpc_talking.HeardQuestion)
+			--: returns()
 			local name, given, thread, key = question.question_name, question.question_params, main, question.question_key
 			questions[key] = question.question_message.message_number
 			if not thread then
@@ -349,13 +350,14 @@ return function(options)
 			local function say(value, hear_it)
 				--: is(value, Fields)
 				--: is(hear_it, results.Told(results.Nothing))
+				--: returns()
 				if rpc_talk then rpc_talk.answer_question(key, function() return object(value), "" end, hear_it) end
 			end
-			--: is_function(say, { Fields, results.Told(results.Nothing) }, {})
 			-- covers: what is allowed until the session ends, nil where that can't be
 			local function ask_permission(does, once, covers, later, refuse)
 				--: is(does, sessions.Doing)
 				--: is(once, Fields); is(covers, Optional(String)); is(later, Fields); is(refuse, Fields)
+				--: returns()
 				local ways = { { way_allows = "", way_is_once = true, say_way = function(hear_it) say(once, hear_it) end } }
 				--: is(ways, List(running.WaySaid))
 				if covers then ways[2] = { way_allows = covers .. ", until the session ends", way_is_once = false, say_way = function(hear_it) say(later, hear_it) end } end
@@ -368,7 +370,6 @@ return function(options)
 					end)
 				end })
 			end
-			--: is_function(ask_permission, { sessions.Doing, Fields, Optional(String), Fields, Fields }, {})
 			if name == "item/commandExecution/requestApproval" or name == "item/fileChange/requestApproval" then
 				local entry, command = asks.entries[text_of(given.itemId) or ""], text_of(given.command)
 				local does = { is = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
@@ -416,19 +417,19 @@ return function(options)
 			refusals[#refusals + 1] = key
 			thread.live.add(known.notice({ session = thread.id, id = "question " .. key }, "The program asked something that isn't known here, and it was refused: " .. name .. " " .. json.write(object(given)), true))
 		end
-		--: is_function(hear_question, { rpc_talking.HeardQuestion }, {})
 
 		local function begin_if_it_can()
+			--: returns()
 			local thread = main
 			if not thread or not is_there or beginning.was_told() then return end
 			if lost_count > 0 then thread.live.lose("the beginning of what was said since the session began to run", ("there was no more room for it (%d messages)"):format(lost_count)) end
 			local both = { session = thread.live.session, permissions = thread.live.permissions } --: is(both, sessions.Started)
 			beginning.has_now_begun(both, function() return how_it_is end)
 		end
-		--: is_function(begin_if_it_can, {}, {})
 
 		local function thread_began(value)
 			--: is(value, Fields)
+			--: returns()
 			local thread = fields_of(value.thread) or NONE
 			local id = text_of(thread.id)
 			if not id then return beginning.fail_to_begin(results.failed("Codex didn't say which session it began")) end
@@ -439,11 +440,11 @@ return function(options)
 			for _, one in ipairs(all) do hear(one.name, one.given, one.early_message) end
 			begin_if_it_can()
 		end
-		--: is_function(thread_began, { Fields }, {})
 
 		-- What is still missing until there is a thread, in this order.
 		local function next_due(number)
 			--: is(number, Number)
+			--: returns(Optional(String))
 			local refused = refusals[1]
 			-- Section 5.1 of JSON-RPC: there's no such method.
 			if refused then return rpc_talking.refusal(refused, -32601, "this can't be answered here") end
@@ -463,7 +464,6 @@ return function(options)
 			end)
 			return rpc_talking.request(number, name, given)
 		end
-		--: is_function(next_due, { Number }, { Optional(String) })
 
 		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { said_request = function(request)
 			if request.request_name == "initialize" then has_introduced = true elseif BEGINNINGS[request.request_name] then has_begun_thread = true end
@@ -523,6 +523,7 @@ return function(options)
 	local function start(from, told)
 		--: is(from, From)
 		--: is(told, results.Told(sessions.Started))
+		--: returns(Running)
 		local before, up_to = from.goes_on_with, from.up_to
 		local note = { title = from.session_title, model_name = options.model_name, up_to = up_to } --: is(note, Fields)
 		if before then kept.note_earlier(note, before) end
@@ -532,7 +533,6 @@ return function(options)
 		return running_ones.start_session_program({ kept_id = id, program_kind = KIND, program_note = json.write_any(object(note)), runs_in_directory = directory, program_path = options.codex_path, program_words = { "app-server" }, program_variables = options.program_environment,
 			message_framing = "lines", lives_on = true }, told)
 	end
-	--: is_function(start, { From, results.Told(sessions.Started) }, { Running })
 
 	return { start_session = function(told) return start({}, told) end, list_running = function(told) return running_ones.list_kept(told) end, go_on = function(session, told)
 		--: is(session, sessions.Session)

@@ -50,6 +50,7 @@ return function(opts)
 	local function look_up(host, done)
 		--: is(host, String)
 		--: is(done, Found)
+		--: returns(Function({}, {}))
 		local written = dns.address(host)
 		if written then
 			done({ written })
@@ -143,13 +144,13 @@ return function(opts)
 			finish()
 		end
 	end
-	--: is_function(look_up, { String, Found }, { Function({}, {}) })
 
 	local function open(host, port, is_allowed, done)
 		--: is(host, String)
 		--: is(port, Number)
 		--: is(is_allowed, Allowed)
 		--: is(done, streams.Opened)
+		--: returns(Function({}, {}))
 		local tried, is_done, at, going, addresses = {}, false, 0, 0, {}
 		--: is(tried, List(connections.Connection))
 		--: is(addresses, List(String))
@@ -220,15 +221,14 @@ return function(opts)
 			finish(nil)
 		end
 	end
-	--: is_function(open, { String, Number, Allowed, streams.Opened }, { Function({}, {}) })
 
 	local function to(host, port, is_allowed)
 		--: is(host, String)
 		--: is(port, Number)
 		--: is(is_allowed, Allowed)
+		--: returns(streams.Reach)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, is_allowed, done) end }
 	end
-	--: is_function(to, { String, Number, Allowed }, { streams.Reach })
 	return to
 end

@@ -34,12 +34,12 @@ local BLURRED = 4
 -- backdrop.behind stretches a lens over the box.
 local function of_lens(lens)
 	--: is(lens, lenses.Kind)
+	--: returns(Kind)
 	local amount = lens.amount
 	local kind = { id = lens.id, label = lens.label, methods = nil, values = { { name = "amount", least = amount.least, most = amount.most, first = amount.first, is_whole = false, about = lens.label .. ": strength." } },
 		reach = function(_) return math.huge end, lens = lens, draw = nil, css = nil } --: is(kind, Kind)
 	return kind
 end
---: is_function(of_lens, { lenses.Kind }, { Kind })
 
 M.KINDS = { blur.kind, color.kind, noise.kind } --: is(M.KINDS, List(Kind))
 for _, lens in ipairs({ glass.kind, fisheye.kind, magnifier.kind, gravity.kind }) do M.KINDS[#M.KINDS + 1] = of_lens(lens) end
@@ -47,20 +47,21 @@ for _, lens in ipairs({ glass.kind, fisheye.kind, magnifier.kind, gravity.kind }
 local KINDS = M.KINDS
 local function kind_of(id)
 	--: is(id, String)
+	--: returns(Optional(Kind))
 	for _, one in ipairs(KINDS) do if one.id == id then return one end end
 	return nil
 end
---: is_function(kind_of, { String }, { Optional(Kind) })
 M.kind = kind_of
 
 function M.usual()
+	--: returns(List(Effect))
 	local usual = { kind = "blur", method = nil, values = {} } --: is(usual, Effect)
 	return { usual }
 end
---: is_function(M.usual, {}, { List(Effect) })
 
 local function read_one(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
+	--: returns(Optional(Effect))
 	local fields = type(value) == "table" and value.is == "object" and value.fields or nil
 	local id = fields and fields.kind
 	local kind = type(id) == "string" and kind_of(id) or nil
@@ -84,19 +85,19 @@ local function read_one(value, wrong)
 	for name in pairs(fields) do if not known[name] then wrong(("%s has no “%s”"):format(kind.id, name)) end end
 	return out
 end
---: is_function(read_one, { Json, Function({ String }, {}) }, { Optional(Effect) })
 
 local function write_one(one)
 	--: is(one, Effect)
+	--: returns(Json)
 	local fields, method = { kind = one.kind }, one.method --: is(fields, Map(String, Json))
 	if method then fields.method = method end
 	for name, value in pairs(one.values) do fields[name] = value end
 	return { is = "object", fields = fields }
 end
---: is_function(write_one, { Effect }, { Json })
 
 -- One type for all kinds.
 local function type_of_all()
+	--: returns(types.Type)
 	local ids, methods, values, by_name = {}, {}, {}, {} --: is(ids, List(String)); is(methods, List(String)); is(values, List(types.Field)); is(by_name, Map(String, Number))
 	for i, kind in ipairs(KINDS) do
 		ids[i] = kind.id
@@ -120,31 +121,31 @@ local function type_of_all()
 	for _, one in ipairs(values) do fields[#fields + 1] = one end
 	return { is = "record", fields = fields }
 end
---: is_function(type_of_all, {}, { types.Type })
 M.KIND = { type = type_of_all(), read = read_one, write = write_one } --: is(M.KIND, declared.Kind(Effect))
 
 local function radius_of(one)
 	--: is(one, Effect)
+	--: returns(Number)
 	return one.kind == "blur" and (one.values.radius or 16) or 0
 end
---: is_function(radius_of, { Effect }, { Number })
 
 function M.is_blurred(list)
 	--: is(list, List(Effect))
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if radius_of(one) >= BLURRED then return true end end
 	return false
 end
---: is_function(M.is_blurred, { List(Effect) }, { Boolean })
 
 function M.asks_blur(list)
 	--: is(list, List(Effect))
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if radius_of(one) > 0 then return true end end
 	return false
 end
---: is_function(M.asks_blur, { List(Effect) }, { Boolean })
 
 function M.css(list)
 	--: is(list, List(Effect))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(list) do
 		local kind = M.kind(one.kind)
@@ -153,18 +154,18 @@ function M.css(list)
 	end
 	return #out > 0 and table.concat(out, " ") or "none"
 end
---: is_function(M.css, { List(Effect) }, { String })
 
 function M.noise(list)
 	--: is(list, List(Effect))
+	--: returns(Number)
 	local sum = 0
 	for _, one in ipairs(list) do if one.kind == "noise" then sum = sum + (one.values.amount or noise.USUAL) end end
 	return math.min(1, sum)
 end
---: is_function(M.noise, { List(Effect) }, { Number })
 
 function M.key(list)
 	--: is(list, List(Effect))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(list) do
 		out[#out + 1] = one.kind .. " " .. (one.method or "")
@@ -173,6 +174,5 @@ function M.key(list)
 	end
 	return table.concat(out, " ")
 end
---: is_function(M.key, { List(Effect) }, { String })
 
 return M

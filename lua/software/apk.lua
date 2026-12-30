@@ -25,6 +25,7 @@ return function(o)
 	local owners = {} --: is(owners, Map(String, String))
 
 	local function read()
+		--: returns(Optional(List(sources.Package)), Optional(String))
 		local text = disk.read_file(o.root .. o.database)
 		if not text then return nil, "can't read " .. o.root .. o.database end
 		local requested = nil --: is(requested, Optional(Set(String)))
@@ -74,7 +75,6 @@ return function(o)
 		end
 		return all, nil
 	end
-	--: is_function(read, {}, { Optional(List(sources.Package)), Optional(String) })
 
 	local own = { id = "apk", name = "apk", list = function(told)
 		--: is(told, results.Told(results.WithLosses(List(sources.Package))))

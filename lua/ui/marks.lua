@@ -35,6 +35,7 @@ local back = {}
 function M.of(name, rtl)
 	--: is(name, String)
 	--: is(rtl, Boolean)
+	--: returns(Mark)
 	local mark = MARKS[name] or error("there is no mark " .. name, 0)
 	if not rtl or name ~= "beside" then return mark end
 	local known = back[name]
@@ -52,15 +53,14 @@ function M.of(name, rtl)
 	back[name] = other
 	return other
 end
---: is_function(M.of, { String, Boolean }, { Mark })
 
 function M.polygon(mark)
 	--: is(mark, Mark)
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for i, p in ipairs(mark.points) do out[i] = types.percent(p[1]) .. " " .. types.percent(p[2]) end
 	return "polygon(" .. table.concat(out, ", ") .. ")"
 end
---: is_function(M.polygon, { Mark }, { String })
 
 return M

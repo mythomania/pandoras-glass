@@ -13,10 +13,10 @@ local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Opt
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function number_in(value)
 	--: is(value, values.Value)
+	--: returns(Optional(Number))
 	if value.type == "variant" then return number_in(value.value) end
 	return values.as_number(value)
 end
---: is_function(number_in, { values.Value }, { Optional(Number) })
 
 return function(service, told)
 	--: is(service, services.Service)

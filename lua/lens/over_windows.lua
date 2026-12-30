@@ -43,13 +43,14 @@ local FAR = 1e5
 
 local function contains(box, x, y)
 	--: is(box, Stand); is(x, Number); is(y, Number)
+	--: returns(Boolean)
 	return x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h
 end
---: is_function(contains, { Stand, Number, Number }, { Boolean })
 
 -- What of a isn't in b.
 local function without(a, b)
 	--: is(a, Stand); is(b, Stand)
+	--: returns(List(Stand))
 	local x0, y0, x1, y1 = max(a.x, b.x), max(a.y, b.y), min(a.x + a.w, b.x + b.w), min(a.y + a.h, b.y + b.h)
 	if x0 >= x1 or y0 >= y1 then return { a } end
 	local left = {} --: is(left, List(Stand))
@@ -63,18 +64,18 @@ local function without(a, b)
 	add(x1, y0, a.x + a.w - x1, y1 - y0)
 	return left
 end
---: is_function(without, { Stand, Stand }, { List(Stand) })
 
 local function without_hole(list, box)
 	--: is(list, display.DisplayList); is(box, Stand)
+	--: returns(display.DisplayList)
 	local new = display.new()
 	new:group(list, { cut = { x = -FAR, y = -FAR, w = 2 * FAR, h = 2 * FAR, hole = { x = box.x, y = box.y, w = box.w, h = box.h } } })
 	return new
 end
---: is_function(without_hole, { display.DisplayList, Stand }, { display.DisplayList })
 
 local function is_same(a, b)
 	--: is(a, Standing); is(b, Standing)
+	--: returns(Boolean)
 	if #a.windows ~= #b.windows or #a.screens ~= #b.screens then return false end
 	for i, one in ipairs(a.windows) do
 		local other = b.windows[i]
@@ -86,14 +87,16 @@ local function is_same(a, b)
 	end
 	return true
 end
---: is_function(is_same, { Standing, Standing }, { Boolean })
 
-local function empty() return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } end
---: is_function(empty, { String }, { elements.Element })
+local function empty()
+	--: returns(elements.Element)
+	return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+end
 
 -- closed(): it's gone. failed(why, inside): it can't go on, and is gone; inside: the window that it was over, if there is one. -> close
 local function open(o, kind, desktop, first, x, y, closed, failed)
 	--: is(o, Options); is(kind, lenses.Kind); is(desktop, standings.Stands); is(first, Standing); is(x, Number); is(y, Number); is(closed, Function({}, {})); is(failed, Function({ String, Optional(shows.Inside) }, {}))
+	--: returns(Function({}, {}))
 	local lens, standing = lenses.new(kind, x, y, RADIUS, o.own()), first --: is(standing, Standing)
 	local panes, holes = {}, {} --: is(panes, Map(String, Pane)); is(holes, Map(shows.Inside, Hole))
 	-- mine: the windows of this program by tag. clear: where the lens shows what is really there. above: the popups that lie under the lens. Both let the pointer through. shown: the content, made again when it's nil.
@@ -107,22 +110,23 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function stale(dirty)
 		--: is(dirty, Optional(Stand))
+		--: returns()
 		for _, pane in pairs(panes) do
 			pane.is_stale = true
 			if dirty then pane.dirty[#pane.dirty + 1] = dirty else pane.count = -1 end
 		end
 	end
-	--: is_function(stale, { Optional(Stand) }, {})
 
 	-- What the lens shows ------------------------------------------------------------------
 
 	local function is_pane(inside)
 		--: is(inside, shows.Inside)
+		--: returns(Boolean)
 		for _, pane in pairs(panes) do if pane.inside == inside then return true end end
 		return false
 	end
-	--: is_function(is_pane, { shows.Inside }, { Boolean })
 	local function look_at_mine()
+		--: returns(Number)
 		mine = {}
 		local count = 0
 		for _, inside in ipairs(o.windows:insides()) do
@@ -132,12 +136,11 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end
 		return count
 	end
-	--: is_function(look_at_mine, {}, { Number })
 	local function mine_of(stand)
 		--: is(stand, Stand)
+		--: returns(Optional(shows.Inside))
 		return stand.tag and mine[stand.tag] or nil
 	end
-	--: is_function(mine_of, { Stand }, { Optional(shows.Inside) })
 
 	local function look_at_clear()
 		local new, text = {}, "" --: is(new, List(Stand))
@@ -186,15 +189,16 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function is_clear(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Boolean)
 		for _, box in ipairs(clear) do if contains(box, x, y) then return true end end
 		for _, popup in ipairs(above) do if contains(popup.box, x, y) then return true end end
 		return false
 	end
-	--: is_function(is_clear, { Number, Number }, { Boolean })
 
 	-- The front one of this program's windows at a point of the content, or nil.
 	local function window_at(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Optional(shows.Inside), Optional(Stand))
 		for i = #standing.windows, 1, -1 do
 			local stand = standing.windows[i]
 			local inside = stand and contains(stand, x, y) and mine_of(stand) or nil
@@ -202,10 +206,10 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end
 		return nil, nil
 	end
-	--: is_function(window_at, { Number, Number }, { Optional(shows.Inside), Optional(Stand) })
 
 	-- All windows of this program, in the space that the screens share.
 	local function content()
+		--: returns(display.DisplayList)
 		local old = shown
 		if old then return old end
 		local all = display.new()
@@ -217,7 +221,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		shown = all
 		return all
 	end
-	--: is_function(content, {}, { display.DisplayList })
 
 	local function close()
 		if is_over then return end
@@ -240,13 +243,14 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function hole_in(inside, hole)
 		--: is(inside, shows.Inside); is(hole, Hole)
+		--: returns(shows.Overlay)
 		local r = lens:covers()
 		local function around(x, y)
 			--: is(x, Number); is(y, Number)
+			--: returns(regions.Rect)
 			local s, win = inside.win.scale, inside.win
 			return { max(0, floor((x - r) * s) - 1), max(0, floor((y - r) * s) - 1), min(win.w, ceil((x + r) * s) + 1), min(win.h, ceil((y + r) * s) + 1) }
 		end
-		--: is_function(around, { Number, Number }, { regions.Rect })
 		local overlay = { uses_pointer = false, after = function(e)
 			--: is(e, windows.Key)
 			if e.key ~= "escape" then return false end
@@ -286,7 +290,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		--: is(overlay, shows.Overlay)
 		return overlay
 	end
-	--: is_function(hole_in, { shows.Inside, Hole }, { shows.Overlay })
 
 	-- Every window of this program has one, also where the lens isn't, so that Escape closes it in all of them.
 	local function look_at_holes()
@@ -314,15 +317,15 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	-- In logical pixels, whole ones, since the gaps of what is pinned are.
 	local function corner()
+		--: returns(Number, Number)
 		local x0, y0 = lens:box()
 		return floor(x0), floor(y0)
 	end
-	--: is_function(corner, {}, { Number, Number })
 	local function side_of()
+		--: returns(Number)
 		local x0, _, x1 = lens:box()
 		return ceil(x1 - x0) + 1
 	end
-	--: is_function(side_of, {}, { Number })
 	local side = side_of()
 
 	local function moved()
@@ -334,14 +337,15 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	-- Where its window begins: at the lens's box, or if moving it would be animated, at the corner of the screen, which it then covers.
 	local function begins(screen)
 		--: is(screen, Screen)
+		--: returns(Number, Number)
 		if desktop.animates_gaps then return screen.x, screen.y end
 		return corner()
 	end
-	--: is_function(begins, { Screen }, { Number, Number })
 
 	-- What of its window gets the pointer.
 	local function taken(pane)
 		--: is(pane, Pane)
+		--: returns(List(popups.Rect), String)
 		local rects, text = {}, {} --: is(rects, List(popups.Rect)); is(text, List(String))
 		local box_x, box_y = corner()
 		local left, top = box_x - pane.x, box_y - pane.y
@@ -367,10 +371,10 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end
 		return rects, table.concat(text, ";")
 	end
-	--: is_function(taken, { Pane }, { List(popups.Rect), String })
 
 	local function draw(pane, win)
 		--: is(pane, Pane); is(win, windows.Window)
+		--: returns(display.DisplayList, List(regions.Rect))
 		local screen, changed = pane.screen, {} --: is(changed, List(regions.Rect))
 		-- What is at the center says how large it is.
 		local under, stand = window_at(lens.x, lens.y)
@@ -415,7 +419,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		out:group(all, { at = { -x, -y }, within = { x = screen.x, y = screen.y, w = screen.w, h = screen.h } })
 		return out, changed
 	end
-	--: is_function(draw, { Pane, windows.Window }, { display.DisplayList, List(regions.Rect) })
 
 	-- The pointer ----------------------------------------------------------------------------------
 
@@ -426,22 +429,22 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function aim(inside, tag)
 		--: is(inside, Optional(shows.Inside)); is(tag, Optional(String))
+		--: returns()
 		local old = target
 		if old and old.inside == inside then return end
 		let_go()
 		if inside and tag then target = { inside = inside, tag = tag } end
 	end
-	--: is_function(aim, { Optional(shows.Inside), Optional(String) }, {})
 	-- Where that is in the target, in its device pixels. Also beside it, while a button is held.
 	local function place_in(to)
 		--: is(to, Target)
+		--: returns(Number, Number)
 		local u, v = lens:content_at(at_x, at_y)
 		for _, stand in ipairs(standing.windows) do
 			if stand.tag == to.tag then return (u - stand.x) * to.inside.win.scale, (v - stand.y) * to.inside.win.scale end
 		end
 		return 0, 0
 	end
-	--: is_function(place_in, { Target }, { Number, Number })
 
 	-- Where the pointer is, by the place of it in one of the windows of the lens.
 	local function point(pane, win, x, y)
@@ -518,6 +521,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	end
 	local function event(pane, win, e)
 		--: is(pane, Pane); is(win, windows.Window); is(e, windows.Event)
+		--: returns(Optional(windows.Event))
 		-- Its window gets what had already come before it closes.
 		if is_over then return e end
 		if e.type == "pointer_move" then
@@ -580,7 +584,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			return e
 		end
 	end
-	--: is_function(event, { Pane, windows.Window, windows.Event }, { Optional(windows.Event) })
 
 	-- All the time ------------------------------------------------------------------------------------
 
@@ -588,6 +591,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function open_on(screen)
 		--: is(screen, Screen)
+		--: returns()
 		local gx, gy = begins(screen)
 		local at_x, at_y = corner()
 		local w, h = side, side
@@ -619,7 +623,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		pane.opened = opened
 		if not opened then fail(why or "the lens has no window") end
 	end
-	--: is_function(open_on, { Screen }, {})
 
 	-- While it's dragged, whether the pointer is where the lens thinks it is.
 	local function look_at_pointer()
@@ -630,9 +633,9 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			if is_over or not from_x then return end
 			local function is_near(u, v)
 				--: is(u, Number); is(v, Number)
+				--: returns(Boolean)
 				return x ~= nil and abs(x - u) <= NEAR and abs(y - v) <= NEAR
 			end
-			--: is_function(is_near, { Number, Number }, { Boolean })
 			wrong = (is_near(before_x, before_y) or is_near(at_x, at_y)) and 0 or wrong + 1
 			if wrong >= MOST_WRONG then fail("the pointer isn't where the lens expects it") end
 		end)
@@ -684,7 +687,6 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	step()
 	return close
 end
---: is_function(open, { Options, lenses.Kind, standings.Stands, Standing, Number, Number, Function({}, {}), Function({ String, Optional(shows.Inside) }, {}) }, { Function({}, {}) })
 
 local PINNED = { is = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, room = { is = "ignores" }, keyboard = "never" } --: is(PINNED, places.Pinned)
 

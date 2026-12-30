@@ -77,6 +77,7 @@ function M.new(kept, memory, now_ms, later, tidy)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(later, Function({}, {}))
 	--: is(tidy, Function({}, {}))
+	--: returns(Lists)
 	local all, bases, looked = weak_map(), {}, {}
 	--: is(looked, List(Before))
 	--: is(all, Map(Found, Number))
@@ -85,17 +86,16 @@ function M.new(kept, memory, now_ms, later, tidy)
 	-- looked: those that a change has asked, as they were before
 	return setmetatable({ kept = kept, memory = memory, now_ms = now_ms, later = later, tidy = tidy, all = all, bases = bases, asked = 0, made = 0, looked = looked }, Lists)
 end
---: is_function(M.new, { kept_things.Kept, memories.Memory, Function({}, { Number }), Function({}, {}), Function({}, {}) }, { Lists })
 
 -- Things ------------------------------------------------------------------------------------------------------------------
 
 local function none(memory)
 	--: is(memory, memories.Memory)
+	--: returns(Things)
 	local things = { things = memory.UInt32s(64), count = 0 }
 	--: is(things, Things)
 	return things
 end
---: is_function(none, { memories.Memory }, { Things })
 
 local function make_room(memory, list, count)
 	--: is(memory, memories.Memory)
@@ -198,6 +198,7 @@ end
 local function stored(kept, kind, field)
 	--: is(kept, kept_things.Kept)
 	--: is(kind, Number); is(field, Number)
+	--: returns(Stream)
 	local page, at, last = {}, 1, nil
 	--: is(page, List(Sorted))
 	--: is(last, Optional(Sorted))
@@ -220,10 +221,10 @@ local function stored(kept, kind, field)
 	--: is(stream, Stream)
 	return stream
 end
---: is_function(stored, { kept_things.Kept, Number, Number }, { Stream })
 
 -- Things that nothing has sorted: added one by one, they are streams of a few hundred each.
 local function sorter()
+	--: returns({ add = Function({ Sorted }, {}), streams = Function({}, { List(Stream) }) })
 	local streams, run = {}, {}
 	--: is(streams, List(Stream))
 	--: is(run, List(Sorted))
@@ -244,11 +245,11 @@ local function sorter()
 			return streams
 		end }
 end
---: is_function(sorter, {}, { { add = Function({ Sorted }, {}), streams = Function({}, { List(Stream) }) } })
 
 -- Several streams as one.
 local function merged(streams)
 	--: is(streams, List(Stream))
+	--: returns(Stream)
 	-- A heap: each comes before the two at twice its place. So with many streams, few are looked at for each thing.
 	local heap = {}
 	--: is(heap, List({ one = Sorted, stream = Stream }))
@@ -289,7 +290,6 @@ local function merged(streams)
 	--: is(stream, Stream)
 	return stream
 end
---: is_function(merged, { List(Stream) }, { Stream })
 
 -- Jobs --------------------------------------------------------------------------------------------------------------------
 
@@ -300,9 +300,9 @@ local function job(self, order, step, into)
 	--: is(order, Number)
 	--: is(step, Function({}, { Boolean }))
 	--: is(into, Things)
+	--: returns(Job)
 	return { step = step, into = into, order = order, version = self.lists.kept.changes.version }
 end
---: is_function(job, { Found, Number, Function({}, { Boolean }), Things }, { Job })
 
 -- All of a kind, or all: they are sorted already.
 local function read_all(self, kinds, order)
@@ -360,6 +360,7 @@ local function choose(self, base, order)
 	--: is(self, Found)
 	--: is(base, Found)
 	--: is(order, Number)
+	--: returns(Job)
 	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
 	local into, size = none(memory), kept:newest() + 1
 	local gather, sets = {}, {}
@@ -379,10 +380,10 @@ local function choose(self, base, order)
 	local function mark(set, list)
 		--: is(set, memories.Bytes)
 		--: is(list, List(Number))
+		--: returns(Optional(Number))
 		for _, thing in ipairs(list) do if thing < size then set:set(thing, 1) end end
 		return #list == AMOUNTS.rows and list[AMOUNTS.rows] or nil
 	end
-	--: is_function(mark, { memories.Bytes, List(Number) }, { Optional(Number) })
 	for _, link in ipairs(wanted.links) do
 		local name, target = kept:name(link.field), kept:find(link.id)
 		if not name or not target then return job(self, order, function() return true end, into) end
@@ -491,13 +492,13 @@ local function choose(self, base, order)
 		return from >= source.count
 	end, into)
 end
---: is_function(choose, { Found, Found, Number }, { Job })
 
 -- Puts all that a stream gives into a list.
 local function pour(memory, streams, into)
 	--: is(memory, memories.Memory)
 	--: is(streams, List(Stream))
 	--: is(into, Things)
+	--: returns(Function({}, { Boolean }))
 	local stream = merged(streams)
 	return function()
 		for _ = 1, AMOUNTS.rows do
@@ -509,12 +510,12 @@ local function pour(memory, streams, into)
 		return false
 	end
 end
---: is_function(pour, { memories.Memory, List(Stream), Things }, { Function({}, { Boolean }) })
 
 -- Those that fit, by the link or the condition that the fewest have, as long as these are few. All are looked up in turns, more each time, until one has no more. What it gave is looked at and sorted. Else it
 -- goes on as `choose`.
 local function shortest(self, base, order)
 	--: is(self, Found); is(base, Found); is(order, Number)
+	--: returns(Job)
 	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
 	local into, sort, most = none(memory), sorter(), math.max(FEW, kept:newest() * PART)
 	-- more(count) -> the next things, and whether that was all. number: which link or condition it's from
@@ -610,7 +611,6 @@ local function shortest(self, base, order)
 		return false
 	end, into)
 end
---: is_function(shortest, { Found, Found, Number }, { Job })
 
 
 -- What is on a thing, found from there, and what is on that.
@@ -618,6 +618,7 @@ local function walk(self, root, order)
 	--: is(self, Found)
 	--: is(root, String)
 	--: is(order, Number)
+	--: returns(Job)
 	local kept, memory, trying = self.lists.kept, self.lists.memory, self.wanted.trying
 	local into, sort, of, top = none(memory), sorter(), kept:name("of"), kept:find(root)
 	if not top then return job(self, order, function() return true end, into) end
@@ -654,7 +655,6 @@ local function walk(self, root, order)
 		return false
 	end, into)
 end
---: is_function(walk, { Found, String, Number }, { Job })
 
 -- How a list was after a change: as it is now, without all that was changed since, and with what of that belonged there then.
 local function look_back(self, now, change, order)
@@ -662,6 +662,7 @@ local function look_back(self, now, change, order)
 	--: is(now, Found)
 	--: is(change, Number)
 	--: is(order, Number)
+	--: returns(Job)
 	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
 	local into, sort, changed, marked, parts_then = none(memory), sorter(), {}, {}, {}
 	--: is(parts_then, Map(Number, List(Number)))
@@ -688,9 +689,9 @@ local function look_back(self, now, change, order)
 	-- By what they were sorted by when the list was taken, as they can change later.
 	local function by_of(thing)
 		--: is(thing, Number)
+		--: returns(rows.Value)
 		return kept:sorted_by(thing, order, last)
 	end
-	--: is_function(by_of, { Number }, { rows.Value })
 	return job(self, order, function()
 		if part == 1 then
 			if not now:is_whole() then
@@ -757,21 +758,21 @@ local function look_back(self, now, change, order)
 		return false
 	end, into)
 end
---: is_function(look_back, { Found, Found, Number, Number }, { Job })
 
 -- Lists -------------------------------------------------------------------------------------------------------------------
 
 -- By what a list should be sorted. Nothing may have that field yet, and then it's by title.
 local function wanted_order(self)
 	--: is(self, Found)
+	--: returns(Number)
 	local kept, order = self.lists.kept, self.wanted.order
 	return order and kept:name(order) or kept:name("title") or 0
 end
---: is_function(wanted_order, { Found }, { Number })
 
 -- The kinds that a list can have, and by what they can be sorted now. Has them sorted as they should be, if they aren't.
 local function sorting(self)
 	--: is(self, Found)
+	--: returns(List(Number), Number)
 	local kept, wanted, order = self.lists.kept, self.wanted, wanted_order(self)
 	local kinds = {}
 	--: is(kinds, List(Number))
@@ -795,14 +796,13 @@ local function sorting(self)
 	end
 	return kinds, is_sorted and order or kept:name("title") or 0
 end
---: is_function(sorting, { Found }, { List(Number), Number })
 
 -- Whether it's all of it, in the order that's wanted. Nothing notes that, so nothing can be noted wrongly.
 local function is_done(self)
 	--: is(self, Found)
+	--: returns(Boolean)
 	return self.job == nil and self.version >= 0 and self.order == wanted_order(self)
 end
---: is_function(is_done, { Found }, { Boolean })
 
 local function begin(self)
 	--: is(self, Found)
@@ -824,30 +824,31 @@ end
 
 local function by_now(self)
 	--: is(self, Found)
+	--: returns(Function({ Number }, { rows.Value }))
 	local kept, order = self.lists.kept, self.order
 	return function(thing)
 		--: is(thing, Number)
 		return kept:sorted_by(thing, order, nil)
 	end
 end
---: is_function(by_now, { Found }, { Function({ Number }, { rows.Value }) })
 
 -- The things that were written to after a version, or nil if they're too many or can matter for others.
 local function changed_after(self, version)
 	--: is(self, Found)
 	--: is(version, Number)
+	--: returns(Optional(Map(Number, Boolean)))
 	local kept, few, count = self.lists.kept, {}, 0
 	--: is(few, Map(Number, Boolean))
 	local with_parts = self.wanted.with_parts
 	local function add_one(found_thing)
 		--: is(found_thing, Optional(Number))
+		--: returns()
 		local thing = found_thing
 		while thing and not few[thing] and count <= AMOUNTS.few do
 			few[thing], count = true, count + 1
 			thing = with_parts and kept:on(thing, nil) or nil
 		end
 	end
-	--: is_function(add_one, { Optional(Number) }, {})
 	local keys = kept.changes:since(version)
 	if not keys then return nil end
 	for _, key in ipairs(keys) do
@@ -864,12 +865,12 @@ local function changed_after(self, version)
 	end
 	return few
 end
---: is_function(changed_after, { Found, Number }, { Optional(Map(Number, Boolean)) })
 
 -- Puts what was changed where it belongs now. -> false, and nothing is changed: that takes too long
 local function put_right(self, few)
 	--: is(self, Found)
 	--: is(few, Map(Number, Boolean))
+	--: returns(Boolean)
 	if next(few) == nil then return true end
 	local fitting, most = {}, AMOUNTS.parts
 	--: is(fitting, List(Sorted))
@@ -887,7 +888,6 @@ local function put_right(self, few)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
 	return true
 end
---: is_function(put_right, { Found, Map(Number, Boolean) }, { Boolean })
 
 function Found:tell()
 	self.told_at = self.lists.now_ms()
@@ -1014,6 +1014,7 @@ local function make(lists, wanted, base, change)
 	--: is(wanted, Wanted)
 	--: is(base, Optional(Found))
 	--: is(change, Optional(Number))
+	--: returns(Found)
 	lists.made = lists.made + 1
 	-- shown: what it has. is_partial: that is what the job has found so far. order: what it's sorted by. version: of the changes that are
 	-- in it; -1: none. late: what was changed while it's partial
@@ -1024,12 +1025,12 @@ local function make(lists, wanted, base, change)
 	--: is(self.job, Optional(Job))
 	return self
 end
---: is_function(make, { Lists, Wanted, Optional(Found), Optional(Number) }, { Found })
 
 -- All of a kind, in an order: what others are chosen from.
 function base_of(lists, wanted)
 	--: is(lists, Lists)
 	--: is(wanted, Wanted)
+	--: returns(Found)
 	local name, kept = (wanted.kind or "") .. "\0" .. (wanted.order or ""), lists.kept
 	for i, one in ipairs(lists.bases) do
 		if one.name == name then
@@ -1051,10 +1052,10 @@ function base_of(lists, wanted)
 	lists.bases[BASES + 1] = nil
 	return base.list
 end
---: is_function(base_of, { Lists, Wanted }, { Found })
 
 local function source(self)
 	--: is(self, Found)
+	--: returns(Result)
 	local lists, kept = self.lists, self.lists.kept
 	local function now()
 		kept.changes:read("*")
@@ -1066,9 +1067,9 @@ local function source(self)
 	end
 	local function by(thing)
 		--: is(thing, Number)
+		--: returns(rows.Value)
 		return kept:sorted_by(thing, self.order, self.change)
 	end
-	--: is_function(by, { Number }, { rows.Value })
 	local list = { count = function()
 			now()
 			return self.shown.count
@@ -1102,7 +1103,6 @@ local function source(self)
 	--: is(list, Result)
 	return list
 end
---: is_function(source, { Found }, { Result })
 
 function Lists:wanted(wanted)
 	--: is(wanted, Wanted)

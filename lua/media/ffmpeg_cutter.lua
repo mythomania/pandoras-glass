@@ -37,6 +37,7 @@ return function(options)
 		--: is(bench, workshops.Bench(T))
 		--: is(call_arguments, List(ffprobe.OfFfprobe))
 		--: is(next_, Function({ String }, {}))
+		--: returns()
 		local list = { look.hide_banner(), look.loglevel("error") } --: is(list, List(ffprobe.OfFfprobe))
 		for _, one in ipairs(call_arguments) do list[#list + 1] = one end
 		bench.steps.now(workshops.ask(looking, bench.place, look.call(list), function(result)
@@ -44,12 +45,12 @@ return function(options)
 			next_(result.value.output)
 		end))
 	end
-	--: is_function(ask, { workshops.Bench(T), List(ffprobe.OfFfprobe), Function({ String }, {}) }, {})
 
 	local function facts_of(bench, name, next_)
 		--: is(bench, workshops.Bench(T))
 		--: is(name, String)
 		--: is(next_, Function({ Facts }, {}))
+		--: returns()
 		ask(bench, { look.raw("-show_data_hash"), look.raw("md5"), look.of("compact=p=0"), look.show_entries("stream=index,codec_type,codec_name,profile,width,height,pix_fmt,sample_fmt,sample_rate,channels,channel_layout,extradata_hash:stream_disposition=attached_pic:format=start_time"), look.raw(name) }, function(output)
 			local encoded, stream, sound, codec, start = {}, nil, nil, "", 0
 			--: is(encoded, List(String))
@@ -69,22 +70,26 @@ return function(options)
 			next_({ encoded = table.concat(encoded, "\n"), stream = main, is_sound = not stream, stands_alone = not sound or ALONE[codec] or codec:find("^pcm_") ~= nil, starts_at = start })
 		end)
 	end
-	--: is_function(facts_of, { workshops.Bench(T), String, Function({ Facts }, {}) }, {})
 
 	-- Which one of several, for people.
-	local function which(number, all) return all == 1 and "this" or ("number %d of these"):format(number) end
-	--: is_function(which, { Number, Number }, { String })
+	local function which(number, all)
+		--: is(number, Number); is(all, Number)
+		--: returns(String)
+		return all == 1 and "this" or ("number %d of these"):format(number)
+	end
 
 	-- Copies them there, does this, and takes everything away again.
 	local function with_files(given, start, told)
 		--: is(given, List(files.File))
 		--: is(start, Function({ workshops.Bench(T), List(String) }, {}))
 		--: is(told, results.Told(T))
+		--: returns(results.Running)
 		local bytes = 0
 		for _, one in ipairs(given) do bytes = bytes + (one.size_bytes or 0) end
 		return workshops.work(workshops.for_longer(workshop, workshops.MOST_SECONDS + 2 * bytes / SLOWEST), {}, function(bench)
 			local names = {} --: is(names, List(String))
 			local function go_on()
+				--: returns()
 				local file = given[#names + 1]
 				if not file then return start(bench, names) end
 				bench.steps.now(file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
@@ -99,17 +104,16 @@ return function(options)
 					end))
 				end))
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end, told)
 	end
-	--: is_function(with_files, { List(files.File), Function({ workshops.Bench(T), List(String) }, {}), results.Told(T) }, { results.Running })
 
 	local function put(bench, name, to, next_)
 		--: is(bench, workshops.Bench(T))
 		--: is(name, String)
 		--: is(to, saving.NewFile)
 		--: is(next_, Function({ files.File }, {}))
+		--: returns()
 		bench.find(name, function(file)
 			bench.steps.now(pieces.copy(file, to, function(copied)
 				if copied.is ~= "done" then return bench.tell(copied) end
@@ -117,7 +121,6 @@ return function(options)
 			end))
 		end)
 	end
-	--: is_function(put, { workshops.Bench(T), String, saving.NewFile, Function({ files.File }, {}) }, {})
 
 	return { name = "FFmpeg", formats = recognizing.FILMS, cut = function(wanted, told)
 		--: is(wanted, saving.FileToCut)
@@ -168,6 +171,7 @@ return function(options)
 			local checked, encoded = 0, nil
 			--: is(encoded, Optional(String))
 			local function join()
+				--: returns()
 				local list = {} --: is(list, List(String))
 				for i, name in ipairs(names) do list[i] = "file " .. name end
 				local own, listed = bench.name((names[1] or ""):match("%.(%w+)$") or ""), bench.name("txt")
@@ -177,8 +181,8 @@ return function(options)
 					end)
 				end)
 			end
-			--: is_function(join, {}, {})
 			local function go_on()
+				--: returns()
 				local name = names[checked + 1]
 				if not name then return join() end
 				facts_of(bench, name, function(facts)
@@ -190,7 +194,6 @@ return function(options)
 					go_on()
 				end)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end, told)
 	end }

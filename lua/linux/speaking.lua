@@ -32,6 +32,7 @@ return function(opts)
 		--: is(theirs, libc.Descriptor)
 		--: is(answers, libc.Descriptor)
 		--: is(complaints, libc.Descriptor)
+		--: returns(Optional(Number), Optional(String))
 		local open, trouble = files.list("/proc/self/fd")
 		if not open then return nil, trouble end
 		local all = { path }
@@ -51,7 +52,6 @@ return function(opts)
 		c.posix_spawn_file_actions_destroy(actions)
 		return pid, not pid and "cannot start " .. path .. ": " .. (reason and c.strerror(reason) or "") or nil
 	end
-	--: is_function(start, { String, List(String), List(String), libc.Descriptor, libc.Descriptor, libc.Descriptor }, { Optional(Number), Optional(String) })
 
 	local function reap(pid)
 		--: is(pid, Number)
@@ -104,6 +104,7 @@ return function(opts)
 		--: is(path, String)
 		--: is(arguments, List(String))
 		--: is(environment, List(String))
+		--: returns(streams.Reach)
 		return { name = path, open = function(done)
 			--: is(done, streams.Opened)
 			local is_wanted = true
@@ -150,6 +151,5 @@ return function(opts)
 			return function() is_wanted = false end
 		end }
 	end
-	--: is_function(program, { String, List(String), List(String) }, { streams.Reach })
 	return program
 end

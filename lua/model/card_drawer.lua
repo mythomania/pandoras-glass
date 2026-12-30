@@ -52,15 +52,16 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- As the limits in the settings count: 2^20 bytes.
 local function mebibytes(bytes)
 	--: is(bytes, Number)
+	--: returns(String)
 	return ("%.0f MiB"):format(bytes / 2 ^ 20)
 end
---: is_function(mebibytes, { Number }, { String })
 
 return function(o)
 	--: is(o, Options)
 	local function show(scene, source, told)
 		--: is(scene, scenes.Scene); is(source, drawing.Source)
 		--: is(told, Function({ Optional(drawing.Shown), Optional(String) }, {}))
+		--: returns()
 		local layout, why = on_card.lay(scene)
 		if not layout then return told(nil, why) end
 		local most_bytes = o.most_bytes()
@@ -75,9 +76,9 @@ return function(o)
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
 			--: is(kind, String); is(text, String); is(details, List(String))
+			--: returns()
 			if #details > 0 then lacks[#lacks + 1] = { kind = kind, text = text, count = #details, is_minor = false, details = details } end
 		end
-		--: is_function(lack, { String, String, List(String) }, {})
 		-- Until they're checked, none is sound.
 		local has = function() return false end
 		--: is(has, checking.Has)
@@ -100,14 +101,15 @@ return function(o)
 		-- Each is an order of its own, as an order has one memory with it.
 		local function send_all(own)
 			--: is(own, writers.Writer)
+			--: returns()
 			if records ~= 0 then orders.code.gone(own.steps, records) end
 			records = own:new_id()
 			orders.code.records(own.steps, records, own:give(words), layout.words)
 			o.card.send(nil, function() end)
 		end
-		--: is_function(send_all, { writers.Writer }, {})
 		local function send_pictures(own)
 			--: is(own, writers.Writer)
+			--: returns()
 			for image, pixels in pairs(textures) do
 				local known = pictures[image]
 				if known and known.id == 0 then
@@ -118,13 +120,13 @@ return function(o)
 				end
 			end
 		end
-		--: is_function(send_pictures, { writers.Writer }, {})
 
 		-- following: what an order may count now where nothing is strict.
 		local following = solid.ON_CARD
 		local function draw_since(projection, w, h, done, since)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {})); is(since, Number)
+			--: returns()
 			local own = o.card.writer()
 			if is_closed then return done(nil, nil) end
 			if not own then
@@ -192,6 +194,7 @@ return function(o)
 			-- The rows of the small picture from `y` on, as many in an order as its time allows.
 			local function lessen(y)
 				--: is(y, Number)
+				--: returns()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
@@ -211,8 +214,8 @@ return function(o)
 					lessen(y + rows)
 				end)
 			end
-			--: is_function(lessen, { Number }, {})
 			local function piece()
+				--: returns()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
@@ -244,10 +247,8 @@ return function(o)
 					piece()
 				end)
 			end
-			--: is_function(piece, {}, {})
 			piece()
 		end
-		--: is_function(draw_since, { cameras.Projection, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}), Number }, {})
 		local function draw(projection, w, h, done)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
@@ -290,12 +291,14 @@ return function(o)
 			local missing, whole, held, most = {}, {}, 0, o.most_textures()
 			--: is(missing, List(String)); is(whole, Map(Number, List(Number)))
 			local function name_of(image)
+				--: is(image, Number)
+				--: returns(String)
 				local of = scene.images[image]
 				return of and of.name ~= "" and of.name or "picture " .. image
 			end
-			--: is_function(name_of, { Number }, { String })
 			awaited = #wanted
 			local function ask()
+				--: returns()
 				local image = wanted[#wanted - awaited + 1]
 				if not image then return end
 				source.picture(image, function(pixels, wide, high)
@@ -343,7 +346,6 @@ return function(o)
 					for _, hear in ipairs(hears) do hear() end
 				end)
 			end
-			--: is_function(ask, {}, {})
 			ask()
 		end
 
@@ -389,7 +391,6 @@ return function(o)
 		end
 		fill(1)
 	end
-	--: is_function(show, { scenes.Scene, drawing.Source, Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {})
 
 	local drawer = { show = show }
 	--: is(drawer, drawing.Drawer)

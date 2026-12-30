@@ -26,12 +26,12 @@ return function(o)
 	-- The address of the thing itself, and of the folder that was opened.
 	local function read(at)
 		--: is(at, String)
+		--: returns(Optional(addresses.Address), Optional(addresses.Address))
 		local place = disk.place_of(at)
 		local opened = place and addresses.read(place.address, true)
 		if not place or not opened then return nil, nil end
 		return addresses.below(opened, place.names), opened
 	end
-	--: is_function(read, { String }, { Optional(addresses.Address), Optional(addresses.Address) })
 	local places = { shown = function(at)
 		local own = read(at)
 		return own and addresses.shown(own)

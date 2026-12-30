@@ -28,34 +28,34 @@ local UNITS = { B = 1, KiB = 1024, MiB = 1024 ^ 2, GiB = 1024 ^ 3, TiB = 1024 ^ 
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
+	--: returns(schema.Fields)
 	return schema.fields(value) or NONE
 end
---: is_function(fields_of, { Optional(json.Json) }, { schema.Fields })
 
 -- "/nix/store/HASH-ripgrep-15.1.0" is version 15.1.0. As in parseDrvName of Nix, but only what begins with a number.
 local function version_of(path)
 	--: is(path, String)
+	--: returns(Optional(String))
 	return path:match("/%w+%-[^/]-%-(%d[^/]*)$")
 end
---: is_function(version_of, { String }, { Optional(String) })
 
 -- "packages.x86_64-linux.one" -> "one"
 local function short(attribute)
 	--: is(attribute, String)
+	--: returns(String)
 	return attribute:match("^%a+%.[^.]+%.(.+)$") or attribute
 end
---: is_function(short, { String }, { String })
 
 return function(options)
 	--: is(options, Options)
 	local tools, profile = options.tools, options.profile
 	local function runner_of(program)
 		--: is(program, commands.Program)
+		--: returns(running.Runner)
 		local environment = { "TZ=UTC" } --: is(environment, List(String))
 		for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
 		return running.new({ tools = tools, program = program, place = options.place, environment = environment, is_busy = generations.is_busy })
 	end
-	--: is_function(runner_of, { commands.Program }, { running.Runner })
 	local runner, of_nix_env = runner_of(options.nix), runner_of(options.nix_env)
 
 	local function read(steps, path, fail, next_)
@@ -63,6 +63,7 @@ return function(options)
 		--: is(path, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Element) }, {}))
+		--: returns()
 		running.look(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
 			local value = json.read(output)
 			local top = schema.fields(value)
@@ -79,7 +80,6 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read, { results.Steps, String, Function({ results.Trouble }, {}), Function({ List(Element) }, {}) }, {})
 
 	local function snapshot(elements)
 		--: is(elements, List(Element))
@@ -89,11 +89,11 @@ return function(options)
 	end
 	local function by_name(elements)
 		--: is(elements, List(Element))
+		--: returns(Map(String, Element))
 		local all = {} --: is(all, Map(String, Element))
 		for _, one in ipairs(elements) do all[one.name] = one end
 		return all
 	end
-	--: is_function(by_name, { List(Element) }, { Map(String, Element) })
 
 	-- What a program would be if it were installed now.
 	local function look_at(steps, installable, fail, next_)
@@ -101,6 +101,7 @@ return function(options)
 		--: is(installable, String)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Look }, {}))
+		--: returns()
 		local build = made.build
 		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { is_change = false, network = true }, fail, function(output, said)
 			local value = json.read(output)
@@ -119,7 +120,6 @@ return function(options)
 			next_({ path = path, download_bytes = bytes })
 		end)
 	end
-	--: is_function(look_at, { results.Steps, String, Function({ results.Trouble }, {}), Function({ Look }, {}) }, {})
 
 	-- A plan that calls Nix once, if the profile is still as it was and `again` finds nothing else than before.
 	local function plan_of(changes, download_bytes, before, again, call)
@@ -128,6 +128,7 @@ return function(options)
 		--: is(before, List(Element))
 		--: is(again, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {}))
 		--: is(call, words.Call)
+		--: returns(plans.Plan)
 		local plan = { changes = changes, losses = {}, unknowns = {}, download_bytes = download_bytes, carry_out = plans.once(tools, function(told)
 			--: is(told, results.Told(results.Nothing))
 			return running.queued(runner, function(steps, told_)
@@ -143,15 +144,16 @@ return function(options)
 		end) } --: is(plan, plans.Plan)
 		return plan
 	end
-	--: is_function(plan_of, { List(plans.Change), Optional(Number), List(Element), Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {}), words.Call }, { plans.Plan })
 	local function nothing_more(_, _, next_)
 		--: is(next_, Function({ Boolean }, {}))
+		--: is(_, results.Steps); is(_, Function({ results.Trouble }, {}))
+		--: returns()
 		next_(true)
 	end
-	--: is_function(nothing_more, { results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {})
 
 	local function removal(name)
 		--: is(name, String)
+		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(plans.Plan))
 			return running.queued(runner, function(steps, told_)
@@ -166,11 +168,11 @@ return function(options)
 			end, told)
 		end
 	end
-	--: is_function(removal, { String }, { Function({ results.Told(plans.Plan) }, { results.Running }) })
 
 	-- names: nil for all
 	local function update(only)
 		--: is(only, Optional(String))
+		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(plans.Plan))
 			return running.queued(runner, function(steps, told_)
@@ -179,9 +181,11 @@ return function(options)
 						--: is(own_steps, results.Steps)
 						--: is(fail, Function({ results.Trouble }, {}))
 						--: is(next_, Function({ List(plans.Change), Optional(Number), List(String), String }, {}))
+						--: returns()
 						local changes, names, found, bytes, at = {}, {}, {}, 0, 0
 						--: is(changes, List(plans.Change)); is(names, List(String)); is(found, List(String)); is(bytes, Optional(Number))
 						local function next_one()
+							--: returns()
 							at = at + 1
 							local one = now[at]
 							if not one then return next_(changes, bytes, names, table.concat(found, "\n")) end
@@ -202,10 +206,8 @@ return function(options)
 								next_one()
 							end)
 						end
-						--: is_function(next_one, {}, {})
 						next_one()
 					end
-					--: is_function(find_new, { results.Steps, Function({ results.Trouble }, {}), Function({ List(plans.Change), Optional(Number), List(String), String }, {}) }, {})
 					find_new(steps, told_, function(changes, bytes, names, found)
 						local upgrade = made.profile_upgrade
 						local call = { upgrade.raw("--profile"), upgrade.raw(profile) } --: is(call, List(made.OfNixProfileUpgrade))
@@ -218,11 +220,11 @@ return function(options)
 			end, told)
 		end
 	end
-	--: is_function(update, { Optional(String) }, { Function({ results.Told(plans.Plan) }, { results.Running }) })
 
 	local function installation(flake, attribute)
 		--: is(flake, String)
 		--: is(attribute, String)
+		--: returns(Function({ results.Told(plans.Plan) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(plans.Plan))
 			local installable = flake .. "#" .. attribute
@@ -242,7 +244,6 @@ return function(options)
 			end, told)
 		end
 	end
-	--: is_function(installation, { String, String }, { Function({ results.Told(plans.Plan) }, { results.Running }) })
 
 	local source = { list_installed = function(told)
 		--: is(told, results.Told(List(sources.Installed)))
@@ -263,6 +264,7 @@ return function(options)
 				local all, at = {}, 0
 				--: is(all, List(sources.Available))
 				local function next_flake()
+					--: returns()
 					at = at + 1
 					local flake = options.flakes[at]
 					if not flake then
@@ -294,7 +296,6 @@ return function(options)
 						next_flake()
 					end)
 				end
-				--: is_function(next_flake, {}, {})
 				next_flake()
 			end)
 		end, told)

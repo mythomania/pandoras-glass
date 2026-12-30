@@ -70,35 +70,42 @@ local M = {}
 
 M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
 
-function M.done(value) return { is = "done", value = value } end
---: is_function(M.done, { T }, { Done(T) })
+function M.done(value)
+	--: is(value, T)
+	--: returns(Done(T))
+	return { is = "done", value = value }
+end
 function M.part(items, list_more, losses)
 	--: is(losses, Optional(List(Loss)))
+	--: is(items, List(T)); is(list_more, Optional(Function({ Told(Part(T)) }, { Running })))
+	--: returns(Done(Part(T)))
 	local part = { items = items, losses = losses or {}, list_more = list_more } --: is(part, Part(T))
 	return { is = "done", value = part }
 end
---: is_function(M.part, { List(T), Optional(Function({ Told(Part(T)) }, { Running })), Optional(List(Loss)) }, { Done(Part(T)) })
 function M.with_losses(value, losses)
 	--: is(losses, List(Loss))
+	--: is(value, T)
+	--: returns(Done(WithLosses(T)))
 	local both = { value = value, losses = losses } --: is(both, WithLosses(T))
 	return { is = "done", value = both }
 end
---: is_function(M.with_losses, { T, List(Loss) }, { Done(WithLosses(T)) })
 function M.failed(why)
 	--: is(why, String)
+	--: returns(Failed)
 	return { is = "failed", why = why }
 end
---: is_function(M.failed, { String }, { Failed })
 
 function M.why(trouble)
 	--: is(trouble, Trouble)
+	--: returns(String)
 	if trouble.is == "stopped" then return "it was stopped" end
 	return trouble.why
 end
---: is_function(M.why, { Trouble }, { String })
 
 function M.later(tools, told, result)
 	--: is(tools, Tools)
+	--: is(told, Told(T)); is(result, Result(T))
+	--: returns(Running)
 	local is_over = false
 	local function tell()
 		if is_over then return end
@@ -108,9 +115,9 @@ function M.later(tools, told, result)
 	tools.wake(tell, tools.now_ms())
 	return { stop = tell }
 end
---: is_function(M.later, { Tools, Told(T), Result(T) }, { Running })
 
 function M.steps()
+	--: returns(Steps)
 	local current, is_stopped = nil, false
 	--: is(current, Optional(Running))
 	return { now = function(running)
@@ -122,17 +129,18 @@ function M.steps()
 		if own then own.stop() end
 	end } }
 end
---: is_function(M.steps, {}, { Steps })
 
 function M.steps_with_progress()
+	--: returns(ProgressingSteps)
 	local steps, hearing = M.steps(), {}
 	--: is(hearing, List(Function({ Progress }, {})))
 	return { now = steps.now, is_stopped = steps.is_stopped, running = { stop = steps.running.stop, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
 		tell_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
 end
---: is_function(M.steps_with_progress, {}, { ProgressingSteps })
 
 function M.list_all_with_losses(list, told)
+	--: is(list, Function({ Told(Part(T)) }, { Running })); is(told, Told(WithLosses(List(T))))
+	--: returns(Running)
 	local steps, all, losses = M.steps(), {}, {}
 	--: is(all, List(T)); is(losses, List(Loss))
 	local function hear(result)
@@ -147,14 +155,15 @@ function M.list_all_with_losses(list, told)
 	steps.now(list(hear))
 	return steps.running
 end
---: is_function(M.list_all_with_losses, { Function({ Told(Part(T)) }, { Running }), Told(WithLosses(List(T))) }, { Running })
 function M.list_all(list, told)
+	--: is(list, Function({ Told(Part(T)) }, { Running })); is(told, Told(List(T)))
+	--: returns(Running)
 	return M.list_all_with_losses(list, function(result) if result.is == "done" then told({ is = "done", value = result.value.value }) else told(result) end end)
 end
---: is_function(M.list_all, { Function({ Told(Part(T)) }, { Running }), Told(List(T)) }, { Running })
 
 function M.steady(follower)
 	--: is(follower, Follower(T))
+	--: returns(Follower(T))
 	local is_hearing, last_why = false, nil
 	--: is(last_why, Optional(String))
 	return { started = function(gap)
@@ -167,6 +176,5 @@ function M.steady(follower)
 		follower.interrupted(why)
 	end }
 end
---: is_function(M.steady, { Follower(T) }, { Follower(T) })
 
 return M

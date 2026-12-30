@@ -26,6 +26,7 @@ function M.shape(memory, contours, keep)
 	--: is(memory, memories.Memory)
 	--: is(contours, List(Contour))
 	--: is(keep, Function({ Number }, { Boolean }))
+	--: returns(Shape)
 	local most = 0
 	for _, contour in ipairs(contours) do most = most + #contour end
 	local at, rings, count = memory.Doubles(3 * most), {}, 0
@@ -45,7 +46,6 @@ function M.shape(memory, contours, keep)
 	end
 	return { at = at, rings = rings }
 end
---: is_function(M.shape, { memories.Memory, List(Contour), Function({ Number }, { Boolean }) }, { Shape })
 
 function M.every() return true end
 

@@ -13,123 +13,268 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApk)
 		return { is = "apk", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApk })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApk))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfApk) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApk })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApk })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApk })
-	function command.allow_untrusted() return made({ "--allow-untrusted" }, {}) end
-	--: is_function(command.allow_untrusted, {  }, { OfApk })
-	function command.arch(value) return made({ "--arch", words.text(value) }, {  }) end
-	--: is_function(command.arch, { String }, { OfApk })
-	function command.cache(value) if value then return made({ "--cache=" .. words.text(value) }, {  }) end return made({ "--cache" }, {}) end
-	--: is_function(command.cache, { Optional(String) }, { OfApk })
-	function command.cache_dir(value) return made({ "--cache-dir", words.text(value) }, {  }) end
-	--: is_function(command.cache_dir, { String }, { OfApk })
-	function command.cache_max_age(value) return made({ "--cache-max-age", words.text(value) }, {  }) end
-	--: is_function(command.cache_max_age, { String }, { OfApk })
-	function command.cache_packages(value) if value then return made({ "--cache-packages=" .. words.text(value) }, {  }) end return made({ "--cache-packages" }, {}) end
-	--: is_function(command.cache_packages, { Optional(String) }, { OfApk })
-	function command.cache_predownload(value) if value then return made({ "--cache-predownload=" .. words.text(value) }, {  }) end return made({ "--cache-predownload" }, {}) end
-	--: is_function(command.cache_predownload, { Optional(String) }, { OfApk })
-	function command.check_certificate(value) if value then return made({ "--check-certificate=" .. words.text(value) }, {  }) end return made({ "--check-certificate" }, {}) end
-	--: is_function(command.check_certificate, { Optional(String) }, { OfApk })
-	function command.force() return made({ "--force" }, {}) end
-	--: is_function(command.force, {  }, { OfApk })
-	function command.force_binary_stdout() return made({ "--force-binary-stdout" }, {}) end
-	--: is_function(command.force_binary_stdout, {  }, { OfApk })
-	function command.force_broken_world() return made({ "--force-broken-world" }, {}) end
-	--: is_function(command.force_broken_world, {  }, { OfApk })
-	function command.force_missing_repositories() return made({ "--force-missing-repositories" }, {}) end
-	--: is_function(command.force_missing_repositories, {  }, { OfApk })
-	function command.force_no_chroot() return made({ "--force-no-chroot" }, {}) end
-	--: is_function(command.force_no_chroot, {  }, { OfApk })
-	function command.force_non_repository() return made({ "--force-non-repository" }, {}) end
-	--: is_function(command.force_non_repository, {  }, { OfApk })
-	function command.force_old_apk() return made({ "--force-old-apk" }, {}) end
-	--: is_function(command.force_old_apk, {  }, { OfApk })
-	function command.force_overwrite() return made({ "--force-overwrite" }, {}) end
-	--: is_function(command.force_overwrite, {  }, { OfApk })
-	function command.force_refresh() return made({ "--force-refresh" }, {}) end
-	--: is_function(command.force_refresh, {  }, { OfApk })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfApk })
-	function command.interactive(value) if value then return made({ "--interactive=" .. words.text(value) }, {  }) end return made({ "--interactive" }, {}) end
-	--: is_function(command.interactive, { Optional(String) }, { OfApk })
-	function command.keys_dir(value) return made({ "--keys-dir", words.text(value) }, {  }) end
-	--: is_function(command.keys_dir, { String }, { OfApk })
-	function command.legacy_info(value) if value then return made({ "--legacy-info=" .. words.text(value) }, {  }) end return made({ "--legacy-info" }, {}) end
-	--: is_function(command.legacy_info, { Optional(String) }, { OfApk })
-	function command.logfile(value) if value then return made({ "--logfile=" .. words.text(value) }, {  }) end return made({ "--logfile" }, {}) end
-	--: is_function(command.logfile, { Optional(String) }, { OfApk })
-	function command.network(value) if value then return made({ "--network=" .. words.text(value) }, {  }) end return made({ "--network" }, {}) end
-	--: is_function(command.network, { Optional(String) }, { OfApk })
-	function command.preserve_env(value) if value then return made({ "--preserve-env=" .. words.text(value) }, {  }) end return made({ "--preserve-env" }, {}) end
-	--: is_function(command.preserve_env, { Optional(String) }, { OfApk })
-	function command.pretty_print(value) if value then return made({ "--pretty-print=" .. words.text(value) }, {  }) end return made({ "--pretty-print" }, {}) end
-	--: is_function(command.pretty_print, { Optional(String) }, { OfApk })
-	function command.preupgrade_depends(value) return made({ "--preupgrade-depends", words.text(value) }, {  }) end
-	--: is_function(command.preupgrade_depends, { String }, { OfApk })
-	function command.print_arch() return made({ "--print-arch" }, {}) end
-	--: is_function(command.print_arch, {  }, { OfApk })
-	function command.progress(value) if value then return made({ "--progress=" .. words.text(value) }, {  }) end return made({ "--progress" }, {}) end
-	--: is_function(command.progress, { Optional(String) }, { OfApk })
-	function command.progress_fd(value) return made({ "--progress-fd", words.text(value) }, {  }) end
-	--: is_function(command.progress_fd, { String }, { OfApk })
-	function command.purge(value) if value then return made({ "--purge=" .. words.text(value) }, {  }) end return made({ "--purge" }, {}) end
-	--: is_function(command.purge, { Optional(String) }, { OfApk })
-	function command.quiet() return made({ "--quiet" }, {}) end
-	--: is_function(command.quiet, {  }, { OfApk })
-	function command.repositories_file(value) return made({ "--repositories-file", words.text(value) }, {  }) end
-	--: is_function(command.repositories_file, { String }, { OfApk })
-	function command.repository(value) return made({ "--repository", words.text(value) }, {  }) end
-	--: is_function(command.repository, { String }, { OfApk })
-	function command.repository_config(value) return made({ "--repository-config", words.text(value) }, {  }) end
-	--: is_function(command.repository_config, { String }, { OfApk })
-	function command.root(value) return made({ "--root", words.text(value) }, {  }) end
-	--: is_function(command.root, { String }, { OfApk })
-	function command.root_tmpfs(value) if value then return made({ "--root-tmpfs=" .. words.text(value) }, {  }) end return made({ "--root-tmpfs" }, {}) end
-	--: is_function(command.root_tmpfs, { Optional(String) }, { OfApk })
-	function command.sync(value) if value then return made({ "--sync=" .. words.text(value) }, {  }) end return made({ "--sync" }, {}) end
-	--: is_function(command.sync, { Optional(String) }, { OfApk })
-	function command.timeout(value) return made({ "--timeout", words.text(value) }, {  }) end
-	--: is_function(command.timeout, { String }, { OfApk })
-	function command.update_cache() return made({ "--update-cache" }, {}) end
-	--: is_function(command.update_cache, {  }, { OfApk })
-	function command.uvol_manager(value) return made({ "--uvol-manager", words.text(value) }, {  }) end
-	--: is_function(command.uvol_manager, { String }, { OfApk })
-	function command.verbose() return made({ "--verbose" }, {}) end
-	--: is_function(command.verbose, {  }, { OfApk })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfApk })
-	function command.wait(value) return made({ "--wait", words.text(value) }, {  }) end
-	--: is_function(command.wait, { String }, { OfApk })
-	function command.clean_protected(value) if value then return made({ "--clean-protected=" .. words.text(value) }, {  }) end return made({ "--clean-protected" }, {}) end
-	--: is_function(command.clean_protected, { Optional(String) }, { OfApk })
-	function command.commit_hooks(value) if value then return made({ "--commit-hooks=" .. words.text(value) }, {  }) end return made({ "--commit-hooks" }, {}) end
-	--: is_function(command.commit_hooks, { Optional(String) }, { OfApk })
-	function command.initramfs_diskless_boot() return made({ "--initramfs-diskless-boot" }, {}) end
-	--: is_function(command.initramfs_diskless_boot, {  }, { OfApk })
-	function command.overlay_from_stdin() return made({ "--overlay-from-stdin" }, {}) end
-	--: is_function(command.overlay_from_stdin, {  }, { OfApk })
-	function command.scripts(value) if value then return made({ "--scripts=" .. words.text(value) }, {  }) end return made({ "--scripts" }, {}) end
-	--: is_function(command.scripts, { Optional(String) }, { OfApk })
-	function command.simulate(value) if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {}) end
-	--: is_function(command.simulate, { Optional(String) }, { OfApk })
-	function command.compression(value) return made({ "--compression", words.text(value) }, {  }) end
-	--: is_function(command.compression, { String }, { OfApk })
-	function command.sign_key(value) return made({ "--sign-key", words.text(value) }, {  }) end
-	--: is_function(command.sign_key, { String }, { OfApk })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApk)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ words.text(value) }, {})
+	end
+	function command.allow_untrusted()
+		--: returns(OfApk)
+		return made({ "--allow-untrusted" }, {})
+	end
+	function command.arch(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--arch", words.text(value) }, {  })
+	end
+	function command.cache(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--cache=" .. words.text(value) }, {  }) end return made({ "--cache" }, {})
+	end
+	function command.cache_dir(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--cache-dir", words.text(value) }, {  })
+	end
+	function command.cache_max_age(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--cache-max-age", words.text(value) }, {  })
+	end
+	function command.cache_packages(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--cache-packages=" .. words.text(value) }, {  }) end return made({ "--cache-packages" }, {})
+	end
+	function command.cache_predownload(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--cache-predownload=" .. words.text(value) }, {  }) end return made({ "--cache-predownload" }, {})
+	end
+	function command.check_certificate(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--check-certificate=" .. words.text(value) }, {  }) end return made({ "--check-certificate" }, {})
+	end
+	function command.force()
+		--: returns(OfApk)
+		return made({ "--force" }, {})
+	end
+	function command.force_binary_stdout()
+		--: returns(OfApk)
+		return made({ "--force-binary-stdout" }, {})
+	end
+	function command.force_broken_world()
+		--: returns(OfApk)
+		return made({ "--force-broken-world" }, {})
+	end
+	function command.force_missing_repositories()
+		--: returns(OfApk)
+		return made({ "--force-missing-repositories" }, {})
+	end
+	function command.force_no_chroot()
+		--: returns(OfApk)
+		return made({ "--force-no-chroot" }, {})
+	end
+	function command.force_non_repository()
+		--: returns(OfApk)
+		return made({ "--force-non-repository" }, {})
+	end
+	function command.force_old_apk()
+		--: returns(OfApk)
+		return made({ "--force-old-apk" }, {})
+	end
+	function command.force_overwrite()
+		--: returns(OfApk)
+		return made({ "--force-overwrite" }, {})
+	end
+	function command.force_refresh()
+		--: returns(OfApk)
+		return made({ "--force-refresh" }, {})
+	end
+	function command.help()
+		--: returns(OfApk)
+		return made({ "--help" }, {})
+	end
+	function command.interactive(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--interactive=" .. words.text(value) }, {  }) end return made({ "--interactive" }, {})
+	end
+	function command.keys_dir(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--keys-dir", words.text(value) }, {  })
+	end
+	function command.legacy_info(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--legacy-info=" .. words.text(value) }, {  }) end return made({ "--legacy-info" }, {})
+	end
+	function command.logfile(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--logfile=" .. words.text(value) }, {  }) end return made({ "--logfile" }, {})
+	end
+	function command.network(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--network=" .. words.text(value) }, {  }) end return made({ "--network" }, {})
+	end
+	function command.preserve_env(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--preserve-env=" .. words.text(value) }, {  }) end return made({ "--preserve-env" }, {})
+	end
+	function command.pretty_print(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--pretty-print=" .. words.text(value) }, {  }) end return made({ "--pretty-print" }, {})
+	end
+	function command.preupgrade_depends(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--preupgrade-depends", words.text(value) }, {  })
+	end
+	function command.print_arch()
+		--: returns(OfApk)
+		return made({ "--print-arch" }, {})
+	end
+	function command.progress(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--progress=" .. words.text(value) }, {  }) end return made({ "--progress" }, {})
+	end
+	function command.progress_fd(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--progress-fd", words.text(value) }, {  })
+	end
+	function command.purge(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--purge=" .. words.text(value) }, {  }) end return made({ "--purge" }, {})
+	end
+	function command.quiet()
+		--: returns(OfApk)
+		return made({ "--quiet" }, {})
+	end
+	function command.repositories_file(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--repositories-file", words.text(value) }, {  })
+	end
+	function command.repository(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--repository", words.text(value) }, {  })
+	end
+	function command.repository_config(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--repository-config", words.text(value) }, {  })
+	end
+	function command.root(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--root", words.text(value) }, {  })
+	end
+	function command.root_tmpfs(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--root-tmpfs=" .. words.text(value) }, {  }) end return made({ "--root-tmpfs" }, {})
+	end
+	function command.sync(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--sync=" .. words.text(value) }, {  }) end return made({ "--sync" }, {})
+	end
+	function command.timeout(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--timeout", words.text(value) }, {  })
+	end
+	function command.update_cache()
+		--: returns(OfApk)
+		return made({ "--update-cache" }, {})
+	end
+	function command.uvol_manager(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--uvol-manager", words.text(value) }, {  })
+	end
+	function command.verbose()
+		--: returns(OfApk)
+		return made({ "--verbose" }, {})
+	end
+	function command.version()
+		--: returns(OfApk)
+		return made({ "--version" }, {})
+	end
+	function command.wait(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--wait", words.text(value) }, {  })
+	end
+	function command.clean_protected(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--clean-protected=" .. words.text(value) }, {  }) end return made({ "--clean-protected" }, {})
+	end
+	function command.commit_hooks(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--commit-hooks=" .. words.text(value) }, {  }) end return made({ "--commit-hooks" }, {})
+	end
+	function command.initramfs_diskless_boot()
+		--: returns(OfApk)
+		return made({ "--initramfs-diskless-boot" }, {})
+	end
+	function command.overlay_from_stdin()
+		--: returns(OfApk)
+		return made({ "--overlay-from-stdin" }, {})
+	end
+	function command.scripts(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--scripts=" .. words.text(value) }, {  }) end return made({ "--scripts" }, {})
+	end
+	function command.simulate(value)
+		--: is(value, Optional(String))
+		--: returns(OfApk)
+		if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {})
+	end
+	function command.compression(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--compression", words.text(value) }, {  })
+	end
+	function command.sign_key(value)
+		--: is(value, String)
+		--: returns(OfApk)
+		return made({ "--sign-key", words.text(value) }, {  })
+	end
 	M.itself = command
 end
 
@@ -140,23 +285,36 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkAdbdump)
 		return { is = "apk adbdump", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkAdbdump })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkAdbdump))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "adbdump" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkAdbdump) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkAdbdump })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkAdbdump })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkAdbdump })
-	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfApkAdbdump })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkAdbdump)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkAdbdump)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkAdbdump)
+		return made({ words.text(value) }, {})
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfApkAdbdump)
+		return made({ "--format", words.text(value) }, {  })
+	end
 	M.adbdump = command
 end
 
@@ -167,21 +325,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkAdbgen)
 		return { is = "apk adbgen", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkAdbgen })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkAdbgen))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "adbgen" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkAdbgen) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkAdbgen })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkAdbgen })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkAdbgen })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkAdbgen)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkAdbgen)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkAdbgen)
+		return made({ words.text(value) }, {})
+	end
 	M.adbgen = command
 end
 
@@ -192,23 +360,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkAdbsign)
 		return { is = "apk adbsign", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkAdbsign })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkAdbsign))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "adbsign" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkAdbsign) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkAdbsign })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkAdbsign })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkAdbsign })
-	function command.reset_signatures() return made({ "--reset-signatures" }, {}) end
-	--: is_function(command.reset_signatures, {  }, { OfApkAdbsign })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkAdbsign)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkAdbsign)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkAdbsign)
+		return made({ words.text(value) }, {})
+	end
+	function command.reset_signatures()
+		--: returns(OfApkAdbsign)
+		return made({ "--reset-signatures" }, {})
+	end
 	M.adbsign = command
 end
 
@@ -219,33 +399,56 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkAdd)
 		return { is = "apk add", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkAdd })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkAdd))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "add" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkAdd) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkAdd })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkAdd })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkAdd })
-	function command.initdb() return made({ "--initdb" }, {}) end
-	--: is_function(command.initdb, {  }, { OfApkAdd })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfApkAdd })
-	function command.no_chown() return made({ "--no-chown" }, {}) end
-	--: is_function(command.no_chown, {  }, { OfApkAdd })
-	function command.upgrade() return made({ "--upgrade" }, {}) end
-	--: is_function(command.upgrade, {  }, { OfApkAdd })
-	function command.usermode() return made({ "--usermode" }, {}) end
-	--: is_function(command.usermode, {  }, { OfApkAdd })
-	function command.virtual(value) return made({ "--virtual", words.text(value) }, {  }) end
-	--: is_function(command.virtual, { String }, { OfApkAdd })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkAdd)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkAdd)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkAdd)
+		return made({ words.text(value) }, {})
+	end
+	function command.initdb()
+		--: returns(OfApkAdd)
+		return made({ "--initdb" }, {})
+	end
+	function command.latest()
+		--: returns(OfApkAdd)
+		return made({ "--latest" }, {})
+	end
+	function command.no_chown()
+		--: returns(OfApkAdd)
+		return made({ "--no-chown" }, {})
+	end
+	function command.upgrade()
+		--: returns(OfApkAdd)
+		return made({ "--upgrade" }, {})
+	end
+	function command.usermode()
+		--: returns(OfApkAdd)
+		return made({ "--usermode" }, {})
+	end
+	function command.virtual(value)
+		--: is(value, String)
+		--: returns(OfApkAdd)
+		return made({ "--virtual", words.text(value) }, {  })
+	end
 	M.add = command
 end
 
@@ -256,39 +459,68 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkAudit)
 		return { is = "apk audit", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkAudit })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkAudit))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "audit" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkAudit) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkAudit })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkAudit })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkAudit })
-	function command.backup() return made({ "--backup" }, {}) end
-	--: is_function(command.backup, {  }, { OfApkAudit })
-	function command.check_permissions() return made({ "--check-permissions" }, {}) end
-	--: is_function(command.check_permissions, {  }, { OfApkAudit })
-	function command.details() return made({ "--details" }, {}) end
-	--: is_function(command.details, {  }, { OfApkAudit })
-	function command.full() return made({ "--full" }, {}) end
-	--: is_function(command.full, {  }, { OfApkAudit })
-	function command.ignore_busybox_symlinks() return made({ "--ignore-busybox-symlinks" }, {}) end
-	--: is_function(command.ignore_busybox_symlinks, {  }, { OfApkAudit })
-	function command.packages() return made({ "--packages" }, {}) end
-	--: is_function(command.packages, {  }, { OfApkAudit })
-	function command.protected_paths(value) return made({ "--protected-paths", value.path }, { value }) end
-	--: is_function(command.protected_paths, { Place }, { OfApkAudit })
-	function command.recursive() return made({ "--recursive" }, {}) end
-	--: is_function(command.recursive, {  }, { OfApkAudit })
-	function command.system() return made({ "--system" }, {}) end
-	--: is_function(command.system, {  }, { OfApkAudit })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkAudit)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkAudit)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkAudit)
+		return made({ words.text(value) }, {})
+	end
+	function command.backup()
+		--: returns(OfApkAudit)
+		return made({ "--backup" }, {})
+	end
+	function command.check_permissions()
+		--: returns(OfApkAudit)
+		return made({ "--check-permissions" }, {})
+	end
+	function command.details()
+		--: returns(OfApkAudit)
+		return made({ "--details" }, {})
+	end
+	function command.full()
+		--: returns(OfApkAudit)
+		return made({ "--full" }, {})
+	end
+	function command.ignore_busybox_symlinks()
+		--: returns(OfApkAudit)
+		return made({ "--ignore-busybox-symlinks" }, {})
+	end
+	function command.packages()
+		--: returns(OfApkAudit)
+		return made({ "--packages" }, {})
+	end
+	function command.protected_paths(value)
+		--: is(value, Place)
+		--: returns(OfApkAudit)
+		return made({ "--protected-paths", value.path }, { value })
+	end
+	function command.recursive()
+		--: returns(OfApkAudit)
+		return made({ "--recursive" }, {})
+	end
+	function command.system()
+		--: returns(OfApkAudit)
+		return made({ "--system" }, {})
+	end
 	M.audit = command
 end
 
@@ -299,33 +531,56 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkCache)
 		return { is = "apk cache", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkCache })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkCache))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "cache" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkCache) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkCache })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkCache })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkCache })
-	function command.add_dependencies() return made({ "--add-dependencies" }, {}) end
-	--: is_function(command.add_dependencies, {  }, { OfApkCache })
-	function command.available() return made({ "--available" }, {}) end
-	--: is_function(command.available, {  }, { OfApkCache })
-	function command.ignore_conflict() return made({ "--ignore-conflict" }, {}) end
-	--: is_function(command.ignore_conflict, {  }, { OfApkCache })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfApkCache })
-	function command.upgrade() return made({ "--upgrade" }, {}) end
-	--: is_function(command.upgrade, {  }, { OfApkCache })
-	function command.simulate(value) if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {}) end
-	--: is_function(command.simulate, { Optional(String) }, { OfApkCache })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkCache)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkCache)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkCache)
+		return made({ words.text(value) }, {})
+	end
+	function command.add_dependencies()
+		--: returns(OfApkCache)
+		return made({ "--add-dependencies" }, {})
+	end
+	function command.available()
+		--: returns(OfApkCache)
+		return made({ "--available" }, {})
+	end
+	function command.ignore_conflict()
+		--: returns(OfApkCache)
+		return made({ "--ignore-conflict" }, {})
+	end
+	function command.latest()
+		--: returns(OfApkCache)
+		return made({ "--latest" }, {})
+	end
+	function command.upgrade()
+		--: returns(OfApkCache)
+		return made({ "--upgrade" }, {})
+	end
+	function command.simulate(value)
+		--: is(value, Optional(String))
+		--: returns(OfApkCache)
+		if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {})
+	end
 	M.cache = command
 end
 
@@ -336,21 +591,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkConvdb)
 		return { is = "apk convdb", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkConvdb })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkConvdb))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "convdb" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkConvdb) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkConvdb })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkConvdb })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkConvdb })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkConvdb)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkConvdb)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkConvdb)
+		return made({ words.text(value) }, {})
+	end
 	M.convdb = command
 end
 
@@ -361,21 +626,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkConvndx)
 		return { is = "apk convndx", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkConvndx })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkConvndx))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "convndx" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkConvndx) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkConvndx })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkConvndx })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkConvndx })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkConvndx)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkConvndx)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkConvndx)
+		return made({ words.text(value) }, {})
+	end
 	M.convndx = command
 end
 
@@ -386,23 +661,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkDel)
 		return { is = "apk del", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkDel })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkDel))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "del" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkDel) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkDel })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkDel })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkDel })
-	function command.rdepends() return made({ "--rdepends" }, {}) end
-	--: is_function(command.rdepends, {  }, { OfApkDel })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkDel)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkDel)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkDel)
+		return made({ words.text(value) }, {})
+	end
+	function command.rdepends()
+		--: returns(OfApkDel)
+		return made({ "--rdepends" }, {})
+	end
 	M.del = command
 end
 
@@ -413,23 +700,35 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkDot)
 		return { is = "apk dot", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkDot })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkDot))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "dot" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkDot) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkDot })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkDot })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkDot })
-	function command.errors() return made({ "--errors" }, {}) end
-	--: is_function(command.errors, {  }, { OfApkDot })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkDot)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkDot)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkDot)
+		return made({ words.text(value) }, {})
+	end
+	function command.errors()
+		--: returns(OfApkDot)
+		return made({ "--errors" }, {})
+	end
 	M.dot = command
 end
 
@@ -440,25 +739,40 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkExtract)
 		return { is = "apk extract", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkExtract })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkExtract))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "extract" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkExtract) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkExtract })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkExtract })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkExtract })
-	function command.destination(value) return made({ "--destination", value.path }, { value }) end
-	--: is_function(command.destination, { Place }, { OfApkExtract })
-	function command.no_chown() return made({ "--no-chown" }, {}) end
-	--: is_function(command.no_chown, {  }, { OfApkExtract })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkExtract)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkExtract)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkExtract)
+		return made({ words.text(value) }, {})
+	end
+	function command.destination(value)
+		--: is(value, Place)
+		--: returns(OfApkExtract)
+		return made({ "--destination", value.path }, { value })
+	end
+	function command.no_chown()
+		--: returns(OfApkExtract)
+		return made({ "--no-chown" }, {})
+	end
 	M.extract = command
 end
 
@@ -469,35 +783,63 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkFetch)
 		return { is = "apk fetch", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkFetch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkFetch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "fetch" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkFetch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkFetch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkFetch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkFetch })
-	function command.built_after(value) return made({ "--built-after", words.text(value) }, {  }) end
-	--: is_function(command.built_after, { String }, { OfApkFetch })
-	function command.link() return made({ "--link" }, {}) end
-	--: is_function(command.link, {  }, { OfApkFetch })
-	function command.pkgname_spec(value) return made({ "--pkgname-spec", words.text(value) }, {  }) end
-	--: is_function(command.pkgname_spec, { String }, { OfApkFetch })
-	function command.output(value) return made({ "--output", value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfApkFetch })
-	function command.simulate(value) if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {}) end
-	--: is_function(command.simulate, { Optional(String) }, { OfApkFetch })
-	function command.stdout() return made({ "--stdout" }, {}) end
-	--: is_function(command.stdout, {  }, { OfApkFetch })
-	function command.url() return made({ "--url" }, {}) end
-	--: is_function(command.url, {  }, { OfApkFetch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkFetch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkFetch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkFetch)
+		return made({ words.text(value) }, {})
+	end
+	function command.built_after(value)
+		--: is(value, String)
+		--: returns(OfApkFetch)
+		return made({ "--built-after", words.text(value) }, {  })
+	end
+	function command.link()
+		--: returns(OfApkFetch)
+		return made({ "--link" }, {})
+	end
+	function command.pkgname_spec(value)
+		--: is(value, String)
+		--: returns(OfApkFetch)
+		return made({ "--pkgname-spec", words.text(value) }, {  })
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfApkFetch)
+		return made({ "--output", value.path }, { value })
+	end
+	function command.simulate(value)
+		--: is(value, Optional(String))
+		--: returns(OfApkFetch)
+		if value then return made({ "--simulate=" .. words.text(value) }, {  }) end return made({ "--simulate" }, {})
+	end
+	function command.stdout()
+		--: returns(OfApkFetch)
+		return made({ "--stdout" }, {})
+	end
+	function command.url()
+		--: returns(OfApkFetch)
+		return made({ "--url" }, {})
+	end
 	M.fetch = command
 end
 
@@ -508,31 +850,51 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkFix)
 		return { is = "apk fix", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkFix })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkFix))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "fix" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkFix) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkFix })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkFix })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkFix })
-	function command.depends() return made({ "--depends" }, {}) end
-	--: is_function(command.depends, {  }, { OfApkFix })
-	function command.directory_permissions() return made({ "--directory-permissions" }, {}) end
-	--: is_function(command.directory_permissions, {  }, { OfApkFix })
-	function command.reinstall() return made({ "--reinstall" }, {}) end
-	--: is_function(command.reinstall, {  }, { OfApkFix })
-	function command.upgrade() return made({ "--upgrade" }, {}) end
-	--: is_function(command.upgrade, {  }, { OfApkFix })
-	function command.xattr() return made({ "--xattr" }, {}) end
-	--: is_function(command.xattr, {  }, { OfApkFix })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkFix)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkFix)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkFix)
+		return made({ words.text(value) }, {})
+	end
+	function command.depends()
+		--: returns(OfApkFix)
+		return made({ "--depends" }, {})
+	end
+	function command.directory_permissions()
+		--: returns(OfApkFix)
+		return made({ "--directory-permissions" }, {})
+	end
+	function command.reinstall()
+		--: returns(OfApkFix)
+		return made({ "--reinstall" }, {})
+	end
+	function command.upgrade()
+		--: returns(OfApkFix)
+		return made({ "--upgrade" }, {})
+	end
+	function command.xattr()
+		--: returns(OfApkFix)
+		return made({ "--xattr" }, {})
+	end
 	M.fix = command
 end
 
@@ -543,35 +905,63 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkIndex)
 		return { is = "apk index", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkIndex })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkIndex))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "index" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkIndex) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkIndex })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkIndex })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkIndex })
-	function command.description(value) return made({ "--description", words.text(value) }, {  }) end
-	--: is_function(command.description, { String }, { OfApkIndex })
-	function command.index(value) return made({ "--index", words.text(value) }, {  }) end
-	--: is_function(command.index, { String }, { OfApkIndex })
-	function command.merge() return made({ "--merge" }, {}) end
-	--: is_function(command.merge, {  }, { OfApkIndex })
-	function command.no_warnings() return made({ "--no-warnings" }, {}) end
-	--: is_function(command.no_warnings, {  }, { OfApkIndex })
-	function command.output(value) return made({ "--output", value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfApkIndex })
-	function command.prune_origin() return made({ "--prune-origin" }, {}) end
-	--: is_function(command.prune_origin, {  }, { OfApkIndex })
-	function command.rewrite_arch(value) return made({ "--rewrite-arch", words.text(value) }, {  }) end
-	--: is_function(command.rewrite_arch, { String }, { OfApkIndex })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkIndex)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkIndex)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkIndex)
+		return made({ words.text(value) }, {})
+	end
+	function command.description(value)
+		--: is(value, String)
+		--: returns(OfApkIndex)
+		return made({ "--description", words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, String)
+		--: returns(OfApkIndex)
+		return made({ "--index", words.text(value) }, {  })
+	end
+	function command.merge()
+		--: returns(OfApkIndex)
+		return made({ "--merge" }, {})
+	end
+	function command.no_warnings()
+		--: returns(OfApkIndex)
+		return made({ "--no-warnings" }, {})
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfApkIndex)
+		return made({ "--output", value.path }, { value })
+	end
+	function command.prune_origin()
+		--: returns(OfApkIndex)
+		return made({ "--prune-origin" }, {})
+	end
+	function command.rewrite_arch(value)
+		--: is(value, String)
+		--: returns(OfApkIndex)
+		return made({ "--rewrite-arch", words.text(value) }, {  })
+	end
 	M.index = command
 end
 
@@ -582,55 +972,100 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkInfo)
 		return { is = "apk info", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkInfo })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkInfo))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "info" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkInfo) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkInfo })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkInfo })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkInfo })
-	function command.W(value) return made({ "-W", value.path }, { value }) end
-	--: is_function(command.W, { Place }, { OfApkInfo })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfApkInfo })
-	function command.contents() return made({ "--contents" }, {}) end
-	--: is_function(command.contents, {  }, { OfApkInfo })
-	function command.depends() return made({ "--depends" }, {}) end
-	--: is_function(command.depends, {  }, { OfApkInfo })
-	function command.description() return made({ "--description" }, {}) end
-	--: is_function(command.description, {  }, { OfApkInfo })
-	function command.exists() return made({ "--exists" }, {}) end
-	--: is_function(command.exists, {  }, { OfApkInfo })
-	function command.installed() return made({ "--installed" }, {}) end
-	--: is_function(command.installed, {  }, { OfApkInfo })
-	function command.install_if() return made({ "--install-if" }, {}) end
-	--: is_function(command.install_if, {  }, { OfApkInfo })
-	function command.license() return made({ "--license" }, {}) end
-	--: is_function(command.license, {  }, { OfApkInfo })
-	function command.provides() return made({ "--provides" }, {}) end
-	--: is_function(command.provides, {  }, { OfApkInfo })
-	function command.rdepends() return made({ "--rdepends" }, {}) end
-	--: is_function(command.rdepends, {  }, { OfApkInfo })
-	function command.replaces() return made({ "--replaces" }, {}) end
-	--: is_function(command.replaces, {  }, { OfApkInfo })
-	function command.rinstall_if() return made({ "--rinstall-if" }, {}) end
-	--: is_function(command.rinstall_if, {  }, { OfApkInfo })
-	function command.size() return made({ "--size" }, {}) end
-	--: is_function(command.size, {  }, { OfApkInfo })
-	function command.triggers() return made({ "--triggers" }, {}) end
-	--: is_function(command.triggers, {  }, { OfApkInfo })
-	function command.webpage() return made({ "--webpage" }, {}) end
-	--: is_function(command.webpage, {  }, { OfApkInfo })
-	function command.who_owns() return made({ "--who-owns" }, {}) end
-	--: is_function(command.who_owns, {  }, { OfApkInfo })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkInfo)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkInfo)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkInfo)
+		return made({ words.text(value) }, {})
+	end
+	function command.W(value)
+		--: is(value, Place)
+		--: returns(OfApkInfo)
+		return made({ "-W", value.path }, { value })
+	end
+	function command.all()
+		--: returns(OfApkInfo)
+		return made({ "--all" }, {})
+	end
+	function command.contents()
+		--: returns(OfApkInfo)
+		return made({ "--contents" }, {})
+	end
+	function command.depends()
+		--: returns(OfApkInfo)
+		return made({ "--depends" }, {})
+	end
+	function command.description()
+		--: returns(OfApkInfo)
+		return made({ "--description" }, {})
+	end
+	function command.exists()
+		--: returns(OfApkInfo)
+		return made({ "--exists" }, {})
+	end
+	function command.installed()
+		--: returns(OfApkInfo)
+		return made({ "--installed" }, {})
+	end
+	function command.install_if()
+		--: returns(OfApkInfo)
+		return made({ "--install-if" }, {})
+	end
+	function command.license()
+		--: returns(OfApkInfo)
+		return made({ "--license" }, {})
+	end
+	function command.provides()
+		--: returns(OfApkInfo)
+		return made({ "--provides" }, {})
+	end
+	function command.rdepends()
+		--: returns(OfApkInfo)
+		return made({ "--rdepends" }, {})
+	end
+	function command.replaces()
+		--: returns(OfApkInfo)
+		return made({ "--replaces" }, {})
+	end
+	function command.rinstall_if()
+		--: returns(OfApkInfo)
+		return made({ "--rinstall-if" }, {})
+	end
+	function command.size()
+		--: returns(OfApkInfo)
+		return made({ "--size" }, {})
+	end
+	function command.triggers()
+		--: returns(OfApkInfo)
+		return made({ "--triggers" }, {})
+	end
+	function command.webpage()
+		--: returns(OfApkInfo)
+		return made({ "--webpage" }, {})
+	end
+	function command.who_owns()
+		--: returns(OfApkInfo)
+		return made({ "--who-owns" }, {})
+	end
 	M.info = command
 end
 
@@ -641,39 +1076,67 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkList)
 		return { is = "apk list", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkList })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkList))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "list" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkList) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkList })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkList })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkList })
-	function command.available() return made({ "--available" }, {}) end
-	--: is_function(command.available, {  }, { OfApkList })
-	function command.depends() return made({ "--depends" }, {}) end
-	--: is_function(command.depends, {  }, { OfApkList })
-	function command.installed() return made({ "--installed" }, {}) end
-	--: is_function(command.installed, {  }, { OfApkList })
-	function command.manifest() return made({ "--manifest" }, {}) end
-	--: is_function(command.manifest, {  }, { OfApkList })
-	function command.origin() return made({ "--origin" }, {}) end
-	--: is_function(command.origin, {  }, { OfApkList })
-	function command.orphaned() return made({ "--orphaned" }, {}) end
-	--: is_function(command.orphaned, {  }, { OfApkList })
-	function command.providers() return made({ "--providers" }, {}) end
-	--: is_function(command.providers, {  }, { OfApkList })
-	function command.upgradable() return made({ "--upgradable" }, {}) end
-	--: is_function(command.upgradable, {  }, { OfApkList })
-	function command.upgradeable() return made({ "--upgradeable" }, {}) end
-	--: is_function(command.upgradeable, {  }, { OfApkList })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkList)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkList)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkList)
+		return made({ words.text(value) }, {})
+	end
+	function command.available()
+		--: returns(OfApkList)
+		return made({ "--available" }, {})
+	end
+	function command.depends()
+		--: returns(OfApkList)
+		return made({ "--depends" }, {})
+	end
+	function command.installed()
+		--: returns(OfApkList)
+		return made({ "--installed" }, {})
+	end
+	function command.manifest()
+		--: returns(OfApkList)
+		return made({ "--manifest" }, {})
+	end
+	function command.origin()
+		--: returns(OfApkList)
+		return made({ "--origin" }, {})
+	end
+	function command.orphaned()
+		--: returns(OfApkList)
+		return made({ "--orphaned" }, {})
+	end
+	function command.providers()
+		--: returns(OfApkList)
+		return made({ "--providers" }, {})
+	end
+	function command.upgradable()
+		--: returns(OfApkList)
+		return made({ "--upgradable" }, {})
+	end
+	function command.upgradeable()
+		--: returns(OfApkList)
+		return made({ "--upgradeable" }, {})
+	end
 	M.list = command
 end
 
@@ -684,21 +1147,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkManifest)
 		return { is = "apk manifest", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkManifest })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkManifest))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "manifest" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkManifest) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkManifest })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkManifest })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkManifest })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkManifest)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkManifest)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkManifest)
+		return made({ words.text(value) }, {})
+	end
 	M.manifest = command
 end
 
@@ -709,21 +1182,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkMiscellaneous)
 		return { is = "apk miscellaneous", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkMiscellaneous })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkMiscellaneous))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "miscellaneous" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkMiscellaneous) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkMiscellaneous })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkMiscellaneous })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkMiscellaneous })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkMiscellaneous)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkMiscellaneous)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkMiscellaneous)
+		return made({ words.text(value) }, {})
+	end
 	M.miscellaneous = command
 end
 
@@ -734,33 +1217,61 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkMkndx)
 		return { is = "apk mkndx", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkMkndx })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkMkndx))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "mkndx" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkMkndx) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkMkndx })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkMkndx })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkMkndx })
-	function command.description(value) return made({ "--description", words.text(value) }, {  }) end
-	--: is_function(command.description, { String }, { OfApkMkndx })
-	function command.filter_spec(value) return made({ "--filter-spec", words.text(value) }, {  }) end
-	--: is_function(command.filter_spec, { String }, { OfApkMkndx })
-	function command.hash(value) return made({ "--hash", words.text(value) }, {  }) end
-	--: is_function(command.hash, { String }, { OfApkMkndx })
-	function command.index(value) return made({ "--index", words.text(value) }, {  }) end
-	--: is_function(command.index, { String }, { OfApkMkndx })
-	function command.output(value) return made({ "--output", value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfApkMkndx })
-	function command.pkgname_spec(value) return made({ "--pkgname-spec", words.text(value) }, {  }) end
-	--: is_function(command.pkgname_spec, { String }, { OfApkMkndx })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkMkndx)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ words.text(value) }, {})
+	end
+	function command.description(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ "--description", words.text(value) }, {  })
+	end
+	function command.filter_spec(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ "--filter-spec", words.text(value) }, {  })
+	end
+	function command.hash(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ "--hash", words.text(value) }, {  })
+	end
+	function command.index(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ "--index", words.text(value) }, {  })
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfApkMkndx)
+		return made({ "--output", value.path }, { value })
+	end
+	function command.pkgname_spec(value)
+		--: is(value, String)
+		--: returns(OfApkMkndx)
+		return made({ "--pkgname-spec", words.text(value) }, {  })
+	end
 	M.mkndx = command
 end
 
@@ -771,39 +1282,75 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkMkpkg)
 		return { is = "apk mkpkg", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkMkpkg })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkMkpkg))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "mkpkg" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkMkpkg) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkMkpkg })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkMkpkg })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkMkpkg })
-	function command.compat(value) return made({ "--compat", words.text(value) }, {  }) end
-	--: is_function(command.compat, { String }, { OfApkMkpkg })
-	function command.files(value) return made({ "--files", value.path }, { value }) end
-	--: is_function(command.files, { Place }, { OfApkMkpkg })
-	function command.info(value) return made({ "--info", words.text(value) }, {  }) end
-	--: is_function(command.info, { String }, { OfApkMkpkg })
-	function command.output(value) return made({ "--output", value.path }, { value }) end
-	--: is_function(command.output, { Place }, { OfApkMkpkg })
-	function command.rootnode(value) if value then return made({ "--rootnode=" .. words.text(value) }, {  }) end return made({ "--rootnode" }, {}) end
-	--: is_function(command.rootnode, { Optional(String) }, { OfApkMkpkg })
-	function command.script(value) return made({ "--script", words.text(value) }, {  }) end
-	--: is_function(command.script, { String }, { OfApkMkpkg })
-	function command.stdout() return made({ "--stdout" }, {}) end
-	--: is_function(command.stdout, {  }, { OfApkMkpkg })
-	function command.trigger(value) return made({ "--trigger", words.text(value) }, {  }) end
-	--: is_function(command.trigger, { String }, { OfApkMkpkg })
-	function command.xattrs(value) if value then return made({ "--xattrs=" .. words.text(value) }, {  }) end return made({ "--xattrs" }, {}) end
-	--: is_function(command.xattrs, { Optional(String) }, { OfApkMkpkg })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkMkpkg)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ words.text(value) }, {})
+	end
+	function command.compat(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ "--compat", words.text(value) }, {  })
+	end
+	function command.files(value)
+		--: is(value, Place)
+		--: returns(OfApkMkpkg)
+		return made({ "--files", value.path }, { value })
+	end
+	function command.info(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ "--info", words.text(value) }, {  })
+	end
+	function command.output(value)
+		--: is(value, Place)
+		--: returns(OfApkMkpkg)
+		return made({ "--output", value.path }, { value })
+	end
+	function command.rootnode(value)
+		--: is(value, Optional(String))
+		--: returns(OfApkMkpkg)
+		if value then return made({ "--rootnode=" .. words.text(value) }, {  }) end return made({ "--rootnode" }, {})
+	end
+	function command.script(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ "--script", words.text(value) }, {  })
+	end
+	function command.stdout()
+		--: returns(OfApkMkpkg)
+		return made({ "--stdout" }, {})
+	end
+	function command.trigger(value)
+		--: is(value, String)
+		--: returns(OfApkMkpkg)
+		return made({ "--trigger", words.text(value) }, {  })
+	end
+	function command.xattrs(value)
+		--: is(value, Optional(String))
+		--: returns(OfApkMkpkg)
+		if value then return made({ "--xattrs=" .. words.text(value) }, {  }) end return made({ "--xattrs" }, {})
+	end
 	M.mkpkg = command
 end
 
@@ -814,21 +1361,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkPolicy)
 		return { is = "apk policy", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkPolicy })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkPolicy))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "policy" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkPolicy) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkPolicy })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkPolicy })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkPolicy })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkPolicy)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkPolicy)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkPolicy)
+		return made({ words.text(value) }, {})
+	end
 	M.policy = command
 end
 
@@ -839,45 +1396,85 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkQuery)
 		return { is = "apk query", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkQuery })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkQuery))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "query" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkQuery) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkQuery })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkQuery })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkQuery })
-	function command.all_matches() return made({ "--all-matches" }, {}) end
-	--: is_function(command.all_matches, {  }, { OfApkQuery })
-	function command.available() return made({ "--available" }, {}) end
-	--: is_function(command.available, {  }, { OfApkQuery })
-	function command.fields(value) return made({ "--fields", words.text(value) }, {  }) end
-	--: is_function(command.fields, { String }, { OfApkQuery })
-	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
-	--: is_function(command.format, { String }, { OfApkQuery })
-	function command.from(value) return made({ "--from", words.text(value) }, {  }) end
-	--: is_function(command.from, { String }, { OfApkQuery })
-	function command.installed() return made({ "--installed" }, {}) end
-	--: is_function(command.installed, {  }, { OfApkQuery })
-	function command.match(value) return made({ "--match", words.text(value) }, {  }) end
-	--: is_function(command.match, { String }, { OfApkQuery })
-	function command.recursive(value) return made({ "--recursive", words.text(value) }, {  }) end
-	--: is_function(command.recursive, { String }, { OfApkQuery })
-	function command.summarize(value) return made({ "--summarize", words.text(value) }, {  }) end
-	--: is_function(command.summarize, { String }, { OfApkQuery })
-	function command.upgradable() return made({ "--upgradable" }, {}) end
-	--: is_function(command.upgradable, {  }, { OfApkQuery })
-	function command.world() return made({ "--world" }, {}) end
-	--: is_function(command.world, {  }, { OfApkQuery })
-	function command.orphaned() return made({ "--orphaned" }, {}) end
-	--: is_function(command.orphaned, {  }, { OfApkQuery })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkQuery)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ words.text(value) }, {})
+	end
+	function command.all_matches()
+		--: returns(OfApkQuery)
+		return made({ "--all-matches" }, {})
+	end
+	function command.available()
+		--: returns(OfApkQuery)
+		return made({ "--available" }, {})
+	end
+	function command.fields(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--fields", words.text(value) }, {  })
+	end
+	function command.format(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--format", words.text(value) }, {  })
+	end
+	function command.from(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--from", words.text(value) }, {  })
+	end
+	function command.installed()
+		--: returns(OfApkQuery)
+		return made({ "--installed" }, {})
+	end
+	function command.match(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--match", words.text(value) }, {  })
+	end
+	function command.recursive(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--recursive", words.text(value) }, {  })
+	end
+	function command.summarize(value)
+		--: is(value, String)
+		--: returns(OfApkQuery)
+		return made({ "--summarize", words.text(value) }, {  })
+	end
+	function command.upgradable()
+		--: returns(OfApkQuery)
+		return made({ "--upgradable" }, {})
+	end
+	function command.world()
+		--: returns(OfApkQuery)
+		return made({ "--world" }, {})
+	end
+	function command.orphaned()
+		--: returns(OfApkQuery)
+		return made({ "--orphaned" }, {})
+	end
 	M.query = command
 end
 
@@ -888,33 +1485,55 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkSearch)
 		return { is = "apk search", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkSearch })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkSearch))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "search" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkSearch) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkSearch })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkSearch })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkSearch })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfApkSearch })
-	function command.description() return made({ "--description" }, {}) end
-	--: is_function(command.description, {  }, { OfApkSearch })
-	function command.exact() return made({ "--exact" }, {}) end
-	--: is_function(command.exact, {  }, { OfApkSearch })
-	function command.has_origin() return made({ "--has-origin" }, {}) end
-	--: is_function(command.has_origin, {  }, { OfApkSearch })
-	function command.origin() return made({ "--origin" }, {}) end
-	--: is_function(command.origin, {  }, { OfApkSearch })
-	function command.rdepends() return made({ "--rdepends" }, {}) end
-	--: is_function(command.rdepends, {  }, { OfApkSearch })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkSearch)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkSearch)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkSearch)
+		return made({ words.text(value) }, {})
+	end
+	function command.all()
+		--: returns(OfApkSearch)
+		return made({ "--all" }, {})
+	end
+	function command.description()
+		--: returns(OfApkSearch)
+		return made({ "--description" }, {})
+	end
+	function command.exact()
+		--: returns(OfApkSearch)
+		return made({ "--exact" }, {})
+	end
+	function command.has_origin()
+		--: returns(OfApkSearch)
+		return made({ "--has-origin" }, {})
+	end
+	function command.origin()
+		--: returns(OfApkSearch)
+		return made({ "--origin" }, {})
+	end
+	function command.rdepends()
+		--: returns(OfApkSearch)
+		return made({ "--rdepends" }, {})
+	end
 	M.search = command
 end
 
@@ -925,21 +1544,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkStats)
 		return { is = "apk stats", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkStats })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkStats))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "stats" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkStats) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkStats })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkStats })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkStats })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkStats)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkStats)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkStats)
+		return made({ words.text(value) }, {})
+	end
 	M.stats = command
 end
 
@@ -950,21 +1579,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkUpdate)
 		return { is = "apk update", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkUpdate })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkUpdate))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "update" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkUpdate) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkUpdate })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkUpdate })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkUpdate })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkUpdate)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkUpdate)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkUpdate)
+		return made({ words.text(value) }, {})
+	end
 	M.update = command
 end
 
@@ -975,33 +1614,56 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkUpgrade)
 		return { is = "apk upgrade", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkUpgrade })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkUpgrade))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "upgrade" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkUpgrade) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkUpgrade })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkUpgrade })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkUpgrade })
-	function command.available() return made({ "--available" }, {}) end
-	--: is_function(command.available, {  }, { OfApkUpgrade })
-	function command.ignore() return made({ "--ignore" }, {}) end
-	--: is_function(command.ignore, {  }, { OfApkUpgrade })
-	function command.latest() return made({ "--latest" }, {}) end
-	--: is_function(command.latest, {  }, { OfApkUpgrade })
-	function command.preupgrade(value) if value then return made({ "--preupgrade=" .. words.text(value) }, {  }) end return made({ "--preupgrade" }, {}) end
-	--: is_function(command.preupgrade, { Optional(String) }, { OfApkUpgrade })
-	function command.preupgrade_only() return made({ "--preupgrade-only" }, {}) end
-	--: is_function(command.preupgrade_only, {  }, { OfApkUpgrade })
-	function command.prune() return made({ "--prune" }, {}) end
-	--: is_function(command.prune, {  }, { OfApkUpgrade })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkUpgrade)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkUpgrade)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkUpgrade)
+		return made({ words.text(value) }, {})
+	end
+	function command.available()
+		--: returns(OfApkUpgrade)
+		return made({ "--available" }, {})
+	end
+	function command.ignore()
+		--: returns(OfApkUpgrade)
+		return made({ "--ignore" }, {})
+	end
+	function command.latest()
+		--: returns(OfApkUpgrade)
+		return made({ "--latest" }, {})
+	end
+	function command.preupgrade(value)
+		--: is(value, Optional(String))
+		--: returns(OfApkUpgrade)
+		if value then return made({ "--preupgrade=" .. words.text(value) }, {  }) end return made({ "--preupgrade" }, {})
+	end
+	function command.preupgrade_only()
+		--: returns(OfApkUpgrade)
+		return made({ "--preupgrade-only" }, {})
+	end
+	function command.prune()
+		--: returns(OfApkUpgrade)
+		return made({ "--prune" }, {})
+	end
 	M.upgrade = command
 end
 
@@ -1012,21 +1674,31 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkVerify)
 		return { is = "apk verify", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkVerify })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkVerify))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "verify" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkVerify) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkVerify })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkVerify })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkVerify })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkVerify)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkVerify)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkVerify)
+		return made({ words.text(value) }, {})
+	end
 	M.verify = command
 end
 
@@ -1037,37 +1709,66 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfApkVersion)
 		return { is = "apk version", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfApkVersion })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfApkVersion))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("apk", { "version" }, list)
-	 end
-	--: is_function(command.call, { List(OfApkVersion) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfApkVersion })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfApkVersion })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfApkVersion })
-	function command.c(value) return made({ "-c", words.text(value) }, {  }) end
-	--: is_function(command.c, { String }, { OfApkVersion })
-	function command.t(value) return made({ "-t", words.text(value) }, {  }) end
-	--: is_function(command.t, { String }, { OfApkVersion })
-	function command.I() return made({ "-I" }, {}) end
-	--: is_function(command.I, {  }, { OfApkVersion })
-	function command.all() return made({ "--all" }, {}) end
-	--: is_function(command.all, {  }, { OfApkVersion })
-	function command.check() return made({ "--check" }, {}) end
-	--: is_function(command.check, {  }, { OfApkVersion })
-	function command.indexes() return made({ "--indexes" }, {}) end
-	--: is_function(command.indexes, {  }, { OfApkVersion })
-	function command.limit(value) return made({ "--limit", words.text(value) }, {  }) end
-	--: is_function(command.limit, { String }, { OfApkVersion })
-	function command.test() return made({ "--test" }, {}) end
-	--: is_function(command.test, {  }, { OfApkVersion })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfApkVersion)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfApkVersion)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfApkVersion)
+		return made({ words.text(value) }, {})
+	end
+	function command.c(value)
+		--: is(value, String)
+		--: returns(OfApkVersion)
+		return made({ "-c", words.text(value) }, {  })
+	end
+	function command.t(value)
+		--: is(value, String)
+		--: returns(OfApkVersion)
+		return made({ "-t", words.text(value) }, {  })
+	end
+	function command.I()
+		--: returns(OfApkVersion)
+		return made({ "-I" }, {})
+	end
+	function command.all()
+		--: returns(OfApkVersion)
+		return made({ "--all" }, {})
+	end
+	function command.check()
+		--: returns(OfApkVersion)
+		return made({ "--check" }, {})
+	end
+	function command.indexes()
+		--: returns(OfApkVersion)
+		return made({ "--indexes" }, {})
+	end
+	function command.limit(value)
+		--: is(value, String)
+		--: returns(OfApkVersion)
+		return made({ "--limit", words.text(value) }, {  })
+	end
+	function command.test()
+		--: returns(OfApkVersion)
+		return made({ "--test" }, {})
+	end
 	M.version = command
 end
 

@@ -59,37 +59,37 @@ local reading = {}
 
 function reading.SuduE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_udu)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:d(), item3 = from:u() }
 	--: is(struct, Struct_udu)
 	return struct
 end
---: is_function(reading.SuduE, { wire.Reader }, { Struct_udu })
 
 function reading.aSuduE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_udu))
 	local list = wire.items(from, 8, reading.SuduE)
 	--: is(list, List(Struct_udu))
 	return list
 end
---: is_function(reading.aSuduE, { wire.Reader }, { List(Struct_udu) })
 
 function reading.SddE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_dd)
 	from:struct()
 	local struct = { item1 = from:d(), item2 = from:d() }
 	--: is(struct, Struct_dd)
 	return struct
 end
---: is_function(reading.SddE, { wire.Reader }, { Struct_dd })
 
 function reading.aSddE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_dd))
 	local list = wire.items(from, 8, reading.SddE)
 	--: is(list, List(Struct_dd))
 	return list
 end
---: is_function(reading.aSddE, { wire.Reader }, { List(Struct_dd) })
 
 function call.Refresh(object, options, done)
 	--: is(object, services.Object)
@@ -612,6 +612,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -661,7 +662,6 @@ local function read_onto(old, from)
 		CapacityLevel = calls.newer(all.CapacityLevel, old.CapacityLevel)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

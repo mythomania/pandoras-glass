@@ -6,18 +6,22 @@ paths.HELPERS = "lua/lua.lua"
 
 -- lua/ui/list.lua -> ui/list.js
 function paths.output(path)
+	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("^lua/", ""):gsub("%.lua$", ".js"))
 end
---: is_function(paths.output, { String }, { String })
 
 -- lua/ui/list.lua -> ui__list, for one that its user gives no name
 function paths.name(path)
+	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("^lua/", ""):gsub("%.lua$", ""):gsub("/", "__"):gsub("[^%w_]", "_"))
 end
---: is_function(paths.name, { String }, { String })
 
 -- How the output of one file names that of another.
 function paths.relative(from, to)
+	--: is(from, String); is(to, String)
+	--: returns(String)
 	local here, there = {}, {}
 	for name in paths.output(from):gmatch("[^/]+") do
 		here[#here + 1] = name
@@ -31,6 +35,5 @@ function paths.relative(from, to)
 	end
 	return (same == #here and "./" or ("../"):rep(#here - same)) .. table.concat(there, "/", same)
 end
---: is_function(paths.relative, { String, String }, { String })
 
 return paths

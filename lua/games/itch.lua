@@ -28,6 +28,7 @@ return function(options)
 	local function launch(cave_id, told)
 		--: is(cave_id, String)
 		--: is(told, results.Told(games.Play))
+		--: returns(Running)
 		local waiting, ending, is_told, is_asked = {}, nil, false, false
 		--: is(waiting, List(Told)); is(ending, Optional(results.Result(results.Nothing)))
 		local mine = plays[cave_id] or {}
@@ -49,12 +50,12 @@ return function(options)
 		local function close() if own.close then own.close() end end
 		local function wait(hear)
 			--: is(hear, Told)
+			--: returns(Running)
 			local result = ending
 			if result then return results.later(tools, hear, result) end
 			waiting[#waiting + 1] = hear
 			return { stop = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
 		end
-		--: is_function(wait, { Told }, { Running })
 		local made = { wait_for_end = wait, quit = function(hear)
 			is_asked = true
 			close()
@@ -80,10 +81,10 @@ return function(options)
 			close()
 		end }
 	end
-	--: is_function(launch, { String, results.Told(games.Play) }, { Running })
 
 	local function entry_of(cave)
 		--: is(cave, butlerd.Cave)
+		--: returns(Optional(games.Entry))
 		local id, game, stats, info = cave.id, cave.game, cave.stats, cave.installInfo
 		local title = game and game.title
 		if not id or not title then return nil end
@@ -101,13 +102,13 @@ return function(options)
 			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end end)
 		end, saves = nil, list_mods = nil, language = nil, ways = {} }
 	end
-	--: is_function(entry_of, { butlerd.Cave }, { Optional(games.Entry) })
 
 	return { name = "itch.io", list_games = function(told)
 		local steps, all = results.steps(), {}
 		--: is(all, List(games.Entry))
 		local function ask(cursor)
 			--: is(cursor, Optional(String))
+			--: returns()
 			steps.now(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
 				if outcome.is ~= "answer" or not answer then return told(outcomes.trouble(outcome, false)) end
 				for _, one in ipairs(answer.items or {}) do
@@ -119,7 +120,6 @@ return function(options)
 				told(results.with_losses(all, {}))
 			end))
 		end
-		--: is_function(ask, { Optional(String) }, {})
 		ask(nil)
 		return steps.running
 	end, find_one = function(key, told)

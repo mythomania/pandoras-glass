@@ -18,6 +18,7 @@ local PASSES = 4
 -- All of them, each after those that it links to. Links to one that is still open close a circle, and are removed.
 local function sorted(spots)
 	--: is(spots, List(Spot))
+	--: returns(List(Spot))
 	local out = {} --: is(out, List(Spot))
 	for _, first in ipairs(spots) do
 		if first.state ~= "new" then continue end
@@ -44,18 +45,18 @@ local function sorted(spots)
 	end
 	return out
 end
---: is_function(sorted, { List(Spot) }, { List(Spot) })
 
 local function by_wanted(a, b)
 	--: is(a, Spot); is(b, Spot)
+	--: returns(Boolean)
 	if a.wanted ~= b.wanted then return a.wanted < b.wanted end
 	return a.order < b.order
 end
---: is_function(by_wanted, { Spot, Spot }, { Boolean })
 
 -- Those without links, in rows, from this height on.
 local function in_rows(alone, y)
 	--: is(alone, List(Spot)); is(y, Number)
+	--: returns()
 	local per_row = ceil(sqrt(#alone))
 	local x, high = 0, 0
 	for i, spot in ipairs(alone) do
@@ -65,10 +66,10 @@ local function in_rows(alone, y)
 		if i % per_row == 0 then x, y, high = 0, y + high + DOWN, 0 end
 	end
 end
---: is_function(in_rows, { List(Spot), Number }, {})
 
 function M.place(nodes, links)
 	--: is(nodes, List(Node)); is(links, List(Link))
+	--: returns()
 	local spots = {} --: is(spots, List(Spot))
 	for i, node in ipairs(nodes) do
 		local spot = { node = node, ins = {}, outs = {}, column = 1, order = i, wanted = 0, state = "new", next = 1 } --: is(spot, Spot)
@@ -143,6 +144,5 @@ function M.place(nodes, links)
 	for _, spot in ipairs(linked) do spot.node.y = spot.node.y - top end
 	in_rows(alone, bottom - top)
 end
---: is_function(M.place, { List(Node), List(Link) }, {})
 
 return M

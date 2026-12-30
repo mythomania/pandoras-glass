@@ -25,20 +25,21 @@ local M = {}
 
 function M.phase_of(active, sub)
 	--: is(active, String); is(sub, String)
+	--: returns(Optional(schedules.Phase))
 	local now = PHASES[active]
 	if now and sub:find("^auto%-restart") then return "waits to try again" end
 	return now
 end
---: is_function(M.phase_of, { String, String }, { Optional(schedules.Phase) })
 
 function M.starts(file_state)
 	--: is(file_state, Optional(String))
+	--: returns(Optional(Boolean))
 	return CHOSEN[file_state or ""]
 end
---: is_function(M.starts, { Optional(String) }, { Optional(Boolean) })
 
 local function state_of(both)
 	--: is(both, systemd_units.Both)
+	--: returns(Optional(schedules.ServiceState), Optional(String))
 	local unit, service = both.unit, both.service
 	local result, restarts, now = service.Result, service.NRestarts, M.phase_of(unit.ActiveState or "", unit.SubState or "")
 	if not now then return nil, "systemd says that it's " .. (unit.ActiveState or "nothing") end
@@ -50,7 +51,6 @@ local function state_of(both)
 	-- One that isn't started again isn't counted by systemd.
 	return { is_now = now, why = why, since_unix_seconds = systemd_units.seconds(unit.StateChangeTimestamp), failures = restarts and { is = "counted", count = restarts + (now == "failed" and 1 or 0) } or { is = "nobody counts" } }
 end
---: is_function(state_of, { systemd_units.Both }, { Optional(schedules.ServiceState), Optional(String) })
 
 function M.new(tools, service)
 	--: is(tools, results.Tools)
@@ -59,9 +59,11 @@ function M.new(tools, service)
 
 	local function service_of(listed)
 		--: is(listed, systemd_units.Listed)
+		--: returns(schedules.Service)
 		local name, chosen = listed.name, CHOSEN[listed.file_state or ""]
 		local function doing(how)
 			--: is(how, systemd_units.JobKind)
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -76,7 +78,6 @@ function M.new(tools, service)
 				return steps.running
 			end
 		end
-		--: is_function(doing, { systemd_units.JobKind }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local own = { name = name:gsub("%.service$", ""), about = listed.about, find_state = function(told)
 			local steps = results.steps()
 			units.look_service(steps, name, told, function(both)
@@ -124,7 +125,6 @@ function M.new(tools, service)
 		--: is(own, schedules.Service)
 		return own
 	end
-	--: is_function(service_of, { systemd_units.Listed }, { schedules.Service })
 
 	return { units = units, of = service_of }
 end

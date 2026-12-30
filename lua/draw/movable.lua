@@ -43,12 +43,12 @@ end
 function Movable:back(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(Optional(Number), Number)
 	local m = self.map
 	local det = m.a * m.d - m.b * m.c
 	if abs(det) < 1e-12 then return nil, 0 end
 	x, y = x - m.e, y - m.f
 	return (m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det
 end
---: is_function(Movable.back, { Movable, Number, Number }, { Optional(Number), Number })
 
 return M

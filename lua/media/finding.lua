@@ -43,10 +43,12 @@ function M.read_all(source, seconds_at_once, take, told)
 	--: is(seconds_at_once, Number)
 	--: is(take, Function({ sounds.Samples, Number }, {}))
 	--: is(told, results.Told(results.Nothing))
+	--: returns(results.Running)
 	local steps, at = results.steps_with_progress(), 0
 	local seconds, rate = source.seconds or 0, source.samples_per_second
 	local total = math.floor(seconds * rate + 0.5)
 	local function go_on()
+		--: returns()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		local count = math.min(total - at, math.max(1, math.floor(seconds_at_once * rate)))
 		steps.now(source.read({ first = at, count = count }, function(result)
@@ -58,20 +60,18 @@ function M.read_all(source, seconds_at_once, take, told)
 			go_on()
 		end))
 	end
-	--: is_function(go_on, {}, {})
 	go_on()
 	return steps.running
 end
---: is_function(M.read_all, { sounds.SoundSource, Number, Function({ sounds.Samples, Number }, {}), results.Told(results.Nothing) }, { results.Running })
 
 -- Why the loudness of this can't be measured, or nil. For finders.
 function M.problem_of_loudness(source)
 	--: is(source, sounds.SoundSource)
+	--: returns(Optional(String))
 	if source.samples_per_second ~= M.LOUDNESS_RATE then return "loudness is defined for 48000 samples a second: mix it to that first" end
 	if source.channels > 2 then return "the positions of more than 2 channels aren't known: mix it to 2 channels first" end
 	if not source.seconds then return "its duration is unknown" end
 	return nil
 end
---: is_function(M.problem_of_loudness, { sounds.SoundSource }, { Optional(String) })
 
 return M

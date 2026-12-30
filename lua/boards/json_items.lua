@@ -15,6 +15,7 @@ local M = {}
 
 function M.different(was, now)
 	--: is(was, Fields); is(now, Fields)
+	--: returns(Fields, Set(String))
 	local set, gone = {}, {} --: is(set, Fields); is(gone, Set(String))
 	for name, value in pairs(now) do
 		local before = was[name]
@@ -23,10 +24,10 @@ function M.different(was, now)
 	for name in pairs(was) do if now[name] == nil then gone[name] = true end end
 	return set, gone
 end
---: is_function(M.different, { Fields, Fields }, { Fields, Set(String) })
 
 function M.write(text, root, name, wanted, dropped, pause)
 	--: is(pause, Optional(Function({}, {}))); is(text, String); is(root, json_places.Place); is(name, String); is(wanted, List(Wanted)); is(dropped, List(Number))
+	--: returns(Optional(String), Optional(String))
 	local changes, list, new, by_number, is_gone = json_places.changes(text), root.fields[name], {}, {}, {}
 	--: is(new, List(Json)); is(by_number, Map(Number, Number)); is(is_gone, Set(Number))
 	for _, number in ipairs(dropped) do
@@ -87,6 +88,5 @@ function M.write(text, root, name, wanted, dropped, pause)
 	end
 	return table.concat(parts) .. out:sub(at), nil
 end
---: is_function(M.write, { String, json_places.Place, String, List(Wanted), List(Number), Optional(Function({}, {})) }, { Optional(String), Optional(String) })
 
 return M

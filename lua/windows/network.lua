@@ -37,6 +37,7 @@ return function(opts)
 
 	local function open(host, port, done)
 		--: is(host, String); is(port, Number); is(done, streams.Opened)
+		--: returns(Function({}, {}))
 		local own, code = nil, nil
 		--: is(own, Optional(win.win_stream)); is(code, Optional(Number))
 		local is_over, stop = false, function() end
@@ -72,17 +73,17 @@ return function(opts)
 			finish("it was stopped")
 		end
 	end
-	--: is_function(open, { String, Number, streams.Opened }, { Function({}, {}) })
 	local function to(host, port)
 		--: is(host, String); is(port, Number)
+		--: returns(streams.Reach)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
 	end
-	--: is_function(to, { String, Number }, { streams.Reach })
 
 	local trusted = nil
 	--: is(trusted, Optional(tls.Trust))
 	local function trust()
+		--: returns(Optional(tls.Trust), Optional(String))
 		local library = opts.tls
 		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
@@ -91,7 +92,6 @@ return function(opts)
 		if trusted then return trusted, nil end
 		return nil, "this system has no trusted root certificates"
 	end
-	--: is_function(trust, {}, { Optional(tls.Trust), Optional(String) })
 
 	local Program = {}
 	Program.__index = Program
@@ -129,6 +129,7 @@ return function(opts)
 	--: extends(Program, streams.Stream)
 	local function program(path, arguments, environment)
 		--: is(path, String); is(arguments, List(String)); is(environment, List(String))
+		--: returns(streams.Reach)
 		return { name = path, open = function(done)
 			--: is(done, streams.Opened)
 			local is_wanted = true
@@ -148,7 +149,6 @@ return function(opts)
 			return function() is_wanted = false end
 		end }
 	end
-	--: is_function(program, { String, List(String), List(String) }, { streams.Reach })
 
 	local Listener = {}
 	Listener.__index = Listener
@@ -161,6 +161,7 @@ return function(opts)
 	local function listen(port, on_connection, place)
 		--: is(place, Optional(String))
 		--: is(port, Number); is(on_connection, Function({ web.Connection }, {}))
+		--: returns(Optional(web.Listener), Optional(String))
 		assert(port >= 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		if place and place ~= "localhost" then return nil, "On Windows, only apps on this computer can connect." end
 		local own, code = c.win_listen(port)
@@ -189,7 +190,6 @@ return function(opts)
 		return self, nil
 	end
 	--: extends(Listener, web.Listener)
-	--: is_function(listen, { Number, Function({ web.Connection }, {}), Optional(String) }, { Optional(web.Listener), Optional(String) })
 
 	local network = { to = to, trust = trust, tools = tools, program = program, secure = function(host, port)
 		--: is(host, String); is(port, Number)

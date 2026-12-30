@@ -22,6 +22,7 @@ return function(options)
 	local function file_of(outer, part)
 		--: is(outer, files.File)
 		--: is(part, Part)
+		--: returns(files.File)
 		local before = outer.unpacks_before_bytes
 		local file = { is_same_as = function(other)
 			local own = known[other]
@@ -36,7 +37,6 @@ return function(options)
 		known[file] = { outer = outer, from_byte = part.from_byte, count_bytes = part.count_bytes }
 		return file
 	end
-	--: is_function(file_of, { files.File, Part }, { files.File })
 
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.steps()
@@ -46,8 +46,11 @@ return function(options)
 				local all = {}
 				--: is(all, List(files.File))
 				for i, part in ipairs(listing.parts) do all[i] = file_of(file, part) end
-				local function list(list_told) return results.later(tools, list_told, results.part(all, nil)) end
-				--: is_function(list, { results.Told(results.Part(files.File)) }, { Running })
+				local function list(list_told)
+					--: is(list_told, results.Told(results.Part(files.File)))
+					--: returns(Running)
+					return results.later(tools, list_told, results.part(all, nil))
+				end
 				local collection = { find = function(conditions, find_told) return collections.filter(list, conditions, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
 				local loses = {}
 				--: is(loses, List(results.Loss))

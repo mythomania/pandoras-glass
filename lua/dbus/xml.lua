@@ -31,15 +31,16 @@ end
 
 local function element(name)
 	--: is(name, String)
+	--: returns(Element)
 	local attributes, children = {}, {}
 	--: is(attributes, Map(String, String))
 	--: is(children, List(Element))
 	return { name = name, attributes = attributes, children = children, text = "", comment = "" }
 end
---: is_function(element, { String }, { Element })
 
 local function read(text)
 	--: is(text, String)
+	--: returns(Element)
 	local top = element("")
 	local stack = { top }
 	--: is(stack, List(Element))
@@ -104,7 +105,6 @@ local function read(text)
 	if not root or #top.children > 1 then error("not one element", 0) end
 	return root
 end
---: is_function(read, { String }, { Element })
 
 function M.read(text)
 	--: is(text, String)

@@ -24,6 +24,7 @@ local NONE = {}
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Description)
 	local numbers, packets, after = {}, {}, {}
 	--: is(numbers, Map(String, Number)); is(packets, Map(String, Fields)); is(after, Map(String, List(String)))
 	local now, into = nil, nil
@@ -57,7 +58,6 @@ function M.read(text)
 	end
 	return { numbers = numbers, packets = packets, after = after }
 end
---: is_function(M.read, { String }, { Description })
 
 local function number(value, size)
 	--: is(value, Number)
@@ -71,12 +71,12 @@ local function number_at(bytes, at, size)
 	--: is(bytes, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Optional(Number))
 	if at + size - 1 > #bytes then return nil end
 	local value = 0
 	for i = at, at + size - 1 do value = value * 256 + (bytes:byte(i) or 0) end
 	return value
 end
---: is_function(number_at, { String, Number, Number }, { Optional(Number) })
 M.number, M.number_at = number, number_at
 local SIZES = { byte = 1, uint32 = 4, uint64 = 8 }
 --: is(SIZES, Map(String, Number))
@@ -85,6 +85,7 @@ local function one(kind, value, others)
 	--: is(kind, String)
 	--: is(value, Optional(Json))
 	--: is(others, Others)
+	--: returns(String)
 	local size, other = SIZES[kind], others[kind]
 	if size then return number(type(value) == "number" and value or 0, size) end
 	if other then return other.write(value == nil and { is = "object", fields = NONE } or value) end
@@ -92,24 +93,24 @@ local function one(kind, value, others)
 	local text = type(value) == "string" and value or ""
 	return number(#text, 4) .. text
 end
---: is_function(one, { String, Optional(Json), Others }, { String })
 
 function M.write(fields, values, others)
 	--: is(fields, List(Field))
 	--: is(values, Values)
 	--: is(others, Others)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, field in ipairs(fields) do parts[#parts + 1] = one(field.type, values[field.name], others) end
 	return table.concat(parts)
 end
---: is_function(M.write, { List(Field), Values, Others }, { String })
 
 local function take_one(kind, bytes, at, others)
 	--: is(kind, String)
 	--: is(bytes, String)
 	--: is(at, Number)
 	--: is(others, Others)
+	--: returns(Optional(Json), Number)
 	local size, other = SIZES[kind], others[kind]
 	if size then return number_at(bytes, at, size), at + size end
 	if other then return other.take(bytes, at) end
@@ -118,13 +119,13 @@ local function take_one(kind, bytes, at, others)
 	if not length or at + 3 + length > #bytes then return nil, at end
 	return bytes:sub(at + 4, at + 3 + length), at + 4 + length
 end
---: is_function(take_one, { String, String, Number, Others }, { Optional(Json), Number })
 M.take_one = take_one
 
 function M.take(fields, bytes, others)
 	--: is(fields, Fields)
 	--: is(bytes, String)
 	--: is(others, Others)
+	--: returns(Optional(Values))
 	local values, at = {}, 1
 	--: is(values, Values)
 	for _, field in ipairs(fields.all) do
@@ -151,11 +152,11 @@ function M.take(fields, bytes, others)
 	end
 	return values
 end
---: is_function(M.take, { Fields, String, Others }, { Optional(Values) })
 
 function M.type(fields, others)
 	--: is(fields, List(Field))
 	--: is(others, Others)
+	--: returns(types.Record)
 	local list = {}
 	--: is(list, List(types.Field))
 	for _, field in ipairs(fields) do
@@ -167,6 +168,5 @@ function M.type(fields, others)
 	end
 	return { is = "record", fields = list, others = nil }
 end
---: is_function(M.type, { List(Field), Others }, { types.Record })
 
 return M

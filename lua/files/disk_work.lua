@@ -78,26 +78,27 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 
 local function to_value(status)
 	--: is(status, Status)
+	--: returns(apart_values.Fields)
 	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, device = status.device, places = status.places, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
 end
---: is_function(to_value, { Status }, { apart_values.Fields })
 local function to_status(value)
 	--: is(value, Optional(Value))
+	--: returns(Optional(Status))
 	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
 	local own = value.fields
 	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), places = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns),
 		ctime = number(own.ctime), ctime_ns = number(own.ctime_ns), born = text(own.born), is_hidden = own.is_hidden == true or nil }
 end
---: is_function(to_status, { Optional(Value) }, { Optional(Status) })
 -- A Status as a text of about 100 bytes, for long lists. leads_to: of a link.
 local function to_text(status, leads_to)
 	--: is(status, Status); is(leads_to, String)
+	--: returns(String)
 	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.kind, status.size, status.mtime, status.mtime_ns, status.rights, status.number, status.device, status.places, status.ctime, status.ctime_ns,
 		status.is_hidden and "h" or "", status.born, leads_to)
 end
---: is_function(to_text, { Status, String }, { String })
 local function from_text(all)
 	--: is(all, String)
+	--: returns(Status, String)
 	local parts, from = {}, 1 --: is(parts, List(String))
 	for i = 1, 12 do
 		local to = all:find("\0", from, true) or error("a status was expected", 0)
@@ -105,45 +106,44 @@ local function from_text(all)
 	end
 	local function at(i)
 		--: is(i, Number)
+		--: returns(Number)
 		return tonumber(parts[i] or "") or error("a number was expected", 0)
 	end
-	--: is_function(at, { Number }, { Number })
 	local status = { kind = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_ns = at(4), rights = at(5), number = at(6), device = at(7), places = at(8), ctime = at(9), ctime_ns = at(10),
 		is_hidden = parts[11] == "h" or nil, born = parts[12] or "" } --: is(status, Status)
 	return status, all:sub(from)
 end
---: is_function(from_text, { String }, { Status, String })
 -- Its kind, size, time of the last change in Unix seconds, and whether it's hidden, without the rest.
 local function glance_at(all)
 	--: is(all, String)
+	--: returns(String, Number, Number, Boolean)
 	local kind, size, mtime, ns = all:match("^(%w+)%z(%d+)%z(%-?%d+)%z(%d+)%z")
 	return kind or "other", tonumber(size or "") or 0, (tonumber(mtime or "") or 0) + (tonumber(ns or "") or 0) / 1e9, all:find("^%w+%z%d+%z%-?%d+%z%d+%z%d+%z%d+%z%d+%z%d+%z%-?%d+%z%d+%zh") ~= nil
 end
---: is_function(glance_at, { String }, { String, Number, Number, Boolean })
 -- What a files.File of this item has as `version`: another text whenever the file is another one or was written to.
 local function version_of(status)
 	--: is(status, Status)
+	--: returns(String)
 	return ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_ns)
 end
---: is_function(version_of, { Status }, { String })
 local function status_of(value)
 	--: is(value, Optional(Value))
+	--: returns(Status)
 	return to_status(value) or error("its previous status is missing", 0)
 end
---: is_function(status_of, { Optional(Value) }, { Status })
 
 -- Whether both are the same item, possibly changed.
 local function is_same(one, other)
 	--: is(one, Status); is(other, Status)
+	--: returns(Boolean)
 	return one.kind == other.kind and one.number == other.number and one.device == other.device and (one.born == other.born or one.born == "" or other.born == "")
 end
---: is_function(is_same, { Status, Status }, { Boolean })
 -- For files, the content must be unchanged too.
 local function is_still(now, before)
 	--: is(now, Optional(Status)); is(before, Status)
+	--: returns(Boolean)
 	return now ~= nil and is_same(now, before) and (now.kind ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
 end
---: is_function(is_still, { Optional(Status), Status }, { Boolean })
 
 -- Sets the execute bit for user, group and others, each only if it has the read bit.
 local function with_program(rights, is_program)
@@ -168,16 +168,23 @@ local function work(disk, memory, random, now_ms)
 	--: is(disk, on_disk.Files)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
+	--: returns(Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }), Function({}, { Boolean }))
 	local does, writing = {}, {}
 	--: is(does, Map(String, Function({ List(Value) }, { Answer, Optional(String) }))); is(writing, Map(String, Writing))
 	local function name_of(path)
 		--: is(path, String)
 		return path:match("[^/]*$") or path
 	end
-	local function changed(name) return nil, name .. " has changed since it was loaded" end
-	--: is_function(changed, { String }, { Answer, Optional(String) })
-	local function taken(name) return nil, name .. " already exists" end
-	--: is_function(taken, { String }, { Answer, Optional(String) })
+	local function changed(name)
+		--: is(name, String)
+		--: returns(Answer, Optional(String))
+		return nil, name .. " has changed since it was loaded"
+	end
+	local function taken(name)
+		--: is(name, String)
+		--: returns(Answer, Optional(String))
+		return nil, name .. " already exists"
+	end
 	local function part_of(name)
 		--: is(name, String)
 		return "." .. name:sub(1, 200) .. ".part-" .. hash.hex(random(8))
@@ -186,27 +193,31 @@ local function work(disk, memory, random, now_ms)
 		--: is(held, Held); is(name, String)
 		return held.path .. "/" .. name
 	end
-	local function at_path(path, name) return path .. "/" .. name end
-	--: is_function(at_path, { String, String }, { String })
+	local function at_path(path, name)
+		--: is(path, String); is(name, String)
+		--: returns(String)
+		return path .. "/" .. name
+	end
 
 	-- Error messages show the original name, not the temporary one.
 	local function with_name(why, ours, theirs)
 		--: is(why, Optional(String)); is(ours, String); is(theirs, String)
+		--: returns(Optional(String))
 		if not why then return nil end
 		local from, to = why:find(ours, 1, true)
 		if not from or not to then return why end
 		return why:sub(1, from - 1) .. theirs .. why:sub(to + 1)
 	end
-	--: is_function(with_name, { Optional(String), String, String }, { Optional(String) })
 	local function said(why, held, path)
 		--: is(why, Optional(String)); is(held, Held); is(path, String)
+		--: returns(Optional(String))
 		return with_name(why, why and why:find(held.path .. "/", 1, true) and path:sub(-1) == "/" and held.path .. "/" or held.path, path)
 	end
-	--: is_function(said, { Optional(String), Held, String }, { Optional(String) })
 
 	-- was: its STATUS, or OUTERMOST
 	local function hold_folder(path, was)
 		--: is(path, String); is(was, Optional(Value))
+		--: returns(Optional(Held), Optional(String))
 		local before = nil --: is(before, Optional(Status))
 		if was ~= OUTERMOST then before = status_of(was) end
 		local held, why = disk.hold(path, before == nil)
@@ -217,28 +228,28 @@ local function work(disk, memory, random, now_ms)
 		if not now then return nil, trouble end
 		return nil, before and name_of(path) .. " has changed since it was loaded" or path .. " isn't a folder"
 	end
-	--: is_function(hold_folder, { String, Optional(Value) }, { Optional(Held), Optional(String) })
 	local function in_folder(path, was, go_on)
 		--: is(path, String); is(was, Optional(Value))
 		--: is(go_on, Function({ Held }, { Answer, Optional(String) }))
+		--: returns(Answer, Optional(String))
 		local held, why = hold_folder(path, was)
 		if not held then return nil, why end
 		local answer, trouble = go_on(held)
 		held.close()
 		return answer, said(trouble, held, path)
 	end
-	--: is_function(in_folder, { String, Optional(Value), Function({ Held }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
 	-- Calls go_on(held, name) with the parent folder. The parent isn't checked, because the item itself is.
 	local function beside(path, go_on)
 		--: is(path, String)
 		--: is(go_on, Function({ Held, String }, { Answer, Optional(String) }))
+		--: returns(Answer, Optional(String))
 		return in_folder(paths.dirname(path), OUTERMOST, function(held) return go_on(held, name_of(path)) end)
 	end
-	--: is_function(beside, { String, Function({ Held, String }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
 	-- Calls go_on(held) if the file is unchanged. held.path refers to that file even if it's renamed.
 	local function with_file(path, before, go_on)
 		--: is(path, String); is(before, Status)
 		--: is(go_on, Function({ Held }, { Answer, Optional(String) }))
+		--: returns(Answer, Optional(String))
 		local held = disk.hold(path, false)
 		if not held then return changed(name_of(path)) end
 		if not is_still(held.status(), before) then
@@ -249,31 +260,31 @@ local function work(disk, memory, random, now_ms)
 		held.close()
 		return answer, with_name(why, held.path, path)
 	end
-	--: is_function(with_file, { String, Status, Function({ Held }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
 
 	-- Waits until a new name is stored on the disk.
 	local function kept(held, name)
 		--: is(held, Held); is(name, String)
+		--: returns(Answer, Optional(String))
 		local ok, why = disk.sync_dir(held.path)
 		if not ok then return nil, why end
 		local now = disk.status(at(held, name))
 		if not now then return changed(name) end
 		return { to_value(now) }, nil
 	end
-	--: is_function(kept, { Held, String }, { Answer, Optional(String) })
 
 	-- Restores the name of an item that turned out to be a different one.
 	local function give_back(held, from, to_held, to)
 		--: is(held, Held); is(from, String); is(to_held, Held); is(to, String)
+		--: returns(Answer, Optional(String))
 		if disk.rename_to_free(at(held, from), at(to_held, to)) then return changed(to) end
 		return nil, to .. " has changed since it was loaded. The changed version couldn't be renamed back, and is now called " .. from
 	end
-	--: is_function(give_back, { Held, String, Held, String }, { Answer, Optional(String) })
 
 	-- remove(path): called after the check
 	local function take_out(held, name, before, remove)
 		--: is(held, Held); is(name, String); is(before, Status)
 		--: is(remove, Function({ String }, { Optional(Boolean), Optional(String) }))
+		--: returns(Answer, Optional(String))
 		if not is_still(disk.status(at(held, name)), before) then return changed(name) end
 		local aside = part_of(name)
 		local ok, why = disk.rename(at(held, name), at(held, aside))
@@ -288,7 +299,6 @@ local function work(disk, memory, random, now_ms)
 		disk.rename_to_free(at(held, aside), at(held, name))
 		return nil, with_name(trouble, aside, name)
 	end
-	--: is_function(take_out, { Held, String, Status, Function({ String }, { Optional(Boolean), Optional(String) }) }, { Answer, Optional(String) })
 
 	function does.is_there(given)
 		local path, before = text(given[1]), status_of(given[2])
@@ -358,6 +368,7 @@ local function work(disk, memory, random, now_ms)
 	end
 	local function read(held, now, from, count)
 		--: is(held, Held); is(now, Status); is(from, Number); is(count, Number)
+		--: returns(Answer, Optional(String))
 		local own, why = disk.open(held.path)
 		if not own then return nil, why end
 		-- Not all of `count` at once, since providing memory for so much would take longer than reading a small file. One byte more than there should be, to notice when it has grown.
@@ -372,7 +383,6 @@ local function work(disk, memory, random, now_ms)
 		if not bytes then return nil, cause end
 		return { text, to_value(now) }, nil
 	end
-	--: is_function(read, { Held, Status, Number, Number }, { Answer, Optional(String) })
 	function does.read(given)
 		local before, from, count = status_of(given[2]), number(given[3]), number(given[4])
 		return with_file(text(given[1]), before, function(held) return read(held, before, from, count) end)
@@ -386,12 +396,19 @@ local function work(disk, memory, random, now_ms)
 		return with_file(path, now, function(held) return read(held, now, from, count) end)
 	end
 	-- Replacing a read-only file only needs write access to its folder, so this must be checked.
-	local function is_closed(path) return disk.status(path) ~= nil and not disk.can_write(path) end
-	--: is_function(is_closed, { String }, { Boolean })
-	local function only_read(name) return nil, name .. " is read-only" end
-	--: is_function(only_read, { String }, { Answer, Optional(String) })
+	local function is_closed(path)
+		--: is(path, String)
+		--: returns(Boolean)
+		return disk.status(path) ~= nil and not disk.can_write(path)
+	end
+	local function only_read(name)
+		--: is(name, String)
+		--: returns(Answer, Optional(String))
+		return nil, name .. " is read-only"
+	end
 	local function begin(held, folder_path, name, before)
 		--: is(held, Held); is(folder_path, String); is(name, String); is(before, Optional(Status))
+		--: returns(Answer, Optional(String))
 		local part = part_of(name)
 		local made, why = disk.create(at(held, part))
 		local status = made and disk.status(at(held, part))
@@ -402,7 +419,6 @@ local function work(disk, memory, random, now_ms)
 		writing[part] = { file = made, folder = held, folder_path = folder_path, name = name, part = part, status = status, before = before }
 		return { part }, nil
 	end
-	--: is_function(begin, { Held, String, String, Optional(Status) }, { Answer, Optional(String) })
 	-- Both check the target at once, so that nobody spends hours writing something that will be refused. The decisive check is at the end.
 	function does.begin(given)
 		local path, name = text(given[1]), text(given[3])
@@ -453,6 +469,7 @@ local function work(disk, memory, random, now_ms)
 	-- Copies permissions and attributes from the file that it replaces.
 	local function take_after(own, before)
 		--: is(own, Writing); is(before, Status)
+		--: returns(Answer, Optional(String))
 		local part = at(own.folder, own.part)
 		return with_file(at(own.folder, own.name), before, function(held)
 			local ok, why = disk.set_rights(part, before.rights)
@@ -466,9 +483,9 @@ local function work(disk, memory, random, now_ms)
 			return {}, nil
 		end)
 	end
-	--: is_function(take_after, { Writing, Status }, { Answer, Optional(String) })
 	local function replace(own, before)
 		--: is(own, Writing); is(before, Status)
+		--: returns(Answer, Optional(String))
 		local held, name, part = own.folder, own.name, own.part
 		local function is_that(called)
 			--: is(called, String)
@@ -492,17 +509,16 @@ local function work(disk, memory, random, now_ms)
 		-- The other file was removed at the same time.
 		return give_back(held, part, held, name)
 	end
-	--: is_function(replace, { Writing, Status }, { Answer, Optional(String) })
 	function does.finish(given)
 		local own = writing[text(given[1])]
 		if not own then return nil, "this file is no longer being written" end
 		local held, before, name = own.folder, own.before, own.name
 		local function fail(why)
 			--: is(why, Optional(String))
+			--: returns(Answer, Optional(String))
 			close(own, true)
 			return nil, said(why, held, own.folder_path)
 		end
-		--: is_function(fail, { Optional(String) }, { Answer, Optional(String) })
 		local ok, why = own.file:sync()
 		if not ok then return fail(why) end
 		-- The result refers to the folder by its path, so that must still be this folder.
@@ -573,11 +589,11 @@ local function work(disk, memory, random, now_ms)
 	local function between(given, go_on)
 		--: is(given, List(Value))
 		--: is(go_on, Function({ Held, String, Held }, { Answer, Optional(String) }))
+		--: returns(Answer, Optional(String))
 		return beside(text(given[1]), function(from, from_name)
 			return in_folder(text(given[3]), given[4], function(to) return go_on(from, from_name, to) end)
 		end)
 	end
-	--: is_function(between, { List(Value), Function({ Held, String, Held }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
 	function does.add_name(given)
 		local before, name = status_of(given[2]), text(given[5])
 		return between(given, function(from, from_name, to)
@@ -613,6 +629,7 @@ local function work(disk, memory, random, now_ms)
 			local out, ended = {}, "" --: is(out, List(Value))
 			local function move(name, mark, asked)
 				--: is(name, String); is(mark, String); is(asked, String)
+				--: returns(Optional(Boolean), Optional(String))
 				local before = mark ~= "" and mark ~= "file" and from_text(mark) or nil
 				local now = disk.status(at(from, name))
 				if not now then return nil, name .. " no longer exists" end
@@ -641,7 +658,6 @@ local function work(disk, memory, random, now_ms)
 				give_back(to, new, from, name)
 				return nil, name .. " has changed since it was loaded"
 			end
-			--: is_function(move, { String, String, String }, { Optional(Boolean), Optional(String) })
 			for i = 1, #wanted, 3 do
 				local ok, why = move(text(wanted[i]), text(wanted[i + 1]), text(wanted[i + 2]))
 				if not ok then ended = why or "unknown reason" break end
@@ -688,6 +704,7 @@ local function work(disk, memory, random, now_ms)
 	-- What isn't the content. What the other disk can't keep is no reason to have no copy.
 	local function copy_what_is_known(from, to, status, lose)
 		--: is(from, String); is(to, String); is(status, Status); is(lose, Function({ Optional(String) }, {}))
+		--: returns()
 		for _, one in ipairs(disk.attributes(from) or {}) do
 			local ok, why = disk.set_attribute(to, one.name, one.text)
 			if not ok then lose(why) end
@@ -695,29 +712,33 @@ local function work(disk, memory, random, now_ms)
 		local ok, why = disk.set_rights(to, status.rights)
 		if not ok then lose(why) end
 	end
-	--: is_function(copy_what_is_known, { String, String, Status, Function({ Optional(String) }, {}) }, {})
 	-- from, to: held folders, as others may rename them meanwhile
 	local function copy(own, from, from_name, to, name, before, pause)
 		--: is(own, Copying); is(from, Held); is(from_name, String); is(to, Held); is(name, String); is(before, Status); is(pause, Function({}, {}))
+		--: returns()
 		local began = now_ms()
 		-- Lets what was asked meanwhile happen, such as stopping. By time, since the program may take long to go on, while a step is a few files on one disk and thousands on another.
 		local function rest()
+			--: returns()
 			if now_ms() - began < STEP_MS then return end
 			pause()
 			began = now_ms()
 		end
-		--: is_function(rest, {}, {})
 		-- Returns why nothing more can be written.
 		local function copy_file(source, target, called, status)
 			--: is(source, String); is(target, String); is(called, String); is(status, Status)
-			local function lose(why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = called, why = why or "" } } end
-			--: is_function(lose, { Optional(String) }, {})
+			--: returns(Optional(String))
+			local function lose(why)
+				--: is(why, Optional(String))
+				--: returns()
+				own.lost[#own.lost + 1] = { kind = "fields", fields = { what = called, why = why or "" } }
+			end
 			local function miss(why)
 				--: is(why, Optional(String))
+				--: returns()
 				own.missing = own.missing or called .. ": " .. (why or "can't be read")
 				lose(why)
 			end
-			--: is_function(miss, { Optional(String) }, {})
 			-- As something else, such as a pipe, may be there by now.
 			local held, trouble = disk.hold(source, false)
 			local now = held and held.status()
@@ -728,10 +749,10 @@ local function work(disk, memory, random, now_ms)
 			end
 			local function end_with(why)
 				--: is(why, Optional(String))
+				--: returns(Optional(String))
 				held.close()
 				return why
 			end
-			--: is_function(end_with, { Optional(String) }, { Optional(String) })
 			local input, cannot = disk.open(held.path)
 			if not input then
 				miss(with_name(cannot, held.path, called))
@@ -783,17 +804,20 @@ local function work(disk, memory, random, now_ms)
 			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = now, called = called, count = 0 } end
 			return end_with(nil)
 		end
-		--: is_function(copy_file, { String, String, String, Status }, { Optional(String) })
 		local function copy_dir(source, target, called, status)
 			--: is(source, String); is(target, String); is(called, String); is(status, Status)
-			local function lose(what, why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = what, why = why or "" } } end
-			--: is_function(lose, { String, Optional(String) }, {})
+			--: returns(Optional(String))
+			local function lose(what, why)
+				--: is(what, String); is(why, Optional(String))
+				--: returns()
+				own.lost[#own.lost + 1] = { kind = "fields", fields = { what = what, why = why or "" } }
+			end
 			local function miss(what, why)
 				--: is(what, String); is(why, Optional(String))
+				--: returns()
 				own.missing = own.missing or what .. ": " .. (why or "can't be read")
 				lose(what, why)
 			end
-			--: is_function(miss, { String, Optional(String) }, {})
 			local ok, why = make_dir(target)
 			if not ok then return why or "" end
 			if own.takes then own.made[#own.made + 1] = { path = target, is_folder = true } end
@@ -829,11 +853,11 @@ local function work(disk, memory, random, now_ms)
 			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = status, called = called, count = #(all or {}) } end
 			return nil
 		end
-		--: is_function(copy_dir, { String, String, String, Status }, { Optional(String) })
 		local part = name .. ".part"
 		if disk.status(at(to, part)) then part = name .. "." .. hash.hex(random(4)) .. ".part" end
 		-- Whether nothing was changed, added or taken away since it was copied.
 		local function is_unchanged()
+			--: returns(Boolean, String)
 			for _, one in ipairs(own.all) do
 				local path = at_path(one.folder, one.name)
 				if not is_still(disk.status(path), one.status) then return false, one.called end
@@ -842,8 +866,8 @@ local function work(disk, memory, random, now_ms)
 			end
 			return true, ""
 		end
-		--: is_function(is_unchanged, {}, { Boolean, String })
 		local function remove_originals()
+			--: returns()
 			own.is_removing = true
 			local held, held_path, is_told = nil, "", false --: is(held, Optional(Held))
 			for _, one in ipairs(own.all) do
@@ -863,7 +887,6 @@ local function work(disk, memory, random, now_ms)
 			if held then held.close() end
 			disk.sync_dir(from.path)
 		end
-		--: is_function(remove_originals, {}, {})
 		local source, target, why = at(from, from_name), at(to, part), nil --: is(why, Optional(String))
 		-- Of what this has made, nothing else.
 		function own.undo()
@@ -897,7 +920,6 @@ local function work(disk, memory, random, now_ms)
 		if why and before.kind ~= "dir" and disk.status(target) then disk.remove(target) end
 		own.why = with_name(why, target, name)
 	end
-	--: is_function(copy, { Copying, Held, String, Held, String, Status, Function({}, {}) }, {})
 	function does.begin_copy(given)
 		local path, before, name = text(given[1]), status_of(given[2]), text(given[5])
 		local from, why = hold_folder(paths.dirname(path), OUTERMOST)
@@ -967,6 +989,7 @@ local function work(disk, memory, random, now_ms)
 	-- As files.on_disk's list_sized, for a system that doesn't have it: all names at once, by name, and each asked about by its path.
 	local function list_slowly(folder)
 		--: is(folder, String)
+		--: returns(Optional(on_disk.Sized), Optional(String))
 		local status, names, why = disk.status(folder), disk.list(folder)
 		if not status or not names then return nil, why end
 		local at = 0
@@ -980,7 +1003,6 @@ local function work(disk, memory, random, now_ms)
 			end
 		end, close = function() end }
 	end
-	--: is_function(list_slowly, { String }, { Optional(on_disk.Sized), Optional(String) })
 	local list_sized = disk.list_sized or list_slowly
 	-- How many names a pass takes between two looks at the clock. BETWEEN_MS: how long it goes on between two looks for a request.
 	local AT_ONCE, BETWEEN_MS = 256, 10
@@ -1004,6 +1026,7 @@ local function work(disk, memory, random, now_ms)
 	-- Goes on for about so long, once its folder is open.
 	local function go_on_with(own, ms)
 		--: is(own, Measuring); is(ms, Number)
+		--: returns()
 		local tally, paths_in, reading, began = own.tally, own.paths, own.reading, now_ms()
 		while not own.is_done and reading[1] and now_ms() - began < ms do
 			for _ = 1, AT_ONCE do
@@ -1043,7 +1066,6 @@ local function work(disk, memory, random, now_ms)
 		end
 		own.worked_ms = own.worked_ms + now_ms() - began
 	end
-	--: is_function(go_on_with, { Measuring, Number }, {})
 	function does.go_on_measuring(given)
 		local id = text(given[1])
 		local own = measuring[id]
@@ -1132,6 +1154,5 @@ local function work(disk, memory, random, now_ms)
 		return has_more
 	end
 end
---: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }), Function({}, { Boolean }) })
 
 return { work = work, version_of = version_of, from_text = from_text, glance_at = glance_at, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }

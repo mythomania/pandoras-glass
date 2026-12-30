@@ -38,36 +38,39 @@ local PROGRESS_MS = 1000
 
 local function split(path)
 	--: is(path, String)
+	--: returns(Optional(String), Optional(String))
 	local parent, name = path:match("^(.*)/([^/]+)/*$")
 	return parent == "" and "/" or parent, name
 end
---: is_function(split, { String }, { Optional(String), Optional(String) })
 
 -- nil: any item, where the server has nothing to tell them apart by.
 local function seen_of(item)
 	--: is(item, Item)
+	--: returns(Optional(String))
 	return item.told_by ~= "" and item.told_by or nil
 end
---: is_function(seen_of, { Item }, { Optional(String) })
 
 local function number_of(count, one, several)
 	--: is(count, Number); is(one, String); is(several, String)
+	--: returns(String)
 	return ("%.0f"):format(count) .. " " .. (count == 1 and one or several)
 end
---: is_function(number_of, { Number, String, String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Deleting)
 	local is_asking, now = false, {} --: is(now, List(Now))
 
 	-- Counts everything, without following links. counted(nil), or counted(why it can't be deleted). seen: gets the items as they were counted.
 	local function count(items, sum, seen, counted)
 		--: is(items, List(Item)); is(sum, Counted); is(seen, List(Item)); is(counted, Function({ Optional(String) }, {}))
+		--: returns(results.Running)
 		local steps = results.steps()
 		-- The folders left to look into, with the file system that they have to be on.
 		local left = {} --: is(left, List({ path = String, folder = folders.Folder, on = Optional(Number) }))
 		local function add(entry, path, on)
 			--: is(entry, folders.Entry); is(path, String); is(on, Optional(Number))
+			--: returns(Optional(String))
 			if entry.is == "folder" then
 				local own = o.file_system_of(path)
 				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is on another file system. Unmount it first." end
@@ -80,7 +83,6 @@ function M.new(o)
 			end
 			return nil
 		end
-		--: is_function(add, { folders.Entry, String, Optional(Number) }, { Optional(String) })
 		local function look()
 			local one = table.remove(left)
 			if not one then return counted(nil) end
@@ -96,6 +98,7 @@ function M.new(o)
 		end
 		local function begin(i)
 			--: is(i, Number)
+			--: returns()
 			local item = items[i]
 			if not item then return look() end
 			local parent, name = split(item.path)
@@ -111,21 +114,21 @@ function M.new(o)
 				begin(i + 1)
 			end))
 		end
-		--: is_function(begin, { Number }, {})
 		begin(1)
 		return steps.running
 	end
-	--: is_function(count, { List(Item), Counted, List(Item), Function({ Optional(String) }, {}) }, { results.Running })
 
 	-- One after the other, until one fails.
 	local function delete(items, from)
 		--: is(items, List(Item)); is(from, From)
+		--: returns()
 		local steps, gone, is_over = results.steps(), {}, false --: is(gone, List(String))
 		local own = { from = from, running = steps.running } --: is(own, Now)
 		now[#now + 1] = own
 		o.busy(1)
 		local function over(why, was_stopped)
 			--: is(why, Optional(String)); is(was_stopped, Boolean)
+			--: returns()
 			is_over = true
 			for i, one in ipairs(now) do if one == own then table.remove(now, i) break end end
 			local done = #gone == #items and "Deleted" or "Deleted " .. #gone .. " of " .. #items
@@ -136,9 +139,9 @@ function M.new(o)
 			o.deleted(gone)
 			o.busy(-1)
 		end
-		--: is_function(over, { Optional(String), Boolean }, {})
 		local function next_(i)
 			--: is(i, Number)
+			--: returns()
 			local item = items[i]
 			if not item then return over(nil, false) end
 			if steps.is_stopped() then return over(nil, true) end
@@ -158,7 +161,6 @@ function M.new(o)
 				end))
 			end
 		end
-		--: is_function(next_, { Number }, {})
 		next_(1)
 		local function show()
 			if is_over then return end
@@ -168,11 +170,11 @@ function M.new(o)
 		end
 		if not is_over then o.wake(show, o.now_ms() + PROGRESS_MS) end
 	end
-	--: is_function(delete, { List(Item), From }, {})
 
 	-- "4 files, 1 link and 2 folders", or "" for nothing.
 	local function counts_of(sum, folder_count)
 		--: is(sum, Counted); is(folder_count, Number)
+		--: returns(String)
 		local all = {} --: is(all, List(String))
 		if sum.files > 0 then all[1] = number_of(sum.files, "file", "files") end
 		if sum.links > 0 then all[#all + 1] = number_of(sum.links, "link", "links") end
@@ -180,10 +182,10 @@ function M.new(o)
 		local last = table.remove(all) or ""
 		return #all > 0 and table.concat(all, ", ") .. " and " .. last or last
 	end
-	--: is_function(counts_of, { Counted, Number }, { String })
 
 	local function about(items, sum, as)
 		--: is(items, List(Item)); is(sum, Counted); is(as, Optional(As))
+		--: returns(String)
 		local first, lines = items[1], {} --: is(lines, List(String))
 		if not first then return "" end
 		if as then
@@ -212,7 +214,6 @@ function M.new(o)
 		lines[#lines + 1] = "This can't be undone."
 		return table.concat(lines, "\n")
 	end
-	--: is_function(about, { List(Item), Counted, Optional(As) }, { String })
 
 	return { ask = function(items, from, as)
 		local first = items[1]
@@ -246,6 +247,5 @@ function M.new(o)
 		return is_any
 	end }
 end
---: is_function(M.new, { Options }, { Deleting })
 
 return M

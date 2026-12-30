@@ -28,14 +28,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -43,15 +43,15 @@ end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(software_rows.Row, Row))
 	local function note(value)
 		--: is(value, software_rows.Row)
+		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, Row)
 		return own
 	end
-	--: is_function(note, { software_rows.Row }, { Row })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Row, { Watcher }, { watching.Kind(software_rows.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
 	return watching.fields("Row", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -59,15 +59,15 @@ end
 
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(software_rows.Changes, Changes))
 	local function note(value)
 		--: is(value, software_rows.Changes)
+		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).note(value.rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
-	--: is_function(note, { software_rows.Changes }, { Changes })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Changes, { Watcher }, { watching.Kind(software_rows.Changes, Changes) })
 function texts.Changes(value)
 	--: is(value, Changes)
 	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
@@ -75,13 +75,15 @@ end
 
 function kinds.Listing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(software_rows.Listing, software_rows.Listing))
 	local function unwrap(value)
 		--: is(value, software_rows.Listing)
+		--: returns(software_rows.Listing)
 		return Listing_originals[value] or value
 	end
-	--: is_function(unwrap, { software_rows.Listing }, { software_rows.Listing })
 	local function wrap(value)
 		--: is(value, software_rows.Listing)
+		--: returns(software_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_follow_changes = value.follow_changes
@@ -108,10 +110,8 @@ function kinds.Listing(watcher)
 		Listing_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { software_rows.Listing }, { software_rows.Listing })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Listing, { Watcher }, { watching.Kind(software_rows.Listing, software_rows.Listing) })
 function texts.Listing(_)
 	--: is(_, software_rows.Listing)
 	return "Listing"
@@ -126,9 +126,9 @@ end
 function M.Listing(value, watcher)
 	--: is(value, software_rows.Listing)
 	--: is(watcher, Watcher)
+	--: returns(software_rows.Listing)
 	return kinds.Listing(watcher).wrap(value)
 end
---: is_function(M.Listing, { software_rows.Listing, Watcher }, { software_rows.Listing })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -146,6 +146,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "software_rows.Listing.list" then
@@ -156,7 +157,6 @@ function M.to_text(call)
 		return texts.Listing(call.on) .. ": follow_changes()" .. watching.heard_text(texts.Changes)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

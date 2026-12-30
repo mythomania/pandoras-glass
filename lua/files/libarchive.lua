@@ -25,15 +25,16 @@ local IDLE_MS = 30000
 
 local function names(list)
 	--: is(list, List(String))
+	--: returns(values.Items)
 	local items = {}
 	--: is(items, List(values.Value))
 	for i, one in ipairs(list) do items[i] = one end
 	return { kind = "items", items = items }
 end
---: is_function(names, { List(String) }, { values.Items })
 
 local function entry_of(value)
 	--: is(value, Optional(values.Value))
+	--: returns(Optional(Entry))
 	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
 	local fields = value.fields
 	local path, is, size, seconds, mode, leads_to, same_as = fields.path, fields.is, fields.size, fields.seconds, fields.mode, fields.leads_to, fields.same_as
@@ -41,7 +42,6 @@ local function entry_of(value)
 		seconds = type(seconds) == "number" and seconds or nil, mode = type(mode) == "number" and mode or 0, leads_to = type(leads_to) == "string" and leads_to or nil, same_as = type(same_as) == "string" and same_as or nil,
 		is_encrypted = fields.is_encrypted == true }
 end
---: is_function(entry_of, { Optional(values.Value) }, { Optional(Entry) })
 
 return function(tools, start)
 	--: is(tools, results.Tools)
@@ -59,6 +59,7 @@ return function(tools, start)
 			--: is(name, String)
 			--: is(given, List(values.Value))
 			--: is(told, results.Told(Got))
+			--: returns(Running)
 			uses = uses + 1
 			local own, is_stopped = uses, false
 			if not library or is_closed then return results.later(tools, told, results.failed(trouble and "libarchive can't be used: " .. trouble or "the archive was closed")) end
@@ -79,7 +80,6 @@ return function(tools, start)
 				close()
 			end }
 		end
-		--: is_function(call, { String, List(values.Value), results.Told(Got) }, { Running })
 		return { call = call, close = close, library = library, is_closed = function() return is_closed end }
 	end
 
@@ -88,13 +88,13 @@ return function(tools, start)
 		--: is(told, results.Told(T))
 		--: is(take, Function({ Got }, { T }))
 		--: is(trouble, Function({}, { Optional(results.Trouble) }))
+		--: returns(results.Told(Got))
 		return function(result)
 			--: is(result, results.Result(Got))
 			if result.is == "done" then return told(results.done(take(result.value))) end
 			told(result.is == "failed" and trouble() or result)
 		end
 	end
-	--: is_function(made, { results.Told(T), Function({ Got }, { T }), Function({}, { Optional(results.Trouble) }) }, { results.Told(Got) })
 	local function text(got)
 		--: is(got, Got)
 		local first = got[1]
@@ -102,24 +102,30 @@ return function(tools, start)
 	end
 	local function next_of(got)
 		--: is(got, Got)
+		--: returns(Next)
 		return { entry = entry_of(got[1]) }
 	end
-	--: is_function(next_of, { Got }, { Next })
-	local function none() return nil end
-	--: is_function(none, {}, { Optional(results.Trouble) })
+	local function none()
+		--: returns(Optional(results.Trouble))
+		return nil
+	end
 
 	local function read(file, size, formats, filters)
 		--: is(file, files.File)
 		--: is(size, Optional(Number))
 		--: is(formats, List(String)); is(filters, List(String))
+		--: returns(Archive)
 		local own, trouble, is_open = process(), nil, false
 		--: is(trouble, Optional(results.Trouble))
 		local library = own.library
-		local function around() return trouble end
-		--: is_function(around, {}, { Optional(results.Trouble) })
+		local function around()
+			--: returns(Optional(results.Trouble))
+			return trouble
+		end
 		local function first(told, go_on)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(go_on, Function({}, { Running }))
+			--: returns(Running)
 			local steps = results.steps()
 			local function heard(result)
 				--: is(result, results.Result(Got))
@@ -140,7 +146,6 @@ return function(tools, start)
 			steps.now(own.call("read", { hearer, size or values.NONE, names(formats), names(filters) }, heard))
 			return steps.running
 		end
-		--: is_function(first, { Function({ results.Trouble }, {}), Function({}, { Running }) }, { Running })
 		return { next_entry = function(told)
 			return first(told, function()
 				return own.call("next", {}, made(told, next_of, around))
@@ -149,13 +154,14 @@ return function(tools, start)
 			return own.call("content", {}, made(told, text, around))
 		end, close = own.close, is_closed = own.is_closed }
 	end
-	--: is_function(read, { files.File, Optional(Number), List(String), List(String) }, { Archive })
 
 	local function packer(filter)
 		--: is(filter, String)
+		--: returns(one_content.Packer)
 		local own, is_open = process(), false
 		local function call(name, given, told)
 			--: is(name, String); is(given, List(values.Value)); is(told, results.Told(String))
+			--: returns(Running)
 			if is_open then return own.call(name, given, made(told, text, none)) end
 			local steps = results.steps()
 			steps.now(own.call("write", { filter }, function(result)
@@ -165,7 +171,6 @@ return function(tools, start)
 			end))
 			return steps.running
 		end
-		--: is_function(call, { String, List(values.Value), results.Told(String) }, { Running })
 		return { piece = function(some, told) return call("pack", { some }, told) end, finish = function(told)
 			return call("finish", {}, function(result)
 				own.close()
@@ -173,7 +178,6 @@ return function(tools, start)
 			end)
 		end, close = own.close }
 	end
-	--: is_function(packer, { String }, { one_content.Packer })
 
 	local own = { read = read, packer = packer } --: is(own, Libarchive)
 	return own

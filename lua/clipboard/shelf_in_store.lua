@@ -27,6 +27,7 @@ local AGAIN_MS = 8
 
 local function new(o)
 	--: is(o, Options)
+	--: returns(shelves.Shelf)
 	local keeper = o.keeper
 	local person = keeper.person
 	local state, total = person.named("clipboard"), 0
@@ -34,22 +35,23 @@ local function new(o)
 
 	local function change(says, make, told)
 		--: is(says, String); is(make, Function({}, {})); is(told, Ended)
+		--: returns()
 		if person.change({ says }, make, told) then told(nil) end
 	end
-	--: is_function(change, { String, Function({}, {}), Ended }, {})
 	-- enough: this many are sufficient; nil: all.
 	local function wait_for(result, enough, told)
 		--: is(result, found.Result); is(enough, Optional(Number)); is(told, Function({}, {}))
+		--: returns()
 		local function look()
 			if result.is_done() or enough and result.count() >= enough then return told() end
 			o.wake(look, o.now_ms() + AGAIN_MS)
 		end
 		look()
 	end
-	--: is_function(wait_for, { found.Result, Optional(Number), Function({}, {}) }, {})
 
 	local function format_of(part)
 		--: is(part, stores.Thing)
+		--: returns(Optional(shelves.Format))
 		local type_, text, content = part.text("type"), part.text("data"), part.content("data")
 		if not type_ then return nil end
 		type_ = type_:gsub(EARLIER_TYPES, OWN_TYPES)
@@ -58,9 +60,9 @@ local function new(o)
 		local bytes = text
 		return { type = type_, size = #bytes, read = function(at, length) return bytes:sub(at + 1, at + length), nil end }
 	end
-	--: is_function(format_of, { stores.Thing }, { Optional(shelves.Format) })
 	local function copy_of(thing)
 		--: is(thing, stores.Thing)
+		--: returns(Optional(Copy))
 		local name, copied = thing.text("name"), thing.number("copied")
 		if not name or not copied then return nil end
 		local places, formats = {}, {} --: is(places, Map(shelves.Format, Number)); is(formats, List(shelves.Format))
@@ -72,21 +74,22 @@ local function new(o)
 		return { id = thing.id, name = name, title = thing.text("title") or name, text = thing.text("text"), formats = formats, copied = copied, program = thing.text("program"), is_guess = thing.flag("program is a guess") == true, origin = thing.text("origin") or "",
 			left_out = thing.text("left out"), bytes = thing.number("bytes") or 0, is_on_shelf = thing.flag(SHELF) == true, is_dropped = thing.flag(DROPPED) == true, only_copies = thing.flag(ONLY_COPIES) == true }
 	end
-	--: is_function(copy_of, { stores.Thing }, { Optional(Copy) })
 	local function things_of(copies)
 		--: is(copies, List(Copy))
+		--: returns(List(stores.Thing))
 		local out = {} --: is(out, List(stores.Thing))
 		for _, one in ipairs(copies) do out[#out + 1] = person.thing(one.id) end
 		return out
 	end
-	--: is_function(things_of, { List(Copy) }, { List(stores.Thing) })
 
 	-- Contents have to be complete before the change that uses them.
 	local function store_contents(formats, told)
 		--: is(formats, List(shelves.NewFormat)); is(told, Function({ Optional(Map(String, stores.Content)), Optional(String) }, {}))
+		--: returns()
 		local out = {} --: is(out, Map(String, stores.Content))
 		local function go_on(i)
 			--: is(i, Number)
+			--: returns()
 			local one = formats[i]
 			if not one then return told(out, nil) end
 			if #one.bytes <= MOST_VALUE and json.is_utf8(one.bytes) then return go_on(i + 1) end
@@ -103,32 +106,31 @@ local function new(o)
 				go_on(i + 1)
 			end)
 		end
-		--: is_function(go_on, { Number }, {})
 		go_on(1)
 	end
-	--: is_function(store_contents, { List(shelves.NewFormat), Function({ Optional(Map(String, stores.Content)), Optional(String) }, {}) }, {})
 
 	local function by_name(name)
 		--: is(name, String)
+		--: returns(found.Result)
 		return person.find({ conditions = { { is = "text is", name = "name", text = name } } })
 	end
-	--: is_function(by_name, { String }, { found.Result })
 	local function free_name(name, told)
 		--: is(name, String); is(told, Function({ String }, {}))
+		--: returns()
 		local function try(number)
 			--: is(number, Number)
+			--: returns()
 			local wanted = shelves.numbered(name, number)
 			local others = by_name(wanted)
 			wait_for(others, 1, function() if others.count() == 0 then told(wanted) else try(number + 1) end end)
 		end
-		--: is_function(try, { Number }, {})
 		try(1)
 	end
-	--: is_function(free_name, { String, Function({ String }, {}) }, {})
 
 	-- `total` is recalculated here, so it can't drift away from what is there.
 	local function erase(things, says, told)
 		--: is(things, List(stores.Thing)); is(says, String); is(told, Ended)
+		--: returns()
 		if #things == 0 then return told(nil) end
 		local bytes = 0
 		for _, one in ipairs(things) do bytes = bytes + (one.number("bytes") or 0) end
@@ -140,10 +142,10 @@ local function new(o)
 		--: is(ended, stores.Ended)
 		if keeper.erase(things, { says }, ended) then ended(nil) end
 	end
-	--: is_function(erase, { List(stores.Thing), String, Ended }, {})
 	-- All of both kinds, in the order of that field.
 	local function everything(order, told)
 		--: is(order, String); is(told, Function({ List(stores.Thing) }, {}))
+		--: returns()
 		local shown, hidden, out = person.find({ kind = KIND, order = order }), person.find({ kind = HIDDEN, order = order }), {}
 		--: is(out, List(stores.Thing))
 		wait_for(shown, nil, function() wait_for(hidden, nil, function()
@@ -151,7 +153,6 @@ local function new(o)
 			told(out)
 		end) end)
 	end
-	--: is_function(everything, { String, Function({ List(stores.Thing) }, {}) }, {})
 
 	local shelf = { bytes = function() return total end, keep = function(given, told)
 		store_contents(given.formats, function(contents, why)
@@ -159,6 +160,7 @@ local function new(o)
 			local thing = person.named("copy\0" .. given.key)
 			local function write(name)
 				--: is(name, String)
+				--: returns()
 				local bytes_before, bytes = thing.number("bytes") or 0, 0
 				change("Remember a copy", function()
 					local parts = {} --: is(parts, Map(String, stores.Thing))
@@ -207,7 +209,6 @@ local function new(o)
 					told(copy_of(thing), nil)
 				end)
 			end
-			--: is_function(write, { String }, {})
 			local name = thing.text("name")
 			if name then write(name) else free_name(given.name, write) end
 		end)
@@ -276,6 +277,5 @@ local function new(o)
 	end, note = function(name, value) change("Clipboard history", function() state.set(name, value) end, function() end) end, noted = function(name) return state.number(name) end } --: is(shelf, shelves.Shelf)
 	return shelf
 end
---: is_function(new, { Options }, { shelves.Shelf })
 
 return new

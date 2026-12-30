@@ -14,14 +14,15 @@ local TIME = "unix_seconds"
 
 local function line_of(one)
 	--: is(one, property.Property)
+	--: returns(String)
 	local value = ""
 	if one.is == "text" then value = json.write(one.text) elseif one.is == "number" then value = json.write(one.number) elseif one.is == "yes or no" then value = one.is_so and "true" or "false" else value = '{ "' .. TIME .. '": ' .. json.write(one.unix_seconds) .. " }" end
 	return json.write(one.name) .. ": " .. value
 end
---: is_function(line_of, { property.Property }, { String })
 
 function M.written(properties, body)
 	--: is(properties, List(property.Property)); is(body, String)
+	--: returns(String)
 	local first, lines = {}, {}
 	--: is(first, List(String)); is(lines, List(String))
 	for _, one in ipairs(properties) do
@@ -31,10 +32,10 @@ function M.written(properties, body)
 	for _, line in ipairs(lines) do first[#first + 1] = line end
 	return "---\n" .. table.concat(first, "\n") .. "\n---\n" .. body
 end
---: is_function(M.written, { List(property.Property), String }, { String })
 
 function M.read(content)
 	--: is(content, String)
+	--: returns(List(property.Property), Number)
 	local all, at = {}, content:match("^%-%-%-\n()")
 	--: is(all, List(property.Property))
 	while at do
@@ -60,12 +61,11 @@ function M.read(content)
 	end
 	return all, 0
 end
---: is_function(M.read, { String }, { List(property.Property), Number })
 
 function M.title(properties)
 	--: is(properties, List(property.Property))
+	--: returns(String)
 	return property.texts(properties, M.name)[1] or ""
 end
---: is_function(M.title, { List(property.Property) }, { String })
 
 return M

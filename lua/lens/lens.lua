@@ -62,6 +62,7 @@ end
 
 function Lens:say(scale)
 	--: is(scale, Optional(Number))
+	--: returns()
 	local plain = self.kind.plain
 	if not plain then return end
 	local percent = plain(self.amount) * (scale or 1) * 100
@@ -70,17 +71,16 @@ function Lens:say(scale)
 	local laid = layouts.new(text, { fonts = self.fonts, size = LETTERS }) --: is(laid, Optional(layouts.Layout))
 	self.said, self.laid, self.count = text, laid, self.count + 1
 end
---: is_function(Lens.say, { Lens, Optional(Number) }, {})
 
 -- Where that is: left, top and how wide it is; nil: it says nothing.
 local function said_at(self)
 	--: is(self, Lens)
+	--: returns(Optional(Number), Number, Number)
 	local laid = self.laid --: is(laid, Optional(layouts.Layout))
 	if not laid then return nil, 0, 0 end
 	local by, wide = self.r + RIM / 2, laid.width + 2 * PAD
 	return self.x + cos(rad(SAID_AT)) * by - wide / 2, self.y + sin(rad(SAID_AT)) * by - HIGH / 2, wide
 end
---: is_function(said_at, { Lens }, { Optional(Number), Number, Number })
 
 function Lens:move(x, y)
 	--: is(x, Number); is(y, Number)
@@ -106,13 +106,14 @@ end
 -- The center of a button.
 local function button_at(self, angle)
 	--: is(self, Lens); is(angle, Number)
+	--: returns(Number, Number)
 	local by = self.r + RIM / 2
 	return self.x + cos(rad(angle)) * by, self.y + sin(rad(angle)) * by
 end
---: is_function(button_at, { Lens, Number }, { Number, Number })
 
 function Lens:part_at(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns(Optional(String))
 	for _, one in ipairs(BUTTONS) do
 		local bx, by = button_at(self, one.angle)
 		if (x - bx) ^ 2 + (y - by) ^ 2 <= BUTTON ^ 2 then return one.name end
@@ -122,23 +123,23 @@ function Lens:part_at(x, y)
 	local far = (x - self.x) ^ 2 + (y - self.y) ^ 2
 	return far < self.r ^ 2 and "inside" or far <= (self.r + RIM) ^ 2 and "rim" or nil
 end
---: is_function(Lens.part_at, { Lens, Number, Number }, { Optional(String) })
 
 function Lens:content_at(x, y)
 	--: is(x, Number); is(y, Number)
+	--: returns(Number, Number)
 	local u, v = self.kind.at(x - self.x, y - self.y, self.r, self.amount)
 	return self.x + u, self.y + v
 end
---: is_function(Lens.content_at, { Lens, Number, Number }, { Number, Number })
 
 function Lens:box()
+	--: returns(Number, Number, Number, Number)
 	local far = self.r + max(RIM, RIM / 2 + BUTTON) + SHADOW * 2
 	return self.x - far, self.y - far, self.x + far, self.y + far
 end
---: is_function(Lens.box, { Lens }, { Number, Number, Number, Number })
 
 function Lens:box_of(x0, y0, x1, y1)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: returns(Optional(Number), Number, Number, Number)
 	local left, top, right, bottom, plain = self.x - self.r, self.y - self.r, self.x + self.r, self.y + self.r, self.kind.plain
 	-- For a distorting one, only the way from the lens to the content is known.
 	if not plain then return left, top, right, bottom end
@@ -148,13 +149,12 @@ function Lens:box_of(x0, y0, x1, y1)
 	if x0 >= x1 or y0 >= y1 then return nil, 0, 0, 0 end
 	return x0, y0, x1, y1
 end
---: is_function(Lens.box_of, { Lens, Number, Number, Number, Number }, { Optional(Number), Number, Number, Number })
 
 local function circle(x, y, r)
 	--: is(x, Number); is(y, Number); is(r, Number)
+	--: returns(shapes.Shape)
 	return { x = x - r, y = y - r, w = 2 * r, h = 2 * r, round = r, corners = nil, blur = nil, path = nil, border = nil, hole = nil }
 end
---: is_function(circle, { Number, Number, Number }, { shapes.Shape })
 
 -- What of list lies in it, unchanged.
 function Lens:cut_to(on, list)
@@ -168,6 +168,7 @@ function Lens:covers() return self.r + 2 end
 -- The shadow of a disk, as if it was blurred by SHADOW. Drawing a blurred shape takes several ms for each frame on the processor; a gradient less than 1.
 local function shadow_of(x, y, r)
 	--: is(x, Number); is(y, Number); is(r, Number)
+	--: returns(paints.Paint)
 	local far, stops = r + SHADOW * 2, {} --: is(stops, paints.Stops)
 	for i = -4, 8 do
 		local at = i * SHADOW / 4
@@ -176,7 +177,6 @@ local function shadow_of(x, y, r)
 	end
 	return { kind = "radial", x = x, y = y, rx = far, ry = far, stops = stops }
 end
---: is_function(shadow_of, { Number, Number, Number }, { paints.Paint })
 
 -- The ring and what is on it.
 function Lens:draw_frame(on)
@@ -239,10 +239,10 @@ end
 -- Whether Escape in that window closes a lens over it: yes, unless a menu is open there, which is closed first.
 function M.is_closed_by(e, win)
 	--: is(e, windows.Key); is(win, windows.Window)
+	--: returns(Boolean)
 	if e.key ~= "escape" then return false end
 	for _, popup in ipairs(win:popups_shown()) do if popup.grab then return false end end
 	return true
 end
---: is_function(M.is_closed_by, { windows.Key, windows.Window }, { Boolean })
 
 return M

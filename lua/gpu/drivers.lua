@@ -196,6 +196,7 @@ return function(outside)
 
 	function M.starter(library)
 		--: is(library, String)
+		--: returns(Optional(Starter), Optional(String))
 		local name, usual = LOADERS[outside.architecture] or "", USUAL[outside.architecture] or ""
 		-- Only the machine's C library knows where that is, so it's an ordinary one.
 		if not library:find("/", 1, true) then return { libc = "glibc", loader = usual } end
@@ -213,7 +214,6 @@ return function(outside)
 		end
 		return { libc = "glibc", loader = usual }
 	end
-	--: is_function(M.starter, { String }, { Optional(Starter), Optional(String) })
 
 	return M
 end

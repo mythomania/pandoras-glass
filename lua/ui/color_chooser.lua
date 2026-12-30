@@ -23,6 +23,7 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(choosers.Chooser)
 	local function trying(color)
 		--: is(color, Optional(Number))
 		local tries = o.tries
@@ -59,6 +60,5 @@ function M.new(o)
 		end)
 	end }
 end
---: is_function(M.new, { Options }, { choosers.Chooser })
 
 return M

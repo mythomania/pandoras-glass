@@ -23,10 +23,12 @@ local REST_MS, KEPT_MS = 200, 2000
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Held)
 	local now = nil --: is(now, Optional(Now))
 
 	local function begin(own, told)
 		--: is(own, Now); is(told, Told)
+		--: returns()
 		local part, most = own.given.read_part, o.most_bytes()
 		local kinds = own.given.types[handed.OWN] and {} or taking.picture_types(own.given.types) --: is(kinds, List(String))
 		if not part or most <= 0 then return end
@@ -34,6 +36,7 @@ function M.new(o)
 			if #kinds == 0 then return end
 			local function read(mime, limit, done)
 				--: is(mime, String); is(limit, Number); is(done, Function({ Optional(String) }, {}))
+				--: returns()
 				own.stop = part(mime, limit, function(bytes)
 					own.stop = nil
 					if own.is_gone then return end
@@ -41,15 +44,16 @@ function M.new(o)
 					done(bytes)
 				end)
 			end
-			--: is_function(read, { String, Number, Function({ Optional(String) }, {}) }, {})
 			local name_type = taking.name_type(own.given.types)
 			local function go_on(name)
 				--: is(name, Optional(String))
+				--: returns()
 				-- Firefox makes both types anew. The JPEG is there sooner and much smaller, but has no transparency, so it's only for a picture that never had any.
 				local is_photo = name ~= nil and name:lower():find("%.jpe?g$") ~= nil and own.given.types["image/jpeg"] == true
 				if is_photo then table.insert(kinds, 1, "image/jpeg") end
 				local last = 0
 				local function ask()
+					--: returns()
 					last = last + 1
 					local mime = kinds[last]
 					if not mime then return end
@@ -62,10 +66,8 @@ function M.new(o)
 						o.small(shown, bytes:sub(1, way.BEGINS), bytes, function(small) if small and not own.is_gone then told(shown, small) end end)
 					end)
 				end
-				--: is_function(ask, {}, {})
 				ask()
 			end
-			--: is_function(go_on, { Optional(String) }, {})
 			if name_type then read(name_type, 65536, function(text) go_on(text and taking.plain(text)) end) else go_on(nil) end
 		end
 		if own.given.types["text/uri-list"] and not own.given.types[handed.OWN] then
@@ -82,7 +84,6 @@ function M.new(o)
 		end
 		pictured()
 	end
-	--: is_function(begin, { Now, Told }, {})
 
 	local function leave()
 		local own = now
@@ -110,6 +111,5 @@ function M.new(o)
 		end }
 	end }
 end
---: is_function(M.new, { Options }, { Held })
 
 return M

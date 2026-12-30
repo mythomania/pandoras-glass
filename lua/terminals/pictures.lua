@@ -79,6 +79,7 @@ local function made(self, keys, bytes)
 	--: is(self, Pictures)
 	--: is(keys, Map(String, String))
 	--: is(bytes, String)
+	--: returns(Optional(Picture), Optional(String))
 	if (keys.t or "d") ~= "d" then return nil, "EINVAL:only what is sent here is shown" end
 	if keys.o == "z" then
 		local unpacked = self.options.decompress(bytes)
@@ -101,10 +102,10 @@ local function made(self, keys, bytes)
 	if width < 1 or height < 1 or width > LARGEST or height > LARGEST then return nil, "EINVAL:bad size" end
 	return { number = 0, kind = kind, width = width, height = height, bytes = bytes }, nil
 end
---: is_function(made, { Pictures, Map(String, String), String }, { Optional(Picture), Optional(String) })
 
 function Pictures:read(content)
 	--: is(content, String)
+	--: returns(Done)
 	local head, payload = content:match("^([^;]*);?(.*)$")
 	local keys = {} --: is(keys, Map(String, String))
 	for key, value in (head or ""):gmatch("(%a)=([%w%-]+)") do keys[key] = value end
@@ -123,27 +124,27 @@ function Pictures:read(content)
 	-- Only numbers go into an answer, so nobody can have it type anything.
 	local function number(key)
 		--: is(key, String)
+		--: returns(Number)
 		local n = tonumber((keys[key] or "0"):match("^%-?%d+$") or "0") or 0
 		return n >= -2147483648 and n <= 4294967295 and n or 0
 	end
-	--: is_function(number, { String }, { Number })
 	local id, named, action, quiet = number("i"), number("I"), keys.a or "t", number("q")
 	-- Who gives no number wants no answer, and the one that the picture gets here is nobody's business.
 	local asked = id
 	local function answer(text)
 		--: is(text, String)
+		--: returns(Optional(String))
 		if asked == 0 and named == 0 or quiet == 2 or quiet == 1 and text == "OK" then return nil end
 		local place = number("p")
 		return "\27_G" .. (asked ~= 0 and ("i=%d"):format(asked) or "") .. (named ~= 0 and (asked ~= 0 and "," or "") .. ("I=%d"):format(named) or "") .. (place ~= 0 and (",p=%d"):format(place) or "")
 			.. ";" .. text .. "\27\\"
 	end
-	--: is_function(answer, { String }, { Optional(String) })
 	local function place_of(picture)
 		--: is(picture, Picture)
+		--: returns(Place)
 		return { picture = picture, name = number("p"), columns = min(1000, math.max(0, number("c"))), rows = min(1000, math.max(0, number("r"))), x = math.max(0, number("x")), y = math.max(0, number("y")),
 			width = math.max(0, number("w")), height = math.max(0, number("h")), shift_x = math.max(0, number("X")), shift_y = math.max(0, number("Y")), order = number("z"), moves = keys.C ~= "1" }
 	end
-	--: is_function(place_of, { Picture }, { Place })
 	if keys.U == "1" or keys.P then return { answer = answer("ENOTSUP:places given by others") } end
 	if action == "t" or action == "T" or action == "q" then
 		local picture, why = made(self, keys, hash.from_base64(payload or ""))
@@ -181,13 +182,13 @@ function Pictures:read(content)
 	end
 	return { answer = answer("ENOTSUP:unknown action") }
 end
---: is_function(Pictures.read, { Pictures, String }, { Done })
 
 -- How many cells a Place takes, of so many pixels each, and the part of the picture that is seen.
 function M.cells(place, cell_width, cell_height)
 	--: is(place, Place)
 	--: is(cell_width, Number)
 	--: is(cell_height, Number)
+	--: returns(Number, Number, terminal.Part)
 	local picture = place.picture
 	local x, y = min(place.x, picture.width), min(place.y, picture.height)
 	local width = place.width > 0 and min(place.width, picture.width - x) or picture.width - x
@@ -199,6 +200,5 @@ function M.cells(place, cell_width, cell_height)
 	if rows == 0 then rows = math.ceil((height + place.shift_y) / cell_height) end
 	return math.max(1, floor(columns)), math.max(1, floor(rows)), { x = x, y = y, width = width, height = height }
 end
---: is_function(M.cells, { Place, Number, Number }, { Number, Number, terminal.Part })
 
 return M

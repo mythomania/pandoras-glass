@@ -35,12 +35,12 @@ local reading = {}
 
 function reading.SuvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uv)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = values.read_variant(from) }
 	--: is(struct, Struct_uv)
 	return struct
 end
---: is_function(reading.SuvE, { wire.Reader }, { Struct_uv })
 
 function call.Send(object, options, done)
 	--: is(object, services.Object)
@@ -261,6 +261,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -288,7 +289,6 @@ local function read_onto(old, from)
 		Storage = calls.newer(all.Storage, old.Storage)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

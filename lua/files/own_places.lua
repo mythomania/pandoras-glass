@@ -35,13 +35,14 @@ local TRIED = ("\0"):rep(4096)
 
 local function hex(bytes)
 	--: is(bytes, String)
+	--: returns(String)
 	return (bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 end
---: is_function(hex, { String }, { String })
 
 -- The folder, or the first one above it that is there: what is so of that one is so of whatever is created in it.
 local function nearest(files, path)
 	--: is(files, on_disk.Files); is(path, String)
+	--: returns(String)
 	while files.kind(path) ~= "dir" do
 		local up = paths.dirname(path)
 		if up == path then break end
@@ -49,7 +50,6 @@ local function nearest(files, path)
 	end
 	return path
 end
---: is_function(nearest, { on_disk.Files, String }, { String })
 
 local M = {}
 
@@ -64,18 +64,20 @@ end
 
 function M.here(files, path)
 	--: is(files, on_disk.Files); is(path, String)
+	--: returns(OwnPlace)
 	local place = { place_path = path, stands_for = path, is_lasting = not (files.is_in_memory and files.is_in_memory(nearest(files, path))), is_stand_in = false, why_stood_in = nil, begin_stand_in = function() end,
 		other_paths = function() return {} end, possible_paths = function() return { path } end, left_over = function() return nil end, go_on_in = function() return M.here(files, path) end } --: is(place, OwnPlace)
 	return place
 end
---: is_function(M.here, { on_disk.Files, String }, { OwnPlace })
 
 function M.new(files, random, view, in_memory)
 	--: is(files, on_disk.Files); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(in_memory, Function({ Number, Boolean }, { Optional(String) }))
+	--: returns(ChoosePlace)
 	local filling = stand_ins.new(files, view)
 	-- nil if the folder can be written to, or created and then written to, or why not.
 	local function problem_with(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local name = nearest(files, path) .. "/.tried-" .. hex(random(8))
 		local file, trouble = files.create(name)
 		if not file then return trouble or "nothing can be created in it" end
@@ -84,17 +86,17 @@ function M.new(files, random, view, in_memory)
 		files.remove(name)
 		return not ok and (why or "it can't be written to") or nil
 	end
-	--: is_function(problem_with, { String }, { Optional(String) })
 	local function choose(path, begins)
 		--: is(path, String); is(begins, BeginsWith)
 		local known = nil --: is(known, Optional(String))
 		local function mark()
+			--: returns(String)
 			local hash = require("web.hash")
 			known = known or "-" .. hash.hex(hash.sha256(path)):sub(1, 16)
 			return known
 		end
-		--: is_function(mark, {}, { String })
 		local function possible()
+			--: returns(List(String))
 			local out, number = { path }, 0 --: is(out, List(String))
 			while true do
 				number = number + 1
@@ -103,21 +105,20 @@ function M.new(files, random, view, in_memory)
 				if folder ~= "" then for _, name in ipairs({ earlier_name.NAME, earlier_name.EARLIER }) do out[#out + 1] = folder .. "/" .. name .. mark() end end
 			end
 		end
-		--: is_function(possible, {}, { List(String) })
 		local function others(than)
 			--: is(than, String)
+			--: returns(List(String))
 			local out = {} --: is(out, List(String))
 			for _, one in ipairs(possible()) do if one ~= than and files.kind(one) == "dir" then out[#out + 1] = one end end
 			return out
 		end
-		--: is_function(others, { String }, { List(String) })
 		local function stand_in(own, trouble)
 			--: is(own, String); is(trouble, String)
+			--: returns(OwnPlace)
 			local place = { place_path = own, stands_for = path, is_lasting = false, is_stand_in = true, why_stood_in = trouble, begin_stand_in = function() if not filling.has_marks(own) then filling.fill_stand_in(path, own, begins) end end,
 				other_paths = function() return others(own) end, possible_paths = possible, left_over = function() return nil end, go_on_in = function(other, why) return M.here(files, other) end } --: is(place, OwnPlace)
 			return place
 		end
-		--: is_function(stand_in, { String, String }, { OwnPlace })
 		local place = M.here(files, path)
 		place.other_paths, place.possible_paths = function() return others(path) end, possible
 		place.go_on_in = function(own, why) return stand_in(own, why) end
@@ -144,6 +145,5 @@ function M.new(files, random, view, in_memory)
 	--: is(choose, ChoosePlace)
 	return choose
 end
---: is_function(M.new, { on_disk.Files, Function({ Number }, { String }), Function({ String }, { memories.View }), Function({ Number, Boolean }, { Optional(String) }) }, { ChoosePlace })
 
 return M

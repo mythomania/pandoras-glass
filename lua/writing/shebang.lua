@@ -34,6 +34,7 @@ local TAKES_NEXT = { ["-u"] = true, ["--unset"] = true, ["-C"] = true, ["--chdir
 -- The words of what env gets, with where each is. at: the byte in the text where `rest` begins.
 local function words_of(rest, at)
 	--: is(rest, String); is(at, Number)
+	--: returns(List(Word))
 	local out, from = {}, 1 --: is(out, List(Word))
 	while true do
 		local first, last = rest:find("[^ \t]+", from)
@@ -42,10 +43,10 @@ local function words_of(rest, at)
 		from = last + 1
 	end
 end
---: is_function(words_of, { String, Number }, { List(Word) })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Line))
 	local line = text:match("^#![^\r\n]*")
 	local first, last = (line or ""):find("[^ \t]+", 3)
 	if not line or not first or not last then return nil end
@@ -79,10 +80,10 @@ function M.read(text)
 	own.words = before
 	return own
 end
---: is_function(M.read, { String }, { Optional(Line) })
 
 function M.find(line, installed)
 	--: is(line, Line); is(installed, installs.Installed)
+	--: returns(Optional(String), Optional(List(String)))
 	local name = line.name
 	if not name then
 		if line.interpreter.text:sub(1, 1) ~= "/" or installed.find_state(line.interpreter.text) ~= "runs" then return nil, nil end
@@ -92,7 +93,6 @@ function M.find(line, installed)
 	if not path then return nil, nil end
 	return path, line.words
 end
---: is_function(M.find, { Line, installs.Installed }, { Optional(String), Optional(List(String)) })
 
 --: Found = {
 --:     from_byte = Number,
@@ -106,12 +106,16 @@ end
 -- How many folders of the search path a message names; it says how many there are.
 local MOST_FOLDERS = 6
 
-local function quoted(text) return "“" .. text .. "”" end
---: is_function(quoted, { String }, { String })
+local function quoted(text)
+	--: is(text, String)
+	--: returns(String)
+	return "“" .. text .. "”"
+end
 
 -- What is wrong with a path that the line names.
 local function look_at(installed, word, out)
 	--: is(installed, installs.Installed); is(word, Word); is(out, List(Found))
+	--: returns(Boolean)
 	if word.text:sub(1, 1) ~= "/" then
 		out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. " is a relative path: looked for in the working folder.", fixes = {} }
 		return false
@@ -121,10 +125,10 @@ local function look_at(installed, word, out)
 	out[#out + 1] = { from_byte = word.from_byte, to_byte = word.to_byte, kind = "doubt", message = quoted(word.text) .. (state == "missing" and " not found." or " isn't executable."), fixes = {} }
 	return false
 end
---: is_function(look_at, { installs.Installed, Word, List(Found) }, { Boolean })
 
 local function look(options, line)
 	--: is(options, Options); is(line, Line)
+	--: returns(List(Found))
 	local out, installed = {}, options.installed --: is(out, List(Found))
 	local name, argument = line.name, line.argument
 	if look_at(installed, line.interpreter, out) and name then
@@ -149,16 +153,17 @@ local function look(options, line)
 	table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
 	return out
 end
---: is_function(look, { Options, Line }, { List(Found) })
 
 function M.helper(options)
 	--: is(options, Options)
+	--: returns(helpers.Helper)
 	local tools = options.tools
 	local is_closed = false
 	-- What was found for which first line, so that edits below it look at nothing.
 	local known_line, known = nil, {} --: is(known_line, Optional(String)); is(known, List(Found))
 	local function open_text(new, is_new)
 		--: is(new, helpers.NewText); is(is_new, Boolean)
+		--: returns(helpers.OpenText)
 		local is_old = false
 		local line = M.read(new.content:sub(1, 4096))
 		-- The first question about a text that only changed below the line is answered from what is known.
@@ -186,7 +191,6 @@ function M.helper(options)
 		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 		return own
 	end
-	--: is_function(open_text, { helpers.NewText, Boolean }, { helpers.OpenText })
 	return { open = function(new, told)
 		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
 		return results.later(tools, told, results.done(open_text(new, true)))
@@ -195,6 +199,5 @@ function M.helper(options)
 		return results.later(tools, told, results.nothing)
 	end }
 end
---: is_function(M.helper, { Options }, { helpers.Helper })
 
 return M

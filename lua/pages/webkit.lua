@@ -64,6 +64,7 @@ return function(options)
 		--: is(source, engine.Source)
 		--: is(hearing, engine.Hearing)
 		--: is(told, results.Told(engine.View))
+		--: returns(results.Running)
 		count = count + 1
 		local size, proxy, target, frame, ids, contexts = source.size, nil, nil, nil, weak_map(), {}
 		--: is(proxy, Optional(String)); is(target, Optional(String)); is(frame, Optional(String)); is(ids, Map(engine.Spoken, Number)); is(contexts, Map(String, Number))
@@ -87,6 +88,7 @@ return function(options)
 			--: is(params, asking.Fields)
 			--: is(hear, asking.Told)
 			--: is(of, Optional(String))
+			--: returns()
 			local where = of or target
 			if not where then return end
 			asked_count = asked_count + 1
@@ -98,7 +100,6 @@ return function(options)
 				hear(nil, why)
 			end)
 		end
-		--: is_function(ask_page, { String, asking.Fields, asking.Told, Optional(String) }, {})
 
 		local function look()
 			ask("Emulation.setDeviceMetricsOverride", { width = size.w, height = size.h, fixedLayout = false, deviceScaleFactor = size.scale }, nothing)
@@ -134,10 +135,11 @@ return function(options)
 			if not id or not address or not shown then return end
 			local request, policy = id, steering.policy(source.runs_scripts)
 			local function reply(content, media_type)
+				--: is(content, String); is(media_type, String)
+				--: returns()
 				ask_page("Network.interceptRequestWithResponse", { requestId = request, status = 200, statusText = "OK", mimeType = media_type:match("^[^;%s]*") or media_type, base64Encoded = true, content = hash.base64(content),
 					headers = object({ ["Content-Type"] = media_type, ["Content-Security-Policy"] = policy, ["Access-Control-Allow-Origin"] = "*", ["X-Content-Type-Options"] = "nosniff" }) }, nothing, from)
 			end
-			--: is_function(reply, { String, String }, {})
 			if address == steering.ADDRESS and not is_sent then
 				is_sent = true
 				return reply(with_text_size(source.html, source.text_px), "text/html; charset=utf-8")
@@ -261,16 +263,17 @@ return function(options)
 
 		local function node_of(value)
 			--: is(value, Optional(json.Json))
+			--: returns(Node)
 			local nodes = {} --: is(nodes, List(Node))
 			local id = number(value, "nodeId") or 0
 			local inside = asking.items(value, "children")
 			for _, one in ipairs(#inside > 0 and inside or gained[id] or {}) do nodes[#nodes + 1] = node_of(one) end
 			return { id = id, kind = number(value, "nodeType") or 0, value = text(value, "nodeValue") or "", nodes = nodes }
 		end
-		--: is_function(node_of, { Optional(json.Json) }, { Node })
 
 		local function placed_of(answer)
 			--: is(answer, Optional(String))
+			--: returns(List(Placed))
 			local placed, read = {}, answer and json.read(answer) or nil --: is(placed, List(Placed))
 			for _, one in ipairs(asking.items(read)) do
 				local own = { box = nil, value = nil } --: is(own, Placed)
@@ -282,7 +285,6 @@ return function(options)
 			end
 			return placed
 		end
-		--: is_function(placed_of, { Optional(String) }, { List(Placed) })
 
 		local function read_tree(root, name, placed, hear)
 			--: is(root, Node)
@@ -293,6 +295,7 @@ return function(options)
 			--: is(said, Map(Number, Said)); is(order, List(Node))
 			local function gather(node)
 				--: is(node, Node)
+				--: returns()
 				for _, one in ipairs(node.nodes) do
 					if one.kind == ELEMENT then
 						order[#order + 1] = one
@@ -300,7 +303,6 @@ return function(options)
 					end
 				end
 			end
-			--: is_function(gather, { Node }, {})
 			gather(root)
 			-- If the page changed in between, nobody knows which place is whose.
 			local places_ = {} --: is(places_, Map(Number, Placed))
@@ -311,6 +313,7 @@ return function(options)
 				--: is(node, Node)
 				--: is(into, List(engine.Spoken))
 				--: is(box, Optional(engine.Box))
+				--: returns()
 				local own, at = said[node.id], places_[node.id]
 				if own and own.is_hidden then return end
 				local inside, below = into, at and at.box or box
@@ -329,7 +332,6 @@ return function(options)
 					end
 				end
 			end
-			--: is_function(add, { Node, List(engine.Spoken), Optional(engine.Box) }, {})
 			local function finish()
 				local nodes = {} --: is(nodes, List(engine.Spoken))
 				for _, one in ipairs(root.nodes) do if one.kind == ELEMENT then add(one, nodes, nil) end end
@@ -416,13 +418,13 @@ return function(options)
 		-- Whatever isn't done here would be missing where it counts, so nothing is shown then.
 		local function needed(next_)
 			--: is(next_, Function({ json.Json }, {}))
+			--: returns(asking.Told)
 			return function(answer, refused)
 				if answer then return next_(answer) end
 				own.ended("WebKit lacks a required feature: " .. (refused or ""))
 				program.stop()
 			end
 		end
-		--: is_function(needed, { Function({ json.Json }, {}) }, { asking.Told })
 		begin = function()
 			local first, of = target, proxy
 			if not first or not of then return end
@@ -451,7 +453,6 @@ return function(options)
 		end))
 		return { stop = own.stop }
 	end
-	--: is_function(open, { engine.Source, engine.Hearing, results.Told(engine.View) }, { results.Running })
 
 	return { name = "WebKit", open = open }
 end

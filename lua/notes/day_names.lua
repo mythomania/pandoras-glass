@@ -15,6 +15,7 @@ local M = {}
 
 function M.clock(unix_time, offset_seconds)
 	--: is(unix_time, Function({}, { Number })); is(offset_seconds, Function({ Number }, { Number }))
+	--: returns(Clock)
 	return { now = unix_time, at = function(unix_seconds)
 		local day, hour, minute = days.parts(math.floor(unix_seconds + offset_seconds(unix_seconds)))
 		return day, hour, minute
@@ -24,7 +25,6 @@ function M.clock(unix_time, offset_seconds)
 		return clock - offset_seconds(clock - offset_seconds(clock))
 	end }
 end
---: is_function(M.clock, { Function({}, { Number }), Function({ Number }, { Number }) }, { Clock })
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 local WEEKDAYS = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }
@@ -39,16 +39,16 @@ local function number_of(names, length)
 end
 local function weekday(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	return WEEKDAYS[days.weekday(days.number(day))] or ""
 end
---: is_function(weekday, { days.Day }, { String })
 local function ordinal(day)
 	--: is(day, days.Day)
+	--: returns(String)
 	local last = day.day % 10
 	local ends = day.day >= 11 and day.day <= 13 and "th" or last == 1 and "st" or last == 2 and "nd" or last == 3 and "rd" or "th"
 	return day.day .. ends
 end
---: is_function(ordinal, { days.Day }, { String })
 
 local YEAR = { write = function(day) return ("%04d"):format(day.year) end, pattern = "(%d%d%d%d)", sets = "year", of = NONE } --: is(YEAR, Token)
 local MONTH_2 = { write = function(day) return ("%02d"):format(day.month) end, pattern = "(%d%d)", sets = "month", of = NONE } --: is(MONTH_2, Token)
@@ -68,12 +68,13 @@ local JAVA = { yyyy = YEAR, MMMM = MONTH_LONG, MMM = MONTH_SHORT, MM = MONTH_2, 
 
 local function literal(text)
 	--: is(text, String)
+	--: returns(Token)
 	return { write = function() return text end, pattern = (text:gsub("%p", "%%%0")), sets = "", of = NONE }
 end
---: is_function(literal, { String }, { Token })
 
 local function names(format, known, quote)
 	--: is(format, String); is(known, Map(String, Token)); is(quote, String)
+	--: returns(Optional(Names), Optional(String))
 	local all, at, has = {}, 1, {}
 	--: is(all, List(Token)); is(has, Set(String))
 	while at <= #format do
@@ -113,12 +114,12 @@ local function names(format, known, quote)
 	local pattern = "^" .. table.concat(patterns) .. "$"
 	local function write(day)
 		--: is(day, days.Day)
+		--: returns(String)
 		local out = {}
 		--: is(out, List(String))
 		for i, one in ipairs(all) do out[i] = one.write(day) end
 		return table.concat(out)
 	end
-	--: is_function(write, { days.Day }, { String })
 	return { write = write, read = function(text)
 		local day, found = { year = 0, month = 0, day = 0 }, { text:match(pattern) } --: is(day, days.Day)
 		for i, one in ipairs(sets) do
@@ -130,17 +131,16 @@ local function names(format, known, quote)
 		return days.is_real(day) and write(day) == text and day or nil
 	end }, nil
 end
---: is_function(names, { String, Map(String, Token), String }, { Optional(Names), Optional(String) })
 
 function M.moment(format)
 	--: is(format, String)
+	--: returns(Optional(Names), Optional(String))
 	return names(format, MOMENT, "[")
 end
---: is_function(M.moment, { String }, { Optional(Names), Optional(String) })
 function M.java(format)
 	--: is(format, String)
+	--: returns(Optional(Names), Optional(String))
 	return names(format, JAVA, "'")
 end
---: is_function(M.java, { String }, { Optional(Names), Optional(String) })
 
 return M

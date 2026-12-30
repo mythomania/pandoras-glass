@@ -37,11 +37,13 @@ return function(tools, service)
 
 	local function find_state(told)
 		--: is(told, results.Told(supplies.PowerState))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_outcomes.ask(steps, false, function(done) return upower_made.call.EnumerateDevices(object, OPTIONS, done) end, told, function(answer)
 			local left, batteries, is_plugged_in = answer.devices, {}, nil
 			--: is(batteries, List(supplies.Battery)); is(is_plugged_in, Optional(Boolean))
 			local function next_one()
+				--: returns()
 				local path = table.remove(left, 1)
 				if not path then return tell(is_plugged_in, batteries, told) end
 				local device = service.object(path)
@@ -63,12 +65,10 @@ return function(tools, service)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 		return steps.running
 	end
-	--: is_function(find_state, { results.Told(supplies.PowerState) }, { results.Running })
 
 	return { find_state = find_state, follow = function(follower)
 		return looked_again.follow(tools, find_state, function(changed)

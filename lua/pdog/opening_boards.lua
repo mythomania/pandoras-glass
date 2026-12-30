@@ -68,55 +68,56 @@ local ANSWER_MS = 1000
 
 function M.readers(tools)
 	--: is(tools, readers.Tools)
+	--: returns(Map(String, readers.Reader))
 	return { excalidraw = require("boards.excalidraw").reader(tools), canvas = require("boards.canvas").reader(tools) }
 end
---: is_function(M.readers, { readers.Tools }, { Map(String, readers.Reader) })
 
 function M.sliced(tools, work, told)
 	--: is(tools, Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
+	--: returns(Function({}, {}))
 	local ends_ms, is_stopped, collect_for = 0, false, tools.collect_for
 	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
 	local function go()
+		--: returns()
 		if is_stopped then return end
 		ends_ms = tools.now_ms() + SLICE_MS
 		if go_on() then return told() end
 		if collect_for then collect_for(COLLECT_MS) end
 		tools.wake(go, tools.now_ms())
 	end
-	--: is_function(go, {}, {})
 	tools.wake(go, tools.now_ms())
 	return function() is_stopped = true end
 end
---: is_function(M.sliced, { Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
 
 function M.changed(tools, reader, content, edits, told)
 	--: is(tools, Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+	--: returns(Function({}, {}))
 	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
 	return M.sliced(tools, function(pause)
 		local out, left, problem = reader.change(content, edits, pause)
 		written, unfit, why = out and out.content, left, problem
 	end, function() told(written, unfit, why) end)
 end
---: is_function(M.changed, { Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
 
 -- The bytes in a data: URL, or nil. Everything else would be loaded from somewhere.
 local function bytes_in(address)
 	--: is(address, String)
+	--: returns(Optional(String))
 	local from = address:match("^data:image/[^,;]*[^,]*;base64,()")
 	return from and hash.from_base64(address:sub(from)) or nil
 end
---: is_function(bytes_in, { String }, { Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(board_way.Opener)
 	local function read(format, content, told)
 		--: is(format, String); is(content, String); is(told, Function({ Optional(boards.Board), Optional(String) }, {}))
+		--: returns(Function({}, {}))
 		local reader = o.readers[format]
 		if not reader then return function() end end
 		local file, why = nil, nil --: is(file, Optional(boards.File)); is(why, Optional(String))
 		return M.sliced(o.tools, function(pause) file, why = reader.read(content, pause) end, function() told(file and file.board, why) end)
 	end
-	--: is_function(read, { String, String, Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) })
 	local opener = { palette = o.palette, new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
 		local reader = o.readers[format]
 		if not reader then return told(nil, {}, nil) end
@@ -163,20 +164,22 @@ function M.new(o)
 		-- first: what came already.
 		local function take_rest(first)
 			--: is(first, List(clipboards.Came))
+			--: returns()
 			taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
 				local out = first
 				local function go(i)
 					--: is(i, Number)
+					--: returns()
 					local one = came[i]
 					if not one then return told(out, why) end
 					local path, bytes, kind = one.path, one.bytes, one.type
 					local name = path and path:match("[^/]+$") or one.name or ""
 					local function add(text, link, picture, wide, high)
 						--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+						--: returns()
 						out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
 						go(i + 1)
 					end
-					--: is_function(add, { Optional(String), Optional(String), Optional(String), Number, Number }, {})
 					if path and embeds and o.kind(path) == "file" then
 						kind = clipboards.is_picture(name)
 						bytes = kind and o.read_file(path) or nil
@@ -195,11 +198,9 @@ function M.new(o)
 						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
 					end)
 				end
-				--: is_function(go, { Number }, {})
 				go(1)
 			end)
 		end
-		--: is_function(take_rest, { List(clipboards.Came) }, {})
 		local things = o.things
 		if not things or not given.types[handed.OWN] then return take_rest({}) end
 		given.read(handed.OWN, function(text)
@@ -211,6 +212,7 @@ function M.new(o)
 			end
 			local function name(i)
 				--: is(i, Number)
+				--: returns()
 				local at = loose[i]
 				-- With nothing but such things, the other types say nothing more.
 				if not at then
@@ -223,7 +225,6 @@ function M.new(o)
 					name(i + 1)
 				end)
 			end
-			--: is_function(name, { Number }, {})
 			name(1)
 		end)
 	end, small = function(format, content, side, told)
@@ -244,11 +245,11 @@ function M.new(o)
 			local painter = drawn.new(o.font, o.tools.now_ms)
 			M.sliced(o.tools, function(pause)
 				local function draw()
+					--: returns(Boolean)
 					list = display.new()
 					list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
 					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
 				end
-				--: is_function(draw, {}, { Boolean })
 				if draw() then return end
 				repeat pause() until painter.go_on()
 				draw()
@@ -257,6 +258,5 @@ function M.new(o)
 	end } --: is(opener, board_way.Opener)
 	return opener
 end
---: is_function(M.new, { Options }, { board_way.Opener })
 
 return M

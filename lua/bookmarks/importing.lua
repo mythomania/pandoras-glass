@@ -59,21 +59,22 @@ local ONE = { title = true, added_at = true } --: is(ONE, Map(String, Boolean))
 
 local function has(list, one)
 	--: is(list, List(Property)); is(one, Property)
+	--: returns(Boolean)
 	for _, other in ipairs(list) do if settable.is_same(one, other) then return true end end
 	return false
 end
---: is_function(has, { List(Property), Property }, { Boolean })
 
 local function is_same_set(list, other)
 	--: is(list, List(Property)); is(other, List(Property))
+	--: returns(Boolean)
 	if #list ~= #other then return false end
 	for _, one in ipairs(list) do if not has(other, one) then return false end end
 	return true
 end
---: is_function(is_same_set, { List(Property), List(Property) }, { Boolean })
 
 local function read_seen(text)
 	--: is(text, Optional(String))
+	--: returns(Map(String, Seen))
 	local seen = {} --: is(seen, Map(String, Seen))
 	for _, entry in ipairs((lines.read(text or ""))) do
 		local first, rest = entry.properties[1], {} --: is(rest, List(Property))
@@ -82,14 +83,15 @@ local function read_seen(text)
 	end
 	return seen
 end
---: is_function(read_seen, { Optional(String) }, { Map(String, Seen) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Importing)
 	local kept, store = o.kept, o.store
 
 	local function run(id, said, bookmarks, told)
 		--: is(id, String); is(said, String); is(bookmarks, List(sources.Bookmark)); is(told, results.Told(Imported))
+		--: returns(results.Running)
 		local record = store.named(KIND .. "\0" .. id)
 		local text_before = record.text("seen")
 		local seen = read_seen(text_before)
@@ -118,6 +120,7 @@ function M.new(o)
 		local now, did, order = {}, {}, {} --: is(now, Map(String, List(Property))); is(did, Map(String, Did)); is(order, List(String))
 		local function of(key)
 			--: is(key, String)
+			--: returns(List(Property))
 			local list = now[key]
 			if list then return list end
 			local new = {} --: is(new, List(Property))
@@ -125,9 +128,9 @@ function M.new(o)
 			now[key], did[key], order[#order + 1] = new, { key = key, taken = {}, put = {} }, key
 			return new
 		end
-		--: is_function(of, { String }, { List(Property) })
 		local function take(key, one)
 			--: is(key, String); is(one, Property)
+			--: returns(Boolean)
 			local list, noted = of(key), did[key]
 			if has(wanted[key] or {}, one) then return false end
 			for i, other in ipairs(list) do
@@ -139,16 +142,15 @@ function M.new(o)
 			end
 			return false
 		end
-		--: is_function(take, { String, Property }, { Boolean })
 		local function put(key, one)
 			--: is(key, String); is(one, Property)
+			--: returns(Boolean)
 			local list, noted = of(key), did[key]
 			for _, other in ipairs(list) do if settable.is_same(one, other) or ONE[one.name] and other.name == one.name then return false end end
 			list[#list + 1] = one
 			if noted then noted.put[#noted.put + 1] = one end
 			return true
 		end
-		--: is_function(put, { String, Property }, { Boolean })
 
 		local added, changed, written = 0, 0, {} --: is(written, List(String))
 		for _, one in ipairs(all) do
@@ -179,16 +181,17 @@ function M.new(o)
 		end
 		local function remember(text)
 			--: is(text, Optional(String))
+			--: returns(Function({}, {}))
 			return function()
 				record.set("kind", KIND)
 				record.set("about", id)
 				record.set("seen", text)
 			end
 		end
-		--: is_function(remember, { Optional(String) }, { Function({}, {}) })
 		-- Each thing as it is by then, without what the step put there and with what it took, or the other way round.
 		local function walk(is_back, hear)
 			--: is(is_back, Boolean); is(hear, Function({ Optional(String) }, {}))
+			--: returns()
 			local to = {} --: is(to, List(settable_in_store.Held))
 			for _, step in ipairs(steps) do
 				local gone, come = is_back and step.put or step.taken, is_back and step.taken or step.put
@@ -203,7 +206,6 @@ function M.new(o)
 			end
 			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.is ~= "done" and results.why(done) or nil) end)
 		end
-		--: is_function(walk, { Boolean, Function({ Optional(String) }, {}) }, {})
 
 		if #after == 0 and text_after == text_before then
 			local none = { added = 0, changed = 0, step = nil } --: is(none, Imported)
@@ -217,11 +219,9 @@ function M.new(o)
 			told(results.done(imported))
 		end)
 	end
-	--: is_function(run, { String, String, List(sources.Bookmark), results.Told(Imported) }, { results.Running })
 
 	local own = { run = run } --: is(own, Importing)
 	return own
 end
---: is_function(M.new, { Options }, { Importing })
 
 return M

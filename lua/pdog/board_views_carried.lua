@@ -16,69 +16,77 @@ local BoardViews_at = weak.create() --: is(BoardViews_at, weak.Weak(board_views.
 
 function M.What(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(board_views.What))
 	local function write(value, way)
 		--: is(value, board_views.What)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("format", carried.text.write(value.format, way .. "/format")) }) .. "}"
 	end
-	--: is_function(write, { board_views.What, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(board_views.What)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), text = carried.optional(carried.content).read(f.text), format = carried.text.read(f.format) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { board_views.What })
-	local function key() return nil end
-	--: is_function(key, { board_views.What }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.What, { carried.Side }, { carried.Carried(board_views.What) })
 
 function M.ToChange(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(board_views.ToChange))
 	local function write(value, way)
 		--: is(value, board_views.ToChange)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("edits", carried.list(board_carried.Edit(side), side).write(value.edits, way .. "/edits")) }) .. "}"
 	end
-	--: is_function(write, { board_views.ToChange, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(board_views.ToChange)
 		local f = values.fields(value)
 		return { file = file_carried.File(side).read(f.file), format = carried.text.read(f.format), edits = carried.list(board_carried.Edit(side), side).read(f.edits) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { board_views.ToChange })
-	local function key() return nil end
-	--: is_function(key, { board_views.ToChange }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.ToChange, { carried.Side }, { carried.Carried(board_views.ToChange) })
 
 function M.Changed(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(board_views.Changed))
 	local function write(value, way)
 		--: is(value, board_views.Changed)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("content", carried.content.write(value.content, way .. "/content")), carried.field("unfit", carried.list(board_carried.Edit(side), side).write(value.unfit, way .. "/unfit")) }) .. "}"
 	end
-	--: is_function(write, { board_views.Changed, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(board_views.Changed)
 		local f = values.fields(value)
 		return { content = carried.content.read(f.content), unfit = carried.list(board_carried.Edit(side), side).read(f.unfit) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { board_views.Changed })
-	local function key() return nil end
-	--: is_function(key, { board_views.Changed }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Changed, { carried.Side }, { carried.Carried(board_views.Changed) })
 
 function M.BoardViews(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(board_views.BoardViews))
 	local function write(value, way)
 		--: is(value, board_views.BoardViews)
 		--: is(way, String)
+		--: returns(String)
 		local at = BoardViews_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -96,9 +104,9 @@ function M.BoardViews(side)
 		BoardViews_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { board_views.BoardViews, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(board_views.BoardViews)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -112,11 +120,11 @@ function M.BoardViews(side)
 		BoardViews_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { board_views.BoardViews })
-	local function key() return nil end
-	--: is_function(key, { board_views.BoardViews }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.BoardViews, { carried.Side }, { carried.Carried(board_views.BoardViews) })
 
 return M

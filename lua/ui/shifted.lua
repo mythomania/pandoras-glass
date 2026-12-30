@@ -11,6 +11,7 @@ local function solid(s, x, y)
 	--: is(s, shapes.Solid)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(shapes.Solid)
 	local path, contours = s.path, nil
 	if path then
 		contours = {}
@@ -26,22 +27,22 @@ local function solid(s, x, y)
 	end
 	return { x = s.x and s.x + x, y = s.y and s.y + y, w = s.w, h = s.h, round = s.round, corners = s.corners, blur = s.blur, path = contours }
 end
---: is_function(solid, { shapes.Solid, Number, Number }, { shapes.Solid })
 
 local function shape(s, x, y)
 	--: is(s, shapes.Shape)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(shapes.Shape)
 	local at, hole = solid(s, x, y), s.hole
 	return { x = at.x, y = at.y, w = at.w, h = at.h, round = at.round, corners = at.corners, blur = at.blur, path = at.path, border = s.border,
 		hole = hole and solid(hole, x, y) }
 end
---: is_function(shape, { shapes.Shape, Number, Number }, { shapes.Shape })
 
 local function paint(p, x, y)
 	--: is(p, display.Paint)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns(display.Paint)
 	if type(p) == "number" then return p end
 	if p.kind == "linear" then
 		return { kind = "linear", x0 = p.x0 + x, y0 = p.y0 + y, x1 = p.x1 + x, y1 = p.y1 + y, stops = p.stops, repeats = p.repeats }
@@ -57,13 +58,13 @@ local function paint(p, x, y)
 		return { kind = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, cut = p.cut, sides = p.sides }
 	end
 end
---: is_function(paint, { display.Paint, Number, Number }, { display.Paint })
 
 local function shift(into, ops, x, y)
 	--: is(into, display.DisplayList)
 	--: is(ops, List(display.Op))
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	for _, op in ipairs(ops) do
 		if op.kind == "fill" then into:fill(op.x + x, op.y + y, op.w, op.h, op.color)
 		elseif op.kind == "round_rect" then into:round_rect(op.x + x, op.y + y, op.w, op.h, op.r, op.fill, op.bw, op.border)
@@ -97,7 +98,6 @@ local function shift(into, ops, x, y)
 		end
 	end
 end
---: is_function(shift, { display.DisplayList, List(display.Op), Number, Number }, {})
 
 return function(into, list, x, y)
 	--: is(into, display.DisplayList)

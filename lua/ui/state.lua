@@ -21,9 +21,9 @@ State.__index = State
 local function lies_in(name, outer)
 	--: is(name, String)
 	--: is(outer, String)
+	--: returns(Boolean)
 	return name == outer or texts.starts(name, outer .. "/")
 end
---: is_function(lies_in, { String, String }, { Boolean })
 
 function M.new()
 	local over, down, asked = {}, {}, {}
@@ -100,13 +100,13 @@ local function moved(self, a, b)
 	--: is(self, State)
 	--: is(a, Optional(String))
 	--: is(b, Optional(String))
+	--: returns()
 	local outer = a
 	while outer and outer ~= "" and not (b and lies_in(b, outer)) do
 		self.changes:wrote("in " .. outer)
 		outer = outer:match("^(.*)/")
 	end
 end
---: is_function(moved, { State, Optional(String), Optional(String) }, {})
 
 function State:go(name, by_key)
 	--: is(name, Optional(String))

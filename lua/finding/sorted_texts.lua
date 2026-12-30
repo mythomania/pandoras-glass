@@ -14,10 +14,12 @@ local M = {}
 --: }
 
 function M.new()
+	--: returns(Sorted)
 	local all = {} --: is(all, List(String))
 	-- The place of the first one that isn't before `text`.
 	local function place(text)
 		--: is(text, String)
+		--: returns(Number)
 		local low, high = 1, #all + 1
 		while low < high do
 			local middle = math.floor((low + high) / 2)
@@ -25,7 +27,6 @@ function M.new()
 		end
 		return low
 	end
-	--: is_function(place, { String }, { Number })
 	local own = { put = function(text)
 		local at = place(text)
 		if all[at] ~= text then table.insert(all, at, text) end
@@ -51,6 +52,5 @@ function M.new()
 	end } --: is(own, Sorted)
 	return own
 end
---: is_function(M.new, {}, { Sorted })
 
 return M

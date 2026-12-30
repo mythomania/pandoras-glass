@@ -57,27 +57,30 @@ local function keeps(watcher, place)
 end
 
 function kinds.Numbered(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Numbered, terminal.Numbered))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Numbered, { Watcher }, { watching.Kind(terminal.Numbered, terminal.Numbered) })
 function texts.Numbered(value)
 	--: is(value, terminal.Numbered)
 	return watching.fields("Numbered", watching.field("number", watching.number_text(value.number)))
 end
 
 function kinds.Exact(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Exact, terminal.Exact))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Exact, { Watcher }, { watching.Kind(terminal.Exact, terminal.Exact) })
 function texts.Exact(value)
 	--: is(value, terminal.Exact)
 	return watching.fields("Exact", watching.field("red", watching.number_text(value.red)) .. watching.field("green", watching.number_text(value.green)) .. watching.field("blue", watching.number_text(value.blue)))
 end
 
 function kinds.Color(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Color, terminal.Color))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Color, { Watcher }, { watching.Kind(terminal.Color, terminal.Color) })
 function texts.Color(value)
 	--: is(value, terminal.Color)
 		if value.is == "numbered" then return texts.Numbered(value)
@@ -85,9 +88,10 @@ function texts.Color(value)
 end
 
 function kinds.Underline(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Underline, terminal.Underline))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Underline, { Watcher }, { watching.Kind(terminal.Underline, terminal.Underline) })
 function texts.Underline(value)
 	--: is(value, terminal.Underline)
 	return watching.quoted(value)
@@ -95,42 +99,45 @@ end
 
 function kinds.Look(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Look, Look))
 	local function note(value)
 		--: is(value, terminal.Look)
+		--: returns(Look)
 		local own = { is_bold = value.is_bold, is_faint = value.is_faint, is_italic = value.is_italic, underline = value.underline, is_blinking = value.is_blinking, is_inverse = value.is_inverse, is_hidden = value.is_hidden, is_struck = value.is_struck, is_overlined = value.is_overlined, text_color = value.text_color, back_color = value.back_color, underline_color = value.underline_color, link = watching.optional(watching.content(keeps(watcher, "Look.link"))).note(value.link) } --: is(own, Look)
 		return own
 	end
-	--: is_function(note, { terminal.Look }, { Look })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Look, { Watcher }, { watching.Kind(terminal.Look, Look) })
 function texts.Look(value)
 	--: is(value, Look)
 	return watching.fields("Look", watching.field("is_bold", watching.boolean_text(value.is_bold)) .. watching.field("is_faint", watching.boolean_text(value.is_faint)) .. watching.field("is_italic", watching.boolean_text(value.is_italic)) .. watching.field("underline", texts.Underline(value.underline)) .. watching.field("is_blinking", watching.boolean_text(value.is_blinking)) .. watching.field("is_inverse", watching.boolean_text(value.is_inverse)) .. watching.field("is_hidden", watching.boolean_text(value.is_hidden)) .. watching.field("is_struck", watching.boolean_text(value.is_struck)) .. watching.field("is_overlined", watching.boolean_text(value.is_overlined)) .. watching.field("text_color", watching.optional_text(texts.Color)(value.text_color)) .. watching.field("back_color", watching.optional_text(texts.Color)(value.back_color)) .. watching.field("underline_color", watching.optional_text(texts.Color)(value.underline_color)) .. watching.field("link", watching.optional_text(watching.content_text)(value.link)))
 end
 
 function kinds.MarkKind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.MarkKind, terminal.MarkKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.MarkKind, { Watcher }, { watching.Kind(terminal.MarkKind, terminal.MarkKind) })
 function texts.MarkKind(value)
 	--: is(value, terminal.MarkKind)
 	return watching.quoted(value)
 end
 
 function kinds.Mark(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Mark, terminal.Mark))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Mark, { Watcher }, { watching.Kind(terminal.Mark, terminal.Mark) })
 function texts.Mark(value)
 	--: is(value, terminal.Mark)
 	return watching.fields("Mark", watching.field("is", texts.MarkKind(value.is)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
 end
 
 function kinds.Part(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Part, terminal.Part))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Part, { Watcher }, { watching.Kind(terminal.Part, terminal.Part) })
 function texts.Part(value)
 	--: is(value, terminal.Part)
 	return watching.fields("Part", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)))
@@ -138,24 +145,25 @@ end
 
 function kinds.Stretch(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Stretch, Stretch))
 	local function note(value)
 		--: is(value, terminal.Stretch)
+		--: returns(Stretch)
 		local own = { text = watching.content(keeps(watcher, "Stretch.text")).note(value.text), column = value.column, cells_per_character = value.cells_per_character, is_one_character = value.is_one_character, look = kinds.Look(watcher).note(value.look) } --: is(own, Stretch)
 		return own
 	end
-	--: is_function(note, { terminal.Stretch }, { Stretch })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Stretch, { Watcher }, { watching.Kind(terminal.Stretch, Stretch) })
 function texts.Stretch(value)
 	--: is(value, Stretch)
 	return watching.fields("Stretch", watching.field("text", watching.content_text(value.text)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("cells_per_character", watching.number_text(value.cells_per_character)) .. watching.field("is_one_character", watching.boolean_text(value.is_one_character)) .. watching.field("look", texts.Look(value.look)))
 end
 
 function kinds.KeyName(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.KeyName, terminal.KeyName))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.KeyName, { Watcher }, { watching.Kind(terminal.KeyName, terminal.KeyName) })
 function texts.KeyName(value)
 	--: is(value, terminal.KeyName)
 	return watching.quoted(value)
@@ -163,24 +171,25 @@ end
 
 function kinds.Character(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Character, Character))
 	local function note(value)
 		--: is(value, terminal.Character)
+		--: returns(Character)
 		local own = { is = "character" } --: is(own, Character)
 		return own
 	end
-	--: is_function(note, { terminal.Character }, { Character })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Character, { Watcher }, { watching.Kind(terminal.Character, Character) })
 function texts.Character(_)
 	--: is(_, Character)
 	return "Character"
 end
 
 function kinds.Named(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Named, terminal.Named))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Named, { Watcher }, { watching.Kind(terminal.Named, terminal.Named) })
 function texts.Named(value)
 	--: is(value, terminal.Named)
 	return watching.fields("Named", watching.field("name", texts.KeyName(value.name)))
@@ -188,6 +197,7 @@ end
 
 function kinds.Key(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Key, Key))
 	local function note(value)
 		--: is(value, terminal.Key)
 		if value.is == "character" then return kinds.Character(watcher).note(value)
@@ -195,7 +205,6 @@ function kinds.Key(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Key, { Watcher }, { watching.Kind(terminal.Key, Key) })
 function texts.Key(value)
 	--: is(value, Key)
 		if value.is == "character" then return texts.Character(value)
@@ -204,60 +213,65 @@ end
 
 function kinds.Press(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Press, Press))
 	local function note(value)
 		--: is(value, terminal.Press)
+		--: returns(Press)
 		local own = { key = kinds.Key(watcher).note(value.key), has_shift = value.has_shift, has_ctrl = value.has_ctrl, has_alt = value.has_alt, has_super = value.has_super } --: is(own, Press)
 		return own
 	end
-	--: is_function(note, { terminal.Press }, { Press })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Press, { Watcher }, { watching.Kind(terminal.Press, Press) })
 function texts.Press(value)
 	--: is(value, Press)
 	return watching.fields("Press", watching.field("key", texts.Key(value.key)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)) .. watching.field("has_super", watching.boolean_text(value.has_super)))
 end
 
 function kinds.Button(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Button, terminal.Button))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Button, { Watcher }, { watching.Kind(terminal.Button, terminal.Button) })
 function texts.Button(value)
 	--: is(value, terminal.Button)
 	return watching.quoted(value)
 end
 
 function kinds.PointKind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.PointKind, terminal.PointKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PointKind, { Watcher }, { watching.Kind(terminal.PointKind, terminal.PointKind) })
 function texts.PointKind(value)
 	--: is(value, terminal.PointKind)
 	return watching.quoted(value)
 end
 
 function kinds.Point(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Point, terminal.Point))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Point, { Watcher }, { watching.Kind(terminal.Point, terminal.Point) })
 function texts.Point(value)
 	--: is(value, terminal.Point)
 	return watching.fields("Point", watching.field("is", texts.PointKind(value.is)) .. watching.field("button", watching.optional_text(texts.Button)(value.button)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)))
 end
 
 function kinds.Size(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Size, terminal.Size))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Size, { Watcher }, { watching.Kind(terminal.Size, terminal.Size) })
 function texts.Size(value)
 	--: is(value, terminal.Size)
 	return watching.fields("Size", watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)) .. watching.field("cell_width_pixels", watching.optional_text(watching.number_text)(value.cell_width_pixels)) .. watching.field("cell_height_pixels", watching.optional_text(watching.number_text)(value.cell_height_pixels)))
 end
 
 function kinds.PictureKind(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.PictureKind, terminal.PictureKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PictureKind, { Watcher }, { watching.Kind(terminal.PictureKind, terminal.PictureKind) })
 function texts.PictureKind(value)
 	--: is(value, terminal.PictureKind)
 	return watching.quoted(value)
@@ -265,15 +279,15 @@ end
 
 function kinds.PictureData(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.PictureData, PictureData))
 	local function note(value)
 		--: is(value, terminal.PictureData)
+		--: returns(PictureData)
 		local own = { kind = value.kind, width = value.width, height = value.height, bytes = watching.content(keeps(watcher, "PictureData.bytes")).note(value.bytes) } --: is(own, PictureData)
 		return own
 	end
-	--: is_function(note, { terminal.PictureData }, { PictureData })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.PictureData, { Watcher }, { watching.Kind(terminal.PictureData, PictureData) })
 function texts.PictureData(value)
 	--: is(value, PictureData)
 	return watching.fields("PictureData", watching.field("kind", texts.PictureKind(value.kind)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)) .. watching.field("bytes", watching.content_text(value.bytes)))
@@ -281,15 +295,15 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Picture, Picture))
 	local function note(value)
 		--: is(value, terminal.Picture)
+		--: returns(Picture)
 		local own = { column = value.column, columns = value.columns, rows = value.rows, part = value.part, shift_x_pixels = value.shift_x_pixels, shift_y_pixels = value.shift_y_pixels, is_below_text = value.is_below_text, data = kinds.PictureData(watcher).note(value.data) } --: is(own, Picture)
 		return own
 	end
-	--: is_function(note, { terminal.Picture }, { Picture })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Picture, { Watcher }, { watching.Kind(terminal.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
 	return watching.fields("Picture", watching.field("column", watching.number_text(value.column)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)) .. watching.field("part", texts.Part(value.part)) .. watching.field("shift_x_pixels", watching.number_text(value.shift_x_pixels)) .. watching.field("shift_y_pixels", watching.number_text(value.shift_y_pixels)) .. watching.field("is_below_text", watching.boolean_text(value.is_below_text)) .. watching.field("data", texts.PictureData(value.data)))
@@ -297,15 +311,15 @@ end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Row, Row))
 	local function note(value)
 		--: is(value, terminal.Row)
+		--: returns(Row)
 		local own = { stretches = watching.list(kinds.Stretch(watcher)).note(value.stretches), shown_columns = value.shown_columns, goes_on = value.goes_on, marks = value.marks, pictures = watching.list(kinds.Picture(watcher)).note(value.pictures) } --: is(own, Row)
 		return own
 	end
-	--: is_function(note, { terminal.Row }, { Row })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Row, { Watcher }, { watching.Kind(terminal.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
 	return watching.fields("Row", watching.field("stretches", watching.list_text(texts.Stretch)(value.stretches)) .. watching.field("shown_columns", watching.number_text(value.shown_columns)) .. watching.field("goes_on", watching.boolean_text(value.goes_on)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("pictures", watching.list_text(texts.Picture)(value.pictures)))
@@ -313,69 +327,75 @@ end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Line, Line))
 	local function note(value)
 		--: is(value, terminal.Line)
+		--: returns(Line)
 		local own = { stretches = watching.list(kinds.Stretch(watcher)).note(value.stretches), columns = value.columns, marks = value.marks } --: is(own, Line)
 		return own
 	end
-	--: is_function(note, { terminal.Line }, { Line })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Line, { Watcher }, { watching.Kind(terminal.Line, Line) })
 function texts.Line(value)
 	--: is(value, Line)
 	return watching.fields("Line", watching.field("stretches", watching.list_text(texts.Stretch)(value.stretches)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)))
 end
 
 function kinds.CursorShape(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.CursorShape, terminal.CursorShape))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.CursorShape, { Watcher }, { watching.Kind(terminal.CursorShape, terminal.CursorShape) })
 function texts.CursorShape(value)
 	--: is(value, terminal.CursorShape)
 	return watching.quoted(value)
 end
 
 function kinds.Cursor(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Cursor, terminal.Cursor))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Cursor, { Watcher }, { watching.Kind(terminal.Cursor, terminal.Cursor) })
 function texts.Cursor(value)
 	--: is(value, terminal.Cursor)
 	return watching.fields("Cursor", watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("shape", texts.CursorShape(value.shape)) .. watching.field("blinks", watching.boolean_text(value.blinks)))
 end
 
 function kinds.Returned(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Returned, terminal.Returned))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Returned, { Watcher }, { watching.Kind(terminal.Returned, terminal.Returned) })
 function texts.Returned(value)
 	--: is(value, terminal.Returned)
 	return watching.fields("Returned", watching.field("exit_code", watching.number_text(value.exit_code)))
 end
 
 function kinds.WasEnded(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.WasEnded, terminal.WasEnded))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.WasEnded, { Watcher }, { watching.Kind(terminal.WasEnded, terminal.WasEnded) })
 function texts.WasEnded(value)
 	--: is(value, terminal.WasEnded)
 	return watching.fields("WasEnded", watching.field("signal", watching.number_text(value.signal)))
 end
 
 function kinds.EndUnclear(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.EndUnclear, terminal.EndUnclear))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.EndUnclear, { Watcher }, { watching.Kind(terminal.EndUnclear, terminal.EndUnclear) })
 function texts.EndUnclear(value)
 	--: is(value, terminal.EndUnclear)
 	return watching.fields("EndUnclear", watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.Ending(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Ending, terminal.Ending))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Ending, { Watcher }, { watching.Kind(terminal.Ending, terminal.Ending) })
 function texts.Ending(value)
 	--: is(value, terminal.Ending)
 		if value.is == "returned" then return texts.Returned(value)
@@ -384,45 +404,50 @@ function texts.Ending(value)
 end
 
 function kinds.PaletteColor(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.PaletteColor, terminal.PaletteColor))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PaletteColor, { Watcher }, { watching.Kind(terminal.PaletteColor, terminal.PaletteColor) })
 function texts.PaletteColor(value)
 	--: is(value, terminal.PaletteColor)
 	return watching.fields("PaletteColor", watching.field("number", watching.number_text(value.number)) .. watching.field("red_green_blue", watching.number_text(value.red_green_blue)))
 end
 
 function kinds.ChangedColors(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.ChangedColors, terminal.ChangedColors))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ChangedColors, { Watcher }, { watching.Kind(terminal.ChangedColors, terminal.ChangedColors) })
 function texts.ChangedColors(value)
 	--: is(value, terminal.ChangedColors)
 	return watching.fields("ChangedColors", watching.field("text", watching.optional_text(watching.number_text)(value.text)) .. watching.field("back", watching.optional_text(watching.number_text)(value.back)) .. watching.field("cursor", watching.optional_text(watching.number_text)(value.cursor)) .. watching.field("palette", watching.list_text(texts.PaletteColor)(value.palette)))
 end
 
 function kinds.Awaited(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Awaited, terminal.Awaited))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Awaited, { Watcher }, { watching.Kind(terminal.Awaited, terminal.Awaited) })
 function texts.Awaited(value)
 	--: is(value, terminal.Awaited)
 	return watching.quoted(value)
 end
 
 function kinds.WayState(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.WayState, terminal.WayState))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.WayState, { Watcher }, { watching.Kind(terminal.WayState, terminal.WayState) })
 function texts.WayState(value)
 	--: is(value, terminal.WayState)
 	return watching.quoted(value)
 end
 
 function kinds.Progress(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Progress, terminal.Progress))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Progress, { Watcher }, { watching.Kind(terminal.Progress, terminal.Progress) })
 function texts.Progress(value)
 	--: is(value, terminal.Progress)
 	return watching.fields("Progress", watching.field("state", texts.WayState(value.state)) .. watching.field("percent", watching.optional_text(watching.number_text)(value.percent)))
@@ -430,15 +455,15 @@ end
 
 function kinds.Screen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Screen, Screen))
 	local function note(value)
 		--: is(value, terminal.Screen)
+		--: returns(Screen)
 		local own = { columns = value.columns, rows = watching.list(kinds.Row(watcher)).note(value.rows), cursor = value.cursor, title = watching.content(keeps(watcher, "Screen.title")).note(value.title), directory = watching.content(keeps(watcher, "Screen.directory")).note(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
 		return own
 	end
-	--: is_function(note, { terminal.Screen }, { Screen })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Screen, { Watcher }, { watching.Kind(terminal.Screen, Screen) })
 function texts.Screen(value)
 	--: is(value, Screen)
 	return watching.fields("Screen", watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("cursor", watching.optional_text(texts.Cursor)(value.cursor)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("directory", watching.content_text(value.directory)) .. watching.field("is_whole_page", watching.boolean_text(value.is_whole_page)) .. watching.field("takes_pointer", watching.boolean_text(value.takes_pointer)) .. watching.field("takes_wheel", watching.boolean_text(value.takes_wheel)) .. watching.field("knows_pasting", watching.boolean_text(value.knows_pasting)) .. watching.field("colors", texts.ChangedColors(value.colors)) .. watching.field("waits_for", watching.optional_text(texts.Awaited)(value.waits_for)) .. watching.field("progress", watching.optional_text(texts.Progress)(value.progress)) .. watching.field("ending", watching.optional_text(texts.Ending)(value.ending)))
@@ -446,24 +471,25 @@ end
 
 function kinds.Seen(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Seen, Seen))
 	local function note(value)
 		--: is(value, terminal.Seen)
+		--: returns(Seen)
 		local own = { is = "seen", screen = kinds.Screen(watcher).note(value.screen) } --: is(own, Seen)
 		return own
 	end
-	--: is_function(note, { terminal.Seen }, { Seen })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Seen, { Watcher }, { watching.Kind(terminal.Seen, Seen) })
 function texts.Seen(value)
 	--: is(value, Seen)
 	return watching.fields("Seen", watching.field("screen", texts.Screen(value.screen)))
 end
 
 function kinds.Rang(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Rang, terminal.Rang))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Rang, { Watcher }, { watching.Kind(terminal.Rang, terminal.Rang) })
 function texts.Rang(_)
 	--: is(_, terminal.Rang)
 	return "Rang"
@@ -471,24 +497,25 @@ end
 
 function kinds.Notified(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Notified, Notified))
 	local function note(value)
 		--: is(value, terminal.Notified)
+		--: returns(Notified)
 		local own = { is = "notified", title = watching.content(keeps(watcher, "Notified.title")).note(value.title), text = watching.content(keeps(watcher, "Notified.text")).note(value.text) } --: is(own, Notified)
 		return own
 	end
-	--: is_function(note, { terminal.Notified }, { Notified })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Notified, { Watcher }, { watching.Kind(terminal.Notified, Notified) })
 function texts.Notified(value)
 	--: is(value, Notified)
 	return watching.fields("Notified", watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.CommandEnded(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.CommandEnded, terminal.CommandEnded))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.CommandEnded, { Watcher }, { watching.Kind(terminal.CommandEnded, terminal.CommandEnded) })
 function texts.CommandEnded(value)
 	--: is(value, terminal.CommandEnded)
 	return watching.fields("CommandEnded", watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
@@ -496,24 +523,25 @@ end
 
 function kinds.WantsToCopy(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.WantsToCopy, WantsToCopy))
 	local function note(value)
 		--: is(value, terminal.WantsToCopy)
+		--: returns(WantsToCopy)
 		local own = { is = "wants to copy", text = watching.content(keeps(watcher, "WantsToCopy.text")).note(value.text) } --: is(own, WantsToCopy)
 		return own
 	end
-	--: is_function(note, { terminal.WantsToCopy }, { WantsToCopy })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.WantsToCopy, { Watcher }, { watching.Kind(terminal.WantsToCopy, WantsToCopy) })
 function texts.WantsToCopy(value)
 	--: is(value, WantsToCopy)
 	return watching.fields("WantsToCopy", watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.Focus(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.Focus, terminal.Focus))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Focus, { Watcher }, { watching.Kind(terminal.Focus, terminal.Focus) })
 function texts.Focus(value)
 	--: is(value, terminal.Focus)
 	return watching.fields("Focus", watching.field("is_in_front", watching.boolean_text(value.is_in_front)))
@@ -521,6 +549,7 @@ end
 
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Happening, Happening))
 	local function note(value)
 		--: is(value, terminal.Happening)
 		if value.is == "seen" then return kinds.Seen(watcher).note(value)
@@ -531,7 +560,6 @@ function kinds.Happening(watcher)
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Happening, { Watcher }, { watching.Kind(terminal.Happening, Happening) })
 function texts.Happening(value)
 	--: is(value, Happening)
 		if value.is == "seen" then return texts.Seen(value)
@@ -543,15 +571,15 @@ end
 
 function kinds.Typed(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Typed, Typed))
 	local function note(value)
 		--: is(value, terminal.Typed)
+		--: returns(Typed)
 		local own = {  } --: is(own, Typed)
 		return own
 	end
-	--: is_function(note, { terminal.Typed }, { Typed })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Typed, { Watcher }, { watching.Kind(terminal.Typed, Typed) })
 function texts.Typed(_)
 	--: is(_, Typed)
 	return "Typed"
@@ -559,15 +587,15 @@ end
 
 function kinds.Paste(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Paste, Paste))
 	local function note(value)
 		--: is(value, terminal.Paste)
+		--: returns(Paste)
 		local own = { text = watching.content(keeps(watcher, "Paste.text")).note(value.text), may_run_lines = value.may_run_lines } --: is(own, Paste)
 		return own
 	end
-	--: is_function(note, { terminal.Paste }, { Paste })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Paste, { Watcher }, { watching.Kind(terminal.Paste, Paste) })
 function texts.Paste(value)
 	--: is(value, Paste)
 	return watching.fields("Paste", watching.field("text", watching.content_text(value.text)) .. watching.field("may_run_lines", watching.boolean_text(value.may_run_lines)))
@@ -575,13 +603,15 @@ end
 
 function kinds.History(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.History, terminal.History))
 	local function unwrap(value)
 		--: is(value, terminal.History)
+		--: returns(terminal.History)
 		return History_originals[value] or value
 	end
-	--: is_function(unwrap, { terminal.History }, { terminal.History })
 	local function wrap(value)
 		--: is(value, terminal.History)
+		--: returns(terminal.History)
 		local own_list_lines = value.list_lines
 		local own_forget = value.forget
 		local kept = {} --: is(kept, List(terminal.History))
@@ -600,10 +630,8 @@ function kinds.History(watcher)
 		History_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { terminal.History }, { terminal.History })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.History, { Watcher }, { watching.Kind(terminal.History, terminal.History) })
 function texts.History(_)
 	--: is(_, terminal.History)
 	return "History"
@@ -617,13 +645,15 @@ end
 
 function kinds.Terminal(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Terminal, terminal.Terminal))
 	local function unwrap(value)
 		--: is(value, terminal.Terminal)
+		--: returns(terminal.Terminal)
 		return Terminal_originals[value] or value
 	end
-	--: is_function(unwrap, { terminal.Terminal }, { terminal.Terminal })
 	local function wrap(value)
 		--: is(value, terminal.Terminal)
+		--: returns(terminal.Terminal)
 		local own_follow = value.follow
 		local own_read_screen = value.read_screen
 		local own_type_text = value.type_text
@@ -716,10 +746,8 @@ function kinds.Terminal(watcher)
 		Terminal_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { terminal.Terminal }, { terminal.Terminal })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Terminal, { Watcher }, { watching.Kind(terminal.Terminal, terminal.Terminal) })
 function texts.Terminal(value)
 	--: is(value, terminal.Terminal)
 	return watching.fields("Terminal", watching.field("name", watching.quoted(value.name)) .. watching.field("history", watching.optional_text(texts.History)(value.history)))
@@ -734,24 +762,25 @@ end
 
 function kinds.Variable(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Variable, Variable))
 	local function note(value)
 		--: is(value, terminal.Variable)
+		--: returns(Variable)
 		local own = { name = value.name } --: is(own, Variable)
 		return own
 	end
-	--: is_function(note, { terminal.Variable }, { Variable })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Variable, { Watcher }, { watching.Kind(terminal.Variable, Variable) })
 function texts.Variable(value)
 	--: is(value, Variable)
 	return watching.fields("Variable", watching.field("name", watching.quoted(value.name)))
 end
 
 function kinds.UnclearCode(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(terminal.UnclearCode, terminal.UnclearCode))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.UnclearCode, { Watcher }, { watching.Kind(terminal.UnclearCode, terminal.UnclearCode) })
 function texts.UnclearCode(value)
 	--: is(value, terminal.UnclearCode)
 	return watching.fields("UnclearCode", watching.field("exit_code", watching.number_text(value.exit_code)) .. watching.field("why", watching.quoted(value.why)))
@@ -759,15 +788,15 @@ end
 
 function kinds.NewTerminal(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.NewTerminal, NewTerminal))
 	local function note(value)
 		--: is(value, terminal.NewTerminal)
+		--: returns(NewTerminal)
 		local own = { name = value.name, words = value.words, directory = value.directory, environment = watching.list(kinds.Variable(watcher)).note(value.environment), size = value.size, unclear_codes = value.unclear_codes } --: is(own, NewTerminal)
 		return own
 	end
-	--: is_function(note, { terminal.NewTerminal }, { NewTerminal })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewTerminal, { Watcher }, { watching.Kind(terminal.NewTerminal, NewTerminal) })
 function texts.NewTerminal(value)
 	--: is(value, NewTerminal)
 	return watching.fields("NewTerminal", watching.field("name", watching.quoted(value.name)) .. watching.field("words", watching.list_text(watching.quoted)(value.words)) .. watching.field("directory", watching.quoted(value.directory)) .. watching.field("environment", watching.list_text(texts.Variable)(value.environment)) .. watching.field("size", texts.Size(value.size)) .. watching.field("unclear_codes", watching.list_text(texts.UnclearCode)(value.unclear_codes)))
@@ -775,13 +804,15 @@ end
 
 function kinds.Terminals(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(terminal.Terminals, terminal.Terminals))
 	local function unwrap(value)
 		--: is(value, terminal.Terminals)
+		--: returns(terminal.Terminals)
 		return Terminals_originals[value] or value
 	end
-	--: is_function(unwrap, { terminal.Terminals }, { terminal.Terminals })
 	local function wrap(value)
 		--: is(value, terminal.Terminals)
+		--: returns(terminal.Terminals)
 		local own_list = value.list
 		local own_start = value.start
 		local own_follow_list = value.follow_list
@@ -808,10 +839,8 @@ function kinds.Terminals(watcher)
 		Terminals_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { terminal.Terminals }, { terminal.Terminals })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Terminals, { Watcher }, { watching.Kind(terminal.Terminals, terminal.Terminals) })
 function texts.Terminals(_)
 	--: is(_, terminal.Terminals)
 	return "Terminals"
@@ -826,23 +855,23 @@ end
 function M.History(value, watcher)
 	--: is(value, terminal.History)
 	--: is(watcher, Watcher)
+	--: returns(terminal.History)
 	return kinds.History(watcher).wrap(value)
 end
---: is_function(M.History, { terminal.History, Watcher }, { terminal.History })
 
 function M.Terminal(value, watcher)
 	--: is(value, terminal.Terminal)
 	--: is(watcher, Watcher)
+	--: returns(terminal.Terminal)
 	return kinds.Terminal(watcher).wrap(value)
 end
---: is_function(M.Terminal, { terminal.Terminal, Watcher }, { terminal.Terminal })
 
 function M.Terminals(value, watcher)
 	--: is(value, terminal.Terminals)
 	--: is(watcher, Watcher)
+	--: returns(terminal.Terminals)
 	return kinds.Terminals(watcher).wrap(value)
 end
---: is_function(M.Terminals, { terminal.Terminals, Watcher }, { terminal.Terminals })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -889,6 +918,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "terminal.History.list_lines" then
 		return texts.History(call.on) .. ": list_lines(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Line))(call.result)
 	elseif call.does == "terminal.History.forget" then
@@ -925,7 +955,6 @@ function M.to_text(call)
 		return texts.Terminals(call.on) .. ": follow_list()" .. watching.heard_text(watching.list_text(texts.Terminal))(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

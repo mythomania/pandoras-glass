@@ -85,6 +85,7 @@ return function(o)
 		local reader, was_hidden = nil, false --: is(reader, Optional(changes.Reader)); is(was_hidden, Boolean)
 		-- What it depends on is read here, and again after each change.
 		local function look()
+			--: returns()
 			local now = reader
 			if is_over or not now then return end
 			local wide = changes.reading(now, function()
@@ -107,7 +108,6 @@ return function(o)
 			end
 			timer = browser.setTimeout(follow, SETTLED_MS)
 		end
-		--: is_function(look, {}, {})
 		reader = changes.reader(function() browser.queueMicrotask(look) end)
 		-- Once the window is on the desk.
 		browser.queueMicrotask(look)

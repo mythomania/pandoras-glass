@@ -49,6 +49,7 @@ return function(options)
 		--: is(source, engine.Source)
 		--: is(hearing, engine.Hearing)
 		--: is(told, results.Told(engine.View))
+		--: returns(results.Running)
 		count = count + 1
 		local size, session, context, frame, ids = source.size, nil, nil, nil, weak_map()
 		--: is(session, Optional(String)); is(context, Optional(Number)); is(frame, Optional(String)); is(ids, Map(engine.Spoken, Number))
@@ -175,6 +176,7 @@ return function(options)
 		-- Where each node is, by its number: from the upper left corner of what is seen.
 		local function boxes_of(answer)
 			--: is(answer, Optional(json.Json))
+			--: returns(Map(Number, engine.Box))
 			local boxes, document = {}, asking.items(answer, "documents")[1]
 			--: is(boxes, Map(Number, engine.Box))
 			local by_index, at, bounds = asking.items(document, "nodes", "backendNodeId"), asking.items(document, "layout", "nodeIndex"), asking.items(document, "layout", "bounds")
@@ -190,11 +192,11 @@ return function(options)
 			end
 			return boxes
 		end
-		--: is_function(boxes_of, { Optional(json.Json) }, { Map(Number, engine.Box) })
 
 		local function tree(answer, boxes)
 			--: is(answer, Optional(json.Json))
 			--: is(boxes, Map(Number, engine.Box))
+			--: returns(Optional(engine.Spoken))
 			local by_id, root = {}, nil
 			--: is(by_id, Map(String, json.Json)); is(root, Optional(json.Json))
 			for _, node in ipairs(asking.items(answer, "nodes")) do
@@ -206,6 +208,7 @@ return function(options)
 			local function add(node, into)
 				--: is(node, json.Json)
 				--: is(into, List(engine.Spoken))
+				--: returns()
 				local own = text(node, "role", "value") or "none"
 				local role, inside = ROLES[own], into
 				if role == nil then role = own:find("^%u") and "group" or own end
@@ -230,12 +233,10 @@ return function(options)
 					if below then add(below, inside) end
 				end
 			end
-			--: is_function(add, { json.Json, List(engine.Spoken) }, {})
 			local found = {} --: is(found, List(engine.Spoken))
 			add(root, found)
 			return found[1]
 		end
-		--: is_function(tree, { Optional(json.Json), Map(Number, engine.Box) }, { Optional(engine.Spoken) })
 
 		local MOUSE = { down = "mousePressed", up = "mouseReleased", move = "mouseMoved", leave = "mouseMoved", wheel = "mouseWheel" } --: is(MOUSE, Map(String, String))
 		local BUTTONS = { left = 1, right = 2, middle = 4 } --: is(BUTTONS, Map(String, Number))
@@ -329,7 +330,6 @@ return function(options)
 		end)
 		return { stop = own.stop }
 	end
-	--: is_function(open, { engine.Source, engine.Hearing, results.Told(engine.View) }, { results.Running })
 
 	return { name = "Chromium", open = open }
 end

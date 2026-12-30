@@ -95,6 +95,7 @@ end
 -- What went by without the program getting it.
 local function sent(self)
 	--: is(self, Part)
+	--: returns(results.Told(results.Nothing))
 	return function(result)
 		--: is(result, results.Result(results.Nothing))
 		if result.is ~= "failed" and result.is ~= "unclear" then return end
@@ -103,15 +104,14 @@ local function sent(self)
 		say(self, missing)
 	end
 end
---: is_function(sent, { Part }, { results.Told(results.Nothing) })
 
 local function row_at(self, index)
 	--: is(self, Part); is(index, Number)
+	--: returns(Optional(Row))
 	if index < 1 then return self.above[1 - index] end
 	local screen = self.shown
 	return screen and screen.rows[index]
 end
---: is_function(row_at, { Part, Number }, { Optional(Row) })
 
 local function unselect(self)
 	--: is(self, Part)
@@ -123,12 +123,12 @@ end
 -- How many rows of the screen aren't seen as there's no room for them, and the first that is if nobody has scrolled.
 local function first_live(self)
 	--: is(self, Part)
+	--: returns(Number)
 	local screen = self.shown
 	if not screen then return 1 end
 	local last = max(1, #screen.rows - self.room_rows + 1)
 	return screen.cursor and max(1, min(screen.cursor.row - self.room_rows + 1, last)) or last
 end
---: is_function(first_live, { Part }, { Number })
 
 -- How many rows are above the ones that are seen.
 local function tell_bar(self)
@@ -162,6 +162,7 @@ local fetch, look_for_more
 
 local function scroll_to(self, up)
 	--: is(self, Part); is(up, Number)
+	--: returns(Boolean)
 	local was = self.up
 	-- What is above the first row that is seen without scrolling is there in any case.
 	local most = #self.above + first_live(self) - 1
@@ -182,11 +183,11 @@ local function scroll_to(self, up)
 	self.changes:wrote("")
 	return true
 end
---: is_function(scroll_to, { Part, Number }, { Boolean })
 
 -- Some more of what has scrolled away, above what is there.
 function fetch(self)
 	--: is(self, Part)
+	--: returns()
 	local history = self.terminal.history
 	if self.fetching or self.is_all or not history then return end
 	local screen = self.shown
@@ -194,6 +195,7 @@ function fetch(self)
 	local columns = screen.columns
 	local function got(result)
 		--: is(result, results.Result(results.Part(terminals.Line)))
+		--: returns()
 		self.fetching = nil
 		if result.is ~= "done" then
 			self.is_all = true
@@ -226,7 +228,6 @@ function fetch(self)
 			tell_bar(self)
 		end
 	end
-	--: is_function(got, { results.Result(results.Part(terminals.Line)) }, {})
 	-- It can be there before the call is over.
 	local is_over, more, turn = false, self.more, self.turn
 	local function told(result)
@@ -239,10 +240,10 @@ function fetch(self)
 	local fetching = more and more(told) or history.list_lines(told)
 	if not is_over then self.fetching = fetching end
 end
---: is_function(fetch, { Part }, {})
 
 local function scroll(self, up)
 	--: is(self, Part); is(up, Number)
+	--: returns(Boolean)
 	local wanted = self.up + up
 	if up > 0 and self.fetching then
 		self.wanted_up = max(self.wanted_up, wanted)
@@ -255,7 +256,6 @@ local function scroll(self, up)
 	end
 	return scroll_to(self, wanted)
 end
---: is_function(scroll, { Part, Number }, { Boolean })
 
 -- Its size ------------------------------------------------------------------------------------------------------------------------
 
@@ -296,34 +296,35 @@ end
 
 local function place_at(self, x, y)
 	--: is(self, Part); is(x, Number); is(y, Number)
+	--: returns(Place)
 	local drawn, screen = self.drawn, self.shown
 	local index = self.first + floor(y / drawn.cell_height)
 	index = max(1 - #self.above, min(index, screen and #screen.rows or 1))
 	return { row = index, column = max(0, min(self.left + x / drawn.cell_width, screen and screen.columns or 1)) }
 end
---: is_function(place_at, { Part, Number, Number }, { Place })
 
 -- The column of a cell that is seen there, from 1.
 local function column_at(self, place)
 	--: is(self, Part); is(place, Place)
+	--: returns(Number)
 	local row, at, screen = row_at(self, place.row) or NO_ROW, floor(place.column) + 1, self.shown
 	return self.drawn:column_at(row, min(at, screen and screen.columns or at))
 end
---: is_function(column_at, { Part, Place }, { Number })
 
 -- Between which two columns it is nearest to.
 local function edge_at(self, place)
 	--: is(self, Part); is(place, Place)
+	--: returns(Place)
 	local column, row = column_at(self, place), row_at(self, place.row) or NO_ROW
 	local is_back = self.drawn:place_of(row, column + 1) < self.drawn:place_of(row, column)
 	local far = place.column % 1 >= 0.5
 	return { row = place.row, column = column - (far ~= is_back and 0 or 1) }
 end
---: is_function(edge_at, { Part, Place }, { Place })
 
 -- Each character of a row, with the columns that it takes.
 local function each(row, f)
 	--: is(row, Row); is(f, Function({ String, Number, Number }, {}))
+	--: returns()
 	for _, stretch in ipairs(row.stretches) do
 		local column = stretch.column
 		for _, text in ipairs(rows.characters(stretch)) do
@@ -332,10 +333,10 @@ local function each(row, f)
 		end
 	end
 end
---: is_function(each, { Row, Function({ String, Number, Number }, {}) }, {})
 
 local function word_at(self, place)
 	--: is(self, Part); is(place, Place)
+	--: returns(Place, Place)
 	local column, row = column_at(self, place), row_at(self, place.row) or NO_ROW
 	local from, to, last, is_found = column, column, 0, false
 	each(row, function(text, first, till)
@@ -348,11 +349,11 @@ local function word_at(self, place)
 	end)
 	return { row = place.row, column = min(from, column) - 1 }, { row = place.row, column = to }
 end
---: is_function(word_at, { Part, Place }, { Place, Place })
 
 -- All rows of one line.
 local function line_at(self, place)
 	--: is(self, Part); is(place, Place)
+	--: returns(Place, Place)
 	local from, to = place.row, place.row
 	while true do
 		local before = row_at(self, from - 1)
@@ -367,15 +368,14 @@ local function line_at(self, place)
 	local screen = self.shown
 	return { row = from, column = 0 }, { row = to, column = screen and screen.columns or 0 }
 end
---: is_function(line_at, { Part, Place }, { Place, Place })
 
 local function in_order(selection)
 	--: is(selection, Selection)
+	--: returns(Place, Place)
 	local from, to = selection.from, selection.to
 	if from.row > to.row or from.row == to.row and from.column > to.column then return to, from end
 	return from, to
 end
---: is_function(in_order, { Selection }, { Place, Place })
 
 local function select(self, from, to)
 	--: is(self, Part); is(from, Place); is(to, Place)
@@ -386,6 +386,7 @@ local function select(self, from, to)
 end
 
 function Part:selected_text()
+	--: returns(Optional(String))
 	local selection = self.selection
 	if not selection then return nil end
 	local from, to = in_order(selection)
@@ -410,7 +411,6 @@ function Part:selected_text()
 	local all = table.concat(out)
 	return all ~= "" and all or nil
 end
---: is_function(Part.selected_text, { Part }, { Optional(String) })
 
 local function stop_drag(self)
 	--: is(self, Part)
@@ -422,6 +422,7 @@ end
 -- From where it began to there; beyond the edge it scrolls on.
 local function extend(self, x, y)
 	--: is(self, Part); is(x, Number); is(y, Number)
+	--: returns()
 	local start = self.start
 	if not start then return end
 	stop_drag(self)
@@ -435,13 +436,13 @@ local function extend(self, x, y)
 		end)
 	end
 end
---: is_function(extend, { Part, Number, Number }, {})
 
 -- Searching (ui.search) -----------------------------------------------------------------------------------------------------------
 
 -- What there is of it in the rows from first to last, the lowest first.
 local function hits_in(self, first, last)
 	--: is(self, Part); is(first, Number); is(last, Number)
+	--: returns(List(Hit))
 	local wanted, found, index = folding(self.finding or ""), {}, first
 	--: is(found, List(Hit))
 	if wanted == "" then return found end
@@ -484,7 +485,6 @@ local function hits_in(self, first, last)
 	for i = #found, 1, -1 do turned[#turned + 1] = found[i] or found[1] end
 	return turned
 end
---: is_function(hits_in, { Part, Number, Number }, { List(Hit) })
 
 local function bring(self, number)
 	--: is(self, Part); is(number, Number)
@@ -500,6 +500,7 @@ end
 -- In those rows that weren't looked through yet.
 function look_for_more(self)
 	--: is(self, Part)
+	--: returns()
 	local above = #self.above
 	if above > self.sought then
 		for _, hit in ipairs(hits_in(self, 1 - above, -self.sought)) do self.hits[#self.hits + 1] = hit end
@@ -524,7 +525,6 @@ function look_for_more(self)
 	self.changes:wrote("found")
 	self.changes:wrote("")
 end
---: is_function(look_for_more, { Part }, {})
 
 local function find(self, text)
 	--: is(self, Part); is(text, String)
@@ -562,6 +562,7 @@ end
 
 local function searched_of(self)
 	--: is(self, Part)
+	--: returns(searching.Searched)
 	return { find = function(text)
 		self.found_before = nil
 		find(self, text)
@@ -581,12 +582,12 @@ local function searched_of(self)
 		return { count = count, at = at and count - at + 1, is_done = self.finding == nil or self.is_all, said = row and rows.text_of(row.stretches) or "" }
 	end }
 end
---: is_function(searched_of, { Part }, { searching.Searched })
 
 -- The pointer ---------------------------------------------------------------------------------------------------------------------
 
 local function link_at(self, place)
 	--: is(self, Part); is(place, Place)
+	--: returns(Optional(String))
 	local column = column_at(self, place)
 	for _, stretch in ipairs((row_at(self, place.row) or NO_ROW).stretches) do
 		local count = stretch.is_one_character and 1 or #rows.characters(stretch)
@@ -594,10 +595,10 @@ local function link_at(self, place)
 	end
 	return nil
 end
---: is_function(link_at, { Part, Place }, { Optional(String) })
 
 local function tell_point(self, what, p)
 	--: is(self, Part); is(what, terminals.PointKind); is(p, controls.Pointing)
+	--: returns()
 	local point, screen = self.terminal.point, self.shown
 	if not point or not screen then return end
 	local place = place_at(self, p.x, p.y)
@@ -613,10 +614,10 @@ local function tell_point(self, what, p)
 	--: is(own, terminals.Point)
 	point(own, nothing)
 end
---: is_function(tell_point, { Part, terminals.PointKind, controls.Pointing }, {})
 
 local function wheel(self, p)
 	--: is(self, Part); is(p, controls.Pointing)
+	--: returns(Boolean)
 	local screen = self.shown
 	if not screen then return false end
 	if screen.takes_wheel and self.up == 0 and self.terminal.point and not screen.ending then
@@ -638,11 +639,11 @@ local function wheel(self, p)
 	self.wheel_y = self.wheel_y - by * self.drawn.cell_height
 	return scroll(self, -by)
 end
---: is_function(wheel, { Part, controls.Pointing }, { Boolean })
 
 -- A finger scrolls, and is a press if it hasn't moved.
 local function touch(self, p)
 	--: is(self, Part); is(p, controls.Pointing)
+	--: returns(Boolean)
 	if p.is == "press" then
 		self.finger_y, self.has_moved, self.wheel_y = p.y, false, 0
 		return true
@@ -664,10 +665,10 @@ local function touch(self, p)
 	else return false end
 	return true
 end
---: is_function(touch, { Part, controls.Pointing }, { Boolean })
 
 local function point(self, p)
 	--: is(self, Part); is(p, controls.Pointing)
+	--: returns(Boolean)
 	local screen = self.shown
 	if not screen then return false end
 	if p.is == "wheel" then return wheel(self, p) end
@@ -713,20 +714,20 @@ local function point(self, p)
 	end
 	return true
 end
---: is_function(point, { Part, controls.Pointing }, { Boolean })
 
 -- Keys ----------------------------------------------------------------------------------------------------------------------------
 
 local function keeps(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	if e.super or e.key == "menu" or e.key == "tab" and e.ctrl then return false end
 	if e.key == "insert" and (e.ctrl or e.shift) then return false end
 	return not (e.ctrl and e.shift and (e.key == "c" or e.key == "v"))
 end
---: is(keeps, Function({ controls.Key }, { Boolean }))
 
 local function key_of(e)
 	--: is(e, controls.Key)
+	--: returns(Optional(terminals.Key))
 	local name, text = NAMED[e.key or ""], e.text
 	if name then return { is = "named", name = name } end
 	if e.key == "space" then return { is = "character", text = " " } end
@@ -735,13 +736,13 @@ local function key_of(e)
 	if not key or not key:find("^[%z\1-\127\192-\255][\128-\191]*$") then return nil end
 	return { is = "character", text = e.shift and key:upper() or key }
 end
---: is_function(key_of, { controls.Key }, { Optional(terminals.Key) })
 
 local LOOKS = { page_up = 1, page_down = -1, home = math.huge, ["end"] = -math.huge }
 --: is(LOOKS, Map(String, Number))
 
 local function key(self, e)
 	--: is(self, Part); is(e, controls.Key)
+	--: returns(Boolean)
 	local screen = self.shown
 	if not screen or e.super or e.ctrl and e.key == "tab" then return false end
 	local way = LOOKS[e.key or ""]
@@ -768,7 +769,6 @@ local function key(self, e)
 	end
 	return true
 end
---: is_function(key, { Part, controls.Key }, { Boolean })
 
 local function paste(self, text)
 	--: is(self, Part); is(text, String)
@@ -790,6 +790,7 @@ local function paste(self, text)
 end
 
 local function layer()
+	--: returns(Layer)
 	local made = { boxes = {}, draw = function() end }
 	--: is(made, Layer)
 	made.draw = function(list)
@@ -797,7 +798,6 @@ local function layer()
 	end
 	return made
 end
---: is_function(layer, {}, { Layer })
 
 -- Its element ---------------------------------------------------------------------------------------------------------------------
 
@@ -850,11 +850,11 @@ function Part:close()
 end
 
 function Part:state()
+	--: returns(State)
 	self.changes:read("state")
 	local screen = self.latest
 	return { title = screen and screen.title or "", directory = screen and screen.directory or "", waits_for = screen and screen.waits_for, progress = screen and screen.progress, ending = screen and screen.ending, trouble = self.trouble }
 end
---: is_function(Part.state, { Part }, { State })
 
 local function draw_back(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
 --: is(draw_back, elements.Draw)
@@ -862,6 +862,7 @@ local function draw_back(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) e
 -- Always the same function for the same row of the room, as one that is another is drawn anew.
 local function draw_of(self, number)
 	--: is(self, Part); is(number, Number)
+	--: returns(elements.Draw)
 	local known = self.draws[number]
 	if known then return known end
 	local function draw(list, _, _, _, status)
@@ -876,10 +877,10 @@ local function draw_of(self, number)
 	self.draws[number] = draw
 	return draw
 end
---: is_function(draw_of, { Part, Number }, { elements.Draw })
 
 local function image_of(self, data)
 	--: is(self, Part); is(data, terminals.PictureData)
+	--: returns(Optional(Known))
 	local known, picture = self.images[data], self.options.picture
 	if known or not picture then return known end
 	local image = picture(data)
@@ -890,7 +891,6 @@ local function image_of(self, data)
 	self.images[data] = known
 	return known
 end
---: is_function(image_of, { Part, terminals.PictureData }, { Optional(Known) })
 
 -- The pictures over the text, or under it, as one drawing for each.
 local function add_pictures(self, children, is_below)
@@ -918,6 +918,7 @@ end
 -- The first and the last child fill it, and so do pictures; rows stand below each other.
 local function arranged(self)
 	--: is(self, Part)
+	--: returns(elements.Arrange)
 	return {
 		widths = function()
 			local screen = self.latest
@@ -941,17 +942,17 @@ local function arranged(self)
 		end,
 	}
 end
---: is_function(arranged, { Part }, { elements.Arrange })
 
 local function is_same_cursor(a, b)
 	--: is(a, Optional(terminals.Cursor)); is(b, Optional(terminals.Cursor))
+	--: returns(Boolean)
 	if not a or not b then return a == b end
 	return a.column == b.column and a.shape == b.shape
 end
---: is_function(is_same_cursor, { Optional(terminals.Cursor), Optional(terminals.Cursor) }, { Boolean })
 
 local function is_of(self)
 	--: is(self, Part)
+	--: returns(controls.Is)
 	return { role = "terminal", name = self.terminal.name, focusable = true, asks = self.asks, cursor = "text", keeps = function(e)
 		-- Once the program has ended, nobody is there to take a key, so the keys are those of whatever shows this.
 		local latest = self.latest
@@ -968,10 +969,10 @@ local function is_of(self)
 			if got then ask_size(self) end
 		end }
 end
---: is_function(is_of, { Part }, { controls.Is })
 
 local function make(self)
 	--: is(self, Part)
+	--: returns(elements.Element)
 	self.changes:read("")
 	self.bar.changes:read("wanted")
 	local screen, drawn, wanted = self.shown, self.drawn, self.bar.wanted
@@ -1032,22 +1033,22 @@ local function make(self)
 	-- What is drawn right in a group isn't cut off by it.
 	return { kind = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, round = 0 }, children = { { kind = "group", key = "rows", arrange = arrange, children = children } } }
 end
---: is_function(make, { Part }, { elements.Element })
 
 function Part:element(own_key, grows)
 	--: is(own_key, String)
 	--: is(grows, Optional(Boolean))
+	--: returns(elements.Element)
 	self.grows = grows or false
 	local own = self.make or function() return make(self) end
 	self.make = own
 	return elements.part(own_key, own)
 end
---: is_function(Part.element, { Part, String, Optional(Boolean) }, { elements.Element })
 
 -- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.
 function M.pixels(memory, decode_png)
 	--: is(memory, memories.Memory)
 	--: is(decode_png, Function({ String }, { Optional(paints.Image), Optional(String) }))
+	--: returns(Function({ terminals.PictureData }, { Optional(paints.Image) }))
 	return function(data)
 		--: is(data, terminals.PictureData)
 		if data.kind == "png" then return (decode_png(data.bytes)) end
@@ -1065,6 +1066,5 @@ function M.pixels(memory, decode_png)
 		return { px = px, w = data.width, h = data.height }
 	end
 end
---: is_function(M.pixels, { memories.Memory, Function({ String }, { Optional(paints.Image), Optional(String) }) }, { Function({ terminals.PictureData }, { Optional(paints.Image) }) })
 
 return M

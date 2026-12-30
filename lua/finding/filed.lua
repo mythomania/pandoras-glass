@@ -83,25 +83,26 @@ local SQL = {
 -- The upper bound for a range of all texts with this prefix.
 local function behind(start)
 	--: is(start, String)
+	--: returns(String)
 	return start:sub(1, -2) .. string.char(math.min(255, (start:byte(-1) or 0) + 1))
 end
---: is_function(behind, { String }, { String })
 
 -- Calls f() for each row.
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
+	--: returns()
 	query:each(values, function()
 		f()
 		return nil
 	end)
 end
---: is_function(through, { rows.Query, List(rows.Value), Function({}, {}) }, {})
 
 local File = {}
 File.__index = File
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(Optional(File), Optional(String))
 	local open = options.is_only_read and rows.open_to_read or rows.open
 	local database, why = open(options.library, options.path)
 	if not database then return nil, why end
@@ -154,35 +155,35 @@ function M.open(options)
 	end
 	return self
 end
---: is_function(M.open, { Options }, { Optional(File), Optional(String) })
 
 function File:query(name)
 	--: is(name, String)
+	--: returns(rows.Query)
 	local known = self.queries[name]
 	if known then return known end
 	local made = self.database:query(SQL[name] or error("no such query: " .. name))
 	self.queries[name] = made
 	return made
 end
---: is_function(File.query, { File, String }, { rows.Query })
 
 function File:said(name)
 	--: is(name, String)
+	--: returns(String)
 	local about = self:query("about")
 	if not about:one({ name }) then return "" end
 	return about:text(1) or ("%.0f"):format(about:number(1) or 0)
 end
---: is_function(File.said, { File, String }, { String })
 
 function File:change(f)
 	--: is(f, Function({}, {}))
+	--: returns()
 	if not self.database:change(f) then error("another process is writing to it", 0) end
 end
---: is_function(File.change, { File, Function({}, {}) }, {})
 
 -- The number of a name. If there is none, creates one if is_new, or else returns nil.
 function File:name(name, is_new)
 	--: is(name, String); is(is_new, Boolean)
+	--: returns(Optional(Number))
 	local known = self:query("name")
 	if known:one({ rows.bytes(name) }) then return known:number(1) end
 	if not is_new then return nil end
@@ -190,25 +191,25 @@ function File:name(name, is_new)
 	added:one({ rows.bytes(name) })
 	return added:number(1)
 end
---: is_function(File.name, { File, String, Boolean }, { Optional(Number) })
 
 function File:begin_pass()
+	--: returns(String, Boolean)
 	self:query("clear_there"):run({})
 	return self:said("token"), self:said("is whole") ~= ""
 end
---: is_function(File.begin_pass, { File }, { String, Boolean })
 
 function File:stamps(keys)
 	--: is(keys, List(String))
+	--: returns(List(String))
 	local all, own = {}, self:query("thing")
 	--: is(all, List(String))
 	for i, key in ipairs(keys) do all[i] = own:one({ rows.bytes(key) }) and own:text(2) or "" end
 	return all
 end
---: is_function(File.stamps, { File, List(String) }, { List(String) })
 
 function File:look_up(keys, names)
 	--: is(keys, List(String)); is(names, List(String))
+	--: returns(List(Known))
 	local all, own, wanted = {}, self:query("thing"), {}
 	--: is(all, List(Known)); is(wanted, Set(String))
 	for _, name in ipairs(names) do wanted[name] = true end
@@ -223,10 +224,10 @@ function File:look_up(keys, names)
 	end
 	return all
 end
---: is_function(File.look_up, { File, List(String), List(String) }, { List(Known) })
 
 function File:put(list)
 	--: is(list, List(Thing))
+	--: returns()
 	self:change(function()
 		local known = self:query("thing")
 		for _, one in ipairs(list) do
@@ -244,37 +245,37 @@ function File:put(list)
 		end
 	end)
 end
---: is_function(File.put, { File, List(Thing) }, {})
 
 function File:unread_of(n)
 	--: is(n, Number)
+	--: returns(List(Number))
 	local own, names = self:query("unread_of"), {}
 	--: is(names, List(Number))
 	through(own, { n }, function() names[#names + 1] = own:number(1) end)
 	return names
 end
---: is_function(File.unread_of, { File, Number }, { List(Number) })
 
 function File:set_unread(n, names)
 	--: is(n, Number); is(names, List(String))
+	--: returns()
 	for _, name in ipairs(self:unread_of(n)) do self:query("remove_unread"):run({ n, name }) end
 	for _, name in ipairs(names) do self:query("put_unread"):run({ self:name(name, true) or 0, n }) end
 end
---: is_function(File.set_unread, { File, Number, List(String) }, {})
 
 function File:keep(keys)
 	--: is(keys, List(String))
+	--: returns()
 	local known, there = self:query("thing"), self:query("there")
 	for _, key in ipairs(keys) do
 		local n = known:one({ rows.bytes(key) }) and known:number(1)
 		if n then there:run({ n }) end
 	end
 end
---: is_function(File.keep, { File, List(String) }, {})
 
 -- Calls f(numbers) with batches of all things whose key has this prefix.
 function File:each_below(start, f)
 	--: is(start, String); is(f, Function({ List(Number) }, {}))
+	--: returns()
 	local after, own = "", self:query("below")
 	while true do
 		local some = {}
@@ -287,17 +288,17 @@ function File:each_below(start, f)
 		f(some)
 	end
 end
---: is_function(File.each_below, { File, String, Function({ List(Number) }, {}) }, {})
 
 function File:keep_below(starts)
 	--: is(starts, List(String))
+	--: returns()
 	local there = self:query("there")
 	for _, start in ipairs(starts) do self:each_below(start, function(some) for _, n in ipairs(some) do there:run({ n }) end end) end
 end
---: is_function(File.keep_below, { File, List(String) }, {})
 
 function File:remove(some)
 	--: is(some, List(Number))
+	--: returns()
 	self:change(function()
 		for _, n in ipairs(some) do
 			self.values:put(n, nil)
@@ -306,10 +307,10 @@ function File:remove(some)
 		end
 	end)
 end
---: is_function(File.remove, { File, List(Number) }, {})
 
 function File:take_out(keys, is_tree)
 	--: is(keys, List(String)); is(is_tree, Boolean)
+	--: returns()
 	local some, known = {}, self:query("thing")
 	--: is(some, List(Number))
 	for _, key in ipairs(keys) do
@@ -318,10 +319,10 @@ function File:take_out(keys, is_tree)
 	end
 	if #some > 0 then self:remove(some) end
 end
---: is_function(File.take_out, { File, List(String), Boolean }, {})
 
 function File:end_pass(token, is_all, looked_at)
 	--: is(token, String); is(is_all, Boolean); is(looked_at, Number)
+	--: returns()
 	if is_all then
 		local after, own = 0, self:query("not_there")
 		while true do
@@ -340,44 +341,44 @@ function File:end_pass(token, is_all, looked_at)
 	end)
 	self:query("clear_there"):run({})
 end
---: is_function(File.end_pass, { File, String, Boolean, Number }, {})
 
 function File:unread()
+	--: returns(List(Unread))
 	local all, own = {}, self:query("count_unread")
 	--: is(all, List(Unread))
 	through(own, {}, function() all[#all + 1] = { name = own:text(1) or "", count = own:number(2) or 0, count_failed = own:number(3) or 0 } end)
 	return all
 end
---: is_function(File.unread, { File }, { List(Unread) })
 
 function File:list_unread(count)
 	--: is(count, Number)
+	--: returns(List(String))
 	local all, own = {}, self:query("list_unread")
 	--: is(all, List(String))
 	through(own, { count }, function() all[#all + 1] = own:text(1) end)
 	return all
 end
---: is_function(File.list_unread, { File, Number }, { List(String) })
 
 function File:give_up(key)
 	--: is(key, String)
+	--: returns()
 	local known = self:query("thing")
 	local n = known:one({ rows.bytes(key) }) and known:number(1)
 	if not n then return end
 	self:change(function() for _, name in ipairs(self:unread_of(n)) do self:query("fail_unread"):run({ n, name }) end end)
 end
---: is_function(File.give_up, { File, String }, {})
 
 function File:all_names()
+	--: returns(List(Number))
 	local all, own = {}, self:query("names")
 	--: is(all, List(Number))
 	through(own, {}, function() all[#all + 1] = own:number(1) end)
 	return all
 end
---: is_function(File.all_names, { File }, { List(Number) })
 
 function File:count(names)
 	--: is(names, List(String))
+	--: returns(Number, List(Number))
 	local own, counts = self:query("count"), {}
 	--: is(counts, List(Number))
 	own:one({})
@@ -387,10 +388,10 @@ function File:count(names)
 	end
 	return own:number(1) or 0, counts
 end
---: is_function(File.count, { File, List(String) }, { Number, List(Number) })
 
 function File:search(conditions, below)
 	--: is(conditions, List(property.Condition)); is(below, String)
+	--: returns(Search)
 	local within = nil --: is(within, Optional(by_value.Within))
 	if below ~= "" then
 		local after, own, one = "", self:query("below"), self:query("key_below")
@@ -419,20 +420,23 @@ function File:search(conditions, below)
 		return found, is_end
 	end }
 end
---: is_function(File.search, { File, List(property.Condition), String }, { Search })
 
 function File:unread_text(name)
 	--: is(name, Number)
+	--: returns(property.UnreadText)
 	local own = self:query("name_of")
 	own:one({ name })
 	return { name = own:text(1) or "", read = function() error("nothing is read here", 0) end }
 end
---: is_function(File.unread_text, { File, Number }, { property.UnreadText })
 
-function File:tidy() self:query("tidy"):one({}) end
---: is_function(File.tidy, { File }, {})
+function File:tidy()
+	--: returns()
+	self:query("tidy"):one({})
+end
 
-function File:close() self.database:close() end
---: is_function(File.close, { File }, {})
+function File:close()
+	--: returns()
+	self.database:close()
+end
 
 return M

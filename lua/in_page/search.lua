@@ -28,10 +28,12 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Search)
 	local search, finder = nil, nil --: is(search, Optional(searches.Search)); is(finder, Optional(finders.Finder))
 	-- As pdog.looking does on the computer. ended(whether there are contents that "all" would search besides)
 	local function look_for(words, add, ended, reads)
 		--: is(words, String); is(add, Function({ List(searches.Match) }, {})); is(ended, Function({ Boolean }, {})); is(reads, String)
+		--: returns(results.Running)
 		local steps = results.steps()
 		local function hear(result)
 			--: is(result, results.Result(results.Part(searches.Match)))
@@ -46,11 +48,11 @@ function M.new(o)
 		if search then steps.now(search.find({ words = words, reads = reads }, hear)) else ended(false) end
 		return steps.running
 	end
-	--: is_function(look_for, { String, Function({ List(searches.Match) }, {}), Function({ Boolean }, {}), String }, { results.Running })
 
 	-- Asks a source of the search window that only the computer has.
 	local function ask_there(source, words, copy, add, ended)
 		--: is(source, String); is(words, String); is(copy, Function({ String }, {})); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
+		--: returns(Optional(results.Running))
 		local there = search
 		if not there or not words:find("%S") then
 			ended(nil)
@@ -76,11 +78,11 @@ function M.new(o)
 		steps.now(there.ask({ source = source, words = words }, hear))
 		return steps.running
 	end
-	--: is_function(ask_there, { String, String, Function({ String }, {}), Function({ List(sources.Entry) }, {}), Function({ Optional(String) }, {}) }, { Optional(results.Running) })
 
 	-- got(address): a folder is wanted. list: only what is in it.
 	local function find(from, got, list, into)
 		--: is(from, Optional(Own)); is(got, Optional(Function({ Optional(String) }, {}))); is(list, Optional(finders.Listed)); is(into, Optional(Function({ String }, {})))
+		--: returns()
 		-- Opens what was picked.
 		local function go(at)
 			--: is(at, String)
@@ -89,11 +91,11 @@ function M.new(o)
 		if finder then finder.close() end
 		local function item_of(one, is_first)
 			--: is(one, Found); is(is_first, Boolean)
+			--: returns(palettes.Item)
 			return { is_first = is_first, key = one.at, label = one.name, note = one.note, small = function() return o.small_of(one.at) end, run = function()
 				if got then got(one.at) else go(one.at) end
 			end }
 		end
-		--: is_function(item_of, { Found, Boolean }, { palettes.Item })
 		-- As pdog.program has them on the computer.
 		local searched = {} --: is(searched, List(sources.Source))
 		local function add_source(id, is_at_once, begin)
@@ -193,10 +195,8 @@ function M.new(o)
 		if not mine then o.log(why or "") end
 		finder = mine
 	end
-	--: is_function(find, { Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.Listed), Optional(Function({ String }, {})) }, {})
 
 	return { find = find, set_there = function(there) search = there end }
 end
---: is_function(M.new, { Options }, { Search })
 
 return M

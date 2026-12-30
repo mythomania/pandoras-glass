@@ -20,20 +20,20 @@ local reading = {}
 
 function reading.SuayayayaytE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_uayayayayt)
 	from:struct()
 	local struct = { item1 = from:u(), item2 = from:ay(), item3 = from:ay(), item4 = from:ay(), item5 = from:ay(), item6 = from:t() }
 	--: is(struct, Struct_uayayayayt)
 	return struct
 end
---: is_function(reading.SuayayayaytE, { wire.Reader }, { Struct_uayayayayt })
 
 function reading.aSuayayayaytE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_uayayayayt))
 	local list = wire.items(from, 8, reading.SuayayayaytE)
 	--: is(list, List(Struct_uayayayayt))
 	return list
 end
---: is_function(reading.aSuayayayaytE, { wire.Reader }, { List(Struct_uayayayayt) })
 
 function read.Leases(object, options, done)
 	--: is(object, services.Object)
@@ -78,6 +78,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -92,7 +93,6 @@ local function read_onto(old, from)
 		PoolOffset = calls.newer(all.PoolOffset, old.PoolOffset)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

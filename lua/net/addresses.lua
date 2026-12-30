@@ -16,6 +16,7 @@ local PORTS = { http = 80, https = 443, ftp = 21 }
 -- RFC 3986, section 5.2.4.
 local function without_dots(path)
 	--: is(path, String)
+	--: returns(String)
 	local all, is_open = {}, false
 	--: is(all, List(String))
 	for part in (path .. "/"):gmatch("([^/]*)/") do
@@ -24,29 +25,29 @@ local function without_dots(path)
 	end
 	return table.concat(all, "/") .. (is_open and "/" or "")
 end
---: is_function(without_dots, { String }, { String })
 
 local function split(text)
 	--: is(text, String)
+	--: returns(String, Optional(String), Optional(String))
 	local before, fragment = text:match("^([^#]*)#(.*)$")
 	local rest = before or text
 	local path, query = rest:match("^([^?]*)%?(.*)$")
 	return path or rest, query, fragment
 end
---: is_function(split, { String }, { String, Optional(String), Optional(String) })
 
 local function clean(text)
 	--: is(text, String)
+	--: returns(String)
 	-- As browsers do it: what can't be in one is written so that it can.
 	return (text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[\r\n\t]", ""):gsub("[%z\1-\32\"<>\127-\255]", function(one)
 		--: is(one, String)
 		return ("%%%02X"):format(one:byte() or 0)
 	end))
 end
---: is_function(clean, { String }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Optional(Address))
 	local scheme, rest = clean(text):match("^(%a[%w+.-]*):(.*)$")
 	if not scheme or not rest then return nil end
 	scheme = scheme:lower()
@@ -62,26 +63,26 @@ function M.read(text)
 	if PORTS[scheme] and (host == "" or not (host:find("^[%w%-._~!$&'()*+,;=]+$") or host:find("^%[[%x:.]+%]$"))) then return nil end
 	return { scheme = scheme, login = login, host = host, port = tonumber(port or "") or PORTS[scheme], path = path == "" and "/" or without_dots(path), query = query, fragment = fragment }
 end
---: is_function(M.read, { String }, { Optional(Address) })
 
 function M.write(address)
 	--: is(address, Address)
+	--: returns(String)
 	local port, login, query, fragment = address.port, address.login, address.query, address.fragment
 	return address.scheme .. ":" .. ((address.host ~= "" or address.scheme == "file") and "//" .. (login and login .. "@" or "") .. address.host .. (port and port ~= PORTS[address.scheme] and (":%d"):format(port) or "") or "")
 		.. address.path .. (query and "?" .. query or "") .. (fragment and "#" .. fragment or "")
 end
---: is_function(M.write, { Address }, { String })
 
 function M.target(address)
 	--: is(address, Address)
+	--: returns(String)
 	local query = address.query
 	return address.path .. (query and "?" .. query or "")
 end
---: is_function(M.target, { Address }, { String })
 
 function M.inside(base, text)
 	--: is(base, Address)
 	--: is(text, String)
+	--: returns(Optional(Address))
 	local whole = M.read(text)
 	if whole then return whole end
 	if text:find("^%s*%a[%w+.-]*:") then return nil end
@@ -96,6 +97,5 @@ function M.inside(base, text)
 	else own.path = without_dots(path) end
 	return own
 end
---: is_function(M.inside, { Address, String }, { Optional(Address) })
 
 return M

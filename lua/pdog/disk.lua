@@ -22,21 +22,22 @@ local M = {}
 function M.folder_at(reach, path)
 	--: is(reach, reaching.Reach)
 	--: is(path, String)
+	--: returns(String)
 	return reach.way_of("open", "open_folder", { is = "object", fields = { path = path } })
 end
---: is_function(M.folder_at, { reaching.Reach, String }, { String })
 
 function M.at_of(reach, path)
 	--: is(reach, reaching.Reach)
 	--: is(path, String)
+	--: returns(String)
 	local place, name = path:match("^(.*)/([^/]+)/*$")
 	if not place or not name then return M.folder_at(reach, path) end
 	return thing.in_folder(reach, M.folder_at(reach, place == "" and "/" or place), name)
 end
---: is_function(M.at_of, { reaching.Reach, String }, { String })
 
 local function path_of(at)
 	--: is(at, String)
+	--: returns(Optional(String))
 	local opened, rest = at:match("^open/open_folder=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
@@ -50,17 +51,17 @@ local function path_of(at)
 	end
 	return path == "" and "/" or path
 end
---: is_function(path_of, { String }, { Optional(String) })
 function M.inside_at(reach, path, within)
 	--: is(reach, reaching.Reach); is(path, String); is(within, List(String))
+	--: returns(String)
 	local items = {} --: is(items, List(json.Json))
 	for i, one in ipairs(within) do items[i] = one end
 	return reach.way_of("open", "open_inside", { is = "object", fields = { path = path, within = { is = "list", items = items } } })
 end
---: is_function(M.inside_at, { reaching.Reach, String, List(String) }, { String })
 
 function M.inside_of(at)
 	--: is(at, String)
+	--: returns(Optional(Inside))
 	local opened, rest = at:match("^open/open_inside=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
@@ -78,16 +79,16 @@ function M.inside_of(at)
 	end
 	return { path = path, within = within, names = names }
 end
---: is_function(M.inside_of, { String }, { Optional(Inside) })
 
 function M.place_at(reach, address)
 	--: is(reach, reaching.Reach); is(address, String)
+	--: returns(String)
 	return reach.way_of("open", "open_place", { is = "object", fields = { address = address } })
 end
---: is_function(M.place_at, { reaching.Reach, String }, { String })
 
 function M.place_of(at)
 	--: is(at, String)
+	--: returns(Optional(Place))
 	local opened, rest = at:match("^open/open_place=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
 	local given = json.read_any(percent.decoded(opened))
@@ -101,10 +102,10 @@ function M.place_of(at)
 	end
 	return { address = address, names = names }
 end
---: is_function(M.place_of, { String }, { Optional(Place) })
 
 function M.inside_at_of(reach, at)
 	--: is(reach, reaching.Reach); is(at, String)
+	--: returns(Optional(String))
 	local path, inside = M.path_of(at), M.inside_of(at)
 	if path then return M.inside_at(reach, path, {}) end
 	if not inside or #inside.names == 0 then return nil end
@@ -113,12 +114,12 @@ function M.inside_at_of(reach, at)
 	within[#within + 1] = table.concat(inside.names, "/")
 	return M.inside_at(reach, inside.path, within)
 end
---: is_function(M.inside_at_of, { reaching.Reach, String }, { Optional(String) })
 
 -- A window asks this of each of its things whenever it shows itself, and reading the address costs: the last answers are kept. elsewhere: those that aren't on the disk.
 local known, elsewhere, count, MOST_KNOWN = {}, {}, 0, 2000 --: is(known, Map(String, String)); is(elsewhere, Set(String))
 function M.path_of(at)
 	--: is(at, String)
+	--: returns(Optional(String))
 	if elsewhere[at] then return nil end
 	local path = known[at]
 	if path then return path end
@@ -127,6 +128,5 @@ function M.path_of(at)
 	if path then known[at] = path else elsewhere[at] = true end
 	return path
 end
---: is_function(M.path_of, { String }, { Optional(String) })
 
 return M

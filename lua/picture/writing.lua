@@ -34,14 +34,16 @@ local MOST_SIDE, MOST_PICTURES = 65535, 2 ^ 16
 
 local function four(n)
 	--: is(n, Number)
+	--: returns(String)
 	return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 2 ^ 24) % 256)
 end
---: is_function(four, { Number }, { String })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Writing)
 	local function begin(what)
 		--: is(what, What)
+		--: returns(Optional(Job), Optional(String))
 		local library, missing = o.library()
 		if not library then return nil, missing end
 		if not FORMATS[what.format] then return nil, "this format can't be written" end
@@ -53,14 +55,15 @@ function M.new(o)
 		if not file then return nil, why end
 		local count, is_over, process = 0, false, nil --: is(process, Optional(processes.Process))
 		local function drop()
+			--: returns()
 			if is_over then return end
 			is_over = true
 			if process then process:close() end
 			file:close()
 		end
-		--: is_function(drop, {}, {})
 		local function add(pixels, duration_ms)
 			--: is(pixels, memories.Bytes); is(duration_ms, Number)
+			--: returns(Optional(Boolean), Optional(String))
 			if is_over or process then return nil, "it's over" end
 			if pixels:size() ~= w * h * 4 or count >= MOST_PICTURES then return nil, "an image of another size, or too many" end
 			local ok, trouble = file:write(o.memory.view(four(math.max(0, math.min(2 ^ 31 - 1, math.floor(duration_ms + 0.5))))))
@@ -77,15 +80,15 @@ function M.new(o)
 			count = count + 1
 			return true
 		end
-		--: is_function(add, { memories.Bytes, Number }, { Optional(Boolean), Optional(String) })
 		local function finish(told)
 			--: is(told, Told)
+			--: returns(results.Running)
 			local function fail(trouble)
 				--: is(trouble, Optional(String))
+				--: returns()
 				drop()
 				told(nil, trouble or "the image can't be written")
 			end
-			--: is_function(fail, { Optional(String) }, {})
 			local running = { stop = function()
 				if not is_over then fail("it was stopped") end
 			end } --: is(running, results.Running)
@@ -114,17 +117,14 @@ function M.new(o)
 			end)
 			return running
 		end
-		--: is_function(finish, { Told }, { results.Running })
 		local job = { add = add, finish = finish, drop = drop } --: is(job, Job)
 		return job
 	end
-	--: is_function(begin, { What }, { Optional(Job), Optional(String) })
 	local out = { has = function(format) return FORMATS[format] == true and o.library() ~= nil end, missing = function()
 		local _, why = o.library()
 		return why
 	end, begin = begin } --: is(out, Writing)
 	return out
 end
---: is_function(M.new, { Options }, { Writing })
 
 return M

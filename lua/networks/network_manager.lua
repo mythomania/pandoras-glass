@@ -58,11 +58,15 @@ local function has(flags, bit)
 	--: is(bit, Number)
 	return math.floor(flags / bit) % 2 == 1
 end
-local function text(value) return values.variant("s", values.text(value)) end
---: is_function(text, { String }, { values.Variant })
+local function text(value)
+	--: is(value, String)
+	--: returns(values.Variant)
+	return values.variant("s", values.text(value))
+end
 
 local function protection_of(point)
 	--: is(point, bus_objects.Properties)
+	--: returns(networks.Protection, Optional(String))
 	local keys, either = bus_objects.number(point, "RsnFlags") or 0, bus_objects.number(point, "WpaFlags") or 0
 	if has(keys, KEY_ACCOUNT) or has(either, KEY_ACCOUNT) then return "account", "account" end
 	if has(keys, KEY_PSK) or has(either, KEY_PSK) then return "password", "psk" end
@@ -71,7 +75,6 @@ local function protection_of(point)
 	if has(bus_objects.number(point, "Flags") or 0, PRIVACY) then return "unsafe", "wep" end
 	return "nothing", nil
 end
---: is_function(protection_of, { bus_objects.Properties }, { networks.Protection, Optional(String) })
 
 -- The part of a profile that has the password.
 local function secured(settings, key, login)
@@ -106,6 +109,7 @@ return function(tools, bus)
 		--: is(way, Way)
 		--: is(login, Optional(results.Login))
 		--: is(told, results.Told(networks.Joined))
+		--: returns(results.Running)
 		local steps, is_over, path, made = results.steps(), false, nil, nil
 		--: is(path, Optional(String)); is(made, Optional(String))
 		-- What was said of each before anybody knew which one is ours.
@@ -118,6 +122,7 @@ return function(tools, bus)
 		local expire = function() end
 		local function finish(result)
 			--: is(result, results.Result(networks.Joined))
+			--: returns()
 			if is_over then return end
 			is_over = true
 			stop_hearing()
@@ -134,7 +139,6 @@ return function(tools, bus)
 			end
 			told(result)
 		end
-		--: is_function(finish, { results.Result(networks.Joined) }, {})
 		local function need(is_first)
 			--: is(is_first, Boolean)
 			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return join(way, own, tell) end }
@@ -219,32 +223,31 @@ return function(tools, bus)
 			finish({ is = "unclear", why = "it was stopped on the way" })
 		end }
 	end
-	--: is_function(join, { Way, Optional(results.Login), results.Told(networks.Joined) }, { results.Running })
 
 	local function leave(active)
 		--: is(active, Optional(Active))
+		--: returns(Optional(Function({ results.Told(Nothing) }, { results.Running })))
 		if not active then return nil end
 		return function(told) return bus_outcomes.tell_done(function(done) return manager_made.call.DeactivateConnection(manager, active.path, OPTIONS, done) end, told) end
 	end
-	--: is_function(leave, { Optional(Active) }, { Optional(Function({ results.Told(Nothing) }, { results.Running })) })
 	-- Several profiles can be for the same network.
 	local function forget(profiles)
 		--: is(profiles, List(Profile))
+		--: returns(Optional(Function({ results.Told(Nothing) }, { results.Running })))
 		if #profiles == 0 then return nil end
 		return function(told)
 			local steps, at = results.steps(), 0
 			local function next_one()
+				--: returns()
 				at = at + 1
 				local one = profiles[at]
 				if not one then return told(results.nothing) end
 				bus_outcomes.ask(steps, true, function(done) return connection_made.call.Delete(service.object(one.path), OPTIONS, done) end, told, function() next_one() end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 			return steps.running
 		end
 	end
-	--: is_function(forget, { List(Profile) }, { Optional(Function({ results.Told(Nothing) }, { results.Running })) })
 
 	local function read_profiles(steps, objects, fail, next_)
 		--: is(steps, results.Steps)
@@ -254,6 +257,7 @@ return function(tools, bus)
 		local left, all = bus_objects.each(objects, connection_made.NAME), {}
 		--: is(all, List(Profile))
 		local function next_one()
+			--: returns()
 			local one = table.remove(left, 1)
 			if not one then return next_(all) end
 			bus_outcomes.ask(steps, false, function(done) return connection_made.call.GetSettings(service.object(one.path), OPTIONS, done) end, function(trouble)
@@ -266,12 +270,12 @@ return function(tools, bus)
 				next_one()
 			end)
 		end
-		--: is_function(next_one, {}, {})
 		next_one()
 	end
 
 	local function list(told)
 		--: is(told, results.Told(List(networks.Network)))
+		--: returns(results.Running)
 		local steps = results.steps()
 		bus_objects.find(steps, root, told, function(objects)
 			read_profiles(steps, objects, told, function(profiles)
@@ -353,7 +357,6 @@ return function(tools, bus)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { results.Told(List(networks.Network)) }, { results.Running })
 
 	local function look_around(told)
 		--: is(told, results.Told(Nothing))
@@ -362,6 +365,7 @@ return function(tools, bus)
 			local left = bus_objects.each(objects, wireless_made.NAME)
 			if #left == 0 then return told(results.failed("there is no Wi-Fi here")) end
 			local function next_one()
+				--: returns()
 				local one = table.remove(left, 1)
 				if not one then return told(results.nothing) end
 				local device, before, none = service.object(one.path), bus_objects.number(one.own, "LastScan") or -1, {}
@@ -392,7 +396,6 @@ return function(tools, bus)
 					end, told, function() next_one() end)
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end)
 		return steps.running

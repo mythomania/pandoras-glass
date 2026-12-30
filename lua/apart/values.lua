@@ -44,6 +44,7 @@ end
 
 local function put(out, value)
 	--: is(out, List(String)); is(value, Value)
+	--: returns()
 	if type(value) == "string" then
 		out[#out + 1] = "s"
 		put_text(out, value)
@@ -78,7 +79,6 @@ local function put(out, value)
 		out[#out + 1] = "d" .. length(value.index)
 	end
 end
---: is_function(put, { List(String), Value }, {})
 
 function values.write(message)
 	--: is(message, Message)
@@ -98,17 +98,17 @@ local Reader = {}
 Reader.__index = Reader
 
 local function nonsense()
+	--: returns(Number)
 	error("it sent nonsense", 0)
 end
---: is_function(nonsense, {}, { Number })
 
 function Reader:number()
+	--: returns(Number)
 	local a, b, c, d = self.bytes:byte(self.at, self.at + 3)
 	if not a or not b or not c or not d then return nonsense() end
 	self.at = self.at + 4
 	return ((a * 256 + b) * 256 + c) * 256 + d
 end
---: is_function(Reader.number, { Reader }, { Number })
 
 function Reader:text()
 	local count = self:number()
@@ -120,6 +120,7 @@ end
 
 function Reader:value(depth)
 	--: is(depth, Number)
+	--: returns(Value)
 	self.count = self.count + 1
 	if depth > DEEPEST or self.count > MOST_VALUES then nonsense() end
 	local tag = self.bytes:sub(self.at, self.at)
@@ -160,7 +161,6 @@ function Reader:value(depth)
 	end
 	return nonsense()
 end
---: is_function(Reader.value, { Reader, Number }, { Value })
 
 local function read_message(text)
 	--: is(text, String)
@@ -183,6 +183,7 @@ function values.unpacked(text)
 end
 
 function values.reader()
+	--: returns(Function({ String }, { Optional(List(Message)), Optional(String) }))
 	local parts, have, need = {}, 0, 4
 	--: is(parts, List(String))
 	return function(bytes)
@@ -215,6 +216,5 @@ function values.reader()
 		return messages
 	end
 end
---: is_function(values.reader, {}, { Function({ String }, { Optional(List(Message)), Optional(String) }) })
 
 return values

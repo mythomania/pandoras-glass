@@ -87,6 +87,7 @@ return function(o)
 
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		--: returns()
 		local playing = playing_of[around]
 		local track = playing and playing.track()
 		if not playing or not track then return told(nil) end
@@ -105,12 +106,12 @@ return function(o)
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
 			local function go_to(p)
 				--: is(p, controls.Press)
+				--: returns()
 				local plane = placed and placed.plane
 				if not plane then return end
 				local column = (p.x - plane.left) / plane:shows()
 				if column >= 0 and column <= width then playing.go(column * of.per / of.rate) end
 			end
-			--: is_function(go_to, { controls.Press }, {})
 			-- As `around`, but with a plane and a state of its own, and a click that goes to a time instead of what "content:click" is bound to.
 			local derived = { is_draft = around.is_draft, tried_background = around.tried_background, timers = around.timers, click = go_to, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock,
 				opens = around.opens, link_to = around.link_to, follow_link = around.follow_link, confirm = around.confirm, frame = around.frame, make_room = around.make_room, window_size = around.window_size,
@@ -129,6 +130,7 @@ return function(o)
 			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
 			local function laid(text)
 				--: is(text, String)
+				--: returns(layouts.Layout)
 				local known = texts[text]
 				if known then return known end
 				if kept_texts >= MOST_TEXTS then texts, kept_texts = {}, 0 end
@@ -136,24 +138,24 @@ return function(o)
 				texts[text], kept_texts = new, kept_texts + 1
 				return new
 			end
-			--: is_function(laid, { String }, { layouts.Layout })
 			local function mark(list, x, y, w, h)
 				--: is(list, display_list.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+				--: returns()
 				list:fill(x - EDGE, y - EDGE, w + 2 * EDGE, h + 2 * EDGE, DARK)
 				list:fill(x, y, w, h, LINE)
 			end
-			--: is_function(mark, { display_list.DisplayList, Number, Number, Number, Number }, {})
 			-- w, h: the size of the whole picture. part: what is seen of it.
 			local function label(list, rows, w, h, part)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
+				--: returns()
 				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
 				local low = scales.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
 				local high = scales.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)
 					--: is(hz, Number)
+					--: returns(Number)
 					return (1 - scales.height(rows, rate, hz)) * h
 				end
-				--: is_function(place, { Number }, { Number })
 				local values = rows == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or scales.rounds(low, high, place, APART_HZ)
 				for _, hz in ipairs(values) do
 					local y = place(hz)
@@ -177,7 +179,6 @@ return function(o)
 					end
 				end
 			end
-			--: is_function(label, { display_list.DisplayList, String, Number, Number, controls.Box }, {})
 			-- Where the pointer is on the picture, in its columns and rows as it's seen first.
 			local over, over_x, over_y = changes.new(), nil, nil --: is(over_x, Optional(Number)); is(over_y, Optional(Number))
 			on.plane:tell(function(x, y)
@@ -201,6 +202,7 @@ return function(o)
 			look_for_peaks()
 			local function tiles(rows, colors)
 				--: is(rows, String); is(colors, String)
+				--: returns(larges.Large)
 				local now, name = inner, rows .. " " .. colors .. (peaks and " clipped" or "")
 				if now and look == name then return now end
 				if now then now:stop() end
@@ -208,7 +210,6 @@ return function(o)
 				inner, look, is_followed = new, name, false
 				return new
 			end
-			--: is_function(tiles, { String, String }, { larges.Large })
 			local function paint(list, w, h, part, scale)
 				--: is(list, display_list.DisplayList); is(w, Number); is(h, Number); is(part, controls.Box); is(scale, Number)
 				if is_closed or w <= 0 or h <= 0 then return end
@@ -277,14 +278,13 @@ return function(o)
 			told(view)
 		end)
 	end
-	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
 	-- A video with sound has the view as well, and opens as the video whatever the setting for audio files says.
 	local function kind_of(around)
 		--: is(around, way.Around)
+		--: returns(Optional(also.Kind))
 		return kinds.of(around.thing.name) == "audio" and AUDIO or nil
 	end
-	--: is_function(kind_of, { way.Around }, { Optional(also.Kind) })
 	local other = { as = "spectrogram", action = "as_spectrogram", open = open, offers = function(around, _, hear)
 		local playing = playing_of[around]
 		hear(playing ~= nil and playing.track() ~= nil)

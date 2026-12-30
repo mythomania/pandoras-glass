@@ -26,6 +26,7 @@ local NAMES = "adoption01 adoption02 blocks comments01 doctype01 domjs-unsafe en
 -- What a test expects, without what isn't in our trees.
 local function expected(text)
 	--: is(text, String)
+	--: returns(String)
 	local lines, says, depth = {}, "", -1
 	--: is(lines, List(Line))
 	local function done()
@@ -43,11 +44,11 @@ local function expected(text)
 	done()
 	return joined(lines)
 end
---: is_function(expected, { String }, { String })
 
 -- The parts of a file, each from its "#data" on.
 local function tests_in(file)
 	--: is(file, String)
+	--: returns(List(String))
 	local tests, from = {}, 1
 	--: is(tests, List(String))
 	file = "\n" .. file
@@ -59,7 +60,6 @@ local function tests_in(file)
 		from = start + 6
 	end
 end
---: is_function(tests_in, { String }, { List(String) })
 
 -- The standard has a <selectedcontent> show a copy of the option that is chosen. We don't make it.
 local DIFFERENT = { ["webkit02 45"] = true, ["webkit02 46"] = true, ["webkit02 47"] = true, ["webkit02 48"] = true }
@@ -102,23 +102,23 @@ local STATES = { ["Data state"] = "data", ["PLAINTEXT state"] = "plain", ["RCDAT
 
 local function pairs_of(attributes)
 	--: is(attributes, Map(String, String))
+	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	for name, value in pairs(attributes) do all[#all + 1] = name .. "=" .. value end
 	table.sort(all)
 	return table.concat(all, " ")
 end
---: is_function(pairs_of, { Map(String, String) }, { String })
 
 -- "\\u0000" within a text, as some of the tests write what JSON can't say.
 local function unescaped(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\\u(%x%x%x%x)", function(digits)
 		--: is(digits, String)
 		return utf8.char(tonumber(digits, 16) or 0)
 	end))
 end
---: is_function(unescaped, { String }, { String })
 
 function T.tokens_are_those_of_the_standard()
 	local right, wrong = 0, {}
@@ -137,9 +137,9 @@ function T.tokens_are_those_of_the_standard()
 			local fields = test.fields
 			local function said(value)
 				--: is(value, Optional(json.Json))
+				--: returns(String)
 				return fields.doubleEscaped and unescaped(text_in(value)) or text_in(value)
 			end
-			--: is_function(said, { Optional(json.Json) }, { String })
 			local wanted, last = {}, ""
 			--: is(wanted, List(String))
 			for _, token in ipairs(list_in(fields.output)) do
@@ -197,9 +197,9 @@ end
 
 local function quiet(source)
 	--: is(source, String)
+	--: returns(String)
 	return html.written(html.quieted((html.read(source))).root)
 end
---: is_function(quiet, { String }, { String })
 
 function T.a_quieted_page_keeps_what_is_shown()
 	eq(quiet('<!doctype html><meta charset=latin1><meta http-equiv=refresh content="0;url=x"><base href=x><link rel=stylesheet href=x><title>A&B</title><style>a > b { c: "<b>" }</style><script>x()</script><body onload=x()>' ..

@@ -25,6 +25,7 @@ return function(o)
 	local reader, library, network = o.pdf.reader, o.pdf.library, o.network
 	local noted, running, trouble = changes.new(), nil, nil --: is(running, Optional(results.Running)); is(trouble, Optional(String))
 	local function fetch()
+		--: returns()
 		if not library or not network or running then return end
 		local web = network
 		trouble = nil
@@ -46,7 +47,6 @@ return function(o)
 		end)
 		noted:wrote("")
 	end
-	--: is_function(fetch, {}, {})
 	local own = { changes = noted, state = function()
 		noted:read("")
 		if not library then return "none", nil end

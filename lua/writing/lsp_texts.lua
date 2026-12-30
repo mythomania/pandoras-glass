@@ -12,6 +12,7 @@ local MOST_BYTES, MOST_HEAD = 32 * 2 ^ 20, 4096
 
 function M.framed(emit, fail)
 	--: is(emit, Function({ String }, {})); is(fail, Function({}, {}))
+	--: returns(Function({ String }, {}))
 	-- wanted: how many bytes there have to be before there is anything to do.
 	local parts, size, wanted, is_over = {}, 0, 0, false
 	--: is(parts, List(String))
@@ -43,19 +44,28 @@ function M.framed(emit, fail)
 		end
 	end
 end
---: is_function(M.framed, { Function({ String }, {}), Function({}, {}) }, { Function({ String }, {}) })
 
-function M.frame(message) return "Content-Length: " .. #message .. "\r\n\r\n" .. message end
---: is_function(M.frame, { String }, { String })
+function M.frame(message)
+	--: is(message, String)
+	--: returns(String)
+	return "Content-Length: " .. #message .. "\r\n\r\n" .. message
+end
 
-function M.escaped(path) return (path:gsub("[^%w/._~-]", function(sign) return ("%%%02X"):format(sign:byte() or 0) end)) end
---: is_function(M.escaped, { String }, { String })
+function M.escaped(path)
+	--: is(path, String)
+	--: returns(String)
+	return (path:gsub("[^%w/._~-]", function(sign) return ("%%%02X"):format(sign:byte() or 0) end))
+end
 
-function M.plain(uri) return (uri:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)) end
---: is_function(M.plain, { String }, { String })
+function M.plain(uri)
+	--: is(uri, String)
+	--: returns(String)
+	return (uri:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end))
+end
 
 function M.lines(text)
 	--: is(text, String)
+	--: returns(List(Number))
 	local starts, at = { 1 }, 1
 	while true do
 		local stop = text:find("[\r\n]", at)
@@ -64,19 +74,19 @@ function M.lines(text)
 		starts[#starts + 1] = at
 	end
 end
---: is_function(M.lines, { String }, { List(Number) })
 
 -- The last byte of a line, without its end.
 local function end_of(text, lines, line)
 	--: is(text, String); is(lines, List(Number)); is(line, Number)
+	--: returns(Number)
 	local following = lines[line + 1]
 	if not following then return #text end
 	return following - (text:sub(following - 2, following - 1) == "\r\n" and 3 or 2)
 end
---: is_function(end_of, { String, List(Number), Number }, { Number })
 
 function M.position_of(text, lines, byte, is_utf8)
 	--: is(text, String); is(lines, List(Number)); is(byte, Number); is(is_utf8, Boolean)
+	--: returns(Number, Number)
 	local low, high = 1, #lines
 	while low < high do
 		local middle = math.ceil((low + high) / 2)
@@ -88,10 +98,10 @@ function M.position_of(text, lines, byte, is_utf8)
 	for first in before:gmatch("[%z\1-\127\194-\244][\128-\191]*") do if type(first) == "string" then character = character + (#first == 4 and 2 or 1) end end
 	return low - 1, character
 end
---: is_function(M.position_of, { String, List(Number), Number, Boolean }, { Number, Number })
 
 function M.byte_of(text, lines, line, character, is_utf8)
 	--: is(text, String); is(lines, List(Number)); is(line, Number); is(character, Number); is(is_utf8, Boolean)
+	--: returns(Number)
 	local start = lines[line + 1]
 	if not start then return line < 0 and 0 or #text end
 	local ends, left = end_of(text, lines, line + 1), math.max(0, character)
@@ -104,6 +114,5 @@ function M.byte_of(text, lines, line, character, is_utf8)
 	end
 	return math.min(at - 1, ends)
 end
---: is_function(M.byte_of, { String, List(Number), Number, Number, Boolean }, { Number })
 
 return M

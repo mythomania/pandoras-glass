@@ -43,9 +43,12 @@ end
 -- What there is to know of a face, by the size.
 local function metrics_of(primary)
 	--: is(primary, Face)
+	--: returns(Function({ Number }, { Metrics }))
 	local made = {}
 	--: is(made, Map(Number, Metrics))
 	local function width_of(cp, size)
+		--: is(cp, Number); is(size, Number)
+		--: returns(Optional(Number))
 		local glyph = primary.font:glyph(cp)
 		if not glyph then return nil end
 		local wide = nil
@@ -53,7 +56,6 @@ local function metrics_of(primary)
 		primary.font:shape(string.char(cp), 0, 1, false, "Latn", nil, function(_, _, advance) wide = advance end)
 		return wide and wide * size / primary.units or nil
 	end
-	--: is_function(width_of, { Number, Number }, { Optional(Number) })
 	return function(size)
 		--: is(size, Number)
 		local own = made[size]
@@ -70,10 +72,10 @@ local function metrics_of(primary)
 		return own
 	end
 end
---: is_function(metrics_of, { Face }, { Function({ Number }, { Metrics }) })
 
 function M.of_lists(list_of)
 	--: is(list_of, Function({ List(String) }, { layouts.Fonts }))
+	--: returns(Fonts)
 	local known, count = {}, 0 --: is(known, Map(layouts.Fonts, Font))
 	return { of = function(families, weight, is_italic)
 		local list, is_bold = list_of(families), weight >= 600
@@ -88,10 +90,10 @@ function M.of_lists(list_of)
 		return font
 	end }
 end
---: is_function(M.of_lists, { Function({ List(String) }, { layouts.Fonts }) }, { Fonts })
 
 function M.new(all, options)
 	--: is(all, All); is(options, Options)
+	--: returns(Fonts)
 	local known, faces, count = {}, {}, 0
 	--: is(known, Map(String, Font)); is(faces, Map(String, List(fonts.Record)))
 
@@ -109,6 +111,7 @@ function M.new(all, options)
 
 	local function best(records, weight, is_italic)
 		--: is(records, List(fonts.Record)); is(weight, Number); is(is_italic, Boolean)
+		--: returns(Optional(fonts.Record))
 		local found, lowest = nil, math.huge
 		--: is(found, Optional(fonts.Record))
 		for _, record in ipairs(records) do
@@ -117,10 +120,10 @@ function M.new(all, options)
 		end
 		return found
 	end
-	--: is_function(best, { List(fonts.Record), Number, Boolean }, { Optional(fonts.Record) })
 
 	local function make(families, weight, is_italic)
 		--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
+		--: returns(Font)
 		local list, seen = {}, {}
 		--: is(list, List(Face)); is(seen, Set(Number))
 		local is_slanted, is_thickened = is_italic, weight >= 600
@@ -148,7 +151,6 @@ function M.new(all, options)
 		count = count + 1
 		return { id = count, list = all.list(list, { system = true, last = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics_of(primary) }
 	end
-	--: is_function(make, { List(String), Number, Boolean }, { Font })
 
 	local function of(families, weight, is_italic)
 		--: is(families, List(String)); is(weight, Number); is(is_italic, Boolean)
@@ -162,6 +164,5 @@ function M.new(all, options)
 	end
 	return { of = of }
 end
---: is_function(M.new, { All, Options }, { Fonts })
 
 return M

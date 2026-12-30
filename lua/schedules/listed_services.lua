@@ -36,19 +36,20 @@ local STOPS = { running = true, starting = true, ["waits to try again"] = true }
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
 local function key_of(scope, name)
 	--: is(scope, String); is(name, String)
+	--: returns(String)
 	return scope .. "." .. name:gsub("[^%w.-]", function(one) return ("_%02x"):format(one:byte() or 0) end)
 end
---: is_function(key_of, { String, String }, { String })
 
 local function text(name, value)
 	--: is(name, String); is(value, String)
+	--: returns(property.Text)
 	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
---: is_function(text, { String, String }, { property.Text })
 
 local function row_of(scope, seen)
 	--: is(scope, String); is(seen, sources.Seen)
+	--: returns(rows.Row)
 	local service, phase, starts = seen.service, seen.phase, seen.starts
 	local all = { text(property.names.title, service.name), text("scope", scope) } --: is(all, List(property.Property))
 	local about, since = service.about, seen.since_unix_seconds
@@ -59,16 +60,17 @@ local function row_of(scope, seen)
 	local at_start = service.at_start
 	local function choose(whether)
 		--: is(whether, Boolean)
+		--: returns(Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
 		if not at_start or starts ~= not whether then return nil end
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			return at_start.change(whether, told)
 		end
 	end
-	--: is_function(choose, { Boolean }, { Optional(Function({ results.Told(results.Nothing) }, { results.Running })) })
 	-- What the init system or its tool refuses is said in its words, after what was tried on which service.
 	local function say(verb, act)
 		--: is(verb, String); is(act, Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
+		--: returns(Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
 		if not act then return nil end
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
@@ -78,7 +80,6 @@ local function row_of(scope, seen)
 			end)
 		end
 	end
-	--: is_function(say, { String, Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }, { Optional(Function({ results.Told(results.Nothing) }, { results.Running })) })
 	-- Of one whose state nobody says, nothing is known that would rule anything out.
 	local row = { key = key_of(scope, service.name), name = service.name, properties = all,
 		start_service = say("start", (not phase or STARTS[phase]) and service.start or nil),
@@ -88,7 +89,6 @@ local function row_of(scope, seen)
 	--: is(row, rows.Row)
 	return row
 end
---: is_function(row_of, { String, sources.Seen }, { rows.Row })
 
 return function(options)
 	--: is(options, Options)
@@ -101,14 +101,15 @@ return function(options)
 	-- Every source's services, as rows; and of the sources that couldn't be listed, why.
 	local function look(done)
 		--: is(done, Function({ List(rows.Row), List(results.Loss) }, { }))
+		--: returns(results.Running)
 		local found, losses, left = {}, {}, #all --: is(found, List(rows.Row)); is(losses, List(results.Loss))
 		local runs = {} --: is(runs, List(results.Running))
 		local new = {} --: is(new, Map(String, Known))
 		local function finish()
+			--: returns()
 			known, is_listed = new, true
 			done(found, losses)
 		end
-		--: is_function(finish, {}, {})
 		if left == 0 then tools.wake(finish, tools.now_ms()) end
 		for i, one in ipairs(all) do
 			runs[i] = one.source.list(function(listed)
@@ -128,15 +129,15 @@ return function(options)
 		end
 		return { stop = function() for _, run in ipairs(runs) do run.stop() end end }
 	end
-	--: is_function(look, { Function({ List(rows.Row), List(results.Loss) }, {}) }, { results.Running })
 
 	local function tell(changes)
 		--: is(changes, rows.Changes)
+		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do follower.heard(changes) end
 	end
-	--: is_function(tell, { rows.Changes }, {})
 
 	local function begin()
+		--: returns()
 		for i, one in ipairs(all) do
 			local follow = one.source.follow
 			if follow then
@@ -170,7 +171,6 @@ return function(options)
 			end
 		end
 	end
-	--: is_function(begin, {}, {})
 
 	local own = { list = function(told)
 		--: is(told, results.Told(results.Part(rows.Row)))
@@ -183,13 +183,13 @@ return function(options)
 			if first and #losses == #all then return told(results.failed("Can't list services: " .. first.why .. ".")) end
 			local function part(from)
 				--: is(from, Number)
+				--: returns(results.Done(results.Part(rows.Row)))
 				local items = {} --: is(items, List(rows.Row))
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.Told(results.Part(rows.Row)) }, { results.Running })))
 				if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
 				return results.part(items, more, from == 1 and losses or {})
 			end
-			--: is_function(part, { Number }, { results.Done(results.Part(rows.Row)) })
 			told(part(1))
 		end)
 		return { stop = function()
@@ -202,10 +202,10 @@ return function(options)
 		--: is(key, String)
 		--: is(told, results.Told(Optional(rows.Row)))
 		local function answer()
+			--: returns(results.Done(Optional(rows.Row)))
 			local one = known[key]
 			return results.done(one and one.row or nil)
 		end
-		--: is_function(answer, {}, { results.Done(Optional(rows.Row)) })
 		if is_listed then return results.later(tools, told, answer()) end
 		local is_over = false
 		local running = look(function()

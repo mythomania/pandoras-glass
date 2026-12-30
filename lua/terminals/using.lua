@@ -26,22 +26,23 @@ local M = {}
 
 function M.text_of(row)
 	--: is(row, HasText)
+	--: returns(String)
 	return rows.text_of(row.stretches)
 end
---: is_function(M.text_of, { HasText }, { String })
 
 function M.texts(screen)
 	--: is(screen, Screen)
+	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
 	for i, row in ipairs(screen.rows) do out[i] = M.text_of(row) end
 	return out
 end
---: is_function(M.texts, { Screen }, { List(String) })
 
 function M.find(screen, text)
 	--: is(screen, Screen)
 	--: is(text, String)
+	--: returns(List(Found))
 	local found, parts, cells, at = {}, {}, {}, 1
 	--: is(found, List(Found)); is(parts, List(String)); is(cells, Map(Number, Cell))
 	if text == "" then return found end
@@ -73,7 +74,6 @@ function M.find(screen, text)
 	end
 	return found
 end
---: is_function(M.find, { Screen, String }, { List(Found) })
 
 -- Follows it until tell(result) or, after so many ms, `late` is told.
 local function followed(tools, own, most_ms, late, told, begin)
@@ -83,6 +83,7 @@ local function followed(tools, own, most_ms, late, told, begin)
 	--: is(late, String)
 	--: is(told, results.Told(Screen))
 	--: is(begin, Function({ Function({ results.Result(Screen) }, {}) }, { Function({ Screen }, {}) }))
+	--: returns(Running)
 	local is_over, running = false, nil
 	--: is(running, Optional(Running))
 	local function tell(result)
@@ -100,7 +101,6 @@ local function followed(tools, own, most_ms, late, told, begin)
 	tools.wake(function() tell({ is = "not now", why = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
 	return { stop = function() tell({ is = "stopped" }) end }
 end
---: is_function(followed, { results.Tools, Terminal, Number, String, results.Told(Screen), Function({ Function({ results.Result(Screen) }, {}) }, { Function({ Screen }, {}) }) }, { Running })
 
 function M.wait_until(tools, own, is_so, most_ms, told)
 	--: is(tools, results.Tools)
@@ -108,13 +108,13 @@ function M.wait_until(tools, own, is_so, most_ms, told)
 	--: is(is_so, Function({ Screen }, { Boolean }))
 	--: is(most_ms, Number)
 	--: is(told, results.Told(Screen))
+	--: returns(Running)
 	return followed(tools, own, most_ms, "it wasn't to be seen in time", told, function(tell)
 		return function(screen)
 			if is_so(screen) then tell(results.done(screen)) elseif screen.ending then tell(results.failed("the program has ended")) end
 		end
 	end)
 end
---: is_function(M.wait_until, { results.Tools, Terminal, Function({ Screen }, { Boolean }), Number, results.Told(Screen) }, { Running })
 
 function M.wait_until_still(tools, own, still_ms, most_ms, told)
 	--: is(tools, results.Tools)
@@ -122,6 +122,7 @@ function M.wait_until_still(tools, own, still_ms, most_ms, told)
 	--: is(still_ms, Number)
 	--: is(most_ms, Number)
 	--: is(told, results.Told(Screen))
+	--: returns(Running)
 	return followed(tools, own, most_ms, "it has gone on changing", told, function(tell)
 		local count = 0
 		return function(screen)
@@ -132,16 +133,17 @@ function M.wait_until_still(tools, own, still_ms, most_ms, told)
 		end
 	end)
 end
---: is_function(M.wait_until_still, { results.Tools, Terminal, Number, Number, results.Told(Screen) }, { Running })
 
 function M.find_in_history(own, text, told)
 	--: is(own, Terminal)
 	--: is(text, String)
 	--: is(told, results.Told(results.Part(Line)))
+	--: returns(Running)
 	local history = own.history
 	if not history then error("this terminal keeps no history") end
 	local function sieve(own_told)
 		--: is(own_told, results.Told(results.Part(Line)))
+		--: returns(results.Told(results.Part(Line)))
 		local function hear(result)
 			--: is(result, results.Result(results.Part(Line)))
 			if result.is ~= "done" then return own_told(result) end
@@ -155,27 +157,25 @@ function M.find_in_history(own, text, told)
 		--: is(hear, results.Told(results.Part(Line)))
 		return hear
 	end
-	--: is_function(sieve, { results.Told(results.Part(Line)) }, { results.Told(results.Part(Line)) })
 	return history.list_lines(sieve(told))
 end
---: is_function(M.find_in_history, { Terminal, String, results.Told(results.Part(Line)) }, { Running })
 
 function M.named(name)
 	--: is(name, terminal.KeyName)
+	--: returns(terminal.Press)
 	return { key = { is = "named", name = name }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
 end
---: is_function(M.named, { terminal.KeyName }, { terminal.Press })
 
 function M.character(text)
 	--: is(text, String)
+	--: returns(terminal.Press)
 	return { key = { is = "character", text = text }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
 end
---: is_function(M.character, { String }, { terminal.Press })
 
 function M.with_ctrl(text)
 	--: is(text, String)
+	--: returns(terminal.Press)
 	return { key = { is = "character", text = text }, has_shift = false, has_ctrl = true, has_alt = false, has_super = false }
 end
---: is_function(M.with_ctrl, { String }, { terminal.Press })
 
 return M

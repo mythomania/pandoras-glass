@@ -20,6 +20,7 @@ local MOST_PARTS = 5000
 -- The position in `s`, which ends with the file, after the last IDAT; or nil. Compressed data can contain "IDAT" by chance, so the chunks from there on have to lead to IEND.
 local function after_pixels(s)
 	--: is(s, String)
+	--: returns(Optional(Number))
 	local last, at = nil, 1 --: is(last, Optional(Number))
 	while true do
 		local found = s:find("IDAT", at, true) or s:find("fdAT", at, true)
@@ -36,15 +37,16 @@ local function after_pixels(s)
 		at = found + 1
 	end
 end
---: is_function(after_pixels, { String }, { Optional(Number) })
 
 -- Positions are counted from 0 here.
 
 local function png(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
+	--: returns()
 	local out, kept, count, is_tail_tried = { in_png.BEGINS }, 0, 0, false --: is(out, List(String))
 	local function go(at)
 		--: is(at, Number)
+		--: returns()
 		count = count + 1
 		if at + 12 > size or count > MOST_PARTS then return finish(table.concat(out)) end
 		return need(at, 8, function(head)
@@ -66,17 +68,17 @@ local function png(size, need, finish)
 			end)
 		end)
 	end
-	--: is_function(go, { Number }, {})
 	return go(8)
 end
---: is_function(png, { Number, Need, End }, {})
 
 local function jpeg(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
+	--: returns()
 	local out, kept, count = { "\255\216" }, 0, 0 --: is(out, List(String))
 	local function done() return finish(table.concat(out) .. "\255\217") end
 	local function go(at)
 		--: is(at, Number)
+		--: returns()
 		count = count + 1
 		if at + 4 > size or count > MOST_PARTS then return done() end
 		return need(at, 4, function(head)
@@ -95,10 +97,8 @@ local function jpeg(size, need, finish)
 			end)
 		end)
 	end
-	--: is_function(go, { Number }, {})
 	return go(2)
 end
---: is_function(jpeg, { Number, Need, End }, {})
 
 -- Of the chunks with pixels, how many bytes at their beginning say the size (RFC 9649, 2.5 to 2.7): all of VP8X; of VP8 the frame tag, the start code and both sizes
 -- (RFC 6386, 9.1); of VP8L the signature and 4 bytes with both sizes.
@@ -106,6 +106,7 @@ local WEBP_SIZED = { VP8X = 10, ["VP8 "] = 10, VP8L = 5 } --: is(WEBP_SIZED, Map
 
 local function webp(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
+	--: returns()
 	local out, kept, count = {}, 0, 0 --: is(out, List(String))
 	local function done()
 		local all = table.concat(out)
@@ -113,6 +114,7 @@ local function webp(size, need, finish)
 	end
 	local function go(at)
 		--: is(at, Number)
+		--: returns()
 		count = count + 1
 		if at + 8 > size or count > MOST_PARTS then return done() end
 		return need(at, 8, function(head)
@@ -137,10 +139,8 @@ local function webp(size, need, finish)
 			end)
 		end)
 	end
-	--: is_function(go, { Number }, {})
 	return go(12)
 end
---: is_function(webp, { Number, Need, End }, {})
 
 return function(file, told)
 	--: is(file, files.File); is(told, results.Told(Optional(results.Content(String))))

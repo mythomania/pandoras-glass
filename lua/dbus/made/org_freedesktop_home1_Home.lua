@@ -30,21 +30,21 @@ local writing = {}
 
 function reading.SsuusssE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_suusss)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:u(), item3 = from:u(), item4 = from:s(), item5 = from:s(), item6 = from:s() }
 	--: is(struct, Struct_suusss)
 	return struct
 end
---: is_function(reading.SsuusssE, { wire.Reader }, { Struct_suusss })
 
 function reading.SsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sb)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:b() }
 	--: is(struct, Struct_sb)
 	return struct
 end
---: is_function(reading.SsbE, { wire.Reader }, { Struct_sb })
 
 function writing.aDshE(to, value)
 	--: is(to, wire.Writer)
@@ -340,6 +340,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -356,7 +357,6 @@ local function read_onto(old, from)
 		UserRecord = calls.newer(all.UserRecord, old.UserRecord)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

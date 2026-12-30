@@ -90,8 +90,10 @@ local FINEST = -9
 local Request = {}
 Request.__index = Request
 
-local function new_request() return setmetatable({ is_cancelled = false, ends = nil }, Request) end
---: is_function(new_request, {}, { Request })
+local function new_request()
+	--: returns(Request)
+	return setmetatable({ is_cancelled = false, ends = nil }, Request)
+end
 function Request:cancel()
 	if self.is_cancelled then return end
 	self.is_cancelled = true
@@ -251,14 +253,15 @@ local function begin(self)
 	local libraries = pool.opts.libraries
 	local small = libraries and libraries.small
 	local function full_one()
+		--: returns(Optional(String), Optional(String))
 		if not libraries then return "ffmpeg" end
 		return libraries.full()
 	end
-	--: is_function(full_one, {}, { Optional(String), Optional(String) })
 	local start_with
 	-- With what the process of a drawing lacks. Meanwhile it has none, so that the pictures in it can be read.
 	local function prepare(wants)
 		--: is(wants, String)
+		--: returns()
 		local all, of = its_file:bytes(0, its_file:size() or 0), drawings
 		if not all or not of then return fail("it can't be read") end
 		stop(self)
@@ -273,9 +276,9 @@ local function begin(self)
 			start_with("")
 		end)
 	end
-	--: is_function(prepare, { String }, {})
 	function start_with(library)
 		--: is(library, String)
+		--: returns()
 		self.library, self.is_small = library, library == small
 		local of = self.is_drawn and drawings or nil
 		self.step_ms = of and of.step_ms or STEP_MS
@@ -304,15 +307,14 @@ local function begin(self)
 			job.run(new, finish)
 		end)
 	end
-	--: is_function(start_with, { String }, {})
 	local function start()
+		--: returns()
 		if self.is_drawn then return start_with("") end
 		local library, missing = self.library or small, nil
 		if not library then library, missing = full_one() end
 		if not library then return fail(missing) end
 		start_with(library)
 	end
-	--: is_function(start, {}, {})
 	if not containers or self.is_packed or not containers.begins(begins) then return start() end
 	-- From here on the file is the image that was in it.
 	containers.take(its_file, self.is_once and job.fit or nil, function(bytes, why, taken)
@@ -390,15 +392,17 @@ local function whole(value, least, most, what)
 	--: is(least, Number)
 	--: is(most, Number)
 	--: is(what, String)
+	--: is(value, Number)
+	--: returns(Number)
 	if not (value >= least and value <= most and value % 1 == 0) then error(what .. " can't be " .. value, 0) end
 	return value
 end
---: is_function(whole, { Number, Number, Number, String }, { Number })
 
 -- Which part of the picture is wanted and how large, as it's seen. Raises an error if that isn't in it.
 local function wanted(self, options)
 	--: is(self, Picture)
 	--: is(options, Wanted)
+	--: returns(Part, Number, Number)
 	whole(options.number or 0, 0, self.count - 1, "the number of a picture")
 	local all = { x = 0, y = 0, width = self.width, height = self.height }
 	--: is(all, Part)
@@ -417,7 +421,6 @@ local function wanted(self, options)
 	if w * h > MOST then error("an image can't have " .. w .. "x" .. h .. " pixels", 0) end
 	return part, w, h
 end
---: is_function(wanted, { Picture, Wanted }, { Part, Number, Number })
 
 -- As get_rows and finish, for 16 bits per color: puts the rows into deep, turned. first: where the first pixel goes. done(nil), or done(why).
 local function get_deep(self, process, from, count, wide, deep, first, right, down, done)
@@ -563,6 +566,7 @@ local function read(self, options, done)
 	--: is(self, Picture)
 	--: is(options, Wanted)
 	--: is(done, Shown)
+	--: returns(Request)
 	local request = new_request()
 	local part, size = options.part, options.size
 	-- Only for a whole picture is it known now how small it may be decoded.
@@ -585,13 +589,13 @@ local function read(self, options, done)
 	end })
 	return request
 end
---: is_function(read, { Picture, Wanted, Shown }, { Request })
 
 function Picture:read(options, done)
+	--: is(options, Wanted); is(done, Shown)
+	--: returns(Request)
 	if self.is_closed then error("the image is closed") end
 	return read(self, options, done)
 end
---: is_function(Picture.read, { Picture, Wanted, Shown }, { Request })
 
 function Picture:close()
 	if self.is_closed then return end
@@ -616,6 +620,7 @@ local function new(pool, from, is_once, is_inside)
 	--: is(from, source.From)
 	--: is(is_once, Boolean)
 	--: is(is_inside, Boolean)
+	--: returns(Picture)
 	-- running: whose job it does now, if is_busy.
 	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
 	-- large it's stored, and how it's turned (picture.finish). alpha_apart: its alpha is another picture. change: of its colors
@@ -630,7 +635,6 @@ local function new(pool, from, is_once, is_inside)
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end
---: is_function(new, { Pool, source.From, Boolean, Boolean }, { Picture })
 
 return function(opts)
 	--: is(opts, Options)
@@ -644,6 +648,7 @@ return function(opts)
 		--: is(from, source.From)
 		--: is(done, Opened)
 		--: is(known, Optional(Known))
+		--: returns(Request)
 		local self, request = new(pool, from, false, false), new_request()
 		self.read_inside = read_inside
 		request.ends = function() self:close() end
@@ -661,15 +666,14 @@ return function(opts)
 		end })
 		return request
 	end
-	--: is_function(open, { source.From, Opened, Optional(Known) }, { Request })
 	local function read_once(from, options, done)
 		--: is(from, source.From)
 		--: is(options, Wanted)
 		--: is(done, Shown)
+		--: returns(Request)
 		local self = new(pool, from, true, false)
 		self.read_inside = read_inside
 		return read(self, options, done)
 	end
-	--: is_function(read_once, { source.From, Wanted, Shown }, { Request })
 	return { open = open, read = read_once }
 end

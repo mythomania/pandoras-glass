@@ -58,13 +58,14 @@ local HIGH = 2 ^ 31
 
 function M.matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return begins:sub(1, 2) == "MZ" and #begins >= 64
 end
---: is_function(M.matches, { String }, { Boolean })
 
 -- DER (X.690): the tag, where its content begins and ends (the place after it), counted from 1. An error if it isn't all in `s` before `stop`.
 local function read_element(s, at, stop)
 	--: is(s, String); is(at, Number); is(stop, Number)
+	--: returns(Number, Number, Number)
 	local tag, first = s:byte(at), s:byte(at + 1)
 	if not tag or not first or at + 2 > stop then return error("a damaged signature", 0) end
 	local from, length = at + 2, first
@@ -78,12 +79,12 @@ local function read_element(s, at, stop)
 	if from + length > stop then error("a damaged signature", 0) end
 	return tag, from, from + length
 end
---: is_function(read_element, { String, Number, Number }, { Number, Number, Number })
 
 -- The elements between two places, at most MOST_NODES of them.
 --: Element = { tag = Number, from = Number, to = Number, at = Number }
 local function list_elements(s, from, to)
 	--: is(s, String); is(from, Number); is(to, Number)
+	--: returns(List(Element))
 	local out, at = {}, from --: is(out, List(Element))
 	while at < to and #out < MOST_NODES do
 		local tag, begins, ends = read_element(s, at, to)
@@ -92,11 +93,11 @@ local function list_elements(s, from, to)
 	end
 	return out
 end
---: is_function(list_elements, { String, Number, Number }, { List(Element) })
 
 -- Of an X.501 Name: the common name (2.5.4.3), or else the organization (2.5.4.10).
 local function name_in(s, name)
 	--: is(s, String); is(name, Element)
+	--: returns(Optional(String))
 	local common, organization = nil, nil --: is(common, Optional(String)); is(organization, Optional(String))
 	for _, set in ipairs(list_elements(s, name.from, name.to)) do
 		for _, pair in ipairs(list_elements(s, set.from, set.to)) do
@@ -111,11 +112,11 @@ local function name_in(s, name)
 	end
 	return common or organization
 end
---: is_function(name_in, { String, Element }, { Optional(String) })
 
 -- Of a PKCS #7 SignedData: the names of the certificate that the first signer names, and of its issuer.
 local function read_signer(s)
 	--: is(s, String)
+	--: returns(Optional(String), Optional(String))
 	-- Zeros can follow it, up to a multiple of 8 bytes.
 	local _, outer_from, outer_to = read_element(s, 1, #s + 1)
 	local content = list_elements(s, outer_from, outer_to)[2]
@@ -143,20 +144,21 @@ local function read_signer(s)
 	end
 	return nil, name_in(s, issuer)
 end
---: is_function(read_signer, { String }, { Optional(String), Optional(String) })
 
 -- The strings of a VS_VERSIONINFO, by language, and the two versions of its fixed part.
 local function read_version(s, found)
 	--: is(s, String); is(found, Found)
+	--: returns()
 	local count = 0
 	local function u16(at)
 		--: is(at, Number)
+		--: returns(Number)
 		return (s:byte(at) or 0) + (s:byte(at + 1) or 0) * 256
 	end
-	--: is_function(u16, { Number }, { Number })
 	-- A node: its length, the length of its value, whether that is text, its key as UTF-16 up to a zero, then value and children, each at a multiple of 4.
 	local function walk(at, stop, depth, strings)
 		--: is(at, Number); is(stop, Number); is(depth, Number); is(strings, Optional(List(Pair)))
+		--: returns()
 		while at + 6 <= stop do
 			count = count + 1
 			local length, value_length, is_text = u16(at), u16(at + 2), u16(at + 4) == 1
@@ -169,9 +171,9 @@ local function read_version(s, found)
 			if depth == 0 and value_length >= 52 and s:sub(value_at, value_at + 3) == "\189\4\239\254" then
 				local function dotted(from)
 					--: is(from, Number)
+					--: returns(String)
 					return ("%d.%d.%d.%d"):format(u16(from + 2), u16(from), u16(from + 6), u16(from + 4))
 				end
-				--: is_function(dotted, { Number }, { String })
 				found.file_version, found.product_version = dotted(value_at + 8), dotted(value_at + 16)
 			end
 			if strings and depth == 3 then
@@ -188,17 +190,22 @@ local function read_version(s, found)
 			at = at + math.ceil(length / 4) * 4
 		end
 	end
-	--: is_function(walk, { Number, Number, Number, Optional(List(Pair)) }, {})
 	walk(1, #s + 1, 0, nil)
 end
---: is_function(read_version, { String, Found }, {})
 
 function M.read(view)
 	--: is(view, windows.View)
-	local function u16(at) return view.number(at, 2, false) end
-	--: is_function(u16, { Number }, { Number })
-	local function u32(at) return view.number(at, 4, false) end
-	--: is_function(u32, { Number }, { Number })
+	--: returns(Found)
+	local function u16(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return view.number(at, 2, false)
+	end
+	local function u32(at)
+		--: is(at, Number)
+		--: returns(Number)
+		return view.number(at, 4, false)
+	end
 	if view.size < 64 or view.part(0, 2) ~= "MZ" then error("not a Windows program", 0) end
 	local coff = u32(0x3C) + 4
 	if coff + 20 > view.size or view.part(coff - 4, 4) ~= "PE\0\0" then error("not a Windows program", 0) end
@@ -217,10 +224,10 @@ function M.read(view)
 	local directory_count = math.min(16, u32(directories - 4), math.floor((optional + optional_size - directories) / 8))
 	local function directory(i)
 		--: is(i, Number)
+		--: returns(Number, Number)
 		if i >= directory_count then return 0, 0 end
 		return u32(directories + i * 8), u32(directories + i * 8 + 4)
 	end
-	--: is_function(directory, { Number }, { Number, Number })
 
 	if section_count > MOST_SECTIONS then error(("more than %d sections"):format(MOST_SECTIONS), 0) end
 	--: Mapped = { address = Number, size = Number, at = Number, raw = Number }
@@ -234,23 +241,24 @@ function M.read(view)
 	-- Where the file has what is at an address relative to the image's base, and how much of it at most; nil: nowhere.
 	local function place_of(address)
 		--: is(address, Number)
+		--: returns(Optional(Number), Number)
 		for _, one in ipairs(mapped) do
 			local within = address - one.address
 			if within >= 0 and within < one.size and within < one.raw then return one.at + within, one.raw - within end
 		end
 		return nil, 0
 	end
-	--: is_function(place_of, { Number }, { Optional(Number), Number })
 	local function text_at(address)
 		--: is(address, Number)
+		--: returns(Optional(String))
 		local at, left = place_of(address)
 		return at and bytes.text(view.text(at, math.min(left, MOST_NAME))) or nil
 	end
-	--: is_function(text_at, { Number }, { Optional(String) })
 
 	-- Import descriptors of 20 bytes with the name fourth, delay-load descriptors of 32 with the name second; a descriptor of zeros ends them.
 	local function list_libraries(index, size, name_at, out)
 		--: is(index, Number); is(size, Number); is(name_at, Number); is(out, List(String))
+		--: returns()
 		local at, left = place_of((directory(index)))
 		for i = 0, at and math.min(MOST_LIBRARIES, math.floor(left / size)) - 1 or -1 do
 			local own = (at or 0) + i * size
@@ -259,7 +267,6 @@ function M.read(view)
 			if name then out[#out + 1] = name end
 		end
 	end
-	--: is_function(list_libraries, { Number, Number, Number, List(String) }, {})
 	list_libraries(1, 20, 12, found.imports)
 	list_libraries(13, 32, 4, found.delayed_imports)
 
@@ -294,6 +301,7 @@ function M.read(view)
 	--: Entry = { id = Optional(Number), at = Number, is_directory = Boolean }
 	local function list_entries(at)
 		--: is(at, Number)
+		--: returns(List(Entry))
 		local out = {} --: is(out, List(Entry))
 		local base = resources or 0
 		if at + 16 > resources_left then return out end
@@ -305,20 +313,20 @@ function M.read(view)
 		end
 		return out
 	end
-	--: is_function(list_entries, { Number }, { List(Entry) })
 	-- The data of an entry of the last level, at most so many bytes; nil if it's larger or not in the file.
 	local function data_of(entry, most)
 		--: is(entry, Entry); is(most, Number)
+		--: returns(Optional(String))
 		if entry.is_directory or entry.at + 16 > resources_left then return nil end
 		local at, left = place_of(u32((resources or 0) + entry.at))
 		local size = u32((resources or 0) + entry.at + 4)
 		if not at or size > left or size > most then return nil end
 		return view.part(at, size)
 	end
-	--: is_function(data_of, { Entry, Number }, { Optional(String) })
 	-- The data of a type, in each language of each name, as (name's id, data).
 	local function each_of(type_, most, take)
 		--: is(type_, Number); is(most, Number); is(take, Function({ Optional(Number), String }, {}))
+		--: returns()
 		for _, kind in ipairs(resources and list_entries(0) or {}) do
 			if kind.id ~= type_ or not kind.is_directory then continue end
 			for _, name in ipairs(list_entries(kind.at)) do
@@ -329,7 +337,6 @@ function M.read(view)
 			end
 		end
 	end
-	--: is_function(each_of, { Number, Number, Function({ Optional(Number), String }, {}) }, {})
 	each_of(RT_VERSION, MOST_VERSION, function(_, data) if #found.versions == 0 then read_version(data, found) end end)
 	each_of(RT_MANIFEST, MOST_MANIFEST, function(_, data)
 		if found.manifest then return end
@@ -358,6 +365,5 @@ function M.read(view)
 	end
 	return found
 end
---: is_function(M.read, { windows.View }, { Found })
 
 return M

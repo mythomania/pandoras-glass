@@ -26,9 +26,9 @@ local STATUS = { rate_limit_error = 429, api_error = 500, timeout_error = 504, o
 
 local function object(fields)
 	--: is(fields, schema.Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { schema.Fields }, { Json })
 
 return function(options)
 	--: is(options, Options)
@@ -37,6 +37,7 @@ return function(options)
 		--: is(id, String)
 		--: is(name, String)
 		--: is(most, Number)
+		--: returns(model.Model)
 		return { name = name, ask = function(question, told)
 			local messages = {}
 			--: is(messages, List(Json))
@@ -62,12 +63,12 @@ return function(options)
 			end, told)
 		end }
 	end
-	--: is_function(model_of, { String, String, Number }, { model.Model })
 	return { list_models = function(told)
 		local steps, all = results.steps(), {}
 		--: is(all, List(model.Model))
 		local function go(after)
 			--: is(after, String)
+			--: returns()
 			steps.now(events.get(how, "/v1/models?limit=100" .. after, function(result)
 				if result.is ~= "done" then return told(result) end
 				for _, one in ipairs(schema.items(result.value.data) or {}) do
@@ -79,7 +80,6 @@ return function(options)
 				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.done(all)) end
 			end))
 		end
-		--: is_function(go, { String }, {})
 		go("")
 		return steps.running
 	end }

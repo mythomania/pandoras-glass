@@ -50,8 +50,11 @@ return function(memory)
 	local light_dc, color_dc, light_ac, color_ac = codes(LIGHT_DC), codes(COLOR_DC), codes(LIGHT_AC), codes(COLOR_AC)
 	local block = memory.Int16s(64)
 
-	local function two(n) return string.char(floor(n / 256), n % 256) end
-	--: is_function(two, { Number }, { String })
+	local function two(n)
+		--: is(n, Number)
+		--: returns(String)
+		return string.char(floor(n / 256), n % 256)
+	end
 	local function segment(mark, data)
 		--: is(mark, String)
 		--: is(data, String)
@@ -60,11 +63,11 @@ return function(memory)
 
 	local function digits(list)
 		--: is(list, List(Number))
+		--: returns(String)
 		local out = {} --: is(out, List(String))
 		for i, n in ipairs(list) do out[i] = string.char(n) end
 		return table.concat(out)
 	end
-	--: is_function(digits, { List(Number) }, { String })
 
 	return function(image, pause)
 		--: is(image, raster.Image)
@@ -124,6 +127,7 @@ return function(memory)
 			--: is(dc, Codes)
 			--: is(ac, Codes)
 			--: is(last, Number)
+			--: returns(Number)
 			if count + 1024 > room then
 				local larger = memory.Bytes(room * 2)
 				larger:copy(0, bytes, 0, count)
@@ -146,7 +150,6 @@ return function(memory)
 			if zeros > 0 then put(ac.code:get(0), ac.length:get(0)) end
 			return first
 		end
-		--: is_function(put_block, { memories.Floats, Number, Number, Number, memories.Doubles, Codes, Codes, Number }, { Number })
 
 		local last_light, last_blue, last_red = 0, 0, 0
 		for y = 0, down - 1 do

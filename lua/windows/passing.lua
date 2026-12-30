@@ -36,15 +36,16 @@ return function(c, memory, log)
 
 	local function numbers_of(list)
 		--: is(list, List(Out))
+		--: returns(memories.Doubles)
 		local numbers = memory.Doubles(#list)
 		for index, one in ipairs(list) do numbers:set(index - 1, one.format) end
 		return numbers
 	end
-	--: is_function(numbers_of, { List(Out) }, { memories.Doubles })
 
 	-- give(bytes or nil) is called once, now or later.
 	local function make(offer, format, give)
 		--: is(offer, Optional(Offer)); is(format, Number); is(give, Function({ Optional(String) }, {}))
+		--: returns()
 		for _, one in ipairs(offer and offer.formats or {}) do
 			if offer and one.format == format then
 				local is_over = false
@@ -57,11 +58,11 @@ return function(c, memory, log)
 		end
 		give(nil)
 	end
-	--: is_function(make, { Optional(Offer), Number, Function({ Optional(String) }, {}) }, {})
 
 	-- Read within this program: with all its types, and as they are.
 	local function own_given(offered, later)
 		--: is(offered, Offered); is(later, Later)
+		--: returns(Given)
 		local types = {}
 		--: is(types, Map(String, Boolean))
 		for _, mime in ipairs(offered.types) do types[mime] = true end
@@ -70,10 +71,10 @@ return function(c, memory, log)
 			offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
 		end, take = nothing, done = nothing }
 	end
-	--: is_function(own_given, { Offered, Later }, { Given })
 
 	local function given_of(numbers, is_dragged, later)
 		--: is(numbers, List(Number)); is(is_dragged, Boolean); is(later, Later)
+		--: returns(Given)
 		local by_type, types = formats.given(numbers), {}
 		--: is(types, Map(String, Boolean))
 		for mime in pairs(by_type) do types[mime] = true end
@@ -84,10 +85,10 @@ return function(c, memory, log)
 			reads[ask] = function(bytes) later(function() fn(bytes and known.from(bytes)) end) end
 		end, take = nothing, done = nothing }
 	end
-	--: is_function(given_of, { List(Number), Boolean, Later }, { Given })
 
 	local function heard(event)
 		--: is(event, Event)
+		--: returns()
 		local kind, numbers = event.kind, event.numbers
 		if kind == c.WIN_ASKED then
 			local ask, format, is_dragged = numbers[1], numbers[2], numbers[3] == 1
@@ -113,7 +114,6 @@ return function(c, memory, log)
 			if tell then tell(numbers[1] == 1, false) end
 		end
 	end
-	--: is_function(heard, { Event }, {})
 
 	local passing = {
 		heard = heard,

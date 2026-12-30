@@ -39,6 +39,7 @@ return function(o)
 	local reach, noted, known, count, last, waiting, busy = o.reach, changes.new(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
 	local function go_on()
+		--: returns()
 		while busy < AT_ONCE and #waiting > 0 do
 			local next_ = table.remove(waiting, 1)
 			busy = busy + 1
@@ -50,7 +51,6 @@ return function(o)
 			end
 		end
 	end
-	--: is_function(go_on, {}, {})
 	local function find(one, told, done)
 		--: is(one, thing.Thing)
 		--: is(told, Function({ Optional(way.Small) }, {})); is(done, Function({}, {}))
@@ -61,6 +61,7 @@ return function(o)
 			-- The preview of a folder is a list of its content.
 			local function list(given)
 				--: is(given, Optional(listed.Glance))
+				--: returns()
 				if given then
 					told({ picture = nil, text = table.concat(given.names, "\n"), way = "folder", count = given.count })
 					return done()
@@ -75,7 +76,6 @@ return function(o)
 					done()
 				end)
 			end
-			--: is_function(list, { Optional(listed.Glance) }, {})
 			local glance = o.glance
 			if glance then return glance(folder.at, NAMES, list) end
 			return list(nil)
@@ -116,6 +116,7 @@ return function(o)
 			if type(begins) ~= "string" then return done() end
 			local last = 0
 			local function ask()
+				--: returns()
 				last = last + 1
 				local own = o.ways[last]
 				if not own then return done() end
@@ -144,7 +145,6 @@ return function(o)
 				if kept and own.keeps_small and own.keeps_small(begins, one.name) then small = kept.around(one.at, small) end
 				small(begins, read, o.side(), got, of)
 			end
-			--: is_function(ask, {}, {})
 			ask()
 		end)
 	end
@@ -152,6 +152,7 @@ return function(o)
 	-- Changed content needs a new preview.
 	local function key_of(one)
 		--: is(one, thing.Thing)
+		--: returns(Optional(String))
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		local own = thing.part(o.types, one, "files.file.File") or folder
 		if not own then return one.at .. " " .. one.seen end
@@ -172,13 +173,13 @@ return function(o)
 		end
 		return key
 	end
-	--: is_function(key_of, { thing.Thing }, { Optional(String) })
 	-- By address: the key of the preview that was made last.
 	local latest = {} --: is(latest, Map(String, String))
 	local leads = {} --: is(leads, Map(String, String))
 	local small_at
 	local function small_of(one)
 		--: is(one, thing.Thing)
+		--: returns(Optional(way.Small))
 		if one.type == thing.LINK then
 			local to = leads[one.at] or o.target_of(one.at)
 			leads[one.at] = to
@@ -198,6 +199,7 @@ return function(o)
 		latest[one.at] = key
 		local new = { at = one.at, small = before and before.small, number = last, ask = nil } --: is(new, One)
 		local function ask()
+			--: returns()
 			waiting[#waiting + 1] = function(done)
 				local found, is_done = nil, false --: is(found, Optional(way.Small))
 				find(one, function(small)
@@ -216,7 +218,6 @@ return function(o)
 			end
 			go_on()
 		end
-		--: is_function(ask, {}, {})
 		new.ask = ask
 		known[key], count = new, count + 1
 		if count > KEPT then
@@ -234,10 +235,10 @@ return function(o)
 		ask()
 		return new.small
 	end
-	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
 	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Thing)); is(asked, Set(String))
 	local function look_at(at)
 		--: is(at, String)
+		--: returns()
 		if asked[at] then return end
 		asked[at] = true
 		reach.find(at, function(found)
@@ -250,21 +251,22 @@ return function(o)
 			noted:wrote("at " .. at)
 		end)
 	end
-	--: is_function(look_at, { String }, {})
 	function small_at(at)
 		--: is(at, String)
+		--: returns(Optional(way.Small))
 		noted:read("at " .. at)
 		local one = by_at[at]
 		if one then return small_of(one) end
 		look_at(at)
 		return nil
 	end
-	--: is_function(small_at, { String }, { Optional(way.Small) })
 	-- Of something that has no file yet.
 	local function of_bytes(name, begins, bytes, told)
 		--: is(name, String); is(begins, String); is(bytes, String); is(told, Function({ Optional(way.Small) }, {}))
+		--: returns()
 		local nowhere, last = { at = "", seen = "", type = "files.file.File", name = name, value = {}, can = {} }, 0 --: is(nowhere, thing.Thing)
 		local function ask()
+			--: returns()
 			last = last + 1
 			local own = o.ways[last]
 			if not own then return told(nil) end
@@ -276,10 +278,8 @@ return function(o)
 				told(found)
 			end, { at = "", name = name, reach = reach, types = o.types, part = nowhere })
 		end
-		--: is_function(ask, {}, {})
 		ask()
 	end
-	--: is_function(of_bytes, { String, String, String, Function({ Optional(way.Small) }, {}) }, {})
 	local smalls = { forget = function(paths)
 		local kept = o.kept
 		if kept then kept.forget(paths) end

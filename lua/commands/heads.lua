@@ -38,6 +38,7 @@ M.closed = closed
 function M.split(text, mark)
 	--: is(text, String)
 	--: is(mark, String)
+	--: returns(List(String))
 	local parts, from, at = {}, 1, 1
 	while at <= #text do
 		local close = closed(text, at)
@@ -53,10 +54,10 @@ function M.split(text, mark)
 	parts[#parts + 1] = text:sub(from)
 	return parts
 end
---: is_function(M.split, { String, String }, { List(String) })
 
 local function choices(text)
 	--: is(text, String)
+	--: returns(Optional(List(String)))
 	local mark = text:find("|", 1, true) and "|" or ","
 	local parts = M.split(text, mark)
 	if #parts < 2 then return nil end
@@ -70,11 +71,11 @@ local function choices(text)
 	end
 	return found
 end
---: is_function(choices, { String }, { Optional(List(String)) })
 
 function M.value(text, is_optional)
 	--: is(text, String)
 	--: is(is_optional, Boolean)
+	--: returns(Value)
 	local is_many = false
 	local first, repeated = text:match("^(.-)%s*(%.%.%.)$")
 	if first and repeated and first ~= "" then text, is_many = first, true end
@@ -98,7 +99,6 @@ function M.value(text, is_optional)
 	end
 	return value
 end
---: is_function(M.value, { String, Boolean }, { Value })
 
 -- Whether a word stands for something to be filled in, as far as it can be seen without fonts.
 local function is_marked(word)
@@ -111,6 +111,7 @@ function M.values(text, fonts, is_optional)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(is_optional, Boolean)
+	--: returns(List(Value))
 	local found = {} --: is(found, List(Value))
 	if closed(text, 1) == #text and text:sub(1, 1) == "[" and not text:sub(2, -2):find("^[<%[]?[^%s]*$") then
 		return M.values(text:sub(2, -2), fonts:sub(2, -2), true)
@@ -128,12 +129,12 @@ function M.values(text, fonts, is_optional)
 	end
 	return found
 end
---: is_function(M.values, { String, String, Boolean }, { List(Value) })
 
 --: Place = { from = Number, to = Number }
 -- "-a, --all", "-a | --all", "-a or --all", "-a/--all", "-a --all": where each of the names begins and ends.
 local function alternatives(text)
 	--: is(text, String)
+	--: returns(List(Place))
 	local found, from, at = {}, 1, 1
 	--: is(found, List(Place))
 	while at <= #text do
@@ -154,7 +155,6 @@ local function alternatives(text)
 	found[#found + 1] = { from = from, to = #text }
 	return found
 end
---: is_function(alternatives, { String }, { List(Place) })
 
 local function copied(values)
 	--: is(values, List(Value))
@@ -170,6 +170,7 @@ local function one(text, fonts, is_sure)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(is_sure, Boolean)
+	--: returns(Optional(List(Name)), Optional(String))
 	local dashes = text:match("^%-%-?") or text:match("^%+") or ""
 	if dashes == "" then return nil end
 	local at = #dashes + 1
@@ -254,12 +255,12 @@ local function one(text, fonts, is_sure)
 	end
 	return found, left
 end
---: is_function(one, { String, String, Boolean }, { Optional(List(Name)), Optional(String) })
 
 function M.option(text, fonts, is_sure)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(is_sure, Boolean)
+	--: returns(Optional(List(Name)), Optional(String))
 	text = text:gsub("[:;,]$", "")
 	-- "-q [--quiet]", as svn writes it, and "PATTERN [+]" for what may come several times.
 	if fonts == "" then
@@ -317,6 +318,5 @@ function M.option(text, fonts, is_sure)
 	end
 	return names, prose
 end
---: is_function(M.option, { String, String, Boolean }, { Optional(List(Name)), Optional(String) })
 
 return M

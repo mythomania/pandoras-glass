@@ -50,13 +50,14 @@ local M = {}
 -- What only has a title.
 function M.new(title)
 	--: is(title, String)
+	--: returns(NewTask)
 	return { title = title, notes = "", due = nil, priority = nil, labels = {}, comes_back_after = nil }
 end
---: is_function(M.new, { String }, { NewTask })
 
 function M.properties_of(task, unix_of)
 	--: is(task, Task)
 	--: is(unix_of, Function({ Number }, { Number }))
+	--: returns(List(property.Property))
 	local all = { property.title(task.title), { is = "yes or no", name = "is_done", is_so = task.is_done } }
 	--: is(all, List(property.Property))
 	local due, priority, done_at = task.due, task.priority, task.done_at_unix_seconds
@@ -67,20 +68,20 @@ function M.properties_of(task, unix_of)
 	if due then all[#all + 1] = { is = "time", name = "due_at", unix_seconds = due.is == "day" and unix_of(days.clock(due.day, 24, 0, 0)) or due.is == "time" and due.unix_seconds or 0 } end
 	return all
 end
---: is_function(M.properties_of, { Task, Function({ Number }, { Number }) }, { List(property.Property) })
 
 local function add_with_parts(all, tasks)
 	--: is(all, List(Task))
 	--: is(tasks, List(Task))
+	--: returns()
 	for _, one in ipairs(tasks) do
 		all[#all + 1] = one
 		add_with_parts(all, one.parts)
 	end
 end
---: is_function(add_with_parts, { List(Task), List(Task) }, {})
 
 local function listing(list)
 	--: is(list, TaskList)
+	--: returns(Function({ results.Told(results.Part(Task)) }, { results.Running }))
 	return function(told)
 		--: is(told, results.Told(results.Part(Task)))
 		return list.list_tasks(function(listed)
@@ -92,23 +93,23 @@ local function listing(list)
 		end)
 	end
 end
---: is_function(listing, { TaskList }, { Function({ results.Told(results.Part(Task)) }, { results.Running }) })
 
 function M.findable(list, unix_of)
 	--: is(list, TaskList)
 	--: is(unix_of, Function({ Number }, { Number }))
+	--: returns(finding.Findable(Task))
 	return finding.by_looking(listing(list), function(task)
 		--: is(task, Task)
 		return M.properties_of(task, unix_of)
 	end)
 end
---: is_function(M.findable, { TaskList, Function({ Number }, { Number }) }, { finding.Findable(Task) })
 
 -- For impls that can tell what has changed without listing all: their Source goes in here. It takes days as those of the place where the list is.
 M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.Source(Task)))
 
 function M.source(tools, list, unix_of)
 	--: is(tools, results.Tools); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
+	--: returns(sources.Source(Task))
 	local known, follow_changes, follow, is_heard = M.sources[list], list.follow_changes, nil, nil
 	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
@@ -116,6 +117,5 @@ function M.source(tools, list, unix_of)
 	return sources.listed({ tools = tools, list = listing(list), key_of = function(task) return task.key end, find_one = list.find_one, properties_of = function(task) return M.properties_of(task, unix_of) end,
 		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
 end
---: is_function(M.source, { results.Tools, TaskList, Function({ Number }, { Number }) }, { sources.Source(Task) })
 
 return M

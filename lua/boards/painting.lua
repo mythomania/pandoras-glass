@@ -58,26 +58,30 @@ local PARTS = 8
 -- Obsidian's colors for "1" to "6".
 local NAMED = { red = "#fb464c", orange = "#e9973f", yellow = "#d9b800", green = "#44cf6e", cyan = "#3fc4c2", purple = "#a882ff", black = "#000000", white = "#ffffff", gray = "#808080", blue = "#0000ff" } --: is(NAMED, Map(String, String))
 
-local function byte(value) return max(0, min(255, floor(value + 0.5))) end
---: is_function(byte, { Number }, { Number })
+local function byte(value)
+	--: is(value, Number)
+	--: returns(Number)
+	return max(0, min(255, floor(value + 0.5)))
+end
 
 -- Excalidraw's filter for its dark mode: invert(93%) hue-rotate(180deg), with the numbers of the CSS filters.
 local function turned_around(color)
 	--: is(color, Number)
+	--: returns(Number)
 	local alpha = floor(color / 2 ^ 24)
 	local r, g, b = 237.15 - 0.86 * (floor(color / 2 ^ 16) % 256), 237.15 - 0.86 * (floor(color / 2 ^ 8) % 256), 237.15 - 0.86 * (color % 256)
 	return alpha * 2 ^ 24 + byte(-0.574 * r + 1.43 * g + 0.144 * b) * 2 ^ 16 + byte(0.426 * r + 0.43 * g + 0.144 * b) * 2 ^ 8 + byte(0.426 * r + 1.43 * g - 0.856 * b)
 end
---: is_function(turned_around, { Number }, { Number })
 
 local function thinner(color, part)
 	--: is(color, Number); is(part, Number)
+	--: returns(Number)
 	return byte(floor(color / 2 ^ 24) * part) * 2 ^ 24 + color % 2 ^ 24
 end
---: is_function(thinner, { Number, Number }, { Number })
 
 function M.color(text, colors)
 	--: is(text, Optional(String)); is(colors, Colors)
+	--: returns(Optional(Number))
 	if not text then return nil end
 	local named = NAMED[text]
 	local digits = {} --: is(digits, List(String))
@@ -99,19 +103,19 @@ function M.color(text, colors)
 	-- The names are made for both.
 	return colors.is_dark and not named and turned_around(out) or out
 end
---: is_function(M.color, { Optional(String), Colors }, { Optional(Number) })
 
 function M.address(item)
 	--: is(item, Item)
+	--: returns(Optional(String), Boolean)
 	local what, link = item.what, item.belongs.link
 	if what.is == "file" then return what.address, true elseif what.is == "address" then return what.address ~= "" and what.address or nil, false else return link, false end
 end
---: is_function(M.address, { Item }, { Optional(String), Boolean })
 
 -- Which are seen -------------------------------------------------------------------------------------------
 
 function M.around(board)
 	--: is(board, boards.Board)
+	--: returns(Optional(Box))
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, one in ipairs(board.items) do
 		local at = one.place
@@ -126,10 +130,10 @@ function M.around(board)
 	if left > right then return nil end
 	return { x = left, y = top, w = right - left, h = bottom - top }
 end
---: is_function(M.around, { boards.Board }, { Optional(Box) })
 
 function M.visible(board, area, scale, moved)
 	--: is(board, boards.Board); is(area, Box); is(scale, Number); is(moved, Optional(Moved))
+	--: returns(List(Item))
 	local groups, others, least, right, bottom = {}, {}, 0.5 / scale, area.x + area.w, area.y + area.h --: is(groups, List(Item)); is(others, List(Item))
 	local ids, dx, dy = moved and moved.ids, moved and moved.dx or 0, moved and moved.dy or 0
 	for _, one in ipairs(board.items) do
@@ -144,25 +148,25 @@ function M.visible(board, area, scale, moved)
 	for _, one in ipairs(others) do groups[#groups + 1] = one end
 	return groups
 end
---: is_function(M.visible, { boards.Board, Box, Number, Optional(Moved) }, { List(Item) })
 
 local function size_of(item)
 	--: is(item, Item)
+	--: returns(Number)
 	local what = item.what
 	return item.look.text_size or (what.is == "file" or what.is == "group" or what.is == "address" or what.is == "unknown" or what.is == "text" and what.is_markdown) and SMALL or TEXT
 end
---: is_function(size_of, { Item }, { Number })
 
 function M.is_far(item, scale)
 	--: is(item, Item); is(scale, Number)
+	--: returns(Boolean)
 	return size_of(item) * scale < READABLE
 end
---: is_function(M.is_far, { Item, Number }, { Boolean })
 
 -- Drawing ----------------------------------------------------------------------------------------------------
 
 local function flat(points)
 	--: is(points, List(Point))
+	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))
 	for _, one in ipairs(points) do
 		out[#out + 1] = one.x
@@ -170,11 +174,11 @@ local function flat(points)
 	end
 	return out
 end
---: is_function(flat, { List(Point) }, { List(Number) })
 
 -- A curve through these points (Catmull-Rom).
 local function curved(points)
 	--: is(points, List(Point))
+	--: returns(List(Point))
 	if #points < 3 then return points end
 	local out = { points[1] or { x = 0, y = 0 } } --: is(out, List(Point))
 	for i = 1, #points - 1 do
@@ -185,18 +189,18 @@ local function curved(points)
 			local t = part / PARTS
 			local function along(p, q, r, s)
 				--: is(p, Number); is(q, Number); is(r, Number); is(s, Number)
+				--: returns(Number)
 				return 0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t * t * t)
 			end
-			--: is_function(along, { Number, Number, Number, Number }, { Number })
 			out[#out + 1] = { x = along(a.x, b.x, c.x, d.x), y = along(a.y, b.y, c.y, d.y) }
 		end
 	end
 	return out
 end
---: is_function(curved, { List(Point) }, { List(Point) })
 
 local function stroke(pen, points, wide, color, dash)
 	--: is(pen, Pen); is(points, List(Point)); is(wide, Number); is(color, Number); is(dash, Optional(boards.Dash))
+	--: returns()
 	if #points < 2 then return end
 	if not dash then return pen.stroke(flat(points), wide, color) end
 	local on, off = dash == "dashed" and 8 or 1.5, dash == "dashed" and 8 + wide or 6 + wide
@@ -225,11 +229,11 @@ local function stroke(pen, points, wide, color, dash)
 	end
 	if is_on and #piece > 2 then pen.stroke(piece, wide, color) end
 end
---: is_function(stroke, { Pen, List(Point), Number, Number, Optional(boards.Dash) }, {})
 
 -- Letters, or a bar for each of the first lines where they can't be read.
 local function write(pen, words, box, color, is_far)
 	--: is(pen, Pen); is(words, Words); is(box, Box); is(color, Number); is(is_far, Boolean)
+	--: returns()
 	if words.text == "" then return end
 	if not is_far then return pen.words(words, box, color) end
 	local lines = max(1, min(words.is_wrapped and 6 or 40, floor(box.h / (words.size * 1.25))))
@@ -238,18 +242,18 @@ local function write(pen, words, box, color, is_far)
 	local y = box.y + (words.is_middle and max(0, (box.h - lines * high) / 2) or 0)
 	for i = 0, lines - 1 do pen.shape("rectangle", { x = box.x + box.w * (1 - long) / 2, y = y + i * high + high * 0.3, w = box.w * long, h = high * 0.4 }, 0, thinner(color, 0.4)) end
 end
---: is_function(write, { Pen, Words, Box, Number, Boolean }, {})
 
 local function inside(box, across, down)
 	--: is(box, Box); is(across, Number); is(down, Number)
+	--: returns(Box)
 	return { x = box.x + across, y = box.y + down, w = max(1, box.w - 2 * across), h = max(1, box.h - 2 * down) }
 end
---: is_function(inside, { Box, Number, Number }, { Box })
 
 -- What Markdown says about the lines of a text, as far as it changes how large they are: headings and items of lists. The signs for bold, code and links are left out.
 --: Block = { text = String, scale = Number }
 local function blocks(text)
 	--: is(text, String)
+	--: returns(List(Block))
 	local out = {} --: is(out, List(Block))
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		local signs, heading = line:match("^(#+)%s+(.*)$")
@@ -265,18 +269,18 @@ local function blocks(text)
 	end
 	return out
 end
---: is_function(blocks, { String }, { List(Block) })
 
 local function card(pen, box, item, colors)
 	--: is(pen, Pen); is(box, Box); is(item, Item); is(colors, Colors)
+	--: returns()
 	local color = M.color(item.look.color, colors)
 	pen.shape("rectangle", box, CARD_ROUND, color and thinner(color, 0.15) or colors.raised)
 	pen.border("rectangle", box, CARD_ROUND, color and 2 or 1, color or colors.line)
 end
---: is_function(card, { Pen, Box, Item, Colors }, {})
 
 local function markdown(pen, text, box, color, is_far)
 	--: is(pen, Pen); is(text, String); is(box, Box); is(color, Number); is(is_far, Boolean)
+	--: returns()
 	local whole = inside(box, CARD_EDGE, CARD_EDGE)
 	if is_far then return write(pen, { text = text, size = SMALL, align = "left", is_wrapped = true, is_middle = false, is_cut = true, is_bare = true }, whole, color, true) end
 	local y, bottom = whole.y, whole.y + whole.h
@@ -288,35 +292,35 @@ local function markdown(pen, text, box, color, is_far)
 		y = y + high
 	end
 end
---: is_function(markdown, { Pen, String, Box, Number, Boolean }, {})
 
 local ALL = { x = 0, y = 0, w = 1, h = 1 } --: is(ALL, Part)
 
 -- As large as it fits into the box, in its middle.
 local function fitted(image, box)
 	--: is(image, paints.Image); is(box, Box)
+	--: returns(Box)
 	local by = min(box.w / max(1, image.w), box.h / max(1, image.h))
 	local w, h = image.w * by, image.h * by
 	return { x = box.x + (box.w - w) / 2, y = box.y + (box.h - h) / 2, w = w, h = h }
 end
---: is_function(fitted, { paints.Image, Box }, { Box })
 
 local function note(pen, text, box, color, is_far, is_middle)
 	--: is(pen, Pen); is(text, String); is(box, Box); is(color, Number); is(is_far, Boolean); is(is_middle, Boolean)
+	--: returns()
 	write(pen, { text = text, size = SMALL, align = is_middle and "center" or "left", is_wrapped = true, is_middle = is_middle, is_cut = true, is_bare = true }, box, color, is_far)
 end
---: is_function(note, { Pen, String, Box, Number, Boolean, Boolean }, {})
 
 -- Where on the card of a file its content is, below its name.
 function M.file_room(box)
 	--: is(box, Box)
+	--: returns(Box)
 	local head = SMALL * 1.5
 	return inside({ x = box.x, y = box.y + head + CARD_EDGE, w = box.w, h = max(1, box.h - head - CARD_EDGE) }, CARD_EDGE, CARD_EDGE / 2)
 end
---: is_function(M.file_room, { Box }, { Box })
 
 local function file(pen, item, box, colors, there, is_far)
 	--: is(pen, Pen); is(item, Item); is(box, Box); is(colors, Colors); is(there, There); is(is_far, Boolean)
+	--: returns()
 	local image = there.image
 	-- A picture speaks for itself.
 	if image and kinds.of(there.name) == "image" then return pen.picture(image, fitted(image, box), ALL, false, false) end
@@ -328,27 +332,27 @@ local function file(pen, item, box, colors, there, is_far)
 	if image then return pen.picture(image, fitted(image, below), ALL, false, false) end
 	if there.text then note(pen, there.text, below, colors.pale, is_far, false) end
 end
---: is_function(file, { Pen, Item, Box, Colors, There, Boolean }, {})
 
 local function corners_of(box)
 	--: is(box, Box)
+	--: returns(List(Point))
 	return { { x = box.x + box.w / 2, y = box.y }, { x = box.x + box.w, y = box.y + box.h / 2 }, { x = box.x + box.w / 2, y = box.y + box.h }, { x = box.x, y = box.y + box.h / 2 }, { x = box.x + box.w / 2, y = box.y } }
 end
---: is_function(corners_of, { Box }, { List(Point) })
 
 -- The edge of a shape as a line that comes back to where it began, for one that is dashed.
 local function edge_of(kind, box, round)
 	--: is(kind, boards.ShapeKind); is(box, Box); is(round, Number)
+	--: returns(List(Point))
 	local out, x, y, across, down = {}, box.x + box.w / 2, box.y + box.h / 2, box.w / 2, box.h / 2 --: is(out, List(Point))
 	local function arc(middle_x, middle_y, wide, high, from, to)
 		--: is(middle_x, Number); is(middle_y, Number); is(wide, Number); is(high, Number); is(from, Number); is(to, Number)
+		--: returns()
 		local count = max(1, floor((to - from) * 32 + 0.5))
 		for i = 0, count do
 			local at = (from + (to - from) * i / count) * 2 * math.pi
 			out[#out + 1] = { x = middle_x + wide * cos(at), y = middle_y + high * sin(at) }
 		end
 	end
-	--: is_function(arc, { Number, Number, Number, Number, Number, Number }, {})
 	if kind == "ellipse" then arc(x, y, across, down, 0, 1) else
 		arc(x + across - round, y - down + round, round, round, -0.25, 0)
 		arc(x + across - round, y + down - round, round, round, 0, 0.25)
@@ -358,10 +362,10 @@ local function edge_of(kind, box, round)
 	end
 	return out
 end
---: is_function(edge_of, { boards.ShapeKind, Box, Number }, { List(Point) })
 
 local function shape(pen, item, kind, box, colors)
 	--: is(pen, Pen); is(item, Item); is(kind, boards.ShapeKind); is(box, Box); is(colors, Colors)
+	--: returns()
 	local look = item.look
 	local fill, wide, color = M.color(look.fill, colors), look.line_width or WIDE, M.color(look.color, colors) or colors.ink
 	local round = look.is_rounded and kind == "rectangle" and min(MOST_ROUND, min(box.w, box.h) * ROUND) or 0
@@ -377,11 +381,11 @@ local function shape(pen, item, kind, box, colors)
 	-- The middle of the line is on the edge.
 	pen.border(kind, inside(box, -wide / 2, -wide / 2), round > 0 and round + wide / 2 or 0, wide, color)
 end
---: is_function(shape, { Pen, Item, boards.ShapeKind, Box, Colors }, {})
 
 -- What of the line isn't in this box.
 local function outside(points, box)
 	--: is(points, List(Point)); is(box, Box)
+	--: returns(List(List(Point)))
 	local out, piece = {}, {} --: is(out, List(List(Point))); is(piece, List(Point))
 	for i = 1, #points - 1 do
 		local from, to = points[i], points[i + 1]
@@ -391,9 +395,9 @@ local function outside(points, box)
 		local first, last, dx, dy = 0, 1, to.x - from.x, to.y - from.y
 		local function limit(by, far)
 			--: is(by, Number); is(far, Number)
+			--: returns()
 			if by == 0 then if far < 0 then first, last = 1, 0 end elseif by < 0 then first = max(first, far / by) else last = min(last, far / by) end
 		end
-		--: is_function(limit, { Number, Number }, {})
 		limit(-dx, from.x - box.x)
 		limit(dx, box.x + box.w - from.x)
 		limit(-dy, from.y - box.y)
@@ -409,22 +413,22 @@ local function outside(points, box)
 	if #piece > 1 then out[#out + 1] = piece end
 	return out
 end
---: is_function(outside, { List(Point), Box }, { List(List(Point)) })
 
 local function line(pen, item, what, colors, is_far)
 	--: is(pen, Pen); is(item, Item); is(what, boards.Line); is(colors, Colors); is(is_far, Boolean)
+	--: returns()
 	local look = item.look
 	local wide, color, points = look.line_width or WIDE, M.color(look.color, colors) or colors.ink, changing.points(item)
 	if look.is_rounded and not what.is_square then points = curved(points) end
 	local function tip(at, from)
 		--: is(at, Optional(Point)); is(from, Optional(Point))
+		--: returns()
 		if not at or not from then return end
 		local far = ((at.x - from.x) ^ 2 + (at.y - from.y) ^ 2) ^ 0.5
 		if far == 0 then return end
 		local long, angle = 8 + 4 * wide, atan2(from.y - at.y, from.x - at.x)
 		pen.stroke({ at.x + long * cos(angle - TIP), at.y + long * sin(angle - TIP), at.x, at.y, at.x + long * cos(angle + TIP), at.y + long * sin(angle + TIP) }, wide, color)
 	end
-	--: is_function(tip, { Optional(Point), Optional(Point) }, {})
 	local text = what.text
 	if text and text ~= "" then
 		local words, x, y = { text = text, size = look.text_size or SMALL, align = "center", is_wrapped = false, is_middle = true, is_cut = false, is_bare = true }, changing.middle(item) --: is(words, Words)
@@ -436,20 +440,20 @@ local function line(pen, item, what, colors, is_far)
 	if what.from.has_arrow then tip(points[1], points[2]) end
 	if what.to.has_arrow then tip(points[#points], points[#points - 1]) end
 end
---: is_function(line, { Pen, Item, boards.Line, Colors, Boolean }, {})
 
 function M.needs(item, sources)
 	--: is(item, Item); is(sources, Sources)
+	--: returns(Optional(There), Optional(paints.Image), String)
 	local what, address = item.what, nil --: is(address, Optional(String))
 	if what.is == "file" then return sources.file(what.address), nil, "" elseif what.is == "picture" then address = what.address else return nil, nil, "" end
 	if not address then return nil, nil, "" end
 	local image, why = sources.picture(address)
 	return nil, image, why
 end
---: is_function(M.needs, { Item, Sources }, { Optional(There), Optional(paints.Image), String })
 
 function M.item(pen, item, colors, sources, is_far)
 	--: is(pen, Pen); is(item, Item); is(colors, Colors); is(sources, Sources); is(is_far, Boolean)
+	--: returns()
 	local what, look, place = item.what, item.look, item.place
 	local box, color = { x = place.x, y = place.y, w = place.width, h = place.height }, M.color(look.color, colors) --: is(box, Box)
 	if what.is == "text" then
@@ -501,6 +505,5 @@ function M.item(pen, item, colors, sources, is_far)
 		note(pen, "Can't show “" .. what.name .. "”.", inside(box, CARD_EDGE, CARD_EDGE), colors.pale, is_far, true)
 	end
 end
---: is_function(M.item, { Pen, Item, Colors, Sources, Boolean }, {})
 
 return M

@@ -34,10 +34,12 @@ local function anything(_) return true end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Loading)
 	local access = web_access.new({ settings = o.settings, allow = o.allow, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
 	local pictures = remote_pictures.new({ to = o.network.to, secure = o.network.secure, tools = o.network.tools, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, unix_time = o.unix_time, log = o.log })
 	local function get(address, path, is_once, told)
 		--: is(address, String); is(path, Optional(String)); is(is_once, Boolean); is(told, remote_pictures.Heard)
+		--: returns(results.Running)
 		-- As with thumbnails: what is encrypted, or on a disk that goes, leaves nothing on this one.
 		local cache = o.cache
 		local place = path and cache and o.place_of(path, cache, nil)
@@ -46,7 +48,6 @@ function M.new(o)
 		local may = is_once and anything or by_rules
 		return pictures.get(address, { may = may, may_keep = place ~= nil and place.is_encrypted == false and place.is_removable == false and place.needs_password == false }, told)
 	end
-	--: is_function(get, { String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running })
 	local own = { access = access, get = get, may_schema = function(address) return access.may(nil, address, "schema") end, allow_schema = function(host)
 		local rule = {} --: is(rule, rules.Rule)
 		if host then rule.host, rule.kind = host, "schema" end
@@ -70,6 +71,5 @@ function M.new(o)
 	end } } --: is(own, Loading)
 	return own
 end
---: is_function(M.new, { Options }, { Loading })
 
 return M

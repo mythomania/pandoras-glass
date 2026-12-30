@@ -21,12 +21,14 @@ local function listing(folder, name, form)
 	--: is(folder, folders.Folder)
 	--: is(name, String)
 	--: is(form, Form)
+	--: returns(ListMods)
 	local file = text_file.open(folder, name)
 	local make
 	local function set(found, before, is_on)
 		--: is(found, Found)
 		--: is(before, String)
 		--: is(is_on, Boolean)
+		--: returns(Function({ results.Told(games.Mod) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(games.Mod))
 			local new = form.write(before, is_on)
@@ -41,13 +43,12 @@ local function listing(folder, name, form)
 			end)
 		end
 	end
-	--: is_function(set, { Found, String, Boolean }, { Function({ results.Told(games.Mod) }, { results.Running }) })
 	make = function(found, text)
 		--: is(found, Found)
 		--: is(text, String)
+		--: returns(games.Mod)
 		return { name = found.name, description = found.description, is_on = found.is_on, turn_on = set(found, text, true), turn_off = set(found, text, false) }
 	end
-	--: is_function(make, { Found, String }, { games.Mod })
 	return function(told)
 		--: is(told, results.Told(List(games.Mod)))
 		return file.read(function(result)
@@ -59,7 +60,6 @@ local function listing(folder, name, form)
 		end)
 	end
 end
---: is_function(listing, { folders.Folder, String, Form }, { ListMods })
 
 local RPG_MAKER = { read = function(text)
 	local all = {}
@@ -87,9 +87,15 @@ local BETHESDA = { read = function(text)
 end, write = function(text, is_on) return (is_on and "*" or "") .. text:gsub("^%*", "") end }
 --: is(BETHESDA, Form)
 
-function M.rpg_maker(js) return listing(js, "plugins.js", RPG_MAKER) end
---: is_function(M.rpg_maker, { folders.Folder }, { ListMods })
-function M.bethesda(folder, name) return listing(folder, name, BETHESDA) end
---: is_function(M.bethesda, { folders.Folder, String }, { ListMods })
+function M.rpg_maker(js)
+	--: is(js, folders.Folder)
+	--: returns(ListMods)
+	return listing(js, "plugins.js", RPG_MAKER)
+end
+function M.bethesda(folder, name)
+	--: is(folder, folders.Folder); is(name, String)
+	--: returns(ListMods)
+	return listing(folder, name, BETHESDA)
+end
 
 return M

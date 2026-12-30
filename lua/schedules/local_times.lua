@@ -21,15 +21,16 @@ local function whole(bytes, at, size)
 	--: is(bytes, String)
 	--: is(at, Number)
 	--: is(size, Number)
+	--: returns(Number)
 	local value = 0
 	for i = at, at + size - 1 do value = value * 256 + (bytes:byte(i) or 0) end
 	if (bytes:byte(at) or 0) >= 128 then value = value - 256 ^ size end
 	return value
 end
---: is_function(whole, { String, Number, Number }, { Number })
 
 local function civil(days)
 	--: is(days, Number)
+	--: returns(Number, Number, Number)
 	-- The first guess is at most one off.
 	local year = math.floor(days / 365.2425) + 1970
 	while http.days(year, 1, 1) > days do year = year - 1 end
@@ -38,12 +39,12 @@ local function civil(days)
 	while http.days(year, month, 1) > days do month = month - 1 end
 	return year, month, days - http.days(year, month, 1) + 1
 end
---: is_function(civil, { Number }, { Number, Number, Number })
 
 -- "[+-]hh[:mm[:ss]]", from there on
 local function clock(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Optional(Number), Number)
 	local sign, hours, rest = text:match("^([+-]?)(%d+)()", at)
 	if not hours or not rest then return nil, at end
 	local seconds, unit, following = (tonumber(hours) or 0) * 3600, 60, tonumber(rest) or at
@@ -54,11 +55,11 @@ local function clock(text, at)
 	end
 	return sign == "-" and -seconds or seconds, following
 end
---: is_function(clock, { String, Number }, { Optional(Number), Number })
 
 -- When in a year it changes, in seconds since 1970 by the clocks before the change.
 local function rule_of(text)
 	--: is(text, String)
+	--: returns(Optional(Function({ Number }, { Number })))
 	local date, time = text:match("^([^/]*)/?(.*)$")
 	if not date or not time then return nil end
 	local seconds = time == "" and 7200 or clock(time, 1)
@@ -86,11 +87,11 @@ local function rule_of(text)
 		return (first + count) * DAY + after
 	end
 end
---: is_function(rule_of, { String }, { Optional(Function({ Number }, { Number })) })
 
 -- For all times after the last that is listed: a TZ as POSIX has it, "CET-1CEST,M3.5.0,M10.5.0/3"
 local function forever(text)
 	--: is(text, String)
+	--: returns(Optional(Function({ Number }, { Number })))
 	local function name(at)
 		--: is(at, Number)
 		local after = text:match("^<[^>]*>()", at) or text:match("^%a+()", at)
@@ -117,7 +118,6 @@ local function forever(text)
 		return is_summer and summer or standard
 	end
 end
---: is_function(forever, { String }, { Optional(Function({ Number }, { Number })) })
 
 return function(bytes)
 	--: is(bytes, String)
@@ -143,6 +143,7 @@ return function(bytes)
 
 	local function offset_seconds(now)
 		--: is(now, Number)
+		--: returns(Number)
 		local last = changes[#changes]
 		if after and (not last or now >= last.at) then return after(now) end
 		local low, high = 0, #changes
@@ -154,7 +155,6 @@ return function(bytes)
 		local found = changes[low]
 		return found and found.offset or earliest
 	end
-	--: is_function(offset_seconds, { Number }, { Number })
 	local zone = { offset_seconds = offset_seconds, date = function(now)
 		local shown = math.floor(now) + offset_seconds(now)
 		local days = math.floor(shown / DAY)

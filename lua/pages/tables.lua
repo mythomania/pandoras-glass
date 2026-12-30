@@ -38,6 +38,7 @@ local RANKS = { inset = 1, groove = 2, outset = 3, ridge = 4, dotted = 5, dashed
 -- Which of two borders at the same place is drawn (CSS 2.2, 17.6.2.1). rank: a cell's counts more than a row's, and so on.
 local function stronger(one, other)
 	--: is(one, Optional(Side)); is(other, Optional(Side))
+	--: returns(Optional(Side))
 	if not one then return other end
 	if not other then return one end
 	if one.edge.style == "hidden" then return one elseif other.edge.style == "hidden" then return other end
@@ -47,18 +48,22 @@ local function stronger(one, other)
 	if c ~= d then return c > d and one or other end
 	return other.rank > one.rank and other or one
 end
---: is_function(stronger, { Optional(Side), Optional(Side) }, { Optional(Side) })
 
 function M.new(within)
 	--: is(within, Within)
+	--: returns(Tables)
 	local grids = weak_map()
 	--: is(grids, Map(Box, Grid))
 
-	local function side_width(side) return side and placed.edge(side.edge) or 0 end
-	--: is_function(side_width, { Optional(Side) }, { Number })
+	local function side_width(side)
+		--: is(side, Optional(Side))
+		--: returns(Number)
+		return side and placed.edge(side.edge) or 0
+	end
 
 	local function grid_of(box, made)
 		--: is(box, Box); is(made, boxes.Table)
+		--: returns(Grid)
 		local known = grids[box]
 		if known then return known end
 		local style = box.style
@@ -301,7 +306,6 @@ function M.new(within)
 		grids[box] = grid
 		return grid
 	end
-	--: is_function(grid_of, { Box, boxes.Table }, { Grid })
 
 	local function caption_least(made)
 		--: is(made, boxes.Table)
@@ -320,6 +324,7 @@ function M.new(within)
 
 	local function widths(box)
 		--: is(box, Box)
+		--: returns(Number, Number)
 		local made = box.what
 		if made.is ~= "table" then return 0, 0 end
 		local grid, style = grid_of(box, made), box.style
@@ -332,11 +337,11 @@ function M.new(within)
 		if style.least_w.percent == 0 then least = max(least, outer(style, grid, style.least_w, 0) * (style.least_w.px > 0 and 1 or 0)) end
 		return least, max(least, most)
 	end
-	--: is_function(widths, { Box }, { Number, Number })
 
 	-- How wide each column is, for all of them together.
 	local function shares(grid, room, is_fixed)
 		--: is(grid, Grid); is(room, Number); is(is_fixed, Boolean)
+		--: returns(List(Number))
 		local tracks, out = grid.tracks, {}
 		--: is(out, List(Number))
 		if is_fixed then
@@ -418,10 +423,10 @@ function M.new(within)
 		for i in ipairs(tracks) do out[i] = (out[i] or 0) + more / #tracks end
 		return out
 	end
-	--: is_function(shares, { Grid, Number, Boolean }, { List(Number) })
 
 	local function width_in(box, avail)
 		--: is(box, Box); is(avail, Number)
+		--: returns(Number)
 		local made, style = box.what, box.style
 		if made.is ~= "table" then return 0 end
 		local grid, width = grid_of(box, made), style.width
@@ -433,10 +438,10 @@ function M.new(within)
 		if not is_fixed then wide = max(wide, grid.least) end
 		return max(wide, caption_least(made))
 	end
-	--: is_function(width_in, { Box, Number }, { Number })
 
 	local function lay(box, avail)
 		--: is(box, Box); is(avail, Number)
+		--: returns(Placed)
 		local made, style = box.what, box.style
 		if made.is ~= "table" then error("not a table", 0) end
 		local grid = grid_of(box, made)
@@ -705,10 +710,8 @@ function M.new(within)
 		whole.first, whole.last = first and first + body.y, last and last + body.y
 		return whole
 	end
-	--: is_function(lay, { Box, Number }, { Placed })
 
 	return { widths = widths, width = width_in, lay = lay }
 end
---: is_function(M.new, { Within }, { Tables })
 
 return M

@@ -26,6 +26,7 @@ end
 local function from_json(value, depth)
 	--: is(value, schema.Fields)
 	--: is(depth, Number)
+	--: returns(Fact)
 	local own = { kinds = {}, properties = {} } --: is(own, Fact)
 	for _, one in ipairs(schema.items(value["@type"]) or { value["@type"] or false }) do if type(one) == "string" then own.kinds[#own.kinds + 1] = kind_of(one) end end
 	for _, name in ipairs(schema.sorted(value)) do
@@ -43,7 +44,6 @@ local function from_json(value, depth)
 	end
 	return own
 end
---: is_function(from_json, { schema.Fields, Number }, { Fact })
 
 -- Section 5.2.4 there: where the value is depends on the element.
 local VALUES = { meta = "content", audio = "src", embed = "src", iframe = "src", img = "src", source = "src", track = "src", video = "src", a = "href", area = "href", link = "href", object = "data", data = "value", meter = "value", time = "datetime" }
@@ -51,6 +51,7 @@ local VALUES = { meta = "content", audio = "src", embed = "src", iframe = "src",
 local function from_microdata(element, depth)
 	--: is(element, xml.Element)
 	--: is(depth, Number)
+	--: returns(Fact)
 	local own = { kinds = {}, properties = {} } --: is(own, Fact)
 	for one in (element.attributes.itemtype or ""):gmatch("%S+") do own.kinds[#own.kinds + 1] = kind_of(one) end
 	html.each(element, function(inner)
@@ -65,21 +66,21 @@ local function from_microdata(element, depth)
 	end)
 	return own
 end
---: is_function(from_microdata, { xml.Element, Number }, { Fact })
 
 function M.of(root)
 	--: is(root, xml.Element)
+	--: returns(List(Fact))
 	local all, graph = {}, { kinds = {}, properties = {} }
 	--: is(all, List(Fact)); is(graph, Fact)
 	local function add(value)
 		--: is(value, json.Json)
+		--: returns()
 		for _, one in ipairs(schema.items(value) or { value }) do
 			local fields = schema.fields(one)
 			local inner = fields and fields["@graph"]
 			if inner ~= nil then add(inner) elseif fields then all[#all + 1] = from_json(fields, 1) end
 		end
 	end
-	--: is_function(add, { json.Json }, {})
 	html.each(root, function(element)
 		local own = element.attributes
 		local name, content = own.property, own.content
@@ -96,21 +97,20 @@ function M.of(root)
 	if #graph.properties > 0 then all[#all + 1] = graph end
 	return all
 end
---: is_function(M.of, { xml.Element }, { List(Fact) })
 
 function M.text(fact, name)
 	--: is(fact, Fact)
 	--: is(name, String)
+	--: returns(Optional(String))
 	for _, one in ipairs(fact.properties) do if one.is == "text" and one.name == name then return one.text end end
 	return nil
 end
---: is_function(M.text, { Fact, String }, { Optional(String) })
 function M.thing(fact, name)
 	--: is(fact, Fact)
 	--: is(name, String)
+	--: returns(Optional(Fact))
 	for _, one in ipairs(fact.properties) do if one.is == "thing" and one.name == name then return one.thing end end
 	return nil
 end
---: is_function(M.thing, { Fact, String }, { Optional(Fact) })
 
 return M

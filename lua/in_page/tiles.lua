@@ -26,26 +26,30 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function inside_of(node)
 	--: is(node, Element)
+	--: returns(Optional(Element))
 	local on = node.firstElementChild
 	local inside = on and on.firstElementChild
 	return inside and inside.localName == "picture" and inside or nil
 end
---: is_function(inside_of, { Element }, { Optional(Element) })
 
-local function placed(x, y, w, h) return "margin-left: " .. x .. "px; margin-top: " .. y .. "px; width: " .. w .. "px; height: " .. h .. "px" end
---: is_function(placed, { Number, Number, Number, Number }, { String })
+local function placed(x, y, w, h)
+	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns(String)
+	return "margin-left: " .. x .. "px; margin-top: " .. y .. "px; width: " .. w .. "px; height: " .. h .. "px"
+end
 
 local function image(browser, address)
 	--: is(browser, browsers.Window); is(address, String)
+	--: returns(Element)
 	local img = browser.document.createElement("img")
 	img.setAttribute("alt", "")
 	img.setAttribute("src", address)
 	return img
 end
---: is_function(image, { browsers.Window, String }, { Element })
 
 local function of_file(browser, of, part, address)
 	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(address, String)
+	--: returns(Shown)
 	local img = image(browser, address)
 	return { of = of, draw = function(node)
 		local inside = inside_of(node)
@@ -56,10 +60,10 @@ local function of_file(browser, of, part, address)
 		img.style.cssText = placed(-part.x * by, -part.y * by, of.width * by, of.height * by)
 	end, stop = function() img.remove() end }
 end
---: is_function(of_file, { browsers.Window, Large, Part, String }, { Shown })
 
 local function in_tiles(browser, of, part, source, share)
 	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(source, stepped.Stepped(String)); is(share, Function({}, { Number }))
+	--: returns(Shown)
 	local viewer = stepped.viewer({ of = source, share = share, is_far = true }) --: is(viewer, stepped.Viewer(String))
 	local all, scale, rests = {}, 0, nil --: is(all, Map(String, One)); is(rests, Optional(browsers.Timer))
 	local draw = function(_) end --: is(draw, Function({ Element }, {}))
@@ -67,6 +71,7 @@ local function in_tiles(browser, of, part, source, share)
 	-- Once all of these can be seen, the others go.
 	local function clear(names)
 		--: is(names, Set(String))
+		--: returns()
 		for name in pairs(names) do
 			local one = all[name]
 			if not one or not one.is_decoded then return end
@@ -79,7 +84,6 @@ local function in_tiles(browser, of, part, source, share)
 			all[name] = nil
 		end
 	end
-	--: is_function(clear, { Set(String) }, {})
 	local function add(inside, tile, address, decoded)
 		--: is(inside, Element); is(tile, Tile); is(address, String); is(decoded, Function({}, {}))
 		local name = steps.name(tile)
@@ -135,9 +139,9 @@ local function in_tiles(browser, of, part, source, share)
 		-- At whole pixels of the screen, so that two beside each other leave no line between them.
 		local function edge(from, v)
 			--: is(from, Number); is(v, Number)
+			--: returns(Number)
 			return floor((from + v * by) * density + 0.5) / density - from
 		end
-		--: is_function(edge, { Number, Number }, { Number })
 		for _, one in pairs(all) do
 			local at = steps.place(of.width, of.height, one.tile)
 			local x0, y0 = edge(box.left, at.x - part.x), edge(box.top, at.y - part.y)
@@ -153,14 +157,13 @@ local function in_tiles(browser, of, part, source, share)
 		all = {}
 	end }
 end
---: is_function(in_tiles, { browsers.Window, Large, Part, stepped.Stepped(String), Function({}, { Number }) }, { Shown })
 
 function M.new(browser, of, share)
 	--: is(browser, browsers.Window); is(of, Large); is(share, Function({}, { Number }))
+	--: returns(Shown)
 	local part, source = of.part or { x = 0, y = 0, width = of.width, height = of.height }, of.tiles --: is(part, Part)
 	if source then return in_tiles(browser, of, part, source, share) end
 	return of_file(browser, of, part, of.address or "")
 end
---: is_function(M.new, { browsers.Window, Large, Function({}, { Number }) }, { Shown })
 
 return M

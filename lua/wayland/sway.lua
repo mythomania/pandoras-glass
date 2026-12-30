@@ -61,36 +61,37 @@ local SPLITS = { splith = "splith", splitv = "splitv", tabbed = "splith, layout 
 
 local function id_of(value)
 	--: is(value, Optional(Json))
+	--: returns(String)
 	return ("%d"):format(values.number(values.fields(value).id))
 end
---: is_function(id_of, { Optional(Json) }, { String })
 
 local function box_of(value)
 	--: is(value, Optional(Json))
+	--: returns(placed.Box)
 	local f = values.fields(value)
 	return { x = values.number(f.x), y = values.number(f.y), w = values.number(f.width), h = values.number(f.height) }
 end
---: is_function(box_of, { Optional(Json) }, { placed.Box })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(placing.Desktop)
 	local complained = {} --: is(complained, Set(String))
 	local function complain(what)
 		--: is(what, String)
+		--: returns()
 		if complained[what] then return end
 		complained[what] = true
 		o.log("sway: " .. what)
 	end
-	--: is_function(complain, { String }, {})
 
 	local function read(kind, text, told)
 		--: is(kind, Number); is(text, String); is(told, Function({ Optional(Json) }, {}))
+		--: returns()
 		o.ask(kind, text, function(answer)
 			--: is(answer, Optional(String))
 			told(answer and json.is_utf8(answer) and json.read(answer) or nil)
 		end)
 	end
-	--: is_function(read, { Number, String, Function({ Optional(Json) }, {}) }, {})
 
 	-- From the last look. focus: the id of the focused container. in_use: its workspace. shown: the visible workspace of each output.
 	local focus, in_use, shown = nil, nil, {} --: is(focus, Optional(Number)); is(in_use, Optional(String)); is(shown, Map(String, String))
@@ -101,6 +102,7 @@ function M.new(o)
 	-- Adds each window of a node and its descendants, from back to front; fullscreen ones go to `full` instead. output: nil: it's in the scratchpad
 	local function gather(value, output, workspace, into, full)
 		--: is(value, Json); is(output, Optional(String)); is(workspace, String); is(into, List(Shown)); is(full, List(Shown))
+		--: returns()
 		local f = values.fields(value)
 		if f.focused == true then focus, in_use = values.number(f.id), workspace end
 		local kind = values.text(f.type)
@@ -115,10 +117,10 @@ function M.new(o)
 		end
 		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.items(below)) do gather(one, output, workspace, into, full) end end
 	end
-	--: is_function(gather, { Json, Optional(String), String, List(Shown), List(Shown) }, {})
 
 	local function seen_in(tree)
 		--: is(tree, Json)
+		--: returns(Seen)
 		focus, in_use, shown = nil, nil, {}
 		local on = {} --: is(on, Map(String, String))
 		-- The scratchpad counts as visible, because the user has put the window there deliberately and knows where it is.
@@ -156,10 +158,10 @@ function M.new(o)
 		end
 		return now
 	end
-	--: is_function(seen_in, { Json }, { Seen })
 
 	local function look(told)
 		--: is(told, Function({ Optional(Seen) }, {}))
+		--: returns()
 		read(TREE, "", function(tree)
 			--: is(tree, Optional(Json))
 			local seen = tree ~= nil and attempt(function() return seen_in(tree) end) or nil
@@ -167,17 +169,17 @@ function M.new(o)
 			told(seen)
 		end)
 	end
-	--: is_function(look, { Function({ Optional(Seen) }, {}) }, {})
 
 	local function put(own, to, done)
 		--: is(own, Shown); is(to, placing.To); is(done, Function({}, {}))
+		--: returns()
 		-- after: commands that don't apply to this window.
 		local own_words, after, workspace, box, screen = {}, {}, to.workspace, to.box, to.on --: is(own_words, List(String)); is(after, List(String))
 		local function add(text)
 			--: is(text, String)
+			--: returns()
 			own_words[#own_words + 1] = text
 		end
-		--: is_function(add, { String }, {})
 		if to.floats ~= nil and to.floats ~= own.floats then add("floating " .. (to.floats and "enable" or "disable")) end
 		-- Before the workspace, because moving a floating window also moves it to the workspace that is visible at the new position.
 		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.w, box.h, box.x, box.y)) end
@@ -210,15 +212,16 @@ function M.new(o)
 			done()
 		end)
 	end
-	--: is_function(put, { Shown, placing.To, Function({}, {}) }, {})
 
 	-- What the tree says beyond seen_in, for putting windows away and back.
 	local function layout_in(tree)
 		--: is(tree, Json)
+		--: returns(Layout)
 		local out = { by = {}, there = {}, recent = {} } --: is(out, Layout)
 		-- up: the containers that what is below `value` is in, the nearest first.
 		local function note(value, is_kept, up)
 			--: is(value, Json); is(is_kept, Boolean); is(up, List(Above))
+			--: returns()
 			local f = values.fields(value)
 			local tiled = values.items(f.nodes)
 			if is_kept then out.there[id_of(value)] = true end
@@ -257,24 +260,23 @@ function M.new(o)
 				end
 			end
 		end
-		--: is_function(note, { Json, Boolean, List(Above) }, {})
 		note(tree, true, {})
 		return out
 	end
-	--: is_function(layout_in, { Json }, { Layout })
 
 	-- A name as a command takes it; nil: it can't be written in one.
 	local function quoted(name)
 		--: is(name, Optional(String))
+		--: returns(Optional(String))
 		return name and not name:find('["\\%c]') and '"' .. name .. '"' or nil
 	end
-	--: is_function(quoted, { Optional(String) }, { Optional(String) })
 
 	-- Adds the commands after which each output shows the workspace that it showed at the last look, and the same output is in use. A window that leaves for the scratchpad, comes
 	-- out of it onto another workspace or goes fullscreen takes its output to another workspace; in the same message, nothing of that is seen. sway drops an empty workspace that
 	-- isn't shown, and "workspace" makes it anew on the output in use.
 	local function show_as_before(words, seen)
 		--: is(words, List(String)); is(seen, Seen)
+		--: returns()
 		local active = nil --: is(active, Optional(String))
 		for _, s in ipairs(seen.screens) do
 			local output, before = quoted(s.name), quoted(shown[s.name])
@@ -283,30 +285,30 @@ function M.new(o)
 		end
 		if active then words[#words + 1] = "focus output " .. active end
 	end
-	--: is_function(show_as_before, { List(String), Seen }, {})
 
 	-- The commands that bring `list` back, for a tree as `seen` and `layout` have it.
 	local function back(list, seen, layout)
 		--: is(list, List(Away)); is(seen, Seen); is(layout, Layout)
+		--: returns(String)
 		local words, sizes, is_made, is_back = {}, {}, {}, {} --: is(words, List(String)); is(sizes, List(String)); is(is_made, Set(String)); is(is_back, Set(String))
 		-- The containers that are gone and made again, or have their size again.
 		local is_again, is_sized = {}, {} --: is(is_again, Set(String)); is(is_sized, Set(String))
 		local function is_there(id)
 			--: is(id, Optional(String))
+			--: returns(Boolean)
 			return id ~= nil and (is_back[id] or layout.there[id]) == true
 		end
-		--: is_function(is_there, { Optional(String) }, { Boolean })
 		-- A container goes into the marked one if that holds others, and behind it if it's a window; swapping the two puts it in front.
 		local function beside_of(own, id, is_before)
 			--: is(own, String); is(id, String); is(is_before, Boolean)
+			--: returns()
 			words[#words + 1] = ("[con_id=%s] mark --add %s; %smove container to mark %s%s; [con_id=%s] unmark %s"):format(id, MARK, own, MARK, is_before and ", swap container with con_id " .. id or "", id, MARK)
 		end
-		--: is_function(beside_of, { String, String, Boolean }, {})
 		local function size(own, layout_of, box)
 			--: is(own, String); is(layout_of, String); is(box, placed.Box)
+			--: returns()
 			if layout_of == "splith" then sizes[#sizes + 1] = ("%sresize set width %d px"):format(own, box.w) elseif layout_of == "splitv" then sizes[#sizes + 1] = ("%sresize set height %d px"):format(own, box.h) end
 		end
-		--: is_function(size, { String, String, placed.Box }, {})
 		local active = nil --: is(active, Optional(String))
 		for _, s in ipairs(seen.screens) do if s.is_active then active = s.name end end
 		local on = seen.on or {}
@@ -386,11 +388,11 @@ function M.new(o)
 		if not is_focused and had and layout.by[had] then words[#words + 1] = "[con_id=" .. had .. "] focus" end
 		return table.concat(words, "; ")
 	end
-	--: is_function(back, { List(Away), Seen, Layout }, { String })
 
 	-- failed(answers) -> why a command of the message failed; nil: none did.
 	local function failed(answers)
 		--: is(answers, Optional(Json))
+		--: returns(Optional(String))
 		if answers == nil then return "no answer" end
 		local why = attempt(function()
 			for _, one in ipairs(values.items(answers)) do
@@ -401,10 +403,10 @@ function M.new(o)
 		end) or "unreadable answer"
 		return why ~= "" and why or nil
 	end
-	--: is_function(failed, { Optional(Json) }, { Optional(String) })
 
 	local function set_hidden(so, done)
 		--: is(so, Boolean); is(done, Function({ Boolean }, {}))
+		--: returns()
 		local kept = away
 		if so == (kept ~= nil) then return done(true) end
 		read(TREE, "", function(tree)
@@ -464,12 +466,10 @@ function M.new(o)
 			end)
 		end)
 	end
-	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
 
 	return { name = "sway", keeps_press = true, popups_above = true, popups_over_windows = true, set_hidden = set_hidden, look = look, put = put, focus = function(id)
 		read(RUN, "[con_id=" .. id .. "] focus", function() end)
 	end }
 end
---: is_function(M.new, { Options }, { placing.Desktop })
 
 return M

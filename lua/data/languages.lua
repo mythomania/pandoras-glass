@@ -49,6 +49,7 @@ end
 -- The same language, which also takes what is written as YAML (and so as JSON) or as TOML.
 local function open_to_others(own, inline)
 	--: is(own, Language); is(inline, Inline)
+	--: returns(Language)
 	local pieces = own.pieces
 	local out = { read = own.read, source_of = own.source_of, typed_of = own.typed_of, glimpse = own.glimpse, copied = own.copied, pieces = function(pasted, needs_names)
 		--: is(pasted, String); is(needs_names, Boolean)
@@ -70,7 +71,6 @@ local function open_to_others(own, inline)
 	end } --: is(out, Language)
 	return out
 end
---: is_function(open_to_others, { Language, Inline }, { Language })
 
 -- YAML, TOML and INI are quick up to here if they can be read in parts.
 local MOST = 4 * 2 ^ 20
@@ -112,13 +112,13 @@ local env = add("env", INI, new_ini({ comments = "#", sections = false, equals =
 
 function M.of(name)
 	--: is(name, String)
+	--: returns(Optional(Format))
 	name = (name:match("[^/]*$") or name):lower()
 	local known = by_name[name] or by_ending[name:match("%.([%w%-]+)$") or ""]
 	if known then return known end
 	-- .env.local, .env.production
 	return name:find("^%.env%.") and env or nil
 end
---: is_function(M.of, { String }, { Optional(Format) })
 
 M.formats = formats
 

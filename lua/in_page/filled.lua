@@ -27,6 +27,7 @@ local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 -- Calls f now, and again when something that it read there has changed, until it returns true or it's stopped.
 local function until_done(browser, f)
 	--: is(browser, browsers.Window); is(f, Function({}, { Boolean }))
+	--: returns(Stop)
 	local is_over, go = false, function() end --: is(go, Function({}, {}))
 	local reader = changes.reader(function() browser.queueMicrotask(function() go() end) end)
 	local function stop()
@@ -42,10 +43,10 @@ local function until_done(browser, f)
 	go()
 	return stop
 end
---: is_function(until_done, { browsers.Window, Function({}, { Boolean }) }, { Stop })
 
 function M.new(browser, picture_at, open, wanted)
 	--: is(browser, browsers.Window); is(picture_at, PictureAt); is(open, Open); is(wanted, Wanted)
+	--: returns(fillings.Filled)
 	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
 	local image, is_over, made = nil, false, nil --: is(image, Optional(paints.Image)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
@@ -65,9 +66,9 @@ function M.new(browser, picture_at, open, wanted)
 	end
 	local function scale_of(seen)
 		--: is(seen, Part)
+		--: returns(Number)
 		return is_named_nine and 1 or min(1, sqrt(MOST / (is_mirrored and 4 or 1) / (seen.width * seen.height)))
 	end
-	--: is_function(scale_of, { Part }, { Number })
 
 	-- draw(pen): in the picture's own pixels.
 	local function compose(seen, draw)
@@ -174,6 +175,5 @@ function M.new(browser, picture_at, open, wanted)
 	end)
 	return own
 end
---: is_function(M.new, { browsers.Window, PictureAt, Open, Wanted }, { fillings.Filled })
 
 return M

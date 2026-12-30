@@ -22,6 +22,7 @@ Processor.__index = Processor
 -- Each surface keeps its own: in a frame each list is drawn once for each rectangle that changed, mostly to draw nothing.
 local function new(s)
 	--: is(s, raster.Surface)
+	--: returns(Painter)
 	local on = s.painter
 	if not on then
 		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_slow = true, is_going_on = false, is_bending = false }, Processor)
@@ -30,7 +31,6 @@ local function new(s)
 	s.painter = on
 	return on
 end
---: is_function(new, { raster.Surface }, { Painter })
 
 function Processor:moving(_, _, now, rest, _, _, _, _, contents)
 	--: is(now, Affine)

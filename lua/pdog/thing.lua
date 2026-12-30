@@ -29,6 +29,7 @@ local function record_of(types, name, value)
 	--: is(types, described.Types)
 	--: is(name, String)
 	--: is(value, Map(String, Json))
+	--: returns(Optional(described.Record), Optional(String))
 	local own = types[name]
 	if not own then return nil end
 	if own.is == "record" then return own, name end
@@ -46,27 +47,27 @@ local function record_of(types, name, value)
 	else return nil end
 	return nil
 end
---: is_function(record_of, { described.Types, String, Map(String, Json) }, { Optional(described.Record), Optional(String) })
 
 -- The address without the version hash.
 function M.place(at)
 	--: is(at, String)
+	--: returns(String)
 	return at:match("^[^#]*") or ""
 end
---: is_function(M.place, { String }, { String })
 
 -- folders.folder's told_by; nil: unknown. For a folder, it only identifies the folder; for a file, also its content.
 function M.told_by(thing)
 	--: is(thing, Thing)
+	--: returns(Optional(String))
 	local own = thing.value.told_by
 	return type(own) == "string" and own ~= "" and own or nil
 end
---: is_function(M.told_by, { Thing }, { Optional(String) })
 
 function M.read(types, name, value)
 	--: is(types, described.Types)
 	--: is(name, String)
 	--: is(value, Json)
+	--: returns(Optional(Thing))
 	if type(value) ~= "table" or value.is ~= "object" then return nil end
 	local fields = value.fields
 	local record, type_ = record_of(types, name, fields)
@@ -78,15 +79,14 @@ function M.read(types, name, value)
 	if type(called) == "string" then name_now = called end
 	return { at = M.place(at), seen = at, type = type_, name = name_now, value = fields, can = can }
 end
---: is_function(M.read, { described.Types, String, Json }, { Optional(Thing) })
 
 function M.record(types, thing)
 	--: is(types, described.Types)
 	--: is(thing, Thing)
+	--: returns(Optional(described.Record))
 	local own = types[thing.type]
 	return own and own.is == "record" and own or nil
 end
---: is_function(M.record, { described.Types, Thing }, { Optional(described.Record) })
 
 M.LINK = "folders.folder.Link"
 
@@ -94,6 +94,7 @@ function M.part(types, thing, wanted)
 	--: is(types, described.Types)
 	--: is(thing, Thing)
 	--: is(wanted, String)
+	--: returns(Optional(Thing))
 	if described.fits(types, thing.type, wanted) then return thing end
 	local record = M.record(types, thing)
 	for _, field in ipairs(record and record.fields or {}) do
@@ -108,23 +109,22 @@ function M.part(types, thing, wanted)
 	end
 	return nil
 end
---: is_function(M.part, { described.Types, Thing, String }, { Optional(Thing) })
 
 function M.place_of(at)
 	--: is(at, String)
+	--: returns(Optional(String), Optional(String))
 	local folder, name = at:match("^(.*)/list/([^/]*)$")
 	if not folder or not name then return nil end
 	return folder, percent.decoded(name)
 end
---: is_function(M.place_of, { String }, { Optional(String), Optional(String) })
 
 function M.in_folder(reach, folder_at, name)
 	--: is(reach, reaching.Reach)
 	--: is(folder_at, String)
 	--: is(name, String)
+	--: returns(String)
 	return reach.way_beside(reach.way_of(folder_at, "list", nil) .. "/", name)
 end
---: is_function(M.in_folder, { reaching.Reach, String, String }, { String })
 
 -- All pages of the list, combined.
 function M.list(reach, types, folder_at, told)
@@ -132,10 +132,12 @@ function M.list(reach, types, folder_at, told)
 	--: is(types, described.Types)
 	--: is(folder_at, String)
 	--: is(told, Function({ Optional(List(Thing)), String }, {}))
+	--: returns()
 	local all = {} --: is(all, List(Thing))
 	local function ask(at, name)
 		--: is(at, String)
 		--: is(name, String)
+		--: returns()
 		reach.call(at, name, nil, function(listed)
 			if listed.is ~= "done" then return told(nil, results.why(listed)) end
 			local f = values.fields(listed.value.value)
@@ -148,10 +150,8 @@ function M.list(reach, types, folder_at, told)
 			told(all, "")
 		end)
 	end
-	--: is_function(ask, { String, String }, {})
 	ask(folder_at, "list")
 end
---: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
 
 function M.is_hidden_name(name)
 	--: is(name, String)
@@ -161,8 +161,8 @@ end
 -- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.
 function M.is_hidden(one)
 	--: is(one, Thing)
+	--: returns(Boolean)
 	return M.is_hidden_name(one.name) or one.value.is_hidden == true
 end
---: is_function(M.is_hidden, { Thing }, { Boolean })
 
 return M

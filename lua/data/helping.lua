@@ -32,17 +32,19 @@ local OLD = "this text was changed or closed since"
 local BETWEEN = { json = ": ", jsonl = ": ", jsonc = ": ", yaml = ": ", toml = " = " } --: is(BETWEEN, Map(String, String))
 local function name_source(id, name)
 	--: is(id, String); is(name, String)
+	--: returns(String)
 	if id == "yaml" and name:find("^[%a_$][%w_$./-]*$") or id == "toml" and name:find("^[%w_-]+$") or not BETWEEN[id] then return name end
 	return parts.quoted(name)
 end
---: is_function(name_source, { String, String }, { String })
 
 -- Where two texts begin and end to differ: from, to in the first, and the text that the second has there.
 local function difference(a, b)
 	--: is(a, String); is(b, String)
+	--: returns(helpers.TextEdit)
 	local most = math.min(#a, #b)
 	local function same(at, count)
 		--: is(at, Function({ Number }, { Boolean })); is(count, Number)
+		--: returns(Number)
 		local low, high = 0, count
 		while low < high do
 			local middle = math.floor((low + high + 1) / 2)
@@ -50,43 +52,46 @@ local function difference(a, b)
 		end
 		return low
 	end
-	--: is_function(same, { Function({ Number }, { Boolean }), Number }, { Number })
 	local from = same(function(n) return a:sub(1, n) == b:sub(1, n) end, most)
 	local behind = same(function(n) return a:sub(#a - n + 1) == b:sub(#b - n + 1) end, most - from)
 	return { from_byte = from, to_byte = #a - behind, text = b:sub(from + 1, #b - behind) }
 end
---: is_function(difference, { String, String }, { helpers.TextEdit })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(helpers.Helper)
 	local tools, is_closed = o.tools, false
 	-- Does it in slices, and tells what comes out.
 	local function sliced(work, told)
 		--: is(work, Function({ Pause }, { results.Result(T) })); is(told, results.Told(T))
+		--: returns(results.Running)
 		local is_stopped, ends_ms, result = false, 0, nil --: is(result, Optional(results.Result(T)))
 		local go_on = in_pieces(function(pause)
 			result = work(function() if tools.now_ms() >= ends_ms then pause() end end)
 		end)
 		local function go()
+			--: returns()
 			if is_stopped then return told({ is = "stopped" }) end
 			ends_ms = tools.now_ms() + SLICE_MS
 			if not go_on() then return tools.wake(go, tools.now_ms()) end
 			told(result or { is = "failed", why = "no result" })
 		end
-		--: is_function(go, {}, {})
 		tools.wake(go, tools.now_ms())
 		return { stop = function() is_stopped = true end, follow_progress = nil }
 	end
-	--: is_function(sliced, { Function({ Pause }, { results.Result(T) }), results.Told(T) }, { results.Running })
 
 	local function text_of(name, format, content, doc)
 		--: is(name, String); is(format, languages.Format); is(content, String); is(doc, Doc)
+		--: returns(helpers.OpenText)
 		local spoken, is_old = format.language, false
-		local function rules_now() return rules.new(spoken, o.description(name, doc)) end
-		--: is_function(rules_now, {}, { rules.Rules })
+		local function rules_now()
+			--: returns(rules.Rules)
+			return rules.new(spoken, o.description(name, doc))
+		end
 		-- The way to the entry that `is_it` holds for, among those around a byte.
 		local function known_at(now, at, own_rules, is_it)
 			--: is(now, Doc); is(at, Number); is(own_rules, rules.Rules); is(is_it, Function({ Entry }, { Boolean }))
+			--: returns(Optional(Known))
 			local inside, type_ = now.inside(language.WHOLE, ""), own_rules.top()
 			for _, one in ipairs(now.around(at)) do
 				local within = own_rules.within(now, inside, type_)
@@ -97,18 +102,18 @@ function M.new(o)
 			end
 			return nil
 		end
-		--: is_function(known_at, { Doc, Number, rules.Rules, Function({ Entry }, { Boolean }) }, { Optional(Known) })
 		-- At most to the end of the line, and at least one byte where there is one.
 		local function place(from, to)
 			--: is(from, Number); is(to, Number)
+			--: returns(Number, Number)
 			local ends = doc.between(from, math.min(to, from + 400)):find("[\r\n]")
 			if ends and ends > 1 then to = from + ends - 1 end
 			if to > from then return from, to end
 			return from, math.min(from + 1, #content)
 		end
-		--: is_function(place, { Number, Number }, { Number, Number })
 		local function problem_of(one)
 			--: is(one, rules.Found)
+			--: returns(helpers.Problem)
 			local entry, type_ = one.entry, one.type
 			local from, to = one.at, one.at
 			if not entry then
@@ -129,11 +134,11 @@ function M.new(o)
 			end
 			return { from_byte = from, to_byte = to, kind = one.entry and "doubt" or "mistake", message = one.why, list_fixes = function(told) return results.later(tools, told, results.done(fixes)) end }
 		end
-		--: is_function(problem_of, { rules.Found }, { helpers.Problem })
 
 		-- Which bytes a name or value takes the place of that is chosen at this byte: the one there, or as much of a word as there is.
 		local function replaced(at)
 			--: is(at, Number)
+			--: returns(Number, Number)
 			for _, one in ipairs(doc.around(at)) do
 				if one.name and one.name_from <= at and at <= one.name_to and one.name_to > one.name_from and one.kind ~= "mistake" then return one.name_from, one.name_to end
 				if not language.holds_others(one) and one.kind ~= "mistake" and one.kind ~= "comment" and one.value_from <= at and at <= one.value_to then return one.value_from, one.value_to end
@@ -148,9 +153,9 @@ function M.new(o)
 			if quote and after:sub(#rest + 1, #rest + 1) == quote then rest = rest .. quote end
 			return at - #word, at + #rest
 		end
-		--: is_function(replaced, { Number }, { Number, Number })
 		local function completions(at, pause)
 			--: is(at, Number); is(pause, Pause)
+			--: returns(List(helpers.Completion))
 			local own_rules, out = rules_now(), {} --: is(out, List(helpers.Completion))
 			if not own_rules.top() then return out end
 			local from, to = replaced(at)
@@ -162,12 +167,13 @@ function M.new(o)
 			local value_of = spoken.source_of(mark, "text") or mark
 			local function add(label, source, about)
 				--: is(label, String); is(source, String); is(about, Optional(String))
+				--: returns()
 				if label:sub(1, #typed):lower() ~= typed then return end
 				out[#out + 1] = { label = label, explanation = about, changes = { { name = name, from_byte = from, to_byte = to, text = source } } }
 			end
-			--: is_function(add, { String, String, Optional(String) }, {})
 			local function look(source, wants_name, behind)
 				--: is(source, String); is(wants_name, Boolean); is(behind, String)
+				--: returns(Boolean)
 				local new = pieces.replaced(doc.content, from, to, source)
 				local now = spoken.read(new, { doc = doc, from = from, to = to, by = #source - (to - from) }, pause)
 				local known = known_at(now, from, own_rules, function(one)
@@ -193,7 +199,6 @@ function M.new(o)
 				end
 				return true
 			end
-			--: is_function(look, { String, Boolean, String }, { Boolean })
 			local name_there = name_source(format.id, mark)
 			-- With a name in front of a value, that is all there is to it. What isn't one can be a value, or a name whose value doesn't follow yet.
 			if not look(name_there, true, "") then
@@ -202,9 +207,9 @@ function M.new(o)
 			end
 			return out
 		end
-		--: is_function(completions, { Number, Pause }, { List(helpers.Completion) })
 		local function explanation(at)
 			--: is(at, Number)
+			--: returns(String)
 			local own_rules = rules_now()
 			local known = known_at(doc, at, own_rules, function(one)
 				return one.name ~= nil and one.name_from <= at and at < one.name_to or not language.holds_others(one) and one.kind ~= "comment" and one.value_from <= at and at < one.value_to
@@ -216,15 +221,15 @@ function M.new(o)
 			end
 			return table.concat(out, "\n\n")
 		end
-		--: is_function(explanation, { Number }, { String })
 
 		local function refused(told)
 			--: is(told, results.Told(T))
+			--: returns(results.Running)
 			return results.later(tools, told, { is = "failed", why = OLD })
 		end
-		--: is_function(refused, { results.Told(T) }, { results.Running })
 		local function edited(edits, new_content, told)
 			--: is(edits, List(helpers.TextEdit)); is(new_content, Optional(String)); is(told, results.Told(helpers.OpenText))
+			--: returns(results.Running)
 			is_old = true
 			local first, last = edits[1], edits[#edits]
 			return sliced(function(pause)
@@ -238,7 +243,6 @@ function M.new(o)
 				return results.done(text_of(name, format, new_content or pieces.whole(new), read))
 			end, told)
 		end
-		--: is_function(edited, { List(helpers.TextEdit), Optional(String), results.Told(helpers.OpenText) }, { results.Running })
 		return { name = name, content = content, list_problems = function(told)
 			if is_old then return refused(told) end
 			return sliced(function(pause)
@@ -267,7 +271,6 @@ function M.new(o)
 			return sliced(function(_) return results.done(explanation(at)) end, told)
 		end, find_definitions = nil, find_uses = nil, rename = nil }
 	end
-	--: is_function(text_of, { String, languages.Format, String, Doc }, { helpers.OpenText })
 	return { open = function(new, told)
 		local format = languages.of(new.name:match("[^/]*$") or new.name)
 		if is_closed or not format then return results.later(tools, told, { is = "failed", why = is_closed and "it's closed" or "unsupported file name" }) end
@@ -277,6 +280,5 @@ function M.new(o)
 		return results.later(tools, told, results.nothing)
 	end }
 end
---: is_function(M.new, { Options }, { helpers.Helper })
 
 return M

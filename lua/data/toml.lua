@@ -31,6 +31,7 @@ local TABLES_LAST = "Keys must come before tables."
 -- style: tree.Node's, of what was there.
 local function text_source(text, style)
 	--: is(text, String); is(style, String)
+	--: returns(Optional(String), Optional(String))
 	if not json.is_utf8(text) then return nil, "Not UTF-8." end
 	local has_control = find(text, "[%z\1-\8\11-\31\127]") ~= nil
 	if style == "'" and not has_control and not find(text, "['\n]") then return "'" .. text .. "'", nil end
@@ -43,19 +44,21 @@ local function text_source(text, style)
 	end
 	return (parts.quoted(text):gsub("\127", "\\u007f")), nil
 end
---: is_function(text_source, { String, String }, { Optional(String), Optional(String) })
 
-local function name_source(name) return find(name, "^[%w_%-]+$") and name or parts.quoted(name) end
---: is_function(name_source, { String }, { String })
+local function name_source(name)
+	--: is(name, String)
+	--: returns(String)
+	return find(name, "^[%w_%-]+$") and name or parts.quoted(name)
+end
 
 local function number_source(source)
 	--: is(source, String)
+	--: returns(Optional(String))
 	if reader.is_number(source) then return source end
 	-- As YAML has them.
 	local own = source:lower():gsub("%.inf", "inf"):gsub("%.nan", "nan"):gsub("^([-+]?)%.(%d)", "%10.%2"):gsub("(%d)%.$", "%1.0"):gsub("(%d)%.e", "%1e"):gsub("^([-+]?)0+(%d)", "%1%2")
 	return reader.is_number(own) and own or nil
 end
---: is_function(number_source, { String }, { Optional(String) })
 
 local function inline(node)
 	--: is(node, Node)
@@ -86,6 +89,7 @@ M.inline = inline
 
 local function value(source)
 	--: is(source, String)
+	--: returns(Optional(Node), Optional(String), Number)
 	local read = reader.read("x = " .. source, nil)
 	local top = read.root.items[1]
 	local one = top and top.items[1]
@@ -94,10 +98,10 @@ local function value(source)
 	if not top or not one or #top.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
---: is_function(value, { String }, { Optional(Node), Optional(String), Number })
 
 local function fitted(source, holder, old)
 	--: is(source, String); is(holder, Node); is(old, Optional(Node))
+	--: returns(Optional(String), Optional(String))
 	local new, why = value(source)
 	if not new then return nil, why end
 	if new.kind ~= "text" then return source, nil end
@@ -110,34 +114,37 @@ local function fitted(source, holder, old)
 	end end
 	return text_source(new.value, like)
 end
---: is_function(fitted, { String, Node, Optional(Node) }, { Optional(String), Optional(String) })
 
 -- Places -------------------------------------------------------------------------------------------------
 
-local function is_flow(node) return node.style == "flow" end
---: is_function(is_flow, { Node }, { Boolean })
+local function is_flow(node)
+	--: is(node, Node)
+	--: returns(Boolean)
+	return node.style == "flow"
+end
 -- Whether it's within brackets, or a dotted name there.
 local function in_flow(node)
 	--: is(node, Optional(Node))
+	--: returns(Boolean)
 	while node and node.style == "dotted" do node = node.over end
 	return node ~= nil and is_flow(node)
 end
---: is_function(in_flow, { Optional(Node) }, { Boolean })
 
 local HEADED = { header = true, implied = true, tables = true, table = true } --: is(HEADED, Set(String))
 
 -- From where to where all lines are that say something of it.
 local function region(node)
 	--: is(node, Node)
+	--: returns(Number, Number)
 	local from, to = math.huge, 0
 	for _, one in ipairs(node.spans) do from, to = math.min(from, one.from), max(to, one.to) end
 	return from, to
 end
---: is_function(region, { Node }, { Number, Number })
 
 -- The way to it, as it's written in brackets.
 local function path_of(node)
 	--: is(node, Node)
+	--: returns(String)
 	local out, now = {}, node --: is(out, List(String)); is(now, Optional(Node))
 	while now do
 		local name = now.entry.name
@@ -146,11 +153,11 @@ local function path_of(node)
 	end
 	return table.concat(out, ".")
 end
---: is_function(path_of, { Node }, { String })
 
 -- A record as lines, or nil and why.
 local function lines_of(node)
 	--: is(node, Node)
+	--: returns(Optional(String), Optional(String))
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(node.items) do
 		local own, why = inline(one)
@@ -159,11 +166,11 @@ local function lines_of(node)
 	end
 	return table.concat(out, "\n"), nil
 end
---: is_function(lines_of, { Node }, { Optional(String), Optional(String) })
 
 -- A record as a table with its name in brackets, and each record in it as a table of its own; or nil and why. Those have to come last, so what stands before a value stays in one line.
 local function tables_of(path, node)
 	--: is(path, String); is(node, Node)
+	--: returns(Optional(String), Optional(String))
 	local lines, inner, last = {}, {}, 0
 	--: is(lines, List(String)); is(inner, List(String)); is(last, Number)
 	for i, one in ipairs(node.items) do if one.kind ~= "record" or #one.items == 0 then last = i end end
@@ -182,7 +189,6 @@ local function tables_of(path, node)
 	if #lines > 0 then table.insert(inner, 1, "[" .. path .. "]\n" .. table.concat(lines, "\n")) end
 	return table.concat(inner, "\n\n"), nil
 end
---: is_function(tables_of, { String, Node }, { Optional(String), Optional(String) })
 
 local spec = { read = reader.read, value = value, set = function(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
@@ -266,6 +272,7 @@ end, add = function(text, holder, after, new)
 	-- Of what is there, how many begin before a place.
 	local function before(place)
 		--: is(place, Number)
+		--: returns(Number)
 		local count = 0
 		for _, one in ipairs(holder.items) do
 			local from = region(one)
@@ -273,12 +280,11 @@ end, add = function(text, holder, after, new)
 		end
 		return count
 	end
-	--: is_function(before, { Number }, { Number })
 	local function whole_line(place)
 		--: is(place, Number)
+		--: returns(Number)
 		return (find(text, "[\r\n]", place + 1) or #text + 1) - 1
 	end
-	--: is_function(whole_line, { Number }, { Number })
 	-- Another one of `[[a]]` ------------------------------------------------------------------------
 	if holder.style == "tables" then
 		local blocks = {} --: is(blocks, List(String))
@@ -439,20 +445,20 @@ end } --: is(spec, tree.Spec)
 
 local function nodes_of(pasted)
 	--: is(pasted, String)
+	--: returns(Optional(tree.Read), String)
 	local read = reader.read(pasted, nil)
 	return #read.mistakes == 0 and read or nil, pasted
 end
---: is_function(nodes_of, { String }, { Optional(tree.Read), String })
 M.nodes = nodes_of
 
 -- What is at the top of a text.
 local function names_of(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local out, top = {}, spec.read(text, nil).root.items[1] --: is(out, List(String))
 	for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
 	return out
 end
---: is_function(names_of, { String }, { List(String) })
 M.language = split.language(tree.language(spec), { cut = function(text, pause) return cuts.toml(text, names_of, pause) end, form = cuts.toml_form, has_sections = true, is_alone = function(_) return true end })
 
 return M

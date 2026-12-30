@@ -45,10 +45,10 @@ local OF_PICTURE = "X-Picture::Known"
 local function four(bytes, at)
 	--: is(bytes, String)
 	--: is(at, Number)
+	--: returns(Optional(Number))
 	local a, b, c, d = bytes:byte(at, at + 3)
 	return a and b and c and d and a * 2 ^ 24 + b * 65536 + c * 256 + d or nil
 end
---: is_function(four, { String, Number }, { Optional(Number) })
 
 -- As GLib writes it: every program has to come to the same name.
 function M.address(path)
@@ -61,12 +61,14 @@ end
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(looks.Looks)
 	local files, root, unpacker, write = o.files, o.root, inflates(o.memory), png_file(o.memory)
 	local failed_in = "fail/" .. o.name .. "-" .. READS
 
 	-- What a PNG says about itself before its pixels (PNG, 11.3.3). Qt packs what is long.
 	local function texts_of(bytes)
 		--: is(bytes, String)
+		--: returns(Map(String, String))
 		local out = {} --: is(out, Map(String, String))
 		if bytes:sub(1, 8) ~= "\137PNG\r\n\26\n" then return out end
 		local at = 9
@@ -89,7 +91,6 @@ function M.new(o)
 			at = at + 12 + count
 		end
 	end
-	--: is_function(texts_of, { String }, { Map(String, String) })
 
 	-- What this program made ----------------------------------------------------------------------
 
@@ -102,6 +103,7 @@ function M.new(o)
 		return ("%s %d %d %s\n"):format(name, own.bytes, own.seen_at, own.disk)
 	end
 	local function all()
+		--: returns(Map(String, Own))
 		local there = owned
 		if there then return there end
 		local out, lines = {}, {}
@@ -129,7 +131,6 @@ function M.new(o)
 		if not list then o.log("can't save the list of our thumbnails: " .. tostring(why)) end
 		return out
 	end
-	--: is_function(all, {}, { Map(String, Own) })
 	local function note(name, own)
 		--: is(name, String)
 		--: is(own, Optional(Own))
@@ -172,6 +173,7 @@ function M.new(o)
 	-- Nil if nothing may be. Else the disk that it's from, if the person's word about that disk may be why, or "-".
 	local function kept_from(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local directory = root
 		while directory ~= "" and not files.kind(directory) do directory = directory:match("^(.*)/") or "" end
 		local place = o.place_of(path, directory == "" and "/" or directory, o.staying)
@@ -180,7 +182,6 @@ function M.new(o)
 		local stays = o.staying
 		return disk and stays and stays.has(disk) and disk or "-"
 	end
-	--: is_function(kept_from, { String }, { Optional(String) })
 
 	-- A person has taken back that a disk stays: at once, or before this program ended.
 	local reader = nil --: is(reader, Optional(changes.Reader))
@@ -249,6 +250,7 @@ function M.new(o)
 		local known_of = nil --: is(known_of, Optional(pictures.Known))
 		local function at(where)
 			--: is(where, String)
+			--: returns(Optional(String))
 			local bytes = files.read_file(root .. "/" .. where .. "/" .. name)
 			if not bytes then return nil end
 			local says = texts_of(bytes)
@@ -263,7 +265,6 @@ function M.new(o)
 			if width and height and pictures_count and width > 0 and height > 0 and pictures_count > 0 then known_of = { width = width, height = height, count = pictures_count, has_alpha = alpha == "1" } end
 			return bytes
 		end
-		--: is_function(at, { String }, { Optional(String) })
 		local bytes = nil --: is(bytes, Optional(String))
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
 		if not bytes and at(failed_in) then return told({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
@@ -312,6 +313,5 @@ function M.new(o)
 	look_at_disks()
 	return { find = find, forget = forget }
 end
---: is_function(M.new, { Options }, { looks.Looks })
 
 return M

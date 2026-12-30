@@ -31,6 +31,7 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Own)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
@@ -38,10 +39,11 @@ function M.new(o)
 	-- linux.card's choose has it, for trials.
 	local function on(chosen)
 		--: is(chosen, String)
+		--: returns(String)
 		return o.card.getenv("MODELS_ON") or chosen ~= "none" and chosen or "software"
 	end
-	--: is_function(on, { String }, { String })
 	local function started()
+		--: returns(cards.Card)
 		local before = card
 		if before then return before end
 		local opts = o.card
@@ -64,7 +66,6 @@ function M.new(o)
 		own:choose(on(which))
 		return own
 	end
-	--: is_function(started, {}, { cards.Card })
 	local drawing = { writer = function()
 		return started():writer() and writer or nil
 	end, send = function(pixels, done)
@@ -90,6 +91,7 @@ function M.new(o)
 	local function read(from, done)
 		--: is(from, sources.From)
 		--: is(done, readings.Done)
+		--: returns(readings.Request)
 		local opened, why = sources(o.files, from)
 		if opened then return reading.read(opened, done) end
 		local is_cancelled = false
@@ -100,7 +102,6 @@ function M.new(o)
 		--: is(request, readings.Request)
 		return request
 	end
-	--: is_function(read, { sources.From, readings.Done }, { readings.Request })
 	return { read = read, drawing = drawing, limit = function(most_memory, most_ms)
 		--: is(most_memory, Number); is(most_ms, Number)
 		o.reading.most_memory, o.reading.most_ms = most_memory, most_ms
@@ -111,6 +112,5 @@ function M.new(o)
 		if own then own:choose(on(new)) end
 	end }
 end
---: is_function(M.new, { Options }, { Own })
 
 return M

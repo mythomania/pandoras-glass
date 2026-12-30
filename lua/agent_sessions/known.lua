@@ -16,26 +16,27 @@ local M = {}
 --: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
 
 function M.new()
+	--: returns(Known)
 	local session_ids, entry_ids = weak_map(), weak_map()
 	--: is(session_ids, Map(sessions.Session, String)); is(entry_ids, Map(sessions.Entry, Id))
 	local lists = {}
 	--: is(lists, Map(String, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })))
 	local function same(id)
 		--: is(id, Id)
+		--: returns(Function({ sessions.Entry }, { Boolean }))
 		return function(other)
 			--: is(other, sessions.Entry)
 			local theirs = entry_ids[other]
 			return theirs ~= nil and theirs.session == id.session and theirs.id == id.id
 		end
 	end
-	--: is_function(same, { Id }, { Function({ sessions.Entry }, { Boolean }) })
 	local function keep(id, entry)
 		--: is(id, Id)
 		--: is(entry, sessions.Entry)
+		--: returns(sessions.Entry)
 		entry_ids[entry] = id
 		return entry
 	end
-	--: is_function(keep, { Id, sessions.Entry }, { sessions.Entry })
 	local known = {
 		session = function(id, value) session_ids[value], lists[id] = id, value.list_entries end,
 		list_of = function(id) return lists[id] end,
@@ -70,6 +71,5 @@ function M.new()
 	end
 	return known
 end
---: is_function(M.new, {}, { Known })
 
 return M

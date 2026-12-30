@@ -31,14 +31,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(property_watched.Watcher)
 	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
---: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
 local function property_visitor(visitor)
 	--: is(visitor, Visitor)
+	--: returns(property_watched.Visitor)
 	return { UnreadText = visitor.UnreadText }
 end
---: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -46,20 +46,22 @@ end
 
 function kinds.Row(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sound_rows.Row, Row))
 	local function note(value)
 		--: is(value, sound_rows.Row)
+		--: returns(Row)
 		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties), disconnect_all_audio = value.disconnect_all_audio } --: is(own, Row)
 		if keeps(watcher, "Text.text") then Row_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { sound_rows.Row }, { Row })
 	local function unwrap(value)
 		--: is(value, sound_rows.Row)
+		--: returns(sound_rows.Row)
 		return Row_originals[value] or value
 	end
-	--: is_function(unwrap, { sound_rows.Row }, { sound_rows.Row })
 	local function wrap(value)
 		--: is(value, sound_rows.Row)
+		--: returns(sound_rows.Row)
 		local own_disconnect_all_audio = value.disconnect_all_audio
 		local kept = {} --: is(kept, List(sound_rows.Row))
 		local function on() return note(kept[1] or value) end
@@ -76,10 +78,8 @@ function kinds.Row(watcher)
 		Row_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { sound_rows.Row }, { sound_rows.Row })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Row, { Watcher }, { watching.Kind(sound_rows.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
 	return watching.fields("Row", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
@@ -93,28 +93,28 @@ end
 
 function kinds.Changes(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sound_rows.Changes, Changes))
 	local function note(value)
 		--: is(value, sound_rows.Changes)
+		--: returns(Changes)
 		local own = { rows = watching.list(kinds.Row(watcher)).note(value.rows), gone = value.gone } --: is(own, Changes)
 		return own
 	end
-	--: is_function(note, { sound_rows.Changes }, { Changes })
 	local function unwrap(value)
 		--: is(value, sound_rows.Changes)
+		--: returns(sound_rows.Changes)
 		return { rows = watching.list(kinds.Row(watcher)).unwrap(value.rows), gone = value.gone }
 	end
-	--: is_function(unwrap, { sound_rows.Changes }, { sound_rows.Changes })
 	local function wrap(value)
 		--: is(value, sound_rows.Changes)
+		--: returns(sound_rows.Changes)
 		return {
 			rows = watching.list(kinds.Row(watcher)).wrap(value.rows),
 			gone = value.gone,
 		}
 	end
-	--: is_function(wrap, { sound_rows.Changes }, { sound_rows.Changes })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Changes, { Watcher }, { watching.Kind(sound_rows.Changes, Changes) })
 function texts.Changes(value)
 	--: is(value, Changes)
 	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
@@ -127,13 +127,15 @@ end
 
 function kinds.Listing(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(sound_rows.Listing, sound_rows.Listing))
 	local function unwrap(value)
 		--: is(value, sound_rows.Listing)
+		--: returns(sound_rows.Listing)
 		return Listing_originals[value] or value
 	end
-	--: is_function(unwrap, { sound_rows.Listing }, { sound_rows.Listing })
 	local function wrap(value)
 		--: is(value, sound_rows.Listing)
+		--: returns(sound_rows.Listing)
 		local own_list = value.list
 		local own_find_one = value.find_one
 		local own_follow_changes = value.follow_changes
@@ -160,10 +162,8 @@ function kinds.Listing(watcher)
 		Listing_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { sound_rows.Listing }, { sound_rows.Listing })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Listing, { Watcher }, { watching.Kind(sound_rows.Listing, sound_rows.Listing) })
 function texts.Listing(_)
 	--: is(_, sound_rows.Listing)
 	return "Listing"
@@ -178,22 +178,22 @@ end
 function M.Row(value, watcher)
 	--: is(value, sound_rows.Row)
 	--: is(watcher, Watcher)
+	--: returns(sound_rows.Row)
 	return kinds.Row(watcher).wrap(value)
 end
---: is_function(M.Row, { sound_rows.Row, Watcher }, { sound_rows.Row })
 
 function M.Listing(value, watcher)
 	--: is(value, sound_rows.Listing)
 	--: is(watcher, Watcher)
+	--: returns(sound_rows.Listing)
 	return kinds.Listing(watcher).wrap(value)
 end
---: is_function(M.Listing, { sound_rows.Listing, Watcher }, { sound_rows.Listing })
 
 function M.whole_Row(value)
 	--: is(value, Row)
+	--: returns(Optional(sound_rows.Row))
 	return Row_whole[value]
 end
---: is_function(M.whole_Row, { Row }, { Optional(sound_rows.Row) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -216,6 +216,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
 	elseif call.does == "sound_rows.Row.disconnect_all_audio" then
@@ -228,7 +229,6 @@ function M.to_text(call)
 		return texts.Listing(call.on) .. ": follow_changes()" .. watching.heard_text(texts.Changes)(call.heard)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

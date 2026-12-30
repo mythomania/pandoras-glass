@@ -16,20 +16,20 @@ local M = {}
 --: Ssh = { path = String, settings_path = Optional(String), agent_path = Optional(String) }
 function M.over_ssh(ssh)
 	--: is(ssh, Optional(Ssh))
+	--: returns(List(String))
 	-- Else a repository that came from somebody else could say what runs, with core.sshCommand.
 	if not ssh then return { "GIT_SSH_VARIANT=ssh", "GIT_SSH_COMMAND=echo this repository may not use SSH >&2; exit 1;" } end
 	-- A shell reads this.
 	local function quoted(text)
 		--: is(text, String)
+		--: returns(String)
 		return "'" .. text:gsub("'", "'\\''") .. "'"
 	end
-	--: is_function(quoted, { String }, { String })
 	local settings_path, agent_path = ssh.settings_path, ssh.agent_path
 	local all = { "GIT_SSH_VARIANT=ssh", "GIT_SSH_COMMAND=" .. quoted(ssh.path) .. (settings_path and " -F " .. quoted(settings_path) or "") .. " -o BatchMode=yes" }
 	if agent_path then all[#all + 1] = "SSH_AUTH_SOCK=" .. agent_path end
 	return all
 end
---: is_function(M.over_ssh, { Optional(Ssh) }, { List(String) })
 
 function M.ask(runner, steps, call, source, login, fail, next_)
 	--: is(runner, running.Runner)
@@ -39,6 +39,7 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 	--: is(login, Optional(results.Login))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
+	--: returns()
 	local environment = {}
 	--: is(environment, List(String))
 	if login then
@@ -58,6 +59,5 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 		fail(trouble)
 	end, function() next_(nil) end)
 end
---: is_function(M.ask, { running.Runner, results.Steps, words.Call, repositories.NewSource, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {})
 
 return M

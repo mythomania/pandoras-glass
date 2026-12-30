@@ -15,15 +15,20 @@ local M = {}
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Encoded_file)
 	local encoding = o.encoding
 	local is_text, is_plain = encoding.begins(o.begins)
 	-- needs_all: it has to be converted. last: the content that was converted last, and of which file.
 	local needs_all, last_sign, last_content = encoding.is_known() or is_text and not is_plain, "", ""
-	local function sign_of(real) return ("%s %s %s"):format(tostring(real.size_bytes), tostring(real.changed_at_unix_seconds), real.version or "") end
-	--: is_function(sign_of, { files.File }, { String })
+	local function sign_of(real)
+		--: is(real, files.File)
+		--: returns(String)
+		return ("%s %s %s"):format(tostring(real.size_bytes), tostring(real.changed_at_unix_seconds), real.version or "")
+	end
 	-- It's UTF-8 as far as anybody knows, which is looked at while it's read.
 	local function watched(real)
 		--: is(real, files.File)
+		--: returns(files.File)
 		local out = { is_same_as = real.is_same_as, size_bytes = real.size_bytes, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacks_before_bytes = real.unpacks_before_bytes,
 			loses_if_changed = real.loses_if_changed, replace = real.replace, read = real.read, read_part = function(range, told)
 				return real.read_part(range, function(part)
@@ -40,9 +45,9 @@ function M.new(o)
 			end } --: is(out, files.File)
 		return out
 	end
-	--: is_function(watched, { files.File }, { files.File })
 	local function in_utf8(real, content)
 		--: is(real, files.File); is(content, String)
+		--: returns(files.File)
 		local put = real.replace
 		local out = { is_same_as = real.is_same_as, size_bytes = #content, changed_at_unix_seconds = real.changed_at_unix_seconds, version = real.version, is_program = real.is_program, unpacks_before_bytes = nil,
 			loses_if_changed = real.loses_if_changed, read = function(told) return results.later(o.tools, told, results.done(content)) end, read_part = function(range, told)
@@ -66,7 +71,6 @@ function M.new(o)
 			end or nil } --: is(out, files.File)
 		return out
 	end
-	--: is_function(in_utf8, { files.File, String }, { files.File })
 	local function converted_look(told)
 		local steps = results.steps()
 		steps.now(o.look(function(found)
@@ -88,6 +92,5 @@ function M.new(o)
 	--: is(converted_look, file_at.Look)
 	return { look = converted_look, again = function() needs_all, last_sign = true, "" end }
 end
---: is_function(M.new, { Options }, { Encoded_file })
 
 return M

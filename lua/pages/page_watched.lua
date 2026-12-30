@@ -30,9 +30,9 @@ end
 
 local function facts_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(facts_watched.Watcher)
 	return {  }
 end
---: is_function(facts_watcher, { Watcher }, { facts_watched.Watcher })
 local function kind_facts_Fact(watcher)
 	--: is(watcher, Watcher)
 	return facts_watched.kinds.Fact(facts_watcher(watcher))
@@ -40,13 +40,15 @@ end
 
 function kinds.Link(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Link, page.Link))
 	local function unwrap(value)
 		--: is(value, page.Link)
+		--: returns(page.Link)
 		return Link_originals[value] or value
 	end
-	--: is_function(unwrap, { page.Link }, { page.Link })
 	local function wrap(value)
 		--: is(value, page.Link)
+		--: returns(page.Link)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(page.Link))
 		local function on() return kept[1] or value end
@@ -63,10 +65,8 @@ function kinds.Link(watcher)
 		Link_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { page.Link }, { page.Link })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Link, { Watcher }, { watching.Kind(page.Link, page.Link) })
 function texts.Link(value)
 	--: is(value, page.Link)
 	return watching.fields("Link", watching.field("text", watching.quoted(value.text)) .. watching.field("address", watching.quoted(value.address)) .. watching.field("relation", watching.quoted(value.relation)))
@@ -79,27 +79,30 @@ function walks.Link(value, visitor)
 end
 
 function kinds.Choice(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(page.Choice, page.Choice))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Choice, { Watcher }, { watching.Kind(page.Choice, page.Choice) })
 function texts.Choice(value)
 	--: is(value, page.Choice)
 	return watching.fields("Choice", watching.field("text", watching.quoted(value.text)) .. watching.field("value", watching.quoted(value.value)))
 end
 
 function kinds.FieldType(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(page.FieldType, page.FieldType))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.FieldType, { Watcher }, { watching.Kind(page.FieldType, page.FieldType) })
 function texts.FieldType(value)
 	--: is(value, page.FieldType)
 	return watching.quoted(value)
 end
 
 function kinds.Field(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(page.Field, page.Field))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Field, { Watcher }, { watching.Kind(page.Field, page.Field) })
 function texts.Field(value)
 	--: is(value, page.Field)
 	return watching.fields("Field", watching.field("is", texts.FieldType(value.is)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("value", watching.quoted(value.value)) .. watching.field("choices", watching.list_text(texts.Choice)(value.choices)) .. watching.field("can_be_several", watching.boolean_text(value.can_be_several)) .. watching.field("is_required", watching.boolean_text(value.is_required)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
@@ -107,15 +110,15 @@ end
 
 function kinds.Answer(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Answer, Answer))
 	local function note(value)
 		--: is(value, page.Answer)
+		--: returns(Answer)
 		local own = { field = value.field, values = watching.list(watching.content(keeps(watcher, "Answer.values"))).note(value.values) } --: is(own, Answer)
 		return own
 	end
-	--: is_function(note, { page.Answer }, { Answer })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Answer, { Watcher }, { watching.Kind(page.Answer, Answer) })
 function texts.Answer(value)
 	--: is(value, Answer)
 	return watching.fields("Answer", watching.field("field", texts.Field(value.field)) .. watching.field("values", watching.list_text(watching.content_text)(value.values)))
@@ -123,13 +126,15 @@ end
 
 function kinds.Form(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Form, page.Form))
 	local function unwrap(value)
 		--: is(value, page.Form)
+		--: returns(page.Form)
 		return Form_originals[value] or value
 	end
-	--: is_function(unwrap, { page.Form }, { page.Form })
 	local function wrap(value)
 		--: is(value, page.Form)
+		--: returns(page.Form)
 		local own_send = value.send
 		local kept = {} --: is(kept, List(page.Form))
 		local function on() return kept[1] or value end
@@ -149,10 +154,8 @@ function kinds.Form(watcher)
 		Form_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { page.Form }, { page.Form })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Form, { Watcher }, { watching.Kind(page.Form, page.Form) })
 function texts.Form(value)
 	--: is(value, page.Form)
 	return watching.fields("Form", watching.field("name", watching.quoted(value.name)) .. watching.field("fields", watching.list_text(texts.Field)(value.fields)) .. watching.field("button", watching.quoted(value.button)))
@@ -165,9 +168,10 @@ function walks.Form(value, visitor)
 end
 
 function kinds.Feed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(page.Feed, page.Feed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Feed, { Watcher }, { watching.Kind(page.Feed, page.Feed) })
 function texts.Feed(value)
 	--: is(value, page.Feed)
 	return watching.fields("Feed", watching.field("title", watching.quoted(value.title)) .. watching.field("address", watching.quoted(value.address)))
@@ -175,19 +179,21 @@ end
 
 function kinds.Page(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Page, Page))
 	local function note(value)
 		--: is(value, page.Page)
+		--: returns(Page)
 		local own = { address = value.address, title = value.title, language = value.language, text = watching.content(keeps(watcher, "Page.text")).note(value.text), links = value.links, forms = value.forms, feeds = value.feeds, facts = value.facts } --: is(own, Page)
 		return own
 	end
-	--: is_function(note, { page.Page }, { Page })
 	local function unwrap(value)
 		--: is(value, page.Page)
+		--: returns(page.Page)
 		return { address = value.address, title = value.title, language = value.language, text = value.text, links = watching.list(kinds.Link(watcher)).unwrap(value.links), forms = watching.list(kinds.Form(watcher)).unwrap(value.forms), feeds = value.feeds, facts = value.facts }
 	end
-	--: is_function(unwrap, { page.Page }, { page.Page })
 	local function wrap(value)
 		--: is(value, page.Page)
+		--: returns(page.Page)
 		return {
 			address = value.address,
 			title = value.title,
@@ -199,10 +205,8 @@ function kinds.Page(watcher)
 			facts = value.facts,
 		}
 	end
-	--: is_function(wrap, { page.Page }, { page.Page })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Page, { Watcher }, { watching.Kind(page.Page, Page) })
 function texts.Page(value)
 	--: is(value, Page)
 	return watching.fields("Page", watching.field("address", watching.quoted(value.address)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("language", watching.quoted(value.language)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("forms", watching.list_text(texts.Form)(value.forms)) .. watching.field("feeds", watching.list_text(texts.Feed)(value.feeds)) .. watching.field("facts", watching.list_text(facts_watched.texts.Fact)(value.facts)))
@@ -216,13 +220,15 @@ end
 
 function kinds.Web(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(page.Web, page.Web))
 	local function unwrap(value)
 		--: is(value, page.Web)
+		--: returns(page.Web)
 		return Web_originals[value] or value
 	end
-	--: is_function(unwrap, { page.Web }, { page.Web })
 	local function wrap(value)
 		--: is(value, page.Web)
+		--: returns(page.Web)
 		local own_open = value.open
 		local kept = {} --: is(kept, List(page.Web))
 		local function on() return kept[1] or value end
@@ -239,10 +245,8 @@ function kinds.Web(watcher)
 		Web_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { page.Web }, { page.Web })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Web, { Watcher }, { watching.Kind(page.Web, page.Web) })
 function texts.Web(_)
 	--: is(_, page.Web)
 	return "Web"
@@ -257,23 +261,23 @@ end
 function M.Link(value, watcher)
 	--: is(value, page.Link)
 	--: is(watcher, Watcher)
+	--: returns(page.Link)
 	return kinds.Link(watcher).wrap(value)
 end
---: is_function(M.Link, { page.Link, Watcher }, { page.Link })
 
 function M.Form(value, watcher)
 	--: is(value, page.Form)
 	--: is(watcher, Watcher)
+	--: returns(page.Form)
 	return kinds.Form(watcher).wrap(value)
 end
---: is_function(M.Form, { page.Form, Watcher }, { page.Form })
 
 function M.Web(value, watcher)
 	--: is(value, page.Web)
 	--: is(watcher, Watcher)
+	--: returns(page.Web)
 	return kinds.Web(watcher).wrap(value)
 end
---: is_function(M.Web, { page.Web, Watcher }, { page.Web })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -292,6 +296,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "page.Link.open" then
 		return texts.Link(call.on) .. ": open()" .. watching.result_text(texts.Page)(call.result)
 	elseif call.does == "page.Form.send" then
@@ -300,7 +305,6 @@ function M.to_text(call)
 		return texts.Web(call.on) .. ": open(" .. watching.quoted(call.given) .. ")" .. watching.result_text(texts.Page)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

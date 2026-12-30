@@ -13,10 +13,10 @@ return function(o)
 	-- Read while something is described, that is described again when the focus enters or leaves it.
 	local function holds(one)
 		--: is(one, nested.Nested)
+		--: returns(Boolean)
 		local at = one.outside("")
 		return at ~= "" and state:holds(at)
 	end
-	--: is_function(holds, { nested.Nested }, { Boolean })
 	local routed = nested.route(o.options, function()
 		local out = {} --: is(out, List(nested.Nested))
 		for _, one in ipairs(all) do if holds(one) then out[#out + 1] = one end end
@@ -32,6 +32,7 @@ return function(o)
 	-- The window as what is nested sees it: Escape in it doesn't hide the window's controls, so that it's left for the view to leave it.
 	local real, seen = nil, nil --: is(real, Optional(presentations.Window)); is(seen, Optional(presentations.Window))
 	local function window()
+		--: returns(Optional(presentations.Window))
 		local own = o.window()
 		if own == real then return seen end
 		real, seen = own, own and {
@@ -56,7 +57,6 @@ return function(o)
 		} or nil
 		return seen
 	end
-	--: is_function(window, {}, { Optional(presentations.Window) })
 	local function nest(one, told)
 		--: is(one, thing.Thing); is(told, Function({ Boolean, String }, {}))
 		local new = nested.new({ person = o.person, is_quiet = true, window = window, close = o.close })

@@ -38,69 +38,69 @@ local writing = {}
 
 function reading.ao(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.o)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.ao, { wire.Reader }, { List(String) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.aas(from)
 	--: is(from, wire.Reader)
+	--: returns(List(List(String)))
 	local list = wire.items(from, 4, reading.as)
 	--: is(list, List(List(String)))
 	return list
 end
---: is_function(reading.aas, { wire.Reader }, { List(List(String)) })
 
 function reading.ai(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Number))
 	local list = wire.items(from, 4, calls.reading.i)
 	--: is(list, List(Number))
 	return list
 end
---: is_function(reading.ai, { wire.Reader }, { List(Number) })
 
 function reading.SssssssaiaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ssssssaiai)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:s(), item6 = from:s(), item7 = reading.ai(from), item8 = reading.ai(from) }
 	--: is(struct, Struct_ssssssaiai)
 	return struct
 end
---: is_function(reading.SssssssaiaiE, { wire.Reader }, { Struct_ssssssaiai })
 
 function reading.aSssssssaiaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ssssssaiai))
 	local list = wire.items(from, 8, reading.SssssssaiaiE)
 	--: is(list, List(Struct_ssssssaiai))
 	return list
 end
---: is_function(reading.aSssssssaiaiE, { wire.Reader }, { List(Struct_ssssssaiai) })
 
 function reading.SaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_ai)
 	from:struct()
 	local struct = { item1 = reading.ai(from) }
 	--: is(struct, Struct_ai)
 	return struct
 end
---: is_function(reading.SaiE, { wire.Reader }, { Struct_ai })
 
 function reading.aSaiE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_ai))
 	local list = wire.items(from, 8, reading.SaiE)
 	--: is(list, List(Struct_ai))
 	return list
 end
---: is_function(reading.aSaiE, { wire.Reader }, { List(Struct_ai) })
 
 function writing.as(to, value)
 	--: is(to, wire.Writer)

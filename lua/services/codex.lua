@@ -36,48 +36,49 @@ function M.is_something(value)
 end
 function M.write_any(value)
 	--: is(value, Json)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_any, { Json }, { Json })
 function M.read_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Json))
 	return value
 end
---: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
 function M.write_text(value)
 	--: is(value, String)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_text, { String }, { Json })
 M.read_text = schema.text
 function M.write_number(value)
 	--: is(value, Number)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_number, { Number }, { Json })
 M.read_number = schema.number
 function M.write_boolean(value)
 	--: is(value, Boolean)
+	--: returns(Json)
 	return value
 end
---: is_function(M.write_boolean, { Boolean }, { Json })
 function M.read_boolean(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
---: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
 
 function M.write_Map_of_any(value)
 	--: is(value, Map(String, Json))
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Map_of_any, { Map(String, Json) }, { Json })
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	local fields, own = schema.fields(value), {}
 	--: is(own, Map(String, Json))
 	if not fields then return nil end
@@ -88,18 +89,18 @@ function M.read_Map_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
 
 function M.write_List_of_text(value)
 	--: is(value, List(String))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(String)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(String))
 	if not items then return nil end
@@ -110,10 +111,10 @@ function M.read_List_of_text(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
 
 function M.write_GitInfo(value)
 	--: is(value, GitInfo)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.branch
@@ -124,9 +125,9 @@ function M.write_GitInfo(value)
 	if v3 ~= nil then fields.sha = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_GitInfo, { GitInfo }, { Json })
 function M.read_GitInfo(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(GitInfo))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.branch)
@@ -137,10 +138,10 @@ function M.read_GitInfo(value)
 	if v3 == nil and M.is_something(fields.sha) then return nil end
 	return { branch = v1, originUrl = v2, sha = v3 }
 end
---: is_function(M.read_GitInfo, { Optional(Json) }, { Optional(GitInfo) })
 
 function M.write_ThreadSectionAppearance(value)
 	--: is(value, ThreadSectionAppearance)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.color
@@ -149,9 +150,9 @@ function M.write_ThreadSectionAppearance(value)
 	if v2 ~= nil then fields.icon = M.write_text(v2) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_ThreadSectionAppearance, { ThreadSectionAppearance }, { Json })
 function M.read_ThreadSectionAppearance(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(ThreadSectionAppearance))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.color)
@@ -160,10 +161,10 @@ function M.read_ThreadSectionAppearance(value)
 	if v2 == nil and M.is_something(fields.icon) then return nil end
 	return { color = v1, icon = v2 }
 end
---: is_function(M.read_ThreadSectionAppearance, { Optional(Json) }, { Optional(ThreadSectionAppearance) })
 
 function M.write_ThreadSection(value)
 	--: is(value, ThreadSection)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.appearance
@@ -172,9 +173,9 @@ function M.write_ThreadSection(value)
 	fields.name = M.write_text(value.name)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_ThreadSection, { ThreadSection }, { Json })
 function M.read_ThreadSection(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(ThreadSection))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_ThreadSectionAppearance(fields.appearance)
@@ -185,28 +186,28 @@ function M.read_ThreadSection(value)
 	if v3 == nil then return nil end
 	return { appearance = v1, id = v2, name = v3 }
 end
---: is_function(M.read_ThreadSection, { Optional(Json) }, { Optional(ThreadSection) })
 
 function M.write_MisalignmentSteer(value)
 	--: is(value, MisalignmentSteer)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.message = M.write_text(value.message)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_MisalignmentSteer, { MisalignmentSteer }, { Json })
 function M.read_MisalignmentSteer(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(MisalignmentSteer))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.message)
 	if v1 == nil then return nil end
 	return { message = v1 }
 end
---: is_function(M.read_MisalignmentSteer, { Optional(Json) }, { Optional(MisalignmentSteer) })
 
 function M.write_MisalignmentErrorDetails(value)
 	--: is(value, MisalignmentErrorDetails)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.detailedExplanation
@@ -219,9 +220,9 @@ function M.write_MisalignmentErrorDetails(value)
 	if v4 ~= nil then fields.steer = M.write_MisalignmentSteer(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_MisalignmentErrorDetails, { MisalignmentErrorDetails }, { Json })
 function M.read_MisalignmentErrorDetails(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(MisalignmentErrorDetails))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.detailedExplanation)
@@ -234,10 +235,10 @@ function M.read_MisalignmentErrorDetails(value)
 	if v4 == nil and M.is_something(fields.steer) then return nil end
 	return { detailedExplanation = v1, errorType = v2, reviewTarget = v3, steer = v4 }
 end
---: is_function(M.read_MisalignmentErrorDetails, { Optional(Json) }, { Optional(MisalignmentErrorDetails) })
 
 function M.write_TurnError(value)
 	--: is(value, TurnError)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.additionalDetails
@@ -249,9 +250,9 @@ function M.write_TurnError(value)
 	if v4 ~= nil then fields.misalignment = M.write_MisalignmentErrorDetails(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_TurnError, { TurnError }, { Json })
 function M.read_TurnError(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(TurnError))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.additionalDetails)
@@ -264,18 +265,18 @@ function M.read_TurnError(value)
 	if v4 == nil and M.is_something(fields.misalignment) then return nil end
 	return { additionalDetails = v1, codexErrorInfo = v2, message = v3, misalignment = v4 }
 end
---: is_function(M.read_TurnError, { Optional(Json) }, { Optional(TurnError) })
 
 function M.write_List_of_any(value)
 	--: is(value, List(Json))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_any, { List(Json) }, { Json })
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Json))
 	if not items then return nil end
@@ -286,10 +287,10 @@ function M.read_List_of_any(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_any, { Optional(Json) }, { Optional(List(Json)) })
 
 function M.write_Turn(value)
 	--: is(value, Turn)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.completedAt
@@ -309,9 +310,9 @@ function M.write_Turn(value)
 	fields.status = M.write_text(value.status)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Turn, { Turn }, { Json })
 function M.read_Turn(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Turn))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_number(fields.completedAt)
@@ -334,18 +335,18 @@ function M.read_Turn(value)
 	if v9 == nil then return nil end
 	return { completedAt = v1, durationMs = v2, error = v3, id = v4, items = v5, itemsView = v6, rootTurnId = v7, startedAt = v8, status = v9 }
 end
---: is_function(M.read_Turn, { Optional(Json) }, { Optional(Turn) })
 
 function M.write_List_of_Turn(value)
 	--: is(value, List(Turn))
+	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Turn(one) end
 	return { is = "list", items = items }
 end
---: is_function(M.write_List_of_Turn, { List(Turn) }, { Json })
 function M.read_List_of_Turn(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Turn)))
 	local items, own = schema.items(value), {}
 	--: is(own, List(Turn))
 	if not items then return nil end
@@ -356,10 +357,10 @@ function M.read_List_of_Turn(value)
 	end
 	return own
 end
---: is_function(M.read_List_of_Turn, { Optional(Json) }, { Optional(List(Turn)) })
 
 function M.write_Thread(value)
 	--: is(value, Thread)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.agentNickname
@@ -408,9 +409,9 @@ function M.write_Thread(value)
 	fields.updatedAt = M.write_number(value.updatedAt)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Thread, { Thread }, { Json })
 function M.read_Thread(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Thread))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.agentNickname)
@@ -471,10 +472,10 @@ function M.read_Thread(value)
 	if v28 == nil then return nil end
 	return { agentNickname = v1, agentRole = v2, cliVersion = v3, createdAt = v4, cwd = v5, ephemeral = v6, forkedFromId = v7, gitInfo = v8, historyMode = v9, id = v10, model = v11, modelProvider = v12, name = v13, originator = v14, parentThreadId = v15, path = v16, preview = v17, projectId = v18, reasoningEffort = v19, recencyAt = v20, section = v21, sectionEnteredAt = v22, sessionId = v23, source = v24, status = v25, threadSource = v26, turns = v27, updatedAt = v28 }
 end
---: is_function(M.read_Thread, { Optional(Json) }, { Optional(Thread) })
 
 function M.write_Thread_start_gives(value)
 	--: is(value, Thread_start_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.approvalPolicy = M.write_any(value.approvalPolicy)
@@ -494,9 +495,9 @@ function M.write_Thread_start_gives(value)
 	fields.thread = M.write_Thread(value.thread)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Thread_start_gives, { Thread_start_gives }, { Json })
 function M.read_Thread_start_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Thread_start_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_any(fields.approvalPolicy)
@@ -523,10 +524,10 @@ function M.read_Thread_start_gives(value)
 	if v11 == nil then return nil end
 	return { approvalPolicy = v1, approvalsReviewer = v2, cwd = v3, disabledPluginIds = v4, instructionSources = v5, model = v6, modelProvider = v7, reasoningEffort = v8, sandbox = v9, serviceTier = v10, thread = v11 }
 end
---: is_function(M.read_Thread_start_gives, { Optional(Json) }, { Optional(Thread_start_gives) })
 
 function M.write_Settings(value)
 	--: is(value, Settings)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	local v1 = value.developer_instructions
@@ -536,9 +537,9 @@ function M.write_Settings(value)
 	if v3 ~= nil then fields.reasoning_effort = M.write_text(v3) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Settings, { Settings }, { Json })
 function M.read_Settings(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Settings))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.developer_instructions)
@@ -549,19 +550,19 @@ function M.read_Settings(value)
 	if v3 == nil and M.is_something(fields.reasoning_effort) then return nil end
 	return { developer_instructions = v1, model = v2, reasoning_effort = v3 }
 end
---: is_function(M.read_Settings, { Optional(Json) }, { Optional(Settings) })
 
 function M.write_CollaborationMode(value)
 	--: is(value, CollaborationMode)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.mode = M.write_text(value.mode)
 	fields.settings = M.write_Settings(value.settings)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_CollaborationMode, { CollaborationMode }, { Json })
 function M.read_CollaborationMode(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(CollaborationMode))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.mode)
@@ -570,10 +571,10 @@ function M.read_CollaborationMode(value)
 	if v2 == nil then return nil end
 	return { mode = v1, settings = v2 }
 end
---: is_function(M.read_CollaborationMode, { Optional(Json) }, { Optional(CollaborationMode) })
 
 function M.write_Thread_resume_gives(value)
 	--: is(value, Thread_resume_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.approvalPolicy = M.write_any(value.approvalPolicy)
@@ -599,9 +600,9 @@ function M.write_Thread_resume_gives(value)
 	if v14 ~= nil then fields.turnsBackwardsCursor = M.write_text(v14) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Thread_resume_gives, { Thread_resume_gives }, { Json })
 function M.read_Thread_resume_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Thread_resume_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_any(fields.approvalPolicy)
@@ -634,10 +635,10 @@ function M.read_Thread_resume_gives(value)
 	if v14 == nil and M.is_something(fields.turnsBackwardsCursor) then return nil end
 	return { approvalPolicy = v1, approvalsReviewer = v2, collaborationMode = v3, cwd = v4, disabledPluginIds = v5, instructionSources = v6, itemsBackwardsCursor = v7, model = v8, modelProvider = v9, reasoningEffort = v10, sandbox = v11, serviceTier = v12, thread = v13, turnsBackwardsCursor = v14 }
 end
---: is_function(M.read_Thread_resume_gives, { Optional(Json) }, { Optional(Thread_resume_gives) })
 
 function M.write_Thread_fork_gives(value)
 	--: is(value, Thread_fork_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.approvalPolicy = M.write_any(value.approvalPolicy)
@@ -657,9 +658,9 @@ function M.write_Thread_fork_gives(value)
 	fields.thread = M.write_Thread(value.thread)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Thread_fork_gives, { Thread_fork_gives }, { Json })
 function M.read_Thread_fork_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Thread_fork_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_any(fields.approvalPolicy)
@@ -686,10 +687,10 @@ function M.read_Thread_fork_gives(value)
 	if v11 == nil then return nil end
 	return { approvalPolicy = v1, approvalsReviewer = v2, cwd = v3, disabledPluginIds = v4, instructionSources = v5, model = v6, modelProvider = v7, reasoningEffort = v8, sandbox = v9, serviceTier = v10, thread = v11 }
 end
---: is_function(M.read_Thread_fork_gives, { Optional(Json) }, { Optional(Thread_fork_gives) })
 
 function M.write_TurnToolOutput(value)
 	--: is(value, TurnToolOutput)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.name = M.write_text(value.name)
@@ -700,9 +701,9 @@ function M.write_TurnToolOutput(value)
 	if v4 ~= nil then fields.retain = M.write_boolean(v4) end
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_TurnToolOutput, { TurnToolOutput }, { Json })
 function M.read_TurnToolOutput(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(TurnToolOutput))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.name)
@@ -715,49 +716,49 @@ function M.read_TurnToolOutput(value)
 	if v4 == nil and M.is_something(fields.retain) then return nil end
 	return { name = v1, namespace = v2, output = v3, retain = v4 }
 end
---: is_function(M.read_TurnToolOutput, { Optional(Json) }, { Optional(TurnToolOutput) })
 
 function M.write_Turn_start_gives(value)
 	--: is(value, Turn_start_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.turn = M.write_Turn(value.turn)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Turn_start_gives, { Turn_start_gives }, { Json })
 function M.read_Turn_start_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Turn_start_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_Turn(fields.turn)
 	if v1 == nil then return nil end
 	return { turn = v1 }
 end
---: is_function(M.read_Turn_start_gives, { Optional(Json) }, { Optional(Turn_start_gives) })
 
 function M.write_Turn_steer_gives(value)
 	--: is(value, Turn_steer_gives)
+	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.turnId = M.write_text(value.turnId)
 	return { is = "object", fields = fields }
 end
---: is_function(M.write_Turn_steer_gives, { Turn_steer_gives }, { Json })
 function M.read_Turn_steer_gives(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Turn_steer_gives))
 	local fields = schema.fields(value)
 	if not fields then return nil end
 	local v1 = M.read_text(fields.turnId)
 	if v1 == nil then return nil end
 	return { turnId = v1 }
 end
---: is_function(M.read_Turn_steer_gives, { Optional(Json) }, { Optional(Turn_steer_gives) })
 
 function M.thread_start(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_start_takes)
 	--: is(done, Function({ Optional(Thread_start_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.approvalPolicy
@@ -794,13 +795,13 @@ function M.thread_start(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Thread_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.thread_start, { services.Connection, Thread_start_takes, Function({ Optional(Thread_start_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.thread_resume(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_resume_takes)
 	--: is(done, Function({ Optional(Thread_resume_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.approvalPolicy
@@ -832,13 +833,13 @@ function M.thread_resume(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Thread_resume_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.thread_resume, { services.Connection, Thread_resume_takes, Function({ Optional(Thread_resume_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.thread_fork(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Thread_fork_takes)
 	--: is(done, Function({ Optional(Thread_fork_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.approvalPolicy
@@ -874,13 +875,13 @@ function M.thread_fork(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Thread_fork_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.thread_fork, { services.Connection, Thread_fork_takes, Function({ Optional(Thread_fork_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.turn_start(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_start_takes)
 	--: is(done, Function({ Optional(Turn_start_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.approvalPolicy
@@ -923,13 +924,13 @@ function M.turn_start(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Turn_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.turn_start, { services.Connection, Turn_start_takes, Function({ Optional(Turn_start_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.turn_steer(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_steer_takes)
 	--: is(done, Function({ Optional(Turn_steer_gives), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.clientUserMessageId
@@ -941,13 +942,13 @@ function M.turn_steer(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Turn_steer_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.turn_steer, { services.Connection, Turn_steer_takes, Function({ Optional(Turn_steer_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.turn_interrupt(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Turn_interrupt_takes)
 	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
 	--: is(hearing, Optional(Hearing))
+	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.threadId = M.write_text(arguments.threadId)
@@ -956,6 +957,5 @@ function M.turn_interrupt(connection, arguments, done, hearing)
 		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
---: is_function(M.turn_interrupt, { services.Connection, Turn_interrupt_takes, Function({ Optional(Map(String, Json)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

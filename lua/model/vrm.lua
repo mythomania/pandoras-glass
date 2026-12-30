@@ -49,58 +49,59 @@ local QUOTE, BACKSLASH, OPEN, CLOSE, OPEN_LIST, CLOSE_LIST, COMMA, COLON = 34, 9
 
 function M.is_named(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	return name:lower():find("%.vrm$") ~= nil
 end
---: is_function(M.is_named, { String }, { Boolean })
 
 function M.matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return begins:sub(1, 4) == "glTF"
 end
---: is_function(M.matches, { String }, { Boolean })
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Map(String, Json)))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return nil
 end
---: is_function(fields_of, { Optional(Json) }, { Optional(Map(String, Json)) })
 
 local function items_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(List(Json)))
 	if type(value) == "table" and value.is == "list" then return value.items end
 	return nil
 end
---: is_function(items_of, { Optional(Json) }, { Optional(List(Json)) })
 
 local function text_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(String))
 	if type(value) == "string" and value ~= "" then return value end
 	return nil
 end
---: is_function(text_of, { Optional(Json) }, { Optional(String) })
 
 -- A whole number from 0 that a place in a list can be.
 local function place_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Number))
 	if type(value) == "number" and value >= 0 and value < 2 ^ 31 and value % 1 == 0 then return value end
 	return nil
 end
---: is_function(place_of, { Optional(Json) }, { Optional(Number) })
 
 local function space(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	while true do
 		local c = byte(text, at)
 		if c ~= 32 and c ~= 10 and c ~= 13 and c ~= 9 then return at end
 		at = at + 1
 	end
 end
---: is_function(space, { String, Number }, { Number })
 
 -- The first byte after the text whose quote is at `at`, or nil if it doesn't end.
 local function after_text(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(Number))
 	local i = at + 1
 	while true do
 		local c = byte(text, i)
@@ -109,11 +110,11 @@ local function after_text(text, at)
 		i = i + (c == BACKSLASH and 2 or 1)
 	end
 end
---: is_function(after_text, { String, Number }, { Optional(Number) })
 
 -- The first byte after the value that begins at `at`, without looking at what it is, or nil if the text ends within it.
 local function after_value(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(Number))
 	local c = byte(text, at)
 	if c == QUOTE then return after_text(text, at) end
 	if c ~= OPEN and c ~= OPEN_LIST then
@@ -140,11 +141,11 @@ local function after_value(text, at)
 		end
 	end
 end
---: is_function(after_value, { String, Number }, { Optional(Number) })
 
 -- Goes through the object or list that begins at `at`: take(name or place from 0, where the value begins) for each, until it returns true.
 local function each(text, at, take)
 	--: is(text, String); is(at, Number); is(take, Function({ Optional(String), Number, Number }, { Boolean }))
+	--: returns()
 	local first = byte(text, at)
 	if first ~= OPEN and first ~= OPEN_LIST then return end
 	local i, place = space(text, at + 1), 0
@@ -168,11 +169,11 @@ local function each(text, at, take)
 		if byte(text, i) == COMMA then i = space(text, i + 1) end
 	end
 end
---: is_function(each, { String, Number, Function({ Optional(String), Number, Number }, { Boolean }) }, {})
 
 -- Where the value with this name begins in the object at `at`, or nil.
 local function find(text, at, wanted)
 	--: is(text, String); is(at, Optional(Number)); is(wanted, String)
+	--: returns(Optional(Number))
 	local found = nil --: is(found, Optional(Number))
 	if not at then return nil end
 	each(text, at, function(name, _, value)
@@ -182,11 +183,11 @@ local function find(text, at, wanted)
 	end)
 	return found
 end
---: is_function(find, { String, Optional(Number), String }, { Optional(Number) })
 
 -- Where the item at this place, from 0, begins in the list at `at`, or nil.
 local function item(text, at, wanted)
 	--: is(text, String); is(at, Optional(Number)); is(wanted, Number)
+	--: returns(Optional(Number))
 	local found = nil --: is(found, Optional(Number))
 	if not at or byte(text, at) ~= OPEN_LIST then return nil end
 	each(text, at, function(_, place, value)
@@ -196,10 +197,10 @@ local function item(text, at, wanted)
 	end)
 	return found
 end
---: is_function(item, { String, Optional(Number), Number }, { Optional(Number) })
 
 local function count(text, at)
 	--: is(text, String); is(at, Optional(Number))
+	--: returns(Number)
 	local all = 0
 	if not at then return 0 end
 	each(text, at, function()
@@ -208,23 +209,22 @@ local function count(text, at)
 	end)
 	return all
 end
---: is_function(count, { String, Optional(Number) }, { Number })
 
 -- The value there, checked, or nil if there is none or it's deeper or longer than what an avatar says about itself.
 local function value_at(text, at)
 	--: is(text, String); is(at, Optional(Number))
+	--: returns(Optional(Json), Optional(String))
 	if not at then return nil, nil end
 	local value, after = json.read_at(text, at, DEEPEST)
 	if value == nil then return nil, nil end
 	return value, text:sub(at, after - 1)
 end
---: is_function(value_at, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 
 local function plural(n, one, many)
 	--: is(n, Number); is(one, String); is(many, String)
+	--: returns(String)
 	return n .. " " .. (n == 1 and one or many)
 end
---: is_function(plural, { Number, String, String }, { String })
 
 local LICENSES = { Redistribution_Prohibited = "Redistribution prohibited", CC0 = "CC0", CC_BY = "CC BY", CC_BY_NC = "CC BY-NC", CC_BY_SA = "CC BY-SA", CC_BY_NC_SA = "CC BY-NC-SA",
 	CC_BY_ND = "CC BY-ND", CC_BY_NC_ND = "CC BY-NC-ND", Other = "Other" } --: is(LICENSES, Map(String, String))
@@ -236,6 +236,7 @@ local MODIFICATION = { prohibited = "Not allowed", allowModification = "Allowed"
 -- What the JSON of a binary glTF says as a VRM, or nil if it isn't one. bin: where the binary part lies in the file.
 local function read_json(text, bin, is_brief)
 	--: is(text, String); is(bin, Optional(Range)); is(is_brief, Boolean)
+	--: returns(Optional(Read))
 	local top = space(text, 1)
 	local extensions = find(text, top, "extensions")
 	local one, zero = find(text, extensions, "VRMC_vrm"), find(text, extensions, "VRM")
@@ -283,12 +284,12 @@ local function read_json(text, bin, is_brief)
 	local permissions = {} --: is(permissions, List(Entry))
 	local function allowed(value, default)
 		--: is(value, Optional(Json)); is(default, Optional(Boolean))
+		--: returns(Optional(String))
 		if value == nil then value = default end
 		if value == true or value == "Allow" then return "Allowed" end
 		if value == false or value == "Disallow" then return "Not allowed" end
 		return nil
 	end
-	--: is_function(allowed, { Optional(Json), Optional(Boolean) }, { Optional(String) })
 	if version == 1 then
 		entries.add(permissions, "Avatar use", USERS[(text_of(f.avatarPermission) or "onlyAuthor"):lower()])
 		entries.add(permissions, "Violent usage", allowed(f.allowExcessivelyViolentUsage, false))
@@ -373,19 +374,19 @@ local function read_json(text, bin, is_brief)
 	if meta_text then out[#out + 1] = entries.source("meta", meta_text) end
 	return { facts = facts, entries = out, open = { "/0/Permissions" } }
 end
---: is_function(read_json, { String, Optional(Range), Boolean }, { Optional(Read) })
 
 local function little(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	local a, b, c, d = byte(text, at, at + 3)
 	return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
---: is_function(little, { String, Number }, { Number })
 
 M.LOOKED = 2 ^ 23
 
 function M.is_avatar(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	if begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" or little(begins, 5) ~= 2 then return false end
 	local length = little(begins, 13)
 	if 20 + length > #begins then return false end
@@ -393,10 +394,10 @@ function M.is_avatar(begins)
 	local extensions = find(text, space(text, 1), "extensions")
 	return (find(text, extensions, "VRMC_vrm") or find(text, extensions, "VRM")) ~= nil
 end
---: is_function(M.is_avatar, { String }, { Boolean })
 
 local function read(file, told, is_brief)
 	--: is(file, files.File); is(told, results.Told(Optional(Read))); is(is_brief, Boolean)
+	--: returns(results.Running)
 	local steps, size = results.steps(), file.size_bytes
 	if not size or size < 20 then
 		told(results.done(nil))
@@ -418,11 +419,11 @@ local function read(file, told, is_brief)
 			-- The binary part follows: its length, "BIN\0", its bytes. What the file says is longer than the file is cut to the file.
 			local function finish(bin)
 				--: is(bin, Optional(Range))
+				--: returns()
 				local found, why = attempt(function() return read_json(text, bin, is_brief) or false end)
 				if found == nil then return told(results.failed(why or "the file is damaged")) end
 				told(results.done(found or nil))
 			end
-			--: is_function(finish, { Optional(Range) }, {})
 			local after = 20 + length
 			if is_brief or after + 8 > size then return finish(nil) end
 			steps.now(file.read_part({ from_byte = after, count_bytes = 8 }, function(chunk)
@@ -434,16 +435,18 @@ local function read(file, told, is_brief)
 	end))
 	return steps.running
 end
---: is_function(read, { files.File, results.Told(Optional(Read)), Boolean }, { results.Running })
 
 function M.read(file, _, told)
 	--: is(file, files.File); is(told, results.Told(Optional(Read)))
+	--: is(_, Optional(String))
+	--: returns(results.Running)
 	return read(file, told, false)
 end
---: is_function(M.read, { files.File, Optional(String), results.Told(Optional(Read)) }, { results.Running })
 
 function M.show(file, _, told)
 	--: is(file, files.File); is(told, results.Told(Optional(Shown)))
+	--: is(_, Optional(String))
+	--: returns(results.Running)
 	return read(file, function(found)
 		if found.is ~= "done" then return told(found) end
 		local own = found.value
@@ -452,10 +455,10 @@ function M.show(file, _, told)
 		told(results.done(shown))
 	end, false)
 end
---: is_function(M.show, { files.File, Optional(String), results.Told(Optional(Shown)) }, { results.Running })
 
 function M.icon(file, told)
 	--: is(file, files.File); is(told, results.Told(Optional(String)))
+	--: returns(results.Running)
 	local steps = results.steps()
 	steps.now(read(file, function(found)
 		local own = found.is == "done" and found.value or nil
@@ -468,10 +471,10 @@ function M.icon(file, told)
 	end, false))
 	return steps.running
 end
---: is_function(M.icon, { files.File, results.Told(Optional(String)) }, { results.Running })
 
 function M.find_by(others)
 	--: is(others, file_finding.ReadProperties)
+	--: returns(file_finding.ReadProperties)
 	local function read_properties(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
 		if not name or not M.is_named(name) then return others.read(file, name, told) end
@@ -484,11 +487,11 @@ function M.find_by(others)
 			local out = { { is = "text", name = "format", text = "VRM" } } --: is(out, List(property.Property))
 			local function add(key, text)
 				--: is(key, String); is(text, Optional(String))
+				--: returns()
 				-- Not in the middle of a character.
 				if text and #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
 				if text then out[#out + 1] = { is = "text", name = key, text = text } end
 			end
-			--: is_function(add, { String, Optional(String) }, {})
 			add(property.names.title, own.facts.name)
 			for _, author in ipairs(own.facts.authors) do add("author", author) end
 			add("version", own.facts.model_version)
@@ -499,6 +502,5 @@ function M.find_by(others)
 	local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
 	return own
 end
---: is_function(M.find_by, { file_finding.ReadProperties }, { file_finding.ReadProperties })
 
 return M

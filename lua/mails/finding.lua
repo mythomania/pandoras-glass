@@ -24,6 +24,7 @@ local M = {}
 
 function M.properties_of(mail)
 	--: is(mail, Mail)
+	--: returns(List(property.Property), Optional(List(property.UnreadText)))
 	local all = { property.title(mail.subject), { is = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { is = "yes or no", name = "is_read", is_so = mail.is_read } }
 	--: is(all, List(property.Property))
 	local flagged, sender = mail.is_flagged, mail.sender
@@ -44,17 +45,16 @@ function M.properties_of(mail)
 	--: is(text, property.UnreadText)
 	return all, { text }
 end
---: is_function(M.properties_of, { Mail }, { List(property.Property), Optional(List(property.UnreadText)) })
 
 -- The longest piece of it that every server can be asked for, or nil.
 local function longest_in(text)
 	--: is(text, String)
+	--: returns(Optional(String))
 	local longest = nil
 	--: is(longest, Optional(String))
 	for piece in text:gmatch('[^%s%c"]+') do if not longest or #piece > #longest then longest = piece end end
 	return longest
 end
---: is_function(longest_in, { String }, { Optional(String) })
 
 local WHERE = { text = "text", title = "title", sender = "sender", recipient = "recipient" }
 --: is(WHERE, Map(String, Where))
@@ -63,10 +63,12 @@ local WHERE = { text = "text", title = "title", sender = "sender", recipient = "
 local function narrowed_by(conditions, knows_text)
 	--: is(conditions, List(property.Condition))
 	--: is(knows_text, Boolean)
+	--: returns(Narrowed, List(property.Condition))
 	local asked, rest = { texts = {} }, {}
 	--: is(asked, Narrowed); is(rest, List(property.Condition))
 	local function ask_for(name, text)
 		--: is(name, Optional(String)); is(text, String)
+		--: returns(Boolean)
 		local where, piece = "anywhere", longest_in(text)
 		--: is(where, Optional(Where))
 		if name then where = WHERE[name] end
@@ -74,7 +76,6 @@ local function narrowed_by(conditions, knows_text)
 		asked.texts[#asked.texts + 1] = { where = where, text = piece }
 		return piece == text and (where == "anywhere" or where == "text" and knows_text)
 	end
-	--: is_function(ask_for, { Optional(String), String }, { Boolean })
 	for _, one in ipairs(conditions) do
 		local is_all_asked = false
 		if one.is == "text has" then is_all_asked = ask_for(one.name, one.text)
@@ -91,16 +92,15 @@ local function narrowed_by(conditions, knows_text)
 	end
 	return asked, rest
 end
---: is_function(narrowed_by, { List(property.Condition), Boolean }, { Narrowed, List(property.Condition) })
 
 function M.find(knows_text, list, conditions, told)
 	--: is(knows_text, Boolean)
 	--: is(list, Function({ Narrowed, results.Told(results.Part(Mail)) }, { Running }))
 	--: is(conditions, List(property.Condition))
 	--: is(told, results.Told(results.Part(Mail)))
+	--: returns(Running)
 	local asked, rest = narrowed_by(conditions, knows_text)
 	return by_asking(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find(rest, told)
 end
---: is_function(M.find, { Boolean, Function({ Narrowed, results.Told(results.Part(Mail)) }, { Running }), List(property.Condition), results.Told(results.Part(Mail)) }, { Running })
 
 return M

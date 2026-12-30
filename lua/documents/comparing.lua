@@ -28,6 +28,7 @@ local MOST_STEPS = 2000
 -- The shortest way from one list to the other (E. W. Myers, An O(ND) difference algorithm and its variations, 1986). before, after: which one of each list a step is about.
 local function steps_between(before, after)
 	--: is(before, List(String)); is(after, List(String))
+	--: returns(List(Step))
 	local first, last_before, last_after = 1, #before, #after
 	while first <= last_before and first <= last_after and before[first] == after[first] do first = first + 1 end
 	while last_before >= first and last_after >= first and before[last_before] == after[last_after] do last_before, last_after = last_before - 1, last_after - 1 end
@@ -84,11 +85,11 @@ local function steps_between(before, after)
 	for i = 1, #before - last_before do all[#all + 1] = { is = "same", before = last_before + i, after = last_after + i } end
 	return all
 end
---: is_function(steps_between, { List(String), List(String) }, { List(Step) })
 
 -- Words, what is between them, and each letter of scripts that have no such things.
 function M.pieces(text)
 	--: is(text, String)
+	--: returns(List(String))
 	local all, at = {}, 1
 	--: is(all, List(String))
 	while at <= #text do
@@ -98,19 +99,19 @@ function M.pieces(text)
 	end
 	return all
 end
---: is_function(M.pieces, { String }, { List(String) })
 
 function M.same_places(before, after)
 	--: is(before, List(String)); is(after, List(String))
+	--: returns(Map(Number, Number))
 	local all = {}
 	--: is(all, Map(Number, Number))
 	for _, step in ipairs(steps_between(before, after)) do if step.is == "same" then all[step.before] = step.after end end
 	return all
 end
---: is_function(M.same_places, { List(String), List(String) }, { Map(Number, Number) })
 
 function M.words(before, after)
 	--: is(before, String); is(after, String)
+	--: returns(List(DifferentPart))
 	local a, b, parts = M.pieces(before), M.pieces(after), {}
 	--: is(parts, List(DifferentPart))
 	local gone, new = {}, {}
@@ -133,13 +134,12 @@ function M.words(before, after)
 	flush()
 	return parts
 end
---: is_function(M.words, { String, String }, { List(DifferentPart) })
 
 local function kind_of(block)
 	--: is(block, TextBlock)
+	--: returns(String)
 	if block.is == "heading" then return "heading " .. block.level else return block.is end
 end
---: is_function(kind_of, { TextBlock }, { String })
 
 -- How much of both is the same, from 0 to 1.
 local function likeness(parts)
@@ -155,6 +155,7 @@ end
 
 function M.compare(before, after)
 	--: is(before, List(Block)); is(after, List(Block))
+	--: returns(List(Difference))
 	local a, b = documents.texts(before), documents.texts(after)
 	local function keys(list)
 		--: is(list, List(TextBlock))
@@ -200,10 +201,10 @@ function M.compare(before, after)
 	flush()
 	return all
 end
---: is_function(M.compare, { List(Block), List(Block) }, { List(Difference) })
 
 function M.new_texts(differences)
 	--: is(differences, List(Difference))
+	--: returns(List(documents.NewText))
 	local all = {}
 	--: is(all, List(documents.NewText))
 	for _, one in ipairs(differences) do
@@ -224,19 +225,19 @@ function M.new_texts(differences)
 	end
 	return all
 end
---: is_function(M.new_texts, { List(Difference) }, { List(documents.NewText) })
 
 --: Counts = { order = List(String), count = Map(String, Number), named = Map(String, String), content = Map(String, String) }
 local function counts_of(blocks)
 	--: is(blocks, List(Block))
+	--: returns(Counts, Counts)
 	local own, words = { order = {}, count = {}, named = {}, content = {} }, { order = {}, count = {}, named = {}, content = {} }
 	--: is(own, Counts); is(words, Counts)
 	local function add(to, key, name, content)
 		--: is(to, Counts); is(key, String); is(name, String); is(content, Optional(String))
+		--: returns()
 		if not to.count[key] then to.order[#to.order + 1], to.named[key], to.content[key] = key, name, content end
 		to.count[key] = (to.count[key] or 0) + 1
 	end
-	--: is_function(add, { Counts, String, String, Optional(String) }, {})
 	local look = nil
 	--: is(look, Optional(Function({ List(Block) }, {})))
 	local function text_of(block)
@@ -292,10 +293,10 @@ local function counts_of(blocks)
 	look(blocks)
 	return own, words
 end
---: is_function(counts_of, { List(Block) }, { Counts, Counts })
 
 function M.lost(before, after)
 	--: is(before, List(Block)); is(after, List(Block))
+	--: returns(List(results.Loss))
 	local own, words = counts_of(before)
 	local new, new_words = counts_of(after)
 	local losses, gone = {}, {}
@@ -308,6 +309,5 @@ function M.lost(before, after)
 	end
 	return losses
 end
---: is_function(M.lost, { List(Block), List(Block) }, { List(results.Loss) })
 
 return M

@@ -127,8 +127,9 @@ local SOURCES = { [0] = "wheel", "finger", "continuous", "wheel_tilt" }
 -- xdg_toplevel.resize_edge
 local EDGES = { n = 1, s = 2, w = 4, nw = 5, sw = 6, e = 8, ne = 9, se = 10 }
 
-local function nobody() end
---: is_function(nobody, {}, {})
+local function nobody()
+	--: returns()
+end
 
 local function push(queue, event)
 	--: is(queue, Queue)
@@ -144,9 +145,9 @@ local function run_later(queue, fn)
 end
 
 local function no_scrolling()
+	--: returns(Scrolling)
 	return { any = false, x = 0, y = 0, steps_x = nil, steps_y = nil, source = nil, stop_x = nil, stop_y = nil }
 end
---: is_function(no_scrolling, {}, { Scrolling })
 
 -- Creates the window's objects in conn. The request that creates an object has to be sent
 -- before the next id is created (see Connection:new_id), so their event handlers
@@ -314,6 +315,7 @@ local function problem_on(conn, reads_tags, where)
 	--: is(conn, Connection)
 	--: is(reads_tags, Optional(Function({}, { Boolean })))
 	--: is(where, Where)
+	--: returns(Optional(String))
 	local layer_shell = conn:global(layers.INTERFACE)
 	local why = nil --: is(why, Optional(String))
 	if not layer_shell and conn:global(tagged.INTERFACE) then
@@ -324,20 +326,19 @@ local function problem_on(conn, reads_tags, where)
 	if output and output.version < 4 then return "this desktop doesn't name its screens" end
 	return nil
 end
---: is_function(problem_on, { Connection, Optional(Function({}, { Boolean })), Where }, { Optional(String) })
 
 function M.problem_with(socket, close_fd, reads_tags, where)
 	--: is(socket, sockets.Socket)
 	--: is(close_fd, Function({ libc.Descriptor }, {}))
 	--: is(reads_tags, Function({}, { Boolean }))
 	--: is(where, Where)
+	--: returns(Optional(String))
 	local conn = connection(socket, close_fd)
 	conn:await()
 	local why = conn.dead or problem_on(conn, reads_tags, where)
 	conn:close()
 	return why
 end
---: is_function(M.problem_with, { sockets.Socket, Function({ libc.Descriptor }, {}), Function({}, { Boolean }), Where }, { Optional(String) })
 
 function M.open(system, opts, where)
 	--: is(system, System)
@@ -421,6 +422,7 @@ end
 -- Call it before the first commit of a window: the compositor restores its position, and remembers later ones.
 function Window:remember(toplevel)
 	--: is(toplevel, Number)
+	--: returns()
 	local remembered, conn, session = self.remembered, self.conn, self.opts.session
 	--: is(remembered, Optional(Remembered))
 	if not remembered or not session then return end
@@ -441,7 +443,6 @@ function Window:remember(toplevel)
 	remembered.of_window = of_window
 	conn:roundtrip()
 end
---: is_function(Window.remember, { Window, Number }, {})
 
 -- The compositor keeps the saved position for the next run.
 function Window:leave_session()
@@ -500,6 +501,7 @@ end
 -- told(): the position is up to date now.
 function Window:look_at_place(told)
 	--: is(told, Function({}, {}))
+	--: returns()
 	local own, session = self.placer, self.opts.session
 	self.place_at = nil
 	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
@@ -515,7 +517,6 @@ function Window:look_at_place(told)
 		told()
 	end)
 end
---: is_function(Window.look_at_place, { Window, Function({}, {}) }, {})
 
 function Window:tell_place()
 	local is_known, stop = false, self.system.now_ms() + TELL_MS
@@ -576,8 +577,10 @@ function Window:reshape(within, cannot)
 	if box then self:shown_as(box.w, box.h) end
 end
 
-function Window:own_size() return self.free.w, self.free.h end
---: is_function(Window.own_size, { Window }, { Number, Number })
+function Window:own_size()
+	--: returns(Number, Number)
+	return self.free.w, self.free.h
+end
 
 -- where: nil for an ordinary window
 function Window:be_toplevel(where)
@@ -666,12 +669,12 @@ end
 -- Whether its screen exists, and which it is, or nil if the compositor chooses.
 function Window:screen_for(name)
 	--: is(name, Optional(String))
+	--: returns(Boolean, Optional(Number))
 	for id, output in pairs(self.outputs) do
 		if not name then return true, nil elseif output.name == name then return true, id end
 	end
 	return false, nil
 end
---: is_function(Window.screen_for, { Window, Optional(String) }, { Boolean, Optional(Number) })
 
 function Window:be_pinned(where)
 	--: is(where, places.Pinned)
@@ -751,12 +754,13 @@ end
 
 function Window:problem_with(where)
 	--: is(where, Where)
+	--: returns(Optional(String))
 	return problem_on(self.conn, self.system.reads_tags, where)
 end
---: is_function(Window.problem_with, { Window, Where }, { Optional(String) })
 
 function Window:put(where)
 	--: is(where, Where)
+	--: returns(Boolean, Optional(String))
 	local why = self.conn.dead or self:problem_with(where)
 	if why then return false, why end
 	local old, surface, layer, tag = self.where, self.surface, self.layer, self.tagged
@@ -780,7 +784,6 @@ function Window:put(where)
 	self:take_place()
 	return true, nil
 end
---: is_function(Window.put, { Window, Where }, { Boolean, Optional(String) })
 
 function Window:shift(left, top)
 	--: is(left, Number); is(top, Number)
@@ -813,6 +816,7 @@ function Window:know_origin()
 end
 
 function Window:popups_shown()
+	--: returns(List(windows.PopupShown))
 	local all = {} --: is(all, List(windows.PopupShown))
 	for _, popup in ipairs(self.popups.list) do
 		local surface, around = popup.surface, popup.around
@@ -824,7 +828,6 @@ function Window:popups_shown()
 	end
 	return all
 end
---: is_function(Window.popups_shown, { Window }, { List(windows.PopupShown) })
 
 -- Size and scale --------------------------------------------------------------
 
@@ -891,6 +894,7 @@ end
 local MOST = 0.9
 
 function Window:room()
+	--: returns(Optional(Number), Optional(Number))
 	local bounds = self.bounds
 	if bounds then return bounds.w, bounds.h end
 	local on = self.surface.last_on
@@ -903,7 +907,6 @@ function Window:room()
 	if not extent then return nil, nil end
 	return floor(extent.w * MOST), floor(extent.h * MOST)
 end
---: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
 
 function Window:remove_output(global)
 	for id, output in pairs(self.outputs) do
@@ -957,11 +960,12 @@ end
 
 -- Finds our surface with this wl_surface id, and its popup.
 function Window:find(id)
+	--: is(id, Number)
+	--: returns(Optional(Surface), Optional(Popup))
 	if id == self.surface.id then return self.surface, nil end
 	local popup = self.popups:find(id)
 	return popup and popup.surface, popup
 end
---: is_function(Window.find, { Window, Number }, { Optional(Surface), Optional(Popup) })
 
 function Window:open_popup(place) return self.popups:open(nil, place) end
 
@@ -989,15 +993,16 @@ end
 -- xdg_activation_v1. activator: nil until it's needed.
 local function activator_of(self)
 	--: is(self, Window)
+	--: returns(Optional(Number))
 	local known = self.activator
 	if known then return known end
 	local global = self.conn:global("xdg_activation_v1")
 	if global then self.activator = self.conn:bind(global, 1) end
 	return self.activator
 end
---: is_function(activator_of, { Window }, { Optional(Number) })
 
 function Window:ask_to_show()
+	--: returns(Optional(String))
 	local activator, seat, conn = activator_of(self), self.seat, self.conn
 	if not activator then return nil end
 	local text = nil --: is(text, Optional(String))
@@ -1013,7 +1018,6 @@ function Window:ask_to_show()
 	conn:destroy(token, 4)
 	return text
 end
---: is_function(Window.ask_to_show, { Window }, { Optional(String) })
 
 function Window:come_forward(token)
 	--: is(token, String)
@@ -1023,15 +1027,17 @@ end
 
 function Window:blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
+	--: returns(Boolean)
 	local blurred = self.blurred
 	if not blurred then return false end
 	if not w then return blurred:set(self.surface.id, nil, nil) end
 	local whole = { x = 0, y = 0, w = w, h = h, round = round } --: is(whole, window_popups.Part)
 	return blurred:set(self.surface.id, { whole }, nil)
 end
---: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
 
 function Window:takes(rects)
+	--: is(rects, Optional(List(window_popups.Rect)))
+	--: returns()
 	-- On Hyprland, an input region would keep the pointer from every window there (see let_through in wayland.hyprland).
 	if self.own then
 		self.taking = rects
@@ -1049,11 +1055,11 @@ function Window:takes(rects)
 	if region then conn:destroy(region, 0) end
 	if self.is_shown then self.surface:commit() end
 end
---: is_function(Window.takes, { Window, Optional(List(window_popups.Rect)) }, {})
 
 -- Whether the window receives the pointer at this point, in logical pixels.
 local function is_had(self, x, y)
 	--: is(self, Window); is(x, Number); is(y, Number)
+	--: returns(Boolean)
 	local taking, surface = self.taking, self.surface
 	if not taking or x < 0 or y < 0 or x >= surface.logical_w or y >= surface.logical_h then return true end
 	for _, one in ipairs(taking) do if x >= one.x and x < one.x + one.w and y >= one.y and y < one.y + one.h then return true end end
@@ -1064,7 +1070,6 @@ local function is_had(self, x, y)
 	end
 	return false
 end
---: is_function(is_had, { Window, Number, Number }, { Boolean })
 
 function Window:look_through(x, y)
 	--: is(x, Number); is(y, Number)
@@ -1545,9 +1550,9 @@ end
 
 function Window:given(which)
 	--: is(which, String)
+	--: returns(Optional(Given))
 	return self.seat and self.seat.selections:given(which) or nil
 end
---: is_function(Window.given, { Window, String }, { Optional(Given) })
 
 function Window:drag(offered, icon, popup)
 	--: is(offered, Offered)
@@ -1660,6 +1665,7 @@ end
 
 -- Called after the connection has ended: closes the window and returns the final events, which report that the focus, the pointer and the popups are gone.
 function Window:lose()
+	--: returns(List(Event))
 	self.popups:close(true)
 	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
 	self.on = nil
@@ -1671,7 +1677,6 @@ function Window:lose()
 	self:close()
 	return events
 end
---: is_function(Window.lose, { Window }, { List(Event) })
 
 function Window:close()
 	if self.im then self.im:close() end

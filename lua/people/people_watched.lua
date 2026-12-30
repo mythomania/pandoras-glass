@@ -41,36 +41,40 @@ local function keeps(watcher, place)
 end
 
 function kinds.MailAddress(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(people.MailAddress, people.MailAddress))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.MailAddress, { Watcher }, { watching.Kind(people.MailAddress, people.MailAddress) })
 function texts.MailAddress(value)
 	--: is(value, people.MailAddress)
 	return watching.fields("MailAddress", watching.field("address", watching.quoted(value.address)) .. watching.field("label", watching.quoted(value.label)))
 end
 
 function kinds.PhoneNumber(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(people.PhoneNumber, people.PhoneNumber))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PhoneNumber, { Watcher }, { watching.Kind(people.PhoneNumber, people.PhoneNumber) })
 function texts.PhoneNumber(value)
 	--: is(value, people.PhoneNumber)
 	return watching.fields("PhoneNumber", watching.field("number", watching.quoted(value.number)) .. watching.field("label", watching.quoted(value.label)))
 end
 
 function kinds.PostalAddress(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(people.PostalAddress, people.PostalAddress))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.PostalAddress, { Watcher }, { watching.Kind(people.PostalAddress, people.PostalAddress) })
 function texts.PostalAddress(value)
 	--: is(value, people.PostalAddress)
 	return watching.fields("PostalAddress", watching.field("street", watching.quoted(value.street)) .. watching.field("city", watching.quoted(value.city)) .. watching.field("region", watching.quoted(value.region)) .. watching.field("postal_code", watching.quoted(value.postal_code)) .. watching.field("country", watching.quoted(value.country)) .. watching.field("label", watching.quoted(value.label)))
 end
 
 function kinds.Birthday(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(people.Birthday, people.Birthday))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Birthday, { Watcher }, { watching.Kind(people.Birthday, people.Birthday) })
 function texts.Birthday(value)
 	--: is(value, people.Birthday)
 	return watching.fields("Birthday", watching.field("year", watching.optional_text(watching.number_text)(value.year)) .. watching.field("month", watching.number_text(value.month)) .. watching.field("day", watching.number_text(value.day)))
@@ -78,15 +82,15 @@ end
 
 function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.Picture, Picture))
 	local function note(value)
 		--: is(value, people.Picture)
+		--: returns(Picture)
 		local own = { content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).note(value.content) } --: is(own, Picture)
 		return own
 	end
-	--: is_function(note, { people.Picture }, { Picture })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Picture, { Watcher }, { watching.Kind(people.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
 	return watching.fields("Picture", watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
@@ -94,20 +98,22 @@ end
 
 function kinds.Person(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.Person, Person))
 	local function note(value)
 		--: is(value, people.Person)
+		--: returns(Person)
 		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "Person.notes")).note(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
 		if keeps(watcher, "Person.notes") then Person_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { people.Person }, { Person })
 	local function unwrap(value)
 		--: is(value, people.Person)
+		--: returns(people.Person)
 		return Person_originals[value] or value
 	end
-	--: is_function(unwrap, { people.Person }, { people.Person })
 	local function wrap(value)
 		--: is(value, people.Person)
+		--: returns(people.Person)
 		local own_read_picture = value.read_picture
 		local own_change = value.change
 		local own_remove = value.remove
@@ -146,10 +152,8 @@ function kinds.Person(watcher)
 		Person_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { people.Person }, { people.Person })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Person, { Watcher }, { watching.Kind(people.Person, Person) })
 function texts.Person(value)
 	--: is(value, Person)
 	return watching.fields("Person", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)))
@@ -163,15 +167,15 @@ end
 
 function kinds.PersonChanges(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.PersonChanges, PersonChanges))
 	local function note(value)
 		--: is(value, people.PersonChanges)
+		--: returns(PersonChanges)
 		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, is_without_birthday = value.is_without_birthday, notes = watching.optional(watching.content(keeps(watcher, "PersonChanges.notes"))).note(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).note(value.picture), is_without_picture = value.is_without_picture } --: is(own, PersonChanges)
 		return own
 	end
-	--: is_function(note, { people.PersonChanges }, { PersonChanges })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.PersonChanges, { Watcher }, { watching.Kind(people.PersonChanges, PersonChanges) })
 function texts.PersonChanges(value)
 	--: is(value, PersonChanges)
 	return watching.fields("PersonChanges", watching.field("name", watching.optional_text(watching.quoted)(value.name)) .. watching.field("nicknames", watching.optional_text(watching.list_text(watching.quoted))(value.nicknames)) .. watching.field("organization", watching.optional_text(watching.quoted)(value.organization)) .. watching.field("position", watching.optional_text(watching.quoted)(value.position)) .. watching.field("mail_addresses", watching.optional_text(watching.list_text(texts.MailAddress))(value.mail_addresses)) .. watching.field("phone_numbers", watching.optional_text(watching.list_text(texts.PhoneNumber))(value.phone_numbers)) .. watching.field("postal_addresses", watching.optional_text(watching.list_text(texts.PostalAddress))(value.postal_addresses)) .. watching.field("links", watching.optional_text(watching.list_text(watching.quoted))(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("is_without_birthday", watching.optional_text(watching.boolean_text)(value.is_without_birthday)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)) .. watching.field("picture", watching.optional_text(texts.Picture)(value.picture)) .. watching.field("is_without_picture", watching.optional_text(watching.boolean_text)(value.is_without_picture)))
@@ -179,15 +183,15 @@ end
 
 function kinds.NewPerson(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.NewPerson, NewPerson))
 	local function note(value)
 		--: is(value, people.NewPerson)
+		--: returns(NewPerson)
 		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "NewPerson.notes")).note(value.notes), labels = value.labels, picture = watching.optional(kinds.Picture(watcher)).note(value.picture) } --: is(own, NewPerson)
 		return own
 	end
-	--: is_function(note, { people.NewPerson }, { NewPerson })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewPerson, { Watcher }, { watching.Kind(people.NewPerson, NewPerson) })
 function texts.NewPerson(value)
 	--: is(value, NewPerson)
 	return watching.fields("NewPerson", watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("picture", watching.optional_text(texts.Picture)(value.picture)))
@@ -195,28 +199,28 @@ end
 
 function kinds.PersonAdded(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.PersonAdded, PersonAdded))
 	local function note(value)
 		--: is(value, people.PersonAdded)
+		--: returns(PersonAdded)
 		local own = { is = "added", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonAdded)
 		return own
 	end
-	--: is_function(note, { people.PersonAdded }, { PersonAdded })
 	local function unwrap(value)
 		--: is(value, people.PersonAdded)
+		--: returns(people.PersonAdded)
 		return { is = "added", person = kinds.Person(watcher).unwrap(value.person) }
 	end
-	--: is_function(unwrap, { people.PersonAdded }, { people.PersonAdded })
 	local function wrap(value)
 		--: is(value, people.PersonAdded)
+		--: returns(people.PersonAdded)
 		return {
 			is = "added",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	--: is_function(wrap, { people.PersonAdded }, { people.PersonAdded })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.PersonAdded, { Watcher }, { watching.Kind(people.PersonAdded, PersonAdded) })
 function texts.PersonAdded(value)
 	--: is(value, PersonAdded)
 	return watching.fields("PersonAdded", watching.field("person", texts.Person(value.person)))
@@ -229,28 +233,28 @@ end
 
 function kinds.PersonChanged(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.PersonChanged, PersonChanged))
 	local function note(value)
 		--: is(value, people.PersonChanged)
+		--: returns(PersonChanged)
 		local own = { is = "changed", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonChanged)
 		return own
 	end
-	--: is_function(note, { people.PersonChanged }, { PersonChanged })
 	local function unwrap(value)
 		--: is(value, people.PersonChanged)
+		--: returns(people.PersonChanged)
 		return { is = "changed", person = kinds.Person(watcher).unwrap(value.person) }
 	end
-	--: is_function(unwrap, { people.PersonChanged }, { people.PersonChanged })
 	local function wrap(value)
 		--: is(value, people.PersonChanged)
+		--: returns(people.PersonChanged)
 		return {
 			is = "changed",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	--: is_function(wrap, { people.PersonChanged }, { people.PersonChanged })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.PersonChanged, { Watcher }, { watching.Kind(people.PersonChanged, PersonChanged) })
 function texts.PersonChanged(value)
 	--: is(value, PersonChanged)
 	return watching.fields("PersonChanged", watching.field("person", texts.Person(value.person)))
@@ -263,28 +267,28 @@ end
 
 function kinds.PersonRemoved(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.PersonRemoved, PersonRemoved))
 	local function note(value)
 		--: is(value, people.PersonRemoved)
+		--: returns(PersonRemoved)
 		local own = { is = "removed", person = kinds.Person(watcher).note(value.person) } --: is(own, PersonRemoved)
 		return own
 	end
-	--: is_function(note, { people.PersonRemoved }, { PersonRemoved })
 	local function unwrap(value)
 		--: is(value, people.PersonRemoved)
+		--: returns(people.PersonRemoved)
 		return { is = "removed", person = kinds.Person(watcher).unwrap(value.person) }
 	end
-	--: is_function(unwrap, { people.PersonRemoved }, { people.PersonRemoved })
 	local function wrap(value)
 		--: is(value, people.PersonRemoved)
+		--: returns(people.PersonRemoved)
 		return {
 			is = "removed",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
-	--: is_function(wrap, { people.PersonRemoved }, { people.PersonRemoved })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.PersonRemoved, { Watcher }, { watching.Kind(people.PersonRemoved, PersonRemoved) })
 function texts.PersonRemoved(value)
 	--: is(value, PersonRemoved)
 	return watching.fields("PersonRemoved", watching.field("person", texts.Person(value.person)))
@@ -297,6 +301,7 @@ end
 
 function kinds.PersonHappening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.PersonHappening, PersonHappening))
 	local function note(value)
 		--: is(value, people.PersonHappening)
 		if value.is == "added" then return kinds.PersonAdded(watcher).note(value)
@@ -317,7 +322,6 @@ function kinds.PersonHappening(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.PersonHappening, { Watcher }, { watching.Kind(people.PersonHappening, PersonHappening) })
 function texts.PersonHappening(value)
 	--: is(value, PersonHappening)
 		if value.is == "added" then return texts.PersonAdded(value)
@@ -334,13 +338,15 @@ end
 
 function kinds.AddressBook(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.AddressBook, people.AddressBook))
 	local function unwrap(value)
 		--: is(value, people.AddressBook)
+		--: returns(people.AddressBook)
 		return AddressBook_originals[value] or value
 	end
-	--: is_function(unwrap, { people.AddressBook }, { people.AddressBook })
 	local function wrap(value)
 		--: is(value, people.AddressBook)
+		--: returns(people.AddressBook)
 		local own_list_people = value.list_people
 		local own_find_one = value.find_one
 		local own_add_person = value.add_person
@@ -381,10 +387,8 @@ function kinds.AddressBook(watcher)
 		AddressBook_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { people.AddressBook }, { people.AddressBook })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.AddressBook, { Watcher }, { watching.Kind(people.AddressBook, people.AddressBook) })
 function texts.AddressBook(value)
 	--: is(value, people.AddressBook)
 	return watching.fields("AddressBook", watching.field("name", watching.quoted(value.name)))
@@ -398,13 +402,15 @@ end
 
 function kinds.AddressBookAccount(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(people.AddressBookAccount, people.AddressBookAccount))
 	local function unwrap(value)
 		--: is(value, people.AddressBookAccount)
+		--: returns(people.AddressBookAccount)
 		return AddressBookAccount_originals[value] or value
 	end
-	--: is_function(unwrap, { people.AddressBookAccount }, { people.AddressBookAccount })
 	local function wrap(value)
 		--: is(value, people.AddressBookAccount)
+		--: returns(people.AddressBookAccount)
 		local own_list_address_books = value.list_address_books
 		local own_add_address_book = value.add_address_book
 		local kept = {} --: is(kept, List(people.AddressBookAccount))
@@ -426,10 +432,8 @@ function kinds.AddressBookAccount(watcher)
 		AddressBookAccount_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { people.AddressBookAccount }, { people.AddressBookAccount })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.AddressBookAccount, { Watcher }, { watching.Kind(people.AddressBookAccount, people.AddressBookAccount) })
 function texts.AddressBookAccount(_)
 	--: is(_, people.AddressBookAccount)
 	return "AddressBookAccount"
@@ -444,29 +448,29 @@ end
 function M.Person(value, watcher)
 	--: is(value, people.Person)
 	--: is(watcher, Watcher)
+	--: returns(people.Person)
 	return kinds.Person(watcher).wrap(value)
 end
---: is_function(M.Person, { people.Person, Watcher }, { people.Person })
 
 function M.AddressBook(value, watcher)
 	--: is(value, people.AddressBook)
 	--: is(watcher, Watcher)
+	--: returns(people.AddressBook)
 	return kinds.AddressBook(watcher).wrap(value)
 end
---: is_function(M.AddressBook, { people.AddressBook, Watcher }, { people.AddressBook })
 
 function M.AddressBookAccount(value, watcher)
 	--: is(value, people.AddressBookAccount)
 	--: is(watcher, Watcher)
+	--: returns(people.AddressBookAccount)
 	return kinds.AddressBookAccount(watcher).wrap(value)
 end
---: is_function(M.AddressBookAccount, { people.AddressBookAccount, Watcher }, { people.AddressBookAccount })
 
 function M.whole_Person(value)
 	--: is(value, Person)
+	--: returns(Optional(people.Person))
 	return Person_whole[value]
 end
---: is_function(M.whole_Person, { Person }, { Optional(people.Person) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -503,6 +507,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "people.Person.read_picture" then
 		return texts.Person(call.on) .. ": read_picture()" .. watching.result_text(texts.Picture)(call.result)
 	elseif call.does == "people.Person.change" then
@@ -525,7 +530,6 @@ function M.to_text(call)
 		return texts.AddressBookAccount(call.on) .. ": add_address_book(" .. watching.quoted(call.given) .. ")" .. watching.result_text(texts.AddressBook)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

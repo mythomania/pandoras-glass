@@ -37,6 +37,7 @@ return function(o)
 	end
 	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
 	local function start_git()
+		--: returns(Optional(git_folder_state.Started))
 		local wall, path = installs.find(installed, "bwrap"), installs.find(installed, "git")
 		if not wall or not path then return nil end
 		local kept = wall == confiner and confined or commands(wall)
@@ -51,7 +52,6 @@ return function(o)
 		end
 		return { program = program, place = function(at) return kept.place(at, "read") end, reads = reads, environment = environment }
 	end
-	--: is_function(start_git, {}, { Optional(git_folder_state.Started) })
 	local systems = folder_state.first({ git_folder_state.new({ files = sys.files, start = start_git, max_seconds = MAX_SECONDS }) })
 	local complained = {}
 

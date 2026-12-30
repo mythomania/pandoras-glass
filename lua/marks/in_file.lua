@@ -17,6 +17,7 @@ local text_file = require("kept.text_file")
 
 local function in_file(options)
 	--: is(options, Options(T))
+	--: returns(marks.Shelf(T))
 	local tools, kind, form, file = options.tools, options.kind, options.form, text_file.open(options.folder, options.file_name)
 	local make
 	-- What was read last, and the marks of each thing in it.
@@ -25,6 +26,7 @@ local function in_file(options)
 	--: is(last, Optional(AsRead))
 	local function read(text)
 		--: is(text, String)
+		--: returns(AsRead)
 		local before = last
 		if before and before.text == text then return before end
 		local entries, losses = form.read(text)
@@ -36,12 +38,12 @@ local function in_file(options)
 		last = own
 		return own
 	end
-	--: is_function(read, { String }, { AsRead })
 	-- The one that was `before`, with exactly this text.
 	local function replace(before, new, told)
 		--: is(before, String)
 		--: is(new, String)
 		--: is(told, results.Told(String))
+		--: returns(Running)
 		return file.change(function(text)
 			local entries = form.read(text)
 			for _, one in ipairs(entries) do
@@ -50,11 +52,11 @@ local function in_file(options)
 			return nil, "it has changed since it was loaded"
 		end, told)
 	end
-	--: is_function(replace, { String, String, results.Told(String) }, { Running })
 	make = function(note, properties, text)
 		--: is(note, String)
 		--: is(properties, List(property.Property))
 		--: is(text, String)
+		--: returns(marks.Mark(T))
 		local own = { properties = properties, open = function(told) return kind.find(note, told) end, change = function(new, told)
 			--: is(new, List(property.Property))
 			--: is(told, results.Told(marks.Mark(T)))
@@ -67,10 +69,10 @@ local function in_file(options)
 		end } --: is(own, marks.Mark(T))
 		return own
 	end
-	--: is_function(make, { String, List(property.Property), String }, { marks.Mark(T) })
 	local function list(choose, told)
 		--: is(choose, Function({ AsRead }, { List(Entry) }))
 		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
+		--: returns(Running)
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
@@ -80,7 +82,6 @@ local function in_file(options)
 			told(results.with_losses(all, own.losses))
 		end)
 	end
-	--: is_function(list, { Function({ AsRead }, { List(Entry) }), results.Told(results.WithLosses(List(marks.Mark(T)))) }, { Running })
 	return { name = options.name, put_on = function(new, told)
 		--: is(new, marks.NewMark(T))
 		--: is(told, results.Told(marks.Mark(T)))
@@ -110,6 +111,5 @@ local function in_file(options)
 		end, function(result) if result.is == "done" then told(results.part(result.value.value, nil, result.value.losses)) else told(result) end end)
 	end }
 end
---: is_function(in_file, { Options(T) }, { marks.Shelf(T) })
 
 return { open = in_file }

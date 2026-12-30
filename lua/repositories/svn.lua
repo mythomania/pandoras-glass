@@ -34,20 +34,20 @@ local xml = require("net.xml")
 -- For an address. "@" is what comes before a revision.
 local function encoded(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("[^%w%-._~/!$&'()*+,;=:@]", function(c)
 		--: is(c, String)
 		return ("%%%02X"):format(c:byte() or 0)
 	end))
 end
---: is_function(encoded, { String }, { String })
 local function decoded(path)
 	--: is(path, String)
+	--: returns(String)
 	return (path:gsub("%%(%x%x)", function(c)
 		--: is(c, String)
 		return string.char(tonumber(c, 16) or 0)
 	end))
 end
---: is_function(decoded, { String }, { String })
 -- A version is a folder in the repository, as in an address, and a revision.
 local function id_of(at, revision)
 	--: is(at, String)
@@ -56,10 +56,10 @@ local function id_of(at, revision)
 end
 local function parts_of(id)
 	--: is(id, String)
+	--: returns(String, Number)
 	local at, revision = id:match("^(.*)@(%d+)$")
 	return at or "", tonumber(revision or "") or 0
 end
---: is_function(parts_of, { String }, { String, Number })
 -- Of the folder: nothing in it is taken for an option or a revision.
 local function here(path)
 	--: is(path, String)
@@ -68,10 +68,10 @@ end
 local function text_in(element, name)
 	--: is(element, Optional(xml.Element))
 	--: is(name, String)
+	--: returns(String)
 	local child = element and xml.child(element, name)
 	return child and xml.text(child) or ""
 end
---: is_function(text_in, { Optional(xml.Element), String }, { String })
 
 return function(options)
 	--: is(options, Options)
@@ -99,9 +99,9 @@ return function(options)
 	local function call(name, arguments)
 		--: is(name, String)
 		--: is(arguments, List(words.Argument))
+		--: returns(words.Call)
 		return words.call("svn", { name }, arguments)
 	end
-	--: is_function(call, { String, List(words.Argument) }, { words.Call })
 	local function read(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, words.Call)
@@ -252,6 +252,7 @@ return function(options)
 				run(steps, call("add", arguments), fail, function() read_status(steps, fail, next_) end)
 			end
 			local function go_on()
+				--: returns()
 				local path = table.remove(left)
 				if path then
 					-- Noted as gone, and there again.
@@ -265,7 +266,6 @@ return function(options)
 				for _, one in ipairs(gone) do arguments[#arguments + 1] = here(one) end
 				run(steps, call("delete", arguments), fail, add)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 	end
@@ -284,6 +284,7 @@ return function(options)
 					seen[one.path] = true
 				end
 				local function go_on()
+					--: returns()
 					local one = table.remove(left)
 					if not one then return next_(all) end
 					if one.path == "." or one.path == "" then return go_on() end
@@ -303,7 +304,6 @@ return function(options)
 						go_on()
 					end)
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end
 			for _, one in ipairs(status) do
@@ -433,15 +433,15 @@ return function(options)
 					--: is(all, List(String))
 					--: is(version, String)
 					--: is(at, String)
+					--: returns(Optional(keeping.Side))
 					for _, one in ipairs(all) do if one == at then return { id = version, path = at } end end
 					return nil
 				end
-				--: is_function(side, { List(String), String, String }, { Optional(keeping.Side) })
 				local function conflict_at(at)
 					--: is(at, String)
+					--: returns(keeping.OpenConflict)
 					return { path = at, before = side(before_all, before, at), ours = side(ours_all, id, at), theirs = side(theirs_all, theirs, at) }
 				end
-				--: is_function(conflict_at, { String }, { keeping.OpenConflict })
 				if not is_folder then
 					local one = conflict_at(path)
 					if is_merge then return next_(true, { one }) end
@@ -507,6 +507,7 @@ return function(options)
 			is_merging = true
 			current(steps, fail, function(id)
 				local function go_on()
+					--: returns()
 					local path = table.remove(left)
 					if not path then return next_({ conflicts = conflicts, can_give_up = can_give_up }) end
 					read_conflict(steps, path, id, fail, function(is_merge, found)
@@ -515,7 +516,6 @@ return function(options)
 						go_on()
 					end)
 				end
-				--: is_function(go_on, {}, {})
 				go_on()
 			end)
 		end)
@@ -540,11 +540,11 @@ return function(options)
 		local function put(also)
 			--: is(also, List(String))
 			local function go_on()
+				--: returns()
 				local gone = table.remove(also)
 				if gone then return files_of.set(steps, folder, gone, nil, fail, go_on) end
 				files_of.set(steps, folder, path, content, fail, next_)
 			end
-			--: is_function(go_on, {}, {})
 			go_on()
 		end
 		read_status(steps, fail, function(status)
@@ -569,11 +569,12 @@ return function(options)
 
 	local function branches_of(own)
 		--: is(own, Layout)
+		--: returns(keeping.Branches)
 		local function place_of(name)
 			--: is(name, String)
+			--: returns(String)
 			return "/" .. encoded(name == own.main:match("[^/]*$") and own.main or own.folder .. "/" .. name)
 		end
-		--: is_function(place_of, { String }, { String })
 		-- next_(the address of a branch and the folder here)
 		local function url_of(steps, name, fail, next_)
 			--: is(steps, Steps)
@@ -644,7 +645,6 @@ return function(options)
 			end)
 		end }
 	end
-	--: is_function(branches_of, { Layout }, { keeping.Branches })
 
 	return keeping({ runner = runner, folder = folder, is_seen_by_others = true }, {
 		log = function(steps, from, count, fail, next_)

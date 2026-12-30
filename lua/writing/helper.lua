@@ -41,6 +41,7 @@ local M = {}
 
 function M.apply(content, name, changes)
 	--: is(content, String); is(name, String); is(changes, List(TextChange))
+	--: returns(Optional(String), Optional(String))
 	local own, order = {}, {}
 	--: is(own, List(TextChange)); is(order, Map(TextChange, Number))
 	for i, one in ipairs(changes) do if one.name == name then own[#own + 1], order[one] = one, i end end
@@ -60,6 +61,5 @@ function M.apply(content, name, changes)
 	end
 	return table.concat(out) .. content:sub(at + 1), nil
 end
---: is_function(M.apply, { String, String, List(TextChange) }, { Optional(String), Optional(String) })
 
 return M

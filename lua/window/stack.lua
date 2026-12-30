@@ -20,35 +20,36 @@ local GAP, STEP = 16, 32
 
 local function clamp(value, least, most)
 	--: is(value, Number); is(least, Number); is(most, Number)
+	--: returns(Number)
 	return math.max(least, math.min(value, most))
 end
---: is_function(clamp, { Number, Number, Number }, { Number })
 
 local Stack = {}
 Stack.__index = Stack
 
 function M.new(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns(Stack)
 	local all = {} --: is(all, List(One))
 	return setmetatable({ w = w, h = h, all = all }, Stack)
 end
---: is_function(M.new, { Number, Number }, { Stack })
 
 function Stack:find(id)
 	--: is(id, String)
+	--: returns(Optional(One), Number)
 	for i, one in ipairs(self.all) do if one.id == id then return one, i end end
 	return nil, 0
 end
---: is_function(Stack.find, { Stack, String }, { Optional(One), Number })
 
 function Stack:active()
+	--: returns(Optional(String))
 	local last = self.all[#self.all]
 	return last and last.id or nil
 end
---: is_function(Stack.active, { Stack }, { Optional(String) })
 
 function Stack:add(id, w, h)
 	--: is(id, String); is(w, Number); is(h, Number)
+	--: returns()
 	local last = self.all[#self.all]
 	w, h = clamp(w, LEAST_W, math.max(LEAST_W, self.w - 2 * GAP)), clamp(h, LEAST_H, math.max(LEAST_H, self.h - 2 * GAP))
 	local x, y = (self.w - w) / 2, (self.h - h) / 2
@@ -62,33 +63,33 @@ function Stack:add(id, w, h)
 	local one = { id = id, x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h), is_filling = false } --: is(one, One)
 	self.all[#self.all + 1] = one
 end
---: is_function(Stack.add, { Stack, String, Number, Number }, {})
 
 function Stack:remove(id)
 	--: is(id, String)
+	--: returns()
 	local _, i = self:find(id)
 	if i > 0 then table.remove(self.all, i) end
 end
---: is_function(Stack.remove, { Stack, String }, {})
 
 function Stack:raise(id)
 	--: is(id, String)
+	--: returns()
 	local one, i = self:find(id)
 	if not one then return end
 	table.remove(self.all, i)
 	self.all[#self.all + 1] = one
 end
---: is_function(Stack.raise, { Stack, String }, {})
 
 function Stack:move(id, x, y)
 	--: is(id, String); is(x, Number); is(y, Number)
+	--: returns()
 	local one = self:find(id)
 	if one then one.x, one.y, one.is_filling = x, y, false end
 end
---: is_function(Stack.move, { Stack, String, Number, Number }, {})
 
 function Stack:resize(id, x, y, w, h)
 	--: is(id, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	--: returns()
 	local one = self:find(id)
 	if not one then return end
 	-- When the minimum size is reached, the opposite edge stays in place.
@@ -96,32 +97,33 @@ function Stack:resize(id, x, y, w, h)
 	if h < LEAST_H and y ~= one.y then y = y - (LEAST_H - h) end
 	one.x, one.y, one.w, one.h, one.is_filling = x, y, math.max(LEAST_W, w), math.max(LEAST_H, h), false
 end
---: is_function(Stack.resize, { Stack, String, Number, Number, Number, Number }, {})
 
 function Stack:fill(id, is_filling)
 	--: is(id, String); is(is_filling, Boolean)
+	--: returns()
 	local one = self:find(id)
 	if one then one.is_filling = is_filling end
 end
---: is_function(Stack.fill, { Stack, String, Boolean }, {})
 
 function Stack:fit(w, h)
 	--: is(w, Number); is(h, Number)
+	--: returns()
 	self.w, self.h = w, h
 end
---: is_function(Stack.fit, { Stack, Number, Number }, {})
 
-function Stack:is_single() return self.w < 2 * LEAST_W + 3 * GAP end
---: is_function(Stack.is_single, { Stack }, { Boolean })
+function Stack:is_single()
+	--: returns(Boolean)
+	return self.w < 2 * LEAST_W + 3 * GAP
+end
 
 function Stack:placed(id)
 	--: is(id, String)
+	--: returns(Optional(Placed))
 	local one, i = self:find(id)
 	if not one then return nil end
 	local is_single = self:is_single()
 	if is_single or one.is_filling then return { x = 0, y = 0, w = self.w, h = self.h, order = i, is_filling = true, is_shown = not is_single or i == #self.all } end
 	return { x = clamp(one.x, REACH - one.w, self.w - REACH), y = clamp(one.y, 0, math.max(0, self.h - REACH)), w = one.w, h = one.h, order = i, is_filling = false, is_shown = true }
 end
---: is_function(Stack.placed, { Stack, String }, { Optional(Placed) })
 
 return M

@@ -35,6 +35,7 @@ return function(tools, reach, uses, gone)
 	end
 
 	function open()
+		--: returns()
 		if link or is_opening or is_closed or not uses.needs_way() then return end
 		is_opening = true
 		cancel = reach.open(function(stream, why)
@@ -56,7 +57,6 @@ return function(tools, reach, uses, gone)
 			link = own
 		end)
 	end
-	--: is_function(open, {}, {})
 
 	local way = { open_way = open, is_way_open = function() return link ~= nil end, send_framed = function(framed)
 		local own = link

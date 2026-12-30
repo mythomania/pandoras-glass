@@ -18,9 +18,9 @@ local function price_of(currency, now, usual)
 	--: is(currency, String)
 	--: is(now, Number)
 	--: is(usual, Number)
+	--: returns(stores.Price)
 	return { amount = amounts.of(currency, now, 2), usual = usual > now and amounts.of(currency, usual, 2) or nil }
 end
---: is_function(price_of, { String, Number, Number }, { stores.Price })
 
 return function(options)
 	--: is(options, Options)

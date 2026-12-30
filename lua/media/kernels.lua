@@ -19,15 +19,16 @@ local FAR = 5
 local function normalized(weights, reach)
 	--: is(weights, Weights)
 	--: is(reach, Number)
+	--: returns(Weights, Number)
 	local sum = 0
 	for i = -reach, reach do sum = sum + (weights[i] or 0) end
 	for i = -reach, reach do weights[i] = (weights[i] or 0) / sum end
 	return weights, reach
 end
---: is_function(normalized, { Weights, Number }, { Weights, Number })
 
 function M.gaussian(deviation)
 	--: is(deviation, Number)
+	--: returns(Weights, Number)
 	local reach, weights = ceil(FAR * deviation) + 1, {}
 	--: is(weights, Weights)
 	-- Simpson's rule. A narrow one needs more pieces.
@@ -46,25 +47,28 @@ function M.gaussian(deviation)
 	end
 	return normalized(weights, reach)
 end
---: is_function(M.gaussian, { Number }, { Weights, Number })
 
 function M.sampled_gaussian(deviation, most_reach)
 	--: is(deviation, Number)
 	--: is(most_reach, Number)
+	--: returns(Weights, Number)
 	local reach, weights = math.min(most_reach, ceil(FAR * deviation)), {}
 	--: is(weights, Weights)
 	for i = -reach, reach do weights[i] = exp(-i * i / (2 * deviation * deviation)) end
 	return normalized(weights, reach)
 end
---: is_function(M.sampled_gaussian, { Number, Number }, { Weights, Number })
 
-local function sinc(x) return x == 0 and 1 or sin(pi * x) / (pi * x) end
---: is_function(sinc, { Number }, { Number })
+local function sinc(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return x == 0 and 1 or sin(pi * x) / (pi * x)
+end
 
 function M.resizing(kernel, from, to)
 	--: is(kernel, OneOf("lanczos3", "triangle"))
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns(Map(Number, Span))
 	local ratio, spans = from / to, {}
 	--: is(spans, Map(Number, Span))
 	local wide = math.max(1, ratio)
@@ -83,18 +87,17 @@ function M.resizing(kernel, from, to)
 	end
 	return spans
 end
---: is_function(M.resizing, { OneOf("lanczos3", "triangle"), Number, Number }, { Map(Number, Span) })
 
 function M.padding(kernel, from, to)
 	--: is(kernel, OneOf("lanczos3", "triangle"))
 	--: is(from, Number)
 	--: is(to, Number)
+	--: returns(Number, Number)
 	local a, b = from, to
 	while b > 0 do a, b = b, a % b end
 	local old = from / a
 	local times = ceil(((kernel == "triangle" and 1 or 3) * math.max(1, from / to) + 1) / old)
 	return old * times, to / a * times
 end
---: is_function(M.padding, { OneOf("lanczos3", "triangle"), Number, Number }, { Number, Number })
 
 return M

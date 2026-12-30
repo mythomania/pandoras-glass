@@ -23,11 +23,11 @@ return function(opts)
 
 	local function open_font(p)
 		--: is(p, String)
+		--: returns(Optional(font_file.File), Optional(String))
 		local font, err = file.open(p)
 		if not font then return nil, err end
 		return font
 	end
-	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
 
 	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
 		getenv = opts.getenv,

@@ -20,6 +20,8 @@ return function(person)
 	--: is(person, elements.Person)
 	local style = person.style(13)
 	local function frame(program, close, title)
+		--: is(program, elements.Element); is(close, Function({}, {})); is(title, String)
+		--: returns(elements.Element)
 		return { kind = "group", arrange = FRAME, children = {
 			{ kind = "group", arrange = ON, is = { role = "title bar", name = title }, children = {
 				{ kind = "drawing", w = 0, h = 0, draw = plate, args = {} },
@@ -32,6 +34,5 @@ return function(person)
 			program,
 		} }
 	end
-	--: is_function(frame, { elements.Element, Function({}, {}), String }, { elements.Element })
 	return frame
 end

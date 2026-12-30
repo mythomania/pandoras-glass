@@ -22,6 +22,7 @@ local SURE = 80
 
 function M.reader(options)
 	--: is(options, Options)
+	--: returns(documents.Reader)
 	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function() return false end, environment = { "OMP_THREAD_LIMIT=1" } })
 	local own = { formats.png, formats.jpeg, formats.tiff }
 	--: is(own, List(documents.Format))
@@ -58,6 +59,5 @@ function M.reader(options)
 		end, told)
 	end }
 end
---: is_function(M.reader, { Options }, { documents.Reader })
 
 return M

@@ -26,15 +26,16 @@ local ANY = "/"
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Follow)
 	local folders, last = {}, 0
 	--: is(folders, Map(String, Folder)); is(last, Number)
 	local function add(key)
 		--: is(key, String)
+		--: returns(Folder)
 		local folder = { by_name = {}, names = {}, is_due = false, is_begun = false, waiting = {}, count = 0, running = nil } --: is(folder, Folder)
 		folders[key] = folder
 		return folder
 	end
-	--: is_function(add, { String }, { Folder })
 	local function follow(folder_at, name, hear, began)
 		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear); is(began, Optional(Hear))
 		local path, at_path = o.path_of(folder_at), o.at_path
@@ -99,6 +100,5 @@ function M.new(o)
 	--: is(follow, Follow)
 	return follow
 end
---: is_function(M.new, { Options }, { Follow })
 
 return M

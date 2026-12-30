@@ -50,12 +50,12 @@ function M.serve(options)
 		until now_ms() - from >= TAKING_MS
 	end
 	local function store_log()
+		--: returns(Boolean)
 		local pages, is_stored = kept:store_log()
 		stored = now_ms()
 		-- Whoever writes next begins the log anew, and waits for the disk then. So it's this process.
 		return pages < PAGES or not is_stored or kept:settle()
 	end
-	--: is_function(store_log, {}, { Boolean })
 	while true do
 		take()
 		local from, is_locked = now_ms(), false

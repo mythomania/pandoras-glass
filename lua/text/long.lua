@@ -59,6 +59,7 @@ local COLUMNS = { 32, 64, 128, 256, 512, 1024, 2048 }
 -- The last byte of a paragraph end that begins at byte i (1-based) and lies before `to`, or nil. The same ends as layout.paragraph_end's
 local function end_at(text, i, to)
 	--: is(text, String); is(i, Number); is(to, Number)
+	--: returns(Optional(Number))
 	local one = byte(text, i) or 0
 	if one >= 10 and one <= 12 or one >= 28 and one <= 30 then return i end
 	if one == 13 then return i < to and byte(text, i + 1) == 10 and i + 1 or i end
@@ -69,7 +70,6 @@ local function end_at(text, i, to)
 	end
 	return nil
 end
---: is_function(end_at, { String, Number, Number }, { Optional(Number) })
 
 local sizes = pieces.measure(function(text, first, to)
 	--: is(text, String); is(first, Number); is(to, Number)
@@ -104,6 +104,7 @@ end)
 -- How many lines a text with these sizes takes at a width in columns, not counting the paragraph that ends beyond it.
 local function lines_in(sums, columns)
 	--: is(sums, List(Number)); is(columns, Number)
+	--: returns(Number)
 	local breaks, first, last = sums[1] or 0, sums[2] or 0, sums[#COLUMNS + 1] or 0
 	local narrowest, widest = COLUMNS[1] or 1, COLUMNS[#COLUMNS] or 1
 	if columns <= narrowest then return breaks + first * narrowest / max(1, columns) end
@@ -114,7 +115,6 @@ local function lines_in(sums, columns)
 	-- It goes with the inverse of the width.
 	return breaks + fewer + (more - fewer) * (1 / columns - 1 / b) / (1 / a - 1 / b)
 end
---: is_function(lines_in, { List(Number), Number }, { Number })
 
 -- Text it samples the width of a letter from.
 local SAMPLE = "the quick brown fox jumps over the lazy dog, "
@@ -150,21 +150,22 @@ end
 
 local function estimate(self, sums)
 	--: is(self, Long); is(sums, List(Number))
+	--: returns(Number)
 	local width = self.width
 	if not width then return (sums[1] or 0) * self.line_height end
 	return floor(lines_in(sums, max(1, floor(width / self.letter)))) * self.line_height
 end
---: is_function(estimate, { Long, List(Number) }, { Number })
 
 local function y_without_rows(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	if at <= 0 then return 0 end
 	return estimate(self, pieces.before(self.content, at, sizes))
 end
---: is_function(y_without_rows, { Long, Number }, { Number })
 
 local function rows_known(self)
 	--: is(self, Long)
+	--: returns(List(KnownRow))
 	local known = self.known_rows
 	if known then return known end
 	local out, shift = {}, 0 --: is(out, List(KnownRow))
@@ -177,11 +178,11 @@ local function rows_known(self)
 	self.known_rows = out
 	return out
 end
---: is_function(rows_known, { Long }, { List(KnownRow) })
 
 -- The last of the rows for which is_before(index) holds, 0 for none; it holds for all before that one.
 local function last_row(self, is_before)
 	--: is(self, Long); is(is_before, Function({ Number }, { Boolean }))
+	--: returns(Number)
 	local low, high = 0, #self.rows
 	while low < high do
 		local half = floor((low + high + 1) / 2)
@@ -189,11 +190,11 @@ local function last_row(self, is_before)
 	end
 	return low
 end
---: is_function(last_row, { Long, Function({ Number }, { Boolean }) }, { Number })
 
 -- The estimated y of what is at a byte, or of the row that stands above it.
 local function y_of(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local rows = self.rows
 	if #rows == 0 then return y_without_rows(self, at) end
 	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.from < at end)
@@ -202,20 +203,20 @@ local function y_of(self, at)
 	if at < row.to then return known.y end
 	return y_without_rows(self, at) - known.shift
 end
---: is_function(y_of, { Long, Number }, { Number })
 
 -- How many paragraphs end before `at`.
 local function ends_before(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local ends = pieces.before(self.content, at, sizes)[1] or 0
 	if pieces.between(self.content, at - 1, at + 1) == "\r\n" then return ends - 1 end
 	return ends
 end
---: is_function(ends_before, { Long, Number }, { Number })
 
 -- Where the paragraph with the byte at `at` begins; and where the one that begins at or before `at` ends, after its break.
 local function paragraph_start(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local ends = ends_before(self, at)
 	if ends == 0 then return 0 end
 	local piece, start, before = pieces.find(self.content, sizes, function(sum) return (sum[1] or 0) >= ends end)
@@ -223,10 +224,10 @@ local function paragraph_start(self, at)
 	for _ = 1, ends - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
 	return min(at, start + from - 1)
 end
---: is_function(paragraph_start, { Long, Number }, { Number })
 
 local function paragraph_finish(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local content = self.content
 	local near = pieces.between(content, at, at + CUT)
 	local found = layout.paragraph_end(near, 1)
@@ -239,11 +240,11 @@ local function paragraph_finish(self, at)
 	for _ = 1, ends + 1 - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
 	return start + from - 1
 end
---: is_function(paragraph_finish, { Long, Number }, { Number })
 
 -- The last place in the CUT bytes before `at` where a line may break, or at least a grapheme ends.
 local function cut_before(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local text, from = pieces.between(self.content, at - CUT, at), at - CUT
 	local skipped = #(text:match("^[\128-\191]*") or "")
 	if skipped <= 3 then text, from = text:sub(skipped + 1), from + skipped end
@@ -258,11 +259,11 @@ local function cut_before(self, at)
 	end
 	return at
 end
---: is_function(cut_before, { Long, Number }, { Number })
 
 -- Where the block that begins at `from` ends. known: places where others begin already, in order.
 local function block_end(self, from, known)
 	--: is(self, Long); is(from, Number); is(known, List(Number))
+	--: returns(Number)
 	local finish = paragraph_finish(self, from)
 	if finish - from <= LONG then return finish end
 	for _, one in ipairs(known) do
@@ -270,20 +271,20 @@ local function block_end(self, from, known)
 	end
 	return cut_before(self, from + CHUNK)
 end
---: is_function(block_end, { Long, Number, List(Number) }, { Number })
 
 -- Where the block begins that ends at `to`.
 local function block_start(self, to)
 	--: is(self, Long); is(to, Number)
+	--: returns(Number)
 	local start = paragraph_start(self, to - 1)
 	if to - start <= LONG then return start end
 	return cut_before(self, to - CHUNK)
 end
---: is_function(block_start, { Long, Number }, { Number })
 
 -- In the paragraph or chunk from `from` to `to`, from its start.
 local function emphasis_in(self, from, to)
 	--: is(self, Long); is(from, Number); is(to, Number)
+	--: returns(List(layout.Emphasis))
 	local emphasis, out = self.emphasis, {} --: is(out, List(layout.Emphasis))
 	if not emphasis then return out end
 	for _, one in ipairs(emphasis(from, to)) do
@@ -292,10 +293,10 @@ local function emphasis_in(self, from, to)
 	end
 	return out
 end
---: is_function(emphasis_in, { Long, Number, Number }, { List(layout.Emphasis) })
 
 local function is_same_emphasis(some, others)
 	--: is(some, List(layout.Emphasis)); is(others, List(layout.Emphasis))
+	--: returns(Boolean)
 	if #some ~= #others then return false end
 	for i, one in ipairs(some) do
 		local other = others[i]
@@ -303,11 +304,11 @@ local function is_same_emphasis(some, others)
 	end
 	return true
 end
---: is_function(is_same_emphasis, { List(layout.Emphasis), List(layout.Emphasis) }, { Boolean })
 
 -- The rows that end where the paragraph at `at` begins: how high they are, and how many bytes are hidden there.
 local function rows_above(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number, Number)
 	local rows = self.rows
 	if #rows == 0 then return 0, 0 end
 	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.to <= at end)
@@ -318,11 +319,11 @@ local function rows_above(self, at)
 	end
 	return height, at - from
 end
---: is_function(rows_above, { Long, Number }, { Number, Number })
 
 -- Where the next paragraph that isn't hidden begins, if the one before it ends at `at`.
 local function after_rows(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(Number)
 	local rows = self.rows
 	if #rows == 0 then return at end
 	local index = last_row(self, function(i) local row = rows[i] return row ~= nil and row.from < at end)
@@ -335,10 +336,10 @@ local function after_rows(self, at)
 	end
 	return at
 end
---: is_function(after_rows, { Long, Number }, { Number })
 
 local function make(self, from, to, reused)
 	--: is(self, Long); is(from, Number); is(to, Number); is(reused, Optional(layout.Para))
+	--: returns(layout.Para)
 	local above, skipped = rows_above(self, from)
 	local spare = self.spare[from]
 	if spare and #spare.text == to - from then
@@ -355,7 +356,6 @@ local function make(self, from, to, reused)
 	par.above, par.skipped = above, skipped
 	return par
 end
---: is_function(make, { Long, Number, Number, Optional(layout.Para) }, { layout.Para })
 
 local function ends_paragraph(self, at)
 	--: is(self, Long); is(at, Number)
@@ -365,15 +365,16 @@ end
 -- Whether something follows the last paragraph of a part: there is an empty one after a break at the end.
 local function has_after(self, part)
 	--: is(self, Long); is(part, layout.Layout)
+	--: returns(Boolean)
 	local last = part.pars[#part.pars]
 	if part.finish < self.content.bytes then return true end
 	return last ~= nil and last.text ~= "" and ends_paragraph(self, part.finish)
 end
---: is_function(has_after, { Long, layout.Layout }, { Boolean })
 
 -- Adds blocks to a part until `above` pixels are laid out before its first block and `below` after its last, or the text ends there.
 local function grow(self, part, above, below)
 	--: is(self, Long); is(part, layout.Layout); is(above, Number); is(below, Number)
+	--: returns(Boolean)
 	local width, is_other = self.width or huge, false
 	local pars = part.pars
 	while below > 0 and has_after(self, part) do
@@ -398,7 +399,6 @@ local function grow(self, part, above, below)
 	end
 	return is_other
 end
---: is_function(grow, { Long, layout.Layout, Number, Number }, { Boolean })
 
 local function place(self, part)
 	--: is(self, Long); is(part, layout.Layout)
@@ -455,6 +455,7 @@ end
 -- The byte at about this estimated y.
 local function byte_at(self, y)
 	--: is(self, Long); is(y, Number)
+	--: returns(Number)
 	if y <= 0 then return 0 end
 	local rows, shifts, least, most = self.rows, rows_known(self), 0, self.content.bytes
 	local index = last_row(self, function(i) local one = shifts[i] return one ~= nil and one.y <= y end)
@@ -470,10 +471,10 @@ local function byte_at(self, y)
 	local part = with > above and min(1, (y - above) / (with - above)) or 0
 	return max(least, min(most, start + floor(#piece * part)))
 end
---: is_function(byte_at, { Long, Number }, { Number })
 
 local function near(self, at)
 	--: is(self, Long); is(at, Number)
+	--: returns(layout.Layout)
 	for _, part in ipairs({ self.seen, self.other or self.seen }) do
 		if holds(part, at) then
 			local index = part:par_at(at).index
@@ -488,7 +489,6 @@ local function near(self, at)
 	self.other, self.asked = part, at
 	return part
 end
---: is_function(near, { Long, Number }, { layout.Layout })
 
 function Long:show(top, bottom)
 	--: is(top, Number); is(bottom, Number)
@@ -538,8 +538,10 @@ function Long:show(top, bottom)
 	return by
 end
 
-function Long:top() return self.wanted or { at = self.anchor.at, over = self.over } end
---: is_function(Long.top, { Long }, { Top })
+function Long:top()
+	--: returns(Top)
+	return self.wanted or { at = self.anchor.at, over = self.over }
+end
 
 function Long:begin_at(top)
 	--: is(top, Top)
@@ -731,6 +733,7 @@ end
 
 function Long:y_at(at)
 	--: is(at, Number)
+	--: returns(Number)
 	local seen, above = self.seen, self:above(at)
 	if #seen.pars == 0 then return y_of(self, at) + above end
 	if at < seen.from_byte then return seen.from_y - (y_of(self, seen.from_byte) - y_of(self, at)) + above end
@@ -742,10 +745,10 @@ function Long:y_at(at)
 	end
 	return seen.from_y + seen.height + y_of(self, at) - y_of(self, seen.finish) + above
 end
---: is_function(Long.y_at, { Long, Number }, { Number })
 
 function Long:rows_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
+	--: returns(List(PlacedRow))
 	local out, rows = {}, self.rows --: is(out, List(PlacedRow))
 	if #rows == 0 then return out end
 	for _, par in ipairs(self.seen.pars) do
@@ -764,7 +767,6 @@ function Long:rows_between(top, bottom)
 	end
 	return out
 end
---: is_function(Long.rows_between, { Long, Number, Number }, { List(PlacedRow) })
 
 -- Positions ---------------------------------------------------------------------
 
@@ -789,6 +791,7 @@ end
 
 function Long:line_at_y(y)
 	--: is(y, Number)
+	--: returns(layout.Line)
 	local seen = self.seen
 	local is_above, is_below = y < seen.from_y, y >= seen.from_y + seen.height
 	if #seen.pars == 0 or is_above and seen.from_byte > 0 or is_below and has_after(self, seen) then
@@ -799,13 +802,17 @@ function Long:line_at_y(y)
 	end
 	return seen:line_at_y(y)
 end
---: is_function(Long.line_at_y, { Long, Number }, { layout.Line })
 
-function Long:line_of(at, affinity) return near(self, at):line_of(at, affinity) end
---: is_function(Long.line_of, { Long, Number, Optional(String) }, { layout.Line })
+function Long:line_of(at, affinity)
+	--: is(at, Number); is(affinity, Optional(String))
+	--: returns(layout.Line)
+	return near(self, at):line_of(at, affinity)
+end
 
 function Long:line_from(at, affinity, n)
 	--: is(n, Number)
+	--: is(at, Number); is(affinity, String)
+	--: returns(Optional(layout.Line))
 	local line = nil --: is(line, Optional(layout.Line))
 	further(self, at, n, function(part)
 		line = part:line_from(at, affinity, n)
@@ -813,7 +820,6 @@ function Long:line_from(at, affinity, n)
 	end)
 	return line
 end
---: is_function(Long.line_from, { Long, Number, String, Number }, { Optional(layout.Line) })
 
 function Long:line_direction(line) return self.seen:line_direction(line) end
 function Long:caret_rect(at, affinity, width) return near(self, at):caret_rect(at, affinity, width) end
@@ -832,33 +838,36 @@ end
 
 function Long:move_logical(at, dir)
 	--: is(at, Number); is(dir, Number)
+	--: returns(Number)
 	local found = at
 	unhidden(self, function() found = near(self, at):move_logical(at, dir) end)
 	return found
 end
---: is_function(Long.move_logical, { Long, Number, Number }, { Number })
 
 function Long:move_visual(at, affinity, dir)
 	--: is(at, Number); is(affinity, String); is(dir, Number)
+	--: returns(Number, String)
 	local found, side = at, affinity
 	unhidden(self, function() found, side = near(self, at):move_visual(at, affinity, dir) end)
 	return found, side
 end
---: is_function(Long.move_visual, { Long, Number, String, Number }, { Number, String })
 
 function Long:line_bounds(at, affinity) return near(self, at):line_bounds(at, affinity) end
 function Long:word_at(at) return near(self, at):word_at(at) end
 
 -- Of what is seen.
 function Long:selection_rects(from, to, first, last)
+	--: is(from, Number); is(to, Number); is(first, Optional(Number)); is(last, Optional(Number))
+	--: returns(List(layout.Rect))
 	local seen = self.seen
 	if min(from, to) >= seen.finish and seen.finish < self.content.bytes or max(from, to) <= seen.from_byte then return {} end
 	return seen:selection_rects(from, to, first, last)
 end
---: is_function(Long.selection_rects, { Long, Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) })
 
 function Long:move_word(at, dir, stop)
 	--: is(dir, Number)
+	--: is(at, Number); is(stop, String)
+	--: returns(Number)
 	local found = dir > 0 and self.content.bytes or 0
 	unhidden(self, function()
 		further(self, at, dir, function(part)
@@ -869,10 +878,10 @@ function Long:move_word(at, dir, stop)
 	end)
 	return found
 end
---: is_function(Long.move_word, { Long, Number, Number, String }, { Number })
 
 function Long:paragraph_at(at)
 	--: is(at, Number)
+	--: returns(Number, Number)
 	local start = paragraph_start(self, at)
 	local finish = paragraph_finish(self, start)
 	local last = pieces.between(self.content, max(start, finish - 3), finish)
@@ -882,7 +891,6 @@ function Long:paragraph_at(at)
 	end
 	return start, finish
 end
---: is_function(Long.paragraph_at, { Long, Number }, { Number, Number })
 
 -- Whether what is at `at` is laid out near the viewport, so that its coordinates aren't estimated.
 function Long:is_seen(at)

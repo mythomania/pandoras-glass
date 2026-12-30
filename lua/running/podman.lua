@@ -32,10 +32,12 @@ return function(options)
 		--: is(name, String)
 		--: is(command, Optional(String))
 		--: is(started, String)
+		--: returns(running.RunningProgram)
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ running.State }, {}))
+			--: returns()
 			runs.look(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
 				--: is(trouble, results.Trouble)
 				-- One that was started with --rm is gone at its end.
@@ -47,11 +49,11 @@ return function(options)
 				next_(since == started and STATES[status] or "ended")
 			end)
 		end
-		--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 		-- wanted: how it has to be for that. In any other state there is nothing to do.
 		local function changing(wanted, change)
 			--: is(wanted, running.State)
 			--: is(change, Function({ results.Steps, results.Told(results.Nothing) }, {}))
+			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				local steps = results.steps()
@@ -63,10 +65,10 @@ return function(options)
 				return steps.running
 			end
 		end
-		--: is_function(changing, { running.State, Function({ results.Steps, results.Told(results.Nothing) }, {}) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local function ending(told, end_it)
 			--: is(told, results.Told(results.Nothing))
 			--: is(end_it, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}))
+			--: returns(results.Running)
 			local steps, was_asked = results.steps(), false
 			look(steps, told, function(state)
 				if state == "ended" then return told(results.nothing) end
@@ -82,7 +84,6 @@ return function(options)
 			end)
 			return steps.running
 		end
-		--: is_function(ending, { results.Told(results.Nothing), Function({ results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}) }, { results.Running })
 
 		local program = { name = name, command = command, started_at_unix_seconds = times.seconds(started), find_state = function(told)
 			local steps = results.steps()
@@ -115,13 +116,13 @@ return function(options)
 		knowns[program] = { id = id, started = started }
 		return program
 	end
-	--: is_function(container, { String, String, Optional(String), String }, { running.RunningProgram })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(running.RunningProgram)))
 		local steps, all, found = results.steps(), {}, {}
 		--: is(all, List(running.RunningProgram)); is(found, List(json.Json))
 		local function next_one()
+			--: returns()
 			local fields = schema.fields(table.remove(found, 1))
 			if not fields then return told(results.done(all)) end
 			local id, names, words = schema.text(fields.Id), schema.items(fields.Names), {}
@@ -138,7 +139,6 @@ return function(options)
 				next_one()
 			end)
 		end
-		--: is_function(next_one, {}, {})
 		runs.look(runner, steps, podman.ps.call({ podman.ps.all(), podman.ps.format("json") }), told, function(output)
 			local items = schema.items((json.read(output)))
 			if not items then return told(results.failed("podman told something else than its containers")) end

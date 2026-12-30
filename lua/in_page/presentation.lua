@@ -45,6 +45,7 @@ local OWNER = "data-window"
 -- The path of an element of a window by its id, which begins with the prefix of the window: undoes ui.markup's id_of. nil: it isn't one
 local function path_of(browser, id)
 	--: is(browser, browsers.Window); is(id, String)
+	--: returns(Optional(String))
 	local rest = id:match("^w%d+:(.*)$")
 	if not rest then return nil end
 	local out = {} --: is(out, List(String))
@@ -54,24 +55,23 @@ local function path_of(browser, id)
 	end
 	return table.concat(out, "/")
 end
---: is_function(path_of, { browsers.Window, String }, { Optional(String) })
 
 local function picture_in(view, name)
 	--: is(view, ways.View); is(name, String)
+	--: returns(Optional(paints.Image))
 	local pictures, large = view.pictures, view.large
 	local own = pictures and pictures(name) or nil
 	if own then return own end
 	local seen = pictures_of.of(large and large(name) or nil)
 	return seen and seen.picture or nil
 end
---: is_function(picture_in, { ways.View, String }, { Optional(paints.Image) })
 local function large_in(view, name)
 	--: is(view, ways.View); is(name, String)
+	--: returns(Optional(tiled.Large))
 	local large = view.large
 	local seen = pictures_of.of(large and large(name) or nil)
 	return seen and seen.large or nil
 end
---: is_function(large_in, { ways.View, String }, { Optional(tiled.Large) })
 
 local function pixels(length)
 	--: is(length, Number)
@@ -83,6 +83,7 @@ local WHEEL_STEP = 60
 
 function M.new(browser, bridge, shared)
 	--: is(browser, browsers.Window); is(bridge, parts.Bridge); is(shared, parts.Shared)
+	--: returns(parts.Shown)
 	local document = browser.document
 	local own_sheet = browser.CSSStyleSheet.new()
 	own_sheet.replaceSync(styles.CSS)
@@ -93,10 +94,10 @@ function M.new(browser, bridge, shared)
 	local copied = nil --: is(copied, Optional(selections.Offered))
 	local pasted = nil --: is(pasted, Optional(selections.Given))
 	local function on_clipboard()
+		--: returns(Optional(selections.Given))
 		if pasted then return pasted end
 		return copied and selections.from_here(copied, function(run) browser.queueMicrotask(run) end) or nil
 	end
-	--: is_function(on_clipboard, {}, { Optional(selections.Given) })
 	local function set_copied(offered)
 		--: is(offered, Optional(selections.Offered))
 		local before = copied
@@ -138,6 +139,7 @@ function M.new(browser, bridge, shared)
 	-- instead: the window `named.id` is there already, and shows this from now on (Window.replace, Window.add).
 	local function open_as(named, options, instead)
 		--: is(named, parts.Named); is(options, presentations.Options); is(instead, Optional(Boolean))
+		--: returns(Optional(Window), Optional(String))
 		count = count + 1
 		-- id: of the window on the desk; what is docked in one goes with it.
 		local docked = named.docked
@@ -174,9 +176,9 @@ function M.new(browser, bridge, shared)
 		local holding = bindings.holding()
 		local function press(name, is_in_text, text, is_unused, key)
 			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
+			--: returns(Boolean)
 			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, again = key and key.again })
 		end
-		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean), Optional(controls.Key) }, { Boolean })
 		-- The release comes to the document, also when the focus has left this view meanwhile.
 		-- settled: what was set going by a key that is held or let go begins, as in_page.showing has had its turn before.
 		local settled = function() end --: is(settled, Function({}, {}))
@@ -190,19 +192,20 @@ function M.new(browser, bridge, shared)
 		end, { signal = signal })
 		-- What ends the offer of a field, if one is offered.
 		local function offered()
+			--: returns(Optional(Function({}, {})))
 			for _, one in ipairs(options.controls()) do if one.id == "typed" then return one.offer_ends end end
 			return nil
 		end
-		--: is_function(offered, {}, { Optional(Function({}, {})) })
 		local function inside(x, y)
 			--: is(x, Number); is(y, Number)
+			--: returns(Number, Number)
 			local box = root.getBoundingClientRect()
 			return x - box.left, y - box.top
 		end
-		--: is_function(inside, { Number, Number }, { Number, Number })
 		-- The paths of what lies there, from the inside out.
 		local function at(x, y)
 			--: is(x, Number); is(y, Number)
+			--: returns(List(String))
 			local box, out = root.getBoundingClientRect(), {} --: is(out, List(String))
 			local node = document.elementFromPoint(box.left + x, box.top + y)
 			while node and root.contains(node) do
@@ -212,16 +215,19 @@ function M.new(browser, bridge, shared)
 			end
 			return out
 		end
-		--: is_function(at, { Number, Number }, { List(String) })
 
 		local close = nil --: is(close, Optional(Function({ Boolean }, {})))
 		local function close_it() if close then close(false) end end
 
 		local function page()
+			--: returns(things.Page)
 			local own, seen = options.page(), options.seen()
 			local sheet = bars.with_rules(own.look, seen)
-			local function rule(name) return sheet[name] end
-			--: is_function(rule, { String }, { Optional(looks.Rule) })
+			local function rule(name)
+				--: is(name, String)
+				--: returns(Optional(looks.Rule))
+				return sheet[name]
+			end
 			chooser_noted:read("open")
 			local made = bar.of({ tabs_above = shared.tabs_above(), title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
 			local main, side = own.main, own.side
@@ -245,7 +251,6 @@ function M.new(browser, bridge, shared)
 			local out = { title = own.title, look = sheet, top = top, main = main, side = side, dialogs = dialogs, menu = own.menu } --: is_whole(out, things.Page)
 			return out
 		end
-		--: is_function(page, {}, { things.Page })
 
 		-- The room and the buttons that were fitted last, and which of them were left out.
 		local fitted = ""
@@ -259,11 +264,11 @@ function M.new(browser, bridge, shared)
 				if one then all[#all + 1] = one end
 			end
 			local function state()
+				--: returns(String)
 				local out = { tostring(width) } --: is(out, List(String))
 				for _, one in ipairs(all) do out[#out + 1] = one.style.getPropertyValue("display") .. (one.textContent or "") end
 				return table.concat(out, "\n")
 			end
-			--: is_function(state, {}, { String })
 			if state() == fitted then return end
 			for _, one in ipairs(all) do one.style.removeProperty("display") end
 			-- Those with a sign aren't as high as those with a text.
@@ -285,13 +290,13 @@ function M.new(browser, bridge, shared)
 		else end
 		local first = options.first or { w = FIRST_W, h = FIRST_H }
 		local function entry_of()
+			--: returns(desks.Entry)
 			local there = instead and desk.show(id, root) or nil
 			if there then return there end
 			if not docked then return desk.add(id, root, first.w, first.h, known) end
 			docked.inside.replaceChildren(root)
 			return { root = root, keep = function() end, moved = function() end, y = 0, is_shown = true }
 		end
-		--: is_function(entry_of, {}, { desks.Entry })
 		local entry = entry_of()
 		if not docked then tabs_in[id] = (tabs_in[id] or 0) + 1 end
 		local function moved()
@@ -400,10 +405,10 @@ function M.new(browser, bridge, shared)
 		-- The bar, but nothing in it that does something itself.
 		local function is_bar(e)
 			--: is(e, browsers.MouseEvent)
+			--: returns(Boolean)
 			local target = browser.Element.of(e.target)
 			return target ~= nil and not target.closest("a, button, input, menu") and target.closest("article > header") ~= nil
 		end
-		--: is_function(is_bar, { browsers.MouseEvent }, { Boolean })
 		root.listen.pointerdown(function(e)
 			desk.activate(id)
 			local ends, target = offered(), browser.Element.of(e.target)
@@ -435,10 +440,10 @@ function M.new(browser, bridge, shared)
 		-- As ui.input's types: a text that is only read has fewer keys. It can also be moved through and copied with the browser's.
 		local function types(e, key)
 			--: is(e, browsers.KeyboardEvent); is(key, controls.Key)
+			--: returns(Boolean)
 			if not bridge.is_text(e.target) then return false end
 			return not bridge.is_read_only(e.target) or key.key == "delete" or key.key == "backspace" or keys.is_typing(key, true, false)
 		end
-		--: is_function(types, { browsers.KeyboardEvent, controls.Key }, { Boolean })
 		-- After what has the focus had its turn, as in_page.showing listens first.
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
@@ -548,6 +553,7 @@ function M.new(browser, bridge, shared)
 		-- Something else in this window: what the desk shows there from now on.
 		local function open_beside(new)
 			--: is(new, presentations.Options)
+			--: returns(Optional(Window), Optional(String))
 			local open_again = open_here
 			if signal.aborted or not open_again then return nil, "the window was closed." end
 			-- What it was named as is the name of this window from now on, for what asked for the name before.
@@ -557,7 +563,6 @@ function M.new(browser, bridge, shared)
 			entry.keep()
 			return open_again({ docked = nil, id = id, above = function() return now.above() end, takes_files = now.takes_files }, new, true)
 		end
-		--: is_function(open_beside, { presentations.Options }, { Optional(Window), Optional(String) })
 		-- What is docked in a window goes with what it's docked to.
 		local replace = not docked and function(new)
 			--: is(new, presentations.Options)
@@ -631,15 +636,14 @@ function M.new(browser, bridge, shared)
 			-- The browser says itself when something is dragged.
 			drag = function() return false end, tools = tools }, nil
 	end
-	--: is_function(open_as, { parts.Named, presentations.Options, Optional(Boolean) }, { Optional(Window), Optional(String) })
 	open_here = open_as
 	local function open(options)
 		--: is(options, presentations.Options)
+		--: returns(Optional(Window), Optional(String))
 		local named = next_named or { docked = nil, id = "", above = function() return {} end, takes_files = false } --: is(named, parts.Named)
 		next_named = nil
 		return open_as(named, options)
 	end
-	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
 	local preview_beside = side_previews({ browser = browser, desk = desk, owner = function()
 		local named = next_named
 		return function() return named and named.id or "" end
@@ -651,6 +655,5 @@ function M.new(browser, bridge, shared)
 			return root and root.getAttribute(OWNER) or nil
 		end }
 end
---: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })
 
 return M

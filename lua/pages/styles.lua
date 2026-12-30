@@ -58,6 +58,7 @@ end
 
 function M.open(page, options)
 	--: is(page, tree.Page); is(options, Options)
+	--: returns(Sheets)
 	local sheets = { page = page, rules = {}, marks = {}, faces = {}, missing = {}, is_old = page.quirks == "quirks", count = 0 }
 	--: is(sheets, Sheets)
 	local seen = {}
@@ -66,11 +67,13 @@ function M.open(page, options)
 	-- lines: where each line of the sheet begins.
 	local function read(text, name, tier, conditions)
 		--: is(text, String); is(name, String); is(tier, Number); is(conditions, List(Condition))
+		--: returns()
 		local starts = { 0 }
 		--: is(starts, List(Number))
 		for after in text:gmatch("\n()") do if type(after) == "number" then starts[#starts + 1] = after - 1 end end
 		local function place(from)
 			--: is(from, Number)
+			--: returns(Place)
 			local low, high = 1, #starts
 			while low < high do
 				local middle = math.ceil((low + high) / 2)
@@ -78,13 +81,12 @@ function M.open(page, options)
 			end
 			return { sheet = name, line = low, from_byte = from }
 		end
-		--: is_function(place, { Number }, { Place })
 		local function mark(what, why, from)
 			--: is(what, String); is(why, String); is(from, Number)
+			--: returns(Mark)
 			sheets.count = sheets.count + 1
 			return { id = sheets.count, what = what, why = why, place = place(from), is_pointed = false }
 		end
-		--: is_function(mark, { String, String, Number }, { Mark })
 		local function prepared(list)
 			--: is(list, List(css.Declaration))
 			local out = {}
@@ -113,6 +115,7 @@ function M.open(page, options)
 		-- around: the selectors of the rule that these stand in, as one ":is()".
 		function rules(all, around, deeper)
 			--: is(all, List(css.Rule)); is(around, Optional(List(Word))); is(deeper, List(Condition))
+			--: returns()
 			local is_first = true
 			for _, rule in ipairs(all) do
 				if rule.is == "style" then
@@ -195,10 +198,8 @@ function M.open(page, options)
 				-- What the others say (@page, @keyframes, @counter-style and the like) has an effect only through something that we don't do, which is noted there.
 			end
 		end
-		--: is_function(rules, { List(css.Rule), Optional(List(Word)), List(Condition) }, {})
 		rules(css.sheet(text, 0).rules, nil, conditions)
 	end
-	--: is_function(read, { String, String, Number, List(Condition) }, {})
 
 	read(defaults.SHEET, "HTML", 0, {})
 	if sheets.is_old then read(defaults.QUIRKS, "HTML", 0, {}) end
@@ -229,7 +230,6 @@ function M.open(page, options)
 	end
 	return sheets
 end
---: is_function(M.open, { tree.Page, Options }, { Sheets })
 
 function M.ask(sheets, address, in_sheet, options, seen, read)
 	--: is(sheets, Sheets); is(address, String); is(in_sheet, String); is(options, Options); is(seen, Set(String)); is(read, Function({ String }, {}))
@@ -243,6 +243,7 @@ end
 
 function M.prepared(one, id, place, is_old)
 	--: is(one, css.Declaration); is(id, Number); is(place, Place); is(is_old, Boolean)
+	--: returns(Prepared)
 	local out = { id = id, said = {}, pending = nil, variable = nil, is_important = one.is_important, place = place, text = one.name .. ": " .. css.written(one.words) }
 	--: is(out, Prepared)
 	if one.name:sub(1, 2) == "--" then out.variable = { name = one.name, words = one.words }
@@ -250,11 +251,11 @@ function M.prepared(one, id, place, is_old)
 	else out.said = properties.read(one.name, one.words, is_old) end
 	return out
 end
---: is_function(M.prepared, { css.Declaration, Number, Place, Boolean }, { Prepared })
 
 -- CSS Nesting 1: a rule in another, as one that stands alone.
 function M.nested(prelude, around)
 	--: is(prelude, List(Word)); is(around, List(Word))
+	--: returns(List(Word))
 	local out = {}
 	--: is(out, List(Word))
 	local function put(kind, text)
@@ -281,12 +282,12 @@ function M.nested(prelude, around)
 	end
 	return out
 end
---: is_function(M.nested, { List(Word), List(Word) }, { List(Word) })
 
 -- Conditions -------------------------------------------------------------------------------------------------------------------
 
 local function supports(words)
 	--: is(words, List(Word))
+	--: returns(media.Answer)
 	words = css.trimmed(words)
 	local answer, op, is_not, i = nil, "", false, 1
 	--: is(answer, Optional(media.Answer))
@@ -326,11 +327,11 @@ local function supports(words)
 	end
 	return answer or "no"
 end
---: is_function(supports, { List(Word) }, { media.Answer })
 
 -- What the conditions of a rule come to, and which of them we don't know.
 local function holds(conditions, setting)
 	--: is(conditions, List(Condition)); is(setting, media.Setting)
+	--: returns(media.Answer, String)
 	local why = ""
 	for _, one in ipairs(conditions) do
 		local answer, text = "maybe", ""
@@ -343,10 +344,10 @@ local function holds(conditions, setting)
 	end
 	return why == "" and "yes" or "maybe", why
 end
---: is_function(holds, { List(Condition), media.Setting }, { media.Answer, String })
 
 function M.widths(sheets, setting)
 	--: is(sheets, Sheets); is(setting, media.Setting)
+	--: returns(List(Number))
 	local all, seen, out = {}, {}, {}
 	--: is(all, List(Number)); is(seen, Set(Number)); is(out, List(Number))
 	local done = {}
@@ -366,7 +367,6 @@ function M.widths(sheets, setting)
 	table.sort(out)
 	return out
 end
---: is_function(M.widths, { Sheets, media.Setting }, { List(Number) })
 
 -- The cascade --------------------------------------------------------------------------------------------------------------------
 
@@ -385,6 +385,7 @@ local SHOWN = { ["first-letter"] = true, ["first-line"] = true, marker = true }
 
 function M.at(sheets, setting)
 	--: is(sheets, Sheets); is(setting, media.Setting)
+	--: returns(Styling)
 	local by_id, by_class, by_name, by_any = {}, {}, {}, {}
 	--: is(by_id, Map(String, List(Active))); is(by_class, Map(String, List(Active))); is(by_name, Map(String, List(Active))); is(by_any, List(Active))
 	local is_loose = sheets.is_old
@@ -451,6 +452,7 @@ function M.at(sheets, setting)
 
 	local function resolved(words, variables, depth)
 		--: is(words, List(Word)); is(variables, Map(String, List(Word))); is(depth, Number)
+		--: returns(Optional(List(Word)))
 		if not has_var(words) then return words end
 		if depth > 30 then return nil end
 		local out, i = {}, 1
@@ -479,12 +481,12 @@ function M.at(sheets, setting)
 		end
 		return out
 	end
-	--: is_function(resolved, { List(Word), Map(String, List(Word)), Number }, { Optional(List(Word)) })
 
 	local marks_made = {}
 	--: is(marks_made, Map(String, Mark))
 	local function mark_of(declaration, why, is_pointed, what)
 		--: is(declaration, Prepared); is(why, String); is(is_pointed, Boolean); is(what, Optional(String))
+		--: returns(Mark)
 		local key = declaration.id .. (is_pointed and "p" or "a") .. why .. (what or "")
 		local made = marks_made[key]
 		if not made then
@@ -494,10 +496,10 @@ function M.at(sheets, setting)
 		end
 		return made
 	end
-	--: is_function(mark_of, { Prepared, String, Boolean, Optional(String) }, { Mark })
 
 	local function computed(parent, hits, is_table)
 		--: is(parent, Computed); is(hits, List(Hit)); is(is_table, Boolean)
+		--: returns(Computed)
 		table.sort(hits, function(a, b)
 			--: is(a, Hit); is(b, Hit)
 			if a.priority ~= b.priority then return a.priority > b.priority end
@@ -559,6 +561,7 @@ function M.at(sheets, setting)
 		end
 		local function winner(name)
 			--: is(name, String)
+			--: returns(Optional(properties.Effect))
 			for i, hit in ipairs(hits) do
 				if hit.answer == "yes" then
 					for _, one in ipairs(all_said[i] or {}) do if one.name == name and one.set then return one.set end end
@@ -566,7 +569,6 @@ function M.at(sheets, setting)
 			end
 			return nil
 		end
-		--: is_function(winner, { String }, { Optional(properties.Effect) })
 		local direction = winner("direction")
 		if direction then direction(making) end
 		local sets, by = {}, {}
@@ -627,12 +629,12 @@ function M.at(sheets, setting)
 		end
 		return { id = next_id(), style = style, variables = variables, marks = marks }
 	end
-	--: is_function(computed, { Computed, List(Hit), Boolean }, { Computed })
 
 	local hints, attributes = {}, {}
 	--: is(hints, Map(String, List(Prepared))); is(attributes, Map(String, List(Prepared)))
 	local function inline(cache, text, sheet, from_byte)
 		--: is(cache, Map(String, List(Prepared))); is(text, String); is(sheet, String); is(from_byte, Number)
+		--: returns(List(Prepared))
 		local made = cache[text]
 		if not made then
 			made = {}
@@ -643,10 +645,10 @@ function M.at(sheets, setting)
 		end
 		return made
 	end
-	--: is_function(inline, { Map(String, List(Prepared)), String, String, Number }, { List(Prepared) })
 
 	local function hits_of(found, of, hint, own)
 		--: is(found, List(Match)); is(of, String); is(hint, List(Prepared)); is(own, List(Prepared))
+		--: returns(List(Hit))
 		local hits = {}
 		--: is(hits, List(Hit))
 		local function put(declaration, tier, specificity, order, answer, why)
@@ -676,7 +678,6 @@ function M.at(sheets, setting)
 		end
 		return hits
 	end
-	--: is_function(hits_of, { List(Match), String, List(Prepared), List(Prepared) }, { List(Hit) })
 
 	local shared, known, beside_of = {}, {}, {}
 	--: is(shared, Map(String, Computed)); is(known, Map(Element, Computed)); is(beside_of, Map(String, Computed))
@@ -693,6 +694,7 @@ function M.at(sheets, setting)
 
 	local function of(element)
 		--: is(element, Element)
+		--: returns(Computed)
 		local made = known[element]
 		if made then return made end
 		-- From the top down, so that a deep page needs no deep stack.
@@ -726,10 +728,10 @@ function M.at(sheets, setting)
 		end
 		return around
 	end
-	--: is_function(of, { Element }, { Computed })
 
 	local function beside(element, which)
 		--: is(element, Element); is(which, OneOf("before", "after"))
+		--: returns(Optional(Computed))
 		local around = of(element)
 		local found = matched[element] or {}
 		local is_any = false
@@ -743,10 +745,10 @@ function M.at(sheets, setting)
 		end
 		return made
 	end
-	--: is_function(beside, { Element, OneOf("before", "after") }, { Optional(Computed) })
 
 	local function said_of(element)
 		--: is(element, Element)
+		--: returns(Optional(String))
 		of(element)
 		for _, one in ipairs(matched[element] or {}) do
 			if one.active.rule.tier > 0 then
@@ -757,10 +759,8 @@ function M.at(sheets, setting)
 		end
 		return nil
 	end
-	--: is_function(said_of, { Element }, { Optional(String) })
 
 	return { of = of, beside = beside, said_of = said_of, setting = setting }
 end
---: is_function(M.at, { Sheets, media.Setting }, { Styling })
 
 return M

@@ -19,10 +19,13 @@ local open_in = weak_map()
 
 local function open(inside, kind, own)
 	--: is(inside, shows.Inside); is(kind, lenses.Kind); is(own, lenses.Own)
+	--: returns()
 	local win = inside.win
 	-- Asked each time, since a window can be resized while it's open.
-	local function size() return win.w / win.scale, win.h / win.scale end
-	--: is_function(size, {}, { Number, Number })
+	local function size()
+		--: returns(Number, Number)
+		return win.w / win.scale, win.h / win.scale
+	end
 	local first_w, first_h = size()
 	local lens = lenses.new(kind, first_w / 2, first_h / 2, min(RADIUS, MOST * min(first_w, first_h)), own)
 	-- from_x, from_y: where it's held, from its center, while it's dragged. held: how many buttons are down on the content. is_mapped: whether they went down on what the lens shows; that holds until they're up.
@@ -36,29 +39,29 @@ local function open(inside, kind, own)
 
 	local function device(x0, y0, x1, y1)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+		--: returns(regions.Rect)
 		local s = win.scale
 		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.w, ceil(x1 * s) + 1), min(win.h, ceil(y1 * s) + 1) }
 	end
-	--: is_function(device, { Number, Number, Number, Number }, { regions.Rect })
 	-- Whether that part is the lens's own and not the content's.
 	local function is_own(part)
 		--: is(part, Optional(String))
+		--: returns(Boolean)
 		return part ~= nil and (part ~= "inside" or kind.clicks == "none")
 	end
-	--: is_function(is_own, { Optional(String) }, { Boolean })
 	local function is_seen_through(part)
 		--: is(part, Optional(String))
+		--: returns(Boolean)
 		if held > 0 then return is_mapped end
 		return part == "inside" and kind.clicks == "shown"
 	end
-	--: is_function(is_seen_through, { Optional(String) }, { Boolean })
 	-- Both in device pixels of the window.
 	local function content_at(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Number, Number)
 		local u, v = lens:content_at(x / win.scale, y / win.scale)
 		return u * win.scale, v * win.scale
 	end
-	--: is_function(content_at, { Number, Number }, { Number, Number })
 	local function close()
 		open_in[inside] = nil
 		inside.over(nil)
@@ -66,6 +69,7 @@ local function open(inside, kind, own)
 
 	local function move(e)
 		--: is(e, windows.PointerMove)
+		--: returns(Optional(windows.Event))
 		local x, y, at_x = e.x / win.scale, e.y / win.scale, from_x
 		if at_x then
 			local w, h = size()
@@ -83,9 +87,9 @@ local function open(inside, kind, own)
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
 		return e
 	end
-	--: is_function(move, { windows.PointerMove }, { Optional(windows.Event) })
 	local function button(e)
 		--: is(e, windows.PointerButton)
+		--: returns(Optional(windows.Event))
 		local x, y = e.x / win.scale, e.y / win.scale
 		if from_x then
 			if e.button == 1 and not e.down then
@@ -113,9 +117,9 @@ local function open(inside, kind, own)
 		if not e.down then held = held - 1 end
 		return e
 	end
-	--: is_function(button, { windows.PointerButton }, { Optional(windows.Event) })
 	local function scroll(e)
 		--: is(e, windows.Scroll)
+		--: returns(Optional(windows.Event))
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
 			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
@@ -124,7 +128,6 @@ local function open(inside, kind, own)
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
 		return e
 	end
-	--: is_function(scroll, { windows.Scroll }, { Optional(windows.Event) })
 
 	local overlay = { uses_pointer = true, after = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
 		--: is(e, windows.Event)
@@ -179,7 +182,6 @@ local function open(inside, kind, own)
 	open_in[inside] = kind
 	inside.over(overlay)
 end
---: is_function(open, { shows.Inside, lenses.Kind, lenses.Own }, {})
 
 return function(kind, own)
 	--: is(kind, lenses.Kind); is(own, Function({}, { lenses.Own }))

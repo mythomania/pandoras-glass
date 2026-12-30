@@ -12,16 +12,17 @@ local M = {}
 
 function M.packed(list)
 	--: is(list, List(String))
+	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
 	for _, one in ipairs(list) do out[#out + 1], out[#out + 2] = ("%d:"):format(#one), one end
 	return table.concat(out)
 end
---: is_function(M.packed, { List(String) }, { String })
 
 -- The complete texts from `at` on, and the position of the first incomplete one.
 local function whole(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(List(String), Number, Number)
 	local list = {}
 	--: is(list, List(String))
 	while true do
@@ -33,15 +34,15 @@ local function whole(text, at)
 		at = from + size
 	end
 end
---: is_function(whole, { String, Number }, { List(String), Number, Number })
 
 function M.unpacked(text)
 	--: is(text, String)
+	--: returns(List(String))
 	return (whole(text, 1))
 end
---: is_function(M.unpacked, { String }, { List(String) })
 
 function M.reader()
+	--: returns(Function({ String }, { List(String) }))
 	-- needed: the minimum number of bytes until something is complete, so that a large text isn't concatenated again for each chunk.
 	local parts, size, needed = {}, 0, 0
 	--: is(parts, List(String))
@@ -56,7 +57,6 @@ function M.reader()
 		return list
 	end
 end
---: is_function(M.reader, {}, { Function({ String }, { List(String) }) })
 
 local function digits(number)
 	--: is(number, Number)
@@ -65,6 +65,7 @@ end
 
 function M.put_properties(out, properties)
 	--: is(out, List(String)); is(properties, List(property.Property))
+	--: returns()
 	out[#out + 1] = digits(#properties)
 	for _, one in ipairs(properties) do
 		out[#out + 1], out[#out + 2] = one.is, one.name
@@ -74,17 +75,17 @@ function M.put_properties(out, properties)
 		else out[#out + 1] = one.is_so and "yes" or "no" end
 	end
 end
---: is_function(M.put_properties, { List(String), List(property.Property) }, {})
 
 -- Condition names and limits can be missing: "" stands for that, and values have the prefix "=".
 local function put_optional(out, value)
 	--: is(out, List(String)); is(value, Optional(String))
+	--: returns()
 	out[#out + 1] = value and "=" .. value or ""
 end
---: is_function(put_optional, { List(String), Optional(String) }, {})
 
 local function put_condition(out, one)
 	--: is(out, List(String)); is(one, property.Condition)
+	--: returns()
 	out[#out + 1] = one.is
 	if one.is == "not" then return put_condition(out, one.condition) end
 	if one.is == "any of" then return M.put_conditions(out, one.conditions) end
@@ -100,31 +101,34 @@ local function put_condition(out, one)
 		put_optional(out, one.before_unix_seconds and digits(one.before_unix_seconds))
 	else out[#out + 1] = one.is_so and "yes" or "no" end
 end
---: is_function(put_condition, { List(String), property.Condition }, {})
 
 function M.put_conditions(out, conditions)
 	--: is(out, List(String)); is(conditions, List(property.Condition))
+	--: returns()
 	out[#out + 1] = digits(#conditions)
 	for _, one in ipairs(conditions) do put_condition(out, one) end
 end
---: is_function(M.put_conditions, { List(String), List(property.Condition) }, {})
 
 function M.taker(list, from)
 	--: is(list, List(String)); is(from, Number)
+	--: returns(Taker)
 	local at = from - 1
 	local function text()
+		--: returns(String)
 		at = at + 1
 		return list[at] or error("something is missing in what was said", 0)
 	end
-	--: is_function(text, {}, { String })
-	local function number() return tonumber(text()) or error("no number", 0) end
-	--: is_function(number, {}, { Number })
+	local function number()
+		--: returns(Number)
+		return tonumber(text()) or error("no number", 0)
+	end
 	local function optional()
+		--: returns(Optional(String))
 		local own = text()
 		return own ~= "" and own:sub(2) or nil
 	end
-	--: is_function(optional, {}, { Optional(String) })
 	local function properties()
+		--: returns(List(property.Property))
 		local all = {}
 		--: is(all, List(property.Property))
 		for i = 1, number() do
@@ -136,9 +140,9 @@ function M.taker(list, from)
 		end
 		return all
 	end
-	--: is_function(properties, {}, { List(property.Property) })
 	local conditions
 	local function condition()
+		--: returns(property.Condition)
 		local kind = text()
 		if kind == "not" then
 			local own = { is = "not", condition = condition() } --: is(own, property.Condition)
@@ -160,7 +164,6 @@ function M.taker(list, from)
 		elseif kind == "is so" then own = { is = "is so", name = name, is_so = text() == "yes" } end
 		return own
 	end
-	--: is_function(condition, {}, { property.Condition })
 	conditions = function()
 		local all = {}
 		--: is(all, List(property.Condition))
@@ -169,6 +172,5 @@ function M.taker(list, from)
 	end
 	return { text = text, number = number, properties = properties, conditions = conditions }
 end
---: is_function(M.taker, { List(String), Number }, { Taker })
 
 return M

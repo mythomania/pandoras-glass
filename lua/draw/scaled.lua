@@ -85,19 +85,20 @@ end
 -- Cells refer to images by number, because a reference would keep the image from being collected.
 function Scaler:number(image)
 	--: is(image, Image)
+	--: returns(Number)
 	local known = self.numbers[image]
 	if known then return known end
 	self.last = self.last + 1
 	self.numbers[image] = self.last
 	return self.last
 end
---: is_function(Scaler.number, { Scaler, Image }, { Number })
 
 -- The images -----------------------------------------------------------------------------------------------------------
 
 -- The image at half its size. Each pixel is the mean of up to four.
 function Scaler:half(image)
 	--: is(image, Image)
+	--: returns(Image)
 	local known = self.halves[image]
 	if known then return known end
 	local w, h, from = ceil(image.w / 2), ceil(image.h / 2), image.px
@@ -117,13 +118,13 @@ function Scaler:half(image)
 	self.halves[image] = new
 	return new
 end
---: is_function(Scaler.half, { Scaler, Image }, { Image })
 
 -- The tile with a margin of `edge` pixels, copied from its neighbors, or repeating its own outermost pixels where there are none.
 function Scaler:with_edges(of, part, edge)
 	--: is(of, Steps)
 	--: is(part, Part)
 	--: is(edge, Number)
+	--: returns(Image, Number)
 	local image, tile = part.image, part.tile
 	local around, has = {}, 0
 	--: is(around, Map(Number, Image))
@@ -142,12 +143,13 @@ function Scaler:with_edges(of, part, edge)
 	-- Converts a coordinate outside of the tile to one in the neighbor; nil if the neighbor doesn't have it.
 	local function there(at, size, length)
 		--: is(at, Number); is(size, Number); is(length, Number)
+		--: returns(Optional(Number))
 		if at < 0 then return steps.TILE + at end
 		return at - size < length and at - size or nil
 	end
-	--: is_function(there, { Number, Number, Number }, { Optional(Number) })
 	local function pixel(x, y)
 		--: is(x, Number); is(y, Number)
+		--: returns(Number)
 		local column, row = x < 0 and 0 or x >= w and 2 or 1, y < 0 and 0 or y >= h and 2 or 1
 		local one = around[row * 3 + column]
 		if one then
@@ -156,7 +158,6 @@ function Scaler:with_edges(of, part, edge)
 		end
 		return image.px:get(max(0, min(h - 1, y)) * w + max(0, min(w - 1, x)))
 	end
-	--: is_function(pixel, { Number, Number }, { Number })
 	for y = -edge, h + edge - 1 do
 		local at = (y + edge) * wide + edge
 		if y >= 0 and y < h then
@@ -174,7 +175,6 @@ function Scaler:with_edges(of, part, edge)
 	self.edged[image] = new
 	return new.image, edge
 end
---: is_function(Scaler.with_edges, { Scaler, Steps, Part, Number }, { Image, Number })
 
 -- What is needed --------------------------------------------------------------------------------------------------------
 
@@ -182,6 +182,7 @@ function Scaler:plan(paint, by, where)
 	--: is(paint, OneOf(Stepped, Whole))
 	--: is(by, Affine)
 	--: is(where, Where)
+	--: returns(Optional(Plan))
 	local of, image, seen = nil, nil, nil
 	--: is(of, Optional(Steps)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
 	if paint.kind == "steps" then of, seen = paint.of, paint.seen else image = paint.image end
@@ -231,10 +232,10 @@ function Scaler:plan(paint, by, where)
 	local function halved(one, size)
 		--: is(one, Image)
 		--: is(size, Number)
+		--: returns(Image, Number)
 		while least / size >= 2 * finer * 0.995 and max(one.w, one.h) > 1 do one, size = self:half(one), size * 2 end
 		return one, size
 	end
-	--: is_function(halved, { Image, Number }, { Image, Number })
 	if image then
 		local one, size = image, 1
 		if paint.kind == "steps" or not paint.is_on_card then one, size = halved(image, 1)
@@ -259,7 +260,6 @@ function Scaler:plan(paint, by, where)
 	if #pieces == 0 then return nil end
 	return { kind = "scaled", by = map, pieces = pieces, scaling = scaling, stands_in = stands_in }
 end
---: is_function(Scaler.plan, { Scaler, OneOf(Stepped, Whole), Affine, Where }, { Optional(Plan) })
 
 -- With the processor ----------------------------------------------------------------------------------------------------
 
@@ -291,6 +291,7 @@ local function new_upright(memory, by, piece, x0, x1)
 	--: is(by, Affine)
 	--: is(piece, Piece)
 	--: is(x0, Number); is(x1, Number)
+	--: returns(Optional(Upright))
 	local w, from, to = x1 - x0, huge, -huge
 	local index, phase = memory.Int32s(w), memory.Int32s(w)
 	for x = max(x0, piece.a), min(x1, piece.c) - 1 do
@@ -310,12 +311,12 @@ local function new_upright(memory, by, piece, x0, x1)
 	end
 	return { shares = shares, piece = piece, from = from, to = to, index = index, phase = phase, rows = memory.Floats(shares and 0 or 4 * w * piece.down.count), has = {} }
 end
---: is_function(new_upright, { memories.Memory, Affine, Piece, Number, Number }, { Optional(Upright) })
 
 -- Resamples row `row` of the image horizontally; returns its position in rows.
 local function across(one, row, left, w)
 	--: is(one, Upright)
 	--: is(row, Number); is(left, Number); is(w, Number)
+	--: returns(Number)
 	local piece, rows = one.piece, one.rows
 	local image, taps = piece.image, piece.across
 	row = max(0, min(image.h - 1, row))
@@ -336,12 +337,12 @@ local function across(one, row, left, w)
 	end
 	return start
 end
---: is_function(across, { Upright, Number, Number, Number }, { Number })
 
 -- The same with whole numbers; returns the slot.
 local function across_pairs(one, shares, row, left)
 	--: is(one, Upright); is(shares, Shares)
 	--: is(row, Number); is(left, Number)
+	--: returns(Number)
 	local piece = one.piece
 	local image, count = piece.image, piece.across.count
 	row = max(0, min(image.h - 1, row))
@@ -395,7 +396,6 @@ local function across_pairs(one, shares, row, left)
 	end
 	return slot
 end
---: is_function(across_pairs, { Upright, Shares, Number, Number }, { Number })
 
 -- Calculates the pixels of a plan in the columns x0 to x1, row by row.
 local Lines = {}
@@ -555,6 +555,7 @@ function Scaler:grid(source, by, scaling)
 	--: is(source, Key)
 	--: is(by, Affine)
 	--: is(scaling, Scaling)
+	--: returns(Grid, Number, Number)
 	local list, x, y, own = self.grids[source] or {}, 0, 0, by
 	--: is(list, List(Grid))
 	if by.b == 0 and by.c == 0 then
@@ -563,8 +564,11 @@ function Scaler:grid(source, by, scaling)
 		--: is(near, Affine)
 		own = near
 	end
-	local function near(a, b, size) return abs(a - b) <= 1e-5 * abs(size) end
-	--: is_function(near, { Number, Number, Number }, { Boolean })
+	local function near(a, b, size)
+		--: is(a, Number); is(b, Number); is(size, Number)
+		--: returns(Boolean)
+		return abs(a - b) <= 1e-5 * abs(size)
+	end
 	for _, grid in ipairs(list) do
 		local g = grid.by
 		if grid.scaling == scaling and abs(g.a - own.a) + abs(g.b - own.b) + abs(g.c - own.c) + abs(g.d - own.d) < 1e-9 * (abs(own.a) + abs(own.b))
@@ -576,7 +580,6 @@ function Scaler:grid(source, by, scaling)
 	self.grids[source] = list
 	return new, x, y
 end
---: is_function(Scaler.grid, { Scaler, Key, Affine, Scaling }, { Grid, Number, Number })
 
 -- Drops the least recently used quarter of the cells if there are too many.
 function Scaler:make_room()
@@ -607,6 +610,7 @@ end
 -- The cell of the grid in this column and row. If it isn't cached: nil, and a function that creates it.
 function Cells:find(column, row)
 	--: is(column, Number); is(row, Number)
+	--: returns(Optional(Cell), Optional(Function({}, { Cell })))
 	local scaler, grid, images, pieces = self.scaler, self.grid, {}, {}
 	--: is(images, List(Number))
 	--: is(pieces, List(Piece))
@@ -641,7 +645,6 @@ function Cells:find(column, row)
 		return cell
 	end
 end
---: is_function(Cells.find, { Cells, Number, Number }, { Optional(Cell), Optional(Function({}, { Cell })) })
 
 function Cells:row(y, out, x0, x1)
 	--: is(out, Pixels)
@@ -677,11 +680,12 @@ function Cells:row(y, out, x0, x1)
 end
 
 function Cells:cell(column, row)
+	--: is(column, Number); is(row, Number)
+	--: returns(Optional(Cell))
 	local known, make = self:find(column, row)
 	if known then return known end
 	return make and make() or nil
 end
---: is_function(Cells.cell, { Cells, Number, Number }, { Optional(Cell) })
 
 -- quick: what to show until all is calculated, if there is `later`; nil: the Scaling's `moving`.
 function Scaler:cells(source, plan, later, quick)
@@ -689,6 +693,7 @@ function Scaler:cells(source, plan, later, quick)
 	--: is(source, Key)
 	--: is(plan, Plan)
 	--: is(later, Optional(List(Later)))
+	--: returns(Cells)
 	local grid, x, y = self:grid(source, plan.by, plan.scaling)
 	local pieces, now, other = {}, {}, quick or plan.scaling.moving
 	--: is(pieces, List(Piece))
@@ -714,11 +719,11 @@ function Scaler:cells(source, plan, later, quick)
 	local is_opaque, uprights = nil, {} --: is(is_opaque, Optional(Boolean)); is(uprights, Map(Number, Map(Piece, Upright)))
 	return setmetatable({ uprights = uprights, scaler = self, grid = grid, pieces = pieces, x = x, y = y, at = huge, now = now, is_opaque = is_opaque, instead = instead, later = later }, Cells)
 end
---: is_function(Scaler.cells, { Scaler, Key, Plan, Optional(List(Later)), Optional(Scaling) }, { Cells })
 
 -- How many pixels of the visible part of the plan aren't cached.
 function Scaler:missing(source, plan, where)
 	--: is(source, Key); is(plan, Plan); is(where, Where)
+	--: returns(Number)
 	local a, b, c, d = huge, huge, -huge, -huge
 	for _, piece in ipairs(plan.pieces) do a, b, c, d = min(a, piece.a), min(b, piece.b), max(c, piece.c), max(d, piece.d) end
 	a, b, c, d = max(a, where.x0), max(b, where.y0), min(c, where.x1), min(d, where.y1)
@@ -730,7 +735,6 @@ function Scaler:missing(source, plan, where)
 	end
 	return count * CELL * CELL
 end
---: is_function(Scaler.missing, { Scaler, Key, Plan, Where }, { Number })
 
 function Scaler:rows(paint, by, where)
 	--: is(paint, OneOf(Stepped, Whole))

@@ -23,6 +23,7 @@ local SLICE = 4
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Written)
 	-- By size and time of the file, and by what of it; those in `before` are forgotten when `now` is half full.
 	local now, before, count = {}, {}, 0
 	--: is(now, Map(String, Kept))
@@ -30,11 +31,11 @@ function M.new(o)
 	local function name_of(file, what)
 		--: is(file, files.File)
 		--: is(what, String)
+		--: returns(Optional(String))
 		local size, changed_at = file.size_bytes, file.changed_at_unix_seconds
 		-- Otherwise nobody knows whether it's still what it was made from.
 		return size and changed_at and ("%d %.17g %s"):format(size, changed_at, what) or nil
 	end
-	--: is_function(name_of, { files.File, String }, { Optional(String) })
 	local function put(name, kept)
 		--: is(name, String)
 		--: is(kept, Kept)
@@ -44,6 +45,7 @@ function M.new(o)
 	local function find(file, what)
 		--: is(file, files.File)
 		--: is(what, String)
+		--: returns(Optional(String))
 		local name = name_of(file, what)
 		local kept = name and (now[name] or before[name])
 		if not name or not kept then return nil end
@@ -52,7 +54,6 @@ function M.new(o)
 		if not now[name] then put(name, kept) end
 		return kept.bytes
 	end
-	--: is_function(find, { files.File, String }, { Optional(String) })
 	local function keep(file, what, bytes)
 		--: is(file, files.File)
 		--: is(what, String)
@@ -64,6 +65,7 @@ function M.new(o)
 		--: is(is_exact, Optional(Boolean))
 		--: is(image, raster.Image)
 		--: is(told, results.Told(String))
+		--: returns(results.Running)
 		local bytes, is_over = "", false
 		local go_on = in_pieces(function(pause)
 			local is_opaque = not is_exact
@@ -86,9 +88,7 @@ function M.new(o)
 			o.tools.wake(function() told({ is = "stopped" }) end, 0)
 		end }
 	end
-	--: is_function(write, { raster.Image, results.Told(String), Optional(Boolean) }, { results.Running })
 	return { write = write, find = find, keep = keep }
 end
---: is_function(M.new, { Options }, { Written })
 
 return M

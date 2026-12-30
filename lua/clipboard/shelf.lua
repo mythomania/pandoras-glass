@@ -30,19 +30,19 @@ M.MOST = 300
 
 function M.size_of(new)
 	--: is(new, New)
+	--: returns(Number)
 	local bytes = #(new.text or "")
 	for _, one in ipairs(new.formats) do bytes = bytes + #one.bytes end
 	return bytes
 end
---: is_function(M.size_of, { New }, { Number })
 
 -- "First line.txt" -> "First line 2.txt"
 function M.numbered(name, number)
 	--: is(name, String); is(number, Number)
+	--: returns(String)
 	if number == 1 then return name end
 	local base, ending = name:match("^(.*)(%.%w+)$")
 	return (base or name) .. " " .. number .. (ending or "")
 end
---: is_function(M.numbered, { String, Number }, { String })
 
 return M

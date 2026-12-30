@@ -11,25 +11,29 @@ local M = {}
 
 function M.folder(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("^(.*)/[^/]*$") or ""
 end
---: is_function(M.folder, { String }, { String })
 function M.name(path)
 	--: is(path, String)
+	--: returns(String)
 	return path:match("[^/]*$") or ""
 end
---: is_function(M.name, { String }, { String })
-function M.join(folder, name) return folder == "" and name or folder .. "/" .. name end
---: is_function(M.join, { String, String }, { String })
+function M.join(folder, name)
+	--: is(folder, String); is(name, String)
+	--: returns(String)
+	return folder == "" and name or folder .. "/" .. name
+end
 function M.split(name)
 	--: is(name, String)
+	--: returns(String, String)
 	local stem, ending = name:match("^(.+)(%.[^./]*)$")
 	return stem or name, ending or ""
 end
---: is_function(M.split, { String }, { String, String })
 
 function M.resolve(folder, written)
 	--: is(folder, String); is(written, String)
+	--: returns(Optional(String))
 	local parts = {}
 	--: is(parts, List(String))
 	local whole = written:sub(1, 1) == "/" and written or folder .. "/" .. written
@@ -39,10 +43,10 @@ function M.resolve(folder, written)
 	end
 	return table.concat(parts, "/")
 end
---: is_function(M.resolve, { String, String }, { Optional(String) })
 
 function M.relative(folder, path)
 	--: is(folder, String); is(path, String)
+	--: returns(String)
 	local from, to = {}, {}
 	--: is(from, List(String)); is(to, List(String))
 	for part in folder:gmatch("[^/]+") do from[#from + 1] = part end
@@ -51,10 +55,10 @@ function M.relative(folder, path)
 	while same < #from and same < #to - 1 and from[same + 1] == to[same + 1] do same = same + 1 end
 	return ("../"):rep(#from - same) .. table.concat(to, "/", same + 1)
 end
---: is_function(M.relative, { String, String }, { String })
 
 function M.problem(name, more)
 	--: is(name, String); is(more, String)
+	--: returns(Optional(String))
 	if not name:find("%S") then return "it needs a name" end
 	if name:find("^%.") then return "a name that begins with a dot is hidden" end
 	if name:find("[%z\1-\31/\\:*?\"<>|]") then return ("%q has a sign that names of files can't have everywhere"):format(name) end
@@ -63,6 +67,5 @@ function M.problem(name, more)
 	for i = 1, #more do if name:find(more:sub(i, i), 1, true) then return ("%q can't be in the title of a note there"):format(more:sub(i, i)) end end
 	return nil
 end
---: is_function(M.problem, { String, String }, { Optional(String) })
 
 return M

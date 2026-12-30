@@ -59,12 +59,12 @@ return function(options, film)
 	local sound_turn, picture_turn, line_turn = 0, 0, 0
 
 	local function position()
+		--: returns(Number)
 		local own = stream
 		if not is_playing then return at end
 		if own then return min(film.seconds, own:heard() / rate * speed) end
 		return min(film.seconds, at + (tools.now_ms() - since_ms) / 1000 * speed)
 	end
-	--: is_function(position, {}, { Number })
 
 	-- Pictures ------------------------------------------------------------------
 	local shown, ahead, last_at, painting_now, failures = nil, {}, nil, nil, 0
@@ -77,6 +77,7 @@ return function(options, film)
 	local is_dragged, plays_on, dragged_at = false, false, nil
 	--: is(dragged_at, Optional(Number))
 	local function advance()
+		--: returns()
 		local now = position()
 		while true do
 			local first = ahead[1]
@@ -85,9 +86,9 @@ return function(options, film)
 			table.remove(ahead, 1)
 		end
 	end
-	--: is_function(advance, {}, {})
 	local want_pictures
 	function want_pictures()
+		--: returns()
 		local own = source
 		if not own or painting_now or is_closed or is_dragged or #ahead >= AHEAD or failures >= FAILURES then return end
 		local now, before = position(), last_at
@@ -117,15 +118,15 @@ return function(options, film)
 			want_pictures()
 		end)
 	end
-	--: is_function(want_pictures, {}, {})
 	local function forget_pictures()
+		--: returns()
 		picture_turn = picture_turn + 1
 		if painting_now then painting_now.stop() end
 		painting_now, ahead, last_at, failures = nil, {}, nil, 0
 	end
-	--: is_function(forget_pictures, {}, {})
 	-- One after the other, always where the hand is by then: if each began anew, none would be ready before it rests.
 	local function drag()
+		--: returns()
 		local own, wanted, turn = source, max(0, min(floor(at * rate_of_pictures + 1e-6) / rate_of_pictures, film.seconds - 1e-9)), picture_turn
 		if not own or painting_now or not is_dragged or dragged_at == wanted then return end
 		dragged_at = wanted
@@ -136,18 +137,18 @@ return function(options, film)
 			drag()
 		end)
 	end
-	--: is_function(drag, {}, {})
 
 	-- Sound ---------------------------------------------------------------------
 	local function stop_sound()
+		--: returns()
 		sound_turn = sound_turn + 1
 		if stream then stream:stop() end
 		stream = nil
 	end
-	--: is_function(stop_sound, {}, {})
 	-- One sample of the stream is `speed` samples of the film, from its beginning on.
 	local function start_sound(track)
 		--: is(track, films.Track)
+		--: returns()
 		local own, own_speed, turn, mixing_now = track.sound, speed, sound_turn, false
 		if own.is == "given" and own.source.samples_per_second <= MOST_RATE and own.source.samples_per_second % 1 == 0 then rate = own.source.samples_per_second else rate = 48000 end
 		local at_speed = { is = "stretched", sound = own, speed = own_speed } --: is(at_speed, sounds.Sound)
@@ -157,6 +158,7 @@ return function(options, film)
 		--: is(chunks, List(Chunk))
 		local want
 		function want()
+			--: returns()
 			local last = chunks[#chunks]
 			local from = last and last.from + last.count or begin
 			if mixing_now or turn ~= sound_turn or from >= total or from >= asked + READY * rate then return end
@@ -171,7 +173,6 @@ return function(options, film)
 				want()
 			end)
 		end
-		--: is_function(want, {}, {})
 		want()
 		stream = options.sound:play({ rate = rate, channels = channels, count = total, read = function(from, count)
 			asked = max(asked, from + count)
@@ -193,19 +194,19 @@ return function(options, film)
 			return got == count and out or nil
 		end }, { volume = volume, from = begin })
 	end
-	--: is_function(start_sound, { films.Track }, {})
 
 	-- Subtitles -----------------------------------------------------------------
 	local lines, lines_from, lines_to, reading = {}, 0, 0, nil
 	--: is(lines, List(films.Line))
 	--: is(reading, Optional(results.Running))
 	local function forget_lines()
+		--: returns()
 		line_turn = line_turn + 1
 		if reading then reading.stop() end
 		lines, lines_from, lines_to, reading = {}, 0, 0, nil
 	end
-	--: is_function(forget_lines, {}, {})
 	local function want_lines()
+		--: returns()
 		local texts, now, turn = film.subtitles[text_number or 0], position(), line_turn
 		if not texts or reading or is_closed or now >= lines_from and now + LINES / 3 < lines_to then return end
 		reading = films.lines_between(tools, texts.texts, now, now + LINES, function(result)
@@ -216,24 +217,24 @@ return function(options, film)
 			if result.is == "done" then lines = result.value else problem = results.why(result) end
 		end)
 	end
-	--: is_function(want_lines, {}, {})
 
 	-- The clock -----------------------------------------------------------------
 	local function stand()
+		--: returns()
 		at = position()
 		is_playing = false
 		stop_sound()
 	end
-	--: is_function(stand, {}, {})
 	local is_due = false
 	local turn
 	local function run_soon()
+		--: returns()
 		if is_due then return end
 		is_due = true
 		tools.wake(turn, tools.now_ms() + STEP)
 	end
-	--: is_function(run_soon, {}, {})
 	function turn()
+		--: returns()
 		is_due = false
 		if is_closed or not is_playing then return end
 		if position() >= film.seconds - 1e-6 then
@@ -246,27 +247,27 @@ return function(options, film)
 		want_lines()
 		run_soon()
 	end
-	--: is_function(turn, {}, {})
 	local function go_on()
+		--: returns()
 		is_playing, since_ms = true, tools.now_ms()
 		local track = film.sounds[sound_number or 0]
 		if track then start_sound(track) end
 		want_pictures()
 		run_soon()
 	end
-	--: is_function(go_on, {}, {})
 	-- Does this while nothing moves.
 	local function between(change)
 		--: is(change, Function({}, {}))
+		--: returns()
 		if is_closed then return end
 		local was_playing = is_playing
 		if was_playing then stand() end
 		change()
 		if was_playing then go_on() end
 	end
-	--: is_function(between, { Function({}, {}) }, {})
 	local function go_to(seconds)
 		--: is(seconds, Number)
+		--: returns()
 		local goes_on = is_dragged and plays_on
 		is_dragged, plays_on, dragged_at = false, false, nil
 		between(function()
@@ -277,9 +278,9 @@ return function(options, film)
 		want_pictures()
 		want_lines()
 	end
-	--: is_function(go_to, { Number }, {})
 	local function drag_to(seconds)
 		--: is(seconds, Number)
+		--: returns()
 		if is_closed then return end
 		if not is_dragged then
 			plays_on = is_playing
@@ -291,9 +292,9 @@ return function(options, film)
 		drag()
 		want_lines()
 	end
-	--: is_function(drag_to, { Number }, {})
 	local function step(count)
 		--: is(count, Number)
+		--: returns()
 		if is_closed then return end
 		if is_dragged then go_to(at) end
 		if is_playing then stand() end
@@ -304,7 +305,6 @@ return function(options, film)
 		want_pictures()
 		want_lines()
 	end
-	--: is_function(step, { Number }, {})
 
 	want_pictures()
 	local tracks, subtitles = playing.choices(film)

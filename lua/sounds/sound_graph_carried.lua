@@ -15,13 +15,16 @@ local SoundGraph_of = weak.create() --: is(SoundGraph_of, weak.Weak(carried.Entr
 local SoundGraph_at = weak.create() --: is(SoundGraph_at, weak.Weak(sound_graph.SoundGraph, String))
 
 function M.Kind(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(sound_graph.Kind))
 	local function write(value)
 		--: is(value, sound_graph.Kind)
+		--: returns(String)
 		return json.any_text(value)
 	end
-	--: is_function(write, { sound_graph.Kind, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Kind)
 		local text = values.text(value)
 		if text == "program" then return "program" end
 		if text == "device" then return "device" end
@@ -29,200 +32,221 @@ function M.Kind(_)
 		if text == "made here" then return "made here" end
 		return values.wrong("Kind")
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Kind })
 	local function key(_)
+		--: is(_, sound_graph.Kind)
+		--: returns(Optional(String))
 		return nil
 	end
-	--: is_function(key, { sound_graph.Kind }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Kind, { carried.Side }, { carried.Carried(sound_graph.Kind) })
 
 function M.MadeBy(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(sound_graph.MadeBy))
 	local function write(value)
 		--: is(value, sound_graph.MadeBy)
+		--: returns(String)
 		return json.any_text(value)
 	end
-	--: is_function(write, { sound_graph.MadeBy, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.MadeBy)
 		local text = values.text(value)
 		if text == "system" then return "system" end
 		if text == "person" then return "person" end
 		return values.wrong("MadeBy")
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.MadeBy })
 	local function key(_)
+		--: is(_, sound_graph.MadeBy)
+		--: returns(Optional(String))
 		return nil
 	end
-	--: is_function(key, { sound_graph.MadeBy }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.MadeBy, { carried.Side }, { carried.Carried(sound_graph.MadeBy) })
 
 function M.Thing(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Thing))
 	local function write(value, way)
 		--: is(value, sound_graph.Thing)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("gives", carried.boolean.write(value.gives, way .. "/gives")), carried.field("kind", M.Kind(side).write(value.kind, way .. "/kind")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("about", carried.optional(carried.text).write(value.about, way .. "/about")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("application_id", carried.optional(carried.text).write(value.application_id, way .. "/application_id")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("other_side", carried.optional(carried.text).write(value.other_side, way .. "/other_side")), carried.field("is_busy", carried.boolean.write(value.is_busy, way .. "/is_busy")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Thing, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Thing)
 		local f = values.fields(value)
 		return { key = carried.text.read(f.key), gives = carried.boolean.read(f.gives), kind = M.Kind(side).read(f.kind), name = carried.text.read(f.name), about = carried.optional(carried.text).read(f.about), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), application_id = carried.optional(carried.text).read(f.application_id), program_file = carried.optional(carried.text).read(f.program_file), other_side = carried.optional(carried.text).read(f.other_side), is_busy = carried.boolean.read(f.is_busy) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Thing })
 	local function key(value)
 		--: is(value, sound_graph.Thing)
+		--: returns(Optional(String))
 		return value.key
 	end
-	--: is_function(key, { sound_graph.Thing }, { Optional(String) })
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Thing, { carried.Side }, { carried.Carried(sound_graph.Thing) })
 
 function M.Line(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Line))
 	local function write(value, way)
 		--: is(value, sound_graph.Line)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("from", carried.text.write(value.from, way .. "/from")), carried.field("to", carried.text.write(value.to, way .. "/to")), carried.field("is_busy", carried.boolean.write(value.is_busy, way .. "/is_busy")), carried.field("made_by", M.MadeBy(side).write(value.made_by, way .. "/made_by")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Line, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Line)
 		local f = values.fields(value)
 		return { from = carried.text.read(f.from), to = carried.text.read(f.to), is_busy = carried.boolean.read(f.is_busy), made_by = M.MadeBy(side).read(f.made_by) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Line })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Line }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Line, { carried.Side }, { carried.Carried(sound_graph.Line) })
 
 function M.Graph(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Graph))
 	local function write(value, way)
 		--: is(value, sound_graph.Graph)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("things", carried.list(M.Thing(side), side).write(value.things, way .. "/things")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Graph, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Graph)
 		local f = values.fields(value)
 		return { things = carried.list(M.Thing(side), side).read(f.things), lines = carried.list(M.Line(side), side).read(f.lines) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Graph })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Graph }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Graph, { carried.Side }, { carried.Carried(sound_graph.Graph) })
 
 function M.Level(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(sound_graph.Level))
 	local function write(value, way)
 		--: is(value, sound_graph.Level)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("peak", carried.number.write(value.peak, way .. "/peak")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Level, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Level)
 		local f = values.fields(value)
 		return { key = carried.text.read(f.key), peak = carried.number.read(f.peak) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Level })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Level }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Level, { carried.Side }, { carried.Carried(sound_graph.Level) })
 
 function M.Heard(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Heard))
 	local function write(value, way)
 		--: is(value, sound_graph.Heard)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("levels", carried.list(M.Level(side), side).write(value.levels, way .. "/levels")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Heard, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Heard)
 		local f = values.fields(value)
 		return { levels = carried.list(M.Level(side), side).read(f.levels) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Heard })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Heard }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Heard, { carried.Side }, { carried.Carried(sound_graph.Heard) })
 
 function M.SomethingChanged(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(sound_graph.SomethingChanged))
 	local function write(_, _)
+		--: is(_, sound_graph.SomethingChanged); is(_, String)
+		--: returns(String)
 		return "{" .. carried.join({  }) .. "}"
 	end
-	--: is_function(write, { sound_graph.SomethingChanged, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.SomethingChanged)
 		values.fields(value)
 		return {  }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.SomethingChanged })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.SomethingChanged }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SomethingChanged, { carried.Side }, { carried.Carried(sound_graph.SomethingChanged) })
 
 function M.Pair(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(sound_graph.Pair))
 	local function write(value, way)
 		--: is(value, sound_graph.Pair)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("from", carried.text.write(value.from, way .. "/from")), carried.field("to", carried.text.write(value.to, way .. "/to")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Pair, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Pair)
 		local f = values.fields(value)
 		return { from = carried.text.read(f.from), to = carried.text.read(f.to) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Pair })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Pair }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Pair, { carried.Side }, { carried.Carried(sound_graph.Pair) })
 
 function M.Keys(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Keys))
 	local function write(value, way)
 		--: is(value, sound_graph.Keys)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("keys", carried.list(carried.text, side).write(value.keys, way .. "/keys")) }) .. "}"
 	end
-	--: is_function(write, { sound_graph.Keys, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Keys)
 		local f = values.fields(value)
 		return { keys = carried.list(carried.text, side).read(f.keys) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Keys })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Keys }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Keys, { carried.Side }, { carried.Carried(sound_graph.Keys) })
 
 function M.Levels(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.Levels))
 	local function write(value, way)
 		--: is(value, sound_graph.Levels)
 		--: is(way, String)
+		--: returns(String)
 		local at = Levels_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -232,9 +256,9 @@ function M.Levels(side)
 		Levels_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { sound_graph.Levels, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.Levels)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -247,18 +271,20 @@ function M.Levels(side)
 		Levels_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.Levels })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.Levels }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Levels, { carried.Side }, { carried.Carried(sound_graph.Levels) })
 
 function M.SoundGraph(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(sound_graph.SoundGraph))
 	local function write(value, way)
 		--: is(value, sound_graph.SoundGraph)
 		--: is(way, String)
+		--: returns(String)
 		local at = SoundGraph_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -289,9 +315,9 @@ function M.SoundGraph(side)
 		SoundGraph_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { sound_graph.SoundGraph, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(sound_graph.SoundGraph)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -309,11 +335,11 @@ function M.SoundGraph(side)
 		SoundGraph_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { sound_graph.SoundGraph })
-	local function key() return nil end
-	--: is_function(key, { sound_graph.SoundGraph }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.SoundGraph, { carried.Side }, { carried.Carried(sound_graph.SoundGraph) })
 
 return M

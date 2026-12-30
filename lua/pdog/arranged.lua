@@ -48,6 +48,7 @@ local M = {}
 local NOTHING = { keys = function() return {} end, mark = function() return nil end } --: is(NOTHING, Contents)
 
 function M.new()
+	--: returns(Arranged)
 	local contents, filing = NOTHING, nil --: is(contents, Contents); is(filing, Optional(Filing))
 	-- What each key that is shown is ordered by. marks: of everything there is, as it was when it was last filed. total: how many those are.
 	local firsts, values, names, marks, total, is_down = {}, {}, {}, {}, 0, false
@@ -80,25 +81,26 @@ function M.new()
 
 	local function set(key, is_first, value, name)
 		--: is(key, String); is(is_first, Boolean); is(value, Optional(Value)); is(name, String)
+		--: returns()
 		firsts[key], values[key], names[key] = is_first or nil, value, name ~= "" and name or nil
 	end
-	--: is_function(set, { String, Boolean, Optional(Value), String }, {})
 	local function forget(key)
 		--: is(key, String)
+		--: returns()
 		firsts[key], values[key], names[key] = nil, nil, nil
 	end
-	--: is_function(forget, { String }, {})
 	-- The next one after where it was that hasn't moved.
 	local function follower(key)
 		--: is(key, String)
+		--: returns(Optional(String))
 		local next_ = after[key]
 		while next_ and moved[next_] do next_ = after[next_] end
 		return next_
 	end
-	--: is_function(follower, { String }, { Optional(String) })
 	-- All are taken out before any is put in again, so that what followed each one is something that stays.
 	local function file(keys)
 		--: is(keys, List(String))
+		--: returns(List(String))
 		local now = filing
 		moved, left, after, spots, is_new = {}, {}, {}, {}, false
 		if is_asked then first_before, is_asked = order.key_at(1), false end
@@ -124,7 +126,6 @@ function M.new()
 		end
 		return new
 	end
-	--: is_function(file, { List(String) }, { List(String) })
 
 	local own = { show = function(new, how)
 		local old = {} --: is(old, List(String))
@@ -193,6 +194,5 @@ function M.new()
 		end } --: is(own, Arranged)
 	return own
 end
---: is_function(M.new, {}, { Arranged })
 
 return M

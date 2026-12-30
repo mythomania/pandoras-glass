@@ -81,13 +81,13 @@ local M = {}
 -- page.side, or nil. An error if main can't have one.
 function M.side_of(page)
 	--: is(page, Page)
+	--: returns(Optional(Group))
 	local main, side = page.main, page.side
 	if side and not (main.kind == "plane" or main.kind == "document" or main.kind == "field" and main.field:has_lines()) then
 		error("only what fills the page can have something beside it: a plane, a document, or a field of several lines", 0)
 	end
 	return side
 end
---: is_function(M.side_of, { Page }, { Optional(Group) })
 
 -- Whether a link may have this address. Others, such as javascript:, could run code in the page.
 function M.is_address(to)

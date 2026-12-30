@@ -43,6 +43,7 @@ end
 
 function M.read(bytes)
 	--: is(bytes, String)
+	--: returns(Optional(Message))
 	if #bytes ~= M.SIZE then return nil end
 	local numbers = {}
 	--: is(numbers, List(Number))
@@ -58,6 +59,5 @@ function M.read(bytes)
 	if not text or not rest or #text + #rest ~= M.SIZE - TEXT_AT then return nil end
 	return { kind = bytes:sub(1, 1), numbers = numbers, text = text }
 end
---: is_function(M.read, { String }, { Optional(Message) })
 
 return M

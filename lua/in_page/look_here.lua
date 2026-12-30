@@ -20,6 +20,7 @@ local ALL = "settings"
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Look)
 	local look, storage = o.look, o.browser.localStorage
 	local mine, is_told = {}, false --: is(mine, Fields)
 
@@ -30,6 +31,7 @@ function M.new(o)
 	-- What was kept for all shares, or for this one.
 	local function read_from(of)
 		--: is(of, String)
+		--: returns(Fields)
 		local text = storage.getItem(ALL .. of)
 		if not text then return {} end
 		local all, why = attempt(function()
@@ -39,7 +41,6 @@ function M.new(o)
 		if not all then o.log("Can't read the appearance that was set here. " .. (why or "")) end
 		return declared.fields_at(all or {}, { "appearance" })
 	end
-	--: is_function(read_from, { String }, { Fields })
 	local function read()
 		mine = read_from("")
 		mine.by_path = read_from(" " .. o.share).by_path
@@ -60,11 +61,11 @@ function M.new(o)
 		o.log("This browser can't keep the appearance. " .. (why or ""))
 	end
 	local function fields()
+		--: returns(Fields)
 		local all = {} --: is(all, Fields)
 		all.appearance = { is = "object", fields = mine }
 		return all
 	end
-	--: is_function(fields, {}, { Fields })
 
 	read()
 	show()
@@ -86,6 +87,5 @@ function M.new(o)
 		show()
 	end, has_any = function() return next(mine) ~= nil end }
 end
---: is_function(M.new, { Options }, { Look })
 
 return M

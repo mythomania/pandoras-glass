@@ -43,109 +43,127 @@ local M = {}
 --: function More(T) return { follows = Optional(List(String)), adjusted = Optional(Function({ T, String }, { T })), gone_with = Optional(String), unset = Optional(String) } end
 
 local DEFAULT = "default"
-local function quiet(_) end
---: is_function(quiet, { String }, {})
+local function quiet(_)
+	--: is(_, String)
+	--: returns()
+end
 
 function M.path(names)
 	--: is(names, List(String))
+	--: returns(String)
 	return table.concat(names, "\0")
 end
---: is_function(M.path, { List(String) }, { String })
 
 local function shown(names)
 	--: is(names, List(String))
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(names) do out[i] = one:find("^[%w_-]+$") and one or "\"" .. one .. "\"" end
 	return table.concat(out, ".")
 end
---: is_function(shown, { List(String) }, { String })
 
 local function inner_names(at, name)
 	--: is(at, At); is(name, String)
+	--: returns(List(String))
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(at.names) do out[i] = one end
 	out[#out + 1] = name
 	return out
 end
---: is_function(inner_names, { At, String }, { List(String) })
 
 local function object(fields)
 	--: is(fields, Fields)
+	--: returns(Json)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { Fields }, { Json })
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
+	--: returns(Optional(Fields))
 	if type(value) == "table" and value.is == "object" then return value.fields end
 	return nil
 end
---: is_function(fields_of, { Optional(Json) }, { Optional(Fields) })
 
 -- Kinds of values ------------------------------------------------------------------------------------------------
 
 local function switch_of(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
+	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	wrong("must be true or false")
 	return nil
 end
---: is_function(switch_of, { Json, Function({ String }, {}) }, { Optional(Boolean) })
-local function same_switch(value) return value end
---: is_function(same_switch, { Boolean }, { Json })
+local function same_switch(value)
+	--: is(value, Boolean)
+	--: returns(Json)
+	return value
+end
 M.SWITCH = { type = { is = "boolean" }, read = switch_of, write = same_switch } --: is(M.SWITCH, Kind(Boolean))
 
 function M.text(type_, fits, must)
 	--: is(type_, types.Type); is(fits, Function({ String }, { Boolean })); is(must, String)
+	--: returns(Kind(String))
 	return { type = type_, read = function(value, wrong)
 		if type(value) == "string" and fits(value) then return value end
 		wrong("must be " .. must)
 		return nil
 	end, write = function(value) return value end }
 end
---: is_function(M.text, { types.Type, Function({ String }, { Boolean }), String }, { Kind(String) })
-local function any_text(_) return true end
---: is_function(any_text, { String }, { Boolean })
+local function any_text(_)
+	--: is(_, String)
+	--: returns(Boolean)
+	return true
+end
 M.TEXT = M.text({ is = "text" }, any_text, "a string")
 
 function M.choice(choices)
 	--: is(choices, List(String))
+	--: returns(Kind(String))
 	return M.text({ is = "text", choices = choices }, function(value)
 		for _, one in ipairs(choices) do if one == value then return true end end
 		return false
 	end, "one of: " .. table.concat(choices, ", "))
 end
---: is_function(M.choice, { List(String) }, { Kind(String) })
 
 local function amount(least, most, is_whole)
 	--: is(least, Number); is(most, Number); is(is_whole, Boolean)
+	--: returns(Kind(Number))
 	return { type = { is = "number", is_whole = is_whole, least = least, most = most }, read = function(value, wrong)
 		if type(value) == "number" and value >= least and value <= most and (not is_whole or value % 1 == 0) then return value end
 		wrong(("must be %s from %s to %s"):format(is_whole and "an integer" or "a number", least, most))
 		return nil
 	end, write = function(value) return value end }
 end
---: is_function(amount, { Number, Number, Boolean }, { Kind(Number) })
-function M.number(least, most) return amount(least, most, false) end
---: is_function(M.number, { Number, Number }, { Kind(Number) })
-function M.whole(least, most) return amount(least, most, true) end
---: is_function(M.whole, { Number, Number }, { Kind(Number) })
+function M.number(least, most)
+	--: is(least, Number); is(most, Number)
+	--: returns(Kind(Number))
+	return amount(least, most, false)
+end
+function M.whole(least, most)
+	--: is(least, Number); is(most, Number)
+	--: returns(Kind(Number))
+	return amount(least, most, true)
+end
 
 local function color_of(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
+	--: returns(Optional(Number))
 	local digits = type(value) == "string" and value:match("^#(%x%x%x%x%x%x)$")
 	if digits then return looks.of_hex(digits) end
 	wrong("must be a color such as #1d2127")
 	return nil
 end
---: is_function(color_of, { Json, Function({ String }, {}) }, { Optional(Number) })
-local function color_text(value) return looks.hex(value % 2 ^ 24 + 0xff000000) end
---: is_function(color_text, { Number }, { Json })
+local function color_text(value)
+	--: is(value, Number)
+	--: returns(Json)
+	return looks.hex(value % 2 ^ 24 + 0xff000000)
+end
 -- The pattern is data.description's SIX_DIGITS.
 M.COLOR = { type = { is = "text", format = "color", pattern = "^#[0-9a-fA-F]{6}$" }, read = color_of, write = color_text } --: is(M.COLOR, Kind(Number))
 
 function M.list(kind, least, most)
 	--: is(kind, Kind(T)); is(least, Optional(Number)); is(most, Optional(Number))
+	--: returns(Kind(List(T)))
 	return { type = { is = "list", of = kind.type, least = least, most = most }, read = function(value, wrong)
 		if type(value) ~= "table" or value.is ~= "list" then
 			wrong("must be an array")
@@ -167,7 +185,6 @@ function M.list(kind, least, most)
 		return { is = "list", items = items }
 	end }
 end
---: is_function(M.list, { Kind(T), Optional(Number), Optional(Number) }, { Kind(List(T)) })
 
 -- Lines ----------------------------------------------------------------------------------------------------------
 
@@ -180,22 +197,23 @@ end
 
 local function line(layer, name, kind)
 	--: is(layer, Fields); is(name, String); is(kind, Kind(T))
+	--: returns(Optional(T))
 	local value = layer[name]
 	if value == nil then return nil end
 	return kind.read(value, quiet)
 end
---: is_function(line, { Fields, String, Kind(T) }, { Optional(T) })
 
 local function text_of(value)
 	--: is(value, Json)
+	--: returns(String)
 	if type(value) == "string" then return value elseif type(value) == "number" then return "" .. value end
 	return json.write(value)
 end
---: is_function(text_of, { Json }, { String })
 
 -- The value that is set, from the highest layer that has one.
 local function found(at, name, kind, more)
 	--: is(at, At); is(name, String); is(kind, Kind(T)); is(more, Optional(More(T)))
+	--: returns(Optional(T))
 	local follows = {} --: is(follows, List(String))
 	for i, one in ipairs(more and more.follows or {}) do follows[i] = one end
 	if at.falls_back and name ~= DEFAULT then follows[#follows + 1] = DEFAULT end
@@ -223,20 +241,20 @@ local function found(at, name, kind, more)
 	end
 	return nil
 end
---: is_function(found, { At, String, Kind(T), Optional(More(T)) }, { Optional(T) })
 
 local function say(at, name, value, unset)
 	--: is(at, At); is(name, String); is(value, Optional(Json)); is(unset, Optional(String))
+	--: returns()
 	local said = at.said
 	if not said then return end
 	local text = unset
 	if value ~= nil then text = text_of(value) end
 	if text then said[M.path(inner_names(at, name))] = text end
 end
---: is_function(say, { At, String, Optional(Json), Optional(String) }, {})
 
 function M.setting(at, name, kind, usual, about, more)
 	--: is(at, At); is(name, String); is(kind, Kind(T)); is(usual, T); is(about, String); is(more, Optional(More(T)))
+	--: returns(Setting(T))
 	described(at, name, kind.type, about)
 	local own, value = found(at, name, kind, more), usual --: is(value, T)
 	if own ~= nil then value = own end
@@ -246,10 +264,10 @@ function M.setting(at, name, kind, usual, about, more)
 		return { names = inner_names(at, name), value = kind.write(new) }
 	end }
 end
---: is_function(M.setting, { At, String, Kind(T), T, String, Optional(More(T)) }, { Setting(T) })
 
 function M.optional(at, name, kind, about, more)
 	--: is(at, At); is(name, String); is(kind, Kind(T)); is(about, String); is(more, Optional(More(T)))
+	--: returns(Setting(Optional(T)))
 	described(at, name, kind.type, about)
 	local own = found(at, name, kind, more)
 	if at.said then
@@ -262,12 +280,12 @@ function M.optional(at, name, kind, about, more)
 		return { names = inner_names(at, name), value = kind.write(new) }
 	end }
 end
---: is_function(M.optional, { At, String, Kind(T), String, Optional(More(T)) }, { Setting(Optional(T)) })
 
 -- Tables ---------------------------------------------------------------------------------------------------------
 
 local function inside(at, name, is_one, falls_back)
 	--: is(at, At); is(name, String); is(is_one, Boolean); is(falls_back, Boolean)
+	--: returns(At)
 	local names, layers, wrong, rules = inner_names(at, name), {}, at.wrong, at.rules --: is(layers, List(Fields))
 	local is_wrong = false
 	for _, layer in ipairs(at.layers) do
@@ -284,43 +302,49 @@ local function inside(at, name, is_one, falls_back)
 	if rules then rules[M.path(names)] = { is_one = is_one, gone_with = {} } end
 	return { names = names, layers = layers, is_wrong = is_wrong, falls_back = falls_back, known = at.known, declared = {}, inner = {}, fields = at.fields and {} or nil, wrong = wrong, said = at.said, rules = rules }
 end
---: is_function(inside, { At, String, Boolean, Boolean }, { At })
 
 local function tell_unknown(at)
 	--: is(at, At)
+	--: returns()
 	local wrong = at.wrong
 	if not wrong then return end
 	for _, layer in ipairs(at.layers) do for name in pairs(layer) do if not at.declared[name] then wrong(shown(inner_names(at, name)) .. " is unknown") end end end
 	for _, one in ipairs(at.inner) do tell_unknown(one) end
 end
---: is_function(tell_unknown, { At }, {})
 
 function M.has_mistake(at, so)
 	--: is(at, At); is(so, String)
+	--: returns(Boolean)
 	local is_one = at.is_wrong
 	for _, layer in ipairs(at.layers) do for name in pairs(layer) do is_one = is_one or not at.declared[name] end end
 	local wrong = at.wrong
 	if is_one and wrong then wrong(shown(at.names) .. ": " .. so) end
 	return is_one
 end
---: is_function(M.has_mistake, { At, String }, { Boolean })
 
 -- These give the `at` and not what is read from it, as only that lets the compiler for pages prove what each field of a declaration is.
 local function within(at, name, about, is_one, falls_back)
 	--: is(at, At); is(name, String); is(about, String); is(is_one, Boolean); is(falls_back, Boolean)
+	--: returns(At)
 	local inner = inside(at, name, is_one, falls_back)
 	at.inner[#at.inner + 1] = inner
 	described(at, name, { is = "record", fields = inner.fields or {} }, about)
 	return inner
 end
---: is_function(within, { At, String, String, Boolean, Boolean }, { At })
-function M.section(at, name, about) return within(at, name, about, false, false) end
---: is_function(M.section, { At, String, String }, { At })
-function M.cascade(at, name, about) return within(at, name, about, false, true) end
---: is_function(M.cascade, { At, String, String }, { At })
+function M.section(at, name, about)
+	--: is(at, At); is(name, String); is(about, String)
+	--: returns(At)
+	return within(at, name, about, false, false)
+end
+function M.cascade(at, name, about)
+	--: is(at, At); is(name, String); is(about, String)
+	--: returns(At)
+	return within(at, name, about, false, true)
+end
 
 function M.entries(at, name, kind, known, about, more)
 	--: is(at, At); is(name, String); is(kind, Kind(T)); is(known, List(Known)); is(about, String); is(more, Optional(More(T)))
+	--: returns(Entries(T))
 	local inner = inside(at, name, false, false)
 	local value, wrong, gone_with, rules = {}, at.wrong, more and more.gone_with, at.rules --: is(value, Map(String, T))
 	local rule = rules and rules[M.path(at.names)]
@@ -341,10 +365,10 @@ function M.entries(at, name, kind, known, about, more)
 		return { names = inner_names(inner, key), value = kind.write(new) }
 	end }
 end
---: is_function(M.entries, { At, String, Kind(T), List(Known), String, Optional(More(T)) }, { Entries(T) })
 
 function M.named(at, name, read, known, about)
 	--: is(at, At); is(name, String); is(read, Function({ At }, { T })); is(known, List(Known)); is(about, String)
+	--: returns(Named(T))
 	local inner = inside(at, name, false, false)
 	local names, is_in = {}, {} --: is(names, List(String)); is(is_in, Set(String))
 	for _, layer in ipairs(inner.layers) do for key in pairs(layer) do
@@ -354,12 +378,12 @@ function M.named(at, name, read, known, about)
 	table.sort(names)
 	local function of(key)
 		--: is(key, String)
+		--: returns(T)
 		local one = inside(inner, key, false, false)
 		local out = read(one)
 		tell_unknown(one)
 		return out
 	end
-	--: is_function(of, { String }, { T })
 	if at.wrong or at.said then for _, key in ipairs(names) do of(key) end end
 	if at.fields then
 		local one, fields = inside(inner, "", false, false), {} --: is(fields, List(types.Field))
@@ -370,37 +394,37 @@ function M.named(at, name, read, known, about)
 	else at.declared[name] = true end
 	return { names = names, at = of, add = function(key) return { names = inner_names(inner, key), value = object({}) } end, drop = function(key) return { names = inner_names(inner, key), value = nil } end }
 end
---: is_function(M.named, { At, String, Function({ At }, { T }), List(Known), String }, { Named(T) })
 
 -- Whole declarations ---------------------------------------------------------------------------------------------
 
 function M.read(read, layers, names, wrong, said)
 	--: is(read, Function({ At }, { T })); is(layers, List(Fields)); is(names, List(String)); is(wrong, Optional(Function({ String }, {}))); is(said, Optional(Map(String, String)))
+	--: returns(T)
 	local at = { names = names, layers = layers, is_wrong = false, falls_back = false, known = {}, declared = {}, inner = {}, fields = nil, wrong = wrong, said = said, rules = nil } --: is(at, At)
 	local out = read(at)
 	tell_unknown(at)
 	return out
 end
---: is_function(M.read, { Function({ At }, { T }), List(Fields), List(String), Optional(Function({ String }, {})), Optional(Map(String, String)) }, { T })
 
 function M.type(read, known)
 	--: is(read, Function({ At }, { T })); is(known, Map(String, List(Known)))
+	--: returns(types.Type)
 	local fields = {} --: is(fields, List(types.Field))
 	read({ names = {}, layers = {}, is_wrong = false, falls_back = false, known = known, declared = {}, inner = {}, fields = fields, wrong = nil, said = nil, rules = nil })
 	return { is = "record", fields = fields }
 end
---: is_function(M.type, { Function({ At }, { T }), Map(String, List(Known)) }, { types.Type })
 
 function M.rules(read)
 	--: is(read, Function({ At }, { T }))
+	--: returns(Rules)
 	local rules = { [""] = { is_one = false, gone_with = {} } } --: is(rules, Rules)
 	read({ names = {}, layers = {}, is_wrong = false, falls_back = false, known = {}, declared = {}, inner = {}, fields = nil, wrong = nil, said = nil, rules = rules })
 	return rules
 end
---: is_function(M.rules, { Function({ At }, { T }) }, { Rules })
 
 local function over_in(under, over, rules, names)
 	--: is(under, Fields); is(over, Fields); is(rules, Rules); is(names, List(String))
+	--: returns(Fields)
 	local out, rule = {}, rules[M.path(names)] --: is(out, Fields)
 	for name, value in pairs(under) do
 		local is_hidden = false
@@ -418,12 +442,15 @@ local function over_in(under, over, rules, names)
 	end
 	return out
 end
---: is_function(over_in, { Fields, Fields, Rules, List(String) }, { Fields })
-function M.over(under, over, rules) return over_in(under, over, rules, {}) end
---: is_function(M.over, { Fields, Fields, Rules }, { Fields })
+function M.over(under, over, rules)
+	--: is(under, Fields); is(over, Fields); is(rules, Rules)
+	--: returns(Fields)
+	return over_in(under, over, rules, {})
+end
 
 function M.at(fields, names)
 	--: is(fields, Fields); is(names, List(String))
+	--: returns(Optional(Json))
 	local value = object(fields) --: is(value, Optional(Json))
 	for _, name in ipairs(names) do
 		local inner = fields_of(value)
@@ -431,12 +458,15 @@ function M.at(fields, names)
 	end
 	return value
 end
---: is_function(M.at, { Fields, List(String) }, { Optional(Json) })
-function M.fields_at(fields, names) return fields_of(M.at(fields, names)) or {} end
---: is_function(M.fields_at, { Fields, List(String) }, { Fields })
+function M.fields_at(fields, names)
+	--: is(fields, Fields); is(names, List(String))
+	--: returns(Fields)
+	return fields_of(M.at(fields, names)) or {}
+end
 
 local function between(before, after, names, out)
 	--: is(before, Fields); is(after, Fields); is(names, List(String)); is(out, List(Change))
+	--: returns()
 	local all = {} --: is(all, List(String))
 	for name in pairs(before) do all[#all + 1] = name end
 	for name in pairs(after) do if before[name] == nil then all[#all + 1] = name end end
@@ -449,29 +479,28 @@ local function between(before, after, names, out)
 		elseif one ~= other and (one == nil or other == nil or json.write_any(one) ~= json.write_any(other)) then out[#out + 1] = { names = own, value = other } end
 	end
 end
---: is_function(between, { Fields, Fields, List(String), List(Change) }, {})
 function M.differences(before, after)
 	--: is(before, Fields); is(after, Fields)
+	--: returns(List(Change))
 	local out = {} --: is(out, List(Change))
 	between(before, after, {}, out)
 	return out
 end
---: is_function(M.differences, { Fields, Fields }, { List(Change) })
 
 function M.applied(fields, changes)
 	--: is(fields, Fields); is(changes, List(Change))
+	--: returns(Fields)
 	local function with(from, names, i, value)
 		--: is(from, Fields); is(names, List(String)); is(i, Number); is(value, Optional(Json))
+		--: returns(Fields)
 		local out, name = {}, names[i] or "" --: is(out, Fields)
 		for key, one in pairs(from) do out[key] = one end
 		if i >= #names then out[name] = value
 		elseif value ~= nil or fields_of(from[name]) then out[name] = object(with(fields_of(from[name]) or {}, names, i + 1, value)) end
 		return out
 	end
-	--: is_function(with, { Fields, List(String), Number, Optional(Json) }, { Fields })
 	for _, one in ipairs(changes) do fields = with(fields, one.names, 1, one.value) end
 	return fields
 end
---: is_function(M.applied, { Fields, List(Change) }, { Fields })
 
 return M

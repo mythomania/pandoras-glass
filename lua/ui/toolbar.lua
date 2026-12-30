@@ -105,8 +105,11 @@ local LEAST_WAVE, DASH, GAP = 100, 2, 4
 --: }
 -- So many sizes of a wave's outline are kept: the bar's and the row's.
 local MOST_OUTLINES = 4
-local function signed(byte) return byte >= 128 and byte - 256 or byte end
---: is_function(signed, { Number }, { Number })
+local function signed(byte)
+	--: is(byte, Number)
+	--: returns(Number)
+	return byte >= 128 and byte - 256 or byte
+end
 -- The last waves and what draws them, the newest last.
 --: Groove = {
 --:   wave = Wave,
@@ -116,6 +119,7 @@ local wave_grooves, MOST_GROOVES = {}, 8 --: is(wave_grooves, List(Groove))
 -- The same function for the same wave, so that a drawing with it only counts as another one when the wave is.
 function M.wave_groove(wave)
 	--: is(wave, Wave)
+	--: returns(elements.Draw)
 	for _, one in ipairs(wave_grooves) do
 		if one.wave == wave then return one.draw end
 	end
@@ -123,18 +127,19 @@ function M.wave_groove(wave)
 	-- pixels, between the two nearest ones where there are fewer. Only as far as the wave is known.
 	local function levels_of(count)
 		--: is(count, Number)
+		--: returns(List(Number))
 		local out, pairs_count = {}, wave.count --: is(out, List(Number))
 		local per = pairs_count / (count * max(wave.share, 1e-9))
 		local function low_at(at)
 			--: is(at, Number)
+			--: returns(Number)
 			return signed(wave.pairs:byte(2 * at + 1) or 0)
 		end
-		--: is_function(low_at, { Number }, { Number })
 		local function high_at(at)
 			--: is(at, Number)
+			--: returns(Number)
 			return signed(wave.pairs:byte(2 * at + 2) or 0)
 		end
-		--: is_function(high_at, { Number }, { Number })
 		for i = 1, count do
 			local from, to = floor((i - 1) * per), floor(i * per)
 			if from >= pairs_count then break end
@@ -153,12 +158,12 @@ function M.wave_groove(wave)
 		end
 		return out
 	end
-	--: is_function(levels_of, { Number }, { List(Number) })
 	-- The outline for a groove `long` wide in a drawing `h` high: `count` places from left to right, at xs, where the shape reaches from tops to bottoms; above
 	-- and below are the same as points. The first and the last place are the edges of what is known, the others the middles of the pixels.
 	local outlines = {} --: is(outlines, List(Outline))
 	local function outline_of(long, h)
 		--: is(long, Number); is(h, Number)
+		--: returns(Outline)
 		for _, one in ipairs(outlines) do
 			if one.long == long and one.h == h then return one end
 		end
@@ -168,13 +173,13 @@ function M.wave_groove(wave)
 		local made = { long = long, h = h, count = 0, xs = {}, tops = {}, bottoms = {}, above = {}, below = {}, ends = KNOB + known * each } --: is(made, Outline)
 		local function add(x, low, high)
 			--: is(x, Number); is(low, Number); is(high, Number)
+			--: returns()
 			local n = made.count + 1
 			-- At least a pixel high, so that silence is a line.
 			local top, bottom = min(middle - high * half / 127, middle - 0.5), max(middle - low * half / 127, middle + 0.5)
 			made.count, made.xs[n], made.tops[n], made.bottoms[n] = n, x, top, bottom
 			made.above[n], made.below[n] = { x, top, 1 }, { x, bottom, 1 }
 		end
-		--: is_function(add, { Number, Number, Number }, {})
 		if known > 0 then
 			add(KNOB, levels[1] or 0, levels[2] or 0)
 			for i = 1, known do add(KNOB + (i - 0.5) * each, levels[2 * i - 1] or 0, levels[2 * i] or 0) end
@@ -184,7 +189,6 @@ function M.wave_groove(wave)
 		outlines[#outlines + 1] = made
 		return made
 	end
-	--: is_function(outline_of, { Number, Number }, { Outline })
 	local function draw(list, w, h, args, status)
 		local long = max(0, w - 2 * KNOB)
 		if long < LEAST_WAVE then return groove(list, w, h, args, status) end
@@ -235,7 +239,6 @@ function M.wave_groove(wave)
 	wave_grooves[#wave_grooves + 1] = { wave = wave, draw = draw }
 	return draw
 end
---: is_function(M.wave_groove, { Wave }, { elements.Draw })
 
 -- wave: the one it was made for; nil: none.
 --: Live = {
@@ -246,6 +249,7 @@ end
 local lives, MOST_LIVES = {}, 32 --: is(lives, List(Live))
 function M.live_groove(live, wave, colors)
 	--: is(live, Function({}, { Number })); is(wave, Optional(Wave)); is(colors, List(Number))
+	--: returns(elements.Element)
 	local given = ("%d %d %d"):format(colors[1] or 0, colors[2] or 0, colors[3] or 0)
 	for _, one in ipairs(lives) do
 		if one.live == live and one.wave == wave then return elements.part("live", one.make, given) end
@@ -253,21 +257,21 @@ function M.live_groove(live, wave, colors)
 	-- The same function for the same slider, so that the part is only made anew when what live() reads is written.
 	local function make(colors_given)
 		--: is(colors_given, String)
+		--: returns(elements.Element)
 		local ink, line, halo = colors_given:match("^(%d+) (%d+) (%d+)$")
 		local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
 		return drawing
 	end
-	--: is_function(make, { String }, { elements.Element })
 	if #lives >= MOST_LIVES then table.remove(lives, 1) end
 	lives[#lives + 1] = { live = live, wave = wave, make = make }
 	return elements.part("live", make, given)
 end
---: is_function(M.live_groove, { Function({}, { Number }), Optional(Wave), List(Number) }, { elements.Element })
 
 -- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; "smooth": the same values as one
 -- filled curve through the bars' heights, with a line through their peaks above it; else: the samples of a line. The values begin after values[from].
 function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
+	--: returns()
 	local count = #values - from
 	if kind == "spectrum" then
 		local bars = count / 2
@@ -311,7 +315,6 @@ elseif kind == "smooth" then
 		list:stroke(line, 1.2, color)
 	end
 end
---: is_function(M.draw_levels, { display_lists.DisplayList, Number, Number, Number, Number, String, Number, Number, List(Number), Number }, {})
 -- args: 1 for a spectrum, 2 for a smooth one and 0 for an oscilloscope, the color, that of the peaks, then the values.
 local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(levels, elements.Draw)
@@ -324,26 +327,27 @@ local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] 
 local movings, MOST_MOVINGS = {}, 8 --: is(movings, List(Moving))
 local function moving(values)
 	--: is(values, Function({}, { List(Number) }))
+	--: returns(Function({ String }, { elements.Element }))
 	for _, one in ipairs(movings) do
 		if one.values == values then return one.make end
 	end
 	local function make(given)
 		--: is(given, String)
+		--: returns(elements.Element)
 		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
 		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
 		for _, value in ipairs(values()) do args[#args + 1] = value end
 		local drawing = { kind = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
 		return drawing
 	end
-	--: is_function(make, { String }, { elements.Element })
 	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
 	movings[#movings + 1] = { values = values, make = make }
 	return make
 end
---: is_function(moving, { Function({}, { List(Number) }) }, { Function({ String }, { elements.Element }) })
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
+	--: returns(elements.Arrange)
 	return { widths = function() return w, w end, place = function(children, room)
 		local wide = most and max(w, room.w) or w
 		for i = 1, children.count do
@@ -354,7 +358,6 @@ local function fixed(w, h, most)
 		return wide, h
 	end }
 end
---: is_function(fixed, { Number, Number, Boolean }, { elements.Arrange })
 local BUTTON, FLEXIBLE = fixed(28, HIGH - 4, false), fixed(LEAST, HIGH - 4, true)
 local slid = {} --: is(slid, Map(Number, elements.Arrange))
 local rows = {} --: is(rows, Map(Number, elements.Arrange))
@@ -368,6 +371,7 @@ end } --: is(WIDEST, elements.Arrange)
 
 local function whole(wide)
 	--: is(wide, Number)
+	--: returns(elements.Arrange)
 	return { widths = function() return wide, wide end, place = function(children)
 		children.at(1):measure(wide, HIGH)
 		children.at(1):put(0, 0)
@@ -376,18 +380,18 @@ local function whole(wide)
 		return wide, HIGH
 	end }
 end
---: is_function(whole, { Number }, { elements.Arrange })
 local wholes = {} --: is(wholes, Map(Number, elements.Arrange))
 
 -- Which value is under the pointer.
 function M.value_at(p)
 	--: is(p, controls.Pointing)
+	--: returns(Number)
 	return max(0, min(1, (p.x - KNOB) / max(1, p.w - 2 * KNOB)))
 end
---: is_function(M.value_at, { controls.Pointing }, { Number })
 
 local function slider(part, o)
 	--: is(part, Slider); is(o, Options)
+	--: returns(elements.Element)
 	local colors, wide = o.colors, part.wide
 	local tip, left = part.tip, part.left
 	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", point = function(p)
@@ -414,16 +418,16 @@ local function slider(part, o)
 	if live then drawing = M.live_groove(live, wave, { colors.ink, colors.line, colors.halo and colors.halo.color or 0 }) end
 	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { drawing } }
 end
---: is_function(slider, { Slider, Options }, { elements.Element })
 
 function M.shown(bar, o)
 	--: is(bar, Toolbar); is(o, Options)
+	--: returns(elements.Element)
 	local colors, children, flexible = o.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible, Number)
 	local function text(which)
 		--: is(which, String)
+		--: returns(elements.Element)
 		return { kind = "text", text = which, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true }
 	end
-	--: is_function(text, { String }, { elements.Element })
 	for _, part in ipairs(bar.parts()) do
 		if part.least and o.wide < part.least then continue end
 		if part.is == "button" then
@@ -457,7 +461,6 @@ function M.shown(bar, o)
 	wholes = { [o.wide] = arrange }
 	return { kind = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", key = "", arrange = row, children = children } } }
 end
---: is_function(M.shown, { Toolbar, Options }, { elements.Element })
 
 M.HIGH = HIGH
 

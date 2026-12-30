@@ -13,29 +13,50 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfNixEnv)
 		return { is = "nix-env", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfNixEnv })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfNixEnv))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("nix-env", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfNixEnv) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfNixEnv })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfNixEnv })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfNixEnv })
-	function command.profile(value) return made({ "--profile", value.path }, { value }) end
-	--: is_function(command.profile, { Place }, { OfNixEnv })
-	function command.set(value) return made({ "--set", words.text(value) }, {  }) end
-	--: is_function(command.set, { String }, { OfNixEnv })
-	function command.list_generations() return made({ "--list-generations" }, {}) end
-	--: is_function(command.list_generations, {  }, { OfNixEnv })
-	function command.switch_generation(value) return made({ "--switch-generation", words.number(value) }, {  }) end
-	--: is_function(command.switch_generation, { Number }, { OfNixEnv })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfNixEnv)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfNixEnv)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfNixEnv)
+		return made({ words.text(value) }, {})
+	end
+	function command.profile(value)
+		--: is(value, Place)
+		--: returns(OfNixEnv)
+		return made({ "--profile", value.path }, { value })
+	end
+	function command.set(value)
+		--: is(value, String)
+		--: returns(OfNixEnv)
+		return made({ "--set", words.text(value) }, {  })
+	end
+	function command.list_generations()
+		--: returns(OfNixEnv)
+		return made({ "--list-generations" }, {})
+	end
+	function command.switch_generation(value)
+		--: is(value, Number)
+		--: returns(OfNixEnv)
+		return made({ "--switch-generation", words.number(value) }, {  })
+	end
 	M.itself = command
 end
 

@@ -19,6 +19,7 @@ local C2PA = "\216\254\195\214\27\14\72\60\146\151\88\40\135\126\196\129"
 
 local function boxes(s, from, to)
 	--: is(s, String); is(from, Number); is(to, Number)
+	--: returns(List(Box))
 	local out, at = {}, from --: is(out, List(Box))
 	while at + 7 <= to do
 		local size, head = number(s, at, 4, false), 8
@@ -29,18 +30,18 @@ local function boxes(s, from, to)
 	end
 	return out
 end
---: is_function(boxes, { String, Number, Number }, { List(Box) })
 
 local function find(all, kind)
 	--: is(all, List(Box)); is(kind, String)
+	--: returns(Optional(Box))
 	for _, one in ipairs(all) do if one.kind == kind then return one end end
 	return nil
 end
---: is_function(find, { List(Box), String }, { Optional(Box) })
 
 -- All that aren't images, or parts of one.
 local function items_of(s, meta)
 	--: is(s, String); is(meta, Box)
+	--: returns(List(Item))
 	local inside = boxes(s, meta.from + 4, meta.to)
 	local iinf, iloc, idat = find(inside, "iinf"), find(inside, "iloc"), find(inside, "idat")
 	local out, by_id = {}, {} --: is(out, List(Item)); is(by_id, Map(Number, Item))
@@ -83,23 +84,26 @@ local function items_of(s, meta)
 	end
 	return out
 end
---: is_function(items_of, { String, Box }, { List(Item) })
 
 local function content(s, item)
 	--: is(s, String); is(item, Item)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for i, one in ipairs(item.extents) do out[i] = part(s, one.at, one.size) end
 	return table.concat(out)
 end
---: is_function(content, { String, Item }, { String })
 
 -- Boxes at the top that are part of the image. Others are from phones, such as the video of a motion photo.
 local OF_IMAGE = { ftyp = true, styp = true, meta = true, mdat = true, idat = true, moov = true, moof = true, free = true, skip = true, wide = true } --: is(OF_IMAGE, Set(String))
-local function is_other(box) return not OF_IMAGE[box.kind] end
---: is_function(is_other, { Box }, { Boolean })
+local function is_other(box)
+	--: is(box, Box)
+	--: returns(Boolean)
+	return not OF_IMAGE[box.kind]
+end
 
 local function largest(s, meta, found)
 	--: is(s, String); is(meta, Box); is(found, founds.Found)
+	--: returns()
 	local iprp = find(boxes(s, meta.from + 4, meta.to), "iprp")
 	local ipco = iprp and find(boxes(s, iprp.from, iprp.to), "ipco")
 	local w, h = 0, 0
@@ -111,10 +115,10 @@ local function largest(s, meta, found)
 	end
 	if w > 0 then found.width, found.height = w, h end
 end
---: is_function(largest, { String, Box, founds.Found }, {})
 
 function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
+	--: returns()
 	local all = boxes(s, 1, #s)
 	local meta = find(all, "meta")
 	for _, one in ipairs(all) do
@@ -134,10 +138,10 @@ function M.read(s, found)
 		end)
 	end
 end
---: is_function(M.read, { String, founds.Found }, {})
 
 function M.without(s)
 	--: is(s, String)
+	--: returns(String)
 	local all, patches = boxes(s, 1, #s), {} --: is(patches, List(bytes.Patch))
 	for _, one in ipairs(all) do
 		if is_other(one) then
@@ -158,6 +162,5 @@ function M.without(s)
 	end
 	return bytes.patched(s, patches)
 end
---: is_function(M.without, { String }, { String })
 
 return M

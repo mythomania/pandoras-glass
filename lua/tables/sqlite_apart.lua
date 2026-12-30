@@ -24,12 +24,13 @@ local IDLE_MS = 5000
 -- 4 bytes, the lowest first. All processors that this runs on have their numbers so.
 local function whole(bytes, at)
 	--: is(bytes, String); is(at, Number)
+	--: returns(Number)
 	local a, b, c, d = bytes:byte(at, at + 3)
 	return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
---: is_function(whole, { String, Number }, { Number })
 local function integer(low, high)
 	--: is(low, Number); is(high, Number)
+	--: returns(tables.Value)
 	local is_below = high >= 2 ^ 31
 	if is_below then
 		high = high >= 2 ^ 32 - 2 ^ 21 and high - 2 ^ 32 or high
@@ -44,10 +45,10 @@ local function integer(low, high)
 	local first = math.floor(high / 1e6) * 2 ^ 32 + math.floor(rest / 1e6)
 	return { is = "integer", digits = (is_below and "-" or "") .. ("%.0f%06.0f"):format(first, rest % 1e6) }
 end
---: is_function(integer, { Number, Number }, { tables.Value })
 -- IEEE 754, binary64.
 local function double(low, high)
 	--: is(low, Number); is(high, Number)
+	--: returns(Number)
 	local sign = high >= 2 ^ 31 and -1 or 1
 	high = high % 2 ^ 31
 	local exponent, fraction = math.floor(high / 2 ^ 20), high % 2 ^ 20 * 2 ^ 32 + low
@@ -55,11 +56,11 @@ local function double(low, high)
 	if exponent == 0 then return sign * fraction * 2 ^ -1074 end
 	return sign * (fraction + 2 ^ 52) * 2 ^ (exponent - 1075)
 end
---: is_function(double, { Number, Number }, { Number })
 
 -- The rows in bytes as lua/apart/database.lua describes them, one after the other.
 local function answer_of(columns, bytes)
 	--: is(columns, Number); is(bytes, String)
+	--: returns(sqlite.Answer)
 	local at = 1
 	return { next = function()
 		if at > #bytes or columns < 1 then return nil end
@@ -84,29 +85,30 @@ local function answer_of(columns, bytes)
 		return row
 	end }
 end
---: is_function(answer_of, { Number, String }, { sqlite.Answer })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(sqlite.Asking)
 	local tools, files = o.tools, o.files
 	local quick, long, change = { process = nil }, { process = nil }, { process = nil }
 	--: is(quick, Lane); is(long, Lane); is(change, Lane)
 	local function lane_of(name)
 		--: is(name, sqlite.LaneName)
+		--: returns(Lane)
 		if name == "quick" then return quick elseif name == "long" then return long else return change end
 	end
-	--: is_function(lane_of, { sqlite.LaneName }, { Lane })
 
 	local function finish(own, process)
 		--: is(own, Lane); is(process, Process)
+		--: returns()
 		if own.process == process then own.process = nil end
 		process.library:close()
 	end
-	--: is_function(finish, { Lane, Process }, {})
 
 	-- One in which the question can be asked, or nil and why.
 	local function process_of(own, is_change)
 		--: is(own, Lane); is(is_change, Boolean)
+		--: returns(Optional(Process), Optional(String))
 		local known = own.process
 		if known and known.library:state() ~= "gone" then return known, nil end
 		local path = files.realpath(o.path) or o.path
@@ -124,16 +126,17 @@ function M.new(o)
 		own.process = process
 		return process, nil
 	end
-	--: is_function(process_of, { Lane, Boolean }, { Optional(Process), Optional(String) })
 
 	local function ask(name, statements, steps, fail, next_)
 		--: is(name, sqlite.LaneName); is(statements, List(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(sqlite.Answer) }, {}))
+		--: returns()
 		local own, is_change = lane_of(name), name == "change"
 		local given = {}
 		--: is(given, List(values.Value))
 		for i, one in ipairs(statements) do given[i] = one end
 		local function try(is_again)
 			--: is(is_again, Boolean)
+			--: returns()
 			local process, why = process_of(own, is_change)
 			if not process then
 				tools.wake(function() fail(results.failed(why or "")) end, tools.now_ms())
@@ -175,13 +178,10 @@ function M.new(o)
 				finish(own, process)
 			end })
 		end
-		--: is_function(try, { Boolean }, {})
 		try(false)
 	end
-	--: is_function(ask, { sqlite.LaneName, List(String), results.Steps, Function({ results.Trouble }, {}), Function({ List(sqlite.Answer) }, {}) }, {})
 
 	return { ask = ask }
 end
---: is_function(M.new, { Options }, { sqlite.Asking })
 
 return M

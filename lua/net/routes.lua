@@ -65,6 +65,7 @@ M.is_stream = is_stream
 local function styled(place, value)
 	--: is(place, Place)
 	--: is(value, Json)
+	--: returns(List(http.Header))
 	local function escape(text)
 		--: is(text, String)
 		return place.is == "header" and text or http.escape(text)
@@ -104,12 +105,12 @@ local function styled(place, value)
 		local function deep(before, inner)
 			--: is(before, String)
 			--: is(inner, Json)
+			--: returns()
 			local own, list = schema.fields(inner), schema.items(inner)
 			if own then for _, key in ipairs(sorted(own)) do deep(before .. "[" .. http.escape(key) .. "]", own[key] or false) end
 			elseif list then for _, one in ipairs(list) do pairs_of[#pairs_of + 1] = { before, escape(word(one)) } end
 			else pairs_of[#pairs_of + 1] = { before, escape(word(inner)) } end
 		end
-		--: is_function(deep, { String, Json }, {})
 		if style == "deepObject" then
 			deep(name, value)
 			return pairs_of
@@ -129,13 +130,13 @@ local function styled(place, value)
 	if style == "label" then text = "." .. text elseif style == "matrix" then text = ";" .. name .. "=" .. text end
 	return { { name, text } }
 end
---: is_function(styled, { Place, Json }, { List(http.Header) })
 
 -- A form's parts can hold anything but their own boundary, which has to be one that is in none of them.
 local function multipart(value, record, names)
 	--: is(value, Json)
 	--: is(record, Optional(types.Record))
 	--: is(names, types.Names)
+	--: returns(String, String)
 	local parts = {}
 	--: is(parts, List(String))
 	local fields = schema.fields(value) or error("a form is a record", 0)
@@ -161,13 +162,13 @@ local function multipart(value, record, names)
 	boundary = boundary .. count
 	return "--" .. boundary .. "\r\n" .. table.concat(parts, "\r\n--" .. boundary .. "\r\n") .. "\r\n--" .. boundary .. "--\r\n", boundary
 end
---: is_function(multipart, { Json, Optional(types.Record), types.Names }, { String, String })
 
 function M.request(route, arguments, names, base)
 	--: is(route, Route)
 	--: is(arguments, services.Arguments)
 	--: is(names, types.Names)
 	--: is(base, String)
+	--: returns(http.Request)
 	local path, query, headers, cookies, is_placed = route.path, {}, {}, {}, {}
 	--: is(query, List(String)); is(headers, List(http.Header)); is(cookies, List(String)); is(is_placed, Set(String))
 	for _, header in ipairs(route.headers) do headers[#headers + 1] = header end
@@ -260,12 +261,12 @@ function M.request(route, arguments, names, base)
 	if #query > 0 then target = target .. (target:find("?", 1, true) and "&" or "?") .. table.concat(query, "&") end
 	return { method = route.method, target = target, headers = headers, body = text }
 end
---: is_function(M.request, { Route, services.Arguments, types.Names, String }, { http.Request })
 
 local function reply_for(route, status, media)
 	--: is(route, Route)
 	--: is(status, Number)
 	--: is(media, String)
+	--: returns(Optional(Reply))
 	local own = media:match("^[^;%s]*") or media
 	local best, points = nil, 0
 	--: is(best, Optional(Reply))
@@ -276,7 +277,6 @@ local function reply_for(route, status, media)
 	end
 	return best
 end
---: is_function(reply_for, { Route, Number, String }, { Optional(Reply) })
 
 -- The body as a value, and what is odd about it.
 local function read_body(text, media, reply, names)
@@ -284,6 +284,7 @@ local function read_body(text, media, reply, names)
 	--: is(media, String)
 	--: is(reply, Optional(Reply))
 	--: is(names, types.Names)
+	--: returns(Json, List(String))
 	local notes = {}
 	--: is(notes, List(String))
 	local own = reply and reply.type or types.anything("the description has no such answer")
@@ -315,22 +316,22 @@ local function read_body(text, media, reply, names)
 	end
 	return result, notes
 end
---: is_function(read_body, { String, String, Optional(Reply), types.Names }, { Json, List(String) })
 
 -- What one item of a stream is, as JSON if it is some.
 local function item_of(text)
 	--: is(text, String)
+	--: returns(Json)
 	local value = json.read(text, 256)
 	if value == nil then return text end
 	return value
 end
---: is_function(item_of, { String }, { Json })
 
 -- Takes a body apart that has an end only when the service wants one. push(data): emit(value, name, id) for each whole item.
 --: Emit = Function({ Json, Optional(String), Optional(String) }, {})
 function M.items(media, emit)
 	--: is(media, String)
 	--: is(emit, Emit)
+	--: returns(Function({ String }, {}))
 	local rest = ""
 	if not media:find("^text/event%-stream") then
 		return function(data)
@@ -364,13 +365,13 @@ function M.items(media, emit)
 		end
 	end
 end
---: is_function(M.items, { String, Emit }, { Function({ String }, {}) })
 
 -- "/items?page=2" as arguments, for the parameters of the route that it changes.
 local function arguments_of(target, route, before)
 	--: is(target, String)
 	--: is(route, Route)
 	--: is(before, services.Arguments)
+	--: returns(services.Arguments)
 	local result = {}
 	--: is(result, services.Arguments)
 	for name, value in pairs(before) do result[name] = value end
@@ -384,7 +385,6 @@ local function arguments_of(target, route, before)
 	end
 	return result
 end
---: is_function(arguments_of, { String, Route, services.Arguments }, { services.Arguments })
 
 function M.connect(tools, reach, about, list, options)
 	--: is(tools, Tools)
@@ -392,12 +392,14 @@ function M.connect(tools, reach, about, list, options)
 	--: is(about, services.Service)
 	--: is(list, Routes)
 	--: is(options, Options)
+	--: returns(services.Connection)
 	local names = about.names
 
 	local function call(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
+		--: returns(services.Call)
 		local is_over, was_sent = false, false
 		local stop_request = nil
 		--: is(stop_request, Optional(Function({}, { Boolean })))
@@ -549,9 +551,7 @@ function M.connect(tools, reach, about, list, options)
 		})
 		return handle
 	end
-	--: is_function(call, { String, services.Arguments, services.Hearing }, { services.Call })
 	return { about = about, call = call }
 end
---: is_function(M.connect, { Tools, streams.Reach, services.Service, Routes, Options }, { services.Connection })
 
 return M

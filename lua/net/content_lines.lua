@@ -41,16 +41,17 @@ local WIDTH = 75
 
 local function type_of(property)
 	--: is(property, Property)
+	--: returns(Type)
 	local own = property.kind == "number" and { is = "number", is_whole = false } or property.kind == "pairs" and { is = "record", fields = {}, others = { is = "text" } } or { is = "text" }
 	--: is(own, Type)
 	if property.has_list then own = { is = "list", of = own } end
 	if property.has_parts then return { is = "list", of = own } end
 	return own
 end
---: is_function(type_of, { Property }, { Type })
 
 function M.read(text)
 	--: is(text, String)
+	--: returns(Format)
 	local grammar = abnf.read(text)
 	local rules = grammar.rules
 	-- What a rule says in comments is lost in the grammar: whether its properties have to be there, and how often.
@@ -76,6 +77,7 @@ function M.read(text)
 		--: is(node, abnf.Node)
 		--: is(found, Property)
 		--: is(depth, Number)
+		--: returns()
 		if node.is == "text" then
 			if node.text == ";" then found.has_parts = true elseif node.text == "," then found.has_list = true end
 		elseif node.is == "row" or node.is == "one of" then for _, one in ipairs(node.nodes) do look(one, found, depth) end
@@ -88,30 +90,30 @@ function M.read(text)
 			elseif own and depth < 6 then look(own, found, depth + 1) end
 		else return end
 	end
-	--: is_function(look, { abnf.Node, Property, Number }, {})
 	local function property_of(node)
 		--: is(node, abnf.Node)
+		--: returns(Property)
 		local found = { kind = "raw", has_parts = false, has_list = false }
 		--: is(found, Property)
 		look(node, found, 0)
 		return found
 	end
-	--: is_function(property_of, { abnf.Node }, { Property })
 	local function text_in(node)
 		--: is(node, Optional(abnf.Node))
+		--: returns(Optional(String))
 		if node and node.is == "text" then return node.text else return nil end
 	end
-	--: is_function(text_in, { Optional(abnf.Node) }, { Optional(String) })
 	-- "BEGIN" ":" "VEVENT"
 	local function begun_by(rule)
 		--: is(rule, String)
+		--: returns(Optional(String))
 		local node = rules[rule]
 		if node and node.is == "row" and text_in(node.nodes[1]) == "BEGIN" then return text_in(node.nodes[3]) else return nil end
 	end
-	--: is_function(begun_by, { String }, { Optional(String) })
 	local word_at
 	function word_at(node)
 		--: is(node, Optional(abnf.Node))
+		--: returns(Optional(String), Optional(List(abnf.Node)))
 		if not node then return nil end
 		if node.is == "one of" then return word_at(node.nodes[1]) elseif node.is == "row" then
 			local text = text_in(node.nodes[1])
@@ -119,7 +121,6 @@ function M.read(text)
 			return nil
 		else return nil end
 	end
-	--: is_function(word_at, { Optional(abnf.Node) }, { Optional(String), Optional(List(abnf.Node)) })
 
 	local properties, components, by_rule = {}, {}, {}
 	--: is(properties, Map(String, Property)); is(components, Map(String, Component)); is(by_rule, Map(String, String))
@@ -166,6 +167,7 @@ function M.read(text)
 		local function often_in(rule, own)
 			--: is(rule, String)
 			--: is(own, Component)
+			--: returns()
 			local said, is_said = "", false
 			-- One of these groups, as in "(audioprop / dispprop / emailprop)": only what all of them require is required.
 			local groups = {}
@@ -209,7 +211,6 @@ function M.read(text)
 				end
 			end
 		end
-		--: is_function(often_in, { String, Component }, {})
 		for _, rule in ipairs(grammar.order) do
 			local called = begun_by(rule)
 			if called then
@@ -246,12 +247,12 @@ function M.read(text)
 	end
 	return { top = top, properties = properties, components = components, names = names }
 end
---: is_function(M.read, { String }, { Format })
 
 -- At every `mark` without a "\" before it.
 local function split(text, mark)
 	--: is(text, String)
 	--: is(mark, String)
+	--: returns(List(String))
 	local parts, from, at = {}, 1, 1
 	--: is(parts, List(String))
 	while true do
@@ -266,15 +267,16 @@ local function split(text, mark)
 	parts[#parts + 1] = text:sub(from)
 	return parts
 end
---: is_function(split, { String, String }, { List(String) })
 local PLAIN = { n = "\n", N = "\n" }
 --: is(PLAIN, Map(String, String))
 
 local function value_of(property, text)
 	--: is(property, Property)
 	--: is(text, String)
+	--: returns(Json)
 	local function one(own)
 		--: is(own, String)
+		--: returns(Json)
 		if property.kind == "number" then return tonumber(own) or own end
 		if property.kind == "text" then return (own:gsub("\\(.)", function(c)
 			--: is(c, String)
@@ -282,16 +284,15 @@ local function value_of(property, text)
 		end)) end
 		return own
 	end
-	--: is_function(one, { String }, { Json })
 	local function several(own)
 		--: is(own, String)
+		--: returns(Json)
 		if not property.has_list then return one(own) end
 		local items = {}
 		--: is(items, List(Json))
 		for _, each in ipairs(split(own, ",")) do items[#items + 1] = one(each) end
 		return { is = "list", items = items }
 	end
-	--: is_function(several, { String }, { Json })
 	if property.kind == "pairs" then
 		local fields = {}
 		--: is(fields, Fields)
@@ -304,11 +305,11 @@ local function value_of(property, text)
 	for _, each in ipairs(split(text, ";")) do items[#items + 1] = several(each) end
 	return { is = "list", items = items }
 end
---: is_function(value_of, { Property, String }, { Json })
 
 function M.parse(format, text)
 	--: is(format, Format)
 	--: is(text, String)
+	--: returns(List(Json), List(String), List(String))
 	local notes, whole, called = {}, {}, {}
 	--: is(notes, List(String)); is(whole, List(Json)); is(called, List(String))
 	-- repeated: the items of those fields that can come more than once.
@@ -401,12 +402,12 @@ function M.parse(format, text)
 	for _, one in ipairs(stack) do note(one.name .. " doesn't end") end
 	return whole, notes, called
 end
---: is_function(M.parse, { Format, String }, { List(Json), List(String), List(String) })
 
 function M.write(format, value, name)
 	--: is(format, Format)
 	--: is(value, Json)
 	--: is(name, Optional(String))
+	--: returns(String)
 	local lines = {}
 	--: is(lines, List(String))
 	local function add(line)
@@ -426,20 +427,20 @@ function M.write(format, value, name)
 		--: is(own, Json)
 		local function one(each)
 			--: is(each, Json)
+			--: returns(String)
 			local text = type(each) == "number" and json.number(each) or type(each) == "string" and each or type(each) == "boolean" and tostring(each):upper() or ""
 			if property.kind == "text" then return (text:gsub("[\\,;]", "\\%0"):gsub("\r?\n", "\\n")) end
 			return (text:gsub("[\r\n]", ""))
 		end
-		--: is_function(one, { Json }, { String })
 		local function several(each)
 			--: is(each, Json)
+			--: returns(String)
 			local items, parts = schema.items(each), {}
 			--: is(parts, List(String))
 			if not items then return one(each) end
 			for i, item in ipairs(items) do parts[i] = one(item) end
 			return table.concat(parts, ",")
 		end
-		--: is_function(several, { Json }, { String })
 		local fields, items, parts = schema.fields(own), schema.items(own), {}
 		--: is(parts, List(String))
 		if fields then
@@ -455,6 +456,7 @@ function M.write(format, value, name)
 	local function component(name, own)
 		--: is(name, String)
 		--: is(own, Fields)
+		--: returns()
 		add("BEGIN:" .. name)
 		local keys, after = {}, {}
 		--: is(keys, List(String)); is(after, List(String))
@@ -489,10 +491,8 @@ function M.write(format, value, name)
 		for _, key in ipairs(after) do for _, each in ipairs(schema.items(own[key]) or {}) do component(key, schema.fields(each) or NONE) end end
 		add("END:" .. name)
 	end
-	--: is_function(component, { String, Fields }, {})
 	component(name or format.top, schema.fields(value) or NONE)
 	return table.concat(lines, "\r\n") .. "\r\n"
 end
---: is_function(M.write, { Format, Json, Optional(String) }, { String })
 
 return M

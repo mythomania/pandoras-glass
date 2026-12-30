@@ -16,15 +16,20 @@ local win = require("c.win")
 
 local function trash(o)
 	--: is(o, Options)
+	--: returns(trashes.Trash)
 	local c, files, text = o.c, o.files, texts(o.c, o.memory)
 
 	local move = moving({ at = o.at, files = files })
-	local function name_of(path) return path:match("[^/]*$") or path end
-	--: is_function(name_of, { String }, { String })
+	local function name_of(path)
+		--: is(path, String)
+		--: returns(String)
+		return path:match("[^/]*$") or path
+	end
 
 	local function put_there(path, told)
 		--: is(path, String)
 		--: is(told, trashes.Put)
+		--: returns()
 		local own, code = c.win_trash(path)
 		if not own then return told(nil, text.why(code)) end
 		local trashing, now, trouble = own, nil, nil --: is(now, Optional(String)); is(trouble, Optional(Number))
@@ -38,7 +43,6 @@ local function trash(o)
 			told(now, not now and name_of(path) .. " can't go to the Recycle Bin: " .. text.why(trouble) or "")
 		end)
 	end
-	--: is_function(put_there, { String, trashes.Put }, {})
 
 	-- What Windows has noted of a "$R…" is in the "$I…" beside it. Microsoft doesn't say so, and what is left without the other isn't shown.
 	local function forget(path)
@@ -90,6 +94,5 @@ local function trash(o)
 		end)
 	end, is_in = function(path) return path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
 end
---: is_function(trash, { Options }, { trashes.Trash })
 
 return trash

@@ -82,19 +82,20 @@ end
 
 function M.name_file_type(n)
 	--: is(n, Number)
+	--: returns(Optional(String))
 	return FILE_TYPES[n]
 end
---: is_function(M.name_file_type, { Number }, { Optional(String) })
 
 function M.matches(begins)
 	--: is(begins, String)
+	--: returns(Boolean)
 	return begins:sub(1, 4) == "GGUF"
 end
---: is_function(M.matches, { String }, { Boolean })
 
 -- hi * 2^32 + lo in decimal, with all its digits.
 local function write_decimal(hi, lo)
 	--: is(hi, Number); is(lo, Number)
+	--: returns(String)
 	if hi < 2 ^ 21 then return ("%.0f"):format(hi * 2 ^ 32 + lo) end
 	local limbs, out = { floor(hi / 65536), hi % 65536, floor(lo / 65536), lo % 65536 }, {} --: is(limbs, List(Number)); is(out, List(String))
 	while true do
@@ -109,11 +110,11 @@ local function write_decimal(hi, lo)
 		if is_zero then return table.concat(out) end
 	end
 end
---: is_function(write_decimal, { Number, Number }, { String })
 
 -- A number that JSON can't have is a text.
 local function write_fraction(n, is_single)
 	--: is(n, Number); is(is_single, Boolean)
+	--: returns(String)
 	if n ~= n then return '"NaN"' end
 	if n == math.huge then return '"Infinity"' end
 	if n == -math.huge then return '"-Infinity"' end
@@ -130,15 +131,16 @@ local function write_fraction(n, is_single)
 	for _, short in ipairs({ ("%.15g"):format(n), ("%.16g"):format(n) }) do if tonumber(short) == n then return short end end
 	return ("%.17g"):format(n)
 end
---: is_function(write_fraction, { Number, Boolean }, { String })
 
 local function parse(s, size, is_brief, want)
 	--: is(s, String); is(size, Number); is(is_brief, Boolean); is(want, Function({ Number }, {}))
+	--: returns(Header)
 	-- The next byte, counted from 1.
 	local at = 1
 	-- Where so many bytes begin, which are all there; the place moves behind them.
 	local function take(count)
 		--: is(count, Number)
+		--: returns(Number)
 		local from = at
 		local last = from - 1 + count
 		if last > size then error(CUT, 0) end
@@ -150,9 +152,10 @@ local function parse(s, size, is_brief, want)
 		at = from + count
 		return from
 	end
-	--: is_function(take, { Number }, { Number })
-	local function count_left() return size - (at - 1) end
-	--: is_function(count_left, {}, { Number })
+	local function count_left()
+		--: returns(Number)
+		return size - (at - 1)
+	end
 
 	if size < 8 then error("not a GGUF file", 0) end
 	local first = take(8) + 4
@@ -163,48 +166,51 @@ local function parse(s, size, is_brief, want)
 	if version < 1 or version > 3 then error(("GGUF version %d isn't supported"):format(version), 0) end
 	local is_wide = version >= 2
 
-	local function read_u8() return byte(s, take(1)) or 0 end
-	--: is_function(read_u8, {}, { Number })
+	local function read_u8()
+		--: returns(Number)
+		return byte(s, take(1)) or 0
+	end
 	local function read_u16()
+		--: returns(Number)
 		local i = take(2)
 		local a, b = byte(s, i) or 0, byte(s, i + 1) or 0
 		return is_big and a * 256 + b or b * 256 + a
 	end
-	--: is_function(read_u16, {}, { Number })
 	local function read_u32()
+		--: returns(Number)
 		local i = take(4)
 		local a, b, c, d = byte(s, i) or 0, byte(s, i + 1) or 0, byte(s, i + 2) or 0, byte(s, i + 3) or 0
 		if is_big then return a * 16777216 + b * 65536 + c * 256 + d end
 		return d * 16777216 + c * 65536 + b * 256 + a
 	end
-	--: is_function(read_u32, {}, { Number })
 	-- The upper and the lower 32 bits.
 	local function read_halves()
+		--: returns(Number, Number)
 		local one = read_u32()
 		local other = read_u32()
 		if is_big then return one, other end
 		return other, one
 	end
-	--: is_function(read_halves, {}, { Number, Number })
 	-- A length or a count: 32 bits in version 1, 64 since.
 	local function read_count()
+		--: returns(Number)
 		if not is_wide then return read_u32() end
 		local hi, lo = read_halves()
 		return hi * 2 ^ 32 + lo
 	end
-	--: is_function(read_count, {}, { Number })
 	local count_bytes = is_wide and 8 or 4
 	local function read_text()
+		--: returns(String)
 		local length = read_count()
 		if length > count_left() then error(CUT, 0) end
 		local from = take(length)
 		return s:sub(from, from + length - 1)
 	end
-	--: is_function(read_text, {}, { String })
 
 	-- A value that isn't an array: its JSON, and the number if it is one.
 	local function read_plain(kind)
 		--: is(kind, String)
+		--: returns(String, Optional(Number))
 		if kind == "uint8" then
 			local n = read_u8()
 			return ("%d"):format(n), n
@@ -262,16 +268,16 @@ local function parse(s, size, is_brief, want)
 		end
 		return error("a value of an unknown type", 0)
 	end
-	--: is_function(read_plain, { String }, { String, Optional(Number) })
 
 	local function read_type()
+		--: returns(String)
 		local id = read_u32()
 		return TYPES[id] or error(("a value of the unknown type %d"):format(id), 0)
 	end
-	--: is_function(read_type, {}, { String })
 
 	local function read_value(kind, depth)
 		--: is(kind, String); is(depth, Number)
+		--: returns(Value)
 		if kind == "string" then
 			local own = read_text()
 			local new = { type = kind, json = json.text(bytes.text(own)), text = own } --: is(new, Value)
@@ -317,7 +323,6 @@ local function parse(s, size, is_brief, want)
 		new.json = length >= LINES and "[\n      " .. table.concat(parts, ",\n      ") .. "\n    ]" or "[" .. table.concat(parts, ", ") .. "]"
 		return new
 	end
-	--: is_function(read_value, { String, Number }, { Value })
 
 	local tensor_count = read_count()
 	local pair_count = read_count()
@@ -358,12 +363,13 @@ local function parse(s, size, is_brief, want)
 	local header = { version = version, is_big_endian = is_big, pairs = pairs_, by_key = by_key, tensors = all, ends_at = ends_at } --: is(header, Header)
 	return header
 end
---: is_function(parse, { String, Number, Boolean, Function({ Number }, {}) }, { Header })
 
 function M.read(size, need, told, is_brief)
 	--: is(size, Number); is(need, tensors.Need); is(told, Function({ Optional(Header), Optional(String) }, {})); is(is_brief, Boolean)
+	--: returns()
 	local s = ""
 	local function go()
+		--: returns()
 		local wanted = 0
 		local header, why = attempt(function() return parse(s, size, is_brief, function(last) wanted = last end) end)
 		if header then return told(header, nil) end
@@ -377,9 +383,7 @@ function M.read(size, need, told, is_brief)
 			go()
 		end)
 	end
-	--: is_function(go, {}, {})
 	go()
 end
---: is_function(M.read, { Number, tensors.Need, Function({ Optional(Header), Optional(String) }, {}), Boolean }, {})
 
 return M

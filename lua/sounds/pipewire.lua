@@ -40,6 +40,7 @@ return function(options)
 		--: is(steps, Steps); is(of, Optional(Number))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ State }, {}))
+		--: returns()
 		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors(), of and pw_dump.itself.raw(("%d"):format(of)) or nil }), fail, function(output)
 			-- It says nothing at all if there is no such thing.
 			local read, why = json.read(output:find("%S") and output or "[]", DEEPEST)
@@ -68,23 +69,23 @@ return function(options)
 			next_(state)
 		end)
 	end
-	--: is_function(look, { Steps, Optional(Number), Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
 	local function again(steps, serial, fail, next_)
 		--: is(steps, Steps)
 		--: is(serial, Number)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Node }, {}))
+		--: returns()
 		look(steps, serial, fail, function(state)
 			for _, node in ipairs(state.nodes) do if node.serial == serial then return next_(node) end end
 			fail(results.failed("it no longer exists"))
 		end)
 	end
-	--: is_function(again, { Steps, Number, Function({ results.Trouble }, {}), Function({ Node }, {}) }, {})
 	-- command(its number for now), for wpctl or this other runner
 	local function doing(serial, command, runner)
 		--: is(serial, Number)
 		--: is(runner, Optional(running.Runner))
 		--: is(command, Function({ String }, { words.Call }))
+		--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local steps = results.steps()
@@ -94,10 +95,10 @@ return function(options)
 			return steps.running
 		end
 	end
-	--: is_function(doing, { Number, Function({ String }, { words.Call }), Optional(running.Runner) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function levels_of(serial)
 		--: is(serial, Number)
+		--: returns(sound_devices.Levels)
 		local own = { find_level = function(told)
 			--: is(told, results.Told(sound_devices.Level))
 			local steps = results.steps()
@@ -148,12 +149,12 @@ return function(options)
 		--: is(own, sound_devices.Levels)
 		return own
 	end
-	--: is_function(levels_of, { Number }, { sound_devices.Levels })
 
 	-- A device has routes for all of its nodes; those of a node have its direction and its number in the device's profile.
 	local function plugs_of(node, state)
 		--: is(node, Node)
 		--: is(state, State)
+		--: returns(List(sound_devices.Plug))
 		local plugs, params = {}, state.devices[schema.number(node.properties["device.id"]) or -1]
 		--: is(plugs, List(sound_devices.Plug))
 		local profile = schema.number(node.properties["card.profile.device"])
@@ -177,12 +178,12 @@ return function(options)
 		end
 		return plugs
 	end
-	--: is_function(plugs_of, { Node, State }, { List(sound_devices.Plug) })
 
 	local serials = weak_map() --: is(serials, Map(sound_devices.SoundDevice, Number))
 	local function list_devices(classes, key)
 		--: is(classes, Set(String))
 		--: is(key, String)
+		--: returns(Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }))
 		return function(told)
 			--: is(told, results.Told(List(sound_devices.SoundDevice)))
 			local steps = results.steps()
@@ -203,10 +204,10 @@ return function(options)
 			return steps.running
 		end
 	end
-	--: is_function(list_devices, { Set(String), String }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
 
 	local function list_recording(told)
 		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		--: returns(results.Running)
 		local steps = results.steps()
 		look(steps, nil, told, function(state)
 			local recording, by_number, from_of = {}, {}, {} --: is(recording, List(sound_devices.Recording))
@@ -236,7 +237,6 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
 
 	return { list_recording = list_recording, list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))

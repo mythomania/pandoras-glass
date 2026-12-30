@@ -69,19 +69,20 @@ local NO_KEYS = {} --: is(NO_KEYS, List(String))
 
 local function is_below(key, root)
 	--: is(key, String); is(root, String)
+	--: returns(Boolean)
 	return root == "" or key == root or texts.starts(key, root .. "/")
 end
---: is_function(is_below, { String, String }, { Boolean })
 
 local function parent_of(key)
 	--: is(key, String)
+	--: returns(Optional(String))
 	if key == "" then return nil end
 	return key:match("^(.*)/[^/]*$") or ""
 end
---: is_function(parent_of, { String }, { Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(Measured)
 	-- passes: that of the window's folder first, then those of folders below it, the newest last. children: by key, made when asked for, and again after anything changed.
 	local passes, version, children = {}, 0, nil --: is(passes, List(Pass)); is(children, Optional(Map(String, List(String))))
 	local function tell()
@@ -91,24 +92,25 @@ function M.new(o)
 	-- The measuring that says most about a key: the one that began nearest to it and knows it.
 	local function pass_of(key)
 		--: is(key, String)
+		--: returns(Optional(Pass))
 		local best = nil --: is(best, Optional(Pass))
 		for _, pass in ipairs(passes) do
 			if is_below(key, pass.root) and pass.uses[key] and (not best or texts.size(pass.root) >= texts.size(best.root)) then best = pass end
 		end
 		return best
 	end
-	--: is_function(pass_of, { String }, { Optional(Pass) })
 	local function begin(root)
 		--: is(root, String)
+		--: returns()
 		local running, stop_it = o.listing_of(root).follow_changes, function() end --: is_function(stop_it, {}, {})
 		local pass = { root = root, uses = {}, state = running and "running" or "failed", why = not running and "it can't be measured" or nil, files = 0, stop = function() stop_it() end } --: is(pass, Pass)
 		passes[#passes + 1] = pass
 		if not running then return end
 		local function key_of(own)
 			--: is(own, String)
+			--: returns(String)
 			return root == "" and own or own == "" and root or root .. "/" .. own
 		end
-		--: is_function(key_of, { String }, { String })
 		local going = running({ started = function() end, heard = function(changed)
 			if pass.state ~= "running" then return end
 			for _, key in ipairs(changed.gone) do pass.uses[key_of(key)] = nil end
@@ -134,7 +136,6 @@ function M.new(o)
 			end)
 		end
 	end
-	--: is_function(begin, { String }, {})
 	local function stop()
 		for _, pass in ipairs(passes) do
 			if pass.state == "running" then
@@ -145,11 +146,12 @@ function M.new(o)
 		tell()
 	end
 	local function running_pass()
+		--: returns(Optional(Pass))
 		for _, pass in ipairs(passes) do if pass.state == "running" then return pass end end
 		return nil
 	end
-	--: is_function(running_pass, {}, { Optional(Pass) })
 	local function children_now()
+		--: returns(Map(String, List(String)))
 		local known = children
 		if known then return known end
 		local all, bytes = {}, {} --: is(all, Map(String, List(String))); is(bytes, Map(String, Number))
@@ -172,18 +174,17 @@ function M.new(o)
 		children = all
 		return all
 	end
-	--: is_function(children_now, {}, { Map(String, List(String)) })
 	local function use(key)
 		--: is(key, String)
+		--: returns(Optional(Use))
 		local pass = pass_of(key)
 		return pass and pass.uses[key]
 	end
-	--: is_function(use, { String }, { Optional(Use) })
 	local function count_text(n, one, many)
 		--: is(n, Number); is(one, String); is(many, String)
+		--: returns(String)
 		return n == 1 and "1 " .. one or json.number(n) .. " " .. many
 	end
-	--: is_function(count_text, { Number, String, String }, { String })
 	local own = { want = function(is_asked)
 		local first = passes[1]
 		if not first then return begin("") end
@@ -234,25 +235,25 @@ function M.new(o)
 	end } --: is(own, Measured)
 	return own
 end
---: is_function(M.new, { Options }, { Measured })
 
 function M.supply(supply, measured, written)
 	--: is(supply, arranging.Supply); is(measured, Measured); is(written, Optional(arranging.Written))
+	--: returns(arranging.Supply)
 	local function is_measured(part)
 		--: is(part, String)
+		--: returns(Boolean)
 		for _, one in ipairs(arranging.parts) do if one.id == part then return one.measured == true end end
 		return false
 	end
-	--: is_function(is_measured, { String }, { Boolean })
 	local function bytes_of(key)
 		--: is(key, String)
+		--: returns(Optional(Number))
 		local use = measured.use(key)
 		if use then return use.bytes end
 		if supply.is_folder(key) then return nil end
 		local own = supply.value(key, "size")
 		return type(own) == "number" and own or nil
 	end
-	--: is_function(bytes_of, { String }, { Optional(Number) })
 	local own = { keys = supply.keys, mark = function(key)
 		local mark, bytes = supply.mark(key), bytes_of(key)
 		-- Another mark once it's measured, so that it's filed again.
@@ -279,6 +280,5 @@ function M.supply(supply, measured, written)
 	end } --: is(own, arranging.Supply)
 	return own
 end
---: is_function(M.supply, { arranging.Supply, Measured, Optional(arranging.Written) }, { arranging.Supply })
 
 return M

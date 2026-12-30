@@ -39,6 +39,7 @@ return function(tools, service)
 	-- Mutter's own number changes with the screens that there are, but not with how they are arranged.
 	local function mark_of(state)
 		--: is(state, State)
+		--: returns(String)
 		local said = { tostring(state.serial) }
 		for _, area in ipairs(state.logical_monitors) do
 			said[#said + 1] = ("%s %s %s %s"):format(area.item1, area.item2, area.item3, area.item4)
@@ -52,11 +53,11 @@ return function(tools, service)
 		end
 		return table.concat(said, "\n")
 	end
-	--: is_function(mark_of, { State }, { String })
 	-- PowerSaveMode of org.gnome.Mutter.DisplayConfig.xml: 0 on, 1 standby, 2 suspend, 3 off, -1 where it can't be done. It holds for all screens.
 	local function told_of(state, power)
 		--: is(state, State)
 		--: is(power, Optional(Number))
+		--: returns(List(screens.Screen))
 		local all = {} --: is(all, List(screens.Screen))
 		local mark = mark_of(state)
 		for _, monitor in ipairs(state.monitors) do
@@ -87,33 +88,33 @@ return function(tools, service)
 		end
 		return all
 	end
-	--: is_function(told_of, { State, Optional(Number) }, { List(screens.Screen) })
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ State }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCurrentState(object, OPTIONS, done) end, fail, next_)
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
 	local function find_power(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number }, {}))
+		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.read.PowerSaveMode(object, OPTIONS, done) end, fail, next_)
 	end
-	--: is_function(find_power, { results.Steps, Function({ results.Trouble }, {}), Function({ Number }, {}) }, {})
 	local function look_at_all(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(screens.Screen) }, {}))
+		--: returns()
 		look(steps, fail, function(state) find_power(steps, fail, function(power) next_(told_of(state, power)) end) end)
 	end
-	--: is_function(look_at_all, { results.Steps, Function({ results.Trouble }, {}), Function({ List(screens.Screen) }, {}) }, {})
 
 	local function configure(placements, method, told)
 		--: is(placements, List(screens.Placement))
 		--: is(method, Number)
 		--: is(told, results.Told(results.Nothing))
+		--: returns(results.Running)
 		local steps = results.steps()
 		look(steps, told, function(state)
 			local by_name = {} --: is(by_name, Map(String, screens.Placement))
@@ -167,7 +168,6 @@ return function(tools, service)
 		end)
 		return steps.running
 	end
-	--: is_function(configure, { List(screens.Placement), Number, results.Told(results.Nothing) }, { results.Running })
 
 	return { list = function(told)
 		--: is(told, results.Told(List(screens.Screen)))

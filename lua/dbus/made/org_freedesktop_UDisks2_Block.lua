@@ -51,44 +51,44 @@ local writing = {}
 
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
+	--: returns(Map(String, values.Variant))
 	local map = wire.map(from, calls.reading.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
---: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
 
 function reading.SsaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_saDsvE)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = reading.aDsvE(from) }
 	--: is(struct, Struct_saDsvE)
 	return struct
 end
---: is_function(reading.SsaDsvEE, { wire.Reader }, { Struct_saDsvE })
 
 function reading.aSsaDsvEE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_saDsvE))
 	local list = wire.items(from, 8, reading.SsaDsvEE)
 	--: is(list, List(Struct_saDsvE))
 	return list
 end
---: is_function(reading.aSsaDsvEE, { wire.Reader }, { List(Struct_saDsvE) })
 
 function reading.aay(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.ay)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.aay, { wire.Reader }, { List(String) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function writing.aDsvE(to, value)
 	--: is(to, wire.Writer)
@@ -582,6 +582,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -618,7 +619,6 @@ local function read_onto(old, from)
 		UserspaceMountOptions = calls.newer(all.UserspaceMountOptions, old.UserspaceMountOptions)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

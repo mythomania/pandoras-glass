@@ -23,9 +23,9 @@ local KIND, TYPE = "files.file.File", "application/octet-stream"
 
 local function address(browser, at, kind)
 	--: is(browser, browsers.Window); is(at, String); is(kind, String)
+	--: returns(String)
 	return "content/" .. browser.encodeURIComponent(at) .. "?type=" .. browser.encodeURIComponent(kind)
 end
---: is_function(address, { browsers.Window, String, String }, { String })
 
 -- By the ending of the name, as the bytes of a file aren't looked at in a page. Not ".ts", which is mostly TypeScript.
 local MEDIA_TYPES = { mov = "video/quicktime", m4a = "audio/mp4", mp4 = "video/mp4", webm = "video/webm", mkv = "video/x-matroska", opus = "audio/ogg", ogg = "video/ogg", avi = "video/x-msvideo", wmv = "video/x-ms-wmv", flv = "video/x-flv",
@@ -34,28 +34,29 @@ local MEDIA_TYPES = { mov = "video/quicktime", m4a = "audio/mp4", mp4 = "video/m
 -- The media type of a video or audio file with this name, for a <video> or <audio>; nil: it isn't one.
 function M.media_type(name)
 	--: is(name, String)
+	--: returns(Optional(String))
 	return MEDIA_TYPES[texts.fold(name:match("%.([^.]*)$") or "")]
 end
---: is_function(M.media_type, { String }, { Optional(String) })
 
 function M.address(browser, part, kind)
 	--: is(browser, browsers.Window); is(part, Thing); is(kind, String)
+	--: returns(String)
 	return address(browser, part.at, kind)
 end
---: is_function(M.address, { browsers.Window, Thing, String }, { String })
 
 function M.address_of(browser, side, file, kind)
 	--: is(browser, browsers.Window); is(side, carried.Side); is(file, files.File); is(kind, String)
+	--: returns(String)
 	-- What goes to the computer for one that came from it is where it is.
 	local said = json.read(file_carried.File(side).write(file, ""))
 	local at = type(said) == "table" and said.is == "object" and said.fields.at or nil
 	if type(at) ~= "string" then error("this file isn't from the computer", 0) end
 	return address(browser, at, kind)
 end
---: is_function(M.address_of, { browsers.Window, carried.Side, files.File, String }, { String })
 
 local function link(browser, types, one)
 	--: is(browser, browsers.Window); is(types, described.Types); is(one, Thing)
+	--: returns(Optional(browsers.HTMLAnchorElement))
 	local part = thing.part(types, one, KIND)
 	local node = browser.HTMLAnchorElement.of(browser.document.createElement("a"))
 	if not part or not node then return nil end
@@ -63,25 +64,24 @@ local function link(browser, types, one)
 	node.download = one.name
 	return node
 end
---: is_function(link, { browsers.Window, described.Types, Thing }, { Optional(browsers.HTMLAnchorElement) })
 
 function M.download(browser, types, things)
 	--: is(browser, browsers.Window); is(types, described.Types); is(things, List(Thing))
+	--: returns()
 	for _, one in ipairs(things) do
 		local node = link(browser, types, one)
 		if node then node.click() end
 	end
 end
---: is_function(M.download, { browsers.Window, described.Types, List(Thing) }, {})
 
 function M.dragged(browser, types, things)
 	--: is(browser, browsers.Window); is(types, described.Types); is(things, List(Thing))
+	--: returns(Optional(String))
 	local one = things[1]
 	local node = one and #things == 1 and link(browser, types, one) or nil
 	if not one or not node then return nil end
 	-- The first two colons separate its parts.
 	return TYPE .. ":" .. one.name:gsub(":", "_") .. ":" .. node.href
 end
---: is_function(M.dragged, { browsers.Window, described.Types, List(Thing) }, { Optional(String) })
 
 return M

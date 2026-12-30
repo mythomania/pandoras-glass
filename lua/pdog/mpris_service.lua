@@ -48,46 +48,47 @@ local US = 1e6
 
 local function text(value)
 	--: is(value, String)
+	--: returns(Value)
 	-- The bus ends the connection over text that isn't UTF-8, which a file's name can be.
 	local valid = wire.is_text(value) and value or ""
 	local new = { signature = "s", text = valid, write = function(to) to:s(valid) end } --: is(new, Value)
 	return new
 end
---: is_function(text, { String }, { Value })
 local function flag(value)
 	--: is(value, Boolean)
+	--: returns(Value)
 	local new = { signature = "b", text = tostring(value), write = function(to) to:b(value) end } --: is(new, Value)
 	return new
 end
---: is_function(flag, { Boolean }, { Value })
 local function real(value)
 	--: is(value, Number)
+	--: returns(Value)
 	local new = { signature = "d", text = ("%.4f"):format(value), write = function(to) to:d(value) end } --: is(new, Value)
 	return new
 end
---: is_function(real, { Number }, { Value })
 local function whole(value)
 	--: is(value, Number)
+	--: returns(Value)
 	local new = { signature = "x", text = ("%.0f"):format(value), write = function(to) to:x(value) end } --: is(new, Value)
 	return new
 end
---: is_function(whole, { Number }, { Value })
 local function object_path(value)
 	--: is(value, String)
+	--: returns(Value)
 	local new = { signature = "o", text = value, write = function(to) to:o(value) end } --: is(new, Value)
 	return new
 end
---: is_function(object_path, { String }, { Value })
 local function texts(list)
 	--: is(list, List(String))
+	--: returns(Value)
 	local valid = {} --: is(valid, List(String))
 	for _, one in ipairs(list) do if wire.is_text(one) then valid[#valid + 1] = one end end
 	local new = { signature = "as", text = table.concat(valid, "\0"), write = function(to) wire.write_items(to, 4, valid, function(writer, one) writer:s(one) end) end } --: is(new, Value)
 	return new
 end
---: is_function(texts, { List(String) }, { Value })
 local function write_all(to, all)
 	--: is(to, wire.Writer); is(all, List(Named))
+	--: returns()
 	to:array(8, function()
 		for _, one in ipairs(all) do
 			to:struct()
@@ -97,26 +98,25 @@ local function write_all(to, all)
 		end
 	end)
 end
---: is_function(write_all, { wire.Writer, List(Named) }, {})
 local function dictionary(all)
 	--: is(all, List(Named))
+	--: returns(Value)
 	local parts = {} --: is(parts, List(String))
 	for _, one in ipairs(all) do parts[#parts + 1] = one.name .. "\0" .. one.value.text end
 	local new = { signature = "a{sv}", text = table.concat(parts, "\0"), write = function(to) write_all(to, all) end } --: is(new, Value)
 	return new
 end
---: is_function(dictionary, { List(Named) }, { Value })
 
 local function described(interface, methods)
 	--: is(interface, String); is(methods, String)
+	--: returns(String)
 	return '<interface name="' .. interface .. '">' .. methods .. "</interface>"
 end
---: is_function(described, { String, String }, { String })
 local function property_of(one, writes)
 	--: is(one, Named); is(writes, Boolean)
+	--: returns(String)
 	return '<property name="' .. one.name .. '" type="' .. one.value.signature .. '" access="' .. (writes and "readwrite" or "read") .. '"/>'
 end
---: is_function(property_of, { Named, Boolean }, { String })
 local HEAD = '<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">\n'
 local PLAYER_METHODS = '<method name="Next"/><method name="Previous"/><method name="Pause"/><method name="PlayPause"/><method name="Stop"/><method name="Play"/>'
 	.. '<method name="Seek"><arg name="Offset" type="x" direction="in"/></method>'
@@ -130,22 +130,26 @@ local STANDARD = described("org.freedesktop.DBus.Introspectable", '<method name=
 
 function M.announce(o)
 	--: is(o, Options)
+	--: returns()
 	local stage = o.stage
 	-- track: counts what was played, for "mpris:trackid". sent: what those who listen know of the player's properties, by name.
 	local bus, release, is_lost, track, track_of = nil, nil, false, 0, nil
 	--: is(bus, Optional(services.Bus)); is(release, Optional(Function({}, {}))); is(is_lost, Boolean); is(track_of, Optional(one_playing.Remote))
 	local sent = {} --: is(sent, Map(String, String))
 
-	local function track_id() return "/org/pdog/track/" .. track end
-	--: is_function(track_id, {}, { String })
+	local function track_id()
+		--: returns(String)
+		return "/org/pdog/track/" .. track
+	end
 	local function root()
+		--: returns(List(Named))
 		local all = { { name = "CanQuit", value = flag(false) }, { name = "CanRaise", value = flag(false) }, { name = "HasTrackList", value = flag(false) }, { name = "Identity", value = text("Pandora's Glass") },
 			{ name = "SupportedUriSchemes", value = texts({ "file" }) }, { name = "SupportedMimeTypes", value = texts({}) } } --: is(all, List(Named))
 		return all
 	end
-	--: is_function(root, {}, { List(Named) })
 	local function metadata(remote)
 		--: is(remote, Optional(one_playing.Remote))
+		--: returns(Value)
 		local all = {} --: is(all, List(Named))
 		if not remote then
 			all[1] = { name = "mpris:trackid", value = object_path(NO_TRACK) }
@@ -161,8 +165,8 @@ function M.announce(o)
 		if url then all[#all + 1] = { name = "xesam:url", value = text(url) } end
 		return dictionary(all)
 	end
-	--: is_function(metadata, { Optional(one_playing.Remote) }, { Value })
 	local function player()
+		--: returns(List(Named))
 		local remote = stage.remote()
 		local state = remote and remote.state()
 		local speed, has = state and state.speed or 1, remote ~= nil
@@ -175,18 +179,18 @@ function M.announce(o)
 			{ name = "CanControl", value = flag(true) } } --: is(all, List(Named))
 		return all
 	end
-	--: is_function(player, {}, { List(Named) })
 	local function described_node()
+		--: returns(String)
 		local out = {} --: is(out, List(String))
 		for _, one in ipairs(root()) do out[#out + 1] = property_of(one, false) end
 		local own = {} --: is(own, List(String))
 		for _, one in ipairs(player()) do own[#own + 1] = property_of(one, one.name == "Volume" or one.name == "Rate") end
 		return HEAD .. "<node>" .. STANDARD .. described(ROOT, '<method name="Raise"/><method name="Quit"/>' .. table.concat(out)) .. described(PLAYER, PLAYER_METHODS .. table.concat(own)) .. "</node>"
 	end
-	--: is_function(described_node, {}, { String })
 
 	local function go(remote, at)
 		--: is(remote, one_playing.Remote); is(at, Number)
+		--: returns()
 		local length, step = remote.length(), remote.step
 		-- "Seek": beyond the end is as Next.
 		if length > 0 and at > length then
@@ -195,9 +199,9 @@ function M.announce(o)
 		end
 		remote.go(max(0, at))
 	end
-	--: is_function(go, { one_playing.Remote, Number }, {})
 	local function set(call, remote)
 		--: is(call, connections.Call); is(remote, Optional(one_playing.Remote))
+		--: returns()
 		local interface, name, signature = call.body:s(), call.body:s(), call.body:g()
 		if interface ~= PLAYER or name ~= "Volume" and name ~= "Rate" then return call.refuse(ERROR .. "PropertyReadOnly", "it can't be set") end
 		if signature ~= "d" then return call.refuse(ERROR .. "InvalidArgs", "not a number") end
@@ -206,7 +210,6 @@ function M.announce(o)
 		if name == "Volume" and remote and value == value then remote.set_volume(max(0, math.min(1, value))) end
 		call.answer("", function() end)
 	end
-	--: is_function(set, { connections.Call, Optional(one_playing.Remote) }, {})
 	local function serve(call)
 		local head = call.message
 		local interface, member, path, remote = head.interface, head.member, head.path or "", stage.remote()
@@ -268,6 +271,7 @@ function M.announce(o)
 
 	-- Notes what the properties are now, and gives those that those who listen don't know yet. Position is never told: "Seeked" says when it jumps.
 	local function changes()
+		--: returns(List(Named))
 		local changed = {} --: is(changed, List(Named))
 		for _, one in ipairs(player()) do
 			if one.name ~= "Position" and sent[one.name] ~= one.value.text then
@@ -277,9 +281,9 @@ function M.announce(o)
 		end
 		return changed
 	end
-	--: is_function(changes, {}, { List(Named) })
 	local function take_name(on)
 		--: is(on, services.Bus)
+		--: returns()
 		release = on.offer(NAME, serve, function(problem)
 			-- Whatever else went wrong, there is nothing to do about it.
 			if not problem or problem.kind ~= "not_now" or bus ~= on or not release then return end
@@ -287,7 +291,6 @@ function M.announce(o)
 		end)
 		changes()
 	end
-	--: is_function(take_name, { services.Bus }, {})
 	local is_waiting, was_sought = false, false
 	local function settle()
 		local is_seek = was_sought
@@ -331,6 +334,5 @@ function M.announce(o)
 		o.soon(settle)
 	end)
 end
---: is_function(M.announce, { Options }, {})
 
 return M

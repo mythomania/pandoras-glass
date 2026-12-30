@@ -115,6 +115,7 @@ end
 
 local function words(state)
 	--: is(state, State)
+	--: returns(String)
 	local count, at = state.count, state.at
 	local wrong = state.wrong
 	if wrong then return wrong end
@@ -123,10 +124,10 @@ local function words(state)
 	if not at then return all .. " found" end
 	return ("%d of "):format(at) .. all .. (state.said ~= "" and ": " .. state.said or "")
 end
---: is_function(words, { State }, { String })
 
 local function line_bar(self, editing, own)
 	--: is(self, Search); is(editing, Editing); is(own, looks.Sheet)
+	--: returns(things.Group)
 	local line = line_of(self)
 	line:shown()
 	return { kind = "group", key = "\0line", label = "Go to line in " .. self.name, look = own.search_bar or LOOK.search, children = {
@@ -142,10 +143,10 @@ local function line_bar(self, editing, own)
 		{ kind = "button", key = "close", look = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
 	} }
 end
---: is_function(line_bar, { Search, Editing, looks.Sheet }, { things.Group })
 
 function Search:bar(own)
 	--: is(own, looks.Sheet)
+	--: returns(Optional(things.Group))
 	self.changes:read("")
 	local searched = self.searched
 	if not searched then return nil end
@@ -192,7 +193,6 @@ function Search:bar(own)
 	rows[#rows + 1] = { kind = "group", key = "options", look = LOOK.search, children = options }
 	return { kind = "group", key = "\0searches", look = LOOK.rows, children = rows }
 end
---: is_function(Search.bar, { Search, looks.Sheet }, { Optional(things.Group) })
 
 M.Search = Search
 

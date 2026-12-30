@@ -16,6 +16,7 @@ local M = {}
 
 function M.new(path, saving)
 	--: is(path, String); is(saving, savings.Saving)
+	--: returns(Staying)
 	local known, noted = {}, changes.new()
 	--: is(known, List(Known))
 	for disk, name in (saving.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
@@ -23,6 +24,7 @@ function M.new(path, saving)
 	local function write(disk, one, done)
 		--: is(disk, String); is(done, Done)
 		--: is(one, Optional(Known))
+		--: returns()
 		local new, lines = {}, {}
 		--: is(new, List(Known)); is(lines, List(String))
 		for _, each in ipairs(known) do if each.disk ~= disk then new[#new + 1] = each end end
@@ -32,7 +34,6 @@ function M.new(path, saving)
 		noted:wrote(disk)
 		saving.replace(path, table.concat(lines), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
 	end
-	--: is_function(write, { String, Optional(Known), Done }, {})
 	local function has(disk)
 		--: is(disk, String)
 		noted:read(disk)
@@ -53,6 +54,5 @@ function M.new(path, saving)
 		write(disk, nil, done)
 	end, changes = noted }
 end
---: is_function(M.new, { String, savings.Saving }, { Staying })
 
 return M

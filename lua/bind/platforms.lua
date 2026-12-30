@@ -32,6 +32,7 @@ end
 
 local function linux(architecture)
 	--: is(architecture, String)
+	--: returns(Platform)
 	local defines = both(COMMON, LINUX, architecture)
 	if architecture == "aarch64" then
 		defines["__CHAR_UNSIGNED__"] = "1"
@@ -39,7 +40,6 @@ local function linux(architecture)
 	return { name = "linux-" .. architecture, system = "linux", architecture = architecture, long = 8, wide = 4, has_unsigned_characters = architecture == "aarch64",
 		defines = defines, directories = { "libc/" .. architecture .. "/", "libc/" } }
 end
---: is_function(linux, { String }, { Platform })
 
 local KNOWN = { ["linux-x86_64"] = linux("x86_64"), ["linux-aarch64"] = linux("aarch64"),
 	["windows-x86_64"] = { name = "windows-x86_64", system = "windows", architecture = "x86_64", long = 4, wide = 2, has_unsigned_characters = false,
@@ -48,8 +48,8 @@ local KNOWN = { ["linux-x86_64"] = linux("x86_64"), ["linux-aarch64"] = linux("a
 
 function platforms.find(name)
 	--: is(name, String)
+	--: returns(Platform)
 	return KNOWN[name] or error("unknown platform " .. name)
 end
---: is_function(platforms.find, { String }, { Platform })
 
 return platforms

@@ -33,6 +33,7 @@ local DATA = { { 273, 279 }, { 324, 325 }, { 513, 514 } }
 
 function M.open(s, is_file)
 	--: is(s, String); is(is_file, Boolean)
+	--: returns(Tiff)
 	local order = s:sub(1, 4)
 	if order ~= "II*\0" and order ~= "MM\0*" then error(order:find("^II%+") or order:find("^MM%z%+") and "BigTIFF isn't supported" or "it has no TIFF header", 0) end
 	local is_little = order == "II*\0"
@@ -40,6 +41,7 @@ function M.open(s, is_file)
 	local seen = {} --: is(seen, Set(Number))
 	local function read_list(at, name, from)
 		--: is(at, Number); is(name, String); is(from, Optional(Tag))
+		--: returns(Number)
 		-- Damaged and malicious files can have circles.
 		if seen[at] or #tiff.lists >= MOST_LISTS then return 0 end
 		seen[at] = true
@@ -70,7 +72,6 @@ function M.open(s, is_file)
 		end
 		return list.end_at + 3 <= #s and number(s, list.end_at, 4, is_little) or 0
 	end
-	--: is_function(read_list, { Number, String, Optional(Tag) }, { Number })
 	local at, count = number(s, 5, 4, is_little), 1
 	while at > 0 and count <= MOST_LISTS do
 		local here, name = at + 1, count == 1 and "Image" or not is_file and "Thumbnail" or "Page " .. count
@@ -80,10 +81,10 @@ function M.open(s, is_file)
 	end
 	return tiff
 end
---: is_function(M.open, { String, Boolean }, { Tiff })
 
 function M.find(tiff, name, wanted)
 	--: is(tiff, Tiff); is(name, String); is(wanted, Number)
+	--: returns(Optional(Tag))
 	for _, list in ipairs(tiff.lists) do
 		if list.name == name then
 			for _, tag in ipairs(list.tags) do if tag.number == wanted then return tag end end
@@ -92,10 +93,10 @@ function M.find(tiff, name, wanted)
 	end
 	return nil
 end
---: is_function(M.find, { Tiff, String, Number }, { Optional(Tag) })
 
 function M.fractions(tiff, tag)
 	--: is(tiff, Tiff); is(tag, Tag)
+	--: returns(List(Number))
 	local out, step, signed = {}, tag.kind == FRACTION and 4 or tag.kind == SIGNED_FRACTION and 4 or SIZES[tag.kind] or 1, SIGNED[tag.kind]
 	--: is(out, List(Number))
 	for i = 0, math.min(math.floor(tag.size / step), MOST_VALUES) - 1 do
@@ -105,7 +106,6 @@ function M.fractions(tiff, tag)
 	end
 	return out
 end
---: is_function(M.fractions, { Tiff, Tag }, { List(Number) })
 
 local function float(value, exponent_bits, fraction_bits)
 	--: is(value, Number); is(exponent_bits, Number); is(fraction_bits, Number)
@@ -119,6 +119,7 @@ end
 
 function M.numbers(tiff, tag)
 	--: is(tiff, Tiff); is(tag, Tag)
+	--: returns(List(Number))
 	local all = {} --: is(all, List(Number))
 	-- A double has more digits than one number can hold as an integer, so it's read in halves.
 	if tag.kind == 12 then
@@ -143,19 +144,19 @@ function M.numbers(tiff, tag)
 	end
 	return all
 end
---: is_function(M.numbers, { Tiff, Tag }, { List(Number) })
 
 function M.text(tiff, tag)
 	--: is(tiff, Tiff); is(tag, Tag)
+	--: returns(String)
 	local s = part(tiff.bytes, tag.at, tag.size)
 	return tag.kind == TEXT and (s:match("^%Z*") or "") or s
 end
---: is_function(M.text, { Tiff, Tag }, { String })
 
 --: Range = { from = Number, to = Number }
 
 function M.without(tiff, drops)
 	--: is(tiff, Tiff); is(drops, Function({ List_, Tag }, { Boolean }))
+	--: returns(List(bytes.Patch))
 	local s, is_little, patches, gone, kept = tiff.bytes, tiff.is_little, {}, {}, {}
 	--: is(patches, List(bytes.Patch)); is(gone, List(Range)); is(kept, List(Range))
 	local dropped = {} --: is(dropped, Set(Tag))
@@ -222,12 +223,11 @@ function M.without(tiff, drops)
 	end
 	return patches
 end
---: is_function(M.without, { Tiff, Function({ List_, Tag }, { Boolean }) }, { List(bytes.Patch) })
 
 function M.orientation(way)
 	--: is(way, Number)
+	--: returns(String)
 	return "MM\0*\0\0\0\8\0\1" .. write(M.ORIENTATION, 2, false) .. "\0\3\0\0\0\1" .. write(way, 2, false) .. "\0\0\0\0\0\0"
 end
---: is_function(M.orientation, { Number }, { String })
 
 return M

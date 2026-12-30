@@ -33,6 +33,7 @@ return function(memory)
 	local function blocks(bytes, count)
 		--: is(bytes, memories.Bytes)
 		--: is(count, Number)
+		--: returns()
 		local into = w:bytes()
 		for at = 0, count - 64, 64 do
 			into:copy(0, bytes, at, 64)
@@ -54,7 +55,6 @@ return function(memory)
 			h:set(6, tobit(h:get(6) + g)) h:set(7, tobit(h:get(7) + k))
 		end
 	end
-	--: is_function(blocks, { memories.Bytes, Number }, {})
 
 	return {
 		add = function(bytes, count)

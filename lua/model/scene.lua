@@ -123,16 +123,16 @@ local SIZES = { int8 = 1, uint8 = 1, int16 = 2, uint16 = 2, uint32 = 4, float32 
 
 function M.measure_component(kind)
 	--: is(kind, String)
+	--: returns(Optional(Number))
 	return SIZES[kind]
 end
---: is_function(M.measure_component, { String }, { Optional(Number) })
 
 function M.measure_element(view)
 	--: is(view, View)
+	--: returns(Optional(Number))
 	local size = SIZES[view.kind]
 	return size and size * view.parts
 end
---: is_function(M.measure_element, { View }, { Optional(Number) })
 
 function M.is_finite(numbers, count)
 	--: is(numbers, List(Number))
@@ -147,6 +147,7 @@ end
 function M.multiply(a, b)
 	--: is(a, List(Number))
 	--: is(b, List(Number))
+	--: returns(List(Number))
 	local product = {}
 	--: is(product, List(Number))
 	for column = 0, 3 do
@@ -157,13 +158,13 @@ function M.multiply(a, b)
 	end
 	return product
 end
---: is_function(M.multiply, { List(Number), List(Number) }, { List(Number) })
 
 -- A rotation that isn't of length 1 is brought to it, and one of length 0 turns nothing.
 function M.compose(translation, rotation, scale)
 	--: is(translation, List(Number))
 	--: is(rotation, List(Number))
 	--: is(scale, List(Number))
+	--: returns(List(Number))
 	local x, y, z, w = rotation[1] or 0, rotation[2] or 0, rotation[3] or 0, rotation[4] or 1
 	local length = math.sqrt(x * x + y * y + z * z + w * w)
 	if length > 0 and length < huge then
@@ -181,13 +182,13 @@ function M.compose(translation, rotation, scale)
 		translation[1] or 0, translation[2] or 0, translation[3] or 0, one,
 	}
 end
---: is_function(M.compose, { List(Number), List(Number), List(Number) }, { List(Number) })
 
 -- Walks down from the nodes without a parent with a list of its own, so the depth of the nodes doesn't matter. A node is
 -- entered once, through its parent, so this also ends for nodes that aren't a forest; those that no node without a
 -- parent leads to keep their own matrix.
 function M.calculate_world_matrices(scene)
 	--: is(scene, Scene)
+	--: returns(List(List(Number)))
 	local nodes, worlds, waiting, is_placed = scene.nodes, {}, {}, {}
 	--: is(worlds, List(List(Number)))
 	--: is(waiting, List(Number))
@@ -215,7 +216,6 @@ function M.calculate_world_matrices(scene)
 	end
 	return worlds
 end
---: is_function(M.calculate_world_matrices, { Scene }, { List(List(Number)) })
 
 local MOST_WHOLE = 2 ^ 53
 
@@ -227,13 +227,13 @@ end
 function M.is_within(view, size)
 	--: is(view, View)
 	--: is(size, Number)
+	--: returns(Boolean)
 	local component = SIZES[view.kind]
 	if not component or not (is_whole(view.at) and is_whole(view.stride) and is_whole(view.count) and is_whole(view.parts)) then return false end
 	local element = component * view.parts
 	if view.parts < 1 or view.parts > 16 or view.count < 1 or view.stride < element then return false end
 	return view.at <= size and element <= size - view.at and view.count - 1 <= floor((size - view.at - element) / view.stride)
 end
---: is_function(M.is_within, { View, Number }, { Boolean })
 
 -- Each reads one number at a byte of a memory, or gives nil for a float that is NaN or infinite.
 local READ = {
@@ -289,12 +289,12 @@ M.BOX = 128
 -- How many vertices are drawn for a primitive: three for each triangle.
 function M.count_drawn(primitive)
 	--: is(primitive, Primitive)
+	--: returns(Number)
 	local indices = primitive.indices
 	local count = indices and indices.count or primitive.count
 	if primitive.mode == "triangles" then return count - count % 3 end
 	return count >= 3 and 3 * (count - 2) or 0
 end
---: is_function(M.count_drawn, { Primitive }, { Number })
 --: is(MORE, More)
 
 -- For the process that passes a primitive's bytes on to a drawer, which is the only one that sees them all. The Scene may
@@ -311,6 +311,7 @@ end
 function M.check_primitive(primitive, bytes)
 	--: is(primitive, Primitive)
 	--: is(bytes, Map(Number, memories.View))
+	--: returns(Checking)
 	local result = MORE --: is(result, Checked)
 	local function damage(why)
 		--: is(why, String)
@@ -362,6 +363,7 @@ function M.check_primitive(primitive, bytes)
 
 	local function check_more(elements)
 		--: is(elements, Number)
+		--: returns(Checked)
 		if result.is ~= "more" then return result end
 		local left = elements
 		if indices and index_memory and read_index then
@@ -451,10 +453,8 @@ function M.check_primitive(primitive, bytes)
 		end
 		return result
 	end
-	--: is_function(check_more, { Number }, { Checked })
 
 	return { check_more = check_more }
 end
---: is_function(M.check_primitive, { Primitive, Map(Number, memories.View) }, { Checking })
 
 return M

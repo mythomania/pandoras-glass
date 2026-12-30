@@ -27,37 +27,37 @@ local reading = {}
 
 function reading.SossE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_oss)
 	from:struct()
 	local struct = { item1 = from:o(), item2 = from:s(), item3 = from:s() }
 	--: is(struct, Struct_oss)
 	return struct
 end
---: is_function(reading.SossE, { wire.Reader }, { Struct_oss })
 
 function reading.aSossE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_oss))
 	local list = wire.items(from, 8, reading.SossE)
 	--: is(list, List(Struct_oss))
 	return list
 end
---: is_function(reading.aSossE, { wire.Reader }, { List(Struct_oss) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function reading.SbSossEE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_bSossE)
 	from:struct()
 	local struct = { item1 = from:b(), item2 = reading.SossE(from) }
 	--: is(struct, Struct_bSossE)
 	return struct
 end
---: is_function(reading.SbSossEE, { wire.Reader }, { Struct_bSossE })
 
 function call.ActivatePlaylist(object, PlaylistId, options, done)
 	--: is(object, services.Object)
@@ -165,6 +165,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -179,7 +180,6 @@ local function read_onto(old, from)
 		ActivePlaylist = calls.newer(all.ActivePlaylist, old.ActivePlaylist)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

@@ -16,6 +16,7 @@ local M = {}
 function M.pieces(mark, on)
 	--: is(mark, String)
 	--: is(on, Function({ String }, {}))
+	--: returns(Reader)
 	local parts = {} --: is(parts, List(String))
 	local function push(bytes)
 		--: is(bytes, String)
@@ -37,10 +38,10 @@ function M.pieces(mark, on)
 	end
 	return { push = push, finish = finish }
 end
---: is_function(M.pieces, { String, Function({ String }, {}) }, { Reader })
 
 function M.fields(text)
 	--: is(text, String)
+	--: returns(Optional(Map(String, String)))
 	local found = {} --: is(found, Map(String, String))
 	local count = 0
 	for name, value in text:gmatch("([%w_%.%-]+)=%s*([^%s=]+)") do
@@ -49,7 +50,6 @@ function M.fields(text)
 	end
 	return count > 0 and found or nil
 end
---: is_function(M.fields, { String }, { Optional(Map(String, String)) })
 
 -- level: how the program itself calls it, or "" if it doesn't. is_passing: whether the program goes on to replace the line, so it
 -- says how far it is. done, all: how much of how much; percent. fields: see above
@@ -61,6 +61,7 @@ local LEVELS = { fatal = "error", error = "error", critical = "error", abort = "
 function M.said(text, is_passing)
 	--: is(text, String)
 	--: is(is_passing, Boolean)
+	--: returns(Said)
 	text = text:gsub("\27%[[%d;:?]*[A-Za-z]", ""):gsub("%s+$", "")
 	local low = text:lower()
 	local word = low:match("^%s*%[?(%a+)%]?:") or low:match("^[%w%._/%-]+: (%a+):") or low:match("^%s*(%a+)%s")
@@ -70,10 +71,10 @@ function M.said(text, is_passing)
 	return { text = text, level = level, is_passing = is_passing, done = done and tonumber(done) or nil, all = all and tonumber(all) or nil, percent = percent and tonumber(percent) or nil,
 		fields = M.fields(text) }
 end
---: is_function(M.said, { String, Boolean }, { Said })
 
 function M.progress(on)
 	--: is(on, Function({ Said }, {}))
+	--: returns(Reader)
 	local kept = ""
 	local function push(bytes)
 		--: is(bytes, String)
@@ -94,7 +95,6 @@ function M.progress(on)
 	end
 	return { push = push, finish = finish }
 end
---: is_function(M.progress, { Function({ Said }, {}) }, { Reader })
 
 -- form: "json", "xml", "csv", "yaml", "toml", "tsv", "zero" (names or records that end with a zero byte), or "lines" for what a program calls
 -- machine-readable. words: what asks for it; there may be a value missing, which `needs` names. from: the option that says so
@@ -178,6 +178,7 @@ end
 function M.format(fields, mark)
 	--: is(fields, List(description.Named))
 	--: is(mark, String)
+	--: returns(Format)
 	local parts = {}
 	for index, field in ipairs(fields) do parts[index] = field.name end
 	local text = table.concat(parts, mark)
@@ -195,6 +196,5 @@ function M.format(fields, mark)
 	end
 	return { text = text, read = read }
 end
---: is_function(M.format, { List(description.Named), String }, { Format })
 
 return M

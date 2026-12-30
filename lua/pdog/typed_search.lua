@@ -23,6 +23,7 @@ local UNITS = { [""] = 1, s = 1, sec = 1, min = 60, m = 60, h = 3600 } --: is(UN
 -- "90", "90s", "10min", "1.5h", "1:30", "1:02:03" -> seconds; without a unit, the number as it is.
 local function amount(text)
 	--: is(text, String)
+	--: returns(Optional(Number))
 	local hours, minutes, seconds = text:match("^(%d+):(%d%d):(%d%d)$")
 	if hours then return (tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60 + (tonumber(seconds) or 0) end
 	minutes, seconds = text:match("^(%d+):(%d%d)$")
@@ -32,12 +33,12 @@ local function amount(text)
 	local n = tonumber(number or "")
 	return n and times and n * times or nil
 end
---: is_function(amount, { String }, { Optional(Number) })
 
 -- Comparisons are read in one place, for these and for the properties that people set (finding.property_kind's `compared`): a typed number stands for itself and
 -- what is within its slack of it.
 local function measured(key, value)
 	--: is(key, String); is(value, String)
+	--: returns(Optional(List(property.Condition)))
 	local known = NUMBERS[key]
 	local bounds = known and property_kind.compared(value, function(text)
 		--: is(text, String)
@@ -47,14 +48,13 @@ local function measured(key, value)
 	end)
 	return known and bounds and property_kind.numbers(known.name, bounds) or nil
 end
---: is_function(measured, { String, String }, { Optional(List(property.Condition)) })
 
 local function taken(value)
 	--: is(value, String)
+	--: returns(Optional(List(property.Condition)))
 	local name, bounds = NAMES.taken, property_kind.compared(value, property_kind.span)
 	return name and bounds and property_kind.times(name, bounds) or nil
 end
---: is_function(taken, { String }, { Optional(List(property.Condition)) })
 
 return function(text, kind_of)
 	--: is(text, String); is(kind_of, Optional(Function({ String }, { Optional(property_kind.Kind) })))

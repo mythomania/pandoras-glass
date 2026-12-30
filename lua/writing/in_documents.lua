@@ -11,6 +11,7 @@ local M = {}
 --: Laid = { block = documents.TextBlock, from_byte = Number }
 function M.list_problems(tools, helper, blocks, told)
 	--: is(tools, results.Tools); is(helper, helpers.Helper); is(blocks, List(documents.Block)); is(told, results.Told(List(ProblemInDocument)))
+	--: returns(results.Running)
 	local laid, out, length = {}, {}, 0
 	--: is(laid, List(Laid)); is(out, List(String))
 	for _, block in ipairs(documents.texts(blocks)) do
@@ -54,6 +55,5 @@ function M.list_problems(tools, helper, blocks, told)
 	end))
 	return steps.running
 end
---: is_function(M.list_problems, { results.Tools, helpers.Helper, List(documents.Block), results.Told(List(ProblemInDocument)) }, { results.Running })
 
 return M

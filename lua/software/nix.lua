@@ -63,13 +63,14 @@ local DEEPEST, LOOKED_AT = 4, 16
 
 local function quoted(text)
 	--: is(text, String)
+	--: returns(String)
 	return "'" .. text:gsub("'", "''") .. "'"
 end
---: is_function(quoted, { String }, { String })
 
 -- "firefox-128.0.3-man" -> "firefox", "128.0.3", "man".
 local function named(rest)
 	--: is(rest, String)
+	--: returns(String, Optional(String), Optional(String))
 	local output = rest:match("%-(%a+)$")
 	local base = output and OUTPUTS[output] and rest:sub(1, -#output - 2) or rest
 	if base == rest then output = nil end
@@ -77,7 +78,6 @@ local function named(rest)
 	if not from then return base, nil, output end
 	return base:sub(1, from - 1), base:sub(from + 1), output
 end
---: is_function(named, { String }, { String, Optional(String), Optional(String) })
 
 return function(o)
 	--: is(o, Options)
@@ -87,21 +87,22 @@ return function(o)
 	-- The path in the store that a path leads to, without the root; nil: none.
 	local function stored(path)
 		--: is(path, String)
+		--: returns(Optional(String))
 		local real = disk.real(path)
 		local inside = real and real:sub(1, #root) == root and real:sub(#root + 1) or real
 		local name = inside and inside:sub(1, #store + 1) == store .. "/" and inside:sub(#store + 2):match("^[^/]+")
 		return name and store .. "/" .. name or nil
 	end
-	--: is_function(stored, { String }, { Optional(String) })
 
 	local function leads_out(at, of)
 		--: is(at, String); is(of, String)
+		--: returns(Boolean)
 		local real = disk.real(at)
 		return real ~= nil and real ~= at and real:sub(1, #of + 1) ~= of .. "/"
 	end
-	--: is_function(leads_out, { String, String }, { Boolean })
 	local function is_environment(path)
 		--: is(path, String)
+		--: returns(Boolean)
 		local full = root .. path
 		local is_any = false
 		for _, name in ipairs(disk.list(full) or {}) do
@@ -117,11 +118,11 @@ return function(o)
 		end
 		return is_any
 	end
-	--: is_function(is_environment, { String }, { Boolean })
 
 	-- What a profile's manifest names, each with where it's from.
 	local function elements_of(top)
 		--: is(top, String)
+		--: returns(List(String), Map(String, String))
 		local paths, from = {}, {} --: is(paths, List(String)); is(from, Map(String, String))
 		local text = disk.read_file(root .. top .. "/manifest.json")
 		local read = text and json.read(text)
@@ -145,10 +146,10 @@ return function(o)
 		for path in (disk.read_file(root .. top .. "/manifest.nix") or ""):gmatch('outPath = "([^"]+)"') do paths[#paths + 1] = path end
 		return paths, from
 	end
-	--: is_function(elements_of, { String }, { List(String), Map(String, String) })
 
 	local function packages_of(top, paths, by_path)
 		--: is(top, String); is(paths, Map(Number, Path)); is(by_path, Map(String, Number))
+		--: returns(List(sources.Package))
 		local asked, environments, from = {}, { [top] = true }, {} --: is(asked, Set(String)); is(environments, Set(String)); is(from, Map(String, String))
 		-- What a manifest lists itself, not through an environment.
 		local recorded = {} --: is(recorded, Set(String))
@@ -237,7 +238,6 @@ return function(o)
 		end
 		return packages
 	end
-	--: is_function(packages_of, { String, Map(Number, Path), Map(String, Number) }, { List(sources.Package) })
 
 	local own = { id = o.id, name = o.name, list = function(told)
 		--: is(told, results.Told(results.WithLosses(List(sources.Package))))

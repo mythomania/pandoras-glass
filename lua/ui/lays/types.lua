@@ -23,22 +23,22 @@ local M = {}
 -- Formats a number for a style sheet, with at most four digits after the point.
 function M.number(x)
 	--: is(x, Number)
+	--: returns(String)
 	return tostring(math.floor(x * 10000 + 0.5) / 10000)
 end
---: is_function(M.number, { Number }, { String })
 
 function M.percent(x)
 	--: is(x, Number)
+	--: returns(String)
 	return x == 0 and "0" or M.number(x * 100) .. "%"
 end
---: is_function(M.percent, { Number }, { String })
 
 -- Formats a length for a style sheet.
 function M.rem(x)
 	--: is(x, Number)
+	--: returns(String)
 	if x == 0 then return "0" end
 	return (M.number(x):gsub("^(-?)0%.", "%1.")) .. "rem"
 end
---: is_function(M.rem, { Number }, { String })
 
 return M

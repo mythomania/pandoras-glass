@@ -13,12 +13,12 @@ local M = {}
 
 local function set(words)
 	--: is(words, String)
+	--: returns(Set(String))
 	local own = {}
 	--: is(own, Set(String))
 	for word in words:gmatch("%S+") do own[word] = true end
 	return own
 end
---: is_function(set, { String }, { Set(String) })
 local EMPTY = set("area base br col embed hr img input link meta param source track wbr")
 local RAW = set("script style")
 local PLAIN = set("textarea title")
@@ -40,6 +40,7 @@ local WINDOWS = { [128] = 8364, [130] = 8218, [131] = 402, [132] = 8222, [133] =
 
 local function utf8(number)
 	--: is(number, Number)
+	--: returns(String)
 	local code = WINDOWS[number] or number
 	if code == 0 or code > 0x10FFFF or code >= 0xD800 and code < 0xE000 then code = 0xFFFD end
 	if code < 128 then return string.char(code) end
@@ -47,10 +48,10 @@ local function utf8(number)
 	if code < 65536 then return string.char(224 + math.floor(code / 4096), 128 + math.floor(code / 64) % 64, 128 + code % 64) end
 	return string.char(240 + math.floor(code / 262144), 128 + math.floor(code / 4096) % 64, 128 + math.floor(code / 64) % 64, 128 + code % 64)
 end
---: is_function(utf8, { Number }, { String })
 
 function M.reader(names)
 	--: is(names, String)
+	--: returns(Function({ String }, { Element }))
 	local characters, short = {}, {}
 	--: is(characters, Map(String, String)); is(short, Set(String))
 	for name, mark, numbers in names:gmatch("\n(%w+)(%*?) ([%d ]+)") do
@@ -62,6 +63,7 @@ function M.reader(names)
 	local function plain(text, is_attribute)
 		--: is(text, String)
 		--: is(is_attribute, Boolean)
+		--: returns(String)
 		if not text:find("&", 1, true) then return text end
 		return (text:gsub("&(#?%w+)(;?)(=?)", function(name, ending, after)
 			--: is(name, String); is(ending, String); is(after, String)
@@ -81,15 +83,16 @@ function M.reader(names)
 			return "&" .. name .. ending .. after
 		end))
 	end
-	--: is_function(plain, { String, Boolean }, { String })
 
 	return function(text)
 		--: is(text, String)
 		local root = xml.element("", "")
 		local open, at = { root }, 1
 		--: is(open, List(Element))
-		local function last() return open[#open] or root end
-		--: is_function(last, {}, { Element })
+		local function last()
+			--: returns(Element)
+			return open[#open] or root
+		end
 		local function add_text(content)
 			--: is(content, String)
 			if content == "" then return end
@@ -100,13 +103,13 @@ function M.reader(names)
 		local function end_one(names_of, walls)
 			--: is(names_of, Set(String))
 			--: is(walls, Set(String))
+			--: returns()
 			for i = #open, 2, -1 do
 				local own = open[i]
 				if not own or walls[own.name] then return end
 				if names_of[own.name] then return close_until(i) end
 			end
 		end
-		--: is_function(end_one, { Set(String), Set(String) }, {})
 		local P = set("p")
 		local folded = nil
 		--: is(folded, Optional(String))
@@ -200,25 +203,26 @@ function M.reader(names)
 		return root
 	end
 end
---: is_function(M.reader, { String }, { Function({ String }, { Element }) })
 
 function M.each(element, hear)
 	--: is(element, Element)
 	--: is(hear, Function({ Element }, { Optional(Boolean) }))
+	--: returns()
 	for _, node in ipairs(element.nodes) do
 		if node.is == "text" then continue end
 		if not hear(node.element) then M.each(node.element, hear) end
 	end
 end
---: is_function(M.each, { Element, Function({ Element }, { Optional(Boolean) }) }, {})
 
 function M.text(element)
 	--: is(element, Element)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	local function go(own, is_pre)
 		--: is(own, Element)
 		--: is(is_pre, Boolean)
+		--: returns()
 		for _, node in ipairs(own.nodes) do
 			if node.is == "text" then
 				-- Breaks that count are \1 and blanks \2, until all is there.
@@ -235,10 +239,8 @@ function M.text(element)
 			end
 		end
 	end
-	--: is_function(go, { Element, Boolean }, {})
 	go(element, element.name == "pre")
 	return (table.concat(parts):gsub("[ \t]*\1[ \t]*", "\1"):gsub("\1+", "\n"):gsub(" *\t *", "\t"):gsub("  +", " "):gsub("^%s+", ""):gsub("%s+$", ""):gsub("\2", " "))
 end
---: is_function(M.text, { Element }, { String })
 
 return M

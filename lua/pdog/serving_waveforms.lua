@@ -17,6 +17,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local function levels_of(peaks)
 	--: is(peaks, films.Peaks)
+	--: returns(List(Number))
 	local out, pairs, count, columns = {}, peaks.pairs, peaks.count, waveforms.COLUMNS --: is(out, List(Number))
 	for column = 0, columns - 1 do
 		local low, high = 127, -127
@@ -28,10 +29,10 @@ local function levels_of(peaks)
 	end
 	return out
 end
---: is_function(levels_of, { films.Peaks }, { List(Number) })
 
 function M.new(o)
 	--: is(o, Options)
+	--: returns(waveforms.Waveforms)
 	local own = { read = function(file, told)
 		local path, is_told = o.path_of(file), false
 		if not path then
@@ -52,6 +53,5 @@ function M.new(o)
 	end } --: is(own, waveforms.Waveforms)
 	return own
 end
---: is_function(M.new, { Options }, { waveforms.Waveforms })
 
 return M

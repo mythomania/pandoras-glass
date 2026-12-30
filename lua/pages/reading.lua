@@ -30,6 +30,7 @@ local function form_of(element, base, labels, at)
 	--: is(base, addresses.Address)
 	--: is(labels, Map(String, String))
 	--: is(at, Number)
+	--: returns(SeenForm)
 	local own, button = element.attributes, nil
 	--: is(button, Optional(String))
 	local fields, parts, radios = {}, {}, {}
@@ -47,6 +48,7 @@ local function form_of(element, base, labels, at)
 	local function look(inner, label)
 		--: is(inner, xml.Element)
 		--: is(label, String)
+		--: returns()
 		html.each(inner, function(one)
 			local said = one.attributes
 			local name, kind = said.name or "", (said.type or "text"):lower()
@@ -104,16 +106,15 @@ local function form_of(element, base, labels, at)
 			return false
 		end)
 	end
-	--: is_function(look, { xml.Element, String }, {})
 	look(element, "")
 	return { at = at, name = own.name or own.id or "", button = button or "", method = (own.method or "get"):upper() == "POST" and "POST" or "GET", address = own.action and own.action ~= "" and addresses.inside(base, own.action) or base,
 		media = (own.enctype or ""):lower(), fields = fields, parts = parts }
 end
---: is_function(form_of, { xml.Element, addresses.Address, Map(String, String), Number }, { SeenForm })
 
 function M.reading(root, address)
 	--: is(root, xml.Element)
 	--: is(address, addresses.Address)
+	--: returns(Seen)
 	local seen = { title = "", language = "", text = html.text(root), links = {}, feeds = {}, facts = facts_of.of(root), forms = {} } --: is(seen, Seen)
 	local base, labels, forms = address, {}, {}
 	--: is(labels, Map(String, String)); is(forms, List(xml.Element))
@@ -140,11 +141,11 @@ function M.reading(root, address)
 	for i, one in ipairs(forms) do seen.forms[i] = form_of(one, base, labels, i) end
 	return seen
 end
---: is_function(M.reading, { xml.Element, addresses.Address }, { Seen })
 
 function M.with(form, answers)
 	--: is(form, SeenForm)
 	--: is(answers, List(pages.Answer))
+	--: returns(Optional(List(Pair)), Optional(String))
 	local given, all = {}, {}
 	--: is(given, Map(pages.Field, List(String))); is(all, List(Pair))
 	for _, one in ipairs(answers) do
@@ -177,6 +178,5 @@ function M.with(form, answers)
 	end
 	return all, nil
 end
---: is_function(M.with, { SeenForm, List(pages.Answer) }, { Optional(List(Pair)), Optional(String) })
 
 return M

@@ -23,6 +23,7 @@ end
 
 local function is_same(marks, others)
 	--: is(marks, List(colorers.Mark)); is(others, List(colorers.Mark))
+	--: returns(Boolean)
 	if #marks ~= #others then return false end
 	for i, one in ipairs(marks) do
 		local other = others[i]
@@ -30,7 +31,6 @@ local function is_same(marks, others)
 	end
 	return true
 end
---: is_function(is_same, { List(colorers.Mark), List(colorers.Mark) }, { Boolean })
 
 function Coloring:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)

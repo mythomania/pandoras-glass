@@ -20,30 +20,31 @@ local M = {}
 
 local function applied(text, all)
 	--: is(text, String); is(all, List(edits.Part))
+	--: returns(String)
 	local sorted = { unpack(all) } --: is(sorted, List(edits.Part))
 	table.sort(sorted, function(a, b) return a.pos > b.pos end)
 	for _, one in ipairs(sorted) do text = text:sub(1, one.pos) .. one.inserted .. text:sub(one.pos + #one.removed + 1) end
 	return text
 end
---: is_function(applied, { String, List(edits.Part) }, { String })
 
 -- What is in the file's one record.
 local function top_of(doc)
 	--: is(doc, Doc)
+	--: returns(Optional(Inside))
 	local one = doc.inside(language.WHOLE, "").entry(1)
 	return one and one.kind == "record" and doc.inside(one.value_from, one.key) or nil
 end
---: is_function(top_of, { Doc }, { Optional(Inside) })
 
 local function named(inside, name)
 	--: is(inside, Inside); is(name, String)
+	--: returns(Optional(Entry))
 	for _, one in ipairs(language.entries(inside)) do if one.name == name then return one end end
 	return nil
 end
---: is_function(named, { Inside, String }, { Optional(Entry) })
 
 function M.put(spoken, text, names, piece)
 	--: is(spoken, Language); is(text, String); is(names, List(String)); is(piece, String)
+	--: returns(Optional(String), Optional(String))
 	local doc = language.read_text(spoken, text)
 	local inside = top_of(doc)
 	-- An empty file is a record in TOML, but nothing in JSON.
@@ -67,11 +68,11 @@ function M.put(spoken, text, names, piece)
 		if i < #names then
 			local function around(sign)
 				--: is(sign, String)
+				--: returns(Optional(List(language.New)), Optional(String))
 				local out = source
 				for j = #names, i, -1 do out = "{ " .. parts.quoted(names[j] or "") .. sign .. out .. " }" end
 				return spoken.pieces(out, true)
 			end
-			--: is_function(around, { String }, { Optional(List(language.New)), Optional(String) })
 			local wrapped, why = around(": ")
 			if not wrapped then wrapped = around(" = ") end
 			local whole = wrapped and wrapped[1]
@@ -85,10 +86,10 @@ function M.put(spoken, text, names, piece)
 	end
 	return nil, parts.FAILED
 end
---: is_function(M.put, { Language, String, List(String), String }, { Optional(String), Optional(String) })
 
 function M.append(spoken, text, names, pieces)
 	--: is(spoken, Language); is(text, String); is(names, List(String)); is(pieces, List(String))
+	--: returns(Optional(String), Optional(String))
 	local doc = language.read_text(spoken, text)
 	local inside = top_of(doc)
 	for i, name in ipairs(names) do
@@ -108,10 +109,10 @@ function M.append(spoken, text, names, pieces)
 	if not edit then return nil, why end
 	return applied(text, edit.parts), nil
 end
---: is_function(M.append, { Language, String, List(String), List(String) }, { Optional(String), Optional(String) })
 
 function M.drop(spoken, text, names)
 	--: is(spoken, Language); is(text, String); is(names, List(String))
+	--: returns(Optional(String), Optional(String))
 	local doc = language.read_text(spoken, text)
 	local inside, gone = top_of(doc), nil --: is(gone, Optional(Entry))
 	for i, name in ipairs(names) do
@@ -126,10 +127,10 @@ function M.drop(spoken, text, names)
 	if not edit then return nil, why end
 	return applied(text, edit.parts), nil
 end
---: is_function(M.drop, { Language, String, List(String) }, { Optional(String), Optional(String) })
 
 function M.differences(spoken, before, after)
 	--: is(spoken, Language); is(before, String); is(after, String)
+	--: returns(Optional(List(Difference)))
 	local a, b = language.read_text(spoken, before), language.read_text(spoken, after)
 	local from, to = top_of(a), top_of(b)
 	-- As in M.put.
@@ -146,13 +147,14 @@ function M.differences(spoken, before, after)
 	-- x: nil if there was no such record.
 	local function compare(x, y, names)
 		--: is(x, Optional(Inside)); is(y, Inside); is(names, List(String))
+		--: returns()
 		local function at(name)
 			--: is(name, String)
+			--: returns(List(String))
 			local own = { unpack(names) } --: is(own, List(String))
 			own[#own + 1] = name
 			return own
 		end
-		--: is_function(at, { String }, { List(String) })
 		for _, one in ipairs(x and language.entries(x) or {}) do
 			local name = one.name or ""
 			if not named(y, name) then out[#out + 1] = { names = at(name), piece = nil } end
@@ -168,11 +170,9 @@ function M.differences(spoken, before, after)
 			end
 		end
 	end
-	--: is_function(compare, { Optional(Inside), Inside, List(String) }, {})
 	compare(from, to, {})
 	return out
 end
---: is_function(M.differences, { Language, String, String }, { Optional(List(Difference)) })
 
 local function is_within(a, b)
 	--: is(a, List(String)); is(b, List(String))
@@ -182,6 +182,7 @@ end
 
 function M.join(spoken, base, mine, theirs)
 	--: is(spoken, Language); is(base, String); is(mine, String); is(theirs, String)
+	--: returns(Optional(String), List(Difference))
 	local own, others = M.differences(spoken, base, mine), M.differences(spoken, base, theirs)
 	if not own or not others then return nil, {} end
 	local both, text = {}, theirs --: is(both, List(Difference))
@@ -201,6 +202,5 @@ function M.join(spoken, base, mine, theirs)
 	end
 	return text, both
 end
---: is_function(M.join, { Language, String, String, String }, { Optional(String), List(Difference) })
 
 return M

@@ -42,14 +42,14 @@ local BYTES = { is = "bytes" }
 --: is(BYTES, Type)
 local function time(format)
 	--: is(format, String)
+	--: returns(Type)
 	return { is = "text", format = format }
 end
---: is_function(time, { String }, { Type })
 local function any_fields(others)
 	--: is(others, Type)
+	--: returns(Type)
 	return { is = "record", fields = {}, others = others }
 end
---: is_function(any_fields, { Type }, { Type })
 
 local function plain(text)
 	--: is(text, Optional(String))
@@ -58,6 +58,7 @@ end
 
 function M.read(document)
 	--: is(document, Json)
+	--: returns(Optional(Read), Optional(String))
 	local shapes = fields_of((fields_of(document) or NONE).shapes)
 	if not shapes then return nil, "no shapes" end
 	local service_id, service = "", NONE
@@ -94,6 +95,7 @@ function M.read(document)
 	local function type_of(id, member)
 		--: is(id, String)
 		--: is(member, Fields)
+		--: returns(Type)
 		local shape = fields_of(shapes[id]) or NONE
 		local kind = text_of(shape.type) or WORD[id] or "?"
 		if kind == "structure" or kind == "union" or kind == "list" or kind == "set" or kind == "map" or kind == "enum" then
@@ -130,11 +132,11 @@ function M.read(document)
 		gaps[#gaps + 1] = { place = short(id), what = "an unknown kind: " .. kind }
 		return types.anything("an unknown kind: " .. kind)
 	end
-	--: is_function(type_of, { String, Fields }, { Type })
 
 	-- The fields of a structure. What its members are called on the way is only of use in XML; JSON's jsonName is taken as the name itself.
 	local function record_of(id)
 		--: is(id, String)
+		--: returns(List(types.Field))
 		local shape = fields_of(shapes[id]) or NONE
 		local own = {}
 		--: is(own, List(types.Field))
@@ -160,7 +162,6 @@ function M.read(document)
 		end
 		return own
 	end
-	--: is_function(record_of, { String }, { List(types.Field) })
 
 	local function finish_names()
 		while #waiting > 0 do
@@ -192,6 +193,7 @@ function M.read(document)
 	--: is(found, List(String)); is(seen, Set(String))
 	local function collect(own)
 		--: is(own, Fields)
+		--: returns()
 		for _, key in ipairs({ "operations", "collectionOperations" }) do
 			for _, one in ipairs(items_of(own[key]) or {}) do found[#found + 1] = target(one) end
 		end
@@ -206,7 +208,6 @@ function M.read(document)
 			end
 		end
 	end
-	--: is_function(collect, { Fields }, {})
 	collect(service)
 	table.sort(found)
 
@@ -326,6 +327,7 @@ function M.read(document)
 					--: is(before, String)
 					--: is(one, Json)
 					--: is(type_, Type)
+					--: returns()
 					local own = types.flat(type_, names)
 					local record, listed = types.as_record(own), types.as_list(own)
 					local fields, items = fields_of(one), items_of(one)
@@ -347,7 +349,6 @@ function M.read(document)
 						for i, item in ipairs(items) do add(before .. "." .. i, item, listed and listed.of or types.anything("")) end
 					else parts[#parts + 1] = http.escape(before) .. "=" .. http.escape(xml_values.word(one)) end
 				end
-				--: is_function(add, { String, Json, Type }, {})
 				add("", value, { is = "record", fields = takes, others = nil })
 				return table.concat(parts, "&")
 			end }
@@ -381,6 +382,7 @@ function M.read(document)
 	local function failure(head, body)
 		--: is(head, http.Head)
 		--: is(body, String)
+		--: returns(Optional(services.Outcome))
 		local code, why = head.headers["x-amzn-errortype"], ""
 		local value = { is = "null" }
 		--: is(value, Json)
@@ -410,11 +412,9 @@ function M.read(document)
 		if is_passing[name] then return { is = "not now", why = name .. ": " .. why, after_ms = nil } end
 		return { is = "refused", code = name, why = why, value = value }
 	end
-	--: is_function(failure, { http.Head, String }, { Optional(services.Outcome) })
 	local title = text_of(own_traits["smithy.api#title"])
 	return { about = { name = title or short(service_id), about = plain(text_of(own_traits["smithy.api#documentation"])), operations = operations, names = names, gaps = gaps }, routes = list,
 		signs_as = text_of((fields_of(own_traits["aws.auth#sigv4"]) or NONE).name), failure = failure }
 end
---: is_function(M.read, { Json }, { Optional(Read), Optional(String) })
 
 return M

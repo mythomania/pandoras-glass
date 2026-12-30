@@ -45,36 +45,39 @@ end
 
 local function days_watcher(watcher)
 	--: is(watcher, Watcher)
+	--: returns(days_watched.Watcher)
 	return {  }
 end
---: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
 local function kind_days_Day(watcher)
 	--: is(watcher, Watcher)
 	return days_watched.kinds.Day(days_watcher(watcher))
 end
 
 function kinds.DueDay(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.DueDay, task.DueDay))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.DueDay, { Watcher }, { watching.Kind(task.DueDay, task.DueDay) })
 function texts.DueDay(value)
 	--: is(value, task.DueDay)
 	return watching.fields("DueDay", watching.field("day", days_watched.texts.Day(value.day)))
 end
 
 function kinds.DueTime(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.DueTime, task.DueTime))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.DueTime, { Watcher }, { watching.Kind(task.DueTime, task.DueTime) })
 function texts.DueTime(value)
 	--: is(value, task.DueTime)
 	return watching.fields("DueTime", watching.field("unix_seconds", watching.number_text(value.unix_seconds)) .. watching.field("zone_name", watching.optional_text(watching.quoted)(value.zone_name)))
 end
 
 function kinds.Due(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.Due, task.Due))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Due, { Watcher }, { watching.Kind(task.Due, task.Due) })
 function texts.Due(value)
 	--: is(value, task.Due)
 		if value.is == "day" then return texts.DueDay(value)
@@ -82,9 +85,10 @@ function texts.Due(value)
 end
 
 function kinds.Priority(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.Priority, task.Priority))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Priority, { Watcher }, { watching.Kind(task.Priority, task.Priority) })
 function texts.Priority(value)
 	--: is(value, task.Priority)
 	return watching.quoted(value)
@@ -92,20 +96,22 @@ end
 
 function kinds.Task(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.Task, Task))
 	local function note(value)
 		--: is(value, task.Task)
+		--: returns(Task)
 		local own = { key = value.key, title = watching.content(keeps(watcher, "Task.title")).note(value.title), notes = watching.content(keeps(watcher, "Task.notes")).note(value.notes), due = value.due, priority = value.priority, labels = value.labels, is_done = value.is_done, done_at_unix_seconds = value.done_at_unix_seconds, comes_back = value.comes_back, parts = watching.list(kinds.Task(watcher)).note(value.parts), finish = value.finish, reopen = value.reopen, change = value.change, add_part = value.add_part, remove = value.remove } --: is(own, Task)
 		if keeps(watcher, "Task.notes") and keeps(watcher, "Task.title") then Task_whole[own] = value end
 		return own
 	end
-	--: is_function(note, { task.Task }, { Task })
 	local function unwrap(value)
 		--: is(value, task.Task)
+		--: returns(task.Task)
 		return Task_originals[value] or value
 	end
-	--: is_function(unwrap, { task.Task }, { task.Task })
 	local function wrap(value)
 		--: is(value, task.Task)
+		--: returns(task.Task)
 		local own_finish = value.finish
 		local own_reopen = value.reopen
 		local own_change = value.change
@@ -155,10 +161,8 @@ function kinds.Task(watcher)
 		Task_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { task.Task }, { task.Task })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.Task, { Watcher }, { watching.Kind(task.Task, Task) })
 function texts.Task(value)
 	--: is(value, Task)
 	return watching.fields("Task", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("comes_back", watching.boolean_text(value.comes_back)) .. watching.field("parts", watching.list_text(texts.Task)(value.parts)))
@@ -173,15 +177,15 @@ end
 
 function kinds.TaskChanges(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskChanges, TaskChanges))
 	local function note(value)
 		--: is(value, task.TaskChanges)
+		--: returns(TaskChanges)
 		local own = { title = watching.optional(watching.content(keeps(watcher, "TaskChanges.title"))).note(value.title), notes = watching.optional(watching.content(keeps(watcher, "TaskChanges.notes"))).note(value.notes), due = value.due, is_without_due = value.is_without_due, priority = value.priority, is_without_priority = value.is_without_priority, labels = value.labels } --: is(own, TaskChanges)
 		return own
 	end
-	--: is_function(note, { task.TaskChanges }, { TaskChanges })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TaskChanges, { Watcher }, { watching.Kind(task.TaskChanges, TaskChanges) })
 function texts.TaskChanges(value)
 	--: is(value, TaskChanges)
 	return watching.fields("TaskChanges", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("notes", watching.optional_text(watching.content_text)(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("is_without_due", watching.optional_text(watching.boolean_text)(value.is_without_due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("is_without_priority", watching.optional_text(watching.boolean_text)(value.is_without_priority)) .. watching.field("labels", watching.optional_text(watching.list_text(watching.quoted))(value.labels)))
@@ -189,33 +193,35 @@ end
 
 function kinds.NewTask(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.NewTask, NewTask))
 	local function note(value)
 		--: is(value, task.NewTask)
+		--: returns(NewTask)
 		local own = { title = watching.content(keeps(watcher, "NewTask.title")).note(value.title), notes = watching.content(keeps(watcher, "NewTask.notes")).note(value.notes), due = value.due, priority = value.priority, labels = value.labels, comes_back_after = value.comes_back_after } --: is(own, NewTask)
 		return own
 	end
-	--: is_function(note, { task.NewTask }, { NewTask })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewTask, { Watcher }, { watching.Kind(task.NewTask, NewTask) })
 function texts.NewTask(value)
 	--: is(value, NewTask)
 	return watching.fields("NewTask", watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("comes_back_after", watching.optional_text(texts.ComesBack)(value.comes_back_after)))
 end
 
 function kinds.TimeUnit(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.TimeUnit, task.TimeUnit))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.TimeUnit, { Watcher }, { watching.Kind(task.TimeUnit, task.TimeUnit) })
 function texts.TimeUnit(value)
 	--: is(value, task.TimeUnit)
 	return watching.quoted(value)
 end
 
 function kinds.ComesBack(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(task.ComesBack, task.ComesBack))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.ComesBack, { Watcher }, { watching.Kind(task.ComesBack, task.ComesBack) })
 function texts.ComesBack(value)
 	--: is(value, task.ComesBack)
 	return watching.fields("ComesBack", watching.field("unit", texts.TimeUnit(value.unit)) .. watching.field("every", watching.number_text(value.every)))
@@ -223,28 +229,28 @@ end
 
 function kinds.TaskAdded(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskAdded, TaskAdded))
 	local function note(value)
 		--: is(value, task.TaskAdded)
+		--: returns(TaskAdded)
 		local own = { is = "added", task = kinds.Task(watcher).note(value.task) } --: is(own, TaskAdded)
 		return own
 	end
-	--: is_function(note, { task.TaskAdded }, { TaskAdded })
 	local function unwrap(value)
 		--: is(value, task.TaskAdded)
+		--: returns(task.TaskAdded)
 		return { is = "added", task = kinds.Task(watcher).unwrap(value.task) }
 	end
-	--: is_function(unwrap, { task.TaskAdded }, { task.TaskAdded })
 	local function wrap(value)
 		--: is(value, task.TaskAdded)
+		--: returns(task.TaskAdded)
 		return {
 			is = "added",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	--: is_function(wrap, { task.TaskAdded }, { task.TaskAdded })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TaskAdded, { Watcher }, { watching.Kind(task.TaskAdded, TaskAdded) })
 function texts.TaskAdded(value)
 	--: is(value, TaskAdded)
 	return watching.fields("TaskAdded", watching.field("task", texts.Task(value.task)))
@@ -257,28 +263,28 @@ end
 
 function kinds.TaskChanged(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskChanged, TaskChanged))
 	local function note(value)
 		--: is(value, task.TaskChanged)
+		--: returns(TaskChanged)
 		local own = { is = "changed", task = kinds.Task(watcher).note(value.task) } --: is(own, TaskChanged)
 		return own
 	end
-	--: is_function(note, { task.TaskChanged }, { TaskChanged })
 	local function unwrap(value)
 		--: is(value, task.TaskChanged)
+		--: returns(task.TaskChanged)
 		return { is = "changed", task = kinds.Task(watcher).unwrap(value.task) }
 	end
-	--: is_function(unwrap, { task.TaskChanged }, { task.TaskChanged })
 	local function wrap(value)
 		--: is(value, task.TaskChanged)
+		--: returns(task.TaskChanged)
 		return {
 			is = "changed",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	--: is_function(wrap, { task.TaskChanged }, { task.TaskChanged })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TaskChanged, { Watcher }, { watching.Kind(task.TaskChanged, TaskChanged) })
 function texts.TaskChanged(value)
 	--: is(value, TaskChanged)
 	return watching.fields("TaskChanged", watching.field("task", texts.Task(value.task)))
@@ -291,28 +297,28 @@ end
 
 function kinds.TaskRemoved(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskRemoved, TaskRemoved))
 	local function note(value)
 		--: is(value, task.TaskRemoved)
+		--: returns(TaskRemoved)
 		local own = { is = "removed", task = kinds.Task(watcher).note(value.task) } --: is(own, TaskRemoved)
 		return own
 	end
-	--: is_function(note, { task.TaskRemoved }, { TaskRemoved })
 	local function unwrap(value)
 		--: is(value, task.TaskRemoved)
+		--: returns(task.TaskRemoved)
 		return { is = "removed", task = kinds.Task(watcher).unwrap(value.task) }
 	end
-	--: is_function(unwrap, { task.TaskRemoved }, { task.TaskRemoved })
 	local function wrap(value)
 		--: is(value, task.TaskRemoved)
+		--: returns(task.TaskRemoved)
 		return {
 			is = "removed",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
-	--: is_function(wrap, { task.TaskRemoved }, { task.TaskRemoved })
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TaskRemoved, { Watcher }, { watching.Kind(task.TaskRemoved, TaskRemoved) })
 function texts.TaskRemoved(value)
 	--: is(value, TaskRemoved)
 	return watching.fields("TaskRemoved", watching.field("task", texts.Task(value.task)))
@@ -325,6 +331,7 @@ end
 
 function kinds.TaskHappening(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskHappening, TaskHappening))
 	local function note(value)
 		--: is(value, task.TaskHappening)
 		if value.is == "added" then return kinds.TaskAdded(watcher).note(value)
@@ -345,7 +352,6 @@ function kinds.TaskHappening(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = note }
 end
---: is_function(kinds.TaskHappening, { Watcher }, { watching.Kind(task.TaskHappening, TaskHappening) })
 function texts.TaskHappening(value)
 	--: is(value, TaskHappening)
 		if value.is == "added" then return texts.TaskAdded(value)
@@ -362,13 +368,15 @@ end
 
 function kinds.TaskList(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskList, task.TaskList))
 	local function unwrap(value)
 		--: is(value, task.TaskList)
+		--: returns(task.TaskList)
 		return TaskList_originals[value] or value
 	end
-	--: is_function(unwrap, { task.TaskList }, { task.TaskList })
 	local function wrap(value)
 		--: is(value, task.TaskList)
+		--: returns(task.TaskList)
 		local own_list_tasks = value.list_tasks
 		local own_find_one = value.find_one
 		local own_add_task = value.add_task
@@ -409,10 +417,8 @@ function kinds.TaskList(watcher)
 		TaskList_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { task.TaskList }, { task.TaskList })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.TaskList, { Watcher }, { watching.Kind(task.TaskList, task.TaskList) })
 function texts.TaskList(value)
 	--: is(value, task.TaskList)
 	return watching.fields("TaskList", watching.field("name", watching.quoted(value.name)))
@@ -426,13 +432,15 @@ end
 
 function kinds.TaskAccount(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(task.TaskAccount, task.TaskAccount))
 	local function unwrap(value)
 		--: is(value, task.TaskAccount)
+		--: returns(task.TaskAccount)
 		return TaskAccount_originals[value] or value
 	end
-	--: is_function(unwrap, { task.TaskAccount }, { task.TaskAccount })
 	local function wrap(value)
 		--: is(value, task.TaskAccount)
+		--: returns(task.TaskAccount)
 		local own_list_task_lists = value.list_task_lists
 		local own_add_task_list = value.add_task_list
 		local kept = {} --: is(kept, List(task.TaskAccount))
@@ -454,10 +462,8 @@ function kinds.TaskAccount(watcher)
 		TaskAccount_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { task.TaskAccount }, { task.TaskAccount })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.TaskAccount, { Watcher }, { watching.Kind(task.TaskAccount, task.TaskAccount) })
 function texts.TaskAccount(_)
 	--: is(_, task.TaskAccount)
 	return "TaskAccount"
@@ -472,29 +478,29 @@ end
 function M.Task(value, watcher)
 	--: is(value, task.Task)
 	--: is(watcher, Watcher)
+	--: returns(task.Task)
 	return kinds.Task(watcher).wrap(value)
 end
---: is_function(M.Task, { task.Task, Watcher }, { task.Task })
 
 function M.TaskList(value, watcher)
 	--: is(value, task.TaskList)
 	--: is(watcher, Watcher)
+	--: returns(task.TaskList)
 	return kinds.TaskList(watcher).wrap(value)
 end
---: is_function(M.TaskList, { task.TaskList, Watcher }, { task.TaskList })
 
 function M.TaskAccount(value, watcher)
 	--: is(value, task.TaskAccount)
 	--: is(watcher, Watcher)
+	--: returns(task.TaskAccount)
 	return kinds.TaskAccount(watcher).wrap(value)
 end
---: is_function(M.TaskAccount, { task.TaskAccount, Watcher }, { task.TaskAccount })
 
 function M.whole_Task(value)
 	--: is(value, Task)
+	--: returns(Optional(task.Task))
 	return Task_whole[value]
 end
---: is_function(M.whole_Task, { Task }, { Optional(task.Task) })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -538,6 +544,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "task.Task.finish" then
 		return texts.Task(call.on) .. ": finish()" .. watching.result_text(texts.Task)(call.result)
 	elseif call.does == "task.Task.reopen" then
@@ -564,7 +571,6 @@ function M.to_text(call)
 		return texts.TaskAccount(call.on) .. ": add_task_list(" .. watching.quoted(call.given) .. ")" .. watching.result_text(texts.TaskList)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

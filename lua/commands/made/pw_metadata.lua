@@ -13,35 +13,59 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfPwMetadata)
 		return { is = "pw-metadata", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfPwMetadata })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfPwMetadata))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("pw-metadata", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfPwMetadata) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfPwMetadata })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfPwMetadata })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfPwMetadata })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfPwMetadata })
-	function command.version() return made({ "--version" }, {}) end
-	--: is_function(command.version, {  }, { OfPwMetadata })
-	function command.remote() return made({ "--remote" }, {}) end
-	--: is_function(command.remote, {  }, { OfPwMetadata })
-	function command.list() return made({ "--list" }, {}) end
-	--: is_function(command.list, {  }, { OfPwMetadata })
-	function command.monitor() return made({ "--monitor" }, {}) end
-	--: is_function(command.monitor, {  }, { OfPwMetadata })
-	function command.delete() return made({ "--delete" }, {}) end
-	--: is_function(command.delete, {  }, { OfPwMetadata })
-	function command.name() return made({ "--name" }, {}) end
-	--: is_function(command.name, {  }, { OfPwMetadata })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfPwMetadata)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfPwMetadata)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfPwMetadata)
+		return made({ words.text(value) }, {})
+	end
+	function command.help()
+		--: returns(OfPwMetadata)
+		return made({ "--help" }, {})
+	end
+	function command.version()
+		--: returns(OfPwMetadata)
+		return made({ "--version" }, {})
+	end
+	function command.remote()
+		--: returns(OfPwMetadata)
+		return made({ "--remote" }, {})
+	end
+	function command.list()
+		--: returns(OfPwMetadata)
+		return made({ "--list" }, {})
+	end
+	function command.monitor()
+		--: returns(OfPwMetadata)
+		return made({ "--monitor" }, {})
+	end
+	function command.delete()
+		--: returns(OfPwMetadata)
+		return made({ "--delete" }, {})
+	end
+	function command.name()
+		--: returns(OfPwMetadata)
+		return made({ "--name" }, {})
+	end
 	M.itself = command
 end
 

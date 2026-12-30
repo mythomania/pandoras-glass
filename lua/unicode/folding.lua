@@ -20,6 +20,7 @@ local all = nil
 
 -- Read only when something that isn't ASCII is folded for the first time.
 local function table_of_all()
+	--: returns(Map(String, String))
 	local known = all
 	if known then return known end
 	local made = {}
@@ -30,7 +31,6 @@ local function table_of_all()
 	all = made
 	return made
 end
---: is_function(table_of_all, {}, { Map(String, String) })
 
 local function code(bytes)
 	--: is(bytes, String)

@@ -16,48 +16,56 @@ local File_of = weak.create() --: is(File_of, weak.Weak(carried.Entry, file.File
 local File_at = weak.create() --: is(File_at, weak.Weak(file.File, String))
 
 function M.Coming(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(file.Coming))
 	local function write(value, way)
 		--: is(value, file.Coming)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")) }) .. "}"
 	end
-	--: is_function(write, { file.Coming, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(file.Coming)
 		local f = values.fields(value)
 		return { size_bytes = carried.optional(carried.number).read(f.size_bytes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { file.Coming })
-	local function key() return nil end
-	--: is_function(key, { file.Coming }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Coming, { carried.Side }, { carried.Carried(file.Coming) })
 
 function M.Range(_)
+	--: is(_, carried.Side)
+	--: returns(carried.Carried(file.Range))
 	local function write(value, way)
 		--: is(value, file.Range)
 		--: is(way, String)
+		--: returns(String)
 		return "{" .. carried.join({ carried.field("from_byte", carried.number.write(value.from_byte, way .. "/from_byte")), carried.field("count_bytes", carried.number.write(value.count_bytes, way .. "/count_bytes")) }) .. "}"
 	end
-	--: is_function(write, { file.Range, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(file.Range)
 		local f = values.fields(value)
 		return { from_byte = carried.number.read(f.from_byte), count_bytes = carried.number.read(f.count_bytes) }
 	end
-	--: is_function(read, { Optional(json.Json) }, { file.Range })
-	local function key() return nil end
-	--: is_function(key, { file.Range }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Range, { carried.Side }, { carried.Carried(file.Range) })
 
 function M.Writing(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(file.Writing))
 	local function write(value, way)
 		--: is(value, file.Writing)
 		--: is(way, String)
+		--: returns(String)
 		local at = Writing_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -78,9 +86,9 @@ function M.Writing(side)
 		Writing_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { file.Writing, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(file.Writing)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -95,18 +103,20 @@ function M.Writing(side)
 		Writing_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { file.Writing })
-	local function key() return nil end
-	--: is_function(key, { file.Writing }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.Writing, { carried.Side }, { carried.Carried(file.Writing) })
 
 function M.File(side)
 	--: is(side, carried.Side)
+	--: returns(carried.Carried(file.File))
 	local function write(value, way)
 		--: is(value, file.File)
 		--: is(way, String)
+		--: returns(String)
 		local at = File_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
@@ -184,9 +194,9 @@ function M.File(side)
 		File_of.set(entry, value)
 		return entry.text
 	end
-	--: is_function(write, { file.File, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
+		--: returns(file.File)
 		local f = values.fields(value)
 		local at = values.text(f.at)
 		if values.is_nil(f.can) then
@@ -218,11 +228,11 @@ function M.File(side)
 		File_at.set(own, at)
 		return own
 	end
-	--: is_function(read, { Optional(json.Json) }, { file.File })
-	local function key() return nil end
-	--: is_function(key, { file.File }, { Optional(String) })
+	local function key()
+		--: returns(Optional(String))
+		return nil
+	end
 	return { write = write, read = read, key = key, version = VERSION }
 end
---: is_function(M.File, { carried.Side }, { carried.Carried(file.File) })
 
 return M

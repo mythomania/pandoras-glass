@@ -52,6 +52,7 @@ local INTERRUPTED = "interrupted!"
 
 local function passing(outside)
 	--: is(outside, Outside)
+	--: returns(Optional(Start))
 	local root = outside.root
 	local function log(message)
 		--: is(message, String)
@@ -129,6 +130,5 @@ local function passing(outside)
 	local start = { log = log, source = source, state = state, web = on_web, can_change = can_change, dropped = dropped, is_handed = is_handed, named = named, action = action, arguments = action_args, is_passed = is_passed, unmoved = unmoved } --: is(start, Start)
 	return start
 end
---: is_function(passing, { Outside }, { Optional(Start) })
 
 return passing

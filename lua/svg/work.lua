@@ -29,6 +29,7 @@ return function(sys)
 	--: is(sys, System)
 	local memory, place, film = sys.memory, sys.place, sys.film
 	local function read_all()
+		--: returns(String)
 		if not film then error("there is no file", 0) end
 		local parts, at, room = {}, 0, memory.Bytes(2 ^ 16) --: is(parts, List(String))
 		while true do
@@ -40,13 +41,13 @@ return function(sys)
 		end
 		return table.concat(parts)
 	end
-	--: is_function(read_all, {}, { String })
 
 	return function()
 		local scene, painter, piece, is_incomplete = nil, nil, nil, false --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
 		-- How large a pixel that a piece counts is, in the units of the scene.
 		local unit_x, unit_y = 1, 1
 		local function open()
+			--: returns(scenes.Scene)
 			local all = read_all()
 			local svg, shaped, pictures = prepared.read(all)
 			local own = svg or all
@@ -75,10 +76,10 @@ return function(sys)
 			scene, painter, is_incomplete = new, painting.new(memory, new, pixels), is_cut
 			return new
 		end
-		--: is_function(open, {}, { scenes.Scene })
 
 		local function answer(numbers, question)
 			--: is(numbers, List(Number)); is(question, String)
+			--: returns(List(Number), String)
 			if question == "about" then
 				local now = scene or open()
 				local lacks = #now.lacks > 0 and table.concat(now.lacks, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
@@ -126,7 +127,6 @@ return function(sys)
 			end
 			return { count * to_w * size }, ""
 		end
-		--: is_function(answer, { List(Number), String }, { List(Number), String })
 		return answer
 	end
 end

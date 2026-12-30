@@ -9,9 +9,11 @@ local M = {}
 --: One = { is_stopped = Boolean, stopped = Optional(Function({}, {})) }
 
 function M.new()
+	--: returns(Pending)
 	local all = {} --: is(all, List(One))
 	local function drop(one)
 		--: is(one, One)
+		--: returns()
 		for i, other in ipairs(all) do
 			if other == one then
 				table.remove(all, i)
@@ -19,7 +21,6 @@ function M.new()
 			end
 		end
 	end
-	--: is_function(drop, { One }, {})
 	return {
 		start = function()
 			local one = { is_stopped = false, stopped = nil } --: is(one, One)
@@ -37,6 +38,5 @@ function M.new()
 		is_active = function() return #all > 0 end,
 	}
 end
---: is_function(M.new, {}, { Pending })
 
 return M

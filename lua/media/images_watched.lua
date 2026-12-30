@@ -22,9 +22,10 @@ local function keeps(watcher, place)
 end
 
 function kinds.Frame(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(images.Frame, images.Frame))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Frame, { Watcher }, { watching.Kind(images.Frame, images.Frame) })
 function texts.Frame(value)
 	--: is(value, images.Frame)
 	return watching.fields("Frame", watching.field("left_px", watching.number_text(value.left_px)) .. watching.field("top_px", watching.number_text(value.top_px)) .. watching.field("width_px", watching.number_text(value.width_px)) .. watching.field("height_px", watching.number_text(value.height_px)))
@@ -32,33 +33,35 @@ end
 
 function kinds.Image(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(images.Image, Image))
 	local function note(value)
 		--: is(value, images.Image)
+		--: returns(Image)
 		local own = { frame = value.frame, values = watching.content_in_memory(keeps(watcher, "Image.values"), bytes_of_UInt16s).note(value.values) } --: is(own, Image)
 		return own
 	end
-	--: is_function(note, { images.Image }, { Image })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Image, { Watcher }, { watching.Kind(images.Image, Image) })
 function texts.Image(value)
 	--: is(value, Image)
 	return watching.fields("Image", watching.field("frame", texts.Frame(value.frame)) .. watching.field("values", watching.content_text(value.values)))
 end
 
 function kinds.Color(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(images.Color, images.Color))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Color, { Watcher }, { watching.Kind(images.Color, images.Color) })
 function texts.Color(value)
 	--: is(value, images.Color)
 	return watching.fields("Color", watching.field("red", watching.number_text(value.red)) .. watching.field("green", watching.number_text(value.green)) .. watching.field("blue", watching.number_text(value.blue)) .. watching.field("opacity", watching.number_text(value.opacity)))
 end
 
 function kinds.Difference(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(images.Difference, images.Difference))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Difference, { Watcher }, { watching.Kind(images.Difference, images.Difference) })
 function texts.Difference(value)
 	--: is(value, images.Difference)
 	return watching.fields("Difference", watching.field("largest", watching.number_text(value.largest)) .. watching.field("mean", watching.number_text(value.mean)) .. watching.field("at_x", watching.number_text(value.at_x)) .. watching.field("at_y", watching.number_text(value.at_y)))

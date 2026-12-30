@@ -249,11 +249,12 @@ local function ask(self, worker, request, word, numbers, most_ms, answered)
 end
 
 local function worker_for(word, track, num, den)
+	--: is(word, String); is(track, Number); is(num, Number); is(den, Number)
+	--: returns(Worker)
 	local worker = { word = word, track = track, num = num, den = den, process = nil, questions = {}, is_busy = false, problems = 0, is_told = false }
 	--: is(worker, Worker)
 	return worker
 end
---: is_function(worker_for, { String, Number, Number, Number }, { Worker })
 
 -- Pictures ------------------------------------------------------------------
 
@@ -319,11 +320,11 @@ end
 local function looking(self, size)
 	--: is(self, Film)
 	--: is(size, Optional(Size))
+	--: returns(Worker, Size)
 	local pictures, worker = self.pictures, self.looking
 	if not pictures or not worker then error("this film has no pictures") end
 	return worker, size or { width = pictures.width, height = pictures.height }
 end
---: is_function(looking, { Film, Optional(Size) }, { Worker, Size })
 
 local function tick_at(self, worker, at)
 	--: is(self, Film)
@@ -449,6 +450,7 @@ function Film:sound(n, from, count, done)
 	--: is(from, Number)
 	--: is(count, Number)
 	--: is(done, Heard)
+	--: returns(Request)
 	local sound, worker = self.sounds[n], self.listening[n]
 	if not sound or not worker then error("this film has no sound " .. n) end
 	local size = count * sound.channels
@@ -466,7 +468,6 @@ function Film:sound(n, from, count, done)
 	end)
 	return request
 end
---: is_function(Film.sound, { Film, Number, Number, Number, Heard }, { Request })
 
 --: Peaks = {
 --:   pairs = String,
@@ -484,6 +485,7 @@ end
 function Film:peaks(n, told)
 	--: is(n, Number)
 	--: is(told, Measured)
+	--: returns(Request)
 	local sound, listener = self.sounds[n], self.listening[n]
 	if not sound or not listener then error("this film has no sound " .. n) end
 	local worker = self.measuring[n] or worker_for("sound", listener.track, listener.num, listener.den)
@@ -512,7 +514,6 @@ function Film:peaks(n, told)
 	some()
 	return request
 end
---: is_function(Film.peaks, { Film, Number, Measured }, { Request })
 
 
 -- Subtitles -----------------------------------------------------------------
@@ -530,6 +531,7 @@ local function read_lines(room, texts, start, worker, nothing)
 	--: is(texts, Number)
 	--: is(start, Number)
 	--: is(worker, Worker)
+	--: returns(Optional(List(Line)), Optional(List(Unpainted)))
 	local list, unpainted, all = {}, {}, room:text(0, texts)
 	local pixels_at = texts
 	--: is(list, List(Line))
@@ -563,7 +565,6 @@ local function read_lines(room, texts, start, worker, nothing)
 	end
 	return at and list or nil, unpainted
 end
---: is_function(read_lines, { memories.Bytes, Number, Number, Worker, memories.UInt32s }, { Optional(List(Line)), Optional(List(Unpainted)) })
 
 -- Makes the pixels of all pictures in the list, a few rows at a time.
 local function paint(self, room, list, request, done)
@@ -605,6 +606,7 @@ function Film:lines(n, from, to, done)
 	--: is(from, Number)
 	--: is(to, Number)
 	--: is(done, Told)
+	--: returns(Request)
 	local text, worker = self.texts[n], self.reading[n]
 	if not text or not worker then error("this film has no subtitles " .. n) end
 	if not (from <= to) then error("there is nothing from " .. from .. " to " .. to) end
@@ -632,7 +634,6 @@ function Film:lines(n, from, to, done)
 	end)
 	return request
 end
---: is_function(Film.lines, { Film, Number, Number, Number, Told }, { Request })
 
 -- Opening -------------------------------------------------------------------
 
@@ -644,6 +645,8 @@ function Film:give(px)
 end
 
 function Film:room(count)
+	--: is(count, Number)
+	--: returns(memories.UInt32s)
 	local first = self.given[1]
 	if first and first:size() == count then
 		local again = table.remove(self.given) or first
@@ -652,7 +655,6 @@ function Film:room(count)
 	end
 	return self.opts.memory.UInt32s(count)
 end
---: is_function(Film.room, { Film, Number }, { memories.UInt32s })
 
 function Film:rest()
 	self.given = {}
@@ -680,12 +682,12 @@ local Reader = {}
 Reader.__index = Reader
 
 function Reader:text()
+	--: returns(String)
 	local text, after = self.all:match("^(%Z*)%z()", self.at)
 	if not text or not after then error("the decoder returned invalid data", 0) end
 	self.at = after
 	return text
 end
---: is_function(Reader.text, { Reader }, { String })
 
 -- Whole, but maybe larger than any that is exact.
 function Reader:number()
@@ -702,17 +704,22 @@ local function read_about(self, all)
 	--: is(all, String)
 	local reader = setmetatable({ all = all, at = 1 }, Reader)
 	local function seconds(ticks, num, den)
+		--: is(ticks, Number); is(num, Number); is(den, Number)
+		--: returns(Optional(Number))
 		if ticks == NONE or num <= 0 or den <= 0 then return nil end
 		return ticks * num / den
 	end
-	--: is_function(seconds, { Number, Number, Number }, { Optional(Number) })
 	local function track(word, number, num, den)
+		--: is(word, String); is(number, Number); is(num, Number); is(den, Number)
+		--: returns(Worker)
 		if num <= 0 or den <= 0 or number < 0 then error("the decoder returned invalid data", 0) end
 		return worker_for(word, number, num, den)
 	end
-	--: is_function(track, { String, Number, Number, Number }, { Worker })
-	local function fits(w, h) return w >= 1 and h >= 1 and w * h * 4 <= LIMITS.file end
-	--: is_function(fits, { Number, Number }, { Boolean })
+	local function fits(w, h)
+		--: is(w, Number); is(h, Number)
+		--: returns(Boolean)
+		return w >= 1 and h >= 1 and w * h * 4 <= LIMITS.file
+	end
 	local function problem(why)
 		--: is(why, String)
 		local one = { at = nil, why = why }
@@ -794,13 +801,14 @@ local function films(opts)
 	local memory = opts.memory
 	local function full_of(libraries)
 		--: is(libraries, Optional(libraries_of.Libraries))
+		--: returns(Optional(String), Optional(String))
 		if not libraries then return "ffmpeg" end
 		return libraries.full()
 	end
-	--: is_function(full_of, { Optional(libraries_of.Libraries) }, { Optional(String), Optional(String) })
 	local function open(from, done)
 		--: is(from, From)
 		--: is(done, Opened)
+		--: returns()
 		local file, trouble = source(opts.files, from)
 		if not file then
 			opts.socket.wake(function() done(nil, trouble) end, 0)
@@ -811,6 +819,7 @@ local function films(opts)
 		local small = opts.libraries and opts.libraries.small
 		local function open_with(library)
 			--: is(library, String)
+			--: returns()
 			-- start: where the film begins in its own time (seconds). library: which FFmpeg reads it (linux.lua). file: open until it's closed. asking: the process that said what
 			-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
 			-- index, each sound and each of the texts. ticks: when each picture is seen.
@@ -860,13 +869,11 @@ local function films(opts)
 				done(nil, why)
 			end)
 		end
-		--: is_function(open_with, { String }, {})
 		local first = small or full
 		if first then return open_with(first) end
 		file:close()
 		opts.socket.wake(function() done(nil, missing) end, 0)
 	end
-	--: is_function(open, { From, Opened }, {})
 	return open
 end
 

@@ -45,26 +45,27 @@ local M = {}
 local function begins(text, words)
 	--: is(text, String)
 	--: is(words, String)
+	--: returns(Boolean)
 	text = " " .. texts.fold(text)
 	for word in texts.fold(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
 	return true
 end
---: is_function(begins, { String, String }, { Boolean })
 M.begins = begins
 local function matches(text, words)
 	--: is(text, String)
 	--: is(words, String)
+	--: returns(Boolean)
 	text = texts.fold(text)
 	for word in texts.fold(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
 	return true
 end
---: is_function(matches, { String, String }, { Boolean })
 M.matches = matches
 
 -- That many are listed at once; typing finds the others.
 local MOST_AMONG = 500
 function M.among(title, items)
 	--: is(title, String); is(items, List(palettes.Item))
+	--: returns(Listed)
 	return { title = title, help = "Text or file name", nothing = function(words) return "No matches for “" .. words .. "”" end, ask = function(words, give)
 		--: is(words, String); is(give, Function({ List(palettes.Item) }, {}))
 		local out = {} --: is(out, List(palettes.Item))
@@ -76,14 +77,13 @@ function M.among(title, items)
 		return nil
 	end }
 end
---: is_function(M.among, { String, List(palettes.Item) }, { Listed })
 
 -- Whether a text is a path, which is completed as one and has no conditions.
 local function is_path(words)
 	--: is(words, String)
+	--: returns(Boolean)
 	return words:find("^[~/\"']") ~= nil or words:find("^%.%.?/") ~= nil or words:find("^file://") ~= nil
 end
---: is_function(is_path, { String }, { Boolean })
 
 
 --: local Typed = { caret = Function({}, { Number }), replace = Function({ Number, Number, String }, {}) }
@@ -93,6 +93,7 @@ local SLOW_MS = 700
 
 function M.open(o)
 	--: is(o, Options)
+	--: returns(Optional(Finder), Optional(String))
 	local kept, opened, is_over, wants_folder, is_searching = keeping.new(nil), nil, false, o.wants == "folder", false --: is(is_searching, Boolean)
 	--: is(opened, Optional(presentations.PaletteWindow))
 	local again = nil --: is(again, Optional(Function({}, {})))
@@ -105,20 +106,20 @@ function M.open(o)
 	local listening, told, spoken_at = nil, nil, "" --: is(listening, Optional(key_setting.Listening)); is(told, Optional(String))
 	local got_keys = {} --: is(got_keys, Set(String))
 	local function status()
+		--: returns(Optional(String))
 		local parts = {} --: is(parts, List(String))
 		if is_slow and #looking > 0 then parts[1] = "Still searching: " .. table.concat(looking, ", ") end
 		for _, one in ipairs(failed) do parts[#parts + 1] = one end
 		local own, message = #parts > 0 and table.concat(parts, " · ") or nil, o.message
 		return own and message and own .. "\n" .. message or own or message
 	end
-	--: is_function(status, {}, { Optional(String) })
 	local function tell_slow()
+		--: returns()
 		-- Not by the clock: a timer of a browser can come a moment early, and each asking sets this one anew.
 		if #looking == 0 then return end
 		is_slow = true
 		if changed then changed() end
 	end
-	--: is_function(tell_slow, {}, {})
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -129,27 +130,28 @@ function M.open(o)
 	local function item_of(one, is_first)
 		--: is(one, Known)
 		--: is(is_first, Boolean)
+		--: returns(palettes.Item)
 		return { is_first = is_first, key = one.at, label = one.name, note = one.note, hint = nil, small = function() return o.small(one.at) end, run = function()
 			if wants_folder then return o.picked(one.at) end
 			o.open(one.at, one.name)
 		end }
 	end
-	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
 	local function action_of(item)
 		--: is(item, palettes.Item)
+		--: returns(Optional(String))
 		return item.key:match("^do (.+)$")
 	end
-	--: is_function(action_of, { palettes.Item }, { Optional(String) })
 	local function begin_listening(item)
 		--: is(item, palettes.Item)
+		--: returns()
 		local keys, id = o.keys, action_of(item)
 		if not keys or not id then return end
 		listening, told, spoken_at = keys.listen(id), nil, item.key
 		if changed then changed() end
 	end
-	--: is_function(begin_listening, { palettes.Item }, {})
 	local function hear(key)
 		--: is(key, controls.Key)
+		--: returns(Boolean)
 		local now = listening
 		if not now then
 			if told then
@@ -166,7 +168,6 @@ function M.open(o)
 		if changed then changed() end
 		return true
 	end
-	--: is_function(hear, { controls.Key }, { Boolean })
 	local list, conditions = o.list, o.conditions
 	-- What replaces a piece of the typed text, once the palette is there.
 	local typed = nil --: is(typed, Optional(Typed))
@@ -318,6 +319,5 @@ function M.open(o)
 		return palette.text()
 	end }, nil
 end
---: is_function(M.open, { Options }, { Optional(Finder), Optional(String) })
 
 return M

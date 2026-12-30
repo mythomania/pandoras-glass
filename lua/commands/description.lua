@@ -28,9 +28,9 @@ local M = {}
 function M.new(words, source)
 	--: is(words, List(String))
 	--: is(source, String)
+	--: returns(Command)
 	return { words = words, summary = "", forms = {}, options = {}, commands = {}, statuses = {}, variables = {}, directives = {}, problems = {}, sources = { source } }
 end
---: is_function(M.new, { List(String), String }, { Command })
 
 local PATHS = {
 	file = true, files = true, filename = true, filenames = true, path = true, paths = true, pathname = true, dir = true, directory = true, directories = true, folder = true,
@@ -41,23 +41,24 @@ local NUMBERS = { n = true, num = true, number = true, int = true, integer = tru
 
 function M.kind(name)
 	--: is(name, String)
+	--: returns(ValueKind)
 	local last = name:lower():match("([%w#]+)[^%w#]*$") or ""
 	if name:find("[|,:=/]") then return "text" end
 	return PATHS[last] and "path" or NUMBERS[last] and "number" or "text"
 end
---: is_function(M.kind, { String }, { ValueKind })
 
 function M.value(name, is_optional)
 	--: is(name, String)
 	--: is(is_optional, Boolean)
+	--: returns(Value)
 	return { name = name, kind = M.kind(name), choices = {}, is_closed = false, is_optional = is_optional, is_many = false }
 end
---: is_function(M.value, { String, Boolean }, { Value })
 
 -- The option that has this name, and the name.
 function M.find(command, text)
 	--: is(command, Command)
 	--: is(text, String)
+	--: returns(Optional(Option), Optional(Name))
 	for _, option in ipairs(command.options) do
 		for _, name in ipairs(option.names) do
 			if name.text == text then return option, name end
@@ -65,19 +66,18 @@ function M.find(command, text)
 	end
 	return nil, nil
 end
---: is_function(M.find, { Command, String }, { Optional(Option), Optional(Name) })
 
 -- Adds what another source says of the same command. Where both speak of the same name, the first one is kept, but for a value
 -- that only the other knows of: a source leaves things out more often than it makes them up.
 function M.named(list, name)
 	--: is(list, List(Named))
 	--: is(name, String)
+	--: returns(Optional(Named))
 	for _, item in ipairs(list) do
 		if item.name == name then return item end
 	end
 	return nil
 end
---: is_function(M.named, { List(Named), String }, { Optional(Named) })
 
 function M.join(into, other)
 	--: is(into, Command)

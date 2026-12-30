@@ -16,6 +16,7 @@ local M = {}
 
 function M.read(text, later)
 	--: is(text, String); is(later, Function({ Function({}, {}) }, {}))
+	--: returns(Optional(Dropped), Optional(String))
 	local read, why = json.read(text)
 	if read == nil then return nil, why or "it isn't JSON" end
 	local fields = attempt(function() return values.fields(read) end)
@@ -33,6 +34,5 @@ function M.read(text, later)
 	if type(screen) == "string" and type(x) == "number" and type(y) == "number" then spot = { screen = screen, x = x, y = y } end
 	return { given = selections.from_here({ types = types, write = function(mime, give) give(known[mime]) end }, later), spot = spot }
 end
---: is_function(M.read, { String, Function({ Function({}, {}) }, {}) }, { Optional(Dropped), Optional(String) })
 
 return M

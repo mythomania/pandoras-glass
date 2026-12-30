@@ -51,28 +51,34 @@ local M = {}
 
 local BEGINNING = 60
 
-local function same(value) return value end
---: is_function(same, { T }, { T })
+local function same(value)
+	--: is(value, T)
+	--: returns(T)
+	return value
+end
 M.text = { wrap = same, unwrap = same, note = same } --: is(M.text, Kind(String, String))
 M.number = { wrap = same, unwrap = same, note = same } --: is(M.number, Kind(Number, Number))
 M.boolean = { wrap = same, unwrap = same, note = same } --: is(M.boolean, Kind(Boolean, Boolean))
 M.nothing = { wrap = same, unwrap = same, note = same } --: is(M.nothing, Kind(results.Nothing, results.Nothing))
-function M.plain() return { wrap = same, unwrap = same, note = same } end
---: is_function(M.plain, {}, { Kind(T, T) })
+function M.plain()
+	--: returns(Kind(T, T))
+	return { wrap = same, unwrap = same, note = same }
+end
 M.login = { wrap = same, unwrap = same, note = function(login) return { user_name = login.user_name } end } --: is(M.login, Kind(results.Login, SeenLogin))
 
 function M.content(is_kept)
 	--: is(is_kept, Boolean)
+	--: returns(Kind(String, Content))
 	return { wrap = same, unwrap = same, note = function(text)
 		if is_kept then return { is = "kept", text = text } end
 		return { is = "left out", size_bytes = #text }
 	end }
 end
---: is_function(M.content, { Boolean }, { Kind(String, Content) })
 -- Content that isn't text, such as pixels: its bytes, as they are in memory.
 function M.content_in_memory(is_kept, bytes_of)
 	--: is(is_kept, Boolean)
 	--: is(bytes_of, Function({ T }, { memories.Bytes }))
+	--: returns(Kind(T, Content))
 	return { wrap = same, unwrap = same, note = function(value)
 		local bytes = bytes_of(value)
 		local size = bytes:size()
@@ -80,38 +86,38 @@ function M.content_in_memory(is_kept, bytes_of)
 		return { is = "left out", size_bytes = size }
 	end }
 end
---: is_function(M.content_in_memory, { Boolean, Function({ T }, { memories.Bytes }) }, { Kind(T, Content) })
 
 local function each(change, value)
 	--: is(change, Function({ A }, { B }))
 	--: is(value, List(A))
+	--: returns(List(B))
 	local all = {} --: is(all, List(B))
 	for i, one in ipairs(value) do all[i] = change(one) end
 	return all
 end
---: is_function(each, { Function({ A }, { B }), List(A) }, { List(B) })
 function M.list(kind)
 	--: is(kind, Kind(T, N))
+	--: returns(Kind(List(T), List(N)))
 	return { wrap = function(value) return each(kind.wrap, value) end, unwrap = function(value) return each(kind.unwrap, value) end, note = function(value) return each(kind.note, value) end }
 end
---: is_function(M.list, { Kind(T, N) }, { Kind(List(T), List(N)) })
 
 function M.map(kind)
 	--: is(kind, Kind(T, N))
+	--: returns(Kind(Map(String, T), Map(String, N)))
 	local function each_in(change, value)
 		--: is(change, Function({ A }, { B }))
 		--: is(value, Map(String, A))
+		--: returns(Map(String, B))
 		local all = {} --: is(all, Map(String, B))
 		for name, one in pairs(value) do all[name] = change(one) end
 		return all
 	end
-	--: is_function(each_in, { Function({ A }, { B }), Map(String, A) }, { Map(String, B) })
 	return { wrap = function(value) return each_in(kind.wrap, value) end, unwrap = function(value) return each_in(kind.unwrap, value) end, note = function(value) return each_in(kind.note, value) end }
 end
---: is_function(M.map, { Kind(T, N) }, { Kind(Map(String, T), Map(String, N)) })
 
 function M.optional(kind)
 	--: is(kind, Kind(T, N))
+	--: returns(Kind(Optional(T), Optional(N)))
 	return { wrap = function(value)
 		if value == nil then return nil end
 		return kind.wrap(value)
@@ -123,13 +129,13 @@ function M.optional(kind)
 		return kind.note(value)
 	end }
 end
---: is_function(M.optional, { Kind(T, N) }, { Kind(Optional(T), Optional(N)) })
 
 --: SeenLoss = { what = String, content = Optional(Content), why = String }
 --: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
 -- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
 local function seen_losses(losses)
 	--: is(losses, List(results.Loss))
+	--: returns(List(SeenLoss))
 	local all = {} --: is(all, List(SeenLoss))
 	for i, loss in ipairs(losses) do
 		local content = loss.content
@@ -139,20 +145,20 @@ local function seen_losses(losses)
 	end
 	return all
 end
---: is_function(seen_losses, { List(results.Loss) }, { List(SeenLoss) })
 M.loss = { wrap = same, unwrap = same, note = function(loss) return { what = loss.what, content = nil, why = loss.why, since_unix_seconds = loss.since_unix_seconds } end } --: is(M.loss, Kind(results.Loss, results.Loss))
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
+	--: returns(Kind(results.WithLosses(T), SeenWithLosses(N)))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
 		note = function(value) return { value = kind.note(value.value), losses = seen_losses(value.losses) } end }
 end
---: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), SeenWithLosses(N)) })
 
 function M.called(call, kind, began, make)
 	--: is(call, Function({ results.Told(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
 	--: is(began, Began(C))
 	--: is(make, Function({ Optional(results.Result(N)) }, { C }))
+	--: returns(Function({ results.Told(T) }, { results.Running }))
 	return function(told)
 		local went_on = began(make(nil))
 		return call(function(result)
@@ -167,7 +173,6 @@ function M.called(call, kind, began, make)
 		end)
 	end
 end
---: is_function(M.called, { Function({ results.Told(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(results.Result(N)) }, { C }) }, { Function({ results.Told(T) }, { results.Running }) })
 
 -- make(part, result). part: which one of the list
 function M.listed(call, kind, began, make, part)
@@ -176,6 +181,7 @@ function M.listed(call, kind, began, make, part)
 	--: is(began, Began(C))
 	--: is(make, Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }))
 	--: is(part, Number)
+	--: returns(Function({ results.Told(results.Part(T)) }, { results.Running }))
 	local list = M.list(kind)
 	local parts = { unwrap = same, wrap = function(some)
 		local more = some.list_more
@@ -183,7 +189,6 @@ function M.listed(call, kind, began, make, part)
 	end, note = function(some) return { items = list.note(some.items), losses = seen_losses(some.losses), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
 	return M.called(call, parts, began, function(result) return make(part, result) end)
 end
---: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Began(C), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
 
 -- is_watched: whether the watcher is told of a value.
 function M.followed_in_part(follow, kind, began, make, is_watched)
@@ -191,6 +196,8 @@ function M.followed_in_part(follow, kind, began, make, is_watched)
 	--: is(kind, Kind(T, N))
 	--: is(began, Began(C))
 	--: is(make, Function({ Optional(Heard(N)) }, { C }))
+	--: is(is_watched, Function({ T }, { Boolean }))
+	--: returns(Function({ results.Follower(T) }, { results.Running }))
 	return function(follower)
 		local went_on, is_over = began(make(nil)), false
 		local running = follow({ started = function(gap)
@@ -213,9 +220,12 @@ function M.followed_in_part(follow, kind, began, make, is_watched)
 		end }
 	end
 end
---: is_function(M.followed_in_part, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }), Function({ T }, { Boolean }) }, { Function({ results.Follower(T) }, { results.Running }) })
-function M.followed(follow, kind, began, make) return M.followed_in_part(follow, kind, began, make, function() return true end) end
---: is_function(M.followed, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }) }, { Function({ results.Follower(T) }, { results.Running }) })
+function M.followed(follow, kind, began, make)
+	--: is(follow, Function({ results.Follower(T) }, { results.Running })); is(kind, Kind(T, N)); is(began, Began(C))
+	--: is(make, Function({ Optional(Heard(N)) }, { C }))
+	--: returns(Function({ results.Follower(T) }, { results.Running }))
+	return M.followed_in_part(follow, kind, began, make, function() return true end)
+end
 
 -- Of a function that returns what it has at once.
 function M.answered(ask, kind, began, make)
@@ -223,6 +233,7 @@ function M.answered(ask, kind, began, make)
 	--: is(kind, Kind(T, N))
 	--: is(began, Began(C))
 	--: is(make, Function({ Optional(Answer(N)) }, { C }))
+	--: returns(Function({}, { T }))
 	return function()
 		local went_on = began(make(nil))
 		local value = kind.wrap(ask())
@@ -230,15 +241,18 @@ function M.answered(ask, kind, began, make)
 		return value
 	end
 end
---: is_function(M.answered, { Function({}, { T }), Kind(T, N), Began(C), Function({ Optional(Answer(N)) }, { C }) }, { Function({}, { T }) })
 
 -- Of a function that only compares, which nobody is told of.
-function M.compared(compare, kind) return function(other) return compare(kind.unwrap(other)) end end
---: is_function(M.compared, { Function({ T }, { Boolean }), Kind(T, N) }, { Function({ T }, { Boolean }) })
+function M.compared(compare, kind)
+	--: is(compare, Function({ T }, { Boolean })); is(kind, Kind(T, N))
+	--: returns(Function({ T }, { Boolean }))
+	return function(other) return compare(kind.unwrap(other)) end
+end
 
 function M.entries(tools, changed)
 	--: is(tools, results.Tools)
 	--: is(changed, Function({ Entry(C) }, {}))
+	--: returns(Began(C))
 	local count = 0
 	return function(call)
 		count = count + 1
@@ -247,31 +261,52 @@ function M.entries(tools, changed)
 		return function(now) changed({ number = number, began_at_ms = began_at_ms, now_ms = tools.now_ms(), call = now }) end
 	end
 end
---: is_function(M.entries, { results.Tools, Function({ Entry(C) }, {}) }, { Began(C) })
 
 -- What visit is made of: hand over all things in a value.
-function M.walk_list(walk) return function(value, visitor) for _, one in ipairs(value) do walk(one, visitor) end end end
---: is_function(M.walk_list, { Function({ N, V }, {}) }, { Function({ List(N), V }, {}) })
-function M.walk_map(walk) return function(value, visitor) for _, one in pairs(value) do walk(one, visitor) end end end
---: is_function(M.walk_map, { Function({ N, V }, {}) }, { Function({ Map(String, N), V }, {}) })
-function M.walk_answer(walk) return function(value, visitor) if value ~= nil then walk(value.value, visitor) end end end
---: is_function(M.walk_answer, { Function({ N, V }, {}) }, { Function({ Optional(Answer(N)), V }, {}) })
-function M.walk_optional(walk) return function(value, visitor) if value ~= nil then walk(value, visitor) end end end
---: is_function(M.walk_optional, { Function({ N, V }, {}) }, { Function({ Optional(N), V }, {}) })
-function M.walk_losses(walk) return function(value, visitor) walk(value.value, visitor) end end
---: is_function(M.walk_losses, { Function({ N, V }, {}) }, { Function({ SeenWithLosses(N), V }, {}) })
-function M.walk_some(walk) return function(value, visitor) for _, one in ipairs(value.items) do walk(one, visitor) end end end
---: is_function(M.walk_some, { Function({ N, V }, {}) }, { Function({ SomeOf(N), V }, {}) })
-function M.walk_result(walk) return function(value, visitor)
+function M.walk_list(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ List(N), V }, {}))
+	return function(value, visitor) for _, one in ipairs(value) do walk(one, visitor) end end
+end
+function M.walk_map(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ Map(String, N), V }, {}))
+	return function(value, visitor) for _, one in pairs(value) do walk(one, visitor) end end
+end
+function M.walk_answer(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ Optional(Answer(N)), V }, {}))
+	return function(value, visitor) if value ~= nil then walk(value.value, visitor) end end
+end
+function M.walk_optional(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ Optional(N), V }, {}))
+	return function(value, visitor) if value ~= nil then walk(value, visitor) end end
+end
+function M.walk_losses(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ SeenWithLosses(N), V }, {}))
+	return function(value, visitor) walk(value.value, visitor) end
+end
+function M.walk_some(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ SomeOf(N), V }, {}))
+	return function(value, visitor) for _, one in ipairs(value.items) do walk(one, visitor) end end
+end
+function M.walk_result(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ Optional(results.Result(N)), V }, {}))
+	return function(value, visitor)
 	if value == nil or value.is ~= "done" then return end
 	walk(value.value, visitor)
 end end
---: is_function(M.walk_result, { Function({ N, V }, {}) }, { Function({ Optional(results.Result(N)), V }, {}) })
-function M.walk_heard(walk) return function(value, visitor)
+function M.walk_heard(walk)
+	--: is(walk, Function({ N, V }, {}))
+	--: returns(Function({ Optional(Heard(N)), V }, {}))
+	return function(value, visitor)
 	if value == nil or value.is ~= "heard" then return end
 	walk(value.value, visitor)
 end end
---: is_function(M.walk_heard, { Function({ N, V }, {}) }, { Function({ Optional(Heard(N)), V }, {}) })
 
 -- What to_text is made of.
 function M.quoted(text)
@@ -286,8 +321,10 @@ function M.boolean_text(value)
 	--: is(value, Boolean)
 	return tostring(value)
 end
-function M.nothing_text() return "" end
---: is_function(M.nothing_text, { results.Nothing }, { String })
+function M.nothing_text()
+	--: returns(String)
+	return ""
+end
 function M.loss_text(value)
 	--: is(value, results.Loss)
 	return M.quoted(value.what .. ": " .. value.why)
@@ -302,13 +339,18 @@ function M.content_text(value)
 	local text = value.text
 	return M.quoted(text:sub(1, BEGINNING)) .. (#text > BEGINNING and ("... (%d bytes)"):format(#text) or "")
 end
-function M.list_text(to_text) return function(value)
+function M.list_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ List(N) }, { String }))
+	return function(value)
 	local all = {} --: is(all, List(String))
 	for i, one in ipairs(value) do all[i] = to_text(one) end
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
---: is_function(M.list_text, { Function({ N }, { String }) }, { Function({ List(N) }, { String }) })
-function M.map_text(to_text) return function(value)
+function M.map_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ Map(String, N) }, { String }))
+	return function(value)
 	local names, all = {}, {}
 	--: is(names, List(String)); is(all, List(String))
 	for name in pairs(value) do names[#names + 1] = name end
@@ -319,7 +361,6 @@ function M.map_text(to_text) return function(value)
 	end
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
---: is_function(M.map_text, { Function({ N }, { String }) }, { Function({ Map(String, N) }, { String }) })
 -- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
 function M.field(name, text)
 	--: is(name, String)
@@ -333,14 +374,17 @@ function M.fields(name, text)
 	if text == "" then return name end
 	return name .. " { " .. text:sub(3) .. " }"
 end
-function M.optional_text(to_text) return function(value)
+function M.optional_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ Optional(N) }, { String }))
+	return function(value)
 	if value == nil then return "nil" end
 	return to_text(value)
 end end
---: is_function(M.optional_text, { Function({ N }, { String }) }, { Function({ Optional(N) }, { String }) })
 local function with_lost(text, losses)
 	--: is(text, String)
 	--: is(losses, List(SeenLoss))
+	--: returns(String)
 	local all = { text } --: is(all, List(String))
 	for _, loss in ipairs(losses) do
 		local content = loss.content
@@ -348,30 +392,41 @@ local function with_lost(text, losses)
 	end
 	return table.concat(all, "; ")
 end
---: is_function(with_lost, { String, List(SeenLoss) }, { String })
-function M.losses_text(to_text) return function(value) return with_lost(to_text(value.value), value.losses) end end
---: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ SeenWithLosses(N) }, { String }) })
-function M.some_text(to_text) return function(value) return with_lost(M.list_text(to_text)(value.items) .. (value.has_more and " and more" or ""), value.losses) end end
---: is_function(M.some_text, { Function({ N }, { String }) }, { Function({ SomeOf(N) }, { String }) })
-function M.answer_text(to_text) return function(value)
+function M.losses_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ SeenWithLosses(N) }, { String }))
+	return function(value) return with_lost(to_text(value.value), value.losses) end
+end
+function M.some_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ SomeOf(N) }, { String }))
+	return function(value) return with_lost(M.list_text(to_text)(value.items) .. (value.has_more and " and more" or ""), value.losses) end
+end
+function M.answer_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ Optional(Answer(N)) }, { String }))
+	return function(value)
 	if value == nil then return "" end
 	return " -> " .. to_text(value.value)
 end end
---: is_function(M.answer_text, { Function({ N }, { String }) }, { Function({ Optional(Answer(N)) }, { String }) })
-function M.result_text(to_text) return function(value)
+function M.result_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ Optional(results.Result(N)) }, { String }))
+	return function(value)
 	if value == nil then return "" end
 	if value.is ~= "done" then return " -> " .. value.is .. ": " .. results.why(value) end
 	local text = to_text(value.value)
 	return " -> done" .. (text ~= "" and ": " .. text or "")
 end end
---: is_function(M.result_text, { Function({ N }, { String }) }, { Function({ Optional(results.Result(N)) }, { String }) })
-function M.heard_text(to_text) return function(value)
+function M.heard_text(to_text)
+	--: is(to_text, Function({ N }, { String }))
+	--: returns(Function({ Optional(Heard(N)) }, { String }))
+	return function(value)
 	if value == nil then return "" end
 	if value.is == "started" then return " -> started" .. (value.can_have_missed_some and ", and can have missed some" or "") end
 	if value.is == "heard" then return " -> heard " .. to_text(value.value) end
 	if value.is == "interrupted" then return " -> interrupted: " .. value.why end
 	return " -> stopped"
 end end
---: is_function(M.heard_text, { Function({ N }, { String }) }, { Function({ Optional(Heard(N)) }, { String }) })
 
 return M

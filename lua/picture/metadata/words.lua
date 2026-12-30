@@ -8,6 +8,7 @@ local WIDE = 60 -- letters
 
 function M.split(name)
 	--: is(name, String)
+	--: returns(String)
 	local text = name:gsub("_", " "):gsub("(%l)(%u)", "%1 %2"):gsub("(%u)(%u%l)", "%1 %2")
 	local out = text:gsub("%S+", function(word)
 		--: is(word, String)
@@ -15,10 +16,10 @@ function M.split(name)
 	end)
 	return out:sub(1, 1):upper() .. out:sub(2)
 end
---: is_function(M.split, { String }, { String })
 
 function M.lines(begins, list)
 	--: is(begins, String); is(list, List(String))
+	--: returns(String)
 	local text, line = "", begins
 	for i, one in ipairs(list) do
 		local next_ = one .. (i < #list and "," or "")
@@ -27,6 +28,5 @@ function M.lines(begins, list)
 	end
 	return text .. line:gsub(" $", "")
 end
---: is_function(M.lines, { String, List(String) }, { String })
 
 return M

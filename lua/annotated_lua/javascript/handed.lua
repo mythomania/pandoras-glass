@@ -296,7 +296,7 @@ local function new_lua(add)
 	end
 
 	local function read_body(one, name)
-		local lines = { "function " .. name .. "(v)", "\t--: is(v, Optional(json.Json))" }
+		local lines = { "function " .. name .. "(v)", "\t--: is(v, Optional(json.Json))", "\t--: returns(" .. one.annotation .. ")" }
 		if one.is == "text" then
 			read_text(lines, "\t", one)
 		elseif one.is == "list" then
@@ -354,7 +354,6 @@ local function new_lua(add)
 			end
 		end
 		lines[#lines + 1] = "end"
-		lines[#lines + 1] = "--: is_function(" .. name .. ", { Optional(json.Json) }, { " .. one.annotation .. " })"
 		add(lines)
 	end
 	function read(one, from)
@@ -395,7 +394,7 @@ local function new_lua(add)
 	end
 
 	local function write_body(one, name)
-		local lines = { "function " .. name .. "(v)", "\t--: is(v, " .. one.annotation .. ")" }
+		local lines = { "function " .. name .. "(v)", "\t--: is(v, " .. one.annotation .. ")", "\t--: returns(String)" }
 		if one.is == "list" then
 			lines[#lines + 1] = "\tlocal parts = {}"
 			lines[#lines + 1] = "\t--: is(parts, List(String))"
@@ -428,7 +427,6 @@ local function new_lua(add)
 			end
 		end
 		lines[#lines + 1] = "end"
-		lines[#lines + 1] = "--: is_function(" .. name .. ", { " .. one.annotation .. " }, { String })"
 		add(lines)
 	end
 	function write(one, from)
@@ -697,7 +695,7 @@ local function lua_source(things_type, module_name, modules)
 			for at, type in ipairs(one.takes) do
 				reads[at] = read(type, "given[" .. at .. "]")
 			end
-			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)",
+			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)", "\t--: returns(lines." .. ({ read = "Reading", ask = "Asking", change = "Changing" })[one.kind] .. ")",
 				"\treturn { kind = \"" .. one.kind .. "\", prepare = function(given)", "\t\tvalues.count(given, " .. #one.takes .. ")",
 				#reads > 0 and "\t\tlocal " .. letters(one) .. " = " .. table.concat(reads, ", ") or nil }
 			local call = access(thing) .. "." .. one.name
@@ -726,7 +724,6 @@ local function lua_source(things_type, module_name, modules)
 			end
 			lines[#lines + 1] = "\tend }"
 			lines[#lines + 1] = "end"
-			lines[#lines + 1] = "--: is_function(" .. name .. ", { HANDED }, { lines." .. ({ read = "Reading", ask = "Asking", change = "Changing" })[one.kind] .. " })"
 			crossings[#crossings + 1] = table.concat(lines, "\n")
 			of[index] = one.name .. " = " .. name .. "(handed)"
 		end

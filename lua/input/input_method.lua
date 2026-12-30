@@ -163,8 +163,10 @@ end
 
 -- Connection ----------------------------------------------------------------
 
-local function nothing_told() return { focus = false, surrounding = nil, rect = nil } end
---: is_function(nothing_told, {}, { Told })
+local function nothing_told()
+	--: returns(Told)
+	return { focus = false, surrounding = nil, rect = nil }
+end
 
 function M.new(system, callbacks)
 	--: is(system, System)
@@ -480,10 +482,10 @@ local function new_preedit(text, cursor, segments)
 	--: is(text, String)
 	--: is(cursor, Optional(Number))
 	--: is(segments, List(Segment))
+	--: returns(Optional(Preedit))
 	if text == "" then return nil end
 	return { text = text, cursor_begin = cursor, cursor_end = cursor, segments = #segments > 0 and segments or nil }
 end
---: is_function(new_preedit, { String, Optional(Number), List(Segment) }, { Optional(Preedit) })
 
 -- fcitx: segments (text, format flags) and the caret as a byte offset.
 function IM:fcitx_preedit(segments, cursor)

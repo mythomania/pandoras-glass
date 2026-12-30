@@ -29,14 +29,15 @@ local command = ffmpeg.itself
 local function number_at(text, at)
 	--: is(text, String)
 	--: is(at, Number)
+	--: returns(Number)
 	local a, b, c, d = text:byte(at, at + 3)
 	return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
---: is_function(number_at, { String, Number }, { Number })
 
 -- Takes AVI apart as it comes: "RIFF" size "AVI ", in it "LIST" size "movi", and in that the chunks "00dc" and "01wb".
 local function reader(take)
 	--: is(take, Function({ String, String }, {}))
+	--: returns(Function({ String }, {}))
 	local pieces, there, needed = {}, 0, 12
 	--: is(pieces, List(String))
 	return function(bytes)
@@ -64,7 +65,6 @@ local function reader(take)
 		there = #all - at + 1
 	end
 end
---: is_function(reader, { Function({ String, String }, {}) }, { Function({ String }, {}) })
 
 return function(options, inputs, wanted)
 	--: is(options, Options)
@@ -75,8 +75,11 @@ return function(options, inputs, wanted)
 		--: is(on, live.On)
 		--: is(told, results.Told(results.Nothing))
 		local list = { command.hide_banner(), command.loglevel("error"), command.raw("-nostdin") } --: is(list, Arguments)
-		local function add(...) for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end end
-		--: is_function(add, { Rest(String) }, {})
+		local function add(...)
+			--: is(..., String)
+			--: returns()
+			for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
+		end
 		local with_pictures, with_sound = 0, 0
 		for i = #inputs, 1, -1 do
 			local input = inputs[i]

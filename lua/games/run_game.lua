@@ -24,10 +24,10 @@ local words = require("commands.words")
 local function text_in(fields, name)
 	--: is(fields, Optional(schema.Fields))
 	--: is(name, String)
+	--: returns(Optional(String))
 	local value = fields and fields[name]
 	return type(value) == "string" and value or nil
 end
---: is_function(text_in, { Optional(schema.Fields), String }, { Optional(String) })
 
 return function(options)
 	--: is(options, Options)
@@ -37,6 +37,7 @@ return function(options)
 		--: is(place, places.Place)
 		--: is(setting, Optional(String))
 		--: is(told, results.Told(schema.Fields))
+		--: returns(Running)
 		local list, output, said, run = {}, {}, "", nil
 		--: is(list, List(words.Argument)); is(output, List(String)); is(run, Optional(commands.Run))
 		for i, one in ipairs(setting and { "--set", setting, "--json", place.path } or { "--detect", "--json", place.path }) do list[i] = words.raw(one) end
@@ -60,20 +61,20 @@ return function(options)
 			started:stop()
 		end }
 	end
-	--: is_function(ask, { places.Place, Optional(String), results.Told(schema.Fields) }, { Running })
 
 	local function entry_of(place, name, found)
 		--: is(place, places.Place)
 		--: is(name, String)
 		--: is(found, schema.Fields)
+		--: returns(games.Entry)
 		local function set(setting)
 			--: is(setting, String)
+			--: returns(Function({ results.Told(results.Nothing) }, { Running }))
 			return function(told)
 				--: is(told, results.Told(results.Nothing))
 				return ask(place, setting, function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
 			end
 		end
-		--: is_function(set, { String }, { Function({ results.Told(results.Nothing) }, { Running }) })
 		local about = games.about(text_in(found, "title") or name)
 		local engine = text_in(schema.fields(found.engine), "name")
 		if engine then about.tags = { engine } end
@@ -98,7 +99,6 @@ return function(options)
 		return { key = name, about = about, game = { launch = function(told) return runner.launch({ key = key, path = options.path, words = { key }, directory = place }, told) end,
 			list_plays = function(told) return results.later(tools, told, results.done(runner.plays(key))) end }, install = nil, uninstall = nil, saves = saves, list_mods = nil, language = language, ways = ways }
 	end
-	--: is_function(entry_of, { places.Place, String, schema.Fields }, { games.Entry })
 
 	-- next_(nil): it's no folder of a game's place.
 	local function look_at(steps, one, fail, next_)
@@ -114,6 +114,7 @@ return function(options)
 			local function look(folder, is_inner)
 				--: is(folder, folders.Folder)
 				--: is(is_inner, Boolean)
+				--: returns()
 				steps.now(folder.find_one("js", function(js)
 					if js.is == "done" and js.value and js.value.is == "folder" then
 						entry.list_mods = mods.rpg_maker(js.value)
@@ -126,7 +127,6 @@ return function(options)
 					end))
 				end))
 			end
-			--: is_function(look, { folders.Folder, Boolean }, {})
 			look(one, false)
 		end))
 	end
@@ -148,6 +148,7 @@ return function(options)
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
 			local function next_one()
+				--: returns()
 				at = at + 1
 				local one = listed.value[at]
 				if not one then return told(results.with_losses(all, losses)) end
@@ -159,7 +160,6 @@ return function(options)
 					next_one()
 				end)
 			end
-			--: is_function(next_one, {}, {})
 			next_one()
 		end))
 		return steps.running

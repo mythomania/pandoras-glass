@@ -31,6 +31,7 @@ local LEAST = 1 / 1024
 
 local function weights_of(deviation)
 	--: is(deviation, Number)
+	--: returns(List(Number))
 	local far, out, sum = ceil(deviation * 3), {}, 0 --: is(out, List(Number))
 	for i = -far, far do
 		local one = math.exp(-i * i / (2 * deviation * deviation))
@@ -39,11 +40,11 @@ local function weights_of(deviation)
 	for i, one in ipairs(out) do out[i] = one / sum end
 	return out
 end
---: is_function(weights_of, { Number }, { List(Number) })
 
 -- `count` box filters after each other, together as wide as a Gaussian with this deviation.
 local function boxes_of(deviation, count)
 	--: is(deviation, Number); is(count, Number)
+	--: returns(List(Number))
 	local half = (sqrt(12 * deviation * deviation / count + 1) - 1) / 2
 	local whole, all = floor(half), { 1 } --: is(all, List(Number))
 	for _ = 1, count do
@@ -57,11 +58,11 @@ local function boxes_of(deviation, count)
 	end
 	return all
 end
---: is_function(boxes_of, { Number, Number }, { List(Number) })
 
 -- The same on both sides, along x or along y.
 local function taps_of(weights, is_across)
 	--: is(weights, List(Number)); is(is_across, Boolean)
+	--: returns(List(Number))
 	local out, middle, first, sum = {}, (#weights + 1) / 2, 1, 0 --: is(out, List(Number))
 	while (weights[first] or 1) < LEAST or #weights - 2 * (first - 1) > M.MOST do first = first + 1 end
 	for i = first, #weights + 1 - first do sum = sum + (weights[i] or 0) end
@@ -72,56 +73,56 @@ local function taps_of(weights, is_across)
 	end
 	return out
 end
---: is_function(taps_of, { List(Number), Boolean }, { List(Number) })
 
 local ONE = { 0, 0, 1 } --: is(ONE, List(Number))
 
 local function grown(of, x, y)
 	--: is(of, Picture); is(x, Number); is(y, Number)
+	--: returns(Picture)
 	return { x = of.x - x, y = of.y - y, w = of.w + 2 * x, h = of.h + 2 * y }
 end
---: is_function(grown, { Picture, Number, Number }, { Picture })
 
 -- What is needed of a picture for one with pixels `by` times as wide, and `more` around it.
 local function before(of, by, more)
 	--: is(of, Picture); is(by, Number); is(more, Number)
+	--: returns(Picture)
 	local x, y = floor(of.x * by - more), floor(of.y * by - more)
 	return { x = x, y = y, w = ceil((of.x + of.w) * by + more) - x, h = ceil((of.y + of.h) * by + more) - y }
 end
---: is_function(before, { Picture, Number, Number }, { Picture })
 
 local function scaled(edge, by)
 	--: is(edge, Edge); is(by, Number)
+	--: returns(Edge)
 	return { x0 = edge.x0 * by, y0 = edge.y0 * by, x1 = edge.x1 * by, y1 = edge.y1 * by }
 end
---: is_function(scaled, { Edge, Number }, { Edge })
 
 -- How often it's halved, and how far apart the samples are, so that the deviation is the wanted one: halving to level i adds offset^2 * 4^i / 2, and enlarging from there offset^2 * 4^i * 4 / 3.
 local function dual_of(deviation, passes)
 	--: is(deviation, Number); is(passes, Optional(Number))
+	--: returns(Number, Number)
 	local function offset(count)
 		--: is(count, Number)
+		--: returns(Number)
 		return deviation / sqrt(11 / 18 * (4 ^ count - 1))
 	end
-	--: is_function(offset, { Number }, { Number })
 	local count = passes or 1
 	if not passes then while count < 8 and offset(count + 1) >= 1 do count = count + 1 end end
 	return count, offset(count)
 end
---: is_function(dual_of, { Number, Optional(Number) }, { Number, Number })
 
 function M.reach(what)
 	--: is(what, Filter)
+	--: returns(Number)
 	if what.kind ~= "blur" then return 0 end
 	if what.method == "box" then return what.radius * sqrt(3 * (what.passes or 3)) end
 	if what.method ~= "dual" then return what.radius * 3 end
 	local count, offset = dual_of(what.radius, what.passes)
 	return 3 * offset * (2 ^ count - 1)
 end
---: is_function(M.reach, { Filter }, { Number })
 
 local function dual(plan, target, deviation, passes, edge)
 	--: is(plan, Plan); is(target, Picture); is(deviation, Number); is(passes, Optional(Number)); is(edge, Edge)
+	--: returns()
 	local count, o = dual_of(deviation, passes)
 	local up, down = { [0] = target }, {} --: is(up, Map(Number, Picture)); is(down, Map(Number, Picture))
 	for i = 1, count do up[i] = before(up[i - 1] or target, 0.5, o + 1) end
@@ -136,10 +137,10 @@ local function dual(plan, target, deviation, passes, edge)
 		plan.passes[#plan.passes + 1] = { to = up[i - 1] or target, by = 0.5, edge = scaled(edge, 0.5 ^ i), taps = { -o, 0, one, o, 0, one, 0, -o, one, 0, o, one, -h, -h, two, h, -h, two, -h, h, two, h, h, two } }
 	end
 end
---: is_function(dual, { Plan, Picture, Number, Optional(Number), Edge }, {})
 
 function M.plan(what, scale, x0, y0, x1, y1, edge, left, top)
 	--: is(what, Filter); is(scale, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(edge, Edge); is(left, Number); is(top, Number)
+	--: returns(Plan)
 	local target = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } --: is(target, Picture)
 	local plan = { by = 1, first = target, passes = {}, color = nil, noise = nil, left = left, top = top } --: is(plan, Plan)
 	local deviation = what.kind == "blur" and what.radius * scale or 0
@@ -168,6 +169,5 @@ function M.plan(what, scale, x0, y0, x1, y1, edge, left, top)
 	if halved > 0 then plan.passes[#plan.passes + 1] = { to = target, by = by, taps = ONE, edge = there } end
 	return plan
 end
---: is_function(M.plan, { Filter, Number, Number, Number, Number, Number, Edge, Number, Number }, { Plan })
 
 return M

@@ -23,6 +23,7 @@ local MOST_PARTS = 200
 
 function M.new(field, timers)
 	--: is(field, fields.Field); is(timers, timers_of.Timers)
+	--: returns(search.Searched)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
 	local on, sought, start = field.on, "", 0
 	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(pieces.Pieces)); is(all, List(pattern.Match))
@@ -34,6 +35,7 @@ function M.new(field, timers)
 	-- The index of the first match that begins at or after `at`.
 	local function index_from(at)
 		--: is(at, Number)
+		--: returns(Number)
 		local low, high = 1, #all + 1
 		while low < high do
 			local middle = math.floor((low + high) / 2)
@@ -42,15 +44,14 @@ function M.new(field, timers)
 		end
 		return low
 	end
-	--: is_function(index_from, { Number }, { Number })
 
 	local function current()
+		--: returns(Optional(Number))
 		local from, to = on:selection()
 		local at = index_from(from)
 		local one = all[at]
 		return one and one.from == from and one.to == to and #on.selected == 1 and at or nil
 	end
-	--: is_function(current, {}, { Optional(Number) })
 
 	local function choose(at)
 		--: is(at, Number)
@@ -127,6 +128,7 @@ function M.new(field, timers)
 
 	local function between(from, to)
 		--: is(from, Number); is(to, Number)
+		--: returns(List(pattern.Match))
 		up_to_date()
 		local out = {} --: is(out, List(pattern.Match))
 		local at = index_from(from)
@@ -138,7 +140,6 @@ function M.new(field, timers)
 			out[#out + 1], at = one, at + 1
 		end
 	end
-	--: is_function(between, { Number, Number }, { List(pattern.Match) })
 	local mark = { between = between } --: is(mark, editor.Finding)
 
 
@@ -178,12 +179,12 @@ function M.new(field, timers)
 	end
 
 	local function state()
+		--: returns(search.State)
 		field:shown()
 		field:colored()
 		up_to_date()
 		return { count = #all, at = current(), is_done = is_done and not has_more, said = "", wrong = wrong }
 	end
-	--: is_function(state, {}, { search.State })
 
 
 	local function replace(by)
@@ -201,6 +202,7 @@ function M.new(field, timers)
 
 	local function replace_all(by)
 		--: is(by, String)
+		--: returns(Number)
 		up_to_date()
 		local matcher, first, last = with, all[1], all[#all]
 		if not on.can_change or not matcher or not is_done or not first or not last then return 0 end
@@ -225,14 +227,16 @@ function M.new(field, timers)
 		field:touched()
 		return count
 	end
-	--: is_function(replace_all, { String }, { Number })
 
-	local function count_lines() return (pieces.measured(on.content, pieces.lines)[1] or 0) + 1 end
-	--: is_function(count_lines, {}, { Number })
+	local function count_lines()
+		--: returns(Number)
+		return (pieces.measured(on.content, pieces.lines)[1] or 0) + 1
+	end
 
 	-- Line and column from 1, as "12" or "12:5"; the column in characters.
 	local function go_to_line(text)
 		--: is(text, String)
+		--: returns(Boolean)
 		local line, column = text:match("^%s*(%d+)%s*[:,]?%s*(%d*)")
 		local number = tonumber(line)
 		if not number then return false end
@@ -249,10 +253,10 @@ function M.new(field, timers)
 		field:show_caret()
 		return true
 	end
-	--: is_function(go_to_line, { String }, { Boolean })
 
 	-- To go back to where somebody was: a function that does it.
 	local function leaves()
+		--: returns(Function({}, {}))
 		local anchor, caret = on.anchor, on.caret
 		return function()
 			if on.content.bytes >= max(anchor, caret) and field:select(anchor, caret) then
@@ -260,22 +264,20 @@ function M.new(field, timers)
 			end
 		end
 	end
-	--: is_function(leaves, {}, { Function({}, {}) })
 
 	-- What is selected, if it can be meant as what to look for.
 	local function selected()
+		--: returns(Optional(String))
 		local from, to = on:selection()
 		if to == from or to - from > 200 then return nil end
 		local text = on:between(from, to)
 		return not text:find("[\r\n]") and text or nil
 	end
-	--: is_function(selected, {}, { Optional(String) })
 
 	local editing = { options = options, check = check, begins = function() start = (on:selection()) end, leaves = leaves, selected = selected, can_replace = function() return field:can_change() end, replace = replace,
 		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search.Editing)
 	local own = { find = find, go = go, state = state, editing = editing } --: is(own, search.Searched)
 	return own
 end
---: is_function(M.new, { fields.Field, timers_of.Timers }, { search.Searched })
 
 return M

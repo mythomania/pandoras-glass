@@ -37,23 +37,23 @@ end
 
 local function active_now(self)
 	--: is(self, ListBox)
+	--: returns(Optional(String))
 	local source, active = self.o.source, self.o.choice.active
 	if not active then return nil end
 	local index, there = source.index_of(active)
 	-- Assumes that it exists until that is known.
 	return (there or not index) and active or source.key_at(math.min(index or 1, source.count()))
 end
---: is_function(active_now, { ListBox }, { Optional(String) })
 
 -- The selected keys, without order, including those that aren't in the list. Doesn't include items selected as a set.
 local function all_chosen(self)
 	--: is(self, ListBox)
+	--: returns(List(String))
 	local keys = {}
 	--: is(keys, List(String))
 	for key in pairs(self.o.choice:all()) do keys[#keys + 1] = key end
 	return keys
 end
---: is_function(all_chosen, { ListBox }, { List(String) })
 
 -- Selects exactly the range from the last individually selected item to key.
 local function up_to(self, key)
@@ -88,6 +88,7 @@ function ListBox:ask()
 end
 
 function ListBox:chosen()
+	--: returns(List(String))
 	local source, choice = self.o.source, self.o.choice
 	if choice.many then
 		local keys = {}
@@ -100,7 +101,6 @@ function ListBox:chosen()
 	end
 	return asking.answers(self.o.source).among(all_chosen(self))
 end
---: is_function(ListBox.chosen, { ListBox }, { List(String) })
 
 local function key_down(self, e)
 	--: is(self, ListBox)
@@ -146,6 +146,7 @@ local function key_down(self, e)
 end
 
 function ListBox:is()
+	--: returns(controls.Is)
 	local o = self.o
 	local source, choice = o.source, o.choice
 	local _, asked = choice:the_active()
@@ -168,10 +169,10 @@ function ListBox:is()
 		key = function(e) return key_down(self, e) end,
 	}
 end
---: is_function(ListBox.is, { ListBox }, { controls.Is })
 
 function ListBox:option(key)
 	--: is(key, String)
+	--: returns(controls.Is)
 	local o = self.o
 	local source, choice = o.source, o.choice
 	return {
@@ -196,11 +197,11 @@ function ListBox:option(key)
 		end,
 	}
 end
---: is_function(ListBox.option, { ListBox, String }, { controls.Is })
 
 -- For the view, in these colors, or nil.
 function ListBox:frame(fill, line, halo)
 	--: is(fill, Number); is(line, Number); is(halo, Optional(Number))
+	--: returns(Optional(controls.Frame))
 	local choice, frames, stays = self.o.choice, self.o.frames, false
 	if not frames then return nil end
 	-- What was chosen before the frame began, for when it's canceled.
@@ -220,24 +221,23 @@ function ListBox:frame(fill, line, halo)
 		choice:choose(all)
 	end, canceled = function() choice:choose(before) end }
 end
---: is_function(ListBox.frame, { ListBox, Number, Number, Optional(Number) }, { Optional(controls.Frame) })
 
 function ListBox:grid()
+	--: returns(controls.Is)
 	local is = self:is()
 	is.role = self.o.level and "treegrid" or "grid"
 	return is
 end
---: is_function(ListBox.grid, { ListBox }, { controls.Is })
 
 function ListBox:row(key)
 	--: is(key, String)
+	--: returns(controls.Is)
 	local is = self:option(key)
 	is.role = "row"
 	local level = self.o.level
 	if level then is.level, is.expanded = level(key) end
 	return is
 end
---: is_function(ListBox.row, { ListBox, String }, { controls.Is })
 
 M.ListBox = ListBox
 

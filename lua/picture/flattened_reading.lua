@@ -41,32 +41,34 @@ local PNG, PNG_BEGINS = "\137PNG\r\n\26\n", 24
 
 local function measure_png(begins)
 	--: is(begins, String)
+	--: returns(Optional(Size))
 	if #begins < PNG_BEGINS or begins:sub(1, 8) ~= PNG or begins:sub(13, 16) ~= "IHDR" then return nil end
 	local function read_number(at)
 		--: is(at, Number)
+		--: returns(Number)
 		local a, b, c, d = begins:byte(at, at + 3)
 		return (a or 0) * 2 ^ 24 + (b or 0) * 65536 + (c or 0) * 256 + (d or 0)
 	end
-	--: is_function(read_number, { Number }, { Number })
 	local width, height = read_number(17), read_number(21)
 	if width < 1 or height < 1 then return nil end
 	local size = { width = width, height = height } --: is(size, Size)
 	return size
 end
---: is_function(measure_png, { String }, { Optional(Size) })
 
 function M.new(tools)
 	--: is(tools, zips.Tools)
+	--: returns(Reading)
 
 	-- An open file of the disk as the File that the archive's reader takes. Only what that asks for is read.
 	local function adapt(file)
 		--: is(file, on_disk.File)
+		--: returns(files.File)
 		local function read_part(range, told)
 			--: is(range, files.Range); is(told, results.Told(String))
+			--: returns(results.Running)
 			local view = file:bytes(range.from_byte, range.count_bytes)
 			return results.later(tools, told, view and results.done(view:text(0, view:size())) or results.failed("the file can't be read"))
 		end
-		--: is_function(read_part, { files.Range, results.Told(String) }, { results.Running })
 		local size = file:size() or 0
 		local own = { is_same_as = function() return true end, size_bytes = size, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(told)
 			if files.problem_of_size(size) then return results.later(tools, told, results.failed(files.problem_of_size(size) or "")) end
@@ -74,7 +76,6 @@ function M.new(tools)
 		end, read_part = read_part } --: is(own, files.File)
 		return own
 	end
-	--: is_function(adapt, { on_disk.File }, { files.File })
 
 	-- told(format, archive), or told(nil, nil, why).
 	local function open(steps, file, told)
@@ -111,10 +112,10 @@ function M.new(tools)
 			if not format or not archive then return done(nil, why, nil) end
 			local full, small = format.full and archive.files[format.full] or nil, format.small and archive.files[format.small] or nil
 			local function take_full()
+				--: returns()
 				if not full then return done(nil, "it has no flattened image", nil) end
 				read_entry(steps, full, files.MOST_AT_ONCE, function(bytes, trouble) done(bytes, trouble, {}) end)
 			end
-			--: is_function(take_full, {}, {})
 			if not small or full and not fit then return take_full() end
 			read_entry(steps, small, MOST_SMALL, function(bytes, trouble)
 				if not bytes then
@@ -136,12 +137,14 @@ function M.new(tools)
 
 	local function read_facts(file, told)
 		--: is(file, files.File); is(told, Function({ Optional(Found), Optional(String) }, {}))
+		--: returns(results.Running)
 		local steps = results.steps()
 		open(steps, file, function(format, archive, why)
 			if not format or not archive then return told(nil, why) end
 			local texts, left = {}, MOST_ABOUT --: is(texts, Map(String, String))
 			local function read_from(i)
 				--: is(i, Number)
+				--: returns()
 				local path = format.about[i]
 				if not path then
 					local facts, trouble = attempt(function() return format.read_facts(texts) end)
@@ -155,12 +158,10 @@ function M.new(tools)
 					read_from(i + 1)
 				end)
 			end
-			--: is_function(read_from, { Number }, {})
 			read_from(1)
 		end)
 		return steps.running
 	end
-	--: is_function(read_facts, { files.File, Function({ Optional(Found), Optional(String) }, {}) }, { results.Running })
 
 	local new = { begins = function(first) return flattened.recognize(first) ~= nil end, take = take, read_facts = read_facts, read_facts_of = function(bytes, told)
 		local held = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, loses_if_changed = {}, read = function(heard) return results.later(tools, heard, results.done(bytes)) end,
@@ -169,6 +170,5 @@ function M.new(tools)
 	end } --: is(new, Reading)
 	return new
 end
---: is_function(M.new, { zips.Tools }, { Reading })
 
 return M

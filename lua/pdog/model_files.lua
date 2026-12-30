@@ -27,14 +27,15 @@ return function(o)
 	--: is(o, Options)
 	local function path_beside(path, names)
 		--: is(path, String); is(names, List(String))
+		--: returns(Optional(String))
 		local folder = path:match("^(.*)/[^/]*$") or ""
 		local real_folder, real = o.files.realpath(folder == "" and "/" or folder), o.files.realpath(folder .. "/" .. table.concat(names, "/"))
 		if not real_folder or not real or real:sub(1, #real_folder + 1) ~= (real_folder == "/" and "/" or real_folder .. "/") then return nil end
 		return real
 	end
-	--: is_function(path_beside, { String, List(String) }, { Optional(String) })
 	local function at_path(path)
 		--: is(path, String)
+		--: returns(openings.File)
 		local own = { read = function(done) o.read_model({ path = path, bytes = nil }, done) end, beside = function(names, into, done)
 			local real = path_beside(path, names)
 			if not real then return done("it isn't in the model's folder") end
@@ -59,9 +60,9 @@ return function(o)
 		end } --: is(own, openings.File)
 		return own
 	end
-	--: is_function(at_path, { String }, { openings.File })
 	local function reached(file, beside)
 		--: is(file, files.File); is(beside, Beside)
+		--: returns(openings.File)
 		local own = { read = function(done)
 			local size = file.size_bytes
 			if size and size > files.MOST_AT_ONCE then
@@ -96,7 +97,6 @@ return function(o)
 		end } --: is(own, openings.File)
 		return own
 	end
-	--: is_function(reached, { files.File, Beside }, { openings.File })
 	local own = { on_disk = at_path, reached = reached } --: is(own, ModelFiles)
 	return own
 end

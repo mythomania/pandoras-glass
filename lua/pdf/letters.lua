@@ -17,14 +17,18 @@ local huge, max, min = math.huge, math.max, math.min
 --: Rect = { left = Number, top = Number, right = Number, bottom = Number }
 --: local Letters = pdfs.Letters
 
-local function is_space(code) return code == 32 or code == 9 or code == 10 or code == 13 or code == 0xA0 end
---: is_function(is_space, { Number }, { Boolean })
+local function is_space(code)
+	--: is(code, Number)
+	--: returns(Boolean)
+	return code == 32 or code == 9 or code == 10 or code == 13 or code == 0xA0
+end
 -- What PDFium has where a hyphen divides a word at the end of a line.
 local HYPHENS = { [2] = true, [0xAD] = true, [0xFFFE] = true, [0xFFFD] = true, [0x2D] = true } --: is(HYPHENS, Set(Number))
 
 -- Calls add(text, letter) for all that is written there.
 local function each(own, from, to, add)
 	--: is(own, Letters); is(from, Number); is(to, Number); is(add, Function({ String, Number }, {}))
+	--: returns()
 	local i = from + 1
 	while i <= to do
 		local code = own.codes[i] or 0
@@ -37,31 +41,31 @@ local function each(own, from, to, add)
 		i = i + 1
 	end
 end
---: is_function(each, { Letters, Number, Number, Function({ String, Number }, {}) }, {})
 
 function M.text(own, from, to)
 	--: is(own, Letters); is(from, Number); is(to, Number)
+	--: returns(String)
 	local out = {} --: is(out, List(String))
 	each(own, from, to, function(text) out[#out + 1] = text end)
 	return table.concat(out)
 end
---: is_function(M.text, { Letters, Number, Number }, { String })
 
 function M.plain(text)
 	--: is(text, String)
+	--: returns(String)
 	-- The same hyphens as above, as words() has them.
 	return (text:gsub("[\2\r]", ""):gsub("\239\191\190%s*", ""):gsub("\194\160", " "):gsub("%s+", " "))
 end
---: is_function(M.plain, { String }, { String })
 
 function M.written(text)
 	--: is(text, String)
+	--: returns(String)
 	return (text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\2\n?", ""):gsub("\239\191\190%s*", ""))
 end
---: is_function(M.written, { String }, { String })
 
 function M.searchable(own)
 	--: is(own, Letters)
+	--: returns(String, List(Number))
 	local out, of, size, is_after_space = {}, {}, 0, false --: is(out, List(String)); is(of, List(Number)); is(is_after_space, Boolean); is(size, Number)
 	each(own, 0, #own.codes, function(text, letter)
 		if is_space(own.codes[letter] or 0) then text = " " end
@@ -73,10 +77,10 @@ function M.searchable(own)
 	end)
 	return table.concat(out), of
 end
---: is_function(M.searchable, { Letters }, { String, List(Number) })
 
 function M.at(own, x, y, wide)
 	--: is(own, Letters); is(x, Number); is(y, Number); is(wide, Number)
+	--: returns(Number, Boolean)
 	local best, nearest, boxes = 0, huge, own.boxes
 	for i = 1, #own.codes do
 		local left, top, right, bottom = boxes:get(i * 4 - 4), boxes:get(i * 4 - 3), boxes:get(i * 4 - 2), boxes:get(i * 4 - 1)
@@ -88,42 +92,42 @@ function M.at(own, x, y, wide)
 	end
 	return best, nearest == 0
 end
---: is_function(M.at, { Letters, Number, Number, Number }, { Number, Boolean })
 
 local function kind(code)
 	--: is(code, Number)
+	--: returns(String)
 	if is_space(code) then return "space" end
 	if code >= 48 and code <= 57 or code >= 65 and code <= 90 or code >= 97 and code <= 122 or code == 95 or code >= 0xC0 and not (code >= 0x2000 and code < 0x2070 or code >= 0x3000 and code < 0x3003) then return "word" end
 	return "other"
 end
---: is_function(kind, { Number }, { String })
 
 local function around(own, at, is_same)
 	--: is(own, Letters); is(at, Number); is(is_same, Function({ Number }, { Boolean }))
+	--: returns(Number, Number)
 	local from, to = at, at
 	while from > 0 and is_same(from) do from = from - 1 end
 	while to < #own.codes and is_same(to + 1) do to = to + 1 end
 	return from, to
 end
---: is_function(around, { Letters, Number, Function({ Number }, { Boolean }) }, { Number, Number })
 
 function M.word(own, at)
 	--: is(own, Letters); is(at, Number)
+	--: returns(Number, Number)
 	local codes = own.codes
 	local after = kind(codes[at + 1] or 32)
 	local wanted = after ~= "space" and after or kind(codes[at] or 32)
 	return around(own, at, function(i) return kind(codes[i] or 32) == wanted and not (codes[i] == 10 or codes[i] == 13) end)
 end
---: is_function(M.word, { Letters, Number }, { Number, Number })
 
 function M.line(own, at)
 	--: is(own, Letters); is(at, Number)
+	--: returns(Number, Number)
 	return around(own, at, function(i) return own.codes[i] ~= 10 and own.codes[i] ~= 13 end)
 end
---: is_function(M.line, { Letters, Number }, { Number, Number })
 
 function M.rects(own, from, to)
 	--: is(own, Letters); is(from, Number); is(to, Number)
+	--: returns(List(Rect))
 	local out, last, boxes = {}, nil, own.boxes --: is(out, List(Rect)); is(last, Optional(Rect))
 	for i = from + 1, min(to, #own.codes) do
 		local left, top, right, bottom = boxes:get(i * 4 - 4), boxes:get(i * 4 - 3), boxes:get(i * 4 - 2), boxes:get(i * 4 - 1)
@@ -142,6 +146,5 @@ function M.rects(own, from, to)
 	end
 	return out
 end
---: is_function(M.rects, { Letters, Number, Number }, { List(Rect) })
 
 return M

@@ -13,75 +13,158 @@ do
 	local function made(list, places)
 		--: is(list, List(String))
 		--: is(places, List(Place))
+		--: returns(OfMkfsFat)
 		return { is = "mkfs.fat", words = list, places = places }
 	end
-	--: is_function(made, { List(String), List(Place) }, { OfMkfsFat })
-	function command.call(arguments) 
+	function command.call(arguments)
+		--: is(arguments, List(OfMkfsFat))
+		--: returns(Call)
 		local list = {} --: is(list, List(words.Argument))
 		for index, argument in ipairs(arguments) do list[index] = argument end
 		return words.call("mkfs.fat", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfMkfsFat) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfMkfsFat })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfMkfsFat })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfMkfsFat })
-	function command.offset(value) return made({ "--offset=" .. words.number(value) }, {  }) end
-	--: is_function(command.offset, { Number }, { OfMkfsFat })
-	function command.a() return made({ "-a" }, {}) end
-	--: is_function(command.a, {  }, { OfMkfsFat })
-	function command.A() return made({ "-A" }, {}) end
-	--: is_function(command.A, {  }, { OfMkfsFat })
-	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
-	--: is_function(command.b, { String }, { OfMkfsFat })
-	function command.c() return made({ "-c" }, {}) end
-	--: is_function(command.c, {  }, { OfMkfsFat })
-	function command.C() return made({ "-C" }, {}) end
-	--: is_function(command.C, {  }, { OfMkfsFat })
-	function command.D(value) return made({ "-D", words.number(value) }, {  }) end
-	--: is_function(command.D, { Number }, { OfMkfsFat })
-	function command.f(value) return made({ "-f", words.number(value) }, {  }) end
-	--: is_function(command.f, { Number }, { OfMkfsFat })
-	function command.F(value) return made({ "-F", words.text(value) }, {  }) end
-	--: is_function(command.F, { String }, { OfMkfsFat })
-	function command.g(value) return made({ "-g", words.text(value) }, {  }) end
-	--: is_function(command.g, { String }, { OfMkfsFat })
-	function command.h(value) return made({ "-h", words.number(value) }, {  }) end
-	--: is_function(command.h, { Number }, { OfMkfsFat })
-	function command.i(value) return made({ "-i", words.text(value) }, {  }) end
-	--: is_function(command.i, { String }, { OfMkfsFat })
-	function command.I() return made({ "-I" }, {}) end
-	--: is_function(command.I, {  }, { OfMkfsFat })
-	function command.l(value) return made({ "-l", value.path }, { value }) end
-	--: is_function(command.l, { Place }, { OfMkfsFat })
-	function command.m(value) return made({ "-m", value.path }, { value }) end
-	--: is_function(command.m, { Place }, { OfMkfsFat })
-	function command.M(value) return made({ "-M", words.text(value) }, {  }) end
-	--: is_function(command.M, { String }, { OfMkfsFat })
-	function command.mbr(value) if value then return made({ "--mbr=" .. value }, {  }) end return made({ "--mbr" }, {}) end
-	--: is_function(command.mbr, { Optional(OneOf("y", "n", "a")) }, { OfMkfsFat })
-	function command.n(value) return made({ "-n", words.text(value) }, {  }) end
-	--: is_function(command.n, { String }, { OfMkfsFat })
-	function command.codepage(value) return made({ "--codepage=" .. words.number(value) }, {  }) end
-	--: is_function(command.codepage, { Number }, { OfMkfsFat })
-	function command.r(value) return made({ "-r", words.number(value) }, {  }) end
-	--: is_function(command.r, { Number }, { OfMkfsFat })
-	function command.R(value) return made({ "-R", words.number(value) }, {  }) end
-	--: is_function(command.R, { Number }, { OfMkfsFat })
-	function command.s(value) return made({ "-s", words.number(value) }, {  }) end
-	--: is_function(command.s, { Number }, { OfMkfsFat })
-	function command.S(value) return made({ "-S", words.text(value) }, {  }) end
-	--: is_function(command.S, { String }, { OfMkfsFat })
-	function command.v() return made({ "-v" }, {}) end
-	--: is_function(command.v, {  }, { OfMkfsFat })
-	function command.variant(value) return made({ "--variant=" .. words.text(value) }, {  }) end
-	--: is_function(command.variant, { String }, { OfMkfsFat })
-	function command.invariant() return made({ "--invariant" }, {}) end
-	--: is_function(command.invariant, {  }, { OfMkfsFat })
-	function command.help() return made({ "--help" }, {}) end
-	--: is_function(command.help, {  }, { OfMkfsFat })
+	end
+	function command.text(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ words.operand_text(value) }, {})
+	end
+	function command.path(place)
+		--: is(place, Place)
+		--: returns(OfMkfsFat)
+		return made({ place.path }, { place })
+	end
+	function command.raw(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ words.text(value) }, {})
+	end
+	function command.offset(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "--offset=" .. words.number(value) }, {  })
+	end
+	function command.a()
+		--: returns(OfMkfsFat)
+		return made({ "-a" }, {})
+	end
+	function command.A()
+		--: returns(OfMkfsFat)
+		return made({ "-A" }, {})
+	end
+	function command.b(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-b", words.text(value) }, {  })
+	end
+	function command.c()
+		--: returns(OfMkfsFat)
+		return made({ "-c" }, {})
+	end
+	function command.C()
+		--: returns(OfMkfsFat)
+		return made({ "-C" }, {})
+	end
+	function command.D(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-D", words.number(value) }, {  })
+	end
+	function command.f(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-f", words.number(value) }, {  })
+	end
+	function command.F(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-F", words.text(value) }, {  })
+	end
+	function command.g(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-g", words.text(value) }, {  })
+	end
+	function command.h(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-h", words.number(value) }, {  })
+	end
+	function command.i(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-i", words.text(value) }, {  })
+	end
+	function command.I()
+		--: returns(OfMkfsFat)
+		return made({ "-I" }, {})
+	end
+	function command.l(value)
+		--: is(value, Place)
+		--: returns(OfMkfsFat)
+		return made({ "-l", value.path }, { value })
+	end
+	function command.m(value)
+		--: is(value, Place)
+		--: returns(OfMkfsFat)
+		return made({ "-m", value.path }, { value })
+	end
+	function command.M(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-M", words.text(value) }, {  })
+	end
+	function command.mbr(value)
+		--: is(value, Optional(OneOf("y", "n", "a")))
+		--: returns(OfMkfsFat)
+		if value then return made({ "--mbr=" .. value }, {  }) end return made({ "--mbr" }, {})
+	end
+	function command.n(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-n", words.text(value) }, {  })
+	end
+	function command.codepage(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "--codepage=" .. words.number(value) }, {  })
+	end
+	function command.r(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-r", words.number(value) }, {  })
+	end
+	function command.R(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-R", words.number(value) }, {  })
+	end
+	function command.s(value)
+		--: is(value, Number)
+		--: returns(OfMkfsFat)
+		return made({ "-s", words.number(value) }, {  })
+	end
+	function command.S(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "-S", words.text(value) }, {  })
+	end
+	function command.v()
+		--: returns(OfMkfsFat)
+		return made({ "-v" }, {})
+	end
+	function command.variant(value)
+		--: is(value, String)
+		--: returns(OfMkfsFat)
+		return made({ "--variant=" .. words.text(value) }, {  })
+	end
+	function command.invariant()
+		--: returns(OfMkfsFat)
+		return made({ "--invariant" }, {})
+	end
+	function command.help()
+		--: returns(OfMkfsFat)
+		return made({ "--help" }, {})
+	end
 	M.itself = command
 end
 

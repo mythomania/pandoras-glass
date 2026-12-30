@@ -37,6 +37,7 @@ end
 
 function M.identity_of(thing, graph)
 	--: is(thing, Thing); is(graph, sound_graph.Graph)
+	--: returns(Identity)
 	local application, has_others = application_of(thing), false
 	for _, other in ipairs(graph.things) do
 		if other.key ~= thing.key and other.gives == thing.gives and other.kind == thing.kind and application_of(other) == application then has_others = true end
@@ -44,7 +45,6 @@ function M.identity_of(thing, graph)
 	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil, program_file = thing.program_file, icon_name = thing.icon_name, said = thing.about } --: is(identity, Identity)
 	return identity
 end
---: is_function(M.identity_of, { Thing, sound_graph.Graph }, { Identity })
 
 function M.fits(identity, thing)
 	--: is(identity, Identity); is(thing, Thing)
@@ -58,6 +58,7 @@ end
 
 function M.keeper(opts)
 	--: is(opts, Options)
+	--: returns(Keeper, Function({}, {}))
 	local graph, all = opts.graph, opts.read()
 	local following = nil --: is(following, Optional(results.Running))
 	-- The pairs of keys that were looked at, connected or not.
@@ -111,19 +112,20 @@ function M.keeper(opts)
 
 	local followers = {} --: is(followers, Set(results.Follower(Changed)))
 	local function tell()
+		--: returns()
 		local all_now = {} --: is(all_now, List(results.Follower(Changed)))
 		for follower in pairs(followers) do all_now[#all_now + 1] = follower end
 		for _, follower in ipairs(all_now) do if followers[follower] then follower.heard({}) end end
 	end
-	--: is_function(tell, {}, {})
 	local function has(new)
 		--: is(new, Remembered)
+		--: returns(Boolean)
 		for _, one in ipairs(all) do if is_same(one.from, new.from) and is_same(one.to, new.to) then return true end end
 		return false
 	end
-	--: is_function(has, { Remembered }, { Boolean })
 	local function fitting(things)
 		--: is(things, List(Thing))
+		--: returns(Looked)
 		local looked = { remembered = {} } --: is(looked, Looked)
 		for i, one in ipairs(all) do
 			local from_keys, to_keys = {}, {} --: is(from_keys, List(String)); is(to_keys, List(String))
@@ -135,7 +137,6 @@ function M.keeper(opts)
 		end
 		return looked
 	end
-	--: is_function(fitting, { List(Thing) }, { Looked })
 
 	local keeper = { graph = graph, look = function(told)
 		--: is(told, results.Told(Looked))
@@ -199,6 +200,5 @@ function M.keeper(opts)
 		following = nil
 	end
 end
---: is_function(M.keeper, { Options }, { Keeper, Function({}, {}) })
 
 return M

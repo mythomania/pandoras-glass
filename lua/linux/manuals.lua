@@ -22,6 +22,7 @@ return function(opts)
 	local M = {}
 
 	local function index()
+		--: returns(Map(String, String))
 		if pages then return pages end
 		local found = {} --: is(found, Map(String, String))
 		for _, directory in ipairs(opts.directories) do
@@ -36,10 +37,10 @@ return function(opts)
 		pages = found
 		return found
 	end
-	--: is_function(index, {}, { Map(String, String) })
 
 	local function text_of(where)
 		--: is(where, String)
+		--: returns(Optional(String), Optional(String))
 		local bytes, why = opts.files.read_file(where)
 		if not bytes then return nil, why end
 		if bytes:sub(1, 2) == "\31\139" then return opts.decompress(bytes) end
@@ -47,15 +48,15 @@ return function(opts)
 		if bytes:find("^BZh") or bytes:find("^\2537zXZ") or bytes:find("^\40\181\47\253") then return nil, where .. " is packed in a way that can't be read here" end
 		return bytes
 	end
-	--: is_function(text_of, { String }, { Optional(String), Optional(String) })
 
 	-- ".so man1/other.1" names a file below the directory of all sections, which may be packed.
 	local function included(name)
+		--: is(name, String)
+		--: returns(Optional(String))
 		local base = name:match("([^/]+)%.%d[%w]*$")
 		local where = base and index()[base]
 		return where and (text_of(where)) or nil
 	end
-	--: is_function(included, { String }, { Optional(String) })
 
 	function M.names()
 		local names = {}
@@ -66,6 +67,7 @@ return function(opts)
 
 	function M.read(program)
 		--: is(program, String)
+		--: returns(List(description.Command), List(String))
 		local commands, problems = {}, {}
 		--: is(commands, List(description.Command)); is(problems, List(String))
 		for _, name in ipairs(M.names()) do
@@ -83,7 +85,6 @@ return function(opts)
 		end
 		return commands, problems
 	end
-	--: is_function(M.read, { String }, { List(description.Command), List(String) })
 
 	return M
 end

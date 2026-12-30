@@ -38,9 +38,9 @@ local SETTLED_MS = 200
 
 local function is_service(id)
 	--: is(id, String)
+	--: returns(Boolean)
 	return id:sub(-#ENDING) == ENDING
 end
---: is_function(is_service, { String }, { Boolean })
 
 return function(tools, service)
 	--: is(tools, results.Tools)
@@ -55,27 +55,28 @@ return function(tools, service)
 	local listing, told_meanwhile = 0, {} --: is(listing, Number); is(told_meanwhile, List(Function({}, {})))
 	local function note(again)
 		--: is(again, Function({}, {}))
+		--: returns()
 		if listing > 0 then told_meanwhile[#told_meanwhile + 1] = again end
 		again()
 	end
-	--: is_function(note, { Function({}, {}) }, {})
 
 	local function tell(seens)
 		--: is(seens, sources.Seens)
+		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do follower.heard(seens) end
 	end
-	--: is_function(tell, { sources.Seens }, {})
 	local function tell_missed()
+		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do
 			follower.interrupted("systemd read its files again")
 			follower.started({ can_have_missed_some = true })
 		end
 	end
-	--: is_function(tell_missed, {}, {})
 
 	-- Takes what is said of a unit, each nil where nothing is said, and tells if the service is another then.
 	local function take(own, active, sub, since)
 		--: is(own, Known); is(active, Optional(String)); is(sub, Optional(String)); is(since, Optional(Number))
+		--: returns()
 		own.active, own.sub = active or own.active, sub or own.sub
 		local before = own.seen
 		local phase = systemd_service.phase_of(own.active or "", own.sub or "")
@@ -85,7 +86,6 @@ return function(tools, service)
 		own.seen = { service = before.service, phase = phase, since_unix_seconds = time, starts = before.starts }
 		tell({ seen = { own.seen }, gone = {} })
 	end
-	--: is_function(take, { Known, Optional(String), Optional(String), Optional(Number) }, {})
 
 	local function hear_unit(got)
 		--: is(got, Optional(messages.Got))
@@ -110,6 +110,7 @@ return function(tools, service)
 	-- A unit that systemd has loaded, and that no file and no list told of: one that was made while it runs, or of a pattern ("getty@tty1.service").
 	local function add(id, path)
 		--: is(id, String); is(path, String)
+		--: returns()
 		local steps = results.steps()
 		units.look(steps, id, function() end, function(unit)
 			if known[id] or names[path] ~= id then return end
@@ -123,9 +124,9 @@ return function(tools, service)
 			if not own.active then tell({ seen = { own.seen }, gone = {} }) end
 		end)
 	end
-	--: is_function(add, { String, String }, {})
 
 	local function begin()
+		--: returns()
 		stops = {
 			object.at(PATH .. "/unit").hear_below(PROPERTIES, "PropertiesChanged", function(got) hear_unit(got) end),
 			manager.hear.UnitNew(object, function(signal)
@@ -151,7 +152,6 @@ return function(tools, service)
 			manager.hear.Reloading(object, function(signal) if signal and not signal.active then tools.wake(tell_missed, tools.now_ms() + SETTLED_MS) end end),
 		}
 	end
-	--: is_function(begin, {}, {})
 
 	local own = { list = function(told)
 		--: is(told, results.Told(List(sources.Seen)))
@@ -159,12 +159,12 @@ return function(tools, service)
 		listing = listing + 1
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
+			--: returns()
 			if is_over then return end
 			is_over, listing = true, listing - 1
 			if listing == 0 then told_meanwhile = {} end
 			told(trouble)
 		end
-		--: is_function(fail, { results.Trouble }, {})
 		units.list_loaded(steps, PATTERNS, fail, function(loaded)
 			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, PATTERNS, OPTIONS, done) end, fail, function(files)
 				local all, paths, running = {}, {}, {} --: is(all, Map(String, Known)); is(paths, Map(String, String)); is(running, List(Known))
@@ -193,6 +193,7 @@ return function(tools, service)
 					end
 				end
 				local function finish()
+					--: returns()
 					if is_over then return end
 					is_over, listing = true, listing - 1
 					known, names = all, paths
@@ -206,7 +207,6 @@ return function(tools, service)
 					end
 					told(results.done(seens))
 				end
-				--: is_function(finish, {}, {})
 				local at, left = 1, #running
 				local go_on = function() end
 				go_on = function()

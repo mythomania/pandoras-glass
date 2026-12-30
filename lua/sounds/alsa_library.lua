@@ -37,6 +37,7 @@ local IN_USE = { [11] = true, [16] = true }
 
 function M.open(options)
 	--: is(options, Options)
+	--: returns(Alsa)
 	local files, gone, hearers, last = options.files, {}, {}, 0
 	--: is(gone, List(Function({ String }, {}))); is(hearers, Map(Number, Function({ List(Value) }, {})))
 	local library, was_there = nil, false
@@ -47,6 +48,7 @@ function M.open(options)
 	end
 
 	local function start()
+		--: returns(Optional(libraries.Library), Optional(String))
 		local may = libraries.nothing()
 		local server = options.server
 		if server then
@@ -84,9 +86,10 @@ function M.open(options)
 		end)
 		return own
 	end
-	--: is_function(start, {}, { Optional(libraries.Library), Optional(String) })
 
 	local function ask(name, list, is_change, told)
+		--: is(name, String); is(list, List(Value)); is(is_change, Boolean); is(told, results.Told(List(Value)))
+		--: returns(Running)
 		local server = options.server
 		if server and not exists(server.socket) then return results.later(options.tools, told, { is = "not now", why = "the sound server isn't there" }) end
 		if not server and not exists(CARDS) then return results.later(options.tools, told, results.failed("this computer has no sound card")) end
@@ -111,13 +114,13 @@ function M.open(options)
 		-- A change can't be taken back, so what became of it is told.
 		return { stop = function() if not is_change then tell({ is = "stopped" }) end end }
 	end
-	--: is_function(ask, { String, List(Value), Boolean, results.Told(List(Value)) }, { Running })
 	local function hearer(f)
+		--: is(f, Function({ List(Value) }, {}))
+		--: returns(values.Hearer)
 		last = last + 1
 		hearers[last] = f
 		return { kind = "hearer", id = last }
 	end
-	--: is_function(hearer, { Function({ List(Value) }, {}) }, { values.Hearer })
 	local function forget(one)
 		--: is(one, values.Hearer)
 		hearers[one.id] = nil
@@ -132,36 +135,35 @@ function M.open(options)
 	end
 	return { ask = ask, hearer = hearer, forget = forget, has_cards = function() return exists(CARDS) end, on_gone = on_gone, close = close }
 end
---: is_function(M.open, { Options }, { Alsa })
 
 function M.number_in(fields, name)
 	--: is(fields, values.Fields); is(name, String)
+	--: returns(Number)
 	local value = fields.fields[name]
 	return type(value) == "number" and value or 0
 end
---: is_function(M.number_in, { values.Fields, String }, { Number })
 function M.text_in(fields, name)
 	--: is(fields, values.Fields); is(name, String)
+	--: returns(String)
 	local value = fields.fields[name]
 	return type(value) == "string" and value or ""
 end
---: is_function(M.text_in, { values.Fields, String }, { String })
 function M.boolean_in(fields, name)
 	--: is(fields, values.Fields); is(name, String)
+	--: returns(Boolean)
 	return fields.fields[name] == true
 end
---: is_function(M.boolean_in, { values.Fields, String }, { Boolean })
 function M.fields_of(value)
 	--: is(value, Optional(Value))
+	--: returns(values.Fields)
 	if type(value) == "table" and value.kind == "fields" then return value end
 	return { kind = "fields", fields = {} }
 end
---: is_function(M.fields_of, { Optional(Value) }, { values.Fields })
 function M.items_of(value)
 	--: is(value, Optional(Value))
+	--: returns(List(Value))
 	if type(value) == "table" and value.kind == "items" then return value.items end
 	return {}
 end
---: is_function(M.items_of, { Optional(Value) }, { List(Value) })
 
 return M

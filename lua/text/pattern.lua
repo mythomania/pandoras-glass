@@ -21,6 +21,7 @@ local M = {}
 local smalls = { ["\207\130"] = "\207\131" } --: is(smalls, Map(String, String))
 local function small_of(one)
 	--: is(one, String)
+	--: returns(String)
 	local small = smalls[one]
 	if small then return small end
 	small = casing.changed(one, "lowercase", nil, "")
@@ -29,7 +30,6 @@ local function small_of(one)
 	smalls[one] = small
 	return small
 end
---: is_function(small_of, { String }, { String })
 
 -- The most times something can be repeated by a number, and the most steps of a program, as each is written out.
 local MOST_TIMES, MOST_STEPS = 1000, 20000
@@ -51,18 +51,18 @@ local MOST_TIMES, MOST_STEPS = 1000, 20000
 
 function M.seen(text, ignores_case)
 	--: is(text, String); is(ignores_case, Boolean)
+	--: returns(String)
 	if not ignores_case then return text end
 	text = text:lower()
 	if not text:find("[\194-\244]") then return text end
 	return (text:gsub("[\194-\244][\128-\191]+", small_of))
 end
---: is_function(M.seen, { String, Boolean }, { String })
 
 local function range(from, to)
 	--: is(from, Number); is(to, Number)
+	--: returns(Range)
 	return { from = from, to = to }
 end
---: is_function(range, { Number, Number }, { Range })
 local DIGIT, SPACE = { range(48, 57) }, { range(9, 13), range(32, 32), range(160, 160), range(0x1680, 0x1680), range(0x2000, 0x200a), range(0x2028, 0x2029), range(0x202f, 0x202f), range(0x205f, 0x205f), range(0x3000, 0x3000), range(0xfeff, 0xfeff) }
 --: is(DIGIT, List(Range)); is(SPACE, List(Range))
 -- Beyond ASCII all are letters but for signs and spaces.
@@ -71,6 +71,7 @@ local WORD = { range(48, 57), range(65, 90), range(95, 95), range(97, 122), rang
 
 local function outside(ranges)
 	--: is(ranges, List(Range))
+	--: returns(List(Range))
 	local out, next_ = {}, 0 --: is(out, List(Range))
 	for _, one in ipairs(ranges) do
 		if one.from > next_ then out[#out + 1] = range(next_, one.from - 1) end
@@ -79,21 +80,21 @@ local function outside(ranges)
 	out[#out + 1] = range(next_, 0x10ffff)
 	return out
 end
---: is_function(outside, { List(Range) }, { List(Range) })
 
 local function holds(ranges, point)
 	--: is(ranges, List(Range)); is(point, Number)
+	--: returns(Boolean)
 	for i = 1, #ranges do
 		local one = ranges[i]
 		if one and point >= one.from and point <= one.to then return true end
 	end
 	return false
 end
---: is_function(holds, { List(Range), Number }, { Boolean })
 
 -- The code point that begins at the byte at (from 1), and how many bytes it has; nil at the end.
 local function point_at(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Optional(Number), Number)
 	local a = text:byte(at)
 	if not a then return nil, 0 end
 	if a < 0xc2 then return a, 1 end
@@ -103,11 +104,11 @@ local function point_at(text, at)
 	if a < 0xf0 then return ((a - 0xe0) * 64 + b - 128) * 64 + c - 128, 3 end
 	return (((a - 0xf0) * 64 + b - 128) * 64 + c - 128) * 64 + (text:byte(at + 3) or 0) - 128, 4
 end
---: is_function(point_at, { String, Number }, { Optional(Number), Number })
 
 -- Whether a letter or digit is before the byte at (from 1), or begins there.
 local function is_word(text, at, is_before)
 	--: is(text, String); is(at, Number); is(is_before, Boolean)
+	--: returns(Boolean)
 	if is_before then
 		at = at - 1
 		while at > 1 and (text:byte(at) or 0) >= 128 and (text:byte(at) or 0) < 192 do at = at - 1 end
@@ -116,26 +117,26 @@ local function is_word(text, at, is_before)
 	local point = point_at(text, at)
 	return point ~= nil and holds(WORD, point)
 end
---: is_function(is_word, { String, Number, Boolean }, { Boolean })
 -- Whether a word begins or ends at the byte `at` (from 0), or no word is there: not in the middle of one.
 function M.is_edge(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Boolean)
 	return not (is_word(text, at + 1, true) and is_word(text, at + 1, false))
 end
---: is_function(M.is_edge, { String, Number }, { Boolean })
 -- Where the character after the one at the byte `at` (from 0) begins.
 function M.after(text, at)
 	--: is(text, String); is(at, Number)
+	--: returns(Number)
 	local _, size = point_at(text, at + 1)
 	return at + max(1, size)
 end
---: is_function(M.after, { String, Number }, { Number })
 
 local CLASSES = { d = DIGIT, s = SPACE, w = WORD, D = outside(DIGIT), S = outside(SPACE), W = outside(WORD) } --: is(CLASSES, Map(String, List(Range)))
 local SIGNS = { n = 10, t = 9, r = 13, f = 12, v = 11, ["0"] = 0 } --: is(SIGNS, Map(String, Number))
 
 local function parse(source, ignores_case)
 	--: is(source, String); is(ignores_case, Boolean)
+	--: returns(Node, Number, Optional(String))
 	local at, groups, wrong = 1, 0, nil --: is(wrong, Optional(String))
 	local function fail(why)
 		--: is(why, String)
@@ -144,12 +145,13 @@ local function parse(source, ignores_case)
 	-- In small letters, as the text is.
 	local function lowered(point)
 		--: is(point, Number)
+		--: returns(Number)
 		if not ignores_case then return point end
 		return (point_at(M.seen(utf8.char(point), true), 1)) or point
 	end
-	--: is_function(lowered, { Number }, { Number })
 	-- After a backslash: a class, or a code point.
 	local function escaped()
+		--: returns(Optional(List(Range)), Number)
 		local sign = source:sub(at, at)
 		if sign == "" then fail("Trailing backslash.") return nil, 0 end
 		at = at + 1
@@ -168,12 +170,13 @@ local function parse(source, ignores_case)
 		at = at - 1 + max(1, size)
 		return nil, point or 0
 	end
-	--: is_function(escaped, {}, { Optional(List(Range)), Number })
 
 	local function brackets()
+		--: returns(Set_)
 		local ranges, is_not = {}, false --: is(ranges, List(Range))
 		if source:sub(at, at) == "^" then is_not, at = true, at + 1 end
 		local function one_point()
+			--: returns(Optional(List(Range)), Number)
 			if source:sub(at, at) == "\\" then
 				at = at + 1
 				-- Within brackets it is a backspace, not the edge of a word.
@@ -184,7 +187,6 @@ local function parse(source, ignores_case)
 			at = at + size
 			return nil, point or 0
 		end
-		--: is_function(one_point, {}, { Optional(List(Range)), Number })
 		while not wrong do
 			if at > #source then fail("Unclosed “[”.") break end
 			if source:sub(at, at) == "]" then at = at + 1 break end
@@ -209,10 +211,10 @@ local function parse(source, ignores_case)
 		end
 		return { is = "set", ranges = ranges, is_not = is_not }
 	end
-	--: is_function(brackets, {}, { Set_ })
 
 	local either = nil --: is(either, Optional(Function({}, { Node })))
 	local function atom()
+		--: returns(Node)
 		local sign = source:sub(at, at)
 		if sign == "(" then
 			at = at + 1
@@ -250,8 +252,8 @@ local function parse(source, ignores_case)
 		at = at + max(1, size)
 		return { is = "set", ranges = { range(lowered(point or 0), lowered(point or 0)) }, is_not = false }
 	end
-	--: is_function(atom, {}, { Node })
 	local function row()
+		--: returns(Node)
 		local all = {} --: is(all, List(Node))
 		while at <= #source and not wrong and not source:find("^[|)]", at) do
 			local one = atom() --: is(one, Node)
@@ -281,7 +283,6 @@ local function parse(source, ignores_case)
 		if #all == 1 and all[1] then return all[1] end
 		return { is = "row", all = all }
 	end
-	--: is_function(row, {}, { Node })
 	either = function()
 		local first = row()
 		if source:sub(at, at) ~= "|" then return first end
@@ -296,18 +297,18 @@ local function parse(source, ignores_case)
 	if not wrong and at <= #source then fail("Unmatched “)”.") end
 	return out, groups, wrong
 end
---: is_function(parse, { String, Boolean }, { Node, Number, Optional(String) })
 
 local function compile(node, steps)
 	--: is(node, Node); is(steps, List(Step))
+	--: returns()
 	if #steps > MOST_STEPS then return end
 	local function add(is_)
 		--: is(is_, String)
+		--: returns(Step)
 		local new = { is = is_, set = nil, what = nil, x = 0, y = 0 } --: is(new, Step)
 		steps[#steps + 1] = new
 		return new
 	end
-	--: is_function(add, { String }, { Step })
 	if node.is == "set" then add("set").set = node
 	elseif node.is == "at" then add("at").what = node.what
 	elseif node.is == "group" then
@@ -331,9 +332,9 @@ local function compile(node, steps)
 		for _ = 1, node.least do compile(node.of, steps) end
 		local function branch(split, inner, after)
 			--: is(split, Step); is(inner, Number); is(after, Number)
+			--: returns()
 			if node.is_lazy then split.x, split.y = after, inner else split.x, split.y = inner, after end
 		end
-		--: is_function(branch, { Step, Number, Number }, {})
 		if node.most == math.huge then
 			local split, begin = add("split"), #steps
 			compile(node.of, steps)
@@ -351,21 +352,21 @@ local function compile(node, steps)
 		end
 	end
 end
---: is_function(compile, { Node, List(Step) }, {})
 
 -- What a node is if it can only be one text; nil otherwise.
 local function text_of(node)
 	--: is(node, Node)
+	--: returns(Optional(String))
 	if node.is == "set" then
 		local one = node.ranges[1]
 		return one and #node.ranges == 1 and not node.is_not and one.from == one.to and utf8.char(one.from) or nil
 	elseif node.is == "group" then return text_of(node.of) end
 	return nil
 end
---: is_function(text_of, { Node }, { Optional(String) })
 -- The longest text that has to be in each match, as far as that is easy to see.
 local function needed(node)
 	--: is(node, Node)
+	--: returns(String)
 	local best, now = "", ""
 	for _, one in ipairs(node.is == "row" and node.all or { node }) do
 		local text = text_of(one)
@@ -378,11 +379,11 @@ local function needed(node)
 	end
 	return best
 end
---: is_function(needed, { Node }, { String })
 
 -- A pattern of Lua for the bytes that a match can begin with, or nil if it can begin anywhere.
 local function beginnings(steps)
 	--: is(steps, List(Step))
+	--: returns(Optional(String))
 	local seen, open, bytes = {}, { 1 }, {} --: is(seen, Set(Number)); is(open, List(Number)); is(bytes, Set(Number))
 	while #open > 0 do
 		local at = table.remove(open) or 1
@@ -412,12 +413,12 @@ local function beginnings(steps)
 	end
 	return count < 200 and "[" .. table.concat(out) .. "]" or nil
 end
---: is_function(beginnings, { List(Step) }, { Optional(String) })
 
 local MOST_TRIED = 1000000
 
 function M.new(source, ignores_case)
 	--: is(source, String); is(ignores_case, Boolean)
+	--: returns(Optional(Pattern), Optional(String))
 	local node, groups, wrong = parse(source, ignores_case)
 	if wrong then return nil, wrong end
 	local steps = {} --: is(steps, List(Step))
@@ -430,6 +431,7 @@ function M.new(source, ignores_case)
 	local tried, many, tried_in, work = {}, 0, "", 0 --: is(tried, Set(Number))
 	local function find(text, from, most)
 		--: is(text, String); is(from, Number); is(most, Optional(Number))
+		--: returns(Optional(Match), Optional(Number), Number)
 		if tried_in ~= text then tried, many, tried_in = {}, 0, text end
 		local start = from + 1
 		work = 0
@@ -502,9 +504,7 @@ function M.new(source, ignores_case)
 		tried, many, tried_in = {}, 0, ""
 		return nil, nil, work
 	end
-	--: is_function(find, { String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number })
 	return { find = find, needs = needs ~= "" and needs or nil, groups = groups }, nil
 end
---: is_function(M.new, { String, Boolean }, { Optional(Pattern), Optional(String) })
 
 return M

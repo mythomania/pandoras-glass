@@ -29,6 +29,7 @@ local function list(place, component, told)
 	--: is(place, dav_cards.Place)
 	--: is(component, String)
 	--: is(told, results.Told(List(dav_cards.Collection)))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(dav_cards.home(place, function(home)
 		if home.is ~= "done" then return told(home) end
@@ -46,13 +47,13 @@ local function list(place, component, told)
 	end))
 	return steps.running
 end
---: is_function(list, { dav_cards.Place, String, results.Told(List(dav_cards.Collection)) }, { Running })
 local function add(place, random, component, name, told)
 	--: is(place, dav_cards.Place)
 	--: is(random, Function({ Number }, { String }))
 	--: is(component, String)
 	--: is(name, String)
 	--: is(told, results.Told(String))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(dav_cards.home(place, function(home)
 		if home.is ~= "done" then return told(home) end
@@ -60,18 +61,18 @@ local function add(place, random, component, name, told)
 	end))
 	return steps.running
 end
---: is_function(add, { dav_cards.Place, Function({ Number }, { String }), String, String, results.Told(String) }, { Running })
 
 function M.calendars(options)
 	--: is(options, Options)
+	--: returns(calendars.CalendarAccount)
 	local place = { connection = options.connection, path = options.path, kind = "calendar" } --: is(place, dav_cards.Place)
 	local function make(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(calendars.Calendar)
 		return kept_calendars.calendar({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
 			here = options.here, name = name, poll_ms = options.poll_ms, my_addresses = options.my_addresses })
 	end
-	--: is_function(make, { String, String }, { calendars.Calendar })
 	return { list_calendars = function(told)
 		return list(place, "VEVENT", function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -84,18 +85,18 @@ function M.calendars(options)
 		return add(place, options.tools.random, "VEVENT", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
 	end }
 end
---: is_function(M.calendars, { Options }, { calendars.CalendarAccount })
 
 function M.tasks(options)
 	--: is(options, Options)
+	--: returns(tasks.TaskAccount)
 	local place = { connection = options.connection, path = options.path, kind = "calendar" } --: is(place, dav_cards.Place)
 	local function make(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(tasks.TaskList)
 		return kept_tasks.task_list({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "calendar" }), format = options.format, zones_of = options.zones_of,
 			here = options.here, name = name, poll_ms = options.poll_ms })
 	end
-	--: is_function(make, { String, String }, { tasks.TaskList })
 	return { list_task_lists = function(told)
 		return list(place, "VTODO", function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -108,17 +109,17 @@ function M.tasks(options)
 		return add(place, options.tools.random, "VTODO", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
 	end }
 end
---: is_function(M.tasks, { Options }, { tasks.TaskAccount })
 
 function M.address_books(options)
 	--: is(options, BookOptions)
+	--: returns(people.AddressBookAccount)
 	local place = { connection = options.connection, path = options.path, kind = "contacts" } --: is(place, dav_cards.Place)
 	local function make(path, name)
 		--: is(path, String)
 		--: is(name, String)
+		--: returns(people.AddressBook)
 		return kept_books.address_book({ tools = options.tools, cards = dav_cards.cards({ tools = options.tools, connection = options.connection, path = path, kind = "contacts" }), format = options.format, name = name, poll_ms = options.poll_ms })
 	end
-	--: is_function(make, { String, String }, { people.AddressBook })
 	return { list_address_books = function(told)
 		return list(place, "", function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -131,6 +132,5 @@ function M.address_books(options)
 		return add(place, options.tools.random, "", name, function(added) if added.is == "done" then told(results.done(make(added.value, name))) else told(added) end end)
 	end }
 end
---: is_function(M.address_books, { BookOptions }, { people.AddressBookAccount })
 
 return M

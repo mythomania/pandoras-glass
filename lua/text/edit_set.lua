@@ -30,6 +30,7 @@ local M = {}
 
 function M.parts(set, chosen)
 	--: is(set, EditSet); is(chosen, Chosen)
+	--: returns(Optional(List(List(edits.Part))), Optional(String))
 	local placed, order = {}, 0 --: is(placed, List(List(Placed)))
 	for i in ipairs(set.texts) do placed[i] = {} end
 	for i, entry in ipairs(set.entries) do
@@ -68,10 +69,10 @@ function M.parts(set, chosen)
 	end
 	return out, nil
 end
---: is_function(M.parts, { EditSet, Chosen }, { Optional(List(List(edits.Part))), Optional(String) })
 
 function M.result(set, chosen)
 	--: is(set, EditSet); is(chosen, Chosen)
+	--: returns(Optional(List(String)), Optional(String))
 	local all, why = M.parts(set, chosen)
 	if not all then return nil, why end
 	local out, check = {}, set.check --: is(out, List(String))
@@ -90,10 +91,10 @@ function M.result(set, chosen)
 	end
 	return out, nil
 end
---: is_function(M.result, { EditSet, Chosen }, { Optional(List(String)), Optional(String) })
 
 function M.moved(set, contents)
 	--: is(set, EditSet); is(contents, List(String))
+	--: returns(EditSet, List(Number))
 	local all, texts = {}, {} --: is(all, List(List(difference.Region))); is(texts, List(EditedText))
 	for i, text in ipairs(set.texts) do
 		local content = contents[i] or text.content
@@ -103,6 +104,7 @@ function M.moved(set, contents)
 	end
 	local function place_of(part)
 		--: is(part, EditPart)
+		--: returns(Optional(EditPart))
 		local by = 0
 		for _, one in ipairs(all[part.text] or {}) do
 			if part.from_byte < one.to_before and part.to_byte > one.from_before then return nil end
@@ -110,7 +112,6 @@ function M.moved(set, contents)
 		end
 		return { text = part.text, from_byte = part.from_byte + by, to_byte = part.to_byte + by, replacement = part.replacement }
 	end
-	--: is_function(place_of, { EditPart }, { Optional(EditPart) })
 	local entries, left_out = {}, {} --: is(entries, List(EditEntry)); is(left_out, List(Number))
 	for i, entry in ipairs(set.entries) do
 		local parts = {} --: is(parts, List(EditPart))
@@ -123,10 +124,10 @@ function M.moved(set, contents)
 	local new = { title = set.title, texts = texts, entries = entries, check = set.check } --: is(new, EditSet)
 	return new, left_out
 end
---: is_function(M.moved, { EditSet, List(String) }, { EditSet, List(Number) })
 
 function M.place(parts, at)
 	--: is(parts, List(edits.Part)); is(at, Number)
+	--: returns(Number)
 	local by = 0
 	for _, one in ipairs(parts) do
 		if at < one.pos then break end
@@ -135,21 +136,21 @@ function M.place(parts, at)
 	end
 	return at + by
 end
---: is_function(M.place, { List(edits.Part), Number }, { Number })
 
 --: Step = Function({}, { Optional(Done), Optional(String), List(Number) })
 --: Done = { back = Step }
 
 local function every(entries)
 	--: is(entries, List(EditEntry))
+	--: returns(Chosen)
 	local out = {} --: is(out, Chosen)
 	for i in ipairs(entries) do out[i] = true end
 	return out
 end
---: is_function(every, { List(EditEntry) }, { Chosen })
 
 function M.apply(set, chosen, texts)
 	--: is(set, EditSet); is(chosen, Chosen); is(texts, List(edits.Text))
+	--: returns(Optional(Done), Optional(String), List(Number))
 	local contents, is_other = {}, false --: is(contents, List(String))
 	for i, text in ipairs(set.texts) do
 		local on = texts[i]
@@ -214,6 +215,5 @@ function M.apply(set, chosen, texts)
 	--: is(done, Done)
 	return done, nil, {}
 end
---: is_function(M.apply, { EditSet, Chosen, List(edits.Text) }, { Optional(Done), Optional(String), List(Number) })
 
 return M

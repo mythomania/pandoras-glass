@@ -35,62 +35,62 @@ local writing = {}
 
 function reading.SiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iay)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:ay() }
 	--: is(struct, Struct_iay)
 	return struct
 end
---: is_function(reading.SiayE, { wire.Reader }, { Struct_iay })
 
 function reading.aSiayE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iay))
 	local list = wire.items(from, 8, reading.SiayE)
 	--: is(list, List(Struct_iay))
 	return list
 end
---: is_function(reading.aSiayE, { wire.Reader }, { List(Struct_iay) })
 
 function reading.SiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_iayqs)
 	from:struct()
 	local struct = { item1 = from:i(), item2 = from:ay(), item3 = from:q(), item4 = from:s() }
 	--: is(struct, Struct_iayqs)
 	return struct
 end
---: is_function(reading.SiayqsE, { wire.Reader }, { Struct_iayqs })
 
 function reading.aSiayqsE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_iayqs))
 	local list = wire.items(from, 8, reading.SiayqsE)
 	--: is(list, List(Struct_iayqs))
 	return list
 end
---: is_function(reading.aSiayqsE, { wire.Reader }, { List(Struct_iayqs) })
 
 function reading.SsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(Struct_sb)
 	from:struct()
 	local struct = { item1 = from:s(), item2 = from:b() }
 	--: is(struct, Struct_sb)
 	return struct
 end
---: is_function(reading.SsbE, { wire.Reader }, { Struct_sb })
 
 function reading.aSsbE(from)
 	--: is(from, wire.Reader)
+	--: returns(List(Struct_sb))
 	local list = wire.items(from, 8, reading.SsbE)
 	--: is(list, List(Struct_sb))
 	return list
 end
---: is_function(reading.aSsbE, { wire.Reader }, { List(Struct_sb) })
 
 function reading.as(from)
 	--: is(from, wire.Reader)
+	--: returns(List(String))
 	local list = wire.items(from, 4, calls.reading.s)
 	--: is(list, List(String))
 	return list
 end
---: is_function(reading.as, { wire.Reader }, { List(String) })
 
 function writing.SiayE(to, value)
 	--: is(to, wire.Writer)
@@ -421,6 +421,7 @@ local ROWS = {
 local function read_onto(old, from)
 	--: is(old, Properties)
 	--: is(from, wire.Reader)
+	--: returns(Properties)
 	local all = {}
 	--: is(all, Properties)
 	calls.each_property(from, function(name, signature)
@@ -445,7 +446,6 @@ local function read_onto(old, from)
 		DNSSECSupported = calls.newer(all.DNSSECSupported, old.DNSSECSupported)
 	}
 end
---: is_function(read_onto, { Properties, wire.Reader }, { Properties })
 
 -- All of its properties, now and whenever some change (dbus.live).
 local function follow(object, options, tell)

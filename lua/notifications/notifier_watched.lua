@@ -25,9 +25,10 @@ local function keeps(watcher, place)
 end
 
 function kinds.Urgency(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Urgency, notifier.Urgency))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Urgency, { Watcher }, { watching.Kind(notifier.Urgency, notifier.Urgency) })
 function texts.Urgency(value)
 	--: is(value, notifier.Urgency)
 	return watching.quoted(value)
@@ -35,51 +36,55 @@ end
 
 function kinds.Notification(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notifier.Notification, Notification))
 	local function note(value)
 		--: is(value, notifier.Notification)
+		--: returns(Notification)
 		local own = { title = watching.content(keeps(watcher, "Notification.title")).note(value.title), text = watching.content(keeps(watcher, "Notification.text")).note(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
 		return own
 	end
-	--: is_function(note, { notifier.Notification }, { Notification })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Notification, { Watcher }, { watching.Kind(notifier.Notification, Notification) })
 function texts.Notification(value)
 	--: is(value, Notification)
 	return watching.fields("Notification", watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("shown_ms", watching.optional_text(watching.number_text)(value.shown_ms)))
 end
 
 function kinds.Chosen(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Chosen, notifier.Chosen))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Chosen, { Watcher }, { watching.Kind(notifier.Chosen, notifier.Chosen) })
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
 	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer)))
 end
 
 function kinds.Opened(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Opened, notifier.Opened))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Opened, { Watcher }, { watching.Kind(notifier.Opened, notifier.Opened) })
 function texts.Opened(_)
 	--: is(_, notifier.Opened)
 	return "Opened"
 end
 
 function kinds.Dismissed(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Dismissed, notifier.Dismissed))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Dismissed, { Watcher }, { watching.Kind(notifier.Dismissed, notifier.Dismissed) })
 function texts.Dismissed(_)
 	--: is(_, notifier.Dismissed)
 	return "Dismissed"
 end
 
 function kinds.Expired(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Expired, notifier.Expired))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Expired, { Watcher }, { watching.Kind(notifier.Expired, notifier.Expired) })
 function texts.Expired(_)
 	--: is(_, notifier.Expired)
 	return "Expired"
@@ -87,13 +92,15 @@ end
 
 function kinds.HandedOn(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notifier.HandedOn, notifier.HandedOn))
 	local function unwrap(value)
 		--: is(value, notifier.HandedOn)
+		--: returns(notifier.HandedOn)
 		return HandedOn_originals[value] or value
 	end
-	--: is_function(unwrap, { notifier.HandedOn }, { notifier.HandedOn })
 	local function wrap(value)
 		--: is(value, notifier.HandedOn)
+		--: returns(notifier.HandedOn)
 		local own_take_back = value.take_back
 		local kept = {} --: is(kept, List(notifier.HandedOn))
 		local function on() return kept[1] or value end
@@ -108,10 +115,8 @@ function kinds.HandedOn(watcher)
 		HandedOn_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notifier.HandedOn }, { notifier.HandedOn })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.HandedOn, { Watcher }, { watching.Kind(notifier.HandedOn, notifier.HandedOn) })
 function texts.HandedOn(_)
 	--: is(_, notifier.HandedOn)
 	return "HandedOn"
@@ -125,6 +130,7 @@ end
 
 function kinds.Reaction(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notifier.Reaction, notifier.Reaction))
 	local function unwrap(value)
 		--: is(value, notifier.Reaction)
 		if value.is == "chosen" then return kinds.Chosen(watcher).unwrap(value)
@@ -143,7 +149,6 @@ function kinds.Reaction(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Reaction, { Watcher }, { watching.Kind(notifier.Reaction, notifier.Reaction) })
 function texts.Reaction(value)
 	--: is(value, notifier.Reaction)
 		if value.is == "chosen" then return texts.Chosen(value)
@@ -163,9 +168,10 @@ function walks.Reaction(value, visitor)
 end
 
 function kinds.Abilities(_)
+	--: is(_, Watcher)
+	--: returns(watching.Kind(notifier.Abilities, notifier.Abilities))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Abilities, { Watcher }, { watching.Kind(notifier.Abilities, notifier.Abilities) })
 function texts.Abilities(value)
 	--: is(value, notifier.Abilities)
 	return watching.fields("Abilities", watching.field("has_answers", watching.boolean_text(value.has_answers)) .. watching.field("says_what_became_of_it", watching.boolean_text(value.says_what_became_of_it)))
@@ -173,13 +179,15 @@ end
 
 function kinds.Notifier(watcher)
 	--: is(watcher, Watcher)
+	--: returns(watching.Kind(notifier.Notifier, notifier.Notifier))
 	local function unwrap(value)
 		--: is(value, notifier.Notifier)
+		--: returns(notifier.Notifier)
 		return Notifier_originals[value] or value
 	end
-	--: is_function(unwrap, { notifier.Notifier }, { notifier.Notifier })
 	local function wrap(value)
 		--: is(value, notifier.Notifier)
+		--: returns(notifier.Notifier)
 		local own_find_abilities = value.find_abilities
 		local own_show = value.show
 		local kept = {} --: is(kept, List(notifier.Notifier))
@@ -201,10 +209,8 @@ function kinds.Notifier(watcher)
 		Notifier_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { notifier.Notifier }, { notifier.Notifier })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Notifier, { Watcher }, { watching.Kind(notifier.Notifier, notifier.Notifier) })
 function texts.Notifier(_)
 	--: is(_, notifier.Notifier)
 	return "Notifier"
@@ -219,16 +225,16 @@ end
 function M.HandedOn(value, watcher)
 	--: is(value, notifier.HandedOn)
 	--: is(watcher, Watcher)
+	--: returns(notifier.HandedOn)
 	return kinds.HandedOn(watcher).wrap(value)
 end
---: is_function(M.HandedOn, { notifier.HandedOn, Watcher }, { notifier.HandedOn })
 
 function M.Notifier(value, watcher)
 	--: is(value, notifier.Notifier)
 	--: is(watcher, Watcher)
+	--: returns(notifier.Notifier)
 	return kinds.Notifier(watcher).wrap(value)
 end
---: is_function(M.Notifier, { notifier.Notifier, Watcher }, { notifier.Notifier })
 
 function M.visit(call, visitor)
 	--: is(call, Call)
@@ -245,6 +251,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
+	--: returns(String)
 	if call.does == "notifier.HandedOn.take_back" then
 		return texts.HandedOn(call.on) .. ": take_back()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "notifier.Notifier.find_abilities" then
@@ -253,7 +260,6 @@ function M.to_text(call)
 		return texts.Notifier(call.on) .. ": show(" .. texts.Notification(call.given) .. ")" .. watching.result_text(texts.Reaction)(call.result)
 	end
 end
---: is_function(M.to_text, { Call }, { String })
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

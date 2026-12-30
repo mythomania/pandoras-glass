@@ -28,23 +28,24 @@ return function(c, memory, files, getenv, name)
 	--: is(c, libc.Library); is(memory, memories.Memory); is(files, linux_files.M); is(getenv, Function({ String }, { Optional(String) })); is(name, Optional(String))
 	local function env(variable)
 		--: is(variable, String)
+		--: returns(Optional(String))
 		local v = getenv(variable)
 		return v ~= "" and v or nil
 	end
-	--: is_function(env, { String }, { Optional(String) })
 	local function folder_of_all(which)
 		--: is(which, OwnFolder)
+		--: returns(String)
 		local home = env("HOME") or "/"
 		if which == "state" then return env("XDG_STATE_HOME") or path.join(home, ".local/state") end
 		if which == "cache" then return env("XDG_CACHE_HOME") or path.join(home, ".cache") end
 		if which == "data" then return env("XDG_DATA_HOME") or path.join(home, ".local/share") end
 		return env("XDG_CONFIG_HOME") or path.join(home, ".config")
 	end
-	--: is_function(folder_of_all, { OwnFolder }, { String })
 	-- That of the session is the user's alone, says the specification. In /dev/shm everybody can create something, so the folder there counts only if it's one of this user that nobody else can open.
 	-- Made only once the first one won't do.
 	local function folder_in_memory(number, is_made)
 		--: is(number, Number); is(is_made, Boolean)
+		--: returns(Optional(String))
 		if number == 1 then return env("XDG_RUNTIME_DIR") or "" end
 		-- The third is where an earlier version can have left something.
 		if number > (is_made and 2 or 3) then return nil end
@@ -53,7 +54,6 @@ return function(c, memory, files, getenv, name)
 		local mode = c.lstat(shared, there) and there:get_st_mode(0) or 0
 		return mode == 16384 + 448 and there:get_st_uid(0) == c.getuid() and shared or "" -- S_IFDIR + 0700
 	end
-	--: is_function(folder_in_memory, { Number, Boolean }, { Optional(String) })
 	local on_disk = files.on_disk()
 	local taking = stand_ins.new(on_disk, memory.view)
 	local choose = own_places.new(on_disk, files.random, memory.view, folder_in_memory)
@@ -62,6 +62,7 @@ return function(c, memory, files, getenv, name)
 	-- It ends with the process, whatever ends that. nil is also the answer for a stand-in that was taken away meanwhile.
 	local function use(stand_in, is_alone)
 		--: is(stand_in, String); is(is_alone, Boolean)
+		--: returns(Optional(Function({}, {})))
 		local folder = files.open(stand_in)
 		local fd = folder and folder.fd
 		if not folder or not fd then return nil end
@@ -75,12 +76,12 @@ return function(c, memory, files, getenv, name)
 		end
 		return function() folder:close() end
 	end
-	--: is_function(use, { String, Boolean }, { Optional(Function({}, {})) })
 
 	local chosen, used = {}, {} --: is(chosen, Map(String, own_places.OwnPlace)); is(used, Map(String, Function({}, {})))
 	-- One that several instances share.
 	local function shared_place(which, at, begins)
 		--: is(which, OwnFolder); is(at, String); is(begins, stand_ins.BeginsWith)
+		--: returns(own_places.OwnPlace)
 		local tries = 0
 		while true do
 			tries = tries + 1
@@ -119,9 +120,9 @@ return function(c, memory, files, getenv, name)
 			end
 		end
 	end
-	--: is_function(shared_place, { OwnFolder, String, stand_ins.BeginsWith }, { own_places.OwnPlace })
 	local function own_place(which)
 		--: is(which, OwnFolder)
+		--: returns(Optional(own_places.OwnPlace), Optional(String))
 		if not name then return nil, "this app has no directories of its own" end
 		local known = chosen[which]
 		if known then return known end
@@ -132,7 +133,6 @@ return function(c, memory, files, getenv, name)
 		chosen[which] = own
 		return own
 	end
-	--: is_function(own_place, { OwnFolder }, { Optional(own_places.OwnPlace), Optional(String) })
 	local own = { own_place = own_place, folder_of_all = folder_of_all, state_place_for = function(at) return choose(at, own_places.begins_state) end, release_all = function()
 		for which, release in pairs(used) do
 			release()

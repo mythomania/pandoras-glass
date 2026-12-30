@@ -24,24 +24,25 @@ local abs, cos, max, min, sin = math.abs, math.cos, math.max, math.min, math.sin
 
 function M.boxed(points)
 	--: is(points, List(Point))
+	--: returns(Place, List(Point))
 	local first, out = points[1] or { x = 0, y = 0 }, {} --: is(out, List(Point))
 	local left, right, top, bottom = first.x, first.x, first.y, first.y
 	for _, one in ipairs(points) do left, right, top, bottom = min(left, one.x), max(right, one.x), min(top, one.y), max(bottom, one.y) end
 	for i, one in ipairs(points) do out[i] = { x = one.x - left, y = one.y - top } end
 	return { x = left, y = top, width = right - left, height = bottom - top, turned_radians = 0 }, out
 end
---: is_function(M.boxed, { List(Point) }, { Place, List(Point) })
 
 function M.points(item)
 	--: is(item, Item)
+	--: returns(List(Point))
 	local what, place, out = item.what, item.place, {} --: is(out, List(Point))
 	for i, one in ipairs((what.is == "line" or what.is == "stroke") and what.points or {}) do out[i] = { x = place.x + one.x, y = place.y + one.y } end
 	return out
 end
---: is_function(M.points, { Item }, { List(Point) })
 
 function M.middle(item)
 	--: is(item, Item)
+	--: returns(Number, Number)
 	local points, place = item.what.is == "line" and M.points(item) or {}, item.place
 	local half = math.floor(#points / 2)
 	local middle, before = points[half + 1], #points % 2 == 0 and points[half] or nil
@@ -49,53 +50,53 @@ function M.middle(item)
 	if before then return (before.x + middle.x) / 2, (before.y + middle.y) / 2 end
 	return middle.x, middle.y
 end
---: is_function(M.middle, { Item }, { Number, Number })
 
 local function turned(x, y, place, radians)
 	--: is(x, Number); is(y, Number); is(place, Place); is(radians, Number)
+	--: returns(Number, Number)
 	if radians == 0 then return x, y end
 	local middle_x, middle_y, c, s = place.x + place.width / 2, place.y + place.height / 2, cos(radians), sin(radians)
 	local dx, dy = x - middle_x, y - middle_y
 	return middle_x + dx * c - dy * s, middle_y + dx * s + dy * c
 end
---: is_function(turned, { Number, Number, Place, Number }, { Number, Number })
 
 -- Where a point goes that belongs to something that gets another place.
 local function carried(point, from, to)
 	--: is(point, Point); is(from, Place); is(to, Place)
+	--: returns(Point)
 	local x, y = turned(point.x, point.y, from, -from.turned_radians)
 	local across, down = from.width > 0 and to.width / from.width or 1, from.height > 0 and to.height / from.height or 1
 	x, y = turned(to.x + (x - from.x) * across, to.y + (y - from.y) * down, to, to.turned_radians)
 	return { x = x, y = y }
 end
---: is_function(carried, { Point, Place, Place }, { Point })
 
 -- The points of a line after its ends have moved, so that what was level or upright still is. before: as they were.
 local function square(points, before)
 	--: is(points, List(Point)); is(before, List(Point))
+	--: returns()
 	local count = #points
 	local function follow(at, by)
 		--: is(at, Number); is(by, Number)
+		--: returns()
 		local one, was, other, other_was = points[at], before[at], points[at + by], before[at + by]
 		if not one or not was or not other or not other_was then return end
 		if abs(was.y - other_was.y) <= abs(was.x - other_was.x) then other.y = one.y else other.x = one.x end
 	end
-	--: is_function(follow, { Number, Number }, {})
 	if count > 2 then
 		follow(1, 1)
 		follow(count, -1)
 	end
 end
---: is_function(square, { List(Point), List(Point) }, {})
 
 local function end_of(one, thing)
 	--: is(one, boards.End); is(thing, Optional(String))
+	--: returns(boards.End)
 	return { thing = thing, has_arrow = one.has_arrow, is_aimed = thing ~= nil and one.is_aimed }
 end
---: is_function(end_of, { boards.End, Optional(String) }, { boards.End })
 
 function M.reshaped(item, points, from, to)
 	--: is(item, Item); is(points, List(Point)); is(from, Optional(boards.End)); is(to, Optional(boards.End))
+	--: returns(List(Edit))
 	local what, place, own = item.what, M.boxed(points)
 	local new = nil --: is(new, Optional(boards.What))
 	if what.is == "line" then new = { is = "line", points = own, from = from or what.from, to = to or what.to, text = what.text, is_square = what.is_square }
@@ -106,23 +107,23 @@ function M.reshaped(item, points, from, to)
 	if not new then return {} end
 	return { { is = "place", id = item.id, place = place }, { is = "what", id = item.id, what = new } }
 end
---: is_function(M.reshaped, { Item, List(Point), Optional(boards.End), Optional(boards.End) }, { List(Edit) })
 
 local function set_last(points, new)
 	--: is(points, List(Point)); is(new, Point)
+	--: returns()
 	local count = #points
 	for i in ipairs(points) do if i == count then points[i] = new end end
 end
---: is_function(set_last, { List(Point), Point }, {})
 
 function M.moved(board, places)
 	--: is(board, Board); is(places, Map(String, Place))
+	--: returns(List(Edit))
 	local out, numbers = {}, boards.numbers(board) --: is(out, List(Edit))
 	local function item_at(id)
 		--: is(id, Optional(String))
+		--: returns(Optional(Item))
 		return id and board.items[numbers[id] or 0] or nil
 	end
-	--: is_function(item_at, { Optional(String) }, { Optional(Item) })
 	for _, item in ipairs(board.items) do
 		local what, was, now = item.what, item.place, places[item.id]
 		if what.is == "line" then
@@ -141,12 +142,12 @@ function M.moved(board, places)
 			local dx, dy, is_same = nil, nil, now ~= nil or from_now ~= nil and to_now ~= nil --: is(dx, Optional(Number)); is(dy, Optional(Number)); is(is_same, Boolean)
 			local function goes_along(old, new)
 				--: is(old, Place); is(new, Optional(Place))
+				--: returns()
 				if not new then return end
 				local x, y = new.x - old.x, new.y - old.y
 				if abs(new.width - old.width) + abs(new.height - old.height) + abs(new.turned_radians - old.turned_radians) > 0.001 or dx and abs(x - dx) > 0.001 or dy and abs(y - dy) > 0.001 then is_same = false end
 				dx, dy = dx or x, dy or y
 			end
-			--: is_function(goes_along, { Place, Optional(Place) }, {})
 			goes_along(was, now)
 			if from_item then goes_along(from_item.place, from_now) end
 			if to_item then goes_along(to_item.place, to_now) end
@@ -187,10 +188,10 @@ function M.moved(board, places)
 	end
 	return out
 end
---: is_function(M.moved, { Board, Map(String, Place) }, { List(Edit) })
 
 function M.removed(board, ids)
 	--: is(board, Board); is(ids, List(String))
+	--: returns(List(Edit))
 	local gone, out = {}, {} --: is(gone, Set(String)); is(out, List(Edit))
 	for _, id in ipairs(ids) do gone[id] = true end
 	for _, item in ipairs(board.items) do
@@ -213,19 +214,19 @@ function M.removed(board, ids)
 	end
 	return out
 end
---: is_function(M.removed, { Board, List(String) }, { List(Edit) })
 
 function M.with_inside(board, ids)
 	--: is(board, Board); is(ids, List(String))
+	--: returns(List(String))
 	local has, out, frames = {}, {}, {} --: is(has, Set(String)); is(out, List(String)); is(frames, List(Item))
 	local function add(item)
 		--: is(item, Item)
+		--: returns()
 		if has[item.id] then return end
 		has[item.id], out[#out + 1] = true, item.id
 		local is_group = item.what.is == "group"
 		if is_group then frames[#frames + 1] = item end
 	end
-	--: is_function(add, { Item }, {})
 	local numbers, has_frames = boards.numbers(board), boards.can_have(board, "frames")
 	for _, id in ipairs(ids) do
 		local item = board.items[numbers[id] or 0]
@@ -246,10 +247,10 @@ function M.with_inside(board, ids)
 	end
 	return out
 end
---: is_function(M.with_inside, { Board, List(String) }, { List(String) })
 
 function M.frame_at(board, place, places)
 	--: is(board, Board); is(place, Place); is(places, Optional(Map(String, Place)))
+	--: returns(Optional(String))
 	if not boards.can_have(board, "frames") then return nil end
 	local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
 	for _, one in ipairs(board.items) do
@@ -260,10 +261,10 @@ function M.frame_at(board, place, places)
 	end
 	return frame
 end
---: is_function(M.frame_at, { Board, Place, Optional(Map(String, Place)) }, { Optional(String) })
 
 function M.copies(board, ids, new_id, dx, dy)
 	--: is(board, Board); is(ids, List(String)); is(new_id, Function({}, { String })); is(dx, Number); is(dy, Number)
+	--: returns(List(Edit), List(String))
 	local copied, groups, out, new = {}, {}, {}, {} --: is(copied, Map(String, String)); is(groups, Map(String, String)); is(out, List(Edit)); is(new, List(String))
 	for _, id in ipairs(ids) do copied[id] = new_id() end
 	for _, item in ipairs(board.items) do
@@ -289,15 +290,14 @@ function M.copies(board, ids, new_id, dx, dy)
 	end
 	return out, new
 end
---: is_function(M.copies, { Board, List(String), Function({}, { String }), Number, Number }, { List(Edit), List(String) })
 
 function M.line(id, from, to, look, text)
 	--: is(id, String); is(from, Item); is(to, Item); is(look, boards.Look); is(text, Optional(String))
+	--: returns(Item)
 	local start, stop = boards.ends(from.place, to.place)
 	local place, points = M.boxed({ start, stop })
 	return { id = id, place = place, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false },
 		what = { is = "line", points = points, from = { thing = from.id, has_arrow = false, is_aimed = true }, to = { thing = to.id, has_arrow = true, is_aimed = true }, text = text, is_square = false } }
 end
---: is_function(M.line, { String, Item, Item, boards.Look, Optional(String) }, { Item })
 
 return M

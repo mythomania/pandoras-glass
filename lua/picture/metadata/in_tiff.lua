@@ -16,15 +16,16 @@ local XMP, IPTC, PHOTOSHOP, PROFILE, LAYERS = 700, 33723, 34377, 34675, 37724
 
 function M.read(s, found)
 	--: is(s, String); is(found, founds.Found)
+	--: returns()
 	found.is_lossless = true
 	founds.add(found, "exif", "EXIF", s)
 	local tiff = tiffs.open(s, true)
 	local function first(number)
 		--: is(number, Number)
+		--: returns(Optional(Number))
 		local tag = tiffs.find(tiff, "Image", number)
 		return tag and tiffs.numbers(tiff, tag)[1] or nil
 	end
-	--: is_function(first, { Number }, { Optional(Number) })
 	found.width, found.height, found.bits = first(256), first(257), first(258)
 	-- Compressed as JPEG.
 	local compression = first(259)
@@ -42,14 +43,13 @@ function M.read(s, found)
 		end
 	end
 end
---: is_function(M.read, { String, founds.Found }, {})
 
 function M.without(s)
 	--: is(s, String)
+	--: returns(String)
 	local tiff = tiffs.open(s, true)
 	if tiff.problems[1] then error(tiff.problems[1], 0) end
 	return bytes.patched(s, tiffs.without(tiff, function(_, tag) return not NEEDED[tag.number] end))
 end
---: is_function(M.without, { String }, { String })
 
 return M

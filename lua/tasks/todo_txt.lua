@@ -22,11 +22,11 @@ local text_file = require("kept.text_file")
 
 local function day_of(text)
 	--: is(text, Optional(String))
+	--: returns(Optional(days.Day))
 	local year, month, day = (text or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
 	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
 	return days.is_real(own) and own or nil
 end
---: is_function(day_of, { Optional(String) }, { Optional(days.Day) })
 local function written(day)
 	--: is(day, days.Day)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
@@ -35,6 +35,7 @@ end
 local DATE = "(%d%d%d%d%-%d%d%-%d%d) (.*)$"
 local function read(line)
 	--: is(line, String)
+	--: returns(Line)
 	local own = { is_done = false, done_on = nil, letter = nil, made_on = nil, text = line, due = nil } --: is(own, Line)
 	local rest = line:match("^x (.*)$")
 	if rest then
@@ -55,9 +56,9 @@ local function read(line)
 	own.text = text:sub(2, -2)
 	return own
 end
---: is_function(read, { String }, { Line })
 local function write(own)
 	--: is(own, Line)
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	if own.is_done then
@@ -72,9 +73,9 @@ local function write(own)
 	if due then parts[#parts + 1] = "due:" .. due end
 	return table.concat(parts, " ")
 end
---: is_function(write, { Line }, { String })
 local function labels_in(text)
 	--: is(text, String)
+	--: returns(List(String), String)
 	local all, words = {}, {}
 	--: is(all, List(String)); is(words, List(String))
 	for word in text:gmatch("%S+") do
@@ -83,17 +84,17 @@ local function labels_in(text)
 	end
 	return all, table.concat(words, " ")
 end
---: is_function(labels_in, { String }, { List(String), String })
 local function priority_of(letter)
 	--: is(letter, Optional(String))
+	--: returns(Optional(tasks.Priority))
 	return letter == "A" and "high" or letter == "B" and "normal" or letter and "low" or nil
 end
---: is_function(priority_of, { Optional(String) }, { Optional(tasks.Priority) })
 
 -- Puts the changes into it, or says why that can't be.
 local function apply(own, changes)
 	--: is(own, Line)
 	--: is(changes, tasks.TaskChanges)
+	--: returns(Optional(String))
 	local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
 	if notes and notes ~= "" then return "tasks in a todo.txt can't have notes" end
 	local before, words = labels_in(own.text)
@@ -126,26 +127,29 @@ local function apply(own, changes)
 	end
 	return nil
 end
---: is_function(apply, { Line, tasks.TaskChanges }, { Optional(String) })
 
 local function todo_txt(options)
 	--: is(options, Options)
+	--: returns(tasks.TaskList)
 	local tools, file = options.tools, text_file.open(options.folder, options.name)
-	local function today() return written((days.parts(math.floor(tools.unix_time())))) end
-	--: is_function(today, {}, { String })
+	local function today()
+		--: returns(String)
+		return written((days.parts(math.floor(tools.unix_time()))))
+	end
 	local function no(told, why)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(why, String)
+		--: returns(Running)
 		local trouble = results.failed(why)
 		tools.wake(function() told(trouble) end, tools.now_ms())
 		return { stop = function() end }
 	end
-	--: is_function(no, { Function({ results.Trouble }, {}), String }, { Running })
 	-- This line, and no other: new: nil: it goes.
 	local function put(line, new, told)
 		--: is(line, String)
 		--: is(new, Optional(String))
 		--: is(told, results.Told(String))
+		--: returns(Running)
 		return file.change(function(text)
 			local before, after = ("\n" .. text .. "\n"):find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n")
 			if not before or not after then return nil, "it has changed since it was loaded" end
@@ -154,21 +158,21 @@ local function todo_txt(options)
 			return head .. (new and new .. text:sub(before + #line, after - 1) or "") .. tail, nil
 		end, told)
 	end
-	--: is_function(put, { String, Optional(String), results.Told(String) }, { Running })
 	local make
 	local function edited(line, edit, told)
 		--: is(line, String)
 		--: is(edit, Function({ Line }, { Optional(String) }))
 		--: is(told, results.Told(Task))
+		--: returns(Running)
 		local own = read(line)
 		local why = edit(own)
 		if why then return no(told, why) end
 		local new = write(own)
 		return put(line, new, function(result) if result.is == "done" then told(results.done(make(new))) else told(result) end end)
 	end
-	--: is_function(edited, { String, Function({ Line }, { Optional(String) }), results.Told(Task) }, { Running })
 	make = function(line)
 		--: is(line, String)
+		--: returns(Task)
 		local own = read(line)
 		local labels, title = labels_in(own.text)
 		local due, done = day_of(own.due), day_of(own.done_on)
@@ -190,9 +194,9 @@ local function todo_txt(options)
 			end, change = function(changes, told) return edited(line, function(new) return apply(new, changes) end, told) end,
 			remove = function(told) return put(line, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
 	end
-	--: is_function(make, { String }, { Task })
 	local function list(told)
 		--: is(told, results.Told(results.WithLosses(List(Task))))
+		--: returns(Running)
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
@@ -207,7 +211,6 @@ local function todo_txt(options)
 			told(results.with_losses(all, {}))
 		end)
 	end
-	--: is_function(list, { results.Told(results.WithLosses(List(Task))) }, { Running })
 	return { name = options.name, list_tasks = list, find_one = function(key, told)
 		return list(function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -223,6 +226,5 @@ local function todo_txt(options)
 		return file.change(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.is == "done" then told(results.done(make(line))) else told(result) end end)
 	end, remove_with_all_tasks = file.remove }
 end
---: is_function(todo_txt, { Options }, { tasks.TaskList })
 
 return todo_txt

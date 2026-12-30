@@ -3568,6 +3568,7 @@ end
 -- Whether C calls one of the functions in this layout forever.
 function Deriver:is_called_forever(name)
 	--: is(name, String)
+	--: returns(Boolean)
 	local layout = self.library.layouts[name]
 	for _, field in ipairs(layout and layout.fields or {}) do
 		local callback = field.callback
@@ -3577,7 +3578,6 @@ function Deriver:is_called_forever(name)
 	end
 	return false
 end
---: is_function(Deriver.is_called_forever, { Deriver, String }, { Boolean })
 
 -- 0 if no callback in this layout, or in what it points to, stays after a call. 1: only in itself. 2: further in
 function Deriver:depth_of_staying(name, seen)

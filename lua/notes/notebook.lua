@@ -104,51 +104,52 @@ M.names = { alias = "alias", folder = "folder" }
 
 function M.properties_of(note)
 	--: is(note, Note)
+	--: returns(List(property.Property))
 	local all = { property.title(note.title) }
 	--: is(all, List(property.Property))
 	for _, one in ipairs(note.properties) do all[#all + 1] = one end
 	return all
 end
---: is_function(M.properties_of, { Note }, { List(property.Property) })
 
 -- For impls: a Source of the notes with their texts. A notebook without one finds by itself.
 M.sources = weak_map() --: is(M.sources, Map(Notebook, sources.Source(Note)))
 
 function M.source(notebook)
 	--: is(notebook, Notebook)
+	--: returns(Optional(sources.Source(Note)))
 	return M.sources[notebook]
 end
---: is_function(M.source, { Notebook }, { Optional(sources.Source(Note)) })
 
 function M.add(notebook, note, told)
 	--: is(notebook, Notebook); is(note, NewNote); is(told, results.Told(Changed))
+	--: returns(Running)
 	return notebook.change({ note }, told)
 end
---: is_function(M.add, { Notebook, NewNote, results.Told(Changed) }, { Running })
 
 function M.rename(notebook, note, title, told)
 	--: is(notebook, Notebook); is(note, Note); is(title, String); is(told, results.Told(Changed))
+	--: returns(Running)
 	return notebook.change({ { is = "new title", note = note, title = title } }, told)
 end
---: is_function(M.rename, { Notebook, Note, String, results.Told(Changed) }, { Running })
 
 function M.remove(notebook, note, told)
 	--: is(notebook, Notebook); is(note, Note); is(told, results.Told(Changed))
+	--: returns(Running)
 	return notebook.change({ { is = "removal", note = note } }, told)
 end
---: is_function(M.remove, { Notebook, Note, results.Told(Changed) }, { Running })
 
 function M.set(notebook, note, new, told)
 	--: is(notebook, Notebook); is(note, Note); is(new, property.Property); is(told, results.Told(Changed))
+	--: returns(Running)
 	local taken = {}
 	--: is(taken, List(property.Property))
 	for _, one in ipairs(note.properties) do if one.name == new.name then taken[#taken + 1] = one end end
 	return notebook.change({ { is = "new properties", note = note, taken = taken, put = { new } } }, told)
 end
---: is_function(M.set, { Notebook, Note, property.Property, results.Told(Changed) }, { Running })
 
 function M.list_all_tasks(notebook, told)
 	--: is(notebook, Notebook); is(told, results.Told(results.WithLosses(List(TaskThere))))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(results.list_all(function(hear) return notebook.find({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
@@ -156,6 +157,7 @@ function M.list_all_tasks(notebook, told)
 		local all, losses, at = {}, {}, 0
 		--: is(all, List(TaskThere)); is(losses, List(results.Loss))
 		local function go_on()
+			--: returns()
 			at = at + 1
 			local note = listed.value[at]
 			if not note then return told(results.with_losses(all, losses)) end
@@ -170,15 +172,14 @@ function M.list_all_tasks(notebook, told)
 				go_on()
 			end))
 		end
-		--: is_function(go_on, {}, {})
 		go_on()
 	end))
 	return steps.running
 end
---: is_function(M.list_all_tasks, { Notebook, results.Told(results.WithLosses(List(TaskThere))) }, { Running })
 
 function M.task_list(notebook)
 	--: is(notebook, Notebook)
+	--: returns(tasks.TaskList)
 	return { name = notebook.name, list_tasks = function(told)
 		return M.list_all_tasks(notebook, function(listed)
 			--: is(listed, results.Result(results.WithLosses(List(TaskThere))))
@@ -205,13 +206,14 @@ function M.task_list(notebook)
 		return steps.running
 	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
 end
---: is_function(M.task_list, { Notebook }, { tasks.TaskList })
 
 function M.write_down(all, text, told)
 	--: is(all, List(Notebook)); is(text, String); is(told, results.Told(Note))
+	--: returns(Running)
 	local steps, at = results.steps(), 0
 	local function go_on(trouble)
 		--: is(trouble, results.Trouble)
+		--: returns()
 		at = at + 1
 		local own = all[at]
 		if not own then return told(trouble) end
@@ -219,10 +221,8 @@ function M.write_down(all, text, told)
 			if result.is == "not now" and not steps.is_stopped() then go_on(result) else told(result) end
 		end))
 	end
-	--: is_function(go_on, { results.Trouble }, {})
 	go_on({ is = "failed", why = "there is no notebook to write to" })
 	return steps.running
 end
---: is_function(M.write_down, { List(Notebook), String, results.Told(Note) }, { Running })
 
 return M

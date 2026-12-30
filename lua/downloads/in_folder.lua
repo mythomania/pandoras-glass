@@ -32,6 +32,7 @@ local TELL_MS = 200
 
 local function read_record(text)
 	--: is(text, String)
+	--: returns(Optional(Record))
 	local value = attempt(function() return json.read(text) end)
 	local own = value ~= nil and schema.fields(value) or nil
 	local address, name = own and schema.text(own.address), own and schema.text(own.name)
@@ -39,12 +40,12 @@ local function read_record(text)
 	local total = own.total
 	return { address = address, name = name, tag = schema.text(own.tag), total = type(total) == "number" and total or nil, is_paused = own.is_paused == true, is_complete = own.is_complete == true, failure = schema.text(own.failure) or "" }
 end
---: is_function(read_record, { String }, { Optional(Record) })
 
 -- What the site calls it (RFC 6266), or what its address ends with.
 local function name_of(address, header)
 	--: is(address, addresses.Address)
 	--: is(header, Optional(String))
+	--: returns(String)
 	local said = header or ""
 	local escaped = said:match("[Ff][Ii][Ll][Ee][Nn][Aa][Mm][Ee]%*%s*=%s*[Uu][Tt][Ff]%-8'[^']*'([^;%s]+)") or not said:find("[Ff][Ii][Ll][Ee][Nn][Aa][Mm][Ee]%s*=") and address.path:match("([^/]+)/*$")
 	local name = escaped and escaped:gsub("%%(%x%x)", function(hex)
@@ -55,11 +56,11 @@ local function name_of(address, header)
 	name = name:gsub("^.*[/\\]", ""):gsub("[%z\1-\31\127]", "_"):gsub("^%.+", ""):sub(-200)
 	return name ~= "" and name or "download"
 end
---: is_function(name_of, { addresses.Address, Optional(String) }, { String })
 
 function M.open(options, told)
 	--: is(options, Options)
 	--: is(told, results.Told(downloads.Downloads))
+	--: returns(Running)
 	local tools, all, last_number = options.tools, {}, 0
 	--: is(all, List(downloads.Download))
 
@@ -68,6 +69,7 @@ function M.open(options, told)
 		--: is(record, Record)
 		--: is(record_file, files.File)
 		--: is(pieces, List(Piece))
+		--: returns(downloads.Download)
 		local kept_bytes, buffer, buffered, loading, is_loading = 0, {}, 0, nil, false
 		--: is(buffer, List(String)); is(loading, Optional(Running))
 		for _, one in ipairs(pieces) do kept_bytes = kept_bytes + (one.file.file.size_bytes or 0) end
@@ -76,11 +78,11 @@ function M.open(options, told)
 		local is_me = function(_) return false end --: is_function(is_me, { downloads.Download }, { Boolean })
 
 		local function state()
+			--: returns(downloads.State)
 			local done = record.is_complete and record.total or kept_bytes + buffered
 			return { is = record.is_complete and "complete" or record.failure ~= "" and "failed" or record.is_paused and "paused" or is_loading and "loading" or "waiting", why = record.failure ~= "" and record.failure or why, name = record.name,
 				done_bytes = done, total_bytes = record.total, is_shared = false, files = record.is_complete and { { path = record.name, size_bytes = done, done_bytes = done } } or {} }
 		end
-		--: is_function(state, {}, { downloads.State })
 		local function tell()
 			last_told = tools.now_ms()
 			for one in pairs(followers) do one.heard(state()) end
@@ -96,13 +98,13 @@ function M.open(options, told)
 		end
 		local function then_(job)
 			--: is(job, Function({ Function({}, {}) }, {}))
+			--: returns()
 			jobs[#jobs + 1] = job
 			if not is_working then
 				is_working = true
 				tools.wake(work, tools.now_ms())
 			end
 		end
-		--: is_function(then_, { Function({ Function({}, {}) }, {}) }, {})
 		local function halt()
 			local running = loading
 			round, is_loading, loading = round + 1, false, nil
@@ -110,6 +112,7 @@ function M.open(options, told)
 		end
 		local function save(is_done)
 			--: is(is_done, Function({ results.Result(Nothing) }, {}))
+			--: returns()
 			then_(function(next_)
 				local fields = { address = record.address, name = record.name, tag = record.tag, total = record.total, is_paused = record.is_paused, is_complete = record.is_complete, failure = record.failure } --: is(fields, schema.Fields)
 				local replace = record_file.replace
@@ -126,15 +129,14 @@ function M.open(options, told)
 				end)
 			end)
 		end
-		--: is_function(save, { Function({ results.Result(Nothing) }, {}) }, {})
 		local function fail(problem)
 			--: is(problem, String)
+			--: returns()
 			halt()
 			record.failure = problem
 			save(function() end)
 			tell()
 		end
-		--: is_function(fail, { String }, {})
 		local function flush()
 			if buffered == 0 then return end
 			local content, at = table.concat(buffer), kept_bytes
@@ -176,6 +178,7 @@ function M.open(options, told)
 				local function finish(result, name)
 					--: is(result, results.Result(folders.PlacedFile))
 					--: is(name, String)
+					--: returns()
 					if result.is ~= "done" then
 						fail("it can't be put into the folder: " .. results.why(result))
 						return next_()
@@ -188,7 +191,6 @@ function M.open(options, told)
 					end)
 					next_()
 				end
-				--: is_function(finish, { results.Result(folders.PlacedFile), String }, {})
 				results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return finish(listed, "") end
@@ -206,6 +208,7 @@ function M.open(options, told)
 						--: is(parts, List(String))
 						local function collect(i)
 							--: is(i, Number)
+							--: returns()
 							local one = pieces[i]
 							local add_file = options.folder.add_file
 							if not one then
@@ -218,7 +221,6 @@ function M.open(options, told)
 								collect(i + 1)
 							end)
 						end
-						--: is_function(collect, { Number }, {})
 						return collect(1)
 					end
 					in_pieces({ name = name, size_bytes = kept_bytes }, function(begun)
@@ -226,6 +228,7 @@ function M.open(options, told)
 						local writing = begun.value
 						local function copy(i)
 							--: is(i, Number)
+							--: returns()
 							local one = pieces[i]
 							if not one then return writing.finish(function(result)
 								if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
@@ -239,7 +242,6 @@ function M.open(options, told)
 								end)
 							end)
 						end
-						--: is_function(copy, { Number }, {})
 						copy(1)
 					end)
 				end)
@@ -250,6 +252,7 @@ function M.open(options, told)
 		local function retry(problem, again_in_ms)
 			--: is(problem, String)
 			--: is(again_in_ms, Optional(Number))
+			--: returns()
 			tries = tries + 1
 			is_loading, loading, why = false, nil, problem
 			local own_round = round
@@ -257,7 +260,6 @@ function M.open(options, told)
 			tell()
 			tools.wake(function() if own_round == round then run() end end, tools.now_ms() + (again_in_ms or math.min(options.retry_ms * 2 ^ (tries - 1), LONGEST_WAIT_MS)))
 		end
-		--: is_function(retry, { String, Optional(Number) }, {})
 		run = function()
 			if record.is_paused or record.is_complete or record.failure ~= "" or is_removed or is_loading then return end
 			local address = addresses.read(record.address)
@@ -379,7 +381,6 @@ function M.open(options, told)
 		tools.wake(run, tools.now_ms())
 		return own
 	end
-	--: is_function(make, { folders.Subfolder, Record, files.File, List(Piece) }, { downloads.Download })
 
 	local steps = results.steps()
 	local function finish()
@@ -414,6 +415,7 @@ function M.open(options, told)
 		local left = listed.value
 		table.sort(left, function(a, b) return a.name > b.name end)
 		local function go()
+			--: returns()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			local one = table.remove(left)
 			if not one then return finish() end
@@ -448,11 +450,9 @@ function M.open(options, told)
 				end))
 			end))
 		end
-		--: is_function(go, {}, {})
 		go()
 	end))
 	return steps.running
 end
---: is_function(M.open, { Options, results.Told(downloads.Downloads) }, { Running })
 
 return M

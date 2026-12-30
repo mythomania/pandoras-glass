@@ -41,6 +41,7 @@ function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 	--: is(ms, Number)
 	--: is(told, results.Told(Trial))
 	--: is(put_back_told, results.Told(Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(screens.list(function(before)
 		--: is(before, results.Result(List(Screen)))
@@ -51,10 +52,10 @@ function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 			local is_settled = false
 			local function put_back(done)
 				--: is(done, results.Told(Nothing))
+				--: returns(Running)
 				is_settled = true
 				return M.put_back(screens, before.value, done)
 			end
-			--: is_function(put_back, { results.Told(Nothing) }, { Running })
 			tools.wake(function() if not is_settled then put_back(put_back_told) end end, tools.now_ms() + ms)
 			local trial = { keep = function(done)
 				is_settled = true
@@ -65,12 +66,12 @@ function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 	end))
 	return steps.running
 end
---: is_function(M.arrange_for_now, { results.Tools, Screens, List(Placement), Number, results.Told(Trial), results.Told(Nothing) }, { Running })
 
 function M.put_back(screens, before, told)
 	--: is(screens, Screens)
 	--: is(before, List(Screen))
 	--: is(told, results.Told(Nothing))
+	--: returns(Running)
 	local steps = results.steps()
 	steps.now(screens.list(function(now)
 		--: is(now, results.Result(List(Screen)))
@@ -85,6 +86,5 @@ function M.put_back(screens, before, told)
 	end))
 	return steps.running
 end
---: is_function(M.put_back, { Screens, List(Screen), results.Told(Nothing) }, { Running })
 
 return M
