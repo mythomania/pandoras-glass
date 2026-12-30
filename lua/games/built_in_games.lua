@@ -1,11 +1,11 @@
--- Games that are part of this program: launching one starts no other program.
---
---   built_in({ tools, name, list }) -> a game.Library. list: { about, start } each, and no title twice:
---     start(ended) -> stop: shows it and lets somebody play. ended(): they closed it, or finished; not called for stop()
--- lua/games/minesweeper.lua is one.
+-- A library (games.game) of games that are part of this app, such as games.minesweeper. Launching one doesn't start another program.
+-- played_seconds only counts sessions since the library was created.
 local games = require("games.game")
 local results = require("results")
 
+-- metadata.title: Also the key in the library, so it has to be unique.
+-- start(on_ended): Shows the game and returns a function that closes it. Calls on_ended when the user closes or finishes the game, but not
+--   when the returned function is called.
 --: BuiltInGame = { metadata = games.GameMetadata, start = Function({ Function({}, {}) }, { Function({}, {}) }) }
 --: BuiltInGamesOptions = { event_loop = results.EventLoop, library_name = String, built_in_games = List(BuiltInGame) }
 

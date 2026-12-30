@@ -1,12 +1,6 @@
--- A folder with games in it, each a folder of its own, which run-game (https://github.com/rhizone/run-game) knows how to run: it finds out the engine, and brings
--- the runtime.
---
---   run_game(options) -> a game.Library. options:
---     tools, program: linux.commands' Program of run-game. runner: games.running_games's, and path: where run-game is, for that. environment: "NAME=value": it needs a PATH with sh and coreutils
---     place: a commands.path_capabilities' Place of the folder. folder: a folder.Folder of the same
---     folder_at(path) -> a Folder, for where run-game says that it keeps saves, or nil: then no game has any
---
--- What run-game can do besides, such as making translations, which costs money, and changing versions, isn't here.
+-- A library (games.game) of a folder that contains one folder for each game. Uses run-game (https://github.com/rhizone/run-game), which
+-- detects a game's engine and provides the runtime.
+-- run-game can also translate games, which costs money, and change their versions. That isn't supported here.
 local process_runner = require("commands.process_runner")
 local folders = require("folders.folder")
 local games = require("games.game")
@@ -19,6 +13,11 @@ local schema = require("net.schema")
 local argument_list = require("commands.argument_list")
 
 --: local Operation = results.Operation
+-- run_game_program, run_game_path: run-game as an opened program, and its path for the launcher.
+-- environment: Environment variables for run-game as "NAME=value". It needs a PATH with sh and coreutils.
+-- games_folder_capability, games_folder: The same folder, for passing it to run-game and for reading it.
+-- find_folder(path): Returns the folder where run-game says that a game stores its saves, or nil if it isn't accessible. If find_folder is
+--   nil, no game has a saves_folder.
 --: RunGameFolderOptions = { event_loop = results.EventLoop, run_game_program = process_runner.Program, launcher = game_launcher.GameLauncher, run_game_path = String, environment = List(String), games_folder_capability = path_capabilities.Place, games_folder = folders.Folder, find_folder = Optional(Function({ String }, { Optional(folders.Folder) })) }
 
 local function find_string(fields, field_name)
@@ -32,7 +31,7 @@ end
 return function(options)
 	--: is(options, RunGameFolderOptions)
 	local event_loop = options.event_loop
-	-- What run-game says about it as JSON, also after a change of its settings.
+	-- Calls back with run-game's JSON output for a game. setting: A setting to change first, as "name=value", or nil.
 	local function query_run_game(game_path_capability, setting, callback)
 		--: is(game_path_capability, path_capabilities.Place)
 		--: is(setting, Optional(String))
@@ -100,7 +99,7 @@ return function(options)
 			list_running_sessions = function(callback) return results.deliver_later(event_loop, callback, results.success(launcher.get_running_sessions(game_key))) end }, install = nil, uninstall = nil, saves_folder = saves_folder, list_mods = nil, language = language, launch_options = launch_options }
 	end
 
-	-- next_(nil): it's no folder of a game's place.
+	-- Calls continuation(nil) if the entry isn't a folder.
 	local function read_game_folder(operation_sequence, folder_entry, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence); is(folder_entry, folders.Entry); is(on_error, Function({ results.ErrorResult }, {})); is(continuation, Function({ Optional(games.LibraryEntry) }, {}))
 		--: returns()
@@ -111,7 +110,7 @@ return function(options)
 			local entry = create_entry(game_path_capability, folder_entry.name, result.value)
 			local engine_id = find_string(schema.fields(result.value.engine), "id") or ""
 			if engine_id ~= "rpgmv" and engine_id ~= "rpgmz" then return continuation(entry) end
-			-- MV puts the game into "www" when it's handed on.
+			-- Exported RPG Maker MV games have their files in the folder "www".
 			local function find_mods(folder, is_www_folder)
 				--: is(folder, folders.Folder)
 				--: is(is_www_folder, Boolean)

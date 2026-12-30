@@ -1,14 +1,7 @@
--- The games of somebody's Steam on this computer, from the files that it keeps, and started by its own addresses (steam://).
---
---   steam(options) -> a game.Library. options:
---     tools. steam: the folder of Steam itself, with "steamapps" in it. folder_at(path) -> the Folder for another library, as Steam says where it is, or nil
---     open_address(address, told): hands it to Steam; done once it's handed over
---     plays: { list, end_play } of linux.steam_plays, or nil: then launch is "unclear", and list_plays isn't there
---     owned: nil, or a function that tells all games that somebody has (services.steam_web), as those that aren't installed are in no file
---     start_ms: how long to wait for a game to run after it was handed over. Steam may update it first, or ask something
---
--- Steam asks the user itself before it removes or installs anything, so these are "unclear" until it's done. Its tools, such as Proton, are in the same files and
--- look the same as games; the tag "tool" is a guess by their names.
+-- A library (games.game) of the Steam installation on this computer. Reads Steam's files, and controls Steam through steam:// URLs.
+-- install and uninstall call back with "unclear", because Steam asks the user for confirmation first.
+-- Steam's tools, such as Proton, are in the same files as games and aren't marked there. They are recognized by their titles and get the
+-- tag "tool".
 local folders = require("folders.folder")
 local people = require("people.people")
 local games = require("games.game")
@@ -17,14 +10,23 @@ local vdf = require("games.vdf")
 
 --: local Operation = results.Operation
 --: RunningSteamGame = { app_id = String, process_id = Number }
+-- Implemented by linux.steam_plays. request_quit(process_id): Returns whether the game was asked to quit.
 --: RunningSteamGames = { list_running_games = Function({}, { List(RunningSteamGame) }), request_quit = Function({ Number }, { Boolean }) }
 --: OwnedGame = { app_id = String, metadata = games.GameMetadata }
+-- steam_folder: The folder that contains "steamapps".
+-- find_folder(path): Returns the folder of another Steam library, by its path in libraryfolders.vdf, or nil if it isn't accessible.
+-- open_url(steam_url, callback): Passes a steam:// URL to Steam and calls back when that is done, not when Steam has handled it.
+-- running_steam_games: If nil, launch calls back with "unclear", and list_running_sessions is nil.
+-- list_owned_games: Lists all games of the account (games.steam_owned_games). If nil, games without an app manifest are missing, because
+--   Steam's files don't list them.
+-- launch_timeout_ms: How long launch waits for the game to run. Steam can update the game or ask the user something first.
 --: SteamOptions = { event_loop = results.EventLoop, steam_folder = folders.Folder, find_folder = Function({ String }, { Optional(folders.Folder) }), open_url = Function({ String, results.ResultCallback(results.NoValue) }, { Operation }), running_steam_games = Optional(RunningSteamGames), list_owned_games = Optional(Function({ results.ResultCallback(List(OwnedGame)) }, { Operation })), launch_timeout_ms = Number }
 --: ErrorCallback = Function({ results.ErrorResult }, {})
 --: extends(results.ResultCallback(T), ErrorCallback)
 
 local POLL_INTERVAL_MS = 250
--- StateFlags of an appmanifest: it's all there. More can be set besides, such as that there is an update.
+-- The bit of StateFlags in an app manifest that is set if the game is completely installed. Others can be set as well, for example if an
+-- update is available.
 local FULLY_INSTALLED_FLAG = 4
 
 local function is_tool(title)
@@ -38,7 +40,7 @@ local function create_steam_library(options)
 	--: returns(games.Library)
 	local event_loop, running_steam_games = options.event_loop, options.running_steam_games
 
-	-- nil: there is no such file.
+	-- Calls continuation(nil) if there is no file with this name.
 	local function read_file(operation_sequence, folder, file_name, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(folder, folders.Folder)
@@ -53,7 +55,8 @@ local function create_steam_library(options)
 			operation_sequence.set_current_operation(folder_entry.file.read(function(read_result) if read_result.discriminator == "done" then continuation(read_result.value) else on_error(read_result) end end))
 		end))
 	end
-	-- Down into folders, whatever is a link there.
+	-- Follows the path folder_names down from `folder`. Calls continuation(nil) if one of them doesn't exist or isn't a folder. Links
+	-- aren't followed.
 	local function find_subfolder(operation_sequence, folder, folder_names, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(folder, folders.Folder)
@@ -129,7 +132,7 @@ local function create_steam_library(options)
 		end or nil }
 	end
 
-	-- Something that Steam asks the user about.
+	-- Returns a function for a request that Steam asks the user to confirm.
 	local function create_steam_request(steam_url)
 		--: is(steam_url, String)
 		--: returns(Function({ results.ResultCallback(results.NoValue) }, { Operation }))
@@ -165,7 +168,7 @@ local function create_steam_library(options)
 		end
 	end
 
-	-- only: the one that is wanted, or nil for all.
+	-- requested_app_id: Only reads this game. nil: all games.
 	local function read_library(requested_app_id, callback)
 		--: is(requested_app_id, Optional(String)); is(callback, results.ResultCallback(results.WithDataLosses(List(games.LibraryEntry))))
 		--: returns(Operation)

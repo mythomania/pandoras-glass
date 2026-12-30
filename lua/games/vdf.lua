@@ -1,17 +1,19 @@
--- Valve's text form for data, as in Steam's appmanifest_*.acf: "key" "value" and "key" { ... }.
---
---   vdf(text) -> a Block, or nil if it isn't one. Keys are compared in small letters there, so all are small here
---   Block: texts: by key. blocks: by key. order: all keys as they stand
+-- Parses VDF, Valve's text format of nested key-value pairs, which Steam uses for appmanifest_*.acf files, for example.
+
+-- Keys are case-insensitive in VDF, so all are lowercase here. keys_in_order: the keys of both maps, in the order of the text. If a key is
+-- repeated, the maps have its last value, and keys_in_order has it each time.
 --: VdfBlock = { strings_by_key = Map(String, String), blocks_by_key = Map(String, VdfBlock), keys_in_order = List(String) }
 
 local ESCAPES = { n = "\n", t = "\t" }
 --: is(ESCAPES, Map(String, String))
 local MAX_DEPTH = 50
 
+-- Returns nil if the text isn't valid or is nested deeper than MAX_DEPTH.
 local function parse_vdf(text)
 	--: is(text, String)
 	--: returns(Optional(VdfBlock))
 	local position = 1
+	-- Returns "{", "}" or "text" with the text. Returns nil at the end, or if a quote isn't closed.
 	local function read_next_token()
 		--: returns(Optional(String), Optional(String))
 		while true do

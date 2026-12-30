@@ -1,9 +1,5 @@
--- Copies of a game's saves, and going back to one.
---
---   saves.back_up(tools, entry, backups, name, told): copies them into a new folder with this name in `backups`; tells it
---   saves.restore(tools, entry, backup, backups, name, told): backs up what is there now, under this name, and puts what is in `backup` in its place. If it stops in
---     between, all is still in the two backups, and it says so
--- Both fail while the game runs, as far as that can be known, since it could be writing them.
+-- Backs up and restores a game's saves. Fails with "not now" while the game runs, because it could be writing them. Games whose running
+-- sessions can't be detected aren't checked.
 local folders = require("folders.folder")
 local games = require("games.game")
 local results = require("results")
@@ -35,7 +31,6 @@ local function find_saves_unless_running(event_loop, operation_sequence, entry, 
 	end))
 end
 
--- Copies each of what is in one into the other.
 local function copy_entries(operation_sequence, source, destination, on_error, continuation)
 	--: is(operation_sequence, results.OperationSequence)
 	--: is(source, folders.Folder)
@@ -84,6 +79,7 @@ local function back_up(event_loop, operation_sequence, entry, backups_folder, ba
 	end)
 end
 
+-- Copies the saves into a new folder in `backups_folder` and calls back with that folder.
 function M.back_up(event_loop, entry, backups_folder, backup_name, callback)
 	--: is(event_loop, results.EventLoop)
 	--: is(entry, games.LibraryEntry)
@@ -96,6 +92,9 @@ function M.back_up(event_loop, entry, backups_folder, backup_name, callback)
 	return operation_sequence.operation
 end
 
+-- Backs up the current saves under `backup_name`, replaces them with the content of `backup`, and calls back with the new backup.
+-- If replacing them fails or is canceled, the saves can be incomplete. The previous saves are in the new backup then, whose name is in the
+-- error message.
 function M.restore(event_loop, entry, backup, backups_folder, backup_name, callback)
 	--: is(event_loop, results.EventLoop)
 	--: is(entry, games.LibraryEntry)

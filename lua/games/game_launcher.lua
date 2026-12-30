@@ -1,20 +1,20 @@
--- Games that are programs on this computer.
---
---   running({ tools, open, environment }) -> { launch(path, words, directory, told): tells a game.Play. plays(key): those of this key that still run }
---     open: linux.commands' open. environment: "NAME=value", such as the display, which only a program with windows needs
---   A game has started once it has run for a moment: many end right away if something is missing, which is "failed" then, with the last that they said.
---   Those that run are known only as long as this is.
+-- Launches games that are programs on this computer. Only knows the sessions that it launched itself.
 local process_runner = require("commands.process_runner")
 local games = require("games.game")
 local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local argument_list = require("commands.argument_list")
 
+-- open_program: Commands.open of commands.process_runner.
+-- environment: Additional environment variables as "NAME=value", such as the display.
+-- startup_grace_ms: A launch succeeds when the program has run for this long. If it exits with an error before that, as many do if
+--   something is missing, the launch fails with the last line of its output.
 --: GameLauncherOptions = { event_loop = results.EventLoop, open_program = Function({ String }, { Optional(process_runner.Program), Optional(String), Optional(process_runner.StartErrorCode) }), environment = List(String), startup_grace_ms = Number }
 --: LaunchRequest = { game_key = String, game_program_path = String, program_arguments = List(String), working_directory = path_capabilities.Place }
 --: local EndCallback = results.ResultCallback(results.NoValue)
 --: GameLauncher = { launch = Function({ LaunchRequest, results.ResultCallback(games.GameSession) }, { results.Operation }), get_running_sessions = Function({ String }, { List(games.GameSession) }) }
 
+-- How much of the end of the output is kept for the error message.
 local MAX_OUTPUT_BYTES = 2000
 
 return function(options)

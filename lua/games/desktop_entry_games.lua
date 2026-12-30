@@ -1,11 +1,5 @@
--- The games among the programs that a desktop has in its menu (Desktop Entry Specification 1.5): the .desktop files with "Game" among their Categories.
---
---   desktop_entries(options) -> a game.Library. options:
---     tools, runner: games.running_games's. folders: where the files are; what an earlier one has takes the place of what has the same name in a later one
---     find_program(name) -> the path of a program, or nil: as PATH says it, or for a path whether it's there
---     directory: a Place, where a game runs that doesn't say so. place_of(path) -> a Place, or nil: for one that does. languages: { "de" }: for names and
---       descriptions, in this order
--- What needs a terminal is left out, as are files that aren't to be shown.
+-- A library (games.game) of the installed apps that have the category "Game" in their .desktop files (Desktop Entry Specification 1.5).
+-- Skips hidden entries, entries that need a terminal, and entries whose TryExec program isn't installed.
 local desktop_entry = require("programs.desktop_entry")
 local folders = require("folders.folder")
 local games = require("games.game")
@@ -13,6 +7,12 @@ local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local game_launcher = require("games.game_launcher")
 
+-- desktop_entry_folders: The folders with the .desktop files. A file takes precedence over files with the same name in later folders.
+-- find_program(name_or_path): Returns the path of a program in PATH, or the given path if it exists. Returns nil if there is no such
+--   program.
+-- default_working_directory: For entries without a Path key, and for those where find_path_capability returns nil.
+-- find_path_capability(path): Returns the capability for the directory in an entry's Path key, or nil.
+-- preferred_languages: For names and descriptions, in order of preference, as in the keys of .desktop files: "de" for "Name[de]".
 --: DesktopEntryGamesOptions = { event_loop = results.EventLoop, launcher = game_launcher.GameLauncher, desktop_entry_folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), default_working_directory = path_capabilities.Place, find_path_capability = Function({ String }, { Optional(path_capabilities.Place) }), preferred_languages = List(String) }
 
 local read_desktop_entry, parse_exec = desktop_entry.read, desktop_entry.parse_exec_without_field_codes
@@ -21,6 +21,7 @@ local function create_desktop_entry_library(options)
 	--: is(options, DesktopEntryGamesOptions)
 	--: returns(games.Library)
 	local event_loop, launcher = options.event_loop, options.launcher
+	-- Returns nil and an error message if the file is invalid or its program is missing, and only nil if the entry is skipped.
 	local function entry_from_desktop_file(file_name, file_text)
 		--: is(file_name, String)
 		--: is(file_text, String)

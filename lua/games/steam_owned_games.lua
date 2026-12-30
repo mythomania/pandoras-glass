@@ -1,7 +1,4 @@
--- All games that somebody has on Steam, also those that aren't installed, for games.steam. As the Steam Web API tells them, with a key of the user's own
--- (https://steamcommunity.com/dev/apikey).
---
---   steam_owned(connection, key, steam_id) -> owned(told). connection: services.steam_web's
+-- Lists all games of a Steam account through the Steam Web API, including those that aren't installed.
 local games = require("games.game")
 local results_from_responses = require("services.results_from_responses")
 local results = require("results")
@@ -9,6 +6,8 @@ local services = require("net.service")
 local steam = require("games.steam")
 local steam_web = require("services.steam_web")
 
+-- Returns a function for SteamOptions.list_owned_games of games.steam.
+-- connection: To the service in services.steam_web. api_key: The user's key from https://steamcommunity.com/dev/apikey.
 return function(connection, api_key, steam_id)
 	--: is(connection, services.Connection)
 	--: is(api_key, results.Password(String))
@@ -18,7 +17,7 @@ return function(connection, api_key, steam_id)
 		return steam_web.getOwnedGames(connection, { key = api_key, steamid = steam_id, include_appinfo = true, include_played_free_games = true }, function(response, outcome)
 			if not response then return callback(results_from_responses.error_result_from_outcome(outcome, false)) end
 			local response_games = response.response.games
-			-- Without a word it leaves them out if the account keeps them private.
+			-- If the account keeps its games private, the response is a success without a list.
 			if not response_games then return callback(results.failed("Steam doesn't say which games these are, as that is private there")) end
 			local owned_games = {}
 			--: is(owned_games, List(steam.OwnedGame))

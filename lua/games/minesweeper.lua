@@ -1,18 +1,21 @@
--- Minesweeper: the rules, for whatever shows it.
---
---   mines(columns, rows, count, random) -> a Board. random(below) -> a whole number, 0 <= n < below. The first field that is opened is never a mine
---   Board: state(): "playing", "won" or "lost". at(column, row) -> a Field, from 1 on. mines_left(): by the flags
---     open(column, row): also all around it if none of these is a mine; of one that is open with as many flags around as its number: what is left around it
---     flag(column, row): or takes the flag away
---   Field.discriminator: "closed", "flag", "open" with around: how many mines are, or "mine": only once it's lost or won
+-- The rules of Minesweeper, without a user interface. Columns and rows are counted from 1.
+
 --: GameState = OneOf("playing", "won", "lost")
 --: ClosedField = { discriminator = "closed" }
 --: FlaggedField = { discriminator = "flag" }
 --: OpenField = { discriminator = "open", adjacent_mine_count = Number }
+-- Only returned after the game is won or lost.
 --: RevealedMine = { discriminator = "mine" }
 --: BoardField = OneOf(ClosedField, FlaggedField, OpenField, RevealedMine)
+-- get_field(column, row): Returns a closed field for a position outside the board.
+-- get_remaining_mine_count(): Returns the number of mines minus the number of flags, which is negative if there are too many flags.
+-- open_field(column, row): Opens a closed field, and also the fields around it if none of them has a mine. For an open field with as many
+--   adjacent flags as adjacent mines, opens its other adjacent fields. Does nothing for a field with a flag.
+-- toggle_flag(column, row): Sets or removes a flag on a closed field.
 --: Board = { column_count = Number, row_count = Number, get_state = Function({}, { GameState }), get_field = Function({ Number, Number }, { BoardField }), get_remaining_mine_count = Function({}, { Number }), open_field = Function({ Number, Number }, {}), toggle_flag = Function({ Number, Number }, {}) }
 
+-- mine_count: Limited to one less than the number of fields. The mines are placed when the first field is opened, so that it never has one.
+-- random_below(limit): Returns a random integer from 0 to limit - 1.
 local function create_board(column_count, row_count, mine_count, random_below)
 	--: is(column_count, Number)
 	--: is(row_count, Number)

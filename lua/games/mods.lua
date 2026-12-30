@@ -1,7 +1,4 @@
--- Mods of games that say in a file which are on. Turning one on or off changes nothing but that in the file.
---
---   mods.rpg_maker(js) -> list_mods, as in game.Entry. js: the folder "js" of a game made with RPG Maker MV or MZ, with plugins.js in it
---   mods.bethesda(folder, name) -> list_mods. For plugins.txt as Skyrim Special Edition and Fallout 4 have it: a line for each, with "*" before it if it's on
+-- Mods of games that store in a text file which mods are on. Turning a mod on or off only changes its entry in that file.
 local folders = require("folders.folder")
 local games = require("games.game")
 local json = require("web.json")
@@ -11,9 +8,9 @@ local shared_text_file = require("folders.shared_text_file")
 
 local M = {}
 
--- What a form of file says of one: from_byte, to_byte: where in the file it is
+-- The entry of a mod in the file. start_position, end_position: The positions of its first and last byte in the file's text.
 --: ParsedMod = { name = String, description = String, is_on = Boolean, start_position = Number, end_position = Number }
--- write(text, is_on): the same piece of the file, on or off
+-- set_state_in_text(mod_text, is_on): Returns the text of a mod's entry with the new state.
 --: ModListFormat = { parse_mods = Function({ String }, { List(ParsedMod) }), set_state_in_text = Function({ String, Boolean }, { String }) }
 --: ListMods = Function({ results.ResultCallback(List(games.Mod)) }, { results.Operation })
 
@@ -64,7 +61,7 @@ end
 local RPG_MAKER_FORMAT = { parse_mods = function(text)
 	local parsed_mods = {}
 	--: is(parsed_mods, List(ParsedMod))
-	-- One on each line, as the editor writes it.
+	-- The RPG Maker editor writes each plugin as a JSON object on a line of its own.
 	for start_position, line, next_position in text:gmatch("()({[^\r\n]*})()") do
 		local json_value = json.read(line)
 		local plugin_fields = json_value ~= nil and schema.fields(json_value) or nil
@@ -87,11 +84,14 @@ local BETHESDA_FORMAT = { parse_mods = function(text)
 end, set_state_in_text = function(text, is_on) return (is_on and "*" or "") .. text:gsub("^%*", "") end }
 --: is(BETHESDA_FORMAT, ModListFormat)
 
+-- Returns LibraryEntry.list_mods for a game made with RPG Maker MV or MZ. js_folder: The game's folder "js", which contains plugins.js.
 function M.create_rpg_maker_mod_lister(js_folder)
 	--: is(js_folder, folders.Folder)
 	--: returns(ListMods)
 	return create_mod_lister(js_folder, "plugins.js", RPG_MAKER_FORMAT)
 end
+-- Returns LibraryEntry.list_mods for a plugins.txt as in Skyrim Special Edition and Fallout 4, which has a mod on each line, with "*"
+-- before it if it's on.
 function M.create_bethesda_mod_lister(folder, file_name)
 	--: is(folder, folders.Folder); is(file_name, String)
 	--: returns(ListMods)

@@ -1,10 +1,8 @@
--- The games that somebody has installed with itch.io's app, through its butler (net.butlerd).
---
---   itch(options) -> a game.Library. options:
---     tools. connect(answer, hear) -> a Connection: net.butlerd's, a new one for each game that runs, as what it says in between belongs to none else
---     accept_license(text) -> whether the user has accepted it: what a game shows before it runs the first time
---
--- Closing its connection ends a game, so it ends with this program, too. Games that are web pages need somebody to show them, which isn't here: they are "failed".
+-- A library (games.game) of the games that are installed with the itch.io app, through butlerd, the daemon of its command-line tool butler
+-- (net.butlerd).
+-- Each launched game has its own connection, because butlerd's requests and notifications don't tell which call they are for. Closing the
+-- connection ends the game, so games also end with this app.
+-- Games that run in a browser aren't supported: butlerd's request HTMLLaunch gets no result.
 local butlerd = require("services.butlerd")
 local games = require("games.game")
 local json = require("web.json")
@@ -14,7 +12,10 @@ local schema = require("net.schema")
 local services = require("net.service")
 local times = require("services.times")
 
+-- Opens a new connection. The parameters are the `answer` and `hear` options of net.butlerd: they receive butlerd's requests and its
+-- notifications.
 --: ConnectToButlerd = Function({ Function({ String, schema.Fields }, { Optional(json.Json) }), Function({ String, schema.Fields }, {}) }, { services.Connection })
+-- is_license_accepted(license_text): Returns whether the user accepts the license that a game shows before its first launch.
 --: ItchOptions = { event_loop = results.EventLoop, connect = ConnectToButlerd, is_license_accepted = Function({ String }, { Boolean }) }
 --: local EndCallback = results.ResultCallback(results.NoValue)
 --: local Operation = results.Operation
@@ -37,7 +38,7 @@ return function(options)
 		--: is(session, Optional(games.GameSession))
 		local game_connection = options.connect(function(method_name, arguments)
 			if method_name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.is_license_accepted(schema.text(arguments.text) or "") } } end
-			-- The first way is the one that whoever made it put first.
+			-- The first action in the game's manifest.
 			if method_name == "PickManifestAction" then return { discriminator = "object", fields = { index = 0 } } end
 			return nil
 		end, function(notification_name)
