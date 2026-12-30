@@ -17,6 +17,7 @@ local new_naming = require("annotated_lua.naming")
 local new_recent = require("annotated_lua.recent")
 local new_texts = require("annotated_lua.texts")
 local repository = require("pdog.conventions")
+local signatures_below = require("annotated_lua.signatures_below")
 local still_true = require("annotated_lua.still_true")
 local syntax = require("annotated_lua.syntax")
 local typed = require("annotated_lua.typed")
@@ -304,6 +305,9 @@ return function(outside, options)
 			chunk, problem = syntax.parse(text)
 			if chunk then
 				names, errors = texts.find_names(path, chunk)
+				for _, one in ipairs(signatures_below(text, chunk)) do
+					errors[#errors + 1] = one
+				end
 			end
 			list = chunk and errors or { problem }
 			for _, one in ipairs(list) do
@@ -395,7 +399,15 @@ return function(outside, options)
 		local from = math.min(one.from, #text + 1)
 		return { from_byte = from - 1, to_byte = math.max(from - 1, math.min(one.to, #text)), kind = "mistake", message = table.concat(message, "\n"),
 			related_places = #related > 0 and related or nil, list_fixes = function(told)
-				return results.later(tools, told, results.done({}))
+				local fixes = {}
+				if one.fix then
+					local changes = {}
+					for index, edit in ipairs(one.fix.edits) do
+						changes[index] = { name = path, from_byte = edit.from_byte, to_byte = edit.to_byte, text = edit.replacement }
+					end
+					fixes[1] = { title = one.fix.title, changes = changes }
+				end
+				return results.later(tools, told, results.done(fixes))
 			end }
 	end
 

@@ -79,7 +79,8 @@ return song and play(song, 0.5) or why
 - `Name = ...` declares a type for the whole file. It can be recursive.
 - `extends(A, B)` makes `A` a subtype of `B`, and is an error if `A` lacks something `B` has. It applies in its own file and in files that require it.
 - `is(x, T)` and `returns(R)` are checked, not trusted. The signature of a function stands at the top of its body, above all code: "Functions and results" below.
-- `is_function(f, { A, B }, { R })` says the same of something that has no body here, such as a field or a C function.
+- `is_function(f, { A, B }, { R })` says the same of something that has no body here, such as a field, a C function or a local that gets several functions. For a function with a body it's an error, as is
+  `is(f, Function(...))`. The error shows the lines to write; the editor offers to write them, and `bin/pdog start=annotated_lua.run move_signatures.lua <file>...` does it for whole files.
 - `is_whole(x, T)` is `is(x, T)` for a local with a table literal that has to name every field of `T`, also the optional ones: `year = nil` says that it's left out on purpose. When `T` gets a new
   optional field, the literal is an error until somebody has decided. `lua/in_page/program.lua` uses it for what a page doesn't have.
 
@@ -376,9 +377,9 @@ end
 - What a function in a table gives or changes when it's called is up to its own signature.
 - A `List(Dog)` can be used as a `List(Animal)` where it's readonly, as nobody can put another animal into it there.
 - Some places need no word, as the checker works out whether they are changed, and holds whoever they come from to it:
-  - `self` without an annotation
+  - `self` in a function without a `returns`; with one, not mentioning `self` says that the method doesn't change it, and `is(self, Mutable(Song))` that it does
   - what `is` says of a local
-  - what `is` says of a parameter whose function has a signature, which says it already
+  - what `is` says of a parameter whose function has its type from elsewhere, such as `is(f, Blur)` or where it's handed over, which says it already
 - A local that gets another value starts again: what was in it before has no say in whether the new one can be changed.
 - What a function without a signature gives out of its file can be changed there if nothing in its own file speaks against it. What is in such a list or map can't, without a word.
 

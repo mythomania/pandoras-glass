@@ -336,7 +336,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
   intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
-  way: there is no `Nil`, `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
+  way: `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
 
 ## Not planned yet
 

@@ -32,7 +32,7 @@ local cases = {
 	{ "into two places at once", 0, "local l = { text = '', at = 1 } lines[1], page.first = l, l" },
 	{ "changed by the same assignment", 0, "local l = { text = '', at = 1 } page.first, l.at = l, 2" },
 	{ "returned", 0, "local l = { 1 } l[2] = 2 return l" },
-	{ "from a parameter", 0, "local function f(l) lines[1] = l l.at = 2 end --: is_function(f, { Line }, {})" },
+	{ "from a parameter", 0, "local function f(l)\n\t--: is(l, Line)\n\t--: returns()\n\tlines[1] = l l.at = 2\nend" },
 	-- Second names ------------------------------------------------------------------------------------------------------
 	{ "a second name changes it", 1, "local l = { text = '', at = 1 } local m = l page.first = l m.at = 2" },
 	{ "a second name was put", 1, "local l = { text = '', at = 1 } local m = l page.first = m l.at = 2" },
@@ -78,7 +78,7 @@ local cases = {
 	-- Where it can be in the code ------------------------------------------------------------------------------------
 	{ "in brackets", 1, "local l = { text = '', at = 1 } page.first = (l) l.at = 2" },
 	{ "sorted in brackets", 1, "local l = { 2, 1 } page.lines = l table.sort((l))" },
-	{ "what another function than setmetatable returns", 0, "local function f(l) return { text = l.text, at = 1 } end --: is_function(f, { Line }, { Line })\nlocal m = f({ text = '', at = 1 }) page.first = m m.at = 2" },
+	{ "what another function than setmetatable returns", 0, "local function f(l)\n\t--: is(l, Line)\n\t--: returns(Line)\n\treturn { text = l.text, at = 1 }\nend\nlocal m = f({ text = '', at = 1 }) page.first = m m.at = 2" },
 	{ "a condition and a table", 1, "local l = #lines > 0 and { text = '', at = 1 } if l then page.first = l l.at = 2 end" },
 	{ "put before a break in a round after it", 1, "local l = { text = '', at = 1 } while true do if sure then break end lines[1] = l end l.at = 2" },
 	{ "through names of rounds of an inner loop", 1, "local a = { text = '', at = 1 } for i = 1, 3 do\nlocal b, c --: is(b, Optional(Line)); is(c, Optional(Line))\nfor j = 1, 3 do c = b b = a end if c then c.at = i end lines[i] = a end" },
@@ -121,7 +121,7 @@ local cases = {
 	{ "a function inside has its own", 1, "local function f() local l = { text = '', at = 1 } page.first = l l.at = 2 end f()" },
 	-- Not covered: docs/types.md
 	{ "changed in a function inside", 0, "local l = { text = '', at = 1 } page.first = l local function f() l.at = 2 end f()" },
-	{ "handed to a function that changes it", 0, "local function add(l) l.at = 2 end --: is_function(add, { Line }, {})\nlocal l = { text = '', at = 1 } page.first = l add(l)" },
+	{ "handed to a function that changes it", 0, "local function add(l)\n\t--: is(l, Line)\n\t--: returns()\n\tl.at = 2\nend\nlocal l = { text = '', at = 1 } page.first = l add(l)" },
 	{ "a part with a name of its own", 0, "local l = {} local p = { lines = l, first = nil } --: is(p, Page)\nlocal m = p.lines local all = { p } m[1] = { text = '', at = 1 } return all" },
 }
 

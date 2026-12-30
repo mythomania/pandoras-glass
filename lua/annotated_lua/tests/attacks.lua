@@ -739,7 +739,11 @@ return m.f()]] },
 { "1 only a field", "refused", "--: Song = { name = String }\nlocal function shout(x) return x.name:upper() end" },
 { "1 stated", "passes", [[
 --: Song = { name = String }
-local function shout(x) return x.name:upper() end --: is(shout, Function({ Song }, { String }))
+local function shout(x)
+	--: is(x, Song)
+	--: returns(String)
+	return x.name:upper()
+end
 local function again(x) --: is(x, Song)
 	return shout(x)
 end
@@ -820,7 +824,10 @@ return f(function() return { name = "a" } end)]] },
 { "1 a returned function", "refused", "local function get() return function(x) return x.name end end" },
 { "1 a returned function whose type is stated", "passes", [[
 --: Song = { name = String }
-local function get() return function(x) return x.name end end --: is(get, Function({}, { Function({ Song }, { String }) }))
+local function get()
+	--: returns(Function({ Song }, { String }))
+	return function(x) return x.name end
+end
 return get()({ name = "a" })]] },
 { "1 a local that holds a function", "refused", "local f = function(x) return x.name end" },
 { "1 a local that holds a function later", "refused", "local f\nlocal function g() if f then f({ name = 'a' }) end end\nf = function(x) return x.name end" },
@@ -852,7 +859,10 @@ return count({ next = { next = nil } })]] },
 local function play(song) --: is(song, Song)
 	return song.name
 end
-local function new() return { name = "a" } end --: is(new, Function({}, { Song }))
+local function new()
+	--: returns(Song)
+	return { name = "a" }
+end
 local song = { name = "a", next = { name = "b" } } --: is(song, Song)
 song.next = { name = "c" }
 local songs = { { name = "a" } } --: is(songs, List(Song))
@@ -1040,7 +1050,7 @@ make()]] },
 { "4 a format with nil for a Number", "refused", "return string.format('%5.2f', nil)" },
 { "4 a format with too few values", "refused", "return ('%s %s'):format('a')" },
 { "4 a format with a call that gives nothing", "refused", "local function f() end\nreturn ('%s'):format(f())" },
-{ "4 a format that isn't known", "refused", "local function f(s) return s:format('a') end --: is(f, Function({ String }, { String }))\nreturn f('%d')" },
+{ "4 a format that isn't known", "refused", "local function f(s)\n\t--: is(s, String)\n\t--: returns(String)\n\treturn s:format('a')\nend\nreturn f('%d')" },
 { "4 formats", "passes", "return ('%s %d%% %q %-5.2f %x %c'):format(nil, 1, 'a', 2, 3, 65)" },
 { "4 concat beyond the list, which ends with an error like one at a gap", "passes", "return table.concat({ 'a' }, ',', 1, 3)" },
 { "3 a definition that uses itself", "passes", "local M = {}\nfunction M.f(n) if n > 0 then return M.f(n - 1) end return n end\nM.g = function(n) if n > 0 then return M.g(n - 1) end return n end\nreturn M.f(2) + M.g(2)" },
@@ -1049,7 +1059,11 @@ make()]] },
 --: Song = { name = String }
 local C = {}
 C.__index = C
-function C:play(song) return song.name end --: is(C.play, Function({ C, Song }, { String }))
+function C:play(song)
+	--: is(song, Song)
+	--: returns(String)
+	return song.name
+end
 return setmetatable({}, C):play({ name = "a" })]] },
 { "2 a stated local is assigned something else", "refused", "local x = 1 --: is(x, Number)\nx = \"a\"\nreturn x" },
 { "2 a stated local is assigned another table", "refused", "--: T = { x = Number }\nlocal function other(t) --: is(t, T)\n\treturn { x = t.x }\nend\nlocal a = { x = 1 } --: is(a, T)\nwhile a.x < 3 do a = other(a) end\nreturn a" },
@@ -1201,13 +1215,24 @@ return M.a(9, 1) + 1]] },
 { "5 a stated function further down", "refused", [[
 local M = {}
 function M.a() return M.b() + 1 end
-function M.b() return "x" end --: is(M.b, Function({}, { Number }))
+function M.b()
+	--: returns(Number)
+	return "x"
+end
 return M.a()]] },
 { "5 stated functions in any order", "passes", [[
 --: Song = { name = String }
 local M = {}
-function M.a(song) return M.b(song) end --: is(M.a, Function({ Song }, { String }))
-function M.b(song) return song.name end --: is(M.b, Function({ Song }, { String }))
+function M.a(song)
+	--: is(song, Song)
+	--: returns(String)
+	return M.b(song)
+end
+function M.b(song)
+	--: is(song, Song)
+	--: returns(String)
+	return song.name
+end
 return M.a({ name = "x" }):upper()]] },
 { "5 a tested local that the function captures", "refused", [[
 local x = ({ 1 })[2]
@@ -1320,18 +1345,30 @@ function M.d(n) return M.c(n) end
 return M.a(3)]] },
 { "8 is_function", "passes", [[
 local M = {}
-function M.f(x) return x end
---: is_function(M.f, { Number }, { Number })
-local function g(x) return x end
---: is_function(g, { String }, { String })
+function M.f(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return x
+end
+local function g(x)
+	--: is(x, String)
+	--: returns(String)
+	return x
+end
 return M.f(1) + #g("a")]] },
 { "8 is_function, called with something else", "refused", [[
-local function g(x) return x end
---: is_function(g, { Number }, { Number })
+local function g(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return x
+end
 return g("a")]] },
 { "8 is_function, for a function that gives something else", "refused", [[
-local function g(x) return "a" end
---: is_function(g, { Number }, { Number })
+local function g(x)
+	--: is(x, Number)
+	--: returns(Number)
+	return "a"
+end
 return g(1) + 1]] },
 { "8 names with __ that aren't metamethods", "passes", [[
 local known = { __signed__ = true, __GNUC__ = 1 }
@@ -2791,36 +2828,40 @@ return f("abc", "()")]] },
 { "12 a stated Rest", "passes", [[
 --: Item = { size = Number }
 local function f(...)
+	--: is(..., Item)
+	--: returns(Number)
 	local n = 0
 	for _, v in ipairs({ ... }) do n = n + v.size end
 	return n
 end
---: is_function(f, { Rest(Item) }, { Number })
 return f({ size = 1 }, { size = 2 })]] },
 { "12 a wrong value among a stated Rest", "refused", [[
 --: Item = { size = Number }
 local function f(...)
+	--: is(..., Item)
+	--: returns(Number)
 	local n = 0
 	for _, v in ipairs({ ... }) do n = n + v.size end
 	return n
 end
---: is_function(f, { Rest(Item) }, { Number })
 return f({ size = 1 }, 2)]] },
 { "12 nil among a stated Rest", "refused", [[
 --: Item = { size = Number }
 local function f(...)
+	--: is(..., Item)
+	--: returns(Number)
 	local n = 0
 	for _, v in ipairs({ ... }) do n = n + v.size end
 	return n
 end
---: is_function(f, { Rest(Item) }, { Number })
 return f({ size = 1 }, nil)]] },
 { "12 a stated Rest that the function contradicts", "refused", [[
 local function f(...)
+	--: is(..., Number)
+	--: returns(Optional(String))
 	local b = ...
 	return b and b:upper()
 end
---: is_function(f, { Rest(Number) }, { Optional(String) })
 return f(1)]] },
 { "12 something after Rest", "refused", [[
 local function f(x)
@@ -2878,13 +2919,14 @@ list[1] = 3
 list[2] = 1
 list[4] = 2
 local function add(...)
+	--: is(..., Number)
+	--: returns(Number)
 	local sum = 0
 	for _, value in ipairs({ ... }) do
 		sum = sum + value
 	end
 	return sum
 end
---: is_function(add, { Rest(Number) }, { Number })
 return add(unpack(list))]] },
 { "13 unpack into a table", "passes", [[
 local list = {} --: is(list, List(Number))
@@ -3062,16 +3104,25 @@ local function none() end
 local f = none --: is(f, Function({}, { Optional(Number) }))
 local s = tostring(f())]] },
 { "15 a result more than the type says, passed on", "refused", [[
-local bad = function() return 1, 2 end --: is(bad, Function({}, { Number }))
+local bad = function()
+	--: returns(Number)
+	return 1, 2
+end
 local function h(a, b) --: is(a, Number); is(b, Optional(String))
 	if b then b:upper() end
 end
 h(bad())]] },
 { "15 a result more than the type says, in a list", "refused", [[
-local bad = function() return 1, "a" end --: is(bad, Function({}, { Number }))
+local bad = function()
+	--: returns(Number)
+	return 1, "a"
+end
 local list = { bad() } --: is(list, List(Number))]] },
 { "15 a result more than is_function says", "refused", [[
-local function f() return 1, "a" end --: is_function(f, {}, { Number })
+local function f()
+	--: returns(Number)
+	return 1, "a"
+end
 local t = { f() } --: is(t, List(Number))]] },
 { "15 what a function without results gives", "refused", [[
 --: T = { f = Function({}, {}) }
@@ -3101,7 +3152,10 @@ local function h(k) k(t, 1, 3, 3) end
 h(table.insert)]] },
 { "15 table.insert with all results of a call", "refused", [[
 local t = {} --: is(t, List(Number))
-local f = function() return 1, 2, 3 end --: is(f, Function({}, { Number }))
+local f = function()
+	--: returns(Number)
+	return 1, 2, 3
+end
 table.insert(t, f())]] },
 { "15 assert without an argument, as a value", "refused", [[
 local function g(f) f() end
@@ -3165,27 +3219,46 @@ local f = a --: is(f, Function({ Number }, { Number, String }))
 local l = { f(1) }]] },
 { "15 the results of a call returned", "passes", [[
 local function thru(cb) return cb() end
-local f = function() return thru(function() return 1 end) end --: is(f, Function({}, { Number }))
+local f = function()
+	--: returns(Number)
+	return thru(function() return 1 end)
+end
 local l = { f() } --: is(l, List(Number))]] },
 { "15 a result too many through a call that is returned", "refused", [[
 local function thru(cb) return cb() end
-local f = function() return thru(function() return 1, "a" end) end --: is(f, Function({}, { Number }))
+local f = function()
+	--: returns(Number)
+	return thru(function() return 1, "a" end)
+end
 local l = { f() } --: is(l, List(Number))]] },
 { "15 a result too many from a parameter", "refused", [[
 local function use(cb)
-	local f = function() return cb() end --: is(f, Function({}, { Number }))
+	local f = function()
+		--: returns(Number)
+		return cb()
+	end
 	return { f() }
 end
 for _, x in ipairs(use(function() return 1, "a" end)) do local y = x + 1 end]] },
 { "15 gsub gives two results", "refused", [[
-local f = function(s) return s:gsub("a", "b") end --: is(f, Function({ String }, { String }))
+local f = function(s)
+	--: is(s, String)
+	--: returns(String)
+	return s:gsub("a", "b")
+end
 local l = { f("a") } --: is(l, List(String))]] },
 { "15 a function without results as one with", "refused", [[
-local f = function() return "a" end --: is(f, Function({}, {}))
+local f = function()
+	--: returns()
+	return "a"
+end
 local g = f --: is(g, Function({}, { Number }))
 local x = g() + 1]] },
 { "15 a function whose results nobody uses", "passes", [[
-local f = function() return "a" end --: is(f, Function({}, {}))
+local f = function()
+	--: returns()
+	return "a"
+end
 local g = f --: is(g, Function({}, {}))
 g()]] },
 { "15 tonumber where it could get a base", "refused", [[
@@ -3195,7 +3268,11 @@ end
 map({ "1" }, tonumber)
 map({ "1" }, |x| -> tonumber(x))]] },
 { "15 a function that ignores an argument", "passes", [[
-local f = function(a) return a + 1 end --: is(f, Function({ Number }, { Number }))
+local f = function(a)
+	--: is(a, Number)
+	--: returns(Number)
+	return a + 1
+end
 local g = f --: is(g, Function({ Number, String }, { Number }))
 g(1, "a")]] },
 { "15 a table as a format", "refused", [[
@@ -3650,8 +3727,10 @@ local a = f(nil)
 return f("a"):upper()]] },
 { "17 one function given to two types with other results", "refused", [[
 local function go(f)
-	local g = function() return f() end
-	--: is(g, Function({}, { String, Optional(String) }))
+	local g = function()
+		--: returns(String, Optional(String))
+		return f()
+	end
 	--: is(g, Function({}, { String }))
 	return g
 end
@@ -3789,12 +3868,14 @@ go(function() return 1, "a" end)]] },
 local function go(f) --: is(f, Function({}, { Rest(Number) }))
 	return { f() }
 end
-local function words(...) --: is_function(words, { Rest(String) }, { Rest(String) })
+local function words(...) --: is(..., String)
+--: returns(Rest(String))
 	return ...
 end
 go(function() return words("a") end)]] },
 { "17 any number of arguments into any number", "refused", [[
-local function sum(...) --: is_function(sum, { Rest(Number) }, { Number })
+local function sum(...) --: is(..., Number)
+--: returns(Number)
 	return math.max(1, ...)
 end
 local function go(f) --: is(f, Function({ Rest(String) }, { Number }))
@@ -4440,7 +4521,7 @@ local t = { a = 1 }
 if #"a" > 0 then t = { a = "a" } t.b = 1 else t.b = 2 end
 return t.a + 1, t.b + 1]] },
 { "18 further results of a wrong type", "refused", [[
-local function f() --: is_function(f, {}, { Number, String })
+local function f() --: returns(Number, String)
 	if #"a" > 1 then return 1 end
 	if #"a" > 2 then return 1, "a", 2 end
 	return "a", 1
@@ -5250,7 +5331,10 @@ local t = { x = nil, f = function() return 1 end }
 t.x = 1 --: is(t.x, Optional(Number))
 local a = t.x
 t.x = nil
-function t.g() return 1 end --: is(t.g, Function({}, { String }))
+function t.g()
+	--: returns(String)
+	return 1
+end
 return a + 1]] },
 { "21 an if with all cases that ends in each", "passes", [[
 local function f(x) --: is(x, OneOf(Number, String))
@@ -5581,9 +5665,10 @@ local n = 1
 --: C = { f = Function({ a = Number }, {}) }
 --: D = { f = Function({ Rest(Number), String }, {}) }
 --: E = { f = Function({}) }
-local function f() end
---: is_function(f, Number, {})
---: is_function(f, {}, { x = Number })]] },
+local function f()
+	--: returns(Number)
+end
+local g = tostring --: is_function(g, Number, {})]] },
 { "23 string.find as a function that always finds", "refused", [[
 local function use(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Number, Optional(Number), Rest(OneOf(String, Number)) }))
 end
@@ -5849,7 +5934,7 @@ end
 return f(1), g(1)]] },
 { "24 a list in what a function returns or nil", "refused", [[
 --: P = { x = Number }
-local function f() --: is_function(f, {}, { Optional(List(P)) })
+local function f() --: returns(Optional(List(P)))
 	if #"a" > 1 then return nil end
 	return { { x = 1 }, { x = "a" } }
 end
@@ -5946,9 +6031,10 @@ tonumber()]] },
 local Node = {}
 Node.__index = setmetatable({})]] },
 { "26 words of annotations with parentheses", "refused", [[
-local function f() end
---: is_function(f, { String() }, { (Number), Number })
---: is_function(f, { String }, { Function({}, (OneOf)) })
+local function f()
+	--: returns((Number), Number)
+end
+local h = tostring --: is_function(h, { String }, { Function({}, (OneOf)) })
 local a --: is(a, a)
 --: Event = is()
 local function g(event) --: is(event, Event)
@@ -5993,7 +6079,8 @@ local function f(...)
 end
 return f()]] },
 { "27 the first of some arguments", "refused", [[
-local function f(...) --: is_function(f, { Rest(Number) }, { Number })
+local function f(...) --: is(..., Number)
+--: returns(Number)
 	local n, m = ...
 	return (...) + 1
 end
@@ -6444,7 +6531,10 @@ function v() return self end]] },
 	t.a = 1
 end]] },
 { "31 found by a search, 3", "refused", [[
-local function get() return function(x) return x.name end end --: is(get, Function({}, { Function({ Song }, { }) }))]] },
+local function get()
+	--: returns(Function({ Song }, { }))
+	return function(x) return x.name end
+end]] },
 { "31 found by a search, 4", "refused", [==[
 local list = 1 function never() function add(x) list = x list = 1 end end x = list[ 1]]==] },
 { "31 found by a search, 5", "refused", [[
@@ -6982,7 +7072,8 @@ local d = s:rep("a")
 local e = ("a").upper(1)
 return s.upper(s):nope()]] },
 { "32 varargs in the middle and at the end", "refused", [[
-local function f(...) --: is_function(f, { Rest(Number) }, { Number })
+local function f(...) --: is(..., Number)
+--: returns(Number)
 	local a, b = 1, ...
 	local t = { ..., "a" }
 	local u = { "a", ... }
@@ -7462,8 +7553,11 @@ end]] },
 local function hex(value) --: is(value, Number)
 	return ("#%06x"):format(value)
 end
-local function quoted(text) return (text:gsub("a", "b")) end
---: is_function(quoted, { String }, { String })
+local function quoted(text)
+	--: is(text, String)
+	--: returns(String)
+	return (text:gsub("a", "b"))
+end
 local function two() return "a", 1 end
 local a = ("%s %s"):format("a", hex(1))
 local b = ('%s="%s"'):format("a", quoted("b"))
@@ -9110,19 +9204,19 @@ end
 return use(string.byte)]] } },
 { "60 one of the library that can give nothing, returned", "refused", { main = [[
 local function take(list) --: is(list, List(Number))
+	--: returns(Optional(Number))
 	return table.remove(list)
 end
---: is_function(take, { List(Number) }, { Optional(Number) })
 return tostring(take({}))]] } },
 { "60 one of the library that gives nil", "passes", { main = [[
 local function find(text) --: is(text, String)
+	--: returns(Optional(String))
 	return text:match("a")
 end
---: is_function(find, { String }, { Optional(String) })
 local function number(text) --: is(text, String)
+	--: returns(Optional(Number))
 	return tonumber(text)
 end
---: is_function(number, { String }, { Optional(Number) })
 return tostring(find("b")) .. tostring(number("b"))]] } },
 { "60 one that never returns", "passes", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
@@ -9157,9 +9251,9 @@ end
 return tostring(f("a", "(a)"))]] } },
 { "61 a match in parentheses of a function with a type", "passes", { main = [[
 local function f(a) --: is(a, String)
+	--: returns(Optional(String))
 	return (a:match("^a(.*)$"))
 end
---: is_function(f, { String }, { Optional(String) })
 return tostring(f("a"))]] } },
 { "62 a test that can't fail, whose code goes on", "passes", { main = [[
 local n = 0
@@ -10015,27 +10109,30 @@ end
 return 1]] },
 { "75 a call inside a function that its type doesn't allow", "refused", [[
 local function f(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if s then n = n - 1 end
 	if n > 0 then f(false, n - 1) end
 end
---: is_function(f, { String, Number }, {})
 return f]] },
 { "75 a call inside a function that its type allows", "passes", [[
 local function f(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if s then n = n - 1 end
 	if n > 0 then f("a", n - 1) end
 end
---: is_function(f, { String, Number }, {})
 return f]] },
 { "75 a function further down that its type doesn't allow", "refused", [[
 local function g()
 	f(false)
 end
 local function f(s)
+	--: is(s, String)
+	--: returns(Number)
 	if s then return 1 end
 	return 2
 end
---: is_function(f, { String }, { Number })
 return g]] },
 { "75 two that call each other, and one has a type", "refused", [[
 local f
@@ -10043,62 +10140,77 @@ local function g(n)
 	if n > 0 then f(false, n - 1) end
 end
 f = function(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if s then g(n) end
 end
---: is(f, Function({ String, Number }, {}))
 return g]] },
 { "75 a function of a module that calls itself", "refused", [[
 local M = {}
 function M.f(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if s then n = n - 1 end
 	if n > 0 then M.f(false, n - 1) end
 end
---: is_function(M.f, { String, Number }, {})
 return M]] },
 { "75 a function of a module above another", "refused", [[
 local M = {}
 function M.g() M.f(false) end
-function M.f(s) if s then return end end
---: is_function(M.f, { String }, {})
+function M.f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 return M]] },
 { "75 a method above another", "refused", [[
 local C = {}
 C.__index = C
 function C:g() self:f(false) end
-function C:f(s) if s then return end end
---: is(C.f, Function({ C, String }, {}))
+function C:f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 return C]] },
 { "75 a method that calls itself", "refused", [[
 local C = {}
 C.__index = C
 function C:f(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if s then n = n - 1 end
 	if n > 0 then self:f(false, n - 1) end
 end
---: is(C.f, Function({ C, String, Number }, {}))
 return C]] },
 { "75 a method of an instance above it", "refused", [[
 local C = {}
 C.__index = C
 local function g() setmetatable({}, C):f(false) end
-function C:f(s) if s then return end end
---: is(C.f, Function({ C, String }, {}))
+function C:f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 return g]] },
 { "75 a type two lines further down", "refused", [[
+--: Hear = Function({ String }, {})
 local function f(s) if s then return end end
 local function g() f(false) end
---: is_function(f, { String }, {})
+--: is(f, Hear)
 return g]] },
 { "75 a type after a call", "refused", [[
+--: Hear = Function({ String }, {})
 local function f(s) if s then return end end
 f(false)
---: is_function(f, { String }, {})
+--: is(f, Hear)
 return f]] },
 { "75 a type of a field after a function that is in it", "refused", [[
+--: Hear = Function({ String }, {})
 local M = {}
 M.f = function(s) if s then return end end
 function M.g() M.f(false) end
---: is_function(M.f, { String }, {})
+--: is(M.f, Hear)
 return M]] },
 { "75 a local that gets its type later", "refused", [[
 local x = nil
@@ -10137,24 +10249,27 @@ end
 return f]] },
 { "75 a type that others get for a function that calls itself", "refused", [[
 local function f(s, n)
+	--: is(s, String); is(n, Number)
+	--: returns()
 	if n > 0 then f(nil, n - 1) end
 end
---: is_function(f, { String, Number }, {})
 f("a", 1)
 return 1]] },
 { "75 results inside that the type doesn't tell", "passes", [[
 local function f(n)
+	--: is(n, Number)
+	--: returns(Optional(String))
 	if n > 0 then local x = f(n - 1) return x end
 	return "a"
 end
---: is_function(f, { Number }, { Optional(String) })
 return f]] },
 { "75 results inside that are used as more than the type tells", "refused", [[
 local function f(n)
+	--: is(n, Number)
+	--: returns(Optional(String))
 	if n > 0 then return f(n - 1):upper() end
 	return "a"
 end
---: is_function(f, { Number }, { Optional(String) })
 return f]] },
 { "76 a field that is another function, with a type", "refused", [[
 local M = {}
@@ -10182,7 +10297,8 @@ local function go() f(false, 1) end
 f = function(s, n) if n > 1 then go() end end
 return go]] },
 { "76 a type at the head of the function", "refused", [[
-local function f(s, n) --: is_function(f, { String, Number }, {})
+local function f(s, n) --: is(s, String); is(n, Number)
+--: returns()
 	if s then n = n - 1 end
 	if n > 0 then f(false, n - 1) end
 end
@@ -10190,13 +10306,15 @@ return f]] },
 { "76 a type at the head of a method", "refused", [[
 local C = {}
 C.__index = C
-function C:f(s) --: is(C.f, Function({ C, String }, {}))
+function C:f(s) --: is(s, String)
+--: returns()
 	if s then return end
 	self:f(false)
 end
 return C]] },
 { "76 a type at the head that isn't true", "refused", [[
-local function f(s) --: is_function(f, { String }, { Number })
+local function f(s) --: is(s, String)
+--: returns(Number)
 	return s
 end
 return f]] },
@@ -10214,8 +10332,11 @@ end
 return { new = new, C = C }]] },
 { "76 a function without a name that gets one, with a type", "refused", [[
 local f
-f = function(s) if s then f(false) end end
---: is(f, Function({ String }, {}))
+f = function(s)
+	--: is(s, String)
+	--: returns()
+	if s then f(false) end
+end
 return f]] },
 { "76 a type of a local before its function", "refused", [[
 local f --: is(f, Function({ String }, {}))
@@ -10229,21 +10350,30 @@ return f]] },
 { "76 functions in a circle, one with a type", "refused", [[
 local M = {}
 function M.a(n) if n > 0 then M.b(false) end end
-function M.b(s) if s then M.a(1) end end
---: is(M.b, Function({ String }, {}))
+function M.b(s)
+	--: is(s, String)
+	--: returns()
+	if s then M.a(1) end
+end
 return M]] },
 { "76 a function with a type that another file calls wrongly", "refused", { main = [[
 local m = require("m")
 m.f(false)
 return 1]], m = [[
 local M = {}
-function M.f(s) if s then return end end
---: is(M.f, Function({ String }, {}))
+function M.f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 return M]] } },
 { "76 a function with a type that a map holds", "refused", [[
 local M, name = {}, "f"
-function M.f(s) if s then return end end
---: is(M.f, Function({ String }, {}))
+function M.f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 local f = M[name]
 if f then f(false) end
 return M]] },
@@ -10254,8 +10384,11 @@ t[1] = "a" --: is(t[1], String)
 return #t[1] ]] },
 { "76 a type for a function in a table that is passed", "refused", [[
 local M = {}
-function M.f(s) if s then return end end
---: is(M.f, Function({ String }, {}))
+function M.f(s)
+	--: is(s, String)
+	--: returns()
+	if s then return end
+end
 local function use(m) --: is(m, { f = Function({ Boolean }, {}) })
 	m.f(false)
 end
@@ -10281,7 +10414,11 @@ f = function(n) return n end
 return f + 1]] },
 { "77 a local with a type before its function and another behind it", "refused", [[
 local f --: is(f, Function({ Number }, { Number }))
-f = function(n) return n end --: is(f, Function({ String }, { String }))
+f = function(n)
+	--: is(n, String)
+	--: returns(String)
+	return n
+end
 return f("a")]] },
 { "77 a local with a type before a named function", "refused", [[
 local f --: is(f, Function({ Number }, { Number }))
@@ -10289,9 +10426,10 @@ local function g(n) return f(n) end
 function f(n) if n > 0 then return g(n - 1) end return n end
 return g(1)]] },
 { "77 a function that is used where its type is too far", "refused", [[
+--: Count = Function({ String }, { Number })
 local function f(s) return #s end
 local n = f("a")
---: is(f, Function({ String }, { Number }))
+--: is(f, Count)
 return n]] },
 { "78 a wrong type of a function that calls itself", "refused", [[
 local function f(n)
@@ -10311,10 +10449,11 @@ return M.f(2)]] },
 { "78 a type that isn't one, of a function that calls itself", "refused", [[
 local M = {}
 function M.f(n)
+	--: is(n, Nubmer)
+	--: returns(Number)
 	if n > 0 then return M.f(n - 1) end
 	return 1
 end
---: is_function(M.f, { Nubmer }, { Number })
 return M.f(2)]] },
 { "78 a wrong type that is too far from the function", "refused", [[
 local function f(n) return n + 1 end
@@ -10635,22 +10774,34 @@ local x = pick(true)
 return x]] },
 { "79 as many through others as its type says", "passes", [[
 local function two() return 1, 2 end
-local function f(c) if c then return two() end return 1, two() end
---: is_function(f, { Boolean }, { Number, Number, Optional(Number) })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Number, Number, Optional(Number))
+	if c then return two() end return 1, two()
+end
 return f]] },
 { "79 more through others than its type says", "refused", [[
 local function two() return 1, 2 end
-local function f(c) if c then return two() end return 1, two() end
---: is_function(f, { Boolean }, { Number, Number })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Number, Number)
+	if c then return two() end return 1, two()
+end
 return f]] },
 { "79 fewer through others than its type says", "refused", [[
 local function two() return 1, 2 end
-local function f(c) if c then return two() end return two() end
---: is_function(f, { Boolean }, { Number, Number, Optional(Number) })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Number, Number, Optional(Number))
+	if c then return two() end return two()
+end
 return f]] },
 { "79 a function that calls itself on one path, counted", "passes", [[
-local function f(n) if n > 0 then return f(n - 1) end return 1, 2 end
---: is_function(f, { Number }, { Number, Number, Optional(Number) })
+local function f(n)
+	--: is(n, Number)
+	--: returns(Number, Number, Optional(Number))
+	if n > 0 then return f(n - 1) end return 1, 2
+end
 return f]] },
 { "79 two that call each other, counted", "passes", [[
 local M = {}
@@ -10672,8 +10823,11 @@ use(M.f)
 return 1]] },
 { "79 one that never returns on a path", "passes", [[
 local function stop() error("x") end
-local function f(c) if c then return stop() end return 1, 2 end
---: is_function(f, { Boolean }, { Number, Number })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Number, Number)
+	if c then return stop() end return 1, 2
+end
 return f]] },
 { "79 the same function twice in what a call can call", "passes", [[
 local function f() return 1, 2 end
@@ -10682,14 +10836,20 @@ local x = pick()
 return x]] },
 { "79 one result through a call and a first", "refused", [[
 local function none() end
-local function f(c) if c then return none() end return 1 end
---: is_function(f, { Boolean }, { Optional(Number) })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Optional(Number))
+	if c then return none() end return 1
+end
 return f]] },
 { "79 one path is without a result, through two others", "refused", [[
 local function none() end
 local function again() return none() end
-local function f(c) if c then return again() end return 1 end
---: is_function(f, { Boolean }, { Optional(Number) })
+local function f(c)
+	--: is(c, Boolean)
+	--: returns(Optional(Number))
+	if c then return again() end return 1
+end
 return f]] },
 { "82 found by a search, 2", "refused", { main = [[
 --: local first =new()()
@@ -10790,7 +10950,8 @@ end]] } },
 { "82 found by a search, 11", "refused", { main = [[
  function make13()
 local made = function()
-end --: is(made, Function({ }, { Number }))
+	--: returns(Number)
+end
 end]] } },
 { "82 found by a search, 12", "refused", { main = [[
 --: Song = { name = String }
@@ -10890,13 +11051,15 @@ p91?.d1 -= v42
 end]] } },
 { "82 found by a search, 22", "refused", { main = [[
 local C2 = {}
-function C2:m2() v14(function()
+function C2:m2()
+	--: returns(String)
+	v14(function()
 end)
 do
 while make17() do
 end
 end
-end --: is(C2.m2, Function({ C2 }, { String }))]] } },
+end]] } },
 { "82 found by a search, 23", "refused", { main = [[
 require("a")
 require("c")]], a = [[
@@ -10953,7 +11116,10 @@ end
 end]] } },
 { "82 found by a search, 27", "refused", { main = [[
 local function use(cb)
-	local f = function() return cb() end --: is(f, Function({}, { Number }))
+	local f = function()
+		--: returns(Number)
+		return cb()
+	end
 end
 for x in(use(function() return 1, "" end)) do function use() end
  end]] } },
@@ -11303,8 +11469,9 @@ end]], m1 = [[
 local log = {} --
 local m1 = {}
 function m1.d4()
+	--: returns(Map(String, Boolean), Map)
 return m1, { }
-end --: is(m1.d4, Function({ }, { Map(String, Boolean), Map }))
+end
 function m1d7()
 end
 m1.log = log]] } },
@@ -11931,14 +12098,20 @@ return row.title({ name = "a", album = nil })]] },
 { "87 a function with its type below, without types of its own", "passes", [[
 --: Song = { name = String, album = Optional(String) }
 local M = {}
-M.title = function(s) return s.name:upper() end
---: is_function(M.title, { Song }, { String })
+M.title = function(s)
+	--: is(s, Song)
+	--: returns(String)
+	return s.name:upper()
+end
 return M.title({ name = "a", album = nil })]] },
 { "87 a named function with its type below, without types of its own", "passes", [[
 --: Song = { name = String, album = Optional(String) }
 local M = {}
-function M.title(s) return s.name:upper() end
---: is_function(M.title, { Song }, { String })
+function M.title(s)
+	--: is(s, Song)
+	--: returns(String)
+	return s.name:upper()
+end
 return M.title({ name = "a", album = nil })]] },
 { "87 a field of a declared type, tested and then stated", "passes", [[
 --: Song = { name = String, album = Optional(String) }
@@ -11981,8 +12154,11 @@ return f({ name = "a", album = "b" }, { 2, 1 })]] },
 { "87 a field with the type of a map that has a wrong function in it", "refused", [[
 --: Song = { name = String, album = Optional(String) }
 local M, k = {}, "title"
-function M.title(s) return s.name end
---: is_function(M.title, { Song }, { String })
+function M.title(s)
+	--: is(s, Song)
+	--: returns(String)
+	return s.name
+end
 local f = M[k]
 if f then return f(1) end
 return M]] },
@@ -12034,7 +12210,10 @@ m1 = new3
 return m1]] } },
 { "88 found by a search, 2", "refused", { main = [[
 local function use(cb)
-	local f = function() return cb() end --: is(f, Function({}, { Number }))
+	local f = function()
+		--: returns(Number)
+		return cb()
+	end
 end
 for x in(use(function() return 1, "" end)) do y = 1 end]] } },
 { "88 found by a search, 3", "refused", { main = [[
@@ -12478,7 +12657,9 @@ if ( p7 and false or false) then v10 { type, f2 = function()
 end } --
 end
 end
-local function f25() is(p26( {  }))
+local function f25()
+	--: returns(Number, Optional(List(Number)))
+	is(p26( {  }))
 if (5) then
 if (true or true) then
 if "" then
@@ -12488,7 +12669,7 @@ end or nil) or function()
 end)(v39, Function())()
 end --
 end
-end --: is(f25, Function({ Function({ Boolean }, {  }) }, { Number, Optional(List(Number)) }))
+end
 end --]] } },
 { "88 found by a search, 34", "refused", { main = [[
 local kept, hook function make()
@@ -12692,7 +12873,10 @@ end
 end
 end)
 end]], m1 = [[
-function C3:m1(p5, p6) function f7() --                
+function C3:m1(p5, p6)
+	--: is(p5, R1); is(p6, Map(String, Boolean))
+	--: returns(({(Number) }))
+	function f7() --                
 while 3 do
 end
 end
@@ -12701,7 +12885,7 @@ v18[("")] = function()
 p6[ ""] = {  }
 end
 end
-end --: is(C3.m1, Function({ C3, R1, Map(String, Boolean) }, {({(Number) }) }))
+end
 function m1()
 end]] } },
 { "88 found by a search, 47", "refused", { main = [[
@@ -12950,8 +13134,9 @@ end
 end
 end
 local function f119() --
+	--: returns(Number, Optional(Map(String, Boolean)))
 v3 = self
-end --: is(f119, Function({ Optional(R1) }, { Number, Optional(Map(String, Boolean)) }))
+end
 end
 end
 end]] } },
@@ -13239,8 +13424,10 @@ return dogs.get().age + 1]] },
 --: function Source(T) return { get = Method({}, { T }) } end
 local Dogs = {}
 Dogs.__index = Dogs
-function Dogs:get() return { name = "Rex", age = 3 } end
---: is_function(Dogs.get, { Dogs }, { Dog })
+function Dogs:get()
+	--: returns(Dog)
+	return { name = "Rex", age = 3 }
+end
 --: extends(Dogs, Source(Dog))
 local function name(source) --: is(source, Source(Animal))
 	return source:get().name
@@ -13292,105 +13479,153 @@ return 1]] },
 --: function Box(T) return { value = T } end
 --: function Pair(A, B) return { value = A, other = B } end
 --: extends(Pair(A, B), Box(A))
-local function get(box) return box.value end --: is_function(get, { Box(T) }, { T })
+local function get(box)
+	--: is(box, Box(T))
+	--: returns(T)
+	return box.value
+end
 local pair = { value = "a", other = 1 } --: is(pair, Pair(String, Number))
 return get(pair):upper()]] },
 { "91 a parent of other parameters, 9", "refused", [[
 --: function Box(T) return { value = T } end
 --: function Pair(A, B) return { value = A, other = B } end
 --: extends(Pair(A, B), Box(A))
-local function get(box) return box.value end --: is_function(get, { Box(T) }, { T })
+local function get(box)
+	--: is(box, Box(T))
+	--: returns(T)
+	return box.value
+end
 local pair = { value = "a", other = 1 } --: is(pair, Pair(String, Number))
 return get(pair) + 1]] },
 { "91 a value of another call, 10", "refused", [[
 local last = {} --: is(last, List(Number))
 local function both(x) --: is(x, T)
+	--: returns(T)
 	local seen = nil
-	local function inner(y) seen = y return seen end --: is_function(inner, { U }, { U })
+	local function inner(y)
+		--: is(y, U)
+		--: returns(U)
+		seen = y return seen
+	end
 	inner(5)
 	inner("a")
 	return x
 end
---: is_function(both, { T }, { T })
 return both(1) + 1]] },
 { "91 a value of another call, 11", "refused", [[
 local box = {}
 local function swap(x)
+	--: is(x, T)
+	--: returns(T)
 	local old = box.value
 	box.value = x
 	return old or x
 end
---: is_function(swap, { T }, { T })
 swap("a")
 return swap(1) + 1]] },
 { "91 a value of another call, 12", "refused", [[
 local all = {}
 local function swap(x)
+	--: is(x, T)
+	--: returns(T)
 	table.insert(all, x)
 	return all[1] or x
 end
---: is_function(swap, { T }, { T })
 swap("a")
 return swap(1) + 1]] },
 { "91 the T of the function around, 13", "refused", [[
 local function outer(x)
-	local function inner(y) return x end --: is_function(inner, { T }, { T })
+	--: is(x, T)
+	--: returns(T)
+	local function inner(y)
+		--: is(y, T)
+		--: returns(T)
+		return x
+	end
 	return inner("a")
 end
---: is_function(outer, { T }, { T })
 return outer(1) + 1]] },
 { "91 the T of the function around, 14", "passes", [[
 local function outer(x)
-	local function inner(y) return y end --: is_function(inner, { T }, { T })
+	--: is(x, T)
+	--: returns(T)
+	local function inner(y)
+		--: is(y, T)
+		--: returns(T)
+		return y
+	end
 	return inner(x)
 end
---: is_function(outer, { T }, { T })
 return outer(1) + 1]] },
 { "91 a U of its own, 15", "refused", [[
 local function outer(x)
-	local function inner(y) return x end --: is_function(inner, { U }, { U })
+	--: is(x, T)
+	--: returns(T)
+	local function inner(y)
+		--: is(y, U)
+		--: returns(U)
+		return x
+	end
 	return inner("a")
 end
---: is_function(outer, { T }, { T })
 return outer(1)]] },
 { "91 false isn't nil, 16", "refused", [[
 local function first(x, y)
+	--: is(x, T); is(y, String)
+	--: returns(OneOf(String, Number))
 	if x then return x end
 	return y .. ""
 end
---: is_function(first, { T, String }, { OneOf(String, Number) })
 return first(1, "a")]] },
 { "91 what was tested is there, 17", "passes", [[
-local function count(list) local counts = {} --: is(counts, Map(T, Number))
+local function count(list)
+	--: is(list, List(T))
+	--: returns(Map(T, Number))
+	local counts = {} --: is(counts, Map(T, Number))
 	for _, one in ipairs(list) do
 		counts[one] = (counts[one] or 0) + 1
 	end
 	return counts
 end
---: is_function(count, { List(T) }, { Map(T, Number) })
 return (count({ "a", "b", "a" }).a or 0) + 1]] },
 { "91 what wasn't tested may be nil, 18", "refused", [[
-local function key(x) local t = {} --: is(t, Map(T, Number))
+local function key(x)
+	--: is(x, T)
+	--: returns(Map(T, Number))
+	local t = {} --: is(t, Map(T, Number))
 	t[x] = 1
 	return t
 end
---: is_function(key, { T }, { Map(T, Number) })
 return key(nil)]] },
 { "91 what was tested is there, 19", "passes", [[
-local function key(x) local t = {} --: is(t, Map(T, Number))
+local function key(x)
+	--: is(x, T)
+	--: returns(Map(T, Number))
+	local t = {} --: is(t, Map(T, Number))
 	if x ~= nil then t[x] = 1 end
 	return t
 end
---: is_function(key, { T }, { Map(T, Number) })
 return key(false), key("a"), key(nil)]] },
 { "91 an Optional of T, 20", "refused", [[
-local function get(list) return list[1] end --: is_function(get, { List(T) }, { T })
+local function get(list)
+	--: is(list, List(T))
+	--: returns(T)
+	return list[1]
+end
 return get({ 1 }) + 1]] },
 { "91 an Optional of T, 21", "refused", [[
-local function get(list) return list[1] end --: is_function(get, { List(T) }, { Optional(T) })
+local function get(list)
+	--: is(list, List(T))
+	--: returns(Optional(T))
+	return list[1]
+end
 return get({ 1 }) + 1]] },
 { "91 an Optional of T, 22", "passes", [[
-local function get(list) return list[1] end --: is_function(get, { List(T) }, { Optional(T) })
+local function get(list)
+	--: is(list, List(T))
+	--: returns(Optional(T))
+	return list[1]
+end
 return (get({ 1 }) or 2) + 1]] },
 { "91 two parameters that take turns, 23", "refused", [[
 --: function Swap(A, B) return { a = A, b = B, other = Optional(Swap(B, A)) } end
@@ -13434,7 +13669,11 @@ return rename(song)]] },
 --: function Signal(T) return { get = Function({}, { T }) } end
 local Point = {}
 Point.__index = Point
-function Point.new(x) return setmetatable({ x = x }, Point) end --: is_function(Point.new, { Number }, { Point })
+function Point.new(x)
+	--: is(x, Number)
+	--: returns(Point)
+	return setmetatable({ x = x }, Point)
+end
 local function x(signal) --: is(signal, Signal(Point))
 	return signal.get().x + 1
 end
@@ -13442,7 +13681,11 @@ return x({ get = function() return Point.new(1) end })]] },
 { "91 of another file, 29", "refused", { m1 = [[
 --: function Signal(T) return { get = Function({}, { T }) } end
 local M = {}
-function M.of(value) return { get = function() return value end } end --: is_function(M.of, { T }, { Signal(T) })
+function M.of(value)
+	--: is(value, T)
+	--: returns(Signal(T))
+	return { get = function() return value end }
+end
 return M]], main = [[
 local m1 = require("m1")
 local function twice(signal) --: is(signal, m1.Signal(Number))
@@ -13452,7 +13695,11 @@ return twice(m1.of("a"))]] } },
 { "91 of another file, 30", "passes", { m1 = [[
 --: function Signal(T) return { get = Function({}, { T }) } end
 local M = {}
-function M.of(value) return { get = function() return value end } end --: is_function(M.of, { T }, { Signal(T) })
+function M.of(value)
+	--: is(value, T)
+	--: returns(Signal(T))
+	return { get = function() return value end }
+end
 return M]], main = [[
 local m1 = require("m1")
 --: function Own(T) return { all = List(m1.Signal(T)), first = m1.Signal(T) } end
@@ -13462,104 +13709,151 @@ end
 return twice({ all = {}, first = m1.of(2) })]] } },
 { "91 a table without a type, 31", "passes", [[
 --: function Pair(A, B) return { a = A, b = B } end
-local function swap(pair) return { a = pair.b, b = pair.a } end --: is_function(swap, { Pair(A, B) }, { Pair(B, A) })
+local function swap(pair)
+	--: is(pair, Pair(A, B))
+	--: returns(Pair(B, A))
+	return { a = pair.b, b = pair.a }
+end
 return swap({ a = 1, b = "x" }).a:upper()]] },
 { "91 a table without a type, 32", "refused", [[
 --: function Pair(A, B) return { a = A, b = B } end
-local function swap(pair) return { a = pair.b, b = pair.a } end --: is_function(swap, { Pair(A, B) }, { Pair(B, A) })
+local function swap(pair)
+	--: is(pair, Pair(A, B))
+	--: returns(Pair(B, A))
+	return { a = pair.b, b = pair.a }
+end
 return swap({ a = 1, b = "x" }).b:upper()]] },
 { "91 a table without a type, 33", "refused", [[
 --: function Pair(A, B) return { a = A, b = B } end
-local function swap(pair) return { a = pair.a, b = pair.b } end --: is_function(swap, { Pair(A, B) }, { Pair(B, A) })
+local function swap(pair)
+	--: is(pair, Pair(A, B))
+	--: returns(Pair(B, A))
+	return { a = pair.a, b = pair.b }
+end
 return swap({ a = 1, b = "x" }).a]] },
 { "91 a record in an annotation, 34", "passes", [[
-local function wrap(x) return { value = x } end --: is_function(wrap, { T }, { { value = T } })
+local function wrap(x)
+	--: is(x, T)
+	--: returns({ value = T })
+	return { value = x }
+end
 return wrap(1).value + wrap(2).value, wrap("a").value:upper()]] },
 { "91 a record in an annotation, 35", "refused", [[
-local function wrap(x) return { value = x } end --: is_function(wrap, { T }, { { value = T } })
+local function wrap(x)
+	--: is(x, T)
+	--: returns({ value = T })
+	return { value = x }
+end
 return wrap("a").value + 1]] },
 { "91 a parameter in cases, 36", "passes", [[
 --: function Result(T) return OneOf({ kind = "ok", value = T }, { kind = "no", why = String }) end
 local function map(result, f)
+	--: is(result, Result(T)); is(f, Function({ T }, { U }))
+	--: returns(Result(U))
 	if result.kind == "ok" then return { kind = "ok", value = f(result.value) } end
 	return { kind = "no", why = result.why }
 end
---: is_function(map, { Result(T), Function({ T }, { U }) }, { Result(U) })
 local text = map({ kind = "ok", value = 1 }, function(n) return n .. "!" end)
 if text.kind == "ok" then return text.value:upper() end
 return text.why:upper()]] },
 { "91 a parameter in cases, 37", "refused", [[
 --: function Result(T) return OneOf({ kind = "ok", value = T }, { kind = "no", why = String }) end
 local function map(result, f)
+	--: is(result, Result(T)); is(f, Function({ T }, { U }))
+	--: returns(Result(U))
 	if result.kind == "ok" then return { kind = "ok", value = f(result.value) } end
 	return { kind = "no", why = result.why }
 end
---: is_function(map, { Result(T), Function({ T }, { U }) }, { Result(U) })
 local text = map({ kind = "ok", value = 1 }, function(n) return n .. "!" end)
 if text.kind == "ok" then return text.value + 1 end
 return 1]] },
 { "91 T where a result is optional, 38", "refused", [[
 --: function Result(T) return OneOf({ kind = "ok", value = T }, { kind = "no", why = String }) end
 local function map(result, f)
+	--: is(result, Result(T)); is(f, Function({ T }, { U }))
+	--: returns(Result(U))
 	if result.kind == "ok" then return { kind = "ok", value = result.value } end
 	return { kind = "no", why = result.why }
 end
---: is_function(map, { Result(T), Function({ T }, { U }) }, { Result(U) })
 return map]] },
 { "91 equal and not, 39", "passes", [[
 local function has(list, x)
+	--: is(list, List(T)); is(x, T)
+	--: returns(Boolean)
 	for _, one in ipairs(list) do if one == x then return true end end
 	return false
 end
---: is_function(has, { List(T), T }, { Boolean })
 return has({ 1, 2 }, 2), has({ "a" }, "b")]] },
 { "91 sorted by what comes with it, 40", "passes", [[
 local function sorted(list, less)
+	--: is(list, List(T)); is(less, Function({ T, T }, { Boolean }))
+	--: returns(List(T))
 	local all = {} --: is(all, List(T))
 	for _, one in ipairs(list) do table.insert(all, one) end
 	table.sort(all, less)
 	return all
 end
---: is_function(sorted, { List(T), Function({ T, T }, { Boolean }) }, { List(T) })
 local first = sorted({ 3, 1, 2 }, function(a, b) return a < b end)[1]
 return first and first + 1]] },
 { "91 sorted without that, 41", "refused", [[
-local function sorted(list) table.sort(list) return list end --: is_function(sorted, { List(T) }, { List(T) })
+local function sorted(list)
+	--: is(list, List(T))
+	--: returns(List(T))
+	table.sort(list) return list
+end
 return sorted({ {}, {} })]] },
 { "91 joined, 42", "refused", [[
-local function joined(list) return table.concat(list) end --: is_function(joined, { List(T) }, { String })
+local function joined(list)
+	--: is(list, List(T))
+	--: returns(String)
+	return table.concat(list)
+end
 return joined({ true, {} })]] },
 { "91 the type of it, 43", "refused", [[
 local function describe(x)
+	--: is(x, T)
+	--: returns(String)
 	if type(x) == "number" then return "number" .. x end
 	return type(x)
 end
---: is_function(describe, { T }, { String })
 return describe(1), describe({}), describe("a")]] },
 { "91 the type of it, 44", "refused", [[
 local function describe(x)
+	--: is(x, T)
+	--: returns(String)
 	if type(x) == "number" then return x:upper() end
 	return type(x)
 end
---: is_function(describe, { T }, { String })
 return describe(1), describe({}), describe("a")]] },
 { "91 through a field of a module, 45", "refused", [[
 local M = {}
-function M.id(x) return x end --: is_function(M.id, { T }, { T })
+function M.id(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 local f = M.id
 return f(1) + 1, f("a") + 1]] },
 { "91 a method, 46", "passes", [[
 local C = {}
 C.__index = C
 function C.new() return setmetatable({ count = 0 }, C) end
-function C:pass(x) self.count = self.count + 1 return x end --: is_function(C.pass, { C, T }, { T })
+function C:pass(x)
+	--: is(x, T)
+	--: returns(T)
+	self.count = self.count + 1 return x
+end
 local c = C.new()
 return c:pass(1) + 1, c:pass("a"):upper()]] },
 { "91 a method keeps it, 47", "refused", [[
 local C = {}
 C.__index = C
 function C.new() return setmetatable({ last = nil }, C) end
-function C:pass(x) local old = self.last self.last = x return old or x end --: is_function(C.pass, { C, T }, { T })
+function C:pass(x)
+	--: is(x, T)
+	--: returns(T)
+	local old = self.last self.last = x return old or x
+end
 local c = C.new()
 c:pass("a")
 return c:pass(1) + 1]] },
@@ -13575,7 +13869,11 @@ return 1]] },
 --: extends(Down(T), Up(List(Down(T))))
 return 1]] },
 { "91 number is not its letter, 50", "refused", [[
-local function f(x, y) return x end --: is_function(f, { T, T }, { T })
+local function f(x, y)
+	--: is(x, T); is(y, T)
+	--: returns(T)
+	return x
+end
 return f(1, "a") + 1]] },
 { "92 what is told to a listener comes out, 1", "passes", [[
 --: Animal = { name = String }
@@ -13585,8 +13883,11 @@ return f(1, "a") + 1]] },
 --: function Source(T) return { on = Method({ Listener(T) }, {}) } end
 local Dogs = {}
 Dogs.__index = Dogs
-function Dogs:on(listener) listener({ name = "Rex", age = 3 }) end
---: is_function(Dogs.on, { Dogs, Listener(Dog) }, {})
+function Dogs:on(listener)
+	--: is(listener, Listener(Dog))
+	--: returns()
+	listener({ name = "Rex", age = 3 })
+end
 --: extends(Dogs, Source(Dog))
 local function hear(source) --: is(source, Source(Dog))
 	local function animals(from) --: is(from, Source(Animal))
@@ -13603,8 +13904,11 @@ hear(setmetatable({}, Dogs))]] },
 --: function Source(T) return { on = Method({ Listener(T) }, {}) } end
 local Animals = {}
 Animals.__index = Animals
-function Animals:on(listener) listener({ name = "Tom" }) end
---: is_function(Animals.on, { Animals, Listener(Animal) }, {})
+function Animals:on(listener)
+	--: is(listener, Listener(Animal))
+	--: returns()
+	listener({ name = "Tom" })
+end
 --: extends(Animals, Source(Animal))
 local function hear(source) --: is(source, Source(Animal))
 	local function dogs(from) --: is(from, Source(Dog))
@@ -13615,7 +13919,11 @@ end
 hear(setmetatable({}, Animals))]] },
 { "92 kept in a table by a function without a type, 3", "refused", [[
 --: function Box(T) return { v = T } end
-local function box(x) return { v = x } end --: is_function(box, { T }, { Box(T) })
+local function box(x)
+	--: is(x, T)
+	--: returns(Box(T))
+	return { v = x }
+end
 local kept = nil
 local function keep(x)
 	local old = kept
@@ -13627,7 +13935,11 @@ local old = keep(1)
 return old and old.v + 1]] },
 { "92 kept in a table by a function without a type, 4", "refused", [[
 --: function Box(T) return { v = T } end
-local function box(x) return { v = x } end --: is_function(box, { T }, { Box(T) })
+local function box(x)
+	--: is(x, T)
+	--: returns(Box(T))
+	return { v = x }
+end
 local kept = box(nil)
 local function keep(x)
 	local old = kept.v
@@ -13638,13 +13950,19 @@ keep("a")
 return keep(1) + 1]] },
 { "92 a new one for each call, 5", "passes", [[
 --: function Box(T) return { v = Optional(T) } end
-local function new() return { v = nil } end --: is_function(new, {}, { Box(T) })
+local function new()
+	--: returns(Box(T))
+	return { v = nil }
+end
 local a, b = new(), new()
 a.v, b.v = 1, "a"
 return (a.v or 1) + 1, (b.v or "b"):upper()]] },
 { "92 one for two calls, 6", "refused", [[
 --: function Box(T) return { v = Optional(T) } end
-local function new() return { v = nil } end --: is_function(new, {}, { Box(T) })
+local function new()
+	--: returns(Box(T))
+	return { v = nil }
+end
 local a = new()
 local function set(x) a.v = x end
 set(1)
@@ -13653,71 +13971,118 @@ return (a.v or 1) + 1]] },
 { "92 one for all calls, 7", "refused", [[
 --: function Box(T) return { v = Optional(T) } end
 local one = { v = nil } --: is(one, Box(Number))
-local function new() return one end --: is_function(new, {}, { Box(T) })
+local function new()
+	--: returns(Box(T))
+	return one
+end
 return new()]] },
 { "92 a method that gives its own kind, 8", "passes", [[
 --: function Base(T) return { get = Method({}, { T }), same = Method({}, { Base(T) }) } end
 --: function More(T) return { get = Method({}, { T }), same = Method({}, { More(T) }), size = Number } end
 --: extends(More(T), Base(T))
-local function get(base) return base:same():get() end --: is_function(get, { Base(T) }, { T })
-local function both(more) return get(more) + more:same().size end --: is_function(both, { More(Number) }, { Number })
+local function get(base)
+	--: is(base, Base(T))
+	--: returns(T)
+	return base:same():get()
+end
+local function both(more)
+	--: is(more, More(Number))
+	--: returns(Number)
+	return get(more) + more:same().size
+end
 return both]] },
 { "92 nil where T is, 9", "refused", [[
 --: function Box(T) return { v = Optional(T) } end
-local function get(box) return box.v end --: is_function(get, { Box(T) }, { T })
+local function get(box)
+	--: is(box, Box(T))
+	--: returns(T)
+	return box.v
+end
 return get({ v = nil }) + 1]] },
 { "92 nil where T is, 10", "refused", [[
-local function none(x) local y = nil return y end --: is_function(none, { T }, { T })
+local function none(x)
+	--: is(x, T)
+	--: returns(T)
+	local y = nil return y
+end
 return none(1) + 1]] },
 { "92 nil where T is, 11", "refused", [[
 local function none(x, y)
+	--: is(x, T); is(y, Boolean)
+	--: returns(T)
 	if y then return x end
 end
---: is_function(none, { T, Boolean }, { T })
 return none(1, false) + 1]] },
 { "92 not nil and of type T, 12", "passes", [[
 local function or_else(x, y)
+	--: is(x, Optional(T)); is(y, T)
+	--: returns(T)
 	if x ~= nil then return x end
 	return y
 end
---: is_function(or_else, { Optional(T), T }, { T })
 return or_else(nil, 1) + 1, or_else("a", "b"):upper()]] },
 { "92 false or what comes then, 13", "refused", [[
-local function or_else(x, y) return x or y end --: is_function(or_else, { Optional(T), U }, { U })
+local function or_else(x, y)
+	--: is(x, Optional(T)); is(y, U)
+	--: returns(U)
+	return x or y
+end
 return or_else("a", 1) + 1]] },
 { "92 the and of a T, 14", "refused", [[
-local function both(x, y) return x and y end --: is_function(both, { T, U }, { U })
+local function both(x, y)
+	--: is(x, T); is(y, U)
+	--: returns(U)
+	return x and y
+end
 return both(false, 1) + 1]] },
 { "92 an argument that isn't there, 15", "refused", [[
-local function id(x) return x end --: is_function(id, { T }, { T })
+local function id(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return id() + 1]] },
 { "92 any number of T, 16", "passes", [[
 local function last(...)
+	--: is(..., T)
+	--: returns(Optional(T))
 	local all = { ... } --: is(all, List(T))
 	return all[#all]
 end
---: is_function(last, { Rest(T) }, { Optional(T) })
 return (last(1, 2) or 0) + 1]] },
 { "92 any number of T, 17", "refused", [[
 local function last(...)
+	--: is(..., T)
+	--: returns(Optional(T))
 	local all = { ... } --: is(all, List(T))
 	return all[#all]
 end
---: is_function(last, { Rest(T) }, { Optional(T) })
 return (last(1, "a") or 0) + 1]] },
 { "92 two of one name that are different, 18", "refused", { m1 = [[
 --: function Box(T) return { v = T } end
 local M = {}
-function M.of(x) return { v = x } end --: is_function(M.of, { T }, { Box(T) })
+function M.of(x)
+	--: is(x, T)
+	--: returns(Box(T))
+	return { v = x }
+end
 return M]], main = [[
 local m1 = require("m1")
 --: function Box(T) return { v = T } end
-local function get(box) return box.v end --: is_function(get, { Box(T) }, { T })
+local function get(box)
+	--: is(box, Box(T))
+	--: returns(T)
+	return box.v
+end
 return get(m1.of(1))]] } },
 { "92 extends in another file, 19", "passes", { m1 = [[
 --: function Box(T) return { v = T } end
 local M = {}
-function M.get(box) return box.v end --: is_function(M.get, { Box(T) }, { T })
+function M.get(box)
+	--: is(box, Box(T))
+	--: returns(T)
+	return box.v
+end
 return M]], main = [[
 local m1 = require("m1")
 --: function Big(T) return { v = T, size = Number } end
@@ -13728,43 +14093,66 @@ return m1.get(big):upper()]] } },
 --: function Box(T) return { v = T } end
 --: function Big(T) return { v = T, size = Number } end
 local M = {}
-function M.big(x) return { v = x, size = 1 } end --: is_function(M.big, { T }, { Big(T) })
+function M.big(x)
+	--: is(x, T)
+	--: returns(Big(T))
+	return { v = x, size = 1 }
+end
 return M]], main = [[
 local m1 = require("m1")
-local function get(box) return box.v end --: is_function(get, { m1.Box(T) }, { T })
+local function get(box)
+	--: is(box, m1.Box(T))
+	--: returns(T)
+	return box.v
+end
 return get(m1.big(1))]] } },
 { "92 a list of them, 21", "refused", [[
 --: Animal = { name = String }
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
-local function add(list) table.insert(list, { name = "Tom" }) end --: is_function(add, { List(Animal) }, {})
---: function Kennel(T) return { all = List(T) } end
+local function add(list)
+	--: is(list, List(Animal))
+	--: returns()
+	table.insert(list, { name = "Tom" })
+end --: function Kennel(T) return { all = List(T) } end
 local kennel = { all = {} } --: is(kennel, Kennel(Dog))
 add(kennel.all)
 for _, dog in ipairs(kennel.all) do local _ = dog.age + 1 end]] },
 { "92 a function that hands T on, 22", "passes", [[
-local function twice(f, x) return f(f(x)) end --: is_function(twice, { Function({ T }, { T }), T }, { T })
+local function twice(f, x)
+	--: is(f, Function({ T }, { T })); is(x, T)
+	--: returns(T)
+	return f(f(x))
+end
 return twice(function(n) return n + 1 end, 1) + 1, twice(function(s) return s .. "a" end, "b"):upper()]] },
 { "92 a function that hands T on, 23", "refused", [[
-local function twice(f, x) return f(f(x)) end --: is_function(twice, { Function({ T }, { U }), T }, { U })
+local function twice(f, x)
+	--: is(f, Function({ T }, { U })); is(x, T)
+	--: returns(U)
+	return f(f(x))
+end
 return twice(function(n) return n .. "" end, 1)]] },
 { "92 the letters of a method, 24", "refused", [[
 local Stack = {}
 Stack.__index = Stack
 function Stack.new() return setmetatable({ items = {} }, Stack) end
-function Stack:push(x) self.items[#self.items + 1] = x end --: is_function(Stack.push, { Stack, T }, {})
+function Stack:push(x)
+	--: is(x, T)
+	--: returns()
+	self.items[#self.items + 1] = x
+end
 local s = Stack.new()
 s:push(1)
 return s]] },
 { "92 a stack as a table of functions, 25", "passes", [[
 --: function Stack(T) return { push = Function({ T }, {}), pop = Function({}, { Optional(T) }) } end
 local function new()
+	--: returns(Stack(T))
 	local items = {} --: is(items, List(T))
 	local stack = { push = function(x) items[#items + 1] = x end, pop = function() return (table.remove(items)) end }
 	--: is(stack, Stack(T))
 	return stack
 end
---: is_function(new, {}, { Stack(T) })
 local numbers, texts = new(), new()
 numbers.push(1)
 texts.push("a")
@@ -13772,12 +14160,12 @@ return (numbers.pop() or 0) + 1, (texts.pop() or ""):upper()]] },
 { "92 a stack as a table of functions, 26", "refused", [[
 --: function Stack(T) return { push = Function({ T }, {}), pop = Function({}, { Optional(T) }) } end
 local function new()
+	--: returns(Stack(T))
 	local items = {} --: is(items, List(T))
 	local stack = { push = function(x) items[#items + 1] = x end, pop = function() return (table.remove(items)) end }
 	--: is(stack, Stack(T))
 	return stack
 end
---: is_function(new, {}, { Stack(T) })
 local numbers = new()
 numbers.push(1)
 numbers.push("a")
@@ -13796,17 +14184,44 @@ return (numbers.pop() or 0) + 1]] },
 --: function Typo(T) return { a = U } end
 --: extends(Signal(Number), More)
 local kept = nil
-local function keep(x) kept = x end --: is_function(keep, { T }, {})
-local function key(x) local t = {} --: is(t, Map(T, Number))
-	t[x] = 1 end --: is_function(key, { T }, {})
-local function add(x) return x + 1 end --: is_function(add, { T }, { Number })
-local function give(x) return 5 end --: is_function(give, { T }, { T })
-local function call(x) return x() end --: is_function(call, { T }, { T })
-local function wrong(x, y) return y end --: is_function(wrong, { T, U }, { T })
+local function keep(x)
+	--: is(x, T)
+	--: returns()
+	kept = x
+end
+local function key(x)
+	--: is(x, T)
+	--: returns()
+	local t = {} --: is(t, Map(T, Number))
+	t[x] = 1 end
+local function add(x)
+	--: is(x, T)
+	--: returns(Number)
+	return x + 1
+end
+local function give(x)
+	--: is(x, T)
+	--: returns(T)
+	return 5
+end
+local function call(x)
+	--: is(x, T)
+	--: returns(T)
+	return x()
+end
+local function wrong(x, y)
+	--: is(x, T); is(y, U)
+	--: returns(T)
+	return y
+end
 local f = function(x) return x end
 --: is_function(f, { T }, { T })
 f = function(x) return x end
-local function id(x) return x end --: is_function(id, { T }, { T })
+local function id(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return id(5):upper(), (id("a")):upper(), function(x) --: is(x, T)
 	return x
 end]] },
@@ -13859,8 +14274,11 @@ local f = 1
 S(1)
 return S]] },
 { "93 the letter of a function in a type that it uses", "refused", [[
-local function f(x) return x end --: is_function(f, { T, X }, { T })
---: X = { a = T }
+local function f(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end --: X = { a = T }
 return f(1, { a = 1 })]] },
 { "93 a parameter without a type, where one with parameters would do", "refused", [[
 --: function Signal(T) return { get = Function({}, { T }), changed = Function({ Function({ T }, {}) }, {}) } end
@@ -13874,7 +14292,11 @@ return read, second, (function(signal) return signal.get() end)]] },
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
 --: function Change(A, B) return { go = Method({ A }, { B }) } end
-local function f(x) return x end --: is_function(f, { Change(Animal, Dog) }, { Change(Dog, Animal) })
+local function f(x)
+	--: is(x, Change(Animal, Dog))
+	--: returns(Change(Dog, Animal))
+	return x
+end
 return f
 ]] },
 { "94 both parameters, the wrong way", "refused", [[
@@ -13882,7 +14304,11 @@ return f
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
 --: function Change(A, B) return { go = Method({ A }, { B }) } end
-local function f(x) return x end --: is_function(f, { Change(Dog, Animal) }, { Change(Animal, Dog) })
+local function f(x)
+	--: is(x, Change(Dog, Animal))
+	--: returns(Change(Animal, Dog))
+	return x
+end
 return f
 ]] },
 { "94 a circle of types, 1", "refused", [[
@@ -13944,7 +14370,11 @@ return 1
 --: function P(T) return {} end
 --: function C(T) return {} end
 --: extends(C(T), P(C(T)))
-local function f(x) return x end --: is_function(f, { C(Number) }, { P(C(Number)) })
+local function f(x)
+	--: is(x, C(Number))
+	--: returns(P(C(Number)))
+	return x
+end
 return f
 ]] },
 { "94 two ways up to one type", "passes", [[
@@ -13958,8 +14388,16 @@ return f
 --: extends(L(T), Top(T))
 --: extends(R(T), Top(T))
 --: extends(Low(T), L(T)); extends(Low(T), R(T))
-local function f(x) return x end --: is_function(f, { Low(Dog) }, { Top(Animal) })
-local function g(x) return x end --: is_function(g, { Low(Dog) }, { R(Animal) })
+local function f(x)
+	--: is(x, Low(Dog))
+	--: returns(Top(Animal))
+	return x
+end
+local function g(x)
+	--: is(x, Low(Dog))
+	--: returns(R(Animal))
+	return x
+end
 return f, g
 ]] },
 { "94 an extends that is only in a file that isn't used", "refused", { a = [[
@@ -13974,7 +14412,11 @@ return {}
 ]],
 main = [[
 local a = require("a")
-local function f(x) return x end --: is_function(f, { a.C(Number) }, { a.P(Number) })
+local function f(x)
+	--: is(x, a.C(Number))
+	--: returns(a.P(Number))
+	return x
+end
 return f
 ]] } },
 { "94 an extends in a file that is used", "passes", { a = [[
@@ -13990,7 +14432,11 @@ return {}
 main = [[
 local a = require("a")
 require("b")
-local function f(x) return x end --: is_function(f, { a.C(Number) }, { a.P(Number) })
+local function f(x)
+	--: is(x, a.C(Number))
+	--: returns(a.P(Number))
+	return x
+end
 return f
 ]] } },
 { "94 extends with the letters swapped", "refused", [[
@@ -14003,7 +14449,11 @@ return 1
 --: function P(X, Y) return { a = Y, b = X } end
 --: function C(A, B) return { a = A, b = B } end
 --: extends(C(U, T), P(T, U))
-local function f(x) return x end --: is_function(f, { C(Number, String) }, { P(String, Number) })
+local function f(x)
+	--: is(x, C(Number, String))
+	--: returns(P(String, Number))
+	return x
+end
 return f
 ]] },
 { "94 extends with the same letter twice", "refused", [[
@@ -14026,59 +14476,135 @@ return 1
 ]] },
 { "94 a record in a record with a parameter", "refused", [[
 --: function S(T) return { a = { b = { c = T } }, n = { m = Number } } end
-local function f(x) return x.a.b.c + x.n.m end --: is_function(f, { S(Number) }, { Number })
-local function g(x) return x.a.b.c + 1 end --: is_function(g, { S(String) }, { Number })
+local function f(x)
+	--: is(x, S(Number))
+	--: returns(Number)
+	return x.a.b.c + x.n.m
+end
+local function g(x)
+	--: is(x, S(String))
+	--: returns(Number)
+	return x.a.b.c + 1
+end
 return f, g
 ]] },
 { "94 a record in a record with two parameters", "passes", [[
 --: function S(T, U) return { a = { t = T, u = { u = U, t = T } }, all = List({ u = U }), n = { m = Number } } end
-local function f(x) return x.a.t + #x.a.u.u + x.a.u.t + #x.all + x.n.m end --: is_function(f, { S(Number, String) }, { Number })
-local function g(x) return #x.a.t + x.a.u.u end --: is_function(g, { S(String, Number) }, { Number })
+local function f(x)
+	--: is(x, S(Number, String))
+	--: returns(Number)
+	return x.a.t + #x.a.u.u + x.a.u.t + #x.all + x.n.m
+end
+local function g(x)
+	--: is(x, S(String, Number))
+	--: returns(Number)
+	return #x.a.t + x.a.u.u
+end
 return f({ a = { t = 1, u = { u = "a", t = 2 } }, all = { { u = "" } }, n = { m = 1 } }), g
 ]] },
 { "94 a record in the annotation of a function", "refused", [[
-local function f(x) return { v = x.v } end --: is_function(f, { { v = T } }, { { v = T } })
+local function f(x)
+	--: is(x, { v = T })
+	--: returns({ v = T })
+	return { v = x.v }
+end
 local a = f({ v = 1 }).v + 1
 return a, f({ v = "a" }).v + 1
 ]] },
 { "94 a record in a type after one with a parameter", "refused", [[
 --: function S(T) return { a = { t = T }, b = { n = Number } } end
 --: Plain = { a = { n = Number }, s = S({ n = Number }) }
-local function f(x) return x.a.n + x.s.a.t.n + x.s.b.n end --: is_function(f, { Plain }, { Number })
-local function g(x) return x.s.a.t.m end --: is_function(g, { Plain }, { Number })
+local function f(x)
+	--: is(x, Plain)
+	--: returns(Number)
+	return x.a.n + x.s.a.t.n + x.s.b.n
+end
+local function g(x)
+	--: is(x, Plain)
+	--: returns(Number)
+	return x.s.a.t.m
+end
 return f, g
 ]] },
 { "94 T that was tested for nil stays T", "passes", [[
-local function f(x, y) if x == nil then return y end return x end --: is_function(f, { T, T }, { T })
-local function g(x) if x ~= nil then return x end return nil end --: is_function(g, { T }, { Optional(T) })
-local function h(x, s) if x == nil then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
-local function i(x, s) if not x then return s end s[x] = true return s end --: is_function(i, { T, Set(T) }, { Set(T) })
+local function f(x, y)
+	--: is(x, T); is(y, T)
+	--: returns(T)
+	if x == nil then return y end return x
+end
+local function g(x)
+	--: is(x, T)
+	--: returns(Optional(T))
+	if x ~= nil then return x end return nil
+end
+local function h(x, s)
+	--: is(x, T); is(s, Set(T))
+	--: returns(Set(T))
+	if x == nil then return s end s[x] = true return s
+end
+local function i(x, s)
+	--: is(x, T); is(s, Set(T))
+	--: returns(Set(T))
+	if not x then return s end s[x] = true return s
+end
 return f(nil, 1), g(1), h(1, {}), i(2, {})
 ]] },
 { "94 T that is nil after a test isn't T without nil", "refused", [[
-local function h(x, s) if x == nil then s[x] = true end return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+local function h(x, s)
+	--: is(x, T); is(s, Set(T))
+	--: returns(Set(T))
+	if x == nil then s[x] = true end return s
+end
 return h
 ]] },
 { "94 T where it was false or nil", "refused", [[
-local function h(x, s) if x then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+local function h(x, s)
+	--: is(x, T); is(s, Set(T))
+	--: returns(Set(T))
+	if x then return s end s[x] = true return s
+end
 return h(nil, {})
 ]] },
 { "94 T after a test for something else", "refused", [[
-local function h(x, s) if type(x) == "number" then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+local function h(x, s)
+	--: is(x, T); is(s, Set(T))
+	--: returns(Set(T))
+	if type(x) == "number" then return s end s[x] = true return s
+end
 return h(nil, {})
 ]] },
 { "94 a result that is there may be left out only if it can be nil", "refused", [[
-local function h(x) if x == nil then return end return x end --: is_function(h, { T }, { T })
+local function h(x)
+	--: is(x, T)
+	--: returns(T)
+	if x == nil then return end return x
+end
 return h
 ]] },
 { "94 a function in a table, with letters", "refused", [[
 local M = {}
-M.a = function(x) return { x } end --: is_function(M.a, { T }, { List(T) })
-function M.b(x) return { x } end --: is_function(M.b, { T }, { List(T) })
+M.a = function(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
+function M.b(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 local c
-c = function(x) return { x } end --: is_function(c, { T }, { List(T) })
+c = function(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 local d
-function d(x) return { x } end --: is_function(d, { T }, { List(T) })
+function d(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 local n = 0
 for _, f in ipairs({ 1 }) do
 	n = n + (M.a(1)[1] or 0) + #(M.a("")[1] or "") + (M.b(1)[1] or 0) + #(M.b("")[1] or "")
@@ -14088,19 +14614,43 @@ return M.a("")[1] + 1
 ]] },
 { "94 a function in a table, with letters, used well", "passes", [[
 local M = {}
-M.a = function(x) return { x } end --: is_function(M.a, { T }, { List(T) })
-function M.b(x) return { x } end --: is_function(M.b, { T }, { List(T) })
+M.a = function(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
+function M.b(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 local c
-c = function(x) return { x } end --: is_function(c, { T }, { List(T) })
+c = function(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 local d
-function d(x) return { x } end --: is_function(d, { T }, { List(T) })
+function d(x)
+	--: is(x, T)
+	--: returns(List(T))
+	return { x }
+end
 return (M.a(1)[1] or 0) + #(M.a("")[1] or "") + (M.b(1)[1] or 0) + #(M.b("")[1] or "")
 	+ (c(1)[1] or 0) + #(c("")[1] or "") + (d(1)[1] or 0) + #(d("")[1] or "")
 ]] },
 { "94 a function of a table that is defined twice", "refused", [[
 local M = {}
-function M.a(x) return x end --: is_function(M.a, { T }, { T })
-function M.a(x) return x end --: is_function(M.a, { T }, { T })
+function M.a(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
+function M.a(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return M
 ]] },
 { "94 an annotation with letters before the function", "refused", [[
@@ -14111,25 +14661,38 @@ return M.id(1) + #M.id("a")
 ]] },
 { "94 a function with letters in one with the same", "refused", [[
 local function f(x)
-	local function g(y) return y end --: is_function(g, { T }, { T })
+	--: is(x, T)
+	--: returns(Number)
+	local function g(y)
+		--: is(y, T)
+		--: returns(T)
+		return y
+	end
 	return g(1)
 end
---: is_function(f, { T }, { Number })
 return f("a")
 ]] },
 { "94 a function with letters of its own in one with others", "passes", [[
 local function f(x)
-	local function g(y) return y end --: is_function(g, { U }, { U })
+	--: is(x, T)
+	--: returns(T, Number)
+	local function g(y)
+		--: is(y, U)
+		--: returns(U)
+		return y
+	end
 	return g(x), g(1)
 end
---: is_function(f, { T }, { T, Number })
 local a, b = f("a")
 return a:upper(), b + 1
 ]] },
 { "94 assigned twice", "refused", [[
 local f = function(x) return x end
-f = function(x) return x end
---: is_function(f, { T }, { T })
+f = function(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return f(1)]] },
 { "94 before", "refused", [[
 local M = {}
@@ -14178,7 +14741,10 @@ end
 return f]] },
 { "94 one that is kept outside and given back", "refused", [[
 --: function Cell(T) return { all = List(T) } end
-local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local function empty()
+	--: returns(Cell(T))
+	return { all = {} }
+end
 local kept = { c = empty() }
 local function set()
 	local c = empty()
@@ -14190,11 +14756,15 @@ return (kept.c.all[1] or "a"):upper()]] },
 { "94 what reads one is kept outside", "refused", [[
 --: function Cell(T) return { all = List(T) } end
 --: function Reader(T) return { get = Method({}, { Optional(T) }) } end
-local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local function empty()
+	--: returns(Cell(T))
+	return { all = {} }
+end
 local function reader(cell)
+	--: is(cell, Cell(T))
+	--: returns(Reader(T))
 	error("none of " .. #cell.all)
 end
---: is_function(reader, { Cell(T) }, { Reader(T) })
 local kept = { r = reader(empty()) }
 local function set()
 	local c = empty()
@@ -14206,11 +14776,15 @@ return (kept.r:get() or "a"):upper()]] },
 { "94 what writes one is kept outside", "refused", [[
 --: function Cell(T) return { all = List(T) } end
 --: function Writer(T) return { put = Method({ T }, {}) } end
-local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local function empty()
+	--: returns(Cell(T))
+	return { all = {} }
+end
 local function writer(cell)
+	--: is(cell, Cell(T))
+	--: returns(Writer(T))
 	error("none of " .. #cell.all)
 end
---: is_function(writer, { Cell(T) }, { Writer(T) })
 local kept = { w = writer(empty()) }
 local function set()
 	local c = empty()
@@ -14226,8 +14800,16 @@ local function copy(x) --: is(x, Cell(T))
 	local new = { all = x.all } --: is(new, Cell(T))
 	return new
 end
-local function first(c) return c.all[1] end --: is_function(first, { Cell(Number) }, { Optional(Number) })
-local function text(c) return c.all[1] end --: is_function(text, { Cell(String) }, { Optional(String) })
+local function first(c)
+	--: is(c, Cell(Number))
+	--: returns(Optional(Number))
+	return c.all[1]
+end
+local function text(c)
+	--: is(c, Cell(String))
+	--: returns(Optional(String))
+	return c.all[1]
+end
 return first(copy({ all = { 1 } })), text(copy({ all = { "" } }))]] },
 { "94 letters in a function without an annotation of its own, used badly", "refused", [[
 --: function Cell(T) return { all = List(T) } end
@@ -14235,7 +14817,11 @@ local function copy(x) --: is(x, Cell(T))
 	local new = { all = x.all } --: is(new, Cell(T))
 	return new
 end
-local function first(c) return c.all[1] end --: is_function(first, { Cell(Number) }, { Optional(Number) })
+local function first(c)
+	--: is(c, Cell(Number))
+	--: returns(Optional(Number))
+	return c.all[1]
+end
 return first(copy({ all = { "a" } }))]] },
 { "94 what isn't a declaration of a type with parameters, 1", "refused", "--: function A(T) return { a = T }, { b = T } end\nreturn 1" },
 { "94 what isn't a declaration of a type with parameters, 2", "refused", "--: function A(T, ...) return { a = T } end\nreturn 1" },
@@ -14272,9 +14858,11 @@ local function use(f) --: is(f, Blur)
 	return f({ n = 1 }, 2).n + 1
 end
 local function edges(i, n)
+	--: is(i, Image); is(n, Number)
+	--: returns(Image)
 	i.n = n
 	return i
-end --: is_function(edges, { Image, Number }, { Image })
+end
 return use(edges)]] },
 { "92 named functions, 4", "refused", [[
 --: Image = { n = Number }
@@ -14523,7 +15111,11 @@ return use(id(function(i) return i end))]] },
 local function use(f) --: is(f, Blur)
 	return f({ n = 1 }, 2).n + 1
 end
-local function make(k) return function(i, n) i.n = n + k return i end end --: is_function(make, { Number }, { Blur })
+local function make(k)
+	--: is(k, Number)
+	--: returns(Blur)
+	return function(i, n) i.n = n + k return i end
+end
 return use(make(2))]] },
 { "92 named functions, 27", "refused", [[
 --: Image = { n = Number }
@@ -14532,7 +15124,11 @@ return use(make(2))]] },
 local function use(f) --: is(f, Blur)
 	return f({ n = 1 }, 2).n + 1
 end
-local function make(k) return function(i, n) i.n = n + k return i end end --: is_function(make, { Number }, { Sharpen })
+local function make(k)
+	--: is(k, Number)
+	--: returns(Sharpen)
+	return function(i, n) i.n = n + k return i end
+end
 return use(make(2))]] },
 { "92 named functions, 28", "refused", [[
 --: Image = { n = Number }
@@ -14542,7 +15138,11 @@ local function use(f) --: is(f, Blur)
 	return f({ n = 1 }, 2).n + 1
 end
 local M = {}
-function M.go(f) return use(f) end --: is_function(M.go, { Sharpen }, { Number })
+function M.go(f)
+	--: is(f, Sharpen)
+	--: returns(Number)
+	return use(f)
+end
 return M]] },
 { "92 named functions, 29", "passes", [[
 --: Half = Function({ Number }, { Number })
@@ -14707,13 +15307,41 @@ put(b)]] },
 --: function Box(T) return { value = T } end
 --: function Signal(T) return { get = Function({}, { T }) } end
 --: function Listener(T) return Function({ T }, {}) end
-local function soften(image, blurrer) return blurrer.blur(image) end --: is_function(soften, { Image, Blurrer }, { Image })
-local function perhaps(blurrer) return blurrer ~= nil end --: is_function(perhaps, { Optional(Blurrer) }, { Boolean })
-local function many(x) return x end --: is_function(many, { Many }, { Many })
-local function use(image, blur) return blur(image, 1) end --: is_function(use, { Image, Blur }, { Image })
-local function box(b) return b.value end --: is_function(box, { Box(Number) }, { Number })
-local function listen(l) l(1) end --: is_function(listen, { Listener(Number) }, {})
-local function all(list) return #list end --: is_function(all, { List(Blurrer) }, { Number })
+local function soften(image, blurrer)
+	--: is(image, Image); is(blurrer, Blurrer)
+	--: returns(Image)
+	return blurrer.blur(image)
+end
+local function perhaps(blurrer)
+	--: is(blurrer, Optional(Blurrer))
+	--: returns(Boolean)
+	return blurrer ~= nil
+end
+local function many(x)
+	--: is(x, Many)
+	--: returns(Many)
+	return x
+end
+local function use(image, blur)
+	--: is(image, Image); is(blur, Blur)
+	--: returns(Image)
+	return blur(image, 1)
+end
+local function box(b)
+	--: is(b, Box(Number))
+	--: returns(Number)
+	return b.value
+end
+local function listen(l)
+	--: is(l, Listener(Number))
+	--: returns()
+	l(1)
+end
+local function all(list)
+	--: is(list, List(Blurrer))
+	--: returns(Number)
+	return #list
+end
 local function test(i, sharpener, other, wide, far, empty, sharpen, write, ask, three, boxes, signal, words, list, maybe)
 	--: is(i, Image); is(sharpener, Sharpener); is(other, Other); is(wide, Wide); is(far, Far); is(empty, Empty)
 	--: is(sharpen, Sharpen); is(write, Write); is(ask, Ask); is(three, Three); is(boxes, List(Box(String))); is(signal, Signal(Number))
@@ -14752,10 +15380,21 @@ local function test(i, sharpener, other, wide, far, empty, sharpen, write, ask, 
 	kept = other
 	return 1 + sharpener, -"a", #5, ("x"):rep("y"), kept
 end
-local function made() return 5 end --: is_function(made, {}, { String })
+local function made()
+	--: returns(String)
+	return 5
+end
 local function plain(image, by) return image end
-local function said(image, by) return image end --: is_function(said, { Image, Number }, { Image })
-local function badly(image, by) return by end --: is_function(badly, { Image, Number }, { Number })
+local function said(image, by)
+	--: is(image, Image); is(by, Number)
+	--: returns(Image)
+	return image
+end
+local function badly(image, by)
+	--: is(image, Image); is(by, Number)
+	--: returns(Number)
+	return by
+end
 local i = { n = 1 } --: is(i, Image)
 use(i, plain)
 use(i, said)
@@ -14834,16 +15473,42 @@ return { s, fs, i < m, i .. "x", C, m + 1, l[i] }
 --: Words = Function({ Rest(String) }, { Number })
 --: Taker = Function({ One }, { Number })
 --: Any = Function({ Function({ Number }, { Number }) }, { Number })
-local function tagged(x) end --: is(x, Tagged)
---: is_function(tagged, { Tagged }, {})
-local function plain(x) end --: is_function(plain, { Plain }, {})
-local function talks(x) end --: is_function(talks, { Talks }, {})
-local function two(x) end --: is_function(two, { Two }, {})
-local function one(x) end --: is_function(one, { One }, {})
-local function none(x) end --: is_function(none, { None }, {})
-local function many(x) end --: is_function(many, { Many }, {})
-local function any(x) end --: is_function(any, { Any }, {})
-local function taker(x) end --: is_function(taker, { Taker }, {})
+local function tagged(x)
+	--: is(x, Tagged)
+	--: returns()
+end --: is(x, Tagged)
+local function plain(x)
+	--: is(x, Plain)
+	--: returns()
+end
+local function talks(x)
+	--: is(x, Talks)
+	--: returns()
+end
+local function two(x)
+	--: is(x, Two)
+	--: returns()
+end
+local function one(x)
+	--: is(x, One)
+	--: returns()
+end
+local function none(x)
+	--: is(x, None)
+	--: returns()
+end
+local function many(x)
+	--: is(x, Many)
+	--: returns()
+end
+local function any(x)
+	--: is(x, Any)
+	--: returns()
+end
+local function taker(x)
+	--: is(x, Taker)
+	--: returns()
+end
 local C = {}
 C.__index = C
 function C.new() return setmetatable({ n = 1 }, C) end
@@ -14909,7 +15574,11 @@ local function plain(n) return n end
 go(sharp)
 go(plain)
 local function both(f)
-	local function s(x) return x end --: is_function(s, { Sharpen }, { Sharpen })
+	local function s(x)
+		--: is(x, Sharpen)
+		--: returns(Sharpen)
+		return x
+	end
 	s(f)
 	go(f)
 end
@@ -15165,18 +15834,20 @@ run({ f = 1 }, { f = 2 })]] },
 { "94 a parameter set to nil by the value for its field, with its type after the function", "refused", [[
 --: Box = { f = Number }
 local function run(x)
+	--: is(x, Optional(Box))
+	--: returns()
 	local function g() x = nil; return 2 end
 	x?.f = g()
 end
---: is_function(run, { Optional(Box) }, {})
 run({ f = 1 })]] },
 { "94 a field and a key set in what can be nil, with the types after the function", "refused", [[
 --: Box = { f = Number }
 local function run(x, t, k)
+	--: is(x, Optional(Box)); is(t, Optional(Map(String, Number))); is(k, String)
+	--: returns()
 	x.f = 1
 	t[k] = 2
 end
---: is_function(run, { Optional(Box), Optional(Map(String, Number)), String }, {})
 run(nil, nil, "a")]] },
 { "95 a function type extends another, both with a type that isn't declared", "refused", [[
 --: Blur = Function({ Image, Number }, { Image })
@@ -15227,14 +15898,19 @@ return 1]] },
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
 --: function Sinks(T) return { get = Method({}, { { put = Method({ T }, {}), take = Method({ T }, {}) } }) } end
-local function same(x) return x end --: is_function(same, { Sinks(Animal) }, { Sinks(Dog) })
+local function same(x)
+	--: is(x, Sinks(Animal))
+	--: returns(Sinks(Dog))
+	return x
+end
 return same]] },
 { "96 a record that takes a T twice, assigned", "passes", [[
 --: Animal = { name = String }
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
 --: function Sinks(T) return { r = { put = Method({ T }, {}), take = Method({ T }, {}) } } end
-local function f(a, b) --: is_function(f, { Sinks(Animal), Sinks(Dog) }, {})
+local function f(a, b) --: is(a, Sinks(Animal)); is(b, Sinks(Dog))
+--: returns()
 	b.r = a.r
 end
 return f]] },
@@ -15243,7 +15919,8 @@ return f]] },
 --: Dog = { name = String, age = Number }
 --: extends(Dog, Animal)
 --: function Sinks(T) return { r = { a = Method({}, { { put = Method({ T }, {}) } }), b = Method({}, { { put = Method({ T }, {}) } }) } } end
-local function f(a, b) --: is_function(f, { Sinks(Animal), Sinks(Dog) }, {})
+local function f(a, b) --: is(a, Sinks(Animal)); is(b, Sinks(Dog))
+--: returns()
 	b.r = a.r
 end
 return f]] },
@@ -15252,7 +15929,10 @@ local function make()
 	local M = { n = 1 }
 	--: function Fx(T) return { r = { f = Gx(M) }, v = T } end
 	--: function Gx(T) return { r = Optional(Fx(T)), v = T } end
-	local function mine(x) end --: is_function(mine, { M }, {})
+	local function mine(x)
+		--: is(x, M)
+		--: returns()
+	end
 	return M, mine
 end
 local m, mine = make()
@@ -15264,7 +15944,7 @@ return m]] },
 local function make()
 	local M = {}
 	--: Box = { m = M }
-	local function box() --: is_function(box, {}, { Box })
+	local function box() --: returns(Box)
 		local b = { m = M } --: is(b, Box)
 		return b
 	end
@@ -15286,19 +15966,34 @@ return 1]] },
 { "96 a T and another case that it could be", "refused", [[
 --: function May(T) return Optional(T) end
 --: function Both(T) return OneOf(T, Number) end
-local function f(x) end --: is_function(f, { May(Top), Both(Top) }, {})
+local function f(x)
+	--: is(x, May(Top))
+	--: returns()
+end
 f("a", {})
-local function g(x) end --: is_function(g, { May(Undeclared), May(Nil) }, {})
+local function g(x)
+	--: is(x, May(Undeclared))
+	--: returns()
+end
 g({})]] },
 { "96 a type that is only its parameter keeps its name", "refused", [[
 --: function Id(T) return T end
-local function f(x) end --: is_function(f, { Id(Optional(Number)) }, {})
+local function f(x)
+	--: is(x, Id(Optional(Number)))
+	--: returns()
+end
 f("a")
-local function g(x) end --: is_function(g, { Id(OneOf(Number, String)) }, {})
+local function g(x)
+	--: is(x, Id(OneOf(Number, String)))
+	--: returns()
+end
 g({})]] },
 { "96 a list in a list by a type with a parameter", "refused", [[
 --: function L1(T) return List(T) end
-local function f(x) end --: is_function(f, { L1(L1(Number)) }, {})
+local function f(x)
+	--: is(x, L1(L1(Number)))
+	--: returns()
+end
 f({ { "a" } })
 f({ 1 })
 local function g(x) --: is(x, L1(L1(Number)))
@@ -15322,7 +16017,8 @@ local function f(a) --: is(a, A)
 end
 return f]] },
 { "96 a T that was tested for nil goes around in a loop", "passes", [[
-local function f(x) --: is_function(f, { Optional(T) }, { T })
+local function f(x) --: is(x, Optional(T))
+--: returns(T)
 	local y = x
 	while y do
 		local z = y
@@ -15333,7 +16029,8 @@ local function f(x) --: is_function(f, { Optional(T) }, { T })
 end
 return f(1)]] },
 { "96 two of them that change places", "passes", [[
-local function f(x, y) --: is_function(f, { Optional(T), Optional(T) }, { T })
+local function f(x, y) --: is(x, Optional(T)); is(y, Optional(T))
+--: returns(T)
 	while y ~= nil or x ~= nil do
 		if y then x = y end
 		if x then y = x end
@@ -15383,9 +16080,17 @@ local t, k = {}, tostring(1)
 return t]] },
 { "96 letters for a function that is assigned over another value", "refused", [[
 local M = { f = 1, g = nil }
-M.f = function(x) return x end --: is_function(M.f, { T }, { T })
+M.f = function(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 M.h = function(x) return x end
-M.h = function(x) return x end --: is_function(M.h, { T }, { T })
+M.h = function(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return M]] },
 { "96 a function type extends one with any number of results", "passes", [[
 local M = { n = 1 }
@@ -15395,12 +16100,18 @@ local M = { n = 1 }
 return M]] },
 { "96 a function returns more than its place needs", "refused", [[
 --: One = Function({ String }, {})
-local function run(f) end --: is_function(run, { One }, {})
+local function run(f)
+	--: is(f, One)
+	--: returns()
+end
 local function a(x) return 1 end
 run(a)]] },
 { "96 a function returns less than its place needs", "refused", [[
 --: One = Function({ String }, { Number, Number })
-local function run(f) end --: is_function(run, { One }, {})
+local function run(f)
+	--: is(f, One)
+	--: returns()
+end
 local function a(x) return 1 end
 run(a)]] },
 { "96 why a field doesn't fit", "refused", [[
@@ -15410,11 +16121,24 @@ run(a)]] },
 --: C = { f = Number }
 --: D = { f = Function({}, { Rest(String) }) }
 --: E = { f = Function({}, { Rest(Number) }) }
-local function b(x) end --: is_function(b, { B }, {})
-local function c(x) end --: is_function(c, { C }, {})
-local function a(x) end --: is_function(a, { A }, {})
-local function e(x) end --: is_function(e, { E }, {})
-local function go(ga, gb, gc, gd, ge) --: is_function(go, { A, B, C, D, E }, {})
+local function b(x)
+	--: is(x, B)
+	--: returns()
+end
+local function c(x)
+	--: is(x, C)
+	--: returns()
+end
+local function a(x)
+	--: is(x, A)
+	--: returns()
+end
+local function e(x)
+	--: is(x, E)
+	--: returns()
+end
+local function go(ga, gb, gc, gd, ge) --: is(ga, A); is(gb, B); is(gc, C); is(gd, D); is(ge, E)
+--: returns()
 	b(ga) c(ga) a(gc) e(gd) a(gb) b(gc)
 end
 return go]] },
@@ -15424,10 +16148,20 @@ return go]] },
 --: C = { kind = String, n = Number }
 --: D = { kind = Number, n = Number }
 --: E = { kind = "e", n = Number }
-local function b(x) end --: is_function(b, { B }, {})
-local function c(x) end --: is_function(c, { C }, {})
-local function d(x) end --: is_function(d, { D }, {})
-local function go(ga, gc, ge) --: is_function(go, { A, C, E }, {})
+local function b(x)
+	--: is(x, B)
+	--: returns()
+end
+local function c(x)
+	--: is(x, C)
+	--: returns()
+end
+local function d(x)
+	--: is(x, D)
+	--: returns()
+end
+local function go(ga, gc, ge) --: is(ga, A); is(gc, C); is(ge, E)
+--: returns()
 	b(ga) c(ga) d(ga) b(gc) b(ge)
 end
 return go]] },
@@ -15435,7 +16169,10 @@ return go]] },
 local a = require("a")
 local b = require("b")
 local m = require("m")
-local function c(x) end --: is_function(c, { m.Cc }, {})
+local function c(x)
+	--: is(x, m.Cc)
+	--: returns()
+end
 local function go(x) --: is(x, m.Aa)
 	c(x)
 end
@@ -15458,7 +16195,10 @@ return M]] } },
 local a = require("a")
 local b = require("b")
 local m = require("m")
-local function c(x) end --: is_function(c, { m.Fc(Number) }, {})
+local function c(x)
+	--: is(x, m.Fc(Number))
+	--: returns()
+end
 local function go(x) --: is(x, m.Fa(Number))
 	c(x)
 end
@@ -15484,7 +16224,10 @@ local m = require("m")
 --: extends(m.A, m.B)
 return 1]], c = [[
 local m = require("m")
-local function b(x) end --: is_function(b, { m.B }, {})
+local function b(x)
+	--: is(x, m.B)
+	--: returns()
+end
 local function go(x) --: is(x, m.A)
 	b(x)
 end
@@ -15499,7 +16242,10 @@ local C = {} C.__index = C
 function C.new() return setmetatable({}, C) end
 function C:go() return "a" end
 function C:stop() end
-local function use(t) end --: is_function(use, { Two }, {})
+local function use(t)
+	--: is(t, Two)
+	--: returns()
+end
 use(C.new())]] },
 { "96 a table that was captured before it got its type", "refused", [[
 --: function Cell(T) return { value = T } end
@@ -15509,7 +16255,10 @@ local function cell(v) --: is(v, T)
 	--: is(c, Cell(T))
 	return get
 end
-local function use(c) end --: is_function(use, { Cell(Number) }, {})
+local function use(c)
+	--: is(c, Cell(Number))
+	--: returns()
+end
 use(cell(1)())
 use(cell("a")())]] },
 { "96 a table that was captured before it got its type isn't also a list", "refused", [[
@@ -15520,13 +16269,29 @@ local function song()
 	--: is(c, Song)
 	return get
 end
-local function take(x) end --: is_function(take, { OneOf(Number, List(Number)) }, {})
-local function take2(x) end --: is_function(take2, { OneOf(Number, Map(String, String)) }, {})
+local function take(x)
+	--: is(x, OneOf(Number, List(Number)))
+	--: returns()
+end
+local function take2(x)
+	--: is(x, OneOf(Number, Map(String, String)))
+	--: returns()
+end
 take(song()()) take2(song()())]] },
 { "96 a function without a name for its type is copied after it was compared", "refused", [[
-local function id(x) return x end --: is_function(id, { T }, { T })
-local function first(f) end --: is_function(first, { Function({ Number }, { OneOf(Number, String) }) }, {})
-local function second(f) end --: is_function(second, { Function({ String }, { OneOf(Number, String) }) }, {})
+local function id(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
+local function first(f)
+	--: is(f, Function({ Number }, { OneOf(Number, String) }))
+	--: returns()
+end
+local function second(f)
+	--: is(f, Function({ String }, { OneOf(Number, String) }))
+	--: returns()
+end
 local function get()
 	local g = id
 	first(g)
@@ -15540,14 +16305,20 @@ return b(1) + 1]] },
 { "96 two types with the same parameter and other cases", "refused", [[
 --: function May(T) return OneOf({ kind = "a", v = T }, { kind = "c" }) end
 --: function Other(T) return OneOf({ kind = "a", v = T }, { kind = "b" }) end
-local function other(x) end --: is_function(other, { Other(Number) }, {})
+local function other(x)
+	--: is(x, Other(Number))
+	--: returns()
+end
 local function go(m) --: is(m, May(Number))
 	other(m)
 end
 return go]] },
 { "96 only the second parameter doesn't fit", "refused", [[
 --: function Two(T, U) return { a = T, get = Method({}, { U }) } end
-local function f(x) end --: is_function(f, { Two(Number, Number) }, {})
+local function f(x)
+	--: is(x, Two(Number, Number))
+	--: returns()
+end
 local function g(x) --: is(x, Two(Number, String))
 	f(x)
 end
@@ -15555,9 +16326,16 @@ return g]] },
 { "96 a part that didn't fit doesn't fit by itself either", "refused", [[
 --: function Cell(T) return { v = T } end
 --: function Outer(T) return { o = T } end
-local function f(x) end --: is_function(f, { Outer(Cell(String)) }, {})
-local function g(x) end --: is_function(g, { Cell(String) }, {})
-local function go(a, b) --: is_function(go, { Outer(Cell(Number)), Cell(Number) }, {})
+local function f(x)
+	--: is(x, Outer(Cell(String)))
+	--: returns()
+end
+local function g(x)
+	--: is(x, Cell(String))
+	--: returns()
+end
+local function go(a, b) --: is(a, Outer(Cell(Number))); is(b, Cell(Number))
+--: returns()
 	f(a)
 	g(b)
 end
@@ -15583,7 +16361,8 @@ function M.sum()
 end
 return M]] } },
 { "96 a wrong result after another mistake", "refused", [[
-local function f(x) --: is_function(f, { Number }, { String })
+local function f(x) --: is(x, Number)
+--: returns(String)
 	local y = x .. {}
 	return x
 end
@@ -15600,13 +16379,19 @@ local C = {} C.__index = C
 function C.new() return setmetatable({}, C) end
 function C:put(x) end
 --: extends(C, Sink(T))
-local function use(s) end --: is_function(use, { Sink(Number) }, {})
+local function use(s)
+	--: is(s, Sink(Number))
+	--: returns()
+end
 use(C.new())]] },
 { "96 a type for a function that comes later", "refused", [[
 --: Blur = Function({ Number }, { Number })
 local f --: is(f, Blur)
 f = function(x) return x end
-local function take(b) end --: is_function(take, { Blur }, {})
+local function take(b)
+	--: is(b, Blur)
+	--: returns()
+end
 take(f)
 local g
 local function call() return g(1) end
@@ -15615,13 +16400,27 @@ take(g)
 return call]] },
 { "96 a type that isn't declared for one of two fields", "refused", [[
 local M = {}
-function M.f(x) return x end --: is_function(M.f, { T }, { T })
-M.g = function(x) return x end --: is_function(M.g, { Tt }, { T })
+function M.f(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
+M.g = function(x)
+	--: is(x, Tt)
+	--: returns(T)
+	return x
+end
 return M]] },
 { "96 a record where a list or a map is needed", "refused", [[
 --: Dog = { name = String }
-local function f(l) end --: is_function(f, { List(Number) }, {})
-local function g(l) end --: is_function(g, { Map(String, Number) }, {})
+local function f(l)
+	--: is(l, List(Number))
+	--: returns()
+end
+local function g(l)
+	--: is(l, Map(String, Number))
+	--: returns()
+end
 local function go(d) --: is(d, Dog)
 	f(d) g(d)
 	local l = d --: is(l, List(Number))
@@ -15630,12 +16429,15 @@ end
 return go]] },
 { "96 a parameter whose type isn't one, with calls", "refused", [[
 local function a(x)
+	--: is(x, (Number))
+	--: returns()
 	for _ in ipairs(x) do end
 	ipairs(x.f)
-end --: is_function(a, { (Number) }, {})
+end
 a({})]] },
 { "96 a parameter whose type isn't declared, with calls", "refused", [[
-local function a(x, y) --: is_function(a, { Nothing, Number }, {})
+local function a(x, y) --: is(x, Nothing); is(y, Number)
+--: returns()
 	return x.f.g + 1
 end
 a({}) a({ f = 1 })
@@ -15643,9 +16445,17 @@ a("b", 1)]] },
 { "96 functions that take what takes their tables", "refused", [[
 local A = {}
 --: F1 = Function({ Function({ A }, { A }) }, {})
-A.f = function(x) return x end --: is_function(A.f, { Function({ A }, { A }) }, { Function({ A }, { A }) })
+A.f = function(x)
+	--: is(x, Function({ A }, { A }))
+	--: returns(Function({ A }, { A }))
+	return x
+end
 local B = {}
-B.f = function(x) return x end --: is_function(B.f, { Function({ B }, { B }) }, { Function({ B }, { B }) })
+B.f = function(x)
+	--: is(x, Function({ B }, { B }))
+	--: returns(Function({ B }, { B }))
+	return x
+end
 A.f(B.f)
 return A]] },
 { "96 a function in a type that contains itself extends another", "refused", [[
@@ -15685,13 +16495,22 @@ return put]] },
 { "96 a function that is written as an argument is of the first type that it is used as", "refused", [[
 --: Blur = Function({}, {})
 --: Sharpen = Function({}, {})
-local function blur(f) end --: is_function(blur, { Blur }, {})
-local function sharp(f) end --: is_function(sharp, { Sharpen }, {})
+local function blur(f)
+	--: is(f, Blur)
+	--: returns()
+end
+local function sharp(f)
+	--: is(f, Sharpen)
+	--: returns()
+end
 local function both(f) return blur(f), sharp(f) end
 both(function() end)]] },
 { "96 a function of the library that takes more than its place gives", "refused", [[
 --: Done = Function({}, {})
-local function on(f) end --: is_function(on, { Done }, {})
+local function on(f)
+	--: is(f, Done)
+	--: returns()
+end
 on(tostring)]] },
 { "96 an item of a list is read as a list and by a name", "refused", [[
 local all = {}
@@ -15715,12 +16534,22 @@ counts[tostring(1)] = 1
 return counts:get("1")]] },
 { "96 a function that fits by each parameter, but not by all of them", "refused", [[
 --: Two = Function({ List(Number), List(String) }, {})
-local function run(f) end --: is_function(run, { Two }, {})
-local function same(a, b) return 1 end --: is_function(same, { List(T), List(T) }, { Number })
+local function run(f)
+	--: is(f, Two)
+	--: returns()
+end
+local function same(a, b)
+	--: is(a, List(T)); is(b, List(T))
+	--: returns(Number)
+	return 1
+end
 run(same)]] },
 { "96 a type of a type that contains itself", "passes", [[
 --: function Nest(T) return List(Optional(Nest(T))) end
-local function f(x) end --: is_function(f, { Nest(Nest(Number)) }, {})
+local function f(x)
+	--: is(x, Nest(Nest(Number)))
+	--: returns()
+end
 local function g(x) f(x) end
 g({})]] },
 { "96 an extends of a type with parameters that is none", "refused", [[
@@ -15738,18 +16567,27 @@ return 1]] },
 return 1]] },
 { "96 a type for an Optional doesn't name another Optional", "refused", [[
 --: Short = Optional(Number)
-local function f(a, b) end --: is_function(f, { Short, Optional(Number) }, {})
+local function f(a, b)
+	--: is(a, Short); is(b, Optional(Number))
+	--: returns()
+end
 f("a", "b")
 f(1, "b")]] },
 { "96 a type for a list", "refused", [[
 --: Songs = List(Number)
 --: Names = Map(String, Number)
-local function f(a, b) end --: is_function(f, { Songs, List(Number) }, {})
+local function f(a, b)
+	--: is(a, Songs); is(b, List(Number))
+	--: returns()
+end
 f({ 1 }, { "b" })]] },
 { "96 a function type and a table in OneOf", "refused", [[
 --: Image = { name = String }
 --: Blur = Function({ Image }, { Image })
-local function use(x) end --: is_function(use, { OneOf(Blur, Image) }, {})
+local function use(x)
+	--: is(x, OneOf(Blur, Image))
+	--: returns()
+end
 use(1)]] },
 { "96 a record in the annotation after an extends with a letter", "refused", [[
 --: Shape = { n = Number }
@@ -15767,7 +16605,11 @@ return other]] },
 local M = { a = nil }
 function M.f() end
 M.a = M.f
-function M.g(x) return x end --: is_function(M.g, { T }, { T })
+function M.g(x)
+	--: is(x, T)
+	--: returns(T)
+	return x
+end
 return M]] },
 { "96 two types extended by one with a parameter", "passes", [[
 --: function Top(T) return { get = Method({}, { T }) } end
@@ -15775,8 +16617,16 @@ return M]] },
 --: function Right(T) return { get = Method({}, { T }) } end
 --: function Low(T) return { get = Method({}, { T }) } end
 --: extends(Left(T), Top(T)) extends(Low(T), Left(T)) extends(Low(T), Right(T))
-local function f(x) return x end --: is_function(f, { Low(Number) }, { Top(Number) })
-local function g(x) return x end --: is_function(g, { Low(Number) }, { Right(Number) })
+local function f(x)
+	--: is(x, Low(Number))
+	--: returns(Top(Number))
+	return x
+end
+local function g(x)
+	--: is(x, Low(Number))
+	--: returns(Right(Number))
+	return x
+end
 return f, g]] },
 { "97 a field added after an index was read, in a loop", "refused", [[
 local k = "b"
@@ -15918,7 +16768,11 @@ local c = setmetatable({ x = 1 }, C)
 lib.set(c, nil)
 return c:get()]] },
 { "97 setmetatable where any function fits", "refused", [[
-local function run(f) f() end --: is_function(run, { Function({}, {}) }, {})
+local function run(f)
+	--: is(f, Function({}, {}))
+	--: returns()
+	f()
+end
 run(setmetatable)]] },
 { "97 assert in an argument after ?.", "refused", [[
 --: Box = { set = Function({ String }, {}) }

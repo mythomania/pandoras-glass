@@ -3,6 +3,7 @@
 -- exception is a table that is made for a OneOf before anything says so: it needs a type.
 local outside = ...
 local run = require("annotated_lua.tests.runner")(outside)
+local move = require("annotated_lua.tests.at_the_top")(outside)
 local programs = require("annotated_lua.tests.programs")
 local syntax = require("annotated_lua.syntax")
 local written = require("annotated_lua.tests.written")
@@ -78,6 +79,9 @@ end
 
 for number = seed, seed + count - 1 do
 	local sources = programs(outside.random(number))(0)
+	for name, one in pairs(sources) do
+		sources[name] = move(one)
+	end
 	if #run(sources, true).errors > 0 then
 		goto next
 	end

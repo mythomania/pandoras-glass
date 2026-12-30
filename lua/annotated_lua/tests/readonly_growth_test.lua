@@ -21,7 +21,7 @@ local PROGRAMS = {
 			.. "local M = {}\n" .. each(n, function(i) return "function M.f" .. i .. "(e)\n--: is(e, E)\nif e.kind == 'c" .. i .. "' then return e.left.kind else return e.all[1] end\nend" end) end },
 	{ "types with parameters, each made of the one before", 12, function(n)
 		return "--: function B0(T) return { value = T, get = Function({}, { T }) } end\n" .. each(n, function(i) return "--: function B" .. i .. "(T) return { value = T, inner = Mutable(B" .. i - 1 .. "(T)), list = List(B" .. i - 1 .. "(T)), get = Function({ T }, {}) } end" end)
-			.. "local M = {}\n" .. each(n, function(i) return "function M.f" .. i .. "(b) return b.inner end\n--: is_function(M.f" .. i .. ", { B" .. i .. "(T) }, { B" .. i - 1 .. "(T) })\nfunction M.g" .. i .. "(b) return M.f" .. i .. "(b) end\n--: is_function(M.g" .. i .. ", { B" .. i .. "(Number) }, { B" .. i - 1 .. "(Number) })" end) .. "return M\n" end },
+			.. "local M = {}\n" .. each(n, function(i) return "function M.f" .. i .. "(b)\n--: is(b, B" .. i .. "(T))\n--: returns(B" .. i - 1 .. "(T))\nreturn b.inner end\nfunction M.g" .. i .. "(b)\n--: is(b, B" .. i .. "(Number))\n--: returns(B" .. i - 1 .. "(Number))\nreturn M.f" .. i .. "(b) end" end) .. "return M\n" end },
 	{ "functions that hand on what they get", 40, function(n)
 		return "--: T = { a = Number, l = Mutable(List(Mutable(T))) }\nlocal M = {}\n" .. each(n, function(i) return "function M.f" .. i .. "(x) return M.f" .. i + 1 .. "(x) end" end)
 			.. "function M.f" .. n + 1 .. "(x)\n--: is(x, T)\nreturn x.l[1] end\nlocal function g(x)\n--: is(x, T)\nreturn M.f1(x) end\nreturn g\n" end },

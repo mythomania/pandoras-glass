@@ -1047,8 +1047,16 @@ if (map.get(text) !== undefined) {
 }
 return n;
 == Lua
-local thing local function outer(on, el) if on then return thing(false, el) end return el end --: is_function(outer, { Boolean, String }, { String })
-function thing(on, el) if on then return outer(false, el) end return el end --: is_function(thing, { Boolean, String }, { String })
+local thing local function outer(on, el)
+	--: is(on, Boolean); is(el, String)
+	--: returns(String)
+	if on then return thing(false, el) end return el
+end
+function thing(on, el)
+	--: is(on, Boolean); is(el, String)
+	--: returns(String)
+	if on then return outer(false, el) end return el
+end
 call(outer(true, "a"))
 == JavaScript
 /**
@@ -1072,7 +1080,11 @@ function thing(on, el) {
 }
 call(outer(true, "a"));
 == Lua
-local thing function thing(on, el) if on then return n end return n + 1 end --: is_function(thing, { Boolean, String }, { Number })
+local thing function thing(on, el)
+	--: is(on, Boolean); is(el, String)
+	--: returns(Number)
+	if on then return n end return n + 1
+end
 call(text) list[1] = thing(true, "a")
 == JavaScript
 /**
@@ -1171,7 +1183,9 @@ if (on) {
 return `${a}`;
 == Lua
 local thing = nil if thing then n = 2 end function thing(on, el) --: is(on, Boolean)
-if on then return n end return n + 1 end --: is_function(thing, { Boolean, String }, { Number })
+	--: is(el, String)
+	--: returns(Number)
+if on then return n end return n + 1 end
 list[1] = thing(true, "a")
 == JavaScript
 /** @type {((on: boolean, text: string) => number) | undefined} */
@@ -1183,9 +1197,11 @@ thing = (on) => {
 };
 list[0] = thing(true, "a");
 == Lua
-local function g(a) return a end --: is_function(g, { Number, String }, { Number })
+--: Paired = Function({ Number, String }, { Number })
+local function g(a) return a end --: is(g, Paired)
 list[1] = g(1, "b")
 == JavaScript
+/** @typedef {(n: number, text: string) => number} Paired */
 /**
  * @param {number} a
  * @returns {number}
@@ -1499,9 +1515,11 @@ if (f(undefined) === false) call("false");
 const value = f("a");
 if (value !== undefined && value !== false) call("a");
 == Lua
-local function g(a) return a end --: is_function(g, { Number, String }, { Number })
+--: Paired = Function({ Number, String }, { Number })
+local function g(a) return a end --: is(g, Paired)
 if g(1, "b") == 1 then call("1") end
 == JavaScript
+/** @typedef {(n: number, text: string) => number} Paired */
 /**
  * @param {number} a
  * @returns {number}
@@ -1783,7 +1801,11 @@ l[0] = "b";
 call(l[1] ?? "none");
 == Lua
 local map = {} --: is(map, Map(String, Number))
-map.a = 1 local function g(x) if map.a then map.a = map.a and x or 3 return map.a end return 0 end --: is_function(g, { Number }, { Number })
+map.a = 1 local function g(x)
+	--: is(x, Number)
+	--: returns(Number)
+	if map.a then local value = map.a and x or 3 map.a = value return value end return 0
+end
 if g(2) == 2 then call("2") end
 == JavaScript
 /** @type {Map<string, number>} */
@@ -1795,8 +1817,9 @@ map.set("a", 1);
  */
 const g = (x) => {
 	if (map.get("a") !== undefined) {
-		map.set("a", map.get("a") !== undefined ? x : 3);
-		return map.get("a");
+		const value = map.get("a") !== undefined ? x : 3;
+		map.set("a", value);
+		return value;
 	}
 	return 0;
 };
@@ -2649,6 +2672,7 @@ C.__index = C -- six
 -- seven
 function M.new(n) -- eight
 	--: is(n, Number)
+	--: returns(C)
 	-- nine
 	return setmetatable({
 		-- ten
@@ -2656,7 +2680,6 @@ function M.new(n) -- eight
 		-- twelve
 	}, C) -- thirteen
 end -- fourteen
---: is_function(M.new, { Number }, { C })
 
 -- fifteen
 function C:get() -- sixteen
@@ -2766,11 +2789,11 @@ function M.new(first, size)
 end
 
 function Box:show()
+	--: returns(Box)
 	self.shown = true
 	self.times = (self.times or 0) + 1
 	return self
 end
---: is_function(Box.show, { Box }, { Box })
 
 -- Not a constructor of its own: it only calls one.
 function M.empty() return M.new("", 0) end
@@ -2820,12 +2843,13 @@ local M = {}
 
 -- Its result is a long type.
 function M.by_columns(columns)
+	--: is(columns, Function({ Room }, { Number }))
+	--: returns(Function({ String, Room, Number, Number, Number }, { Optional(Number) }))
 	return function(key, room, seen, index, count)
 		if key == "right" and seen < count then return index + columns(room) end
 		return nil
 	end
 end
---: is_function(M.by_columns, { Function({ Room }, { Number }) }, { Function({ String, Room, Number, Number, Number }, { Optional(Number) }) })
 
 --: Many = OneOf({ kind = "one", first = Number }, { kind = "two", second = String }, { kind = "three", third = Map(String, List(Number)) }, Boolean)
 
@@ -2886,9 +2910,9 @@ M.LOW, M.HIGH = twice(1), twice(20) -- and behind
 
 function M.fits(n)
 	--: is(n, Number)
+	--: returns(Boolean)
 	return n >= M.LOW and n <= M.HIGH
 end
---: is_function(M.fits, { Number }, { Boolean })
 
 return M
 == JavaScript
@@ -3007,10 +3031,11 @@ function M.new()
 	return setmetatable({ names = names }, A)
 end
 function A:on(name, so)
+	--: is(name, String); is(so, Optional(Boolean))
+	--: returns(A)
 	if so then self.names[#self.names + 1] = name end
 	return self
 end
---: is_function(A.on, { A, String, Optional(Boolean) }, { A })
 return M
 == JavaScript
 export class A {
@@ -3033,15 +3058,17 @@ export class A {
 local M = {}
 local thing
 local function outer(on, el)
+	--: is(on, Boolean); is(el, String)
+	--: returns(String)
 	if on then return thing(false, el) end
 	return el
 end
---: is_function(outer, { Boolean, String }, { String })
 function thing(on, el)
+	--: is(on, Boolean); is(el, String)
+	--: returns(String)
 	if on then return outer(false, el) end
 	return el .. "!"
 end
---: is_function(thing, { Boolean, String }, { String })
 M.outer = outer
 return M
 == JavaScript
@@ -3184,11 +3211,15 @@ return text.replace(/\n/gsu, " ").replace(/[\r\x0b]/gsu, "").replace(/[\x00]/gsu
 == Module
 local M = {}
 --: Either = OneOf(List(String), { a = Number })
-function M.list() return { "a" } end
---: is_function(M.list, {}, { Either })
+function M.list()
+	--: returns(Either)
+	return { "a" }
+end
 --: Other = OneOf({ a = Number }, List(String))
-function M.record() return { a = 1 } end
---: is_function(M.record, {}, { Other })
+function M.record()
+	--: returns(Other)
+	return { a = 1 }
+end
 return M
 == JavaScript
 /** @typedef {string[] | { a: number }} Either */
@@ -3213,32 +3244,39 @@ export function record() {
 local M = {}
 -- Hears what it is and what it becomes.
 function M.follow(signal, listener)
+	--: is(signal, Signal(T)); is(listener, Listener(T))
+	--: returns()
 	listener(signal.get())
 	signal.changed(listener)
 end
---: is_function(M.follow, { Signal(T), Listener(T) }, {})
 function M.map(tree, change) --: is(tree, Tree(T)); is(change, Function({ T }, { U }))
+	--: returns(Tree(U))
 	local children = {} --: is(children, List(Tree(U)))
 	for _, child in ipairs(tree.children) do
 		children[#children + 1] = M.map(child, change)
 	end
 	return { value = change(tree.value), children = children }
 end
---: is_function(M.map, { Tree(T), Function({ T }, { U }) }, { Tree(U) })
 function M.unwrap(result, default)
+	--: is(result, Result(T)); is(default, T)
+	--: returns(T)
 	if result.is == "ok" then return result.value end
 	local function otherwise() return default end
 	return otherwise()
 end
---: is_function(M.unwrap, { Result(T), T }, { T })
 function M.known(first, second)
+	--: is(first, K); is(second, K)
+	--: returns(List(K))
 	local all = {} --: is(all, List(K))
 	if first ~= nil then all[#all + 1] = first end
 	if second ~= nil then table.insert(all, second) end
 	return all
 end
---: is_function(M.known, { K, K }, { List(K) })
-function M.top(wave) return wave.height.get() end --: is_function(M.top, { Wave }, { Number })
+function M.top(wave)
+	--: is(wave, Wave)
+	--: returns(Number)
+	return wave.height.get()
+end
 return M
 == JavaScript
 /**

@@ -115,11 +115,11 @@ local function program(random)
 	local function helpers(of)
 	add("local function any() return tonumber('1') == 1 end")
 	add("local function same(x) return x end")
-	add("local function boxed(x) return { value = x } end\n--: is_function(boxed, { T }, { Mutable(" .. of .. "Box(T)) })")
-	add("local function opened(b) return b.value end\n--: is_function(opened, { " .. of .. "Box(T) }, { T })")
-	add("local function fill(b, x) b.value = x end\n--: is_function(fill, { Mutable(" .. of .. "Box(T)), T }, {})")
-	add("local function first(l) return l[1] end\n--: is_function(first, { List(T) }, { Optional(T) })")
-	add("local function push(l, x) l[#l + 1] = x end\n--: is_function(push, { Mutable(List(T)), T }, {})")
+	add("local function boxed(x)\n--: is(x, T)\n--: returns(Mutable(" .. of .. "Box(T)))\nreturn { value = x } end")
+	add("local function opened(b)\n--: is(b, " .. of .. "Box(T))\n--: returns(T)\nreturn b.value end")
+	add("local function fill(b, x)\n--: is(b, Mutable(" .. of .. "Box(T))); is(x, T)\n--: returns()\nb.value = x end")
+	add("local function first(l)\n\t--: is(l, List(T))\n\t--: returns(Optional(T))\n\treturn l[1]\nend\n")
+	add("local function push(l, x)\n\t--: is(l, Mutable(List(T))); is(x, T)\n\t--: returns()\n\tl[#l + 1] = x\nend\n")
 	runs("local function same(x) return x end local function boxed(x) return { value = x } end local function opened(b) return b.value end local function fill(b, x) b.value = x end local function first(l) return l[1] end")
 	end
 	helpers("")
@@ -268,7 +268,7 @@ local function program(random)
 
 	both("local M = {}")
 	for _ = 1, 1 + random(3) do
-		local func = { name = name_of("f"), params = {}, result = chance(50) and any_type() or nil, how = pick({ "signature", "signature", "both", "is", "none" }) }
+		local func = { name = name_of("f"), params = {}, result = chance(50) and any_type() or nil, how = pick({ "signature", "signature", "signature", "is", "none" }) }
 		local names = {}
 		for index = 1, random(3) do
 			local type = any_type()
@@ -280,10 +280,14 @@ local function program(random)
 		for index, one in ipairs(names) do heads[index] = one.name end
 		func.outer = has_files and "other." .. func.name or func.name
 		both(("local function %s(%s)"):format(func.name, table.concat(heads, ", ")))
+		if func.how ~= "none" then
+			for index, one in ipairs(names) do add(("--: is(%s, "):format(one.name), func.params[index].type, ")") end
+		end
+		if func.how == "signature" then
+			if func.result then add("--: returns(", func.result.type, ")") else add("--: returns()") end
+		end
 		for index, one in ipairs(names) do
 			local type = func.params[index].type
-			-- What `both` says inside is only as good as the signature below.
-			if func.how == "is" or func.how == "both" then add(("--: is(%s, "):format(one.name), func.how == "both" and type_of(type.kind, one.item) or type, ")") end
 			if func.how ~= "none" then runs(("%s = %s"):format(one.name, through(type, one.name))) end
 		end
 		for _, one in ipairs(func.how == "none" and names or {}) do
@@ -294,20 +298,9 @@ local function program(random)
 		if func.result then
 			local value = some(names, func.result.kind, func.result.item)
 			add("return " .. value)
-			runs("return " .. ((func.how == "signature" or func.how == "both") and through(func.result.type, value) or value))
+			runs("return " .. (func.how == "signature" and through(func.result.type, value) or value))
 		end
 		both("end")
-		if func.how == "signature" or func.how == "both" then
-			local pieces = { "--: is_function(" .. func.name .. ", { " }
-			for index, param in ipairs(func.params) do
-				if index > 1 then pieces[#pieces + 1] = ", " end
-				pieces[#pieces + 1] = param.type
-			end
-			pieces[#pieces + 1] = " }, {"
-			if func.result then pieces[#pieces + 1] = func.result.type end
-			pieces[#pieces + 1] = "})"
-			add(unpack(pieces))
-		end
 		functions[#functions + 1] = func
 		if has_files then both(("M.%s = %s"):format(func.name, func.name)) end
 	end

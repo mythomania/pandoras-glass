@@ -3,6 +3,7 @@
 -- accepted must run without a crash: at its end, all that it has is used as what its type says.
 local outside = ...
 local run = require("annotated_lua.tests.runner")(outside)
+local move = require("annotated_lua.tests.at_the_top")(outside)
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 
 -- Types: { is = "Number" | "String" | "Animal" | "Dog" | "Letter" (name) | "List" (of) | "Optional" (of)
@@ -339,6 +340,10 @@ local function program(random)
 			end
 			local start = #lines + 1
 			line("local function " .. func.name .. "(" .. table.concat(names, ", ") .. ")")
+			for index, name in ipairs(names) do
+				line(("\t--: is(%s, %s)"):format(name, types[index]))
+			end
+			line("\t--: returns(" .. text_of(func.result) .. ")")
 			for _, one in ipairs(scope) do
 				if random(3) == 1 then
 					change(one, "\t", scope)
@@ -357,7 +362,7 @@ local function program(random)
 			end
 			line("\tlocal result = " .. result .. " --: is(result, " .. text_of(func.result) .. ")")
 			line("\treturn result")
-			line(("end --: is_function(%s, { %s }, { %s })"):format(func.name, table.concat(types, ", "), text_of(func.result)))
+			line("end")
 			functions[#functions + 1] = func
 		end,
 		function()
@@ -438,7 +443,7 @@ for _, way in ipairs(WAYS) do
 	local name = way[1]:match("^%a+")
 	for _, from in ipairs({ "Dog", "Animal" }) do
 		local to = from == "Dog" and "Animal" or "Dog"
-		local source = declared .. ("local function f(x) return x end --: is_function(f, { %s(%s) }, { %s(%s) })\nreturn f"):format(name,
+		local source = declared .. ("local function f(x)\n\t--: is(x, %s(%s))\n\t--: returns(%s(%s))\n\treturn x\nend\nreturn f"):format(name,
 			from, name, to)
 		local outcome = run({ main = source })
 		if outcome.broken or (#outcome.errors == 0) ~= (way[2] == (from == "Dog" and "out" or "in")) then
@@ -449,7 +454,7 @@ for _, way in ipairs(WAYS) do
 end
 
 for index = 0, count - 1 do
-	local source = program(outside.random(seed + index))
+	local source = move(program(outside.random(seed + index)))
 	local outcome = run({ main = source })
 	if outside.arguments[3] == "show" then
 		outside.print(source .. "\n-- " .. (outcome.errors[1] and outcome.text or "accepted") .. "\n")

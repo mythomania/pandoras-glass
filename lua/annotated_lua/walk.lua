@@ -1889,7 +1889,8 @@ return function(state, types, annotations, library)
 				-- What its annotation says of `self`, or else that it isn't changed.
 				local own = given and given.kind == "function" and given.params[1]
 				is_parameter[node] = own and "given" or true
-				local first = node.func.body[1]
+				local signature = signature_of(node.func, node, self_type, is_definition)
+				local first = not signature and node.func.body[1] or nil
 				for _, statement in ipairs(first and first.type == "Annotation" and first.statements or {}) do
 					local call_node = statement.type == "CallStatement" and statement.call
 					local of = call_node and call_node.args and call_node.args[1]
@@ -2343,7 +2344,9 @@ return function(state, types, annotations, library)
 				return made.params[of]
 			end
 			if self then
-				local own = says[self] and param(self) or readonly.mode and types.view(self_type, readonly.new_place()) or self_type
+				-- A signature that doesn't mention `self` says that it isn't changed, as one that is about it without `Mutable` does.
+				local own = says[self] and param(self) or readonly.mode and types.view(self_type, readonly.mode == "check" and readonly.ALWAYS
+					or readonly.new_place({ path = file.path, from = calls[1].from, to = calls[1].to, context = "function/self" })) or self_type
 				type.params[1], made.params[self] = own, own
 			end
 			for _, id in ipairs(func.params) do

@@ -320,6 +320,17 @@ end
 function messages.returns_at_top()
 	return "'returns' belongs to the top of the body of a function, above all code"
 end
+-- lines?: what stands at the top for it, without the "--: ". why?: it can't be moved as it is
+function messages.signature_below(name, lines, why)
+	local message = "the signature of '" .. name .. "' belongs to the top of its body"
+	if not lines then
+		return message, "write it there with 'is' and 'returns'; it isn't moved automatically, as " .. why
+	end
+	return message, "write this there instead; bin/pdog start=annotated_lua.run move_signatures.lua <file> does it\n    --: " .. table.concat(lines, "\n    --: ")
+end
+function messages.move_signatures(count)
+	return count == 1 and "Move the signature to the top of its function" or "Move the " .. count .. " signatures of this file to the top of their functions"
+end
 function messages.nil_case()
 	return "Nil can't be a case of a OneOf", "write Optional(...) around it"
 end

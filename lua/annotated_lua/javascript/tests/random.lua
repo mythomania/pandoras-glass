@@ -67,10 +67,10 @@ local function down(n, sum, list)
 	--: is(n, Number)
 	--: is(sum, Number)
 	--: is(list, List(Number))
+	--: returns(Number)
 	if n <= 0 then return sum end
 	return down(n - 1, (sum + n + (list[n] or 0)) % 1009, list)
 end
---: is_function(down, { Number, Number, List(Number) }, { Number })
 
 local function show(line, l, w, m, set, r, c)
 	--: is(line, Function({ String }, {}))

@@ -172,7 +172,7 @@ return function(source, chunk)
 			if rest:find("%S") then
 				edits[#edits + 1] = { from_byte = from - 1, to_byte = to, replacement = "" }
 			else
-				edits[#edits + 1] = { from_byte = start - 1, to_byte = to + #rest + (is_alone and 1 or 0), replacement = "" }
+				edits[#edits + 1] = { from_byte = start - 1, to_byte = math.min(to + #rest + (is_alone and 1 or 0), #source), replacement = "" }
 			end
 			return
 		end

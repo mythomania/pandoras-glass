@@ -39,6 +39,7 @@ local scan = require("annotated_lua.scan")
 local find_changes = require("annotated_lua.filled")
 local syntax = require("annotated_lua.syntax")
 local find_uses = require("annotated_lua.uses")
+local signatures_below = require("annotated_lua.signatures_below")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
@@ -484,6 +485,10 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		close(type, named_types, path, chunk)
 		readonly.freeze(first_place)
 		report_names(result.file, own.errors, found.annotations)
+		for _, one in ipairs(signatures_below(result.file.source, chunk)) do
+			one.file = path
+			state.report(one)
+		end
 		result.is_checked = true
 		if #state.extended == 0 then
 			-- Nobody has to know that a file is there if it only says something of its own types.

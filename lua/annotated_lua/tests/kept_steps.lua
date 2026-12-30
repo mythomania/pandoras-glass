@@ -16,10 +16,11 @@ local SHAPES = [[
 local M = {}
 
 function M.point(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Point)
 	local point = { x = x, y = y } --: is(point, Point)
 	return point
 end
---: is_function(M.point, { Number, Number }, { Point })
 
 function M.length(point)
 	--: is(point, Point)
@@ -191,7 +192,7 @@ local S, AREA, MARKS, LENGTH, FAR, WHOLE = "lua/shapes.lua", "lua/area.lua", "lu
 local SHOUT, BOXES, KINDS, SQUARES, FRAMES, VOLUME, TOP = "lua/shout.lua", "lua/boxes.lua", "lua/kinds.lua", "lua/squares.lua", "lua/frames.lua",
 	"lua/volume.lua", "lua/top.lua"
 local EXTRA = "--: Extra = { more = Number }\n"
-local SPARE = "\nfunction M.spare(value)\n\treturn value\nend\n--: is_function(M.spare, { Number }, { Number })\n"
+local SPARE = "\nfunction M.spare(value)\n\t--: is(value, Number)\n\t--: returns(Number)\n\treturn value\nend\n"
 local RING = 'local other = require("ring_b")\nreturn { one = 1, other = other }\n'
 
 local steps = {
@@ -231,12 +232,12 @@ local steps = {
 	-- Fields of what the hub returns.
 	{ label = "hub: a function that nobody calls", walked = { S, WHOLE, FAR }, { S, "\nM.unit = 1\n", SPARE .. "\nM.unit = 1\n" } },
 	{ label = "leaf: calls it with the wrong type", { LENGTH, "return ", 'local spare = shapes.spare("x")\nreturn ' } },
-	{ label = "hub: it takes what the leaf gives", walked = { S, LENGTH, WHOLE, FAR }, { S, "M.spare, { Number }, { Number }", "M.spare, { String }, { String }" } },
+	{ label = "hub: it takes what the leaf gives", walked = { S, LENGTH, WHOLE, FAR }, { S, "--: is(value, Number)\n\t--: returns(Number)\n\treturn value\n", "--: is(value, String)\n\t--: returns(String)\n\treturn value\n" } },
 	{ label = "hub: a function that others call is gone", { S, "function M.area(size)", "local function area(size)" } },
 	{ label = "hub: it is back", { S, "local function area(size)", "function M.area(size)" } },
 	{ label = "leaf: calls a function that isn't there", { MARKS, "return ", "local absent = shapes.absent(1)\nreturn " } },
 	{ label = "hub: that function is added", { S, "\nM.unit = 1\n", "\nfunction M.absent(value)\n\treturn value + 1\nend\n\nM.unit = 1\n" } },
-	{ label = "hub: a function takes another type", { S, "--: is_function(M.point, { Number, Number }, { Point })", "--: is_function(M.point, { String, Number }, { Point })" } },
+	{ label = "hub: a function takes another type", { S, "--: is(x, Number); is(y, Number)", "--: is(x, String); is(y, Number)" } },
 	{ label = "hub: a function returns in two ways, and a leaf uses that", { S, SHAPES }, { MARKS, FILES[MARKS] },
 		{ S, "\nM.unit = 1\n", "\nfunction M.found(name)\n\t--: is(name, String)\n\t--: returns(Number, Nil)\n\t--: returns(Nil, String)\n\tif name == \"a\" then return 1, nil end\n\treturn nil, name\nend\n\nM.unit = 1\n" },
 		{ LENGTH, "return ", 'local place, why = shapes.found("b")\nlocal said = place and place + 1 or why\nif not place then said = why:upper() end\nreturn ' } },
@@ -263,7 +264,7 @@ local steps = {
 	-- All of the hub, handed on.
 	{ label = "a file far away calls a function of the hub that isn't there", { FAR, "return whole.all.unit + 1", "return whole.all.unit + whole.all.spare(1)" } },
 	{ label = "hub: that function is added", { S, "\nM.unit = 1\n", SPARE .. "\nM.unit = 1\n" } },
-	{ label = "hub: it has another type", { S, "M.spare, { Number }, { Number }", "M.spare, { String }, { String }" } },
+	{ label = "hub: it has another type", { S, "--: is(value, Number)\n\t--: returns(Number)\n\treturn value\n", "--: is(value, String)\n\t--: returns(String)\n\treturn value\n" } },
 	{ label = "all as at first", { S, SHAPES }, { FAR, FILES[FAR] } },
 
 	-- A module that is no table.
