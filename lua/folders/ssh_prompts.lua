@@ -1,12 +1,10 @@
--- What `ssh` asks the person through SSH_ASKPASS, as a question for a window. The texts that are recognized are OpenSSH's own (sshconnect.c, sshconnect2.c, readpass.c); what isn't
--- recognized is shown as it is, as the machine itself can ask anything (keyboard-interactive, RFC 4256).
---
---   ssh_questions.read(kind, text, host, times) -> a Question. kind: "text": something is typed; "confirm": yes or no; "none": only to be read (SSH_ASKPASS_PROMPT)
---     host: what the person called the machine. times: how often the same text was asked for this login before
---   Question: title, about, yes: what the button says that goes on. field: the label of what is typed, or nil. is_hidden: what is typed isn't shown
---     answer(typed) -> what `ssh` is told
+-- Converts the prompts that `ssh` sends to an SSH_ASKPASS program into prompts for a window. Recognizes the texts of OpenSSH (sshconnect.c,
+-- sshconnect2.c, readpass.c). Other texts are shown unchanged, because servers can send any prompt (keyboard-interactive, RFC 4256).
 local M = {}
 
+-- input_label: nil if no input is needed.
+-- is_hidden: Whether the input must be masked.
+-- response_from_input(input): Returns the text to send to `ssh`.
 --: SshPrompt = { title = String, description = String, confirm_button_label = String, input_label = Optional(String), is_hidden = Boolean, response_from_input = Function({ String }, { String }) }
 
 local function keep_input(input)
@@ -23,6 +21,9 @@ local function answer_nothing()
 	return ""
 end
 
+-- prompt_type: The value of SSH_ASKPASS_PROMPT: "confirm" for yes or no, "none" for a message without a response, or "text" for input.
+-- host: The machine as the user entered it.
+-- previous_prompt_count: How often `ssh` has already sent the same text during this login.
 function M.prompt_from_ssh(prompt_type, prompt_text, host, previous_prompt_count)
 	--: is(prompt_type, String); is(prompt_text, String); is(host, String); is(previous_prompt_count, Number)
 	--: returns(SshPrompt)
@@ -53,7 +54,7 @@ function M.prompt_from_ssh(prompt_type, prompt_text, host, previous_prompt_count
 		local prompt = { title = "Enter the passphrase for the key “" .. (key_path:match("[^/]+$") or key_path) .. "”", description = ((is_retry or prompt_text:find("^Bad")) and "That passphrase was incorrect.\n" or "") .. key_path, confirm_button_label = "Unlock", input_label = "Passphrase", is_hidden = true, response_from_input = keep_input } --: is(prompt, SshPrompt)
 		return prompt
 	end
-	-- Whether what is typed may be seen isn't said to an askpass program, so it's hidden.
+	-- SSH_ASKPASS doesn't say whether the input may be shown, so it's masked.
 	local prompt = { title = "“" .. host .. "” asks", description = trimmed_text, confirm_button_label = "Continue", input_label = "Answer", is_hidden = true, response_from_input = keep_input } --: is(prompt, SshPrompt)
 	return prompt
 end

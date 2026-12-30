@@ -1,16 +1,17 @@
--- A folder on another machine, over SFTP (net.sftp).
+-- A folder on another machine, over SFTP (net.sftp). follow_changes isn't supported.
 --
---   sftp_folder({ tools, connection, path }) -> a folder.Folder, and at(path) -> the Folder at another path of the same server. path: on the server; "." is the login directory
---     Things are only moved between folders that come from one call: a folder from another call counts as another server
+-- Writes go to a temporary file ".NAME.part-…" in the same folder, which remains if the connection is lost.
 --
--- Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the connection is lost. SFTP times are in whole seconds, so a change within the same second that keeps
--- the size isn't detected. Changes can't be followed.
--- SFTP has no conditional operations, so an item is renamed to such a temporary name before it's removed, and then checked. If it's another item, it gets its name back. If the connection is
--- lost at that moment, it keeps the temporary name. Renamed items are also checked afterwards. What can't be detected:
---   The protocol has nothing that identifies a folder, so another folder in its place counts as the same (entity_tag). A link to a folder doesn't
---   What others write just before a file is replaced is lost. Avoiding that would require a moment without any file of that name
---   Where the server doesn't allow renaming, a file that appears between checking and removing is removed. Likewise, reading and setting the executable flag can affect a new file
--- To rename without overwriting, OpenSSH links the file to its new name before it removes the old one. For folders it only checks beforehand.
+-- SFTP has no conditional operations. So before an item is removed, it's renamed to such a temporary name and then checked. If it's a
+-- different item, it's renamed back; if the connection is lost at that moment, it keeps the temporary name. Renamed items are also checked
+-- afterwards. What can't be detected:
+--   A change within the same second that keeps the size, because times are in whole seconds.
+--   Another folder in place of a folder, because the protocol has nothing that identifies folders. A link to a folder is detected.
+--   Changes by others just before a file is replaced. They are lost. Avoiding that would require a moment without any file of that name.
+--   Where the server doesn't allow renaming: a file that appears between checking and removing. It's removed.
+--   A new file that appears between reading and setting the executable permission. Its permission is set.
+-- To rename without overwriting, OpenSSH creates a hard link with the new name before it removes the old one. For folders it only checks
+-- beforehand.
 local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
@@ -22,6 +23,7 @@ local sftp = require("services.sftp")
 
 --: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(EventLoopWithRandom, results.EventLoop)
+-- path: The path on the server; "." is the login folder.
 --: SftpFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
@@ -31,9 +33,9 @@ local sftp = require("services.sftp")
 --: extends(RenamePaths, sftp.Rename_takes)
 --: extends(RenamePaths, sftp.Rename_over_takes)
 
--- The most bytes in flight.
 local MAX_BYTES_IN_FLIGHT = 8 * 2 ^ 20
--- S_IFMT, S_IFDIR, S_IFREG and S_IFLNK of POSIX, which the draft only says are in `permissions`. The lower bits are the access rights.
+-- POSIX file modes: S_IFMT, S_IFDIR, S_IFREG and S_IFLNK. The draft only says that they are in `permissions`. The lower bits are the access
+-- permissions.
 local FILE_TYPE_LIMIT, PERMISSION_LIMIT, DIRECTORY_TYPE, REGULAR_FILE_TYPE, SYMBOLIC_LINK_TYPE = 0x10000, 0x1000, 0x4000, 0x8000, 0xA000
 
 local function file_type_from_attributes(attributes)
@@ -43,7 +45,7 @@ local function file_type_from_attributes(attributes)
 	return permissions % FILE_TYPE_LIMIT - permissions % PERMISSION_LIMIT
 end
 
--- Sets the execute bit for user, group and others, each only if it has the read bit.
+-- Changes the execute bit for user, group and others, but only sets it where the read bit is set.
 local function permissions_with_executable(permissions, is_executable)
 	--: is(permissions, Number)
 	--: is(is_executable, Boolean)
@@ -57,12 +59,14 @@ local function permissions_with_executable(permissions, is_executable)
 	return new_permissions
 end
 
+-- Returns the folder, and a function that returns the folder at another path of the same server. Entries can only be moved between folders
+-- from the same call.
 return function(options)
 	--: is(options, SftpFolderOptions)
 	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
 	local locations = path_locations.new()
-	-- The names under which folders were listed. The outermost has none.
+	-- The name that a folder had when it was listed. Folders that were opened by path have none.
 	local listed_names_by_folder = weak_map() --: is(listed_names_by_folder, Map(folders.Folder, String))
 
 	local function read_attributes(operation_sequence, path, on_error, continuation)
@@ -74,7 +78,7 @@ return function(options)
 		operation_sequence.set_current_operation(sftp.lstat(connection, { path = path }, results_from_responses.expect(false, on_error, continuation)))
 	end
 
-	-- Compares everything that the protocol provides.
+	-- Compares everything that the protocol provides for this type.
 	local function is_unchanged(current_attributes, expected_attributes)
 		--: is(current_attributes, Attributes); is(expected_attributes, Attributes)
 		--: returns(Boolean)
@@ -87,7 +91,6 @@ return function(options)
 		local mtime, size = attributes.mtime, attributes.size or 0
 		return mtime and ("%.0f %.0f %.0f"):format(file_type_from_attributes(attributes), size, mtime) or ""
 	end
-	-- Fails if the item has changed since it was listed.
 	local function check_unchanged(operation_sequence, path, name, expected_attributes, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
@@ -108,18 +111,18 @@ return function(options)
 		--: is(continuation, Function({}, {}))
 		--: returns()
 		read_attributes(operation_sequence, path, function(error_result)
-			-- "failed" can also have another cause, which the next operation will report.
+			-- "failed" can also have another cause, which the next operation reports.
 			if error_result.discriminator == "failed" then continuation() else on_error(error_result) end
 		end, function() on_error(results.failed(name .. " already exists")) end)
 	end
 
-	-- An unguessable name in the same folder.
+	-- Returns an unguessable path in the same folder.
 	local function create_temporary_path(path, name)
 		--: is(path, String); is(name, String)
 		--: returns(String)
 		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
 	end
-	-- Restores the name of an item that turned out to be a different one.
+	-- Renames an item back that turned out to be a different one.
 	local function restore_name(operation_sequence, temporary_path, path, name, on_error)
 		--: is(operation_sequence, results.OperationSequence); is(temporary_path, String); is(path, String); is(name, String)
 		--: is(on_error, Function({ results.ErrorResult }, {}))
@@ -129,7 +132,6 @@ return function(options)
 		end))
 	end
 
-	-- Attributes of an item that was just renamed.
 	local function read_renamed_attributes(operation_sequence, path, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
@@ -139,7 +141,7 @@ return function(options)
 		read_attributes(operation_sequence, path, function() on_error({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, continuation)
 	end
 
-	-- attributes: of the file to replace, or nil if the name must be free. make: creates the result.
+	-- attributes: The expected attributes of the file to replace, or nil if the name must be available.
 	local function create_writer_opener(path, name, attributes, create_result)
 		--: is(path, String)
 		--: is(name, String)
@@ -172,7 +174,7 @@ return function(options)
 				local operation_sequence = results.create_operation_sequence()
 				local function report_result() read_renamed_attributes(operation_sequence, path, finish_callback, function(new_attributes) finish_callback(results.success(create_result(new_attributes))) end) end
 				local function rename_to_target()
-					-- If the name exists, the server only reports "Failure", so it's checked first.
+					-- If the name exists, the server only reports "Failure", so check it first.
 					check_target(operation_sequence, finish_callback, function()
 						local rename_paths = { oldpath = temporary_path, newpath = path } --: is(rename_paths, RenamePaths)
 						if attributes then operation_sequence.set_current_operation(sftp.rename_over(connection, rename_paths, results_from_responses.expect(true, finish_callback, report_result)))
@@ -196,7 +198,7 @@ return function(options)
 		end
 	end
 
-	-- before: the attributes when it was listed
+	-- expected_attributes: From when the item was listed.
 	local function rename(path, name, expected_attributes, new_path, new_name, on_error, continuation)
 		--: is(path, String)
 		--: is(name, String)
@@ -227,7 +229,7 @@ return function(options)
 		return operation_sequence.operation
 	end
 	local DIRECTORY_ATTRIBUTES = { permissions = DIRECTORY_TYPE } --: is(DIRECTORY_ATTRIBUTES, Attributes)
-	-- begin(path): called once it's certain that the target is a folder of this server, and not a link
+	-- Calls start_operation(path) once it's certain that the destination is a folder on this server, and not a link.
 	local function run_with_destination_path(destination, on_error, start_operation)
 		--: is(destination, folders.EntryDestination)
 		--: is(on_error, Function({ results.ErrorResult }, {}))
@@ -244,7 +246,7 @@ return function(options)
 		return { cancel = function() end }
 	end
 
-	-- For everything but folders. before: the attributes when it was listed
+	-- Removes anything except folders. expected_attributes: From when the item was listed.
 	local function remove(path, name, expected_attributes, callback)
 		--: is(path, String); is(name, String)
 		--: is(expected_attributes, Attributes)
@@ -274,7 +276,7 @@ return function(options)
 		return operation_sequence.operation
 	end
 
-	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
+	-- latest_attributes: Shared with the FileEntry, so that it's informed of changes made through this file.
 	function M.file(path, name, attributes, latest_attributes)
 		--: is(path, String)
 		--: is(name, String)
@@ -375,7 +377,7 @@ return function(options)
 			return rename(path, name, DIRECTORY_ATTRIBUTES, new_path, new_name, callback, function() callback(results.success(M.create_subfolder_entry(new_path, new_name))) end)
 		end
 		local subfolder = folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
-			-- The server refuses that for anything else.
+			-- The server refuses this for anything except empty folders.
 			return sftp.rmdir(connection, { path = path }, results_from_responses.expect(true, callback, function()
 				locations.record_removal(path)
 				callback(results.success_without_value)
@@ -387,12 +389,12 @@ return function(options)
 		return locations.register_subfolder(path, subfolder)
 	end
 
-	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
+	-- listed_name: The name with which the folder was listed; nil if it was opened by path.
 	function M.folder(path, listed_name)
 		--: is(path, String)
 		--: is(listed_name, Optional(String))
 		--: returns(folders.Folder)
-		-- begin: called once it's certain that a listed folder is still a folder, and not a link.
+		-- Calls continuation once it's certain that a listed folder is still a folder, and not a link.
 		local function run_if_folder_exists(on_error, continuation)
 			--: is(on_error, Function({ results.ErrorResult }, {}))
 			--: is(continuation, Function({ results.OperationSequence }, {}))
@@ -453,7 +455,7 @@ return function(options)
 							link_operations[#link_operations + 1] = sftp.readlink(connection, { path = entry_path }, function(link_targets, outcome)
 								local first_target = link_targets and link_targets[1]
 								if first_target then entries[#entries + 1] = create_link_entry(entry_path, name, attributes, first_target.filename) end
-								-- Refused: it was removed in the meantime.
+								-- "refused" means that the link was removed in the meantime.
 								if not first_target and outcome.discriminator ~= "refused" and outcome.discriminator ~= "answer" then return finish(results_from_responses.error_result_from_outcome(outcome, false)) end
 								finish_one()
 							end)
@@ -493,7 +495,6 @@ return function(options)
 		})
 	end
 
-	-- The second: other folders of the same server, which it can move things to and from.
 	return M.folder(options.path, nil), function(path)
 		--: is(path, String)
 		return M.folder(path, nil)

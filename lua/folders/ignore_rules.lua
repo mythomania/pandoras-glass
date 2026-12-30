@@ -1,32 +1,27 @@
--- What isn't searched in a folder unless somebody asks for it: hidden entries, and those that a .gitignore leaves out.
---
---   left_out.above(folder_at, path, told) -> a Running: told(levels): what the .gitignore of the folders further out say about this one, up to the one that Git has its own files in.
---     folder_at(path): the folder there. Without a repository around it, there are none
---   left_out.inside(folder, from, levels, told) -> a Running: told(levels): with those of the folder itself. from: where it is relative to `path`: "" or "a/b/"
---   left_out.is_hidden(entry). left_out.is_ignored(levels, name, is_folder): name: relative to `path`. It doesn't look at the folders that it's in, which are left out themselves
---
---   left_out.noted({ tools, folder_at, path, private }) -> Noted, for an index, which has to know what is left out but nothing about its content
---     private: ignoring's Rules: names of files that usually have passwords or keys
---     folder: the folder at `path`, in which folders that are left out are empty
---     about(entry) -> "", or why it's left out: any of "hidden", "ignored", "private", after each other. Of an entry that came from `folder`
---     forget(): a .gitignore may be another now
---     rules(from) -> the text of the rules that the folder at `from` has itself, once it was listed; for "" with those of the folders around it. nil: it has none, or wasn't listed
---   left_out.without(tools, folder_at, path) -> the folder at `path` without anything that is hidden or ignored, at any depth; and its Noted's `rules`
+-- Finds out which entries of a folder a search should skip: hidden ones, and those that .gitignore files exclude.
 local folders = require("folders.folder")
 local gitignore = require("files.gitignore")
 local results = require("results")
 
 local M = {}
 
--- The rules of one .gitignore. from: the folder that it's in, relative to the outermost: "" or "a/b/". above: what comes before the path of an entry there, if it's in a folder further out
+-- The rules of one .gitignore file.
+-- relative_folder_path: The folder that contains the file, relative to the root folder of the search: "" or "a/b/".
+-- outer_path_prefix: If the file is in a parent of the root folder, the path from there to the root folder: "a/b/". Otherwise "".
 --: IgnoreRuleLevel = { rules = gitignore.Rules, relative_folder_path = String, outer_path_prefix = String, text = String }
 --: GetFolder = Function({ String }, { folders.Folder })
 --: LevelsCallback = Function({ List(IgnoreRuleLevel) }, {})
 --: GetIgnoreRulesText = Function({ String }, { Optional(String) })
+-- get_rules_text(relative_folder_path): Returns the texts of the rule files in this folder, and for "" also of those in the parent folders.
+--   Returns nil if the folder wasn't listed yet, or if a subfolder has none.
+-- folder: The root folder, in which skipped folders are empty.
+-- get_entry_skip_reasons(entry): Returns a concatenation of "hidden", "ignored" and "private", or "". The entry must be from `folder`.
+-- invalidate_rules: Must be called when a .gitignore file may have changed.
 --: FilteredFolder = { get_rules_text = GetIgnoreRulesText, folder = folders.Folder, get_entry_skip_reasons = Function({ folders.Entry }, { String }), invalidate_rules = Function({}, {}) }
+-- private_file_rules: The names of files that usually contain passwords or keys.
 --: FilteredFolderOptions = { event_loop = results.EventLoop, get_folder = GetFolder, root_folder_path = String, private_file_rules = gitignore.Rules }
 
--- A longer .gitignore isn't one.
+-- Larger files are ignored.
 local MAX_GITIGNORE_BYTES = 2 ^ 20
 
 local function read_rules_file(operation_sequence, folder, name, callback)
@@ -42,6 +37,8 @@ local function read_rules_file(operation_sequence, folder, name, callback)
 	end))
 end
 
+-- read_parent_rules(get_folder, folder_path, callback): Calls back with the rules that the parents of this folder have for it, up to the
+--   root of the Git repository, with .git/info/exclude. Without a repository there are none.
 function M.read_parent_rules(get_folder, folder_path, callback)
 	--: is(get_folder, GetFolder); is(folder_path, String); is(callback, LevelsCallback)
 	--: returns(results.Operation)
@@ -73,6 +70,7 @@ function M.read_parent_rules(get_folder, folder_path, callback)
 	return operation_sequence.operation
 end
 
+-- add_folder_rules(folder, relative_folder_path, levels, callback): Calls back with these levels and the rules of the folder itself.
 function M.add_folder_rules(folder, relative_folder_path, levels, callback)
 	--: is(folder, folders.Folder); is(relative_folder_path, String); is(levels, List(IgnoreRuleLevel)); is(callback, LevelsCallback)
 	--: returns(results.Operation)
@@ -93,6 +91,8 @@ function M.is_hidden(entry)
 	return entry.name:sub(1, 1) == "." or entry.is_hidden == true
 end
 
+-- is_ignored(levels, name, is_folder): Returns whether the rules exclude an entry. Doesn't check the folders that contain it.
+-- name: The path relative to the root folder.
 function M.is_ignored(levels, name, is_folder)
 	--: is(levels, List(IgnoreRuleLevel)); is(name, String); is(is_folder, Boolean)
 	--: returns(Boolean)
@@ -106,11 +106,13 @@ end
 
 --: local EntriesCallback = results.ResultCallback(results.ListPage(folders.Entry))
 
+-- create_annotated_folder(options): Returns a folder that still contains the skipped entries, but not the content of skipped folders, for
+--   an index that has to know what it skips.
 function M.create_annotated_folder(options)
 	--: is(options, FilteredFolderOptions)
 	--: returns(FilteredFolder)
 	local skip_reasons = weak_map() --: is(skip_reasons, Map(folders.Entry, String))
-	-- By folder, as `from`. Asking for the entry at a path goes through all folders on it.
+	-- By relative_folder_path. Cached, because looking up an entry by path checks all folders on the path.
 	local levels_by_folder_path = {} --: is(levels_by_folder_path, Map(String, List(IgnoreRuleLevel)))
 	local empty_folder = { list = function(callback) return results.deliver_later(options.event_loop, callback, results.list_page_result({}, nil, {})) end, find_one = function(_, callback) return results.deliver_later(options.event_loop, callback, results.success(nil)) end } --: is(empty_folder, folders.Folder)
 	local filter_folder = nil --: is(filter_folder, Optional(Function({ folders.Folder, String, List(IgnoreRuleLevel) }, { folders.Folder })))
@@ -183,6 +185,8 @@ function M.create_annotated_folder(options)
 	end }
 end
 
+-- create_filtered_folder(event_loop, get_folder, folder_path): Returns a folder whose `list` omits skipped entries at any depth, and its
+--   get_rules_text. find_one still finds skipped entries.
 function M.create_filtered_folder(event_loop, get_folder, folder_path)
 	--: is(event_loop, results.EventLoop); is(get_folder, GetFolder); is(folder_path, String)
 	--: returns(folders.Folder, GetIgnoreRulesText)

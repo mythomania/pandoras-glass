@@ -1,14 +1,13 @@
--- A file that is read and written as a whole, by a program and by others beside it: what is in it, and changes that lose nothing that nobody has seen.
---
---   text_file(folder, name) -> TextFile:
---     read(told): what is in it; "" if there is none yet. It isn't read again as long as the File says that it's the same (version)
---     change(edit, told): edit(text) -> what it's to be, or nil and why not. It tells what is there then. Fails if somebody else changes it in between
---     remove(told): done, too, if there is none
+-- Reads and edits a small text file that other programs may edit too, without overwriting changes that weren't read before.
 local folders = require("folders.folder")
 local results = require("results")
 
 --: local Operation = results.Operation
+-- Receives the current text and returns the new text, or nil and an error message.
 --: EditText = Function({ String }, { Optional(String), Optional(String) })
+-- read: Calls back with "" if the file doesn't exist. Returns the cached text while the version of the file is the same.
+-- edit_text: Creates the file if it doesn't exist. Calls back with the new text. Fails if the file was changed in the meantime.
+-- remove: Succeeds if the file doesn't exist.
 --: TextFile = { read = Function({ results.ResultCallback(String) }, { Operation }), edit_text = Function({ EditText, results.ResultCallback(String) }, { Operation }), remove = Function({ results.ResultCallback(results.NoValue) }, { Operation }) }
 
 local function open_shared_text_file(folder, name)

@@ -1,13 +1,16 @@
 -- A folder in S3-compatible storage (net.smithy, data/net/s3.json).
 --
---   s3({ tools, connection, bucket, path }) -> a folder.Folder. path: the prefix of all names in it, such as "photos/2026/", or "" for the whole bucket
+-- S3 has no folders, only keys that contain "/". As in most programs, a new folder is an empty object with the key "NAME/". Folders of
+-- other programs may have no such object, and only exist while they contain something. Keys that aren't possible in a folder, such as
+-- "a//b", aren't listed.
 --
--- S3 has no folders, only names that contain "/". A folder here is an empty object called "NAME/", as in most programs. Folders of other programs may have no such object, and only exist while
--- something is in them. Names that aren't possible in a folder, such as in "a//b", aren't listed. Changes use conditional requests, so nothing is overwritten unnoticed. Only a file and a
--- folder with the same name can't be excluded, just checked beforehand. A folder is nothing but its name, so it can't be replaced by another. Tags can't be set conditionally, so they can be
--- set for an object that has just replaced this one.
--- S3 can't rename, so there is only folder.move_by_copying. Links, the executable flag and following changes aren't supported either.
--- If the program is killed during an upload in pieces, the uploaded pieces remain and cost money until they are removed.
+-- Changes use conditional requests, so nothing is overwritten unnoticed. Exceptions:
+--   Whether a folder with the name of a new file exists, or the reverse, can only be checked beforehand.
+--   Folders are only identified by their name, so another folder with this name counts as the same.
+--   Tags can't be set conditionally, so they can be set for an object that has just replaced this one.
+--
+-- S3 can't rename, so only folder.move_by_copying works. Links, the executable permission and follow_changes aren't supported.
+-- If the program is killed during an upload in parts, the uploaded parts remain and cost money until they are removed.
 local folders = require("folders.folder")
 local results_from_responses = require("services.results_from_responses")
 local path_locations = require("folders.path_locations")
@@ -17,6 +20,7 @@ local s3 = require("services.s3")
 local services = require("net.service")
 local times = require("services.times")
 
+-- path: The prefix of all keys in the folder, such as "photos/2026/", or "" for the whole bucket.
 --: S3FolderOptions = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
@@ -29,7 +33,7 @@ return function(options)
 	local objects = s3_objects.new({ event_loop = event_loop, connection = connection, bucket = bucket, key_property = nil })
 	local locations, already_exists_error, error_result_from_conditional_outcome, write_object, create_writer_opener = objects.path_locations, s3_objects.already_exists_error, s3_objects.error_result_from_conditional_outcome, objects.write, objects.beginning
 
-	-- next_(whether any name begins with prefix, other than `but` itself)
+	-- Calls continuation with whether any key other than excluded_key starts with prefix.
 	local function check_has_objects(operation_sequence, prefix, excluded_key, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(prefix, String)
@@ -100,7 +104,7 @@ return function(options)
 			return function(object_summary) return M.create_file_entry(key_prefix .. name, object_summary) end
 		end
 		return {
-			-- Lists names with this prefix, shortest first. "NAME-other" can come between NAME and "NAME/".
+			-- Listing the prefix returns the exact name first. The folder needs a second request, because "NAME-other" can come before "NAME/".
 			find_one = function(name, callback)
 				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 				local operation_sequence = results.create_operation_sequence()
@@ -144,7 +148,7 @@ return function(options)
 					if has_objects then return callback(already_exists_error(name)) end
 					operation_sequence.set_current_operation(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = key_prefix .. name, MaxKeys = 1 }, results_from_responses.expect(false, callback, function(response)
 						--: is(response, s3.ListObjectsV2_gives)
-						-- Names are sorted, so the exact name comes first.
+						-- Keys are sorted, so the exact name comes first.
 						local first_object = response.Contents and response.Contents[1]
 						if first_object and first_object.Key == key_prefix .. name then return callback(already_exists_error(name)) end
 						operation_sequence.set_current_operation(s3.PutObject(connection, { Bucket = bucket, Key = subfolder_prefix, Body = "", IfNoneMatch = "*" }, function(put_response, outcome)

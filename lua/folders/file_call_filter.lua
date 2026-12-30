@@ -1,11 +1,11 @@
--- Finds everything that was done with one file in a log of folders.folder_observer, also under earlier or later names.
---
---   file_log.about(file) -> is_about(call): whether the call was on the file or one of its places, created it, or received it as an argument. Listing a folder that contains it doesn't
---     count, and neither do operations on that folder. A file that another program has renamed counts as another file, unless the disk identifies it
+-- Finds all calls that concerned one file in a log of folders.folder_observer, including calls made while it had another name.
 local files = require("files.file")
 local folder_observer = require("folders.folder_observer")
 
 local M = {}
+-- create_file_filter(file): Returns a function that returns whether a call was made on the file or on one of its entries, created it, or
+--   received it as an argument. Listing a folder that contains the file doesn't count, and neither do other operations on that folder.
+--   A file that another program has renamed counts as a different file, unless the storage identifies files independently of their path.
 
 function M.create_file_filter(file)
 	--: is(file, files.File)

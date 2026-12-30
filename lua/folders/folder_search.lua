@@ -1,16 +1,4 @@
--- Finding in a folder and all its subfolders.
---
---   finding.findable(tools, folder, read_text, read_properties) -> a finding.Findable(Found) (docs/finding.md). read_text: a files.file_search.ReadText for search in texts; nil: none. read_properties: a files.file_search.ReadProperties; nil: none. It only reads files whose name and listed properties don't already match
---     Found: entry: a folders.Entry. folder_names: the folders that lead to it, outermost first
---     Properties: "title": its name. "is_folder". For files also "size_bytes", "changed_at", "is_program", "text", and those of the file
---   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
---   finding.asking(read_text, read_properties, wanted) -> a search.index_source AskFor(Found): gets the properties of one, for finding.by_asking
---   finding.source({ tools, folder, read_text, read_properties }) -> a search.index_source Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
---     as the system allows
---     about(entry) (optional): what else is part of its version. Folders for which it isn't "" aren't followed. most_followed (optional): how many folders are followed at most
---   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether the texts of a place's files are indexed
---
--- Links are found, but not followed. A subfolder that can't be listed is a loss.
+-- Searches a folder and all its subfolders, with or without an index (docs/finding.md). Links are found, but not followed.
 local change_detection = require("search.change_detection")
 local file_search = require("files.file_search")
 local searchable = require("search.searchable")
@@ -22,29 +10,35 @@ local index_source = require("search.index_source")
 local M = {}
 
 --: local Operation = results.Operation
+-- folder_names: The names of the folders that lead to the entry, outermost first.
 --: FolderSearchResult = { entry = folders.Entry, folder_names = List(String) }
 --: FolderSearchEventLoop = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(FolderSearchEventLoop, results.EventLoop)
+-- get_entry_skip_reasons(entry): Part of the entry's stamp. Folders for which it isn't "" aren't watched.
+-- max_subscribed_folders: nil for MAX_WATCHED_FOLDERS.
 --: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_subscribed_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.ReadProperties) }
--- ms: how long a name isn't reported again. is_again: whether it changed again in that time
+-- A path that was reported and isn't reported again for delay_ms.
 --: PendingChange = { delay_ms = Number, has_changed_again = Boolean }
 --: RequestEntryPage = Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { Operation })
--- The remaining work: a folder to list, or known items from `at` on. Immutable, so that the next Part can be requested more than once.
+-- The rest of a recursive listing: a folder to list, or search_results from start_index on. Immutable, so that a page can be requested
+-- again.
 --: RemainingWork = { folder_names = List(String), list = Optional(RequestEntryPage), search_results = List(FolderSearchResult), start_index = Number, next_work = Optional(RemainingWork) }
 
--- The `what` of the loss for a folder that can't be listed. content: its path.
+-- The lost_item_description of a folder that can't be listed. The `content` of this data loss is the folder's path.
 M.UNREADABLE_FOLDER_DESCRIPTION = "the content of a folder"
 
--- The version of what files.file_search's ask_for gives of a file's own properties: since 2 with what their texts are written as. An index reads its files again when it changes.
+-- The version of the file properties from files.file_search. Indexes read their files again when it changes. Since 2, text values that can
+-- be parsed as another type are also included as that type.
 local FILE_PROPERTIES_VERSION = " own 2"
 
--- Files are read one at a time, so small parts give results early.
+-- Small, because files are read one at a time and each page returns results early.
 local PAGE_SIZE = 8
--- How many files are asked for at the same time.
 local MAX_CONCURRENT_LOOKUPS = 64
--- A folder that is looked up: folder: nil if there's none. waiting: until it's known
+-- folder: nil if it doesn't exist. waiting_callbacks: nil once the lookup is complete.
 --: FolderLookup = { folder = Optional(folders.Folder), error_result = Optional(results.ErrorResult), waiting_callbacks = Optional(List(Function({ FolderLookup }, {}))) }
 
+-- create_recursive_lister(event_loop, folder): Returns a function that lists everything in pages: the direct entries of a folder by name,
+--   then those of its subfolders. A subfolder that can't be listed is a data loss.
 function M.create_recursive_lister(event_loop, folder)
 	--: is(event_loop, results.EventLoop); is(folder, folders.Folder)
 	--: returns(Function({ results.ResultCallback(results.ListPage(FolderSearchResult)) }, { Operation }))
@@ -101,7 +95,7 @@ function M.create_recursive_lister(event_loop, folder)
 	return function(callback) return list_all({ folder_names = {}, list = function(page_callback) return folder.list(page_callback) end, search_results = {}, start_index = 1, next_work = nil }, callback) end
 end
 
--- wanted: properties are only read from files that don't match these conditions without them; nil: from all
+-- conditions: Skips read_properties for files that already match these conditions without it. nil reads them for all files.
 local function create_property_reader(read_text, read_properties, conditions)
 	--: is(read_text, Optional(file_search.ReadText)); is(read_properties, Optional(file_search.ReadProperties)); is(conditions, Optional(List(property.Condition)))
 	--: returns(index_source.RequestProperties(FolderSearchResult))
@@ -128,6 +122,8 @@ end
 
 M.create_property_reader = create_property_reader
 
+-- create_searchable_source(event_loop, folder, read_text, read_properties): Searches without an index.
+-- read_text, read_properties: nil to not search in texts or in the properties of file formats.
 function M.create_searchable_source(event_loop, folder, read_text, read_properties)
 	--: is(read_properties, Optional(file_search.ReadProperties))
 	--: is(event_loop, results.EventLoop); is(folder, folders.Folder); is(read_text, Optional(file_search.ReadText))
@@ -138,16 +134,17 @@ function M.create_searchable_source(event_loop, folder, read_text, read_properti
 	end }
 end
 
--- By default, only for places that the user has opened as a source (docs/finding.md). This is the only place that decides it.
+-- Decides whether the texts of a folder's files are indexed: by default, only if the user has opened it as a source (docs/finding.md).
 function M.read_text_if_opened(is_opened, read_text)
 	--: is(is_opened, Boolean); is(read_text, file_search.ReadText)
 	--: returns(Optional(file_search.ReadText))
 	return is_opened and read_text or nil
 end
 
--- A file that is being written is reported at once and then in these intervals, doubling each time. The first is long enough for modification times to differ (search.change_detection).
+-- A file that keeps changing is reported immediately and then in these intervals, which double each time. The first one is long enough for
+-- modification times to differ (search.change_detection).
 local MIN_REPORT_INTERVAL_MS, MAX_REPORT_INTERVAL_MS = 3000, 5 * 60 * 1000
--- Systems limit the number of watched folders. The others are listed again from time to time.
+-- Systems limit the number of watched folders. Changes in the others are found by listing them again periodically.
 local MAX_WATCHED_FOLDERS = 20000
 
 local function join_path(folder_path, name)
@@ -156,6 +153,7 @@ local function join_path(folder_path, name)
 	return folder_path == "" and name or folder_path .. "/" .. name
 end
 
+-- source(options): Returns the source for an index. Keys are paths relative to the folder.
 function M.source(options)
 	--: is(options, FolderSourceOptions)
 	--: returns(index_source.IndexSource(FolderSearchResult))
@@ -188,7 +186,7 @@ function M.source(options)
 		end
 	end
 	local subscribe_to_folder
-	-- For the content of a new folder.
+	-- Also reports the content, because it may have been added before the subscription started.
 	local function subscribe_below(path, folder)
 		--: is(path, String); is(folder, folders.Folder)
 		--: returns()
@@ -262,7 +260,7 @@ function M.source(options)
 			if report_keys and subscription_start.can_have_missed_events and not is_first_start then report_keys(nil, true) end
 			is_first_start = false
 		end, on_event = function(name) handle_change(path, folder, name) end, on_interrupted = function()
-			-- It was removed, or the system's limit is reached.
+			-- The folder was deleted, or the system's limit is reached.
 			if path ~= "" then unsubscribe_below(path) end
 			has_unwatched_folders = true
 		end })
@@ -318,7 +316,7 @@ function M.source(options)
 		operation_sequence.set_current_operation(M.create_recursive_lister(event_loop, root_folder)(create_page_callback(callback)))
 		return operation_sequence.operation
 	end, find_by_keys = function(keys, callback)
-		-- Each folder is only looked up once for all that are in it.
+		-- Looks up each folder once, even if several keys are in it.
 		local lookups_by_path, lookup_operations = { [""] = { folder = root_folder, error_result = nil, waiting_callbacks = nil } }, {} --: is(lookups_by_path, Map(String, FolderLookup)); is(lookup_operations, List(Operation))
 		local function find_folder(path, continuation)
 			--: is(path, String); is(continuation, Function({ FolderLookup }, {}))

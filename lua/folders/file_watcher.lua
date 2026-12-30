@@ -1,20 +1,20 @@
--- Hears which files in a folder and those below it others have changed, added or removed.
---
---   followed_files(tools, folder_at, path, kind, most_followed) -> follow(hear) -> stop
---     folder_at(path): the folder there. kind(path): files.file_system's. most_followed: of more folders than that, the rest isn't followed
---     hear(changes): some time after the changes, together, by the names in the folder. hear(nil): some were missed, and nobody knows which
--- Hidden folders and those that a .gitignore leaves out aren't followed.
+-- Reports which files were created, changed or deleted in a folder and its subfolders. Hidden and ignored folders (folders.ignore_rules)
+-- aren't watched.
 local commands = require("commands.process_runner")
 local folder_search = require("folders.folder_search")
 local change_detection = require("search.change_detection")
 local ignore_rules = require("folders.ignore_rules")
 local results = require("results")
 
--- What changes within this time is told together.
+-- Changes within this time are reported together.
 local BATCH_DELAY_MS = 200
 
+-- Calls back with a batch of changes, whose paths are relative to the folder, or with nil if changes were missed. Returns a function that
+-- stops watching.
 --: WatchFiles = Function({ Function({ Optional(List(commands.ProcessFileChange)) }, {}) }, { Function({}, {}) })
 
+-- get_file_type(path): Returns the type as in files.file_system, or nil if nothing exists there.
+-- max_watched_folders: Further folders aren't watched.
 return function(event_loop, get_folder, folder_path, get_file_type, max_watched_folders)
 	--: is(event_loop, folder_search.FolderSearchEventLoop); is(get_folder, ignore_rules.GetFolder); is(folder_path, String); is(get_file_type, Function({ String }, { Optional(String) })); is(max_watched_folders, Number)
 	local function start_watching(callback)
@@ -34,7 +34,7 @@ return function(event_loop, get_folder, folder_path, get_file_type, max_watched_
 					changes[#changes + 1] = { path = changed_path, change_type = known_file_paths[changed_path] and "changed" or "new" }
 					known_file_paths[changed_path] = true
 				elseif not file_type then
-					-- A folder takes what is in it along.
+					-- Also covers the files in a deleted or moved folder.
 					local folder_prefix = changed_path .. "/"
 					for known_path in pairs(known_file_paths) do
 						if known_path == changed_path or known_path:sub(1, #folder_prefix) == folder_prefix then
@@ -49,7 +49,7 @@ return function(event_loop, get_folder, folder_path, get_file_type, max_watched_
 		local subscribe_to_source = source.subscribe_to_item_changes
 		local subscription = subscribe_to_source and subscribe_to_source(function(changed_keys, has_missed_changes)
 			if is_stopped then return end
-			-- Without a gap, that only asks for another look at folders that aren't followed.
+			-- If no changes were missed, this only requests that unwatched folders are listed again.
 			if not changed_keys then
 				if has_missed_changes then callback(nil) end
 				return
@@ -59,7 +59,7 @@ return function(event_loop, get_folder, folder_path, get_file_type, max_watched_
 			is_notification_scheduled = true
 			event_loop.schedule(notify_listener, event_loop.now_ms() + BATCH_DELAY_MS)
 		end, function() end)
-		-- Looking at all folders is what begins to follow them.
+		-- Folders are only watched once they were listed.
 		local operation_sequence = results.create_operation_sequence()
 		local function add_listed_files(result)
 			--: is(result, results.Result(change_detection.ChangeSet(folder_search.FolderSearchResult)))

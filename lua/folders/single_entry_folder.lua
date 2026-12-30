@@ -1,6 +1,5 @@
--- A folder in which only one entry of another one can be seen, for whoever may reach that and nothing else.
---
---   single(folder, name) -> a folder.Folder that only reads. The entry itself can do all that it can in its own folder
+-- Creates a read-only folder that shows a single entry of another folder, for access that is limited to this entry. The entry itself
+-- supports all operations that it supports in its own folder.
 local folders = require("folders.folder")
 local results = require("results")
 

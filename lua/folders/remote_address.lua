@@ -1,25 +1,14 @@
--- The address of a folder on another machine, as people type it and as it's kept.
---
---   remote_address.read(text, is_named) -> an Address, or nil and why it isn't one, as a sentence for the person
---     "sftp://[user@]host[:port][/path]" and "ssh://…": the path is absolute, "/~/a" is "a" in the folder that the login leads to, and no path is that folder (as in
---       draft-ietf-secsh-scp-sftp-ssh-uri-04, section 4, except that it has no "~")
---     "[user@]host:path", as scp takes it: the path is seen from the login folder unless it begins with "/"
---     is_named: the text is known to be an address, so "host:path" without a user counts too, and "host" alone for its login folder. Otherwise it could be a word of the search, such as "in:games"
---   remote_address.write(address) -> the one text for it, which read gives the same Address for
---   remote_address.server_of(address) -> what its connection is told apart by: the same for all folders that one login reaches
---   remote_address.shown(address) -> for people: without what the usual way of writing leaves out
---   remote_address.below(address, names) -> the Address of what these names lead to from there
---   remote_address.above(address) -> the Address of the folder that it's in; nil: it's the root, or the login folder, which nobody knows the parent of
---
--- Address: scheme: "sftp". host: a name, an address, or what the person's ssh settings call a machine. user, port: nil: what ssh takes by itself. path: absolute, or seen from the
---   login folder if it doesn't begin with "/"; "": that folder
+-- Parses and formats the addresses of folders on other machines.
 local percent = require("web.percent_encoding")
 
 local M = {}
 
+-- host: A host name, an IP address, or a Host from the user's ssh configuration.
+-- user, port: nil for the default of `ssh`.
+-- path: Absolute if it starts with "/", otherwise relative to the login folder; "" is the login folder.
 --: RemoteAddress = { scheme = String, user = Optional(String), host = String, port = Optional(Number), path = String }
 
--- Bytes that end a part of an address, or that an address can't have unwritten (RFC 3986, 2.2 and 2.3).
+-- Encodes everything except unreserved characters (RFC 3986, section 2.3), and "/" if unescaped_characters is "/".
 local function percent_encode(text, unescaped_characters)
 	--: is(text, String); is(unescaped_characters, String)
 	--: returns(String)
@@ -32,7 +21,7 @@ local function percent_encode(text, unescaped_characters)
 	return (text:gsub("[^%w%-%._~]", escape_character))
 end
 
--- Without "." and empty parts; ".." leaves a folder, but never the top.
+-- Removes "." and empty parts and resolves "..", except at the beginning of a relative path.
 local function normalize_path(path)
 	--: is(path, String)
 	--: returns(String)
@@ -62,6 +51,12 @@ local function create_address(user, host, port, path)
 	return address, nil
 end
 
+-- parse_address(text, is_known_address): Returns the address, or nil and an error message for the user, as a sentence. Accepts:
+--   "sftp://[user@]host[:port][/path]" and "ssh://…": the path is absolute. "/~/a" is "a" in the login folder. No path is the login
+--     folder, and so is "/" with "ssh://" (draft-ietf-secsh-scp-sftp-ssh-uri-04, section 4, which doesn't define "~").
+--   "[user@]host:path", as `scp` does: the path is relative to the login folder unless it starts with "/".
+-- is_known_address: Whether the text is known to be an address. "host:path" without a user and "host" alone are then accepted too.
+--   Otherwise they could be search terms, such as "in:games".
 function M.parse_address(text, is_known_address)
 	--: is(text, String); is(is_known_address, Boolean)
 	--: returns(Optional(RemoteAddress), Optional(String))
@@ -74,7 +69,7 @@ function M.parse_address(text, is_known_address)
 		if not authority or not path then return nil, "Not a valid address." end
 		local user, host_and_port = authority:match("^(.*)@([^@]*)$")
 		host_and_port = host_and_port or authority
-		-- A password in an address would be kept with it, and shown.
+		-- A password in the address would be saved and displayed with it.
 		if user and user:find(":", 1, true) then return nil, "Enter the address without the password. You're asked for it when it's needed." end
 		local host, port = host_and_port:match("^%[(.*)%]:?(%d*)$")
 		if not host then host, port = host_and_port:match("^([^:]*):?(.*)$") end
@@ -83,12 +78,12 @@ function M.parse_address(text, is_known_address)
 		return create_address(user and percent.decode(user), percent.decode(host or ""), port, path)
 	end
 	local user_and_host, path = text:match("^([^:/%s]+):(.*)$")
-	-- A host alone, where nothing else can be meant: the folder that the login leads to.
+	-- A host alone means its login folder.
 	if not user_and_host and is_known_address and text:find("^[^:/%s]+$") then user_and_host, path = text, "" end
 	if not user_and_host or not path then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
 	local user, host = user_and_host:match("^(.*)@([^@]*)$")
 	if not user and not is_known_address then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
-	-- "C:\…" and "a:b c" are no machines.
+	-- Rejects Windows paths such as "C:\…".
 	if path:find("^\\") or path:find("^//") then return nil, "Not a valid address. Enter it as sftp://host/path or host:path." end
 	return create_address(user, host or user_and_host, nil, path)
 end
@@ -101,6 +96,7 @@ local function format_server(address, user)
 	return (user and percent_encode(user, "") .. "@" or "") .. host .. (address.port and ":" .. address.port or "")
 end
 
+-- text_from_address(address): Returns the canonical text, for which parse_address returns the same address.
 function M.text_from_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(String)
@@ -108,12 +104,14 @@ function M.text_from_address(address)
 	return "sftp://" .. format_server(address, address.user) .. (path:sub(1, 1) == "/" and percent_encode(path, "/") or path == "" and "" or "/~/" .. percent_encode(path, "/"))
 end
 
+-- server_from_address(address): Returns a key for the connection. It's the same for all folders that one login can reach.
 function M.server_from_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(String)
 	return format_server(address, address.user)
 end
 
+-- display_text_from_address(address): Returns the text for display, without percent-encoding. It can't always be parsed.
 function M.display_text_from_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(String)
@@ -122,6 +120,7 @@ function M.display_text_from_address(address)
 	return "sftp://" .. (address.user and address.user .. "@" or "") .. host .. (address.port and ":" .. address.port or "") .. (path:sub(1, 1) == "/" and path or path == "" and "" or "/~/" .. path)
 end
 
+-- append_names(address, names): Returns the address of the item that these names lead to, from the folder at this address.
 function M.append_names(address, names)
 	--: is(address, RemoteAddress); is(names, List(String))
 	--: returns(RemoteAddress)
@@ -131,6 +130,7 @@ function M.append_names(address, names)
 	return child_address
 end
 
+-- find_parent_address(address): Returns nil for "/" and for the login folder, whose parent isn't known.
 function M.find_parent_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(Optional(RemoteAddress))
@@ -142,7 +142,7 @@ function M.find_parent_address(address)
 	return parent_address
 end
 
--- What a folder at this address is called in a window: its own name, or the machine for the folder that the login leads to.
+-- folder_name_from_address(address): Returns the folder's name for display, or the host for "/" and the login folder.
 function M.folder_name_from_address(address)
 	--: is(address, RemoteAddress)
 	--: returns(String)

@@ -1,16 +1,14 @@
--- What two entity tags of folders.folder say about the items that they're of. Those of a disk are made by folders.disk_folder, and for a file they also change with the content.
+-- Compares entity tags of entries (folders.folder). Only understands the format of folders.disk_folder; tags of other storages are opaque.
 --
---   entity_tags.is_same_item(one, other): whether both are of the same item, possibly with another content. Also for the texts of other storages, which are only the same if they're equal
---   entity_tags.is_of_file(text) -> whether it's of a file; nil: it isn't of a disk, so that isn't known
---
--- The device number doesn't count here: on btrfs it changes at every start of the computer (docs/kept.md), and steps of undo last longer. So only compare what was at one path.
--- Without a time of birth, a new item can have the inode number of a deleted one. Files then have to have the same content, too; two folders or links can't be told apart.
+-- The device number in a tag is ignored: on btrfs it changes with every start of the computer (docs/kept.md), and undo steps are kept
+-- longer than that. So only compare tags of entries that were found at the same path.
 local M = {}
 
 --: EntityTagParts = { file_type = String, item_identity = String, content_state = String }
 local FILE_TYPES = { file = true, dir = true, link = true, other = true } --: is(FILE_TYPES, Set(String))
 
--- item: the inode number and the time of birth, which can be missing.
+-- item_identity: The inode number and the creation time, which is empty if the file system doesn't provide it.
+-- content_state: For files, the size and the modification time; otherwise "".
 local function parts_from_entity_tag(entity_tag)
 	--: is(entity_tag, String)
 	--: returns(Optional(EntityTagParts))
@@ -26,6 +24,9 @@ local function parts_from_entity_tag(entity_tag)
 	return parts
 end
 
+-- is_same_item(entity_tag, other_entity_tag): Returns whether both are tags of the same item, whose content may have changed. Tags of other
+--   storages have to be equal. Without a creation time, a new item can have the inode number of a deleted one, so files must also have the
+--   same content state; two folders or links with the same inode number can't be distinguished then.
 function M.is_same_item(entity_tag, other_entity_tag)
 	--: is(entity_tag, String); is(other_entity_tag, String)
 	--: returns(Boolean)
@@ -35,6 +36,7 @@ function M.is_same_item(entity_tag, other_entity_tag)
 	return not parts.item_identity:match("^%d+ $") or parts.content_state == other_parts.content_state
 end
 
+-- is_file_entity_tag(entity_tag): Returns nil if the tag isn't from folders.disk_folder.
 function M.is_file_entity_tag(entity_tag)
 	--: is(entity_tag, String)
 	--: returns(Optional(Boolean))

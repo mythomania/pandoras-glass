@@ -1,24 +1,6 @@
--- An index of the texts and names in a folder, for searches that find the same as reading all files would (pdog.file_search, pdog.open_folder_search). docs/finding.md, "Indexed folders".
---
---   indexed.open(options) -> Index, or nil and why. options:
---     path; folder_at(path): the folder there; for work that nobody waits for. private: ignoring's Rules: names of files whose texts aren't indexed
---     filed, place, is_wanted, log, changed: as search.indexed_source has them. most_followed: how many folders are followed at most
---     read_text(bytes) -> the text, or nil and what it is instead: "binary" or "encoded". most_bytes: larger texts aren't indexed. most_searched: larger ones aren't searched either
---     kept_apart: the text that `private` was typed as, if the index is kept up to date in the process that writes it (search.index_maintenance), by what `keeper` makes there. Then this one only searches.
---       filed has to be one with `kept`. nil: this one indexes
---   Index:
---     find(below, conditions, told): what the index says, from the folder at `below`: "" or "a/b/". With list_unread, all things that match. Nothing hidden or ignored
---     list_unread(below, told): files whose texts have to be read to know whether they match, as the index doesn't have them: new and changed ones, those that may have passwords or keys, and large ones.
---       nil: there are too many, or the index doesn't know the folder yet, so all have to be read. Ask for this before `find`, as a file can move from here to there
---     find_names(below, words, most, told): search.indexed_source's Keys: the paths from `below` of what has one of these words in its name, as the index has it, without a look at the disk. Nothing hidden or ignored
---     fetch(below, paths, told): those of them that are there, in that order
---     look_up(below, paths, names, told): search.indexed_source's, of each path from `below`, without a look at the disk. A file's stamp is search.change_detection' stamp of it as it was indexed;
---       one that is hidden, ignored or private has more behind it
---     list_skipped(below, what, told): entries that are left out; what: "hidden" or "ignored". about(entry): as left_out's Noted. Both can be true of one
---     count(told): Counts of what isn't searched
---     state, look_again, hold, take_out, give_up, close: search.indexed_source's. keeper: search.index_maintenance's, of one that indexes
---   indexed.keeper({ tools, folder_at, read_text, read_properties }) -> search.index_maintenance's Make: opens what a `kept_apart` one asks for, in the process that writes the index
---   indexed.findable({ tools, index, below, walk, read_text, read_properties }) -> a finding.Findable(Found) that puts these together. walk: one that reads all files, for as long as the index can't be used
+-- An index of the names and texts in a folder. Searches with it find the same as reading all files would (docs/finding.md, "Indexed
+-- folders").
+-- In all functions, folder_prefix selects a subfolder to search: "" or "a/b/". Returned folder_names and paths are relative to it.
 local file_search = require("files.file_search")
 local index_file = require("search.index_file")
 local index_process = require("search.index_process")
@@ -37,29 +19,49 @@ local M = {}
 --: local Operation = results.Operation
 --: local Found = folder_search.FolderSearchResult
 --: extends(indexed_source.EventLoopWithUnixTime, folder_search.FolderSearchEventLoop)
+-- hidden, ignored: Skipped entries. The other counts are files whose texts aren't in the index.
 --: IndexCounts = { count = Number, count_unread = Number, count_failed = Number, hidden = Number, ignored = Number, private = Number, binary = Number, encoded = Number, too_large_count = Number }
+-- indexer_private_rules_text: If given, the index is kept up to date in the process that writes it (search.index_maintenance), and this
+--   FolderIndex only searches. The text from which private_file_rules was parsed. nil: this FolderIndex indexes.
+-- get_folder(path): Returns the folder for work in the background.
+-- private_file_rules: The names of files whose texts aren't indexed.
+-- read_text(bytes): Returns the text, or nil and the reason: "binary" or "encoded".
+-- max_indexed_bytes: Larger files are searched without the index.
+-- max_searched_bytes: The texts of larger files aren't searched at all.
 --: FolderIndexOptions = { indexer_private_rules_text = Optional(String), dependencies = indexed_source.EventLoopWithUnixTime, path = String, get_folder = ignore_rules.GetFolder, private_file_rules = gitignore.Rules, index_file = index_process.IndexFileClient, storage_properties = indexed_source.StorageProperties, is_index_allowed = Boolean, log = Function({ String }, {}), on_index_state_changed = Function({}, {}),
 --:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.ReadProperties) }
+-- find_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
+--   list_unread, these are all matches.
+-- list_unread: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and large ones.
+--   Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it before
+--   find_entries, because files can move from here into the index in the meantime.
+-- find_names(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name, according to
+--   the index and without reading the disk. Without hidden and ignored entries.
+-- find_entries_by_paths: Returns the current entries at these paths, in this order, without missing, hidden and ignored ones.
+-- look_up(folder_prefix, paths, names, callback): Returns what the index has for each path, without reading the disk.
+-- list_skipped(folder_prefix, skip_reason, callback): skip_reason: "hidden" or "ignored". An entry can have both.
+-- get_skip_reasons: get_entry_skip_reasons of folders.ignore_rules.
+-- The other functions are those of search.indexed_source.
 --: FolderIndex = { index_maintainer = index_maintenance.IndexMaintainer, find_names = Function({ String, List(String), Number, results.ResultCallback(indexed_source.FoundKeys) }, { Operation }), find_entries_by_paths = Function({ String, List(String), results.ResultCallback(List(Found)) }, { Operation }), find_entries = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(Found)) }, { Operation }), list_unread = Function({ String, results.ResultCallback(Optional(List(Found))) }, { Operation }),
 --:     list_skipped = Function({ String, String, results.ResultCallback(List(Found)) }, { Operation }), get_skip_reasons = Function({ folders.Entry }, { String }), count = Function({ results.ResultCallback(IndexCounts) }, { Operation }), state = Function({}, { indexed_source.IndexState }),
 --:     refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }), delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
 --:     look_up = Function({ String, List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) }
 
--- With more files to read than this, going through the folder is faster than finding each by its path.
+-- With more files to read than this, listing the whole folder is faster than looking up each file by its path.
 local MAX_UNREAD_FILES = 500
--- A property for each reason why a text isn't in the index, so that these can be counted and found. "directly": it's large, and searched without the index.
+-- Each reason has a property in the index, so that the files can be counted and found. "directly": the file is searched without the index.
 local SKIP_REASONS = { "hidden", "ignored", "private", "binary", "encoded", "large", "directly" }
 local function property_name_from_skip_reason(skip_reason)
 	--: is(skip_reason, String)
 	--: returns(String)
 	return "skipped_" .. skip_reason
 end
--- A key that somebody has pasted into a file with another name (RFC 7468).
+-- Finds private keys in files with other names (RFC 7468).
 local PRIVATE_KEY_PATTERN = "%-%-%-%-%-BEGIN [A-Z ]*PRIVATE KEY"
--- Changes when the same file would give another text or other properties.
+-- Part of the source's version. Has to change when the same file would result in another text or other properties.
 local SKIP_RULES_VERSION = " left out 1"
 
--- Whether what is left out may be something else if this changes.
+-- Returns whether a change of this file can change which entries are ignored.
 local function is_ignore_rules_path(relative_path)
 	--: is(relative_path, String)
 	--: returns(Boolean)
@@ -72,7 +74,7 @@ function M.open(options)
 	--: returns(Optional(FolderIndex), Optional(String))
 	local event_loop = options.dependencies
 	local annotated_folder = ignore_rules.create_annotated_folder({ event_loop = event_loop, get_folder = options.get_folder, root_folder_path = options.path, private_file_rules = options.private_file_rules })
-	-- What was found out while reading a file, until it's put into the index.
+	-- Reasons that were found while reading a file, until they are stored in the index.
 	local skip_reasons_from_content = weak_map() --: is(skip_reasons_from_content, Map(folders.Entry, String))
 
 	local source = folder_search.source({ event_loop = event_loop, folder = annotated_folder.folder, read_properties = options.read_properties, get_entry_skip_reasons = function(entry)
@@ -119,7 +121,7 @@ function M.open(options)
 		skip_reasons_from_content[folder_search_result.entry] = nil
 		return skip_reason and { { discriminator = "yes or no", name = property_name_from_skip_reason(skip_reason), is_true = true } } or {}
 	end
-	-- How often what is left out has been forgotten: the other half of a `kept_apart` one forgets with it.
+	-- Reported as the source revision, so that a FolderIndex in another process that only searches invalidates its rules too.
 	local invalidation_count = 0
 	local function invalidate_rules()
 		invalidation_count = invalidation_count + 1
@@ -138,7 +140,7 @@ function M.open(options)
 				end
 				if has_changed_rules then invalidate_rules() end
 				callback(keys, has_missed_changes)
-				-- Which other files are left out may have changed.
+				-- The rules may exclude other files now, so request a check of all.
 				if has_changed_rules then callback(nil, false) end
 			end, on_error)
 		end
@@ -159,7 +161,7 @@ function M.open(options)
 		local skip_reasons = annotated_folder.get_entry_skip_reasons(folder_search_result.entry)
 		return not skip_reasons:find("hidden", 1, true) and not skip_reasons:find("ignored", 1, true)
 	end
-	-- As they are from the folder at `below`.
+	-- Makes folder_names relative to folder_prefix.
 	local function results_relative_to(folder_prefix, search_results, is_included)
 		--: is(folder_prefix, String); is(search_results, List(Found)); is(is_included, Optional(Function({ Found }, { Boolean })))
 		--: returns(List(Found))
@@ -281,6 +283,8 @@ function M.open(options)
 end
 
 --: IndexMaintainerDependencies = { dependencies = indexed_source.EventLoopWithUnixTime, get_folder = ignore_rules.GetFolder, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_search.ReadProperties) }
+-- create_index_maintainer(dependencies): Returns the function that creates an indexing FolderIndex in the process that writes the index,
+--   for a FolderIndex with indexer_private_rules_text.
 function M.create_index_maintainer(dependencies)
 	--: is(dependencies, IndexMaintainerDependencies)
 	--: returns(index_maintenance.CreateIndexMaintainer)
@@ -288,7 +292,7 @@ function M.create_index_maintainer(dependencies)
 		--: is(index_file_client, index_process.IndexFileClient); is(arguments, List(String)); is(on_index_state_changed, Function({}, {}))
 		local path, max_watched_folders, max_indexed_bytes, max_searched_bytes = arguments[1], tonumber(arguments[3]), tonumber(arguments[4]), tonumber(arguments[5])
 		if not path or not max_watched_folders or not max_indexed_bytes or not max_searched_bytes then return nil, "what to index wasn't said" end
-		-- Whether its texts may be kept on this computer was decided by whoever asked.
+		-- The process that requested the index has already checked whether texts may be stored on this computer.
 		local storage_properties = { is_encrypted = false, is_removable = false, needs_password = false, disk = nil } --: is(storage_properties, indexed_source.StorageProperties)
 		local index, error_message = M.open({ dependencies = dependencies.dependencies, path = path, get_folder = dependencies.get_folder, private_file_rules = gitignore.parse_comma_separated(arguments[2] or ""), index_file = index_file_client, storage_properties = storage_properties, is_index_allowed = true, log = function(_) end, on_index_state_changed = on_index_state_changed,
 			max_watched_folders = max_watched_folders, read_text = dependencies.read_text, max_indexed_bytes = max_indexed_bytes, max_searched_bytes = max_searched_bytes, read_properties = dependencies.read_properties, indexer_private_rules_text = nil })
@@ -298,13 +302,15 @@ function M.create_index_maintainer(dependencies)
 end
 
 --: SearchableFolderOptions = { event_loop = results.EventLoop, index = FolderIndex, path_prefix = String, unindexed_source = searchable.SearchableSource(Found), read_text = file_search.ReadText, read_properties = Optional(file_search.ReadProperties) }
+-- create_searchable_source(options): Combines find_entries and list_unread.
+-- unindexed_source: Searches by reading all files. Used while the index can't be.
 function M.create_searchable_source(options)
 	--: is(options, SearchableFolderOptions)
 	--: returns(searchable.SearchableSource(Found))
 	return { find_items = function(conditions, callback)
 		--: is(conditions, List(property.Condition))
 		local operation_sequence, reported_paths = results.create_operation_sequence(), {} --: is(reported_paths, Set(String))
-		-- As they come, but each only once: a file can be in both.
+		-- Omits entries that were already returned, because a file can be found both by reading and in the index.
 		local function skip_reported(page_callback, list_next_source)
 			--: is(page_callback, results.ResultCallback(results.ListPage(Found))); is(list_next_source, Optional(Function({ results.ResultCallback(results.ListPage(Found)) }, {})))
 			--: returns(results.ResultCallback(results.ListPage(Found)))

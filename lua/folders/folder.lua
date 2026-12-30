@@ -1,46 +1,10 @@
--- Folders: named files and folders in a place. Files themselves are described in lua/files/file.lua.
+-- Folders of any storage, and functions that work for all of them. Files are described in files.file.
 --
---   Folder:
---     list(told): the direct entries, unordered, each name once
---     find_one(name, told): the current Entry with this name, or nil
---     add_file(file, told), add_folder(name, told): fail if the name exists
---     add_file_in_pieces(file, told): the same with a Writing, for large content. size_bytes: nil if unknown, which some implementations refuse because they send it first
---     add_same_file(placed, told): gives a file of this storage another place (a hard link)
---     add_link(link, told): leads_to: relative to this folder, or to the outermost one if it starts with "/". The target needn't exist
---     follow_changes(follower): the names of direct entries that were added, changed or removed. One change can be reported several times, and temporary names of a Writing can appear
---   Entry, distinguished by `discriminator`; a snapshot:
---     Operations on an entry apply to exactly what was returned, and fail with "NAME has changed since it was loaded" if something else has its name now. Files must also have the same content. This
---       also holds for entries that were found, added or followed. Looking up the name again before an operation loses this protection
---     entity_tag: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
---       operations apply to any entry of this kind and name. Implementations document the remaining race conditions
---     is_hidden: the system marks it as one that people aren't to come across, as Windows does; nil: it doesn't. A name that begins with a dot says so by itself
---     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there now
---       rename(name, told), move_to(place, told): atomic. Fail if the name exists, or if others have changed the file. move_to fails across storages; use move_by_copying there
---     "file": a PlacedFile. file: the File. Changes made through this `file`, or through Files derived from it, don't count as changes by others: remove, rename and move_to still work and
---         return the current file
---       remove(told): removes it from this folder, and deletes the file if this was its only place
---       count_places: the number of places, in any folder; nil if unknown. With several, file.replace is nil, because it could only replace one
---       make_separate(told): gives this place its own copy
---     "folder": also a Folder. changed_at_unix_seconds: when an entry was last added, removed or renamed directly in it; nil if unknown. remove_if_empty(told): fails if it isn't empty. rename, move_to: with its content. is_same_as(other): the same folder, also after it was renamed
---     "link": leads_to: the target as stored. Links are never followed
---     "other": anything else, such as a device
---   A name is a byte string without "/" and "\0", and not "", "." or "..". Folders with further restrictions fail with a reason.
+-- Entries are snapshots. An operation on an entry applies to exactly the item that was returned, and fails with "NAME has changed since it
+-- was loaded" if another item has its name now, or if the content of a file has changed. This also applies to entries that were found or
+-- added. Looking up the name again before an operation loses this protection. Implementations document the remaining race conditions.
 --
--- For any folder. Functions that copy report progress:
---   folder.add_copy(file, place, told): a new file with this content. Can lose properties and the executable flag, and always loses the modification time
---   folder.copy_folder(from, place, most_bytes, told): copies recursively. Can lose links, including all that lead outside, special files, hard links between files, and what add_copy loses.
---     most_bytes: fails before exceeding this; nil: no limit. After a failure, what was copied remains
---   folder.move_by_copying(placed, place, told): copies, then removes. If it's interrupted in between, both exist, and the result is "failed" or "unclear"
---   folder.find(folder, name, told): as find_one, but "failed" if there is none
---   folder.remove_with_contents(subfolder, told): removes recursively, and stops at the first failure; what was already removed is gone. It removes the current content, so with a entity_tag of
---     "" that can be the content of a different folder
---   folder.find_seen(folder, name, seen, told): as find, but "failed" unless the entry's entity_tag equals seen. nil: any
---   folder.remove_at(folder, name, seen, told): removes that entry, folders recursively
---   folder.leads_out(path, leads_to): whether a link in the folder `path` ("" or "a/b") leads out of the whole
--- For implementations:
---   folder.problem_of_name(name) -> why a name isn't allowed, or nil
---   The File of a PlacedFile must inform it of each change.
---   folder.subfolder(name, folder, own) -> a Subfolder. own: the fields that a Folder doesn't have
+-- Names are byte strings without "/" and "\0", and not "", "." or "..". Storages with further restrictions fail with an error message.
 local files = require("files.file")
 local results = require("results")
 
@@ -49,24 +13,51 @@ local M = {}
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
 --: NewFile = { name = String, content = results.Content(String) }
+-- size_bytes: nil if unknown. Some storages refuse that, because they have to send the size first.
 --: NewFileMetadata = { name = String, size_bytes = Optional(Number) }
+-- link_target: Relative to the folder that contains the link, or to the outermost folder if it starts with "/". It needn't exist.
 --: NewLink = { name = String, link_target = String }
 --: EntryDestination = { folder = Folder, name = String }
+-- file: Must be in the same storage.
 --: NewHardLink = { file = files.File, name = String }
 --: NewFileWriter = results.ContentWriter(FileEntry)
+-- is_hidden: Whether the system marks the entry as hidden, as Windows does; nil if it doesn't. Names that start with "." aren't marked.
+-- entity_tag: Distinguishes the entry from others that may take its place, for code that only has the values, such as a web page.
+--   "" if the server provides nothing to distinguish them; operations then apply to any entry of this type and name.
+-- file: Changes made through this File or Files derived from it don't count as changes by others: remove, rename and move_to still work
+--   afterwards, and return the current file. Implementations have to inform the FileEntry of each change.
+-- has_same_path(other): Returns whether both are at the same path, whatever is there now.
+-- known_hard_link_count: The number of hard links of the file, in any folder; nil if unknown. If there are several, file.replace is nil,
+--   because it could only replace one of them.
+-- remove: Removes this entry, which deletes the file if it was the only hard link.
+-- rename, move_to: Atomic. Fail if the name exists. move_to fails for other storages; use move_by_copying for them.
+-- break_hard_link: Gives this entry its own copy of the file.
 --: FileEntry = { discriminator = "file", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), file = files.File, has_same_path = Function({ FileEntry }, { Boolean }), known_hard_link_count = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))), rename = Optional(Function({ String, results.ResultCallback(FileEntry) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(FileEntry) }, { Operation })), break_hard_link = Optional(results.Idempotent(Function({ results.ResultCallback(FileEntry) }, { Operation }))) }
+-- list: Calls back with the direct entries, unordered, each name once.
+-- find_one(name, callback): Calls back with the current entry, or with nil if there is none.
+-- add_file, add_file_in_chunks, add_hard_link, add_folder, add_link: Fail if the name exists. add_file_in_chunks is for large content.
+-- follow_changes: Reports the names of direct entries that were added, changed or removed. Can report a change several times, and also the
+--   temporary names of a NewFileWriter.
 --: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
--- For moving many files at once, as in folders.disk_folder's move_all.
+-- For moving many entries at once (move_all in folders.disk_folder).
+-- version_tag: From CompactListing; "" accepts any entry with this name, and "file" any file.
+-- destination_name: "" keeps the name, and appends a number if it exists.
 --: EntryMoveRequest = { name = String, version_tag = String, destination_name = String }
 --: MovedEntry = { name = String, version_tag = String }
+-- changed_at_unix_seconds: When an entry was last added, removed or renamed directly in this folder; nil if unknown.
+-- is_same_as(other): Returns whether both are the same folder, even if it was renamed.
+-- remove_if_empty: Fails if the folder isn't empty.
+-- rename, move_to: As in FileEntry; the content moves too.
 --: Subfolder = { discriminator = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), follow_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
 --: extends(Subfolder, Folder)
+-- link_target: As stored. Links are never followed.
 --: Link = { discriminator = "link", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), link_target = String, remove = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))) }
+-- Anything else, such as a device.
 --: OtherEntry = { discriminator = "other", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))) }
 --: Entry = OneOf(FileEntry, Subfolder, Link, OtherEntry)
--- The fields that only a Subfolder has.
 --: SubfolderOnlyFields = { is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })) }
 
+-- find_name_error(name): Returns why a name isn't allowed, or nil if it is.
 function M.find_name_error(name)
 	--: is(name, String)
 	--: returns(Optional(String))
@@ -84,6 +75,9 @@ function M.subfolder_from_folder(name, folder, subfolder_only_fields)
 		follow_changes = folder.follow_changes }
 end
 
+-- is_link_target_outside(folder_path, link_target): Returns whether a link in this folder leads out of the outermost folder.
+--   Absolute targets always do.
+-- folder_path: Relative to the outermost folder: "" or "a/b".
 function M.is_link_target_outside(folder_path, link_target)
 	--: is(folder_path, String)
 	--: is(link_target, String)
@@ -100,6 +94,7 @@ end
 
 local ADDING_UNSUPPORTED_MESSAGE = "nothing can be added there"
 
+-- get_entry(folder, name, callback): Calls find_one, but fails if there is no such entry.
 function M.get_entry(folder, name, callback)
 	--: is(folder, Folder)
 	--: is(name, String)
@@ -112,7 +107,7 @@ function M.get_entry(folder, name, callback)
 	end)
 end
 
--- Copies the metadata and properties; next_(losses).
+-- Copies the properties, the executable permission and the modification time. Calls continuation with what couldn't be copied.
 local function copy_metadata(operation_sequence, source, destination, continuation)
 	--: is(operation_sequence, results.OperationSequenceWithProgress)
 	--: is(source, files.File)
@@ -125,7 +120,7 @@ local function copy_metadata(operation_sequence, source, destination, continuati
 		--: returns()
 		data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason }
 	end
-	-- Last, as the changes before it are changes too.
+	-- Has to be last, because the other changes update the modification time.
 	local function copy_modification_time()
 		local changed_at_unix_seconds, set_changed_at = source.changed_at_unix_seconds, destination.set_changed_at
 		if not changed_at_unix_seconds or not set_changed_at then return continuation(data_losses) end
@@ -181,6 +176,8 @@ local function copy_metadata(operation_sequence, source, destination, continuati
 	end))
 end
 
+-- copy_file(file, destination, callback): Creates a new file with the same content, across storages too. Reports progress. The data losses
+--   list metadata that couldn't be copied.
 function M.copy_file(file, destination, callback)
 	--: is(file, files.File)
 	--: is(destination, EntryDestination)
@@ -217,6 +214,8 @@ function M.copy_file(file, destination, callback)
 	return operation_sequence.operation
 end
 
+-- move_by_copying(file_entry, destination, callback): Copies the file, then removes the original. Reports progress. If the removal fails,
+--   both files exist, and the result is "failed" or "unclear".
 function M.move_by_copying(file_entry, destination, callback)
 	--: is(file_entry, FileEntry)
 	--: is(destination, EntryDestination)
@@ -239,6 +238,10 @@ function M.move_by_copying(file_entry, destination, callback)
 	return operation_sequence.operation
 end
 
+-- copy_folder(source_folder, destination, max_bytes, callback): Copies recursively and reports progress. The data losses list links that
+--   the destination doesn't support or that lead out of the folder, special files, hard links, and what copy_file loses.
+--   If it fails, the files that were already copied remain.
+-- max_bytes: Fails if the files contain more than this in total. nil: no limit.
 function M.copy_folder(source_folder, destination, max_bytes, callback)
 	--: is(source_folder, Folder)
 	--: is(destination, EntryDestination)
@@ -252,7 +255,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 		--: returns()
 		data_losses[#data_losses + 1] = { lost_item_description = lost_item_description, reason = reason }
 	end
-	-- Limits reading to what remains of most_bytes, because sizes given by archives can be wrong.
+	-- Counts the bytes that are read, because sizes in archives can be wrong.
 	local function limit_file_size(file)
 		--: is(file, files.File)
 		--: returns(files.File)
@@ -267,7 +270,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 				part_callback(part_result)
 			end)
 		end
-		-- Files of unknown size are read in pieces.
+		-- size_bytes is nil, so that the file is copied in chunks.
 		local limited_file = { is_same_as = file.is_same_as, size_bytes = nil, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, data_losses_on_change = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(limited_file, files.File)
 		limited_file.read = function(content_callback) return files.read_whole(limited_file, content_callback) end
 		return limited_file
@@ -297,7 +300,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 					end))
 				elseif entry.discriminator == "file" then
 					operation_sequence.set_current_operation(M.copy_file(limit_file_size(entry.file), { folder = target_folder, name = name }, function(copy_result)
-						-- Of thousands of files, which one it was.
+						-- Names the file, since there can be thousands.
 						if copy_result.discriminator == "failed" then return callback(results.failed(relative_path .. name .. ": " .. copy_result.error_message)) end
 						if copy_result.discriminator ~= "done" then return callback(copy_result) end
 						copied_file_count = copied_file_count + 1
@@ -338,6 +341,8 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 	return operation_sequence.operation
 end
 
+-- remove_with_contents(subfolder, callback): Removes recursively. Stops at the first failure; what was already removed stays removed.
+--   Removes the current content, so if the entity_tag is "", this can be the content of a different folder.
 function M.remove_with_contents(subfolder, callback)
 	--: is(subfolder, Subfolder)
 	--: is(callback, results.ResultCallback(NoValue))
@@ -369,6 +374,8 @@ function M.remove_with_contents(subfolder, callback)
 	return operation_sequence.operation
 end
 
+-- get_unchanged_entry(folder, name, expected_entity_tag, callback): Calls get_entry, but fails if the entity tag differs.
+-- expected_entity_tag: nil accepts any entry.
 function M.get_unchanged_entry(folder, name, expected_entity_tag, callback)
 	--: is(folder, Folder)
 	--: is(name, String)
@@ -381,6 +388,8 @@ function M.get_unchanged_entry(folder, name, expected_entity_tag, callback)
 	end)
 end
 
+-- remove_unchanged_entry(folder, name, expected_entity_tag, callback): Like get_unchanged_entry, but removes the entry, and
+--   folders recursively.
 function M.remove_unchanged_entry(folder, name, expected_entity_tag, callback)
 	--: is(folder, Folder)
 	--: is(name, String)

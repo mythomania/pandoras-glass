@@ -1,16 +1,17 @@
--- A folder on a WebDAV server (net.dav).
+-- A folder on a WebDAV server (net.dav). Links, the executable permission, follow_changes and add_file_in_chunks aren't supported. A PUT
+-- contains the whole file, and most servers don't support partial ones.
 --
---   webdav({ tools, connection, path }) -> a folder.Folder. path: on the server, with "/" at both ends, not escaped
+-- Writes go to a temporary file ".NAME.part-…" in the same folder, which is then moved, because servers may keep incomplete uploads. It
+-- remains if the connection is lost at that moment. Removing a folder removes its content, so the folder is first renamed to such a name.
+-- This prevents others from adding anything after it was found to be empty.
 --
--- Writes go to a temporary file ".NAME.part-..." in the same folder and are then moved, because servers may keep incomplete uploads. If the connection is lost at that moment, the file remains.
--- Removing a folder removes its content, so it's first renamed to such a name, which prevents others from adding anything after it was checked to be empty.
--- Files are removed and renamed only if their ETag is unchanged (If-Match). What can't be detected:
---   Most servers provide nothing that identifies a folder, so another folder in its place counts as the same (entity_tag)
---   Some servers, such as rclone, ignore the condition, and others provide no ETag or a weak one. There, a file that appears between checking and removing is removed, and a file that is
---     renamed by mistake only gets its name back if its size differs
---   What others write just before a file is replaced is lost: some servers always refuse a condition for the target of a MOVE ("If")
---   Where a server can't rename folders, content that is added to one between checking and removing is removed too
--- Writing in pieces isn't possible, because a PUT contains the whole file and most servers don't support partial ones. Links, the executable flag and following changes aren't supported.
+-- Files are only removed and renamed if their ETag is unchanged (If-Match). What can't be detected:
+--   Another folder in place of a folder, because most servers provide nothing that identifies folders.
+--   On servers that ignore the condition, such as rclone, or that provide no ETag or a weak one: a file that appears between checking and
+--     removing is removed, and a different file that was renamed is only renamed back if its size differs.
+--   Changes by others just before a file is replaced. They are lost, because some servers refuse all conditions for the target of a MOVE
+--     ("If").
+--   Where a server can't rename folders: content that is added between checking and removing. It's removed too.
 local dav = require("services.dav")
 local files = require("files.file")
 local folders = require("folders.folder")
@@ -23,10 +24,11 @@ local services = require("net.service")
 
 --: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(EventLoopWithRandom, results.EventLoop)
+-- path: The path on the server, not escaped, with "/" at both ends.
 --: WebdavFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
--- tag: changes with the content. etag: a strong ETag for conditions, or nil
+-- content_tag: Changes with the content. strong_etag: For conditions; nil if the server doesn't provide a strong ETag.
 --: WebdavItem = { path = String, is_folder = Boolean, size_bytes = Number, changed_at_unix_seconds = Optional(Number), content_tag = String, strong_etag = Optional(String) }
 --: LatestWebdavItem = { webdav_item = WebdavItem }
 
@@ -69,7 +71,7 @@ return function(options)
 		return http.escape(path, "/")
 	end
 
-	-- next_(nil) if nothing is there.
+	-- Calls continuation with nil if nothing exists at the path.
 	local function find_item(operation_sequence, path, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence)
 		--: is(path, String)
@@ -81,7 +83,7 @@ return function(options)
 			if not multistatus then return on_error(results_from_responses.error_result_from_outcome(outcome, false)) end
 			local response = multistatus.response and multistatus.response[1]
 			local current_item = response and item_from_response(response)
-			-- The path in the response isn't trusted.
+			-- Don't trust the path in the response.
 			if current_item then current_item.path = path end
 			continuation(current_item)
 		end))
@@ -93,7 +95,7 @@ return function(options)
 		return results.failed(name .. " already exists")
 	end
 
-	-- before: the file to replace, or nil if the name must be free. make: creates the result.
+	-- expected_item: The file to replace, or nil if the name must be available.
 	local function write_file(path, name, content, expected_item, create_result, callback)
 		--: is(path, String)
 		--: is(name, String)
@@ -142,7 +144,7 @@ return function(options)
 		--: returns(results.Failed)
 		return results.failed(name .. " has changed since it was loaded")
 	end
-	-- Compares everything that the server provides.
+	-- Compares everything that the server provides for this type.
 	local function is_unchanged(current_item, expected_item)
 		--: is(current_item, Optional(WebdavItem)); is(expected_item, WebdavItem)
 		--: returns(Boolean)
@@ -154,7 +156,7 @@ return function(options)
 		return { path = path, is_folder = true, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
 	end
 
-	-- before: as it was listed. to: without a "/" at the end
+	-- expected_item: From when the item was listed. new_path: Without "/" at the end, also for folders.
 	local function rename(path, name, expected_item, new_path, new_name, on_error, continuation)
 		--: is(path, String)
 		--: is(name, String)
@@ -173,7 +175,7 @@ return function(options)
 		local operation_sequence = results.create_operation_sequence()
 		find_item(operation_sequence, path, on_error, function(current_item)
 			if not is_unchanged(current_item, expected_item) then return on_error(changed_error(name)) end
-			-- rclone replaces an empty folder at the target even with `overwrite` = "F".
+			-- rclone replaces an empty folder at the target even if `overwrite` is "F".
 			find_item(operation_sequence, new_path, on_error, function(existing_item)
 				if existing_item then return on_error(already_exists_error(new_name)) end
 				local target_path = expected_item.is_folder and new_path .. "/" or new_path
@@ -185,7 +187,7 @@ return function(options)
 					end
 					find_item(operation_sequence, target_path, function() on_error({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved_item)
 						if not moved_item then return on_error({ discriminator = "unclear", error_message = "it was done, but the result doesn't exist" }) end
-						-- The ETag isn't compared, because it may change with a rename.
+						-- Don't compare the ETag, because it may change when an item is renamed.
 						if moved_item.is_folder ~= expected_item.is_folder or moved_item.size_bytes ~= expected_item.size_bytes and not moved_item.is_folder then
 							return operation_sequence.set_current_operation(dav.move(connection, { href = href_from_path(target_path), destination = href_from_path(path), overwrite = "F" }, function(_, restore_outcome)
 								on_error(results.failed(name .. " has changed since it was loaded" .. (restore_outcome.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. new_name)))
@@ -199,7 +201,7 @@ return function(options)
 		end)
 		return operation_sequence.operation
 	end
-	-- Returns nil and calls told if the folder isn't on this server
+	-- If the folder isn't on this server, returns nil and calls on_error later.
 	local function find_destination_path(destination, on_error)
 		--: is(destination, folders.EntryDestination)
 		--: is(on_error, Function({ results.ErrorResult }, {}))
@@ -210,7 +212,7 @@ return function(options)
 		return nil
 	end
 
-	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
+	-- latest_item: Shared with the FileEntry, so that it's informed of changes made through this file.
 	function M.file(name, item, latest_item)
 		--: is(name, String)
 		--: is(item, WebdavItem)
@@ -237,7 +239,7 @@ return function(options)
 					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.expect(false, callback, function(response)
 						--: is(response, dav.Get_gives)
 						local content = response.content or ""
-						-- RFC 9110, section 14.2: a server may ignore `range` and return the whole content.
+						-- RFC 9110, section 14.2: A server may ignore `range` and return the whole content.
 						if #content == item.size_bytes then content = content:sub(start_offset + 1, start_offset + byte_count) end
 						if #content ~= byte_count then return callback(results.failed(name .. " has changed since it was loaded")) end
 						callback(results.success(content))
@@ -291,7 +293,7 @@ return function(options)
 		})
 	end
 
-	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
+	-- listed_name: The name with which the folder was listed; nil if it was opened by path.
 	local function list(path, listed_name, callback)
 		--: is(path, String)
 		--: is(listed_name, Optional(String))
@@ -325,7 +327,6 @@ return function(options)
 		return locations.register_subfolder((path:gsub("/$", "")), folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
 			local operation_sequence, temporary_name = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
 			local temporary_path = path:sub(1, -#name - 2) .. temporary_name .. "/"
-			-- next_: if the folder is empty, otherwise not_so
 			local function check_empty(folder_path, on_error, continuation)
 				--: is(folder_path, String)
 				--: is(on_error, Function({ results.ErrorResult }, {}))
@@ -369,7 +370,7 @@ return function(options)
 		end }))
 	end
 
-	-- name_there: as for list
+	-- listed_name: As for list.
 	function M.folder(path, listed_name)
 		--: is(path, String)
 		--: is(listed_name, Optional(String))
@@ -409,7 +410,7 @@ return function(options)
 					if existing_item then return callback(already_exists_error(name)) end
 					operation_sequence.set_current_operation(dav.mkcol(connection, { href = href_from_path(path .. name .. "/") }, function(_, outcome)
 						if outcome.discriminator == "answer" then callback(results.success(M.create_subfolder_entry(path .. name .. "/", name)))
-						-- RFC 4918, section 9.3.1
+						-- RFC 4918, section 9.3.1: 405 means that something already exists at the path.
 						elseif outcome.discriminator == "refused" and outcome.code == "405" then callback(already_exists_error(name))
 						else callback(results_from_responses.error_result_from_outcome(outcome, true)) end
 					end))

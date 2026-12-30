@@ -1,24 +1,8 @@
--- Folders on other machines, by their addresses (folders.remote_address): keeps one login per machine and user, and says what has become of it.
+-- Opens folders on other machines by their addresses (folders.remote_address), over SFTP. Keeps one login per server, which is the key that
+-- remote_address.server_from_address returns.
 --
---   remote.new({ tools, program, read, changed }) -> Remote
---     program(arguments, token) -> a Reach (net.streams) that starts `ssh` with these arguments. token: what its questions to the person come with, so that
---       whoever answers them knows which machine asks (server_of_token)
---     read: net.sftp's Read. changed(server): the state of a machine is another one
---   Remote:
---     open(text, told) -> a Running: told(the folder.Folder at this address), once the machine has let the person in and has such a folder
---     connect(text): the person wants the server of this address: the next thing that is asked of it logs in. Without it, a server is away ("Not connected") and open tells a
---       folder that says so when it's listed, so that nothing asks for a password by itself, such as a window of the last run
---     folder_at(text) -> a Folder for this address without asking the machine whether there is one, or nil if it isn't an address: what is asked of it fails if there is none
---     folder_of(text) -> the Folder that open told for this address, or nil: for whoever copies with the folders themselves
---     state(server) -> a State. server: remote_address.server_of's
---       is: "none": nothing was asked of it. "connecting": `ssh` runs, and may be asking the person. "there": it answers. "away": why
---     reconnect(server): the next thing that is asked of it starts `ssh` again. Until then, a machine that is away stays away, so that
---       a window that looks again by itself doesn't ask for a password again
---     disconnect(server): ends its login. servers() -> those that anything was asked of
---     server_of_token(token) -> the server, or nil. close(): ends all of them
---
--- `ssh` is the person's own, so their keys, agent and settings (ssh_config(5)) apply, and a name that their settings give a machine is a host. What it is told here: no forwarding of
--- any kind, and to ask the machine every 15 s whether it's still there, so that a connection that is gone is noticed within a minute.
+-- Uses the `ssh` program of the user, so their keys, agent and configuration (ssh_config(5)) apply, and an address can contain a Host from
+-- that configuration. Turns off all forwarding. Checks the connection every 15 s, so that a lost one is noticed within a minute.
 local remote_address = require("folders.remote_address")
 local folders = require("folders.folder")
 local json = require("web.json")
@@ -35,17 +19,33 @@ local M = {}
 --: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(RemoteFoldersDependencies, sftp_folder.EventLoopWithRandom)
 --: extends(RemoteFoldersDependencies, reconnecting_session.EventLoop)
+-- create_ssh_connector(arguments, token): Returns a connector that starts `ssh` with these arguments. token: Identifies the server in the
+--   prompts of this `ssh` (find_server_by_token).
+-- on_server_state_changed(server): Called after each change of a server's state.
 --: RemoteFoldersOptions = { dependencies = RemoteFoldersDependencies, create_ssh_connector = Function({ List(String), String }, { streams.Connector }), protocol_description = sftp.ProtocolDescription, on_server_state_changed = Function({ String }, {}) }
+-- "none": No request was sent yet since the login was allowed. "connecting": `ssh` is running, and may be waiting for the user.
+-- "there": The server answers. "away": Not connected; error_message says why.
 --: ServerState = { discriminator = OneOf("none", "connecting", "there", "away"), error_message = String }
+-- is_login_blocked: Whether requests fail instead of starting `ssh`.
 --: ServerConnection = { token = String, current_state = ServerState, is_login_blocked = Boolean, login_connection = Optional(services.Connection), host = String }
+-- open_remote_folder(address_text, callback): Calls back with the folder once the server has confirmed that it exists. While logins are
+--   blocked, calls back immediately with a folder whose operations fail with the reason.
+-- allow_login(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the user
+--   isn't asked for a password without having requested it, for example by a window that is restored at the start.
+-- reconnect(server): Lets the next request log in again after a connection has ended. A window that refreshes itself doesn't do that.
+-- disconnect(server): Ends the login and blocks further ones.
+-- folder_from_address(address_text): Returns a folder without checking whether it exists, or nil if the address is invalid.
+-- find_opened_folder(address_text): Returns the folder that open_remote_folder returned for this address, or nil.
+-- list_servers(): Returns all servers that were used.
+-- find_server_by_token(token): Returns the server, or nil.
 --: RemoteFolders = { open_remote_folder = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), find_opened_folder = Function({ String }, { Optional(folders.Folder) }), allow_login = Function({ String }, {}), get_server_state = Function({ String }, { ServerState }), reconnect = Function({ String }, {}), disconnect = Function({ String }, {}), list_servers = Function({}, { List(String) }), find_server_by_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
 
 local NOT_REQUESTED = { discriminator = "none", error_message = "" } --: is(NOT_REQUESTED, ServerState)
 local NO_FIELDS = {} --: is(NO_FIELDS, Map(String, json.Json))
--- S_IFMT and S_IFDIR of POSIX, as folders.sftp has them.
+-- POSIX file modes: the ranges of S_IFMT, and S_IFDIR.
 local FILE_TYPE_LIMIT, PERMISSION_LIMIT, DIRECTORY_TYPE = 0x10000, 0x1000, 0x4000
 
--- What `ssh` says last when it gives up, as a sentence. The text is OpenSSH's own (sshconnect.c, sshconnect2.c, ssh.c).
+-- Converts the last message of `ssh` into a sentence. The texts are those of OpenSSH (sshconnect.c, sshconnect2.c, ssh.c).
 local function message_from_ssh_error(error_message, host)
 	--: is(error_message, String); is(host, String)
 	--: returns(String)
@@ -60,7 +60,7 @@ local function message_from_ssh_error(error_message, host)
 	return "The connection to “" .. host .. "” ended: " .. ssh_message
 end
 
--- A stream that tells when it has ended, whoever reads it.
+-- A stream that calls `ended` when a read finds that it has ended.
 local ObservedStream = {}
 ObservedStream.__index = ObservedStream
 function ObservedStream:read(max)
@@ -115,9 +115,10 @@ function M.new(options)
 		if known_server and connection then return known_server, connection end
 		local token = (event_loop.random(16):gsub(".", function(random_byte) return ("%02x"):format(random_byte:byte() or 0) end))
 		local ssh_connector = options.create_ssh_connector(ssh_arguments_from_address(address), token)
-		-- Nobody is asked to log in before the person has said so (connect), so a window of the last run comes back without a question.
+		-- Blocked until allow_login is called.
 		local new_server = { token = token, current_state = { discriminator = "away", error_message = "Not connected to “" .. address.host .. "”." }, is_login_blocked = true, login_connection = nil, host = address.host } --: is(new_server, ServerConnection)
-		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.reconnecting_session), and here the person says when.
+		-- Creates a new connection for each login, because a failed one waits longer and longer before it reconnects
+		-- (net.reconnecting_session). Here the user decides when to reconnect.
 		local function create_login_connection()
 			--: returns(services.Connection)
 			local is_current = true
@@ -159,7 +160,7 @@ function M.new(options)
 				new_server.login_connection = login_connection
 			end
 			return login_connection.call(operation, arguments, { on_partial_result = call_listener.on_partial_result, progress = call_listener.progress, on_ended = function(outcome)
-				-- Both mean that the machine itself has answered.
+				-- In both cases the server itself has answered.
 				local has_answered = outcome.discriminator == "answer" or outcome.discriminator == "refused"
 				if has_answered and not new_server.is_login_blocked then set_server_state(server_name, new_server, { discriminator = "there", error_message = "" }) end
 				if outcome.discriminator == "not now" and new_server.current_state.discriminator == "away" then return call_listener.on_ended({ discriminator = "not now", error_message = new_server.current_state.error_message, after_ms = nil }) end
@@ -170,7 +171,7 @@ function M.new(options)
 		return new_server, server_connection
 	end
 
-	-- The folder at a path of the server of this address. All of one server come from one call of folders.sftp, which only moves things between its own.
+	-- Creates all folders of a server with the same function of folders.sftp_folder, because entries can only be moved between those.
 	local function get_folder(address, connection, path)
 		--: is(address, remote_address.RemoteAddress); is(connection, services.Connection); is(path, String)
 		--: returns(folders.Folder)
@@ -196,7 +197,7 @@ function M.new(options)
 		local address, error_message = remote_address.parse_address(text, true)
 		if not address then return results.deliver_later(event_loop, callback, results.failed(error_message or "Not a valid address.")) end
 		local server, connection = get_server(address)
-		-- While it's away, the folder is told without asking: what is asked of it says why not, and goes on after reconnect.
+		-- Doesn't check the folder. Its operations fail with the reason, and work after reconnect.
 		if server.is_login_blocked then return results.deliver_later(event_loop, callback, results.success(get_folder(address, connection, address.path == "" and "." or address.path))) end
 		local is_finished, call = false, nil --: is(call, Optional(services.Call))
 		local function report_failure(outcome, folder_label)
@@ -210,7 +211,7 @@ function M.new(options)
 			if outcome.discriminator == "broken" then return callback(results.failed("Can't open “" .. folder_label .. "”: " .. outcome.error_message)) end
 			callback(results.failed("Can't open “" .. folder_label .. "”: the answer can't be understood"))
 		end
-		-- The path as the machine has it, so that a folder that is renamed or left is found from its top.
+		-- Resolves the path on the server, so that parent folders are known by their real names.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { on_ended = function(outcome)
 			if is_finished then return end
 			local first_item = outcome.discriminator == "answer" and (schema.items(outcome.value) or {})[1] or nil

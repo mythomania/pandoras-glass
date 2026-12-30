@@ -1,20 +1,17 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, outline, glance, close() }. outline(path, told): what is there, with little about each, for long lists; told(Outline) or told(nil, why)
---     glance(path, most, told): how many names there are that aren't hidden, and the first of them by name.
---     measure(path, share, most_depth, hear) -> stop(): what takes up the space below the folder there, as disks.disk_usage's walk tells it, measured by the disk's process
--- copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
---     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of worker_process.lua. watch(path, heard) -> stop, or nil and why,
---     heard: files.file_system's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
---     met(path, status): called for every entry that a folder gives, with the path that it's at
+-- get_folder gives access to every file, so only pass DiskFolders to the part of a program that grants access. Pass Folders to all others.
 --
--- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
--- The disk is waited for by other processes, one at a time for each `at` (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
--- apply to exactly the listed item; files.disk_worker_tasks lists the remaining race conditions. A change that was sent to the process can't be stopped, so on an unreachable disk its result
--- comes once the disk is back. Only starting to follow changes blocks the program itself.
--- Replaced files keep their permissions, new ones get 0644, and links are never followed.
--- Properties are extended attributes, "user.NAME" for other programs (files.text_properties), with texts of any bytes. Programs that change the file in place keep them, but some others lose
--- them.
+-- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of follow_changes blocks
+-- this process. A change that was already sent can't be canceled, so on an unreachable disk its result comes when the disk is available
+-- again.
+--
+-- Operations apply to exactly the listed item; files.disk_worker_tasks lists the remaining race conditions. Writes go to a temporary file
+-- ".NAME.part-…" in the same folder, which remains if the program is killed. Replaced files keep their permissions, and new ones get 0644.
+-- Links are never followed.
+--
+-- Properties are extended attributes, which other programs see as "user.NAME" (files.text_properties). Their texts can contain any bytes.
+-- Programs that change the file in place keep them, but some others lose them.
 local file_system = require("files.file_system")
 local process_protocol = require("library_process.protocol")
 local worker_process = require("worker_process")
@@ -28,31 +25,46 @@ local property = require("search.property")
 local results = require("results")
 local disk_usage = require("disks.disk_usage")
 
+-- on_entry_found(path, status): Called for every entry that is listed or found.
+-- is_low_priority: For work in the background.
+-- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, follow_changes isn't supported.
 --: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Operation = results.Operation
--- By number: name, whether it's a folder, bytes and time of the last change of a file, or that of a folder. mark: another text once anything about it is different. entry(i): as list has it
+-- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
+-- changed_at_unix_seconds_by_index: Only for files and folders.
+-- version_tags: Texts that change when anything about the entry changes.
+-- find_entry_at_index(index): Returns the entry as `list` does.
 --: CompactListing = { names = List(String), is_folder_by_index = Map(Number, Boolean), size_bytes_by_index = Map(Number, Number), changed_at_unix_seconds_by_index = Map(Number, Number), is_hidden_by_index = Map(Number, Boolean), version_tags = List(String), find_entry_at_index = Function({ Number }, { Optional(folders.Entry) }) }
+-- count: The number of entries that aren't hidden. names: The first of them by name.
 --: FolderSummary = { count = Number, names = List(String) }
 --: CompactReaders = { list_compactly = Function({ Function({ Optional(CompactListing), String }, {}) }, {}), summarize = Function({ Number, Function({ Optional(FolderSummary), String }, {}) }, {}) }
--- mark: of an Outline, "": whatever has the name now; "file": any file. to_name: "": its own, with a number if that is taken
 --: local NoValue = results.NoValue
 --: local Value = process_protocol.Value
 --: local Status = file_system.Status
 --: KnownFile = { path = String, identity = String, status = Status }
 --: LatestStatus = { status = Status }
--- "outermost": a root that a user chose by path, whatever is there now
+-- "outermost": A folder that was opened by path; operations apply to any folder there. "listed": Only to the folder with this status.
 --: FolderReference = OneOf({ discriminator = "outermost", path = String }, { discriminator = "listed", path = String, status = Status })
 --: KnownFolder = { identity = String, status = Status }
 
--- Bytes per message.
 local MAX_MESSAGE_BYTES = 4 * 2 ^ 20
 local RETRY_MS = 1000
--- How long reading a list goes on before others have their turn.
+-- How long unpacking a list can take before other work gets a turn.
 local MAX_TURN_MS = 8
--- How often a measuring says what it has so far (ms).
+-- How often measure_disk_usage reports its progress.
 local PROGRESS_INTERVAL_MS = 400
 local NONE = process_protocol.NONE
 
+-- copy(entry, destination, callback, is_move): Copies a file or folder with all metadata and links, in a separate process. Returns nil if
+--   the entry or the destination isn't from these DiskFolders. The copy is called "NAME.part" until it's complete. If copying a folder
+--   fails or is canceled, this remains. Reports the number of copied files, or the bytes for a single file.
+-- is_move: Moves between file systems, which move_to can't do. Removes the originals once everything was copied, and otherwise the copy
+--   (files.disk_worker_tasks).
+-- move_all(source_folder_path, destination_folder_path, requests, callback): Moves the entries in this order and stops at the first
+--   failure. Calls back with the new names and version tags of the moved ones, and with an error message or "".
+-- read_compact_listing, read_folder_summary: Call back with nil and an error message if they fail.
+-- measure_disk_usage(path, min_share, max_depth, callback): Measures as disks.disk_usage does, but in the process for disk access. Calls
+--   back repeatedly until State.is_finished. Returns a function that stops it.
 --: DiskFolders = {
 --:   get_folder = Function({ String }, { folders.Folder }),
 --:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
@@ -67,7 +79,7 @@ return function(options)
 	--: is(options, DiskFoldersOptions)
 	local acquire_disk_client, close_disks = disks({ start = options.start, schedule = options.schedule, now_ms = options.now_ms, is_low = options.is_low_priority })
 	local event_loop = { now_ms = options.now_ms, schedule = options.schedule } --: is(event_loop, results.EventLoop)
-	-- The locations of all returned folders, for moving items into them.
+	-- Contains all returned folders, so that entries can be moved into them.
 	local references_by_folder = weak_map() --: is(references_by_folder, Map(folders.Folder, FolderReference))
 	local known_files_by_file = weak_map() --: is(known_files_by_file, Map(files.File, KnownFile))
 	local paths_by_file_entry = weak_map() --: is(paths_by_file_entry, Map(folders.FileEntry, String))
@@ -84,7 +96,7 @@ return function(options)
 		return (known_file.status.hard_link_count > 1 or other_known_file.status.hard_link_count > 1) and known_file.status.number == other_known_file.status.number and known_file.status.device == other_known_file.status.device
 	end
 
-	-- Must use the same fields as disk_work's comparison. folders.entity_tags reads it.
+	-- Must use the same fields as the comparison in files.disk_worker_tasks. folders.entity_tags parses this format.
 	local function entity_tag_from_status(status)
 		--: is(status, Status)
 		--: returns(String)
@@ -113,7 +125,7 @@ return function(options)
 			end)
 		end
 
-		-- Read-only operations can be stopped at any time, because their outcome doesn't matter.
+		-- Read-only tasks can be canceled at any time, because their result can be ignored.
 		local function run_read_only(start_task, callback)
 			--: is(start_task, Function({ results.ResultCallback(T) }, {}))
 			--: is(callback, results.ResultCallback(T))
@@ -129,7 +141,7 @@ return function(options)
 			return { cancel = function() results.deliver_later(event_loop, finish, { discriminator = "stopped" }) end }
 		end
 
-		-- The arguments that identify a folder for disk_work.
+		-- Returns the two arguments that identify a folder in files.disk_worker_tasks.
 		local function arguments_from_reference(folder_reference)
 			--: is(folder_reference, FolderReference)
 			--: returns(String, Value)
@@ -142,7 +154,7 @@ return function(options)
 			return folder_reference.path .. (folder_reference.path:sub(-1) == "/" and "" or "/") .. name
 		end
 
-		-- before: the expected state of the file; nil: any, which only File.read may use
+		-- expected_status: nil accepts any file at this path, which is only allowed for File.read.
 		local function read(path, expected_status, start_offset, requested_byte_count, callback)
 			--: is(path, String)
 			--: is(expected_status, Optional(Status))
@@ -188,7 +200,8 @@ return function(options)
 			return { cancel = function() end }
 		end
 
-		-- how, given: "begin" or "begin_again" of disk_work, and its arguments. make: creates the result.
+		-- task_name, arguments: The task of files.disk_worker_tasks that creates the temporary file: "begin" for a new file, "begin_again" to
+		--   replace one.
 		local function open_writer(task_name, arguments, create_result, on_error, continuation)
 			--: is(task_name, OneOf("begin", "begin_again"))
 			--: is(arguments, List(Value))
@@ -251,7 +264,7 @@ return function(options)
 			end
 		end
 
-		-- Fails for invalid names, after this function has returned.
+		-- If the name is invalid, calls back with an error after this function has returned.
 		local function run_if_name_valid(name, callback, continuation)
 			--: is(name, String)
 			--: is(callback, Function({ results.ErrorResult }, {}))
@@ -264,7 +277,7 @@ return function(options)
 			return { cancel = function() end }
 		end
 
-		-- before: the status when it was listed
+		-- expected_status: From when the item was listed.
 		local function rename(path, expected_status, destination_folder, destination_name, callback, continuation)
 			--: is(path, String)
 			--: is(expected_status, Status)
@@ -280,7 +293,7 @@ return function(options)
 			end)
 			return { cancel = function() end }
 		end
-		-- Renames within the current parent folder, whichever that is.
+		-- Accepts any folder that is at the parent path now.
 		local function rename_in_folder(path, name, expected_status, new_name, callback, continuation)
 			--: is(path, String); is(name, String); is(expected_status, Status); is(new_name, String)
 			--: is(callback, Function({ results.ErrorResult }, {}))
@@ -306,7 +319,7 @@ return function(options)
 			end)
 		end
 
-		-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
+		-- latest_status: Shared with the FileEntry, so that it's informed of changes made through this file.
 		function M.file(path, name, status, latest_status)
 			--: is(path, String)
 			--: is(name, String)
@@ -361,7 +374,7 @@ return function(options)
 				--: returns(Function({ property.Property, results.ResultCallback(NoValue) }, { Operation }))
 				return function(changed_property, callback)
 				local _, error_message = text_properties.write(changed_property)
-				-- A property that can't be stored doesn't exist, so removing it succeeds.
+				-- A property that can't be stored can't exist either, so removing it succeeds.
 				if error_message or changed_property.discriminator ~= "text" then return results.deliver_later(event_loop, callback, change_type == "remove" and results.success_without_value or results.failed(error_message or "")) end
 				return run_change("change_properties", { path, disk_worker_tasks.to_value(status), change_type, changed_property.name, changed_property.text }, callback)
 			end end
@@ -397,7 +410,7 @@ return function(options)
 				end), callback) end
 			end
 			local file_entry = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = entity_tag_from_status(status), name = name, file = file, known_hard_link_count = status.hard_link_count, break_hard_link = break_hard_link,
-				has_same_path = function(other_placed_file) return paths_by_file_entry[other_placed_file] == path end,
+				has_same_path = function(other_file_entry) return paths_by_file_entry[other_file_entry] == path end,
 				remove = function(callback)
 					run_task("remove", { path, disk_worker_tasks.to_value(latest_status.status) }, true, callback, function()
 						identities.removed(path)
@@ -438,7 +451,7 @@ return function(options)
 			return subfolder
 		end
 
-		-- Of what is neither a file nor a folder.
+		-- For links and other entries.
 		local function create_remover(path, status)
 			--: is(path, String)
 			--: is(status, Status)
@@ -467,7 +480,7 @@ return function(options)
 							steady_listener.on_interrupted("there were too many changes at once")
 							return steady_listener.on_started({ can_have_missed_events = true })
 						end
-						-- Not what is being written, which gets another name once it's there; nor the folder itself.
+						-- Skips temporary files, whose final name is reported once they are complete, and events of the folder itself.
 						if entry_name ~= "" and not entry_name:find("^%..*%.part%-%x+$") then steady_listener.on_event(entry_name) end
 					end)
 					if not stop_new_watch then
@@ -481,7 +494,7 @@ return function(options)
 						is_first_start = false
 					end
 					if folder_reference.discriminator == "outermost" then return report_started() end
-					-- It was found by its path.
+					-- The watch was started by path, so check that it's still the listed folder.
 					run_task("is_there", { path, disk_worker_tasks.to_value(folder_reference.status) }, false, function(error_result)
 						if is_canceled or stop_watching ~= stop_new_watch then return end
 						stop_new_watch()
@@ -550,7 +563,6 @@ return function(options)
 					local packed_text_index = 0
 					local function unpack_next_texts()
 						--: returns()
-						-- For a few ms, then others have their turn.
 						local turn_end_ms = event_loop.now_ms() + MAX_TURN_MS
 						while packed_text_index < #packed_texts do
 							packed_text_index = packed_text_index + 1
@@ -593,8 +605,10 @@ return function(options)
 						run_task("list", { folder_path, folder_status }, false, finish, function(values)
 							local item_list = values[1]
 							local packed_texts = type(item_list) == "table" and item_list.discriminator == "items" and item_list.items or {} --: is(packed_texts, List(Value))
-							-- In parts, since what is kept of an entry while it can be used is about 5 KB, and making one takes some 25 µs: a part ends after TURN_MS, so that a folder
-							-- with many names doesn't hold up everything else. from: where in the i-th packed text it goes on; values: that text unpacked.
+							-- Creates entries in pages of at most MAX_TURN_MS, because each takes about 25 µs and 5 KB. A folder with many names would
+							-- block everything else otherwise.
+							-- start_index: The position in the unpacked text where this page begins.
+							-- unpacked_values: The text at packed_text_index, if it's already unpacked.
 							local function create_page(packed_text_index, start_index, unpacked_values)
 								--: is(packed_text_index, Number); is(start_index, Number); is(unpacked_values, Optional(List(Value)))
 								--: returns(results.Success(results.ListPage(folders.Entry)))
@@ -660,7 +674,6 @@ return function(options)
 		return M.folder({ discriminator = "outermost", path = root_path })
 	end
 
-	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
 	local function copy(entry, destination, callback, is_move)
 		--: is(is_move, Optional(Boolean))
 		--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination)
@@ -724,12 +737,10 @@ return function(options)
 		return { cancel = function() is_cancel_requested = true end, subscribe_to_progress = operation_sequence.operation.subscribe_to_progress }
 	end
 
-	-- As space_use.walk, in the process of the disk. With what it has so far every USES_MS, as that is all that it keeps.
 	local function measure_disk_usage(path, min_share, max_depth, callback)
 		--: is(path, String); is(min_share, Number); is(max_depth, Number); is(callback, Function({ disk_usage.State }, {}))
 		--: returns(Function({}, {}))
 		local disk, is_finished, reported_at_ms = acquire_disk_client(), false, options.now_ms()
-		-- What the disk's process calls the pass while it has one.
 		local measurement_id = nil --: is(measurement_id, Optional(Value))
 		disk.acquire()
 		local function finish(state)
@@ -767,11 +778,11 @@ return function(options)
 					end
 					local state = { entries = usage_entries, files = file_count, bytes = bytes, is_finished = values[1] == true, error_message = nil } --: is(state, disk_usage.State)
 					if state.is_finished then return finish(state) end
-					-- Asked before they are heard, and without them: the disk's process answers when a step's time has passed, and goes on by itself meanwhile.
+					-- Sent before the callback, and without requesting entries, so that the process can continue measuring during the callback.
 					reported_at_ms = options.now_ms()
 					measure_next_step()
 					callback(state)
-					-- From here, so that hearing them takes at most as long as not hearing them, however many there are.
+					-- The interval starts after the callback, so that a slow callback still leaves time for measuring.
 					reported_at_ms = options.now_ms()
 				end)
 			end
@@ -780,7 +791,7 @@ return function(options)
 		return function()
 			if is_finished then return end
 			is_finished = true
-			-- Before the process is let go, so that it's the one that hears it: the pass goes on by itself there.
+			-- Has to be sent before the disk is released, so that it reaches the process that is measuring.
 			if measurement_id then disk.ask("stop_measuring", { measurement_id }, function() end) end
 			disk.release()
 		end
