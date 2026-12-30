@@ -287,9 +287,14 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     The user's form for a function that returns in several ways is a line for each: `returns(Song, Nil)` and `returns(Nil, String)`, "as long as they're compatible with each other".
     That is "probably": as many values on each line, and the values tell which line it was. So once `song` is checked, the checker knows what `why` is. `Nil` is "clearly a type"; it doesn't exist yet.
     Open: whether failures are returned like this, too, instead of as a `OneOf`. The user: "idk about having DUs but i guess this specifically is a decently standard pattern in lua".
-  - An error is never a string ("why would errors ever be strings"). What tells errors apart is a plain field; by the metatable is "so hacky". `is` as the name of that field isn't standard, and it's
-    the word for `is(x, T)` already. The assistant's choice, after an "idk?": `kind`. Our code has four names for it today, about 8,200 `is = "..."`, 1,700 `kind`, 440 `type` and 20 `tag`, and `type` often
-    holds something else, such as a `Type`. Renaming waits for the vocabulary. Open: whether what's in the field may be a string.
+  - An error is never a string ("why would errors ever be strings"), and neither is what tells errors apart. That is a plain field; by the metatable is "so hacky". What's in the field is
+    declared once and referred to; the assistant's idea: an empty table, as each is equal only to itself. Our code has four names for the field today, about 8,200 `is = "..."`, 1,700 `kind`,
+    440 `type` and 20 `tag`. The assistant's conclusion from the next point: `discriminator`, first said by the user as a joke. The user hasn't said yes to it.
+  - What names are for, December 30: that whoever reads the code, mostly an LLM, gets it right from the words alone and doesn't have to guess or go and look. "the names have to be *correct*,
+    forcing ambiguity due to a reader not knowing makes no sense". So things that mean something different have different names, and things that mean the same have the same one. How common, how long or
+    how much used elsewhere a word is doesn't count.
+  - `type` alone is ambiguous until it's defined, as in everyday language anything can be a type of something. The assistant's definition: it says which values something can have. By that a field
+    of a C struct has a `type`, and a mounted disk doesn't: `"ext4"` is the format of its file system. Renaming waits for the vocabulary.
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
