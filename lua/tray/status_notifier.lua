@@ -45,7 +45,9 @@ return function(open_bus, id, process_number, soon)
 	local own = { show_icon = function(what)
 		shown_count = shown_count + 1
 		local bus, is_over, token = open_bus(), false, nil --: is(token, Optional(String))
-		local pixmaps = nil --: is(pixmaps, Optional(values.Value))
+		local each = {} --: is(each, List(values.Value))
+		for i, picture in ipairs(what.icon_pictures) do each[i] = pixmap(picture) end
+		local pixmaps = values.items(each)
 		-- Once the answer is on its way: what is asked for may remove the icon.
 		local function later(f)
 			--: is(f, Function({ Optional(String) }, {}))
@@ -71,15 +73,8 @@ return function(open_bus, id, process_number, soon)
 			ContextMenu = done, SecondaryActivate = done, Scroll = done,
 		} --: is(methods, Map(String, connections.Serve))
 		local item = served_object({ { interface_name = ITEM, described_members = METHODS, served_methods = methods, served_properties = function()
-			local all = pixmaps
-			if not all then
-				local each = {} --: is(each, List(values.Value))
-				for i, picture in ipairs(what.icon_pictures()) do each[i] = pixmap(picture) end
-				all = values.items(each)
-				pixmaps = all
-			end
 			return { { served_name = "Category", served_value = text("ApplicationStatus") }, { served_name = "Id", served_value = text(id) }, { served_name = "Title", served_value = text(what.icon_title) }, { served_name = "Status", served_value = text("Active") },
-				{ served_name = "WindowId", served_value = values.variant("i", values.number(0)) }, { served_name = "IconName", served_value = text("") }, { served_name = "IconPixmap", served_value = values.variant("a(iiay)", all) },
+				{ served_name = "WindowId", served_value = values.variant("i", values.number(0)) }, { served_name = "IconName", served_value = text("") }, { served_name = "IconPixmap", served_value = values.variant("a(iiay)", pixmaps) },
 				{ served_name = "ToolTip", served_value = values.variant("(sa(iiay)ss)", values.items({ values.text(""), values.items({}), values.text(what.icon_title), values.text("") })) },
 				{ served_name = "ItemIsMenu", served_value = values.variant("b", values.flag(false)) }, { served_name = "Menu", served_value = values.variant("o", values.text(MENU_PATH)) } }
 		end } })
@@ -96,10 +91,7 @@ return function(open_bus, id, process_number, soon)
 		local stop = watcher.there(function(is_there)
 			if is_there and not is_over then watcher_made.call.RegisterStatusNotifierItem(watcher.object(WATCHER_PATH), name, OPTIONS, function() end) end
 		end)
-		return { items_changed = function() if not is_over then menu_changed() end end, picture_changed = function()
-			pixmaps = nil
-			if not is_over then bus.signal(PATH, ITEM, "NewIcon", "", function() end) end
-		end, remove_icon = function()
+		return { items_changed = function() if not is_over then menu_changed() end end, remove_icon = function()
 			if is_over then return end
 			is_over = true
 			stop()

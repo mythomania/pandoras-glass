@@ -20,7 +20,7 @@ return function(c, memory, turns, now_ms)
 		local function draw()
 			--: returns()
 			local best = nil --: is(best, Optional(tray.TrayPicture))
-			for _, one in ipairs(what.icon_pictures()) do if one.picture_side == SIDE or not best then best = one end end
+			for _, one in ipairs(what.icon_pictures) do if one.picture_side == SIDE or not best then best = one end end
 			if not best then return end
 			local size = best.picture_side
 			local bytes = memory.Bytes(size * size * 4)
@@ -57,7 +57,7 @@ return function(c, memory, turns, now_ms)
 			local id = shown[now - c.WIN_TRAY_CHOSEN]
 			if id then what.item_chosen(id, nil) end
 		end)
-		return { items_changed = function() end, picture_changed = function() if not is_over then turns.wake(draw, now_ms()) end end, remove_icon = function()
+		return { items_changed = function() end, remove_icon = function()
 			if is_over then return end
 			is_over = true
 			stop()

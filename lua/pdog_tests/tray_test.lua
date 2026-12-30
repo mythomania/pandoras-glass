@@ -1,8 +1,8 @@
 -- The icon in the tray over D-Bus (tray.status_notifier), without a bus, and the app's entry in the applications menu (applications.own_entry), without a disk.
 local entries = require("programs.desktop_entry")
+local icon_file = require("pdog.icon_file")
 local own_entries = require("applications.own_entry")
 local status_notifier = require("tray.status_notifier")
-local tray_picture = require("pdog.tray_picture")
 local types = require("dbus.types")
 local values = require("dbus.values")
 local wire = require("dbus.wire")
@@ -47,7 +47,7 @@ local ITEM, MENU = "/StatusNotifierItem", "/StatusNotifierItem/Menu"
 local function shown(items)
 	local made, heard, waiting = made_up_bus(), {}, {}
 	local icon = status_notifier(function() return made.bus end, "pdog", 7, function(f) waiting[#waiting + 1] = f end).show_icon({ icon_title = "T", menu_items = function() return items end,
-		icon_pictures = function() return { { picture_side = 1, argb_pixels = { 0x80010203 } } } end,
+		icon_pictures = { { picture_side = 1, argb_pixels = { 0x80010203 } } },
 		icon_pressed = function(token) heard[#heard + 1] = "pressed " .. tostring(token) end, item_chosen = function(id, token) heard[#heard + 1] = id .. " " .. tostring(token) end })
 	return made, icon, heard, function()
 		local now = waiting
@@ -125,14 +125,27 @@ function M.the_menu_keeps_its_numbers()
 	eq(trouble, "org.freedesktop.DBus.Error.InvalidArgs")
 end
 
-function M.the_picture_has_one_color()
-	local pixels, filled = tray_picture(16, 255, 0, 0), 0
-	eq(#pixels, 256)
-	for _, pixel in ipairs(pixels) do
-		assert(pixel == 0 or pixel % 2 ^ 24 == 0xFF0000)
-		if pixel >= 0xFF000000 then filled = filled + 1 end
+local function icon_bytes(bits)
+	local function number(value, size)
+		local out = {}
+		for i = 1, size do out[i], value = string.char(value % 256), math.floor(value / 256) end
+		return table.concat(out)
 	end
-	assert(filled > 40, filled)
+	local rows = "\5\6\7\8\9\10\11\12" .. "\1\2\3\128\0\0\0\0"
+	local bitmap = number(40, 4) .. number(2, 4) .. number(4, 4) .. number(1, 2) .. number(bits, 2) .. ("\0"):rep(24) .. rows .. ("\0"):rep(8)
+	return number(65536, 4) .. number(2, 2) .. ("\0"):rep(12) .. number(38, 4) .. ("\0"):rep(12) .. number(38 + #bitmap, 4) .. bitmap .. "\137PNG"
+end
+
+function M.the_pictures_come_from_the_icon_file()
+	local all = icon_file(icon_bytes(32))
+	eq(#all, 1)
+	eq(all[1].picture_side, 2)
+	eq_all(all[1].argb_pixels, { 0x80030201, 0, 0x08070605, 0x0C0B0A09 })
+	for _, broken in ipairs({ "", "x", icon_bytes(24), icon_bytes(32):sub(1, 80) }) do
+		local none, why = icon_file(broken)
+		eq(none, nil)
+		assert(why)
+	end
 end
 
 local function made_up_disk(there)
@@ -144,30 +157,35 @@ local function entry(there, folder)
 end
 local FILE = "/apps/pdog.desktop"
 
-function M.its_color_follows_the_desktop_and_the_setting_takes_it_away()
-	local follow, shown, changes, removed = nil, nil, 0, 0
-	local start = require("pdog.starting.tray")({ show_icon = function(what)
-		shown = what
-		return { items_changed = function() end, picture_changed = function() changes = changes + 1 end, remove_icon = function() removed = removed + 1 end }
-	end }, { follow = function(told) follow = told end }, "T", function() return {} end, function() end, function() end)
-	local function ink()
-		local most = 0
-		for _, pixel in ipairs(shown.icon_pictures()[1].argb_pixels) do if pixel >= 0xFF000000 then most = math.max(most, pixel % 256) end end
-		return most
-	end
-	follow({ desktop = { tray_icon = { value = true } } })
-	eq(shown, nil)
-	start.begin_showing()
-	eq(ink(), 128)
-	start.shade_changed(true)
-	eq(ink(), 240)
-	start.shade_changed(true)
-	eq(changes, 1)
-	start.shade_changed(false)
-	eq(ink(), 40)
-	eq(removed, 0)
-	follow({ desktop = { tray_icon = { value = false } } })
-	eq(removed, 1)
+local function started(bytes)
+	local follow, own = nil, { shown = 0, removed = 0, said = {} }
+	own.start = require("pdog.starting.tray")({ show_icon = function()
+		own.shown = own.shown + 1
+		return { items_changed = function() end, remove_icon = function() own.removed = own.removed + 1 end }
+	end }, { follow = function(told) follow = told end, change = function() own.set(true) end }, "T", function() return bytes, not bytes and "no such file" or nil end, function(text) own.said[#own.said + 1] = text end,
+		function() return {} end, function() end, function() end)
+	function own.set(is_on) follow({ desktop = { tray_icon = { value = is_on } } }) end
+	return own
+end
+
+function M.the_setting_takes_it_away()
+	local own = started(icon_bytes(32))
+	own.set(true)
+	eq(own.shown, 0)
+	own.start.begin_showing()
+	eq(own.shown, 1)
+	own.set(false)
+	eq(own.removed, 1)
+	eq(#own.said, 0)
+end
+
+function M.without_its_file_there_is_none_and_the_log_says_why()
+	local own = started(nil)
+	own.set(true)
+	own.start.begin_showing()
+	eq(own.shown, 0)
+	eq_all(own.said, { "Can't show the tray icon: no such file" })
+	eq(own.start.icon_switch.change_to(true), own.said[1])
 end
 
 function M.the_entry_follows_a_folder_that_was_moved()

@@ -421,10 +421,9 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 
 ## The tray icon (December 30, 2026)
 
-- **One color or glass.** Taken: one color, the same shape. The glass one can hardly be seen on a light bar.
+- **One color or glass.** Decided: "nah the transparent stuff for the tray plz". The approved glass icon as it is, on every bar.
 - **What is in its menu.** Taken: “Search files and actions…”, “Shelf”, “Take a screenshot”, “Hide all windows” (or “Show all windows”), and below a line “Hide tray icon” and “Quit”. A press opens the search window, or closes it.
 - **On from the start.** Taken: yes, as the app "shouldn't it have a tray item". It doesn't make the app stay after its last window.
-- **Its color on a bar that isn't as dark as the desktop** is wrong: nobody says what color the bar has. Taken: it follows the desktop.
 
 ## Tabs (December 27, 2026)
 
