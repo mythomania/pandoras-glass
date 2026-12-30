@@ -16,6 +16,9 @@ It has no ending of its own. For each folder that is opened, and each file that 
 fields that one of the formats needs (`mechvibes_pack.may_be_pack`). A folder on another computer costs one more question to it. Mechvibes itself takes a `config.json` in any folder of a ZIP; here such a ZIP opens as an archive, and the folder in it
 as the pack.
 
+Measured for what is no pack: 0.2 to 1.6 ms for a folder on the disk, also with 20,000 files in it, and 3 to 4 ms with a `config.json` of 900 KB. A small ZIP opens in 17 to 24 ms with the question and in 16 to 21 ms without it, as its list of files is
+kept for the archive's own view. A folder on another computer wasn't measured.
+
 ## The two formats
 
 Read in <https://github.com/hainguyents13/mechvibes> (MIT) at commit `a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2`. The second is described in `docs/soundpack-config-v2.md` there. For the first no description was found; what is said of it is what
