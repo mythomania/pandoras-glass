@@ -1,9 +1,9 @@
--- Asks a program for its help, and that of each command that this names, and keeps the answers for show_description.lua and write_lua.lua:
+-- Saves the help texts of a program and its subcommands, for show_description.lua and write_lua.lua:
 --
 --   bin/luajit lua/commands/from_manuals/record_help.lua DIRECTORY NAME PROGRAM [ARGUMENT]...
 --
--- PROGRAM: what to run for NAME, best something that shuts it in. This runs the program, so it's only for one that is known to do
--- nothing else when asked like this. data/commands/known.lua says how it's asked.
+-- PROGRAM: The command that runs NAME, preferably in a sandbox. It is executed, so use this only for programs that do nothing but print
+-- their help when called like this. data/commands/known.lua specifies how to call them.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local description_reader = modules.require("commands.description_reader")

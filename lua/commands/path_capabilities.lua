@@ -1,13 +1,16 @@
--- Files and directories that somebody was handed. A program gets a path as text, and with it whatever the user may do there. So
--- a path that is to be given to one is a Place: only who holds places() can make one, and a place only leads further down.
+-- A path together with the right to read or write there. A program gets paths as text and can use them with all rights of the user, so
+-- whatever is passed to one has to be a PathCapability. Only the owner of an issuer can create one for any path. From an existing
+-- capability, only paths inside it can be derived.
 --
---   places() -> { give, is_given }
---   give(path, access) -> a Place; path: absolute, access: "read" or "write", which includes reading
---   is_given(place) -> whether give or a child made it, and nobody else
---   Place: { path, root, access }; root: what was given, which path is in
---     child(name) -> the Place of that name in it, which doesn't have to exist, or nil if the name leads out. A program that is shut in and given this gets all of root, as it can need what is
---       beside it
---     only(name, access) -> the same, but it's a root of its own: such a program gets nothing beside it. It has to exist by then. access: "read", or "write" if this one has that; otherwise nil
+-- path_capabilities(): Returns a new issuer.
+--   issue_capability(path, access): Returns a PathCapability. path: absolute, otherwise an error is raised. access: "write" includes
+--     reading.
+--   is_issued_capability(path_capability): Returns whether this issuer created it, or it was derived from one that it created.
+-- PathCapability: { path, root_path, access }. A sandboxed program can access everything in root_path, which contains path.
+--   create_child(name): Returns the capability for a path inside this one, or nil if the name leads out of it. The path needn't exist.
+--     root_path stays the same, because a program can need the files next to the one that it opens.
+--   create_restricted_child(name, access): Like create_child, but root_path is the new path, so a sandboxed program can't access the
+--     files next to it. The path has to exist when the program starts. Returns nil if access is "write" and this capability is read-only.
 local path = require("path")
 
 --: Access = OneOf("read", "write")

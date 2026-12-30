@@ -1,9 +1,10 @@
--- Reads how a source writes an option: "-n, --lines=[+]NUM", "--color[=WHEN]", "-resize <geometry>", "-c[:stream] codec".
+-- Parses the notation of options in manual pages and help texts: "-n, --lines=[+]NUM", "--color[=WHEN]", "-resize <geometry>",
+-- "-c[:stream] codec".
 --
---   heads.option(text, fonts, is_sure) -> its names and the rest that isn't part of them, or nil if that's no option. fonts: as commands.text_blocks has them, or "".
---     is_sure: whether text is known to have nothing else in it, as in "-v be verbose"
---   heads.value(text, is_optional) -> Value: "<file>", "{always,never}", "FILE"
---   heads.values(text, fonts, is_optional) -> several of them after each other
+-- parse_option_names(text, fonts, is_only_option): Returns a list of OptionName and the explanation that follows them in the text, or nil
+--   if the text isn't an option. fonts: character_fonts of commands.text_blocks. is_only_option: The text has no explanation, as in a tag.
+-- parse_value(text, is_optional): Returns the ValueDescription for "<file>", "{always,never}" or "FILE".
+-- parse_values(text, fonts, is_optional): Returns a list of them for values separated by spaces.
 local command_description = require("commands.command_description")
 
 --: local OptionName = command_description.OptionName
@@ -14,7 +15,7 @@ local M = {}
 
 local CLOSING = { ["["] = "]", ["<"] = ">", ["("] = ")", ["{"] = "}" } --: is(CLOSING, Map(String, String))
 
--- Where the bracket at `at` is closed, or nil.
+-- Returns the position of the bracket that closes the one at opening_position, or nil.
 local function find_closing_bracket(text, opening_position)
 	--: is(text, String)
 	--: is(opening_position, Number)
@@ -35,7 +36,7 @@ local function find_closing_bracket(text, opening_position)
 end
 M.find_closing_bracket = find_closing_bracket
 
--- The parts between the places where `mark` stands outside of brackets.
+-- Splits the text at each separator that isn't inside brackets.
 function M.split_outside_brackets(text, separator)
 	--: is(text, String)
 	--: is(separator, String)
@@ -66,7 +67,7 @@ local function parse_choices(text)
 	for _, part in ipairs(parts) do
 		part = part:match("^%s*(.-)%s*$") or ""
 		part = part:match("^\"(.*)\"$") or part:match("^'(.*)'$") or part
-		-- A choice that has something to fill in isn't one of a few.
+		-- A choice with a placeholder means that the list isn't complete.
 		if not part:find("^[%w%-%+_%.:]+$") or part:find("%.%.%.") then return nil end
 		parsed_choices[#parsed_choices + 1] = part
 	end
@@ -92,7 +93,7 @@ function M.parse_value(text, is_optional)
 	local value_description = command_description.create_value_description(inner_text, is_optional)
 	value_description.is_repeatable = is_many
 	if listed_choices then
-		-- "<a|b>" and "FILE|DIR" are names of values, "(a|b)" the values.
+		-- "<a|b>" and "FILE|DIR" contain names of values, "(a|b)" the values themselves.
 		local has_no_lowercase = not inner_text:find("%l")
 		if opening ~= "<" and not has_no_lowercase then
 			value_description.choices, value_description.has_only_listed_choices, value_description.command_value_type = listed_choices, true, "text"
@@ -101,7 +102,7 @@ function M.parse_value(text, is_optional)
 	return value_description
 end
 
--- Whether a word stands for something to be filled in, as far as it can be seen without fonts.
+-- Returns whether a word is a placeholder for a value, judging without fonts.
 local function is_placeholder(word)
 	--: is(word, String)
 	--: returns(Boolean)
@@ -145,7 +146,7 @@ local function find_name_ranges(text)
 		else
 			local following_text = text:sub(position, position + 5)
 			local separator_width = position > name_start and (following_text:match("^%s*[,|/]%s*()[%-%+][^%s,|]") or following_text:match("^%s+or%s+()%-") or following_text:match("^%s+()%-[%-%w%?#@]"))
-			-- The "/" and "," of a value, as in "a/-b", stand after it; these after a name.
+			-- A "/" or "," inside a value, as in "a/-b", is no separator.
 			if separator_width and type(separator_width) == "number" then
 				name_ranges[#name_ranges + 1] = { name_start = name_start, name_end = position - 1 }
 				position = position + separator_width - 1
@@ -168,7 +169,7 @@ local function copy_values(value_descriptions)
 	return copies
 end
 
--- One name with what follows it. Returns nil if that isn't one.
+-- Returns nil if the text isn't an option.
 local function parse_single_option(text, fonts, is_only_option)
 	--: is(text, String)
 	--: is(fonts, String)
@@ -177,7 +178,7 @@ local function parse_single_option(text, fonts, is_only_option)
 	local dashes = text:match("^%-%-?") or text:match("^%+") or ""
 	if dashes == "" then return nil end
 	local position = #dashes + 1
-	-- "-<number>": the name is only the dash.
+	-- In "-<number>", the name is only the dash.
 	if dashes == "-" and text:find("^<[^>]*>$", 2) then return { { text = "-", value_placement = "joined", values = { M.parse_value(text:sub(2), false) }, suffix_name = nil } } end
 	local optional_prefix = ""
 	if text:find("^%[no%-?%]", position) then
@@ -190,7 +191,7 @@ local function parse_single_option(text, fonts, is_only_option)
 		local character = text:sub(position, position)
 		if character:find("[%s=%[<{%(\"'`|]") and position > name_start then break end
 		if character == "," and position > name_start then break end
-		-- "-nNUM" with the number in italics.
+		-- "-nNUM", with NUM in italics.
 		if fonts ~= "" and position > name_start and first_font == "B" and fonts:sub(position, position) == "I" then break end
 		if dashes == "-" and position == name_start + 1 and character:find("%u") and text:sub(name_start, name_start):find("%l") and text:sub(position):find("^%u%u+$") then break end
 		position = position + 1
@@ -212,7 +213,7 @@ local function parse_single_option(text, fonts, is_only_option)
 	local explanation = ""
 	if remaining_text:find("^=") then
 		local words = M.split_outside_brackets(remaining_text:sub(2), " ")
-		-- A sentence that begins with an option.
+		-- More words mean a sentence that starts with an option.
 		if fonts ~= "" and #words > 3 then return nil end
 		value_placement, value_descriptions = "equals", { M.parse_value(#words > 2 and words[1] or remaining_text:sub(2), false) }
 	elseif remaining_text:find("^%[=") then
@@ -232,7 +233,7 @@ local function parse_single_option(text, fonts, is_only_option)
 				word_count = word_count + 1
 				if is_placeholder(word) then placeholder_count = placeholder_count + 1 end
 			end
-			-- Prose after an option: it's what the option does, and no value.
+			-- Prose after an option is its explanation, not a value.
 			local is_prose = not is_only_option and placeholder_count == 0 and not values_fonts:find("I", 1, true) and word_count > 1 or word_count > 3 and placeholder_count == 0 and not values_fonts:find("^I+$")
 			if not is_only_option and not is_prose and placeholder_count > 0 and placeholder_count < word_count and is_placeholder(values_text:match("^%S+") or "") then
 				-- "-o FILE write to FILE"
@@ -271,7 +272,7 @@ function M.parse_option_names(text, fonts, is_only_option)
 	else
 		fonts = fonts:sub(1, #text)
 	end
-	-- A line of an example, or a sentence.
+	-- The line of an example, or a sentence.
 	if text:find("\\$") or text:find("%l%.$") and text:find("%s%l+%s%l+%s%l+") then return nil end
 	if not text:find("^[%-%+][%w%?#@%%%-!%$%^&%*:%.%[<]") or text:find("^%-%-%-") or text:find("^%-%d+%s%w") or text == "--" or text:find("^%-%-%s") then return nil end
 	local option_names = {} --: is(option_names, List(OptionName))
@@ -290,9 +291,9 @@ function M.parse_option_names(text, fonts, is_only_option)
 		if first_name and #first_name.values > 0 then names_with_value_count = names_with_value_count + 1 end
 		if remaining_text and remaining_text ~= "" then explanation = remaining_text end
 	end
-	-- "-map 0:0 -c:a opus" is how something is called.
+	-- "-map 0:0 -c:a opus" is an example call.
 	if has_only_space_separators and names_with_value_count > 1 then return nil end
-	-- No option takes so many values: that's what is said of it.
+	-- Options don't have this many values, so the words are an explanation.
 	for _, option_name in ipairs(option_names) do
 		if #option_name.values > 4 then option_name.values, option_name.value_placement = {}, "next" end
 	end

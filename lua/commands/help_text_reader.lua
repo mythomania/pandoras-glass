@@ -1,13 +1,11 @@
--- Reads what programs print for --help and the like: nothing but text, where only the columns say what belongs together.
---
---   plain(text) -> commands.text_blocks' Blocks
+-- Converts the output of --help to commands.text_blocks. Such output is plain text, whose structure only shows in its columns.
 local text_blocks = require("commands.text_blocks")
 
--- Text is moved to the column where it begins; a tab goes to the next multiple of 8.
+-- Replaces tabs by spaces, with tab stops at multiples of 8.
 local function expand_tabs(line)
 	--: is(line, String)
 	--: returns(String)
-	-- Underlined and bold as printers had it, and colors.
+	-- Removes colors, and the backspace sequences that printers use for bold and underlined text.
 	line = line:gsub("\27%[[%d;:]*[A-Za-z]", ""):gsub(".\8", ""):gsub("%s+$", "")
 	local parts, column = {}, 0
 	for text_part, tab in line:gmatch("([^\t]*)(\t?)") do
@@ -27,9 +25,9 @@ return function(text)
 	local parsed_blocks = {}
 	--: is(parsed_blocks, text_blocks.Blocks)
 	local can_continue = false
-	-- Lists of names stay as they are: what follows is one line for each.
+	-- In a list of names, each line stays a block of its own.
 	local is_in_name_list = false
-	-- The column of what explains the last head, and of the head itself.
+	-- Where the explanation of the last term starts, and the term itself.
 	local explanation_column, term_column = nil, nil
 	--: is(explanation_column, Optional(Number)); is(term_column, Optional(Number))
 	for source_line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("(.-)\n") do
@@ -57,7 +55,7 @@ return function(text)
 			removed_byte_count = removed_byte_count - #line_text
 			local gap_position, explanation_offset = line_text:find("%s%s+")
 			if explanation_offset then explanation_offset = explanation_offset + removed_byte_count end
-			-- Two columns, unless the wide space is only between words of a text that goes on.
+			-- A wide gap separates two columns, unless it's inside a continued text.
 			local has_explanation = gap_position and explanation_offset and not (can_continue and explanation_column and indent_columns >= explanation_column) and (gap_position > 1)
 			if can_continue and last_block and explanation_column and term_column and indent_columns > term_column and not line_text:find("^%-") and not (has_explanation and explanation_offset and indent_columns + explanation_offset == explanation_column) then
 				last_block.text = last_block.text .. (last_block.text == "" and "" or " ") .. line_text
@@ -66,7 +64,7 @@ return function(text)
 				parsed_blocks[#parsed_blocks + 1] = text_blocks.create_block("text", indent_columns + explanation_offset, line_text:sub(explanation_offset - removed_byte_count + 1), "", false)
 				explanation_column, term_column, can_continue = indent_columns + explanation_offset, indent_columns, true
 			elseif line_text:find("^%-") and can_continue and last_block and last_block.text_block_type == "text" and last_block.indent_columns == indent_columns and not last_block.text:find("^%-") and line_text:find("%s%l+%s%l+%s") then
-				-- A sentence whose line happens to begin with an option.
+				-- A continued sentence whose line happens to start with an option.
 				last_block.text = last_block.text .. " " .. line_text
 			elseif line_text:find("^%-") then
 				parsed_blocks[#parsed_blocks + 1] = text_blocks.create_block("text", indent_columns, line_text, "", false)

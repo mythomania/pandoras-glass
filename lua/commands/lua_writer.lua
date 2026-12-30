@@ -1,7 +1,8 @@
--- Writes what is known of a program as a Lua file with types. Each command is a table: `git.log.max_count(3)` is an option of it, and
--- `git.log.call({ ... })` what a Program (linux.commands) runs. An option of one command isn't one of another for the checker.
+-- Generates a typed Lua module from the descriptions of a program's commands. Each command becomes a table with a function for each option:
+-- `git.log.max_count(3)`. `git.log.call({ ... })` returns a Call for commands.process_runner. Each command has its own argument type, so
+-- the type checker rejects an option of another command.
 --
---   typed(program, commands, from) -> the file. commands: of commands.description; from: where they were read, for people
+-- generate(program_name, commands, source_description): Returns the source code. source_description: Named in the head of the file.
 local command_description = require("commands.command_description")
 
 --: local Command = command_description.Command
@@ -9,7 +10,7 @@ local command_description = require("commands.command_description")
 local KEYWORDS = {}
 --: is(KEYWORDS, Set(String))
 for word in ("and break do else elseif end false for function goto if in local nil not or repeat return then true until while"):gmatch("%a+") do KEYWORDS[word] = true end
--- What each command has besides its options.
+-- What the table of each command has in addition to its options.
 local BUILT_IN_FUNCTION_NAMES = { "call", "text", "path", "raw" }
 
 local function identifier_from_text(text)
@@ -17,7 +18,7 @@ local function identifier_from_text(text)
 	--: returns(String)
 	local lua_identifier = text:gsub("^%-+", ""):gsub("^%+", "plus_"):gsub("[^%w_]", "_")
 	if lua_identifier == "" or lua_identifier:find("^%d") or lua_identifier:find("^_+$") then
-		-- "-#" and "-?"
+		-- A name without letters and digits, such as "-#" or "-?", becomes "_" and the number of its last byte.
 		local last_byte = text:byte(-1) or 0
 		lua_identifier = "_" .. (lua_identifier:find("^_+$") and ("%d"):format(last_byte) or lua_identifier)
 	end
@@ -52,7 +53,7 @@ return function(program_name, commands, source_description)
 	--: is(program_name, String)
 	--: is(commands, List(Command))
 	--: is(source_description, String)
-	-- The same command from several sources, once.
+	-- Merges the descriptions of the same command from several sources.
 	local merged_commands = {} --: is(merged_commands, List(Command))
 	local commands_by_name = {} --: is(commands_by_name, Map(String, Command))
 	for _, command in ipairs(commands) do
@@ -88,7 +89,7 @@ return function(program_name, commands, source_description)
 		add_line("")
 		add_line("--: ", argument_type_name, " = { is = ", ("%q"):format(table.concat(command.command_path, " ")), ", words = List(String), required_path_capabilities = List(Place) }")
 		add_line("--: extends(", argument_type_name, ", words.Argument)")
-		-- A block, as a function can only have 200 locals.
+		-- A function can only have 200 local variables, so each command has a block of its own.
 		add_line("do")
 		add_line("\tlocal command = {}")
 		add_line("\tlocal function made(list, places)")
@@ -155,7 +156,7 @@ return function(program_name, commands, source_description)
 						function_body = "return made({ " .. words_expression .. " }, " .. path_capabilities_expression .. ")"
 						if is_optional then function_body = "if value then " .. function_body .. " end return made({ " .. quoted_name .. suffix_expression .. " }, {})" end
 						if is_optional and #text_expressions > 1 then
-							-- More than one, of which some may be missing: one text for all.
+							-- Some of several values can be missing, so the function accepts a list of strings.
 							parameters, types = { "values" }, { "List(String)" }
 							function_body = "local list = { " .. quoted_name .. " } for _, value in ipairs(values) do list[#list + 1] = words.checked_text(value) end return made(list, {})"
 						end

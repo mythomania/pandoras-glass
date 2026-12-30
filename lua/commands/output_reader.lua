@@ -1,12 +1,13 @@
--- Reads what programs write while they run. Nothing here knows any program.
+-- Parses the output of programs, independent of the program.
 --
---   output.pieces(mark, on) -> { push(bytes), finish() }: on(piece) for each piece that ends with `mark`, "\n" or "\0"; the last one
---     also without it
---   output.progress(on) -> { push(bytes), finish() }, for what a program writes for people while it works: on(Said)
---   output.fields(text) -> the pairs in "frame=10 fps=25" or "key=value", or nil if there's none
---   output.ways(command, added) -> which forms made for programs a command can write, as its options say. added: what they don't
---     say (`writes` in data/commands/known.lua), or nil
---   output.is_busy(text, busy) -> whether a program says that it could work later; busy: of data/commands/known.lua
+-- create_delimited_reader(delimiter, on_record): Calls on_record with each part that ends with the delimiter, which is one byte, and on
+--   finish() with the remaining text if there is any.
+-- create_line_reader(on_line): Calls on_line with an OutputLine for each line that isn't blank. For messages and progress.
+-- parse_key_value_pairs(text): Returns the pairs of text such as "frame=10 fps=25", or nil if there are none.
+-- find_machine_readable_outputs(command, additional_outputs): Returns the machine-readable formats that the options of a command offer.
+--   additional_outputs: those that the options don't show, `writes` in data/commands/known.lua, or nil
+-- is_busy(text, busy_patterns): Returns whether the output says that the program could work later. busy_patterns: Lua patterns, `busy` in
+--   data/commands/known.lua
 local command_description = require("commands.command_description")
 
 local M = {}
@@ -52,8 +53,9 @@ function M.parse_key_value_pairs(text)
 	return pair_count > 0 and key_value_pairs or nil
 end
 
--- level: how the program itself calls it, or "" if it doesn't. is_passing: whether the program goes on to replace the line, so it
--- says how far it is. done, all: how much of how much; percent. fields: see above
+-- line_severity: "error", "warning", "hint", "note", or "" if the program doesn't state one.
+-- is_transient: Whether the line ends with "\r", so the program overwrites it, as progress displays do.
+-- completed_item_count, total_item_count: From text such as "9/20".
 --: OutputLine = { text = String, line_severity = String, is_transient = Boolean, completed_item_count = Optional(Number), total_item_count = Optional(Number), percent = Optional(Number), key_value_pairs = Optional(Map(String, String)) }
 
 local SEVERITY_BY_WORD = { fatal = "error", error = "error", critical = "error", abort = "error", warning = "warning", warn = "warning", hint = "hint", note = "note", info = "note" }
@@ -83,7 +85,7 @@ function M.create_line_reader(on_line)
 		buffered_text = buffered_text .. bytes
 		while true do
 			local line_end_position = buffered_text:find("[\r\n]")
-			-- After "\r", "\n" can still follow.
+			-- A "\n" can still follow a final "\r".
 			if not line_end_position or line_end_position == #buffered_text and buffered_text:sub(line_end_position, line_end_position) == "\r" then return end
 			local text, line_end = buffered_text:sub(1, line_end_position - 1), buffered_text:sub(line_end_position, line_end_position + 1)
 			local line_end_length = line_end == "\r\n" and 2 or 1
@@ -98,8 +100,10 @@ function M.create_line_reader(on_line)
 	return { push = push, finish = finish }
 end
 
--- form: "json", "xml", "csv", "yaml", "toml", "tsv", "zero" (names or records that end with a zero byte), or "lines" for what a program calls
--- machine-readable. words: what asks for it; there may be a value missing, which `needs` names. from: the option that says so
+-- format_name: "json", "xml", "csv", "yaml", "toml", "tsv", "zero" for names or records that end with a zero byte, or "lines" for what the
+--   program calls machine-readable
+-- option_words: The arguments that select the format. missing_value_name: The name of a value that has to be added to them, or nil.
+-- option_text: The name of the option.
 --: MachineReadableOutput = { format_name = String, option_words = List(String), missing_value_name = Optional(String), option_text = String }
 
 local FORMAT_BY_WORD = { json = "json", jsonl = "json", ndjson = "json", json5 = "json", xml = "xml", csv = "csv", yaml = "yaml", toml = "toml", tsv = "tsv", porcelain = "lines", ["machine-readable"] = "lines", parsable = "lines",
@@ -115,7 +119,6 @@ function M.find_machine_readable_outputs(command, additional_outputs)
 	local outputs = {} --: is(outputs, List(MachineReadableOutput))
 	local subcommand_name = table.concat(command.command_path, " ", 2)
 	for _, additional_output in ipairs(additional_outputs or {}) do
-		-- Only where it has that option.
 		if (additional_output.command == "" or additional_output.command == subcommand_name) and command_description.find_option(command, additional_output.from) then outputs[#outputs + 1] = { format_name = additional_output.form, option_words = additional_output.words, missing_value_name = nil, option_text = additional_output.from } end
 	end
 	local function add_output(format_name, option_words, missing_value_name, option_text)
@@ -131,7 +134,7 @@ function M.find_machine_readable_outputs(command, additional_outputs)
 	end
 	for _, option in ipairs(command.options) do
 		local lowercase_description = option.text:lower()
-		-- What reads such input isn't what writes it.
+		-- Options that describe an input format don't change the output.
 		local is_input = lowercase_description:find("^read") or lowercase_description:find("^input") or lowercase_description:find("^parse") or lowercase_description:find("^%a+ from") or lowercase_description:find("input.-file") or lowercase_description:find("expect")
 		for _, option_name in ipairs(option.names) do
 			local first_value = option_name.values[1]
@@ -176,9 +179,10 @@ function M.is_busy(text, busy_patterns)
 	return false
 end
 
--- What a command writes for each letter of a format, asked for by what the letters mean. fields: which of command.directives; mark:
--- what the command writes for a zero byte in a format, as "%x00" for git and "\\0" for find.
---   text: the format. read(piece) -> the values by those names, for one record (output.pieces with "\0\n" doesn't fit: see last)
+-- Creates a format string for a command that prints one record, and the function that parses the record.
+-- fields: Some of the format_directives of the command.
+-- zero_byte_escape: How the format string writes a zero byte: "%x00" for git, "\\0" for find.
+-- parse_record(record): Returns the values by the names of their directives, or nil if there are too few.
 --: RecordFormat = { format_text = String, parse_record = Function({ String }, { Optional(Map(String, String)) }) }
 function M.create_record_format(fields, zero_byte_escape)
 	--: is(fields, List(command_description.NamedDescription))

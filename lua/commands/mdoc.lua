@@ -1,11 +1,11 @@
--- The words of BSD's language for pages, mdoc(7), as text with fonts. It says what each word is (an option, an argument), which
--- here is kept as the font that man pages show it in.
+-- Converts macro lines of mdoc(7), the manual page language of BSD, to text with the font escapes \fB, \fI and \fR. The meaning of a macro,
+-- such as option or argument, is only preserved as its font.
 --
---   mdoc(words, state) -> text with \fB, \fI and \fR in it; words: of one line, the first its macro without the dot
---   mdoc.is_inline(name) -> whether that's a macro for words in a line
+-- text_from_macro_line(words, state): words: The macro without its dot, and its arguments. state: The same table for the whole page.
+-- is_inline_macro(macro_name): Returns whether text_from_macro_line can convert this macro.
 --: MdocState = { documented_command_name = String }
 
--- What stands before and after what a macro is given, and its font.
+-- repeats_for_each_word: Whether text_before precedes each argument instead of only the first.
 --: MacroStyle = { text_before = String, text_after = String, font = String, repeats_for_each_word = Boolean }
 local function create_macro_style(font, text_before, text_after, repeats_for_each_word)
 	--: is(font, String)
@@ -30,7 +30,7 @@ local MACRO_STYLES = {
 	Ns = create_macro_style("R"), Ap = create_macro_style("R", "'"), Pf = create_macro_style("R"), Eo = create_macro_style("R"), Ec = create_macro_style("R"), Bk = create_macro_style("R"), Ek = create_macro_style("R"),
 	["%A"] = create_macro_style("R"), ["%T"] = create_macro_style("R"), ["%D"] = create_macro_style("R"), ["%R"] = create_macro_style("R"), ["%B"] = create_macro_style("R"), ["%J"] = create_macro_style("R"), ["%N"] = create_macro_style("R"),
 } --: is(MACRO_STYLES, Map(String, MacroStyle))
--- These close with the words of the line, also if other macros come in between.
+-- These end with the line, even if other macros follow in it.
 local ENCLOSING_MACROS = { Op = true, Aq = true, Bq = true, Brq = true, Pq = true, Dq = true, Qq = true, Sq = true } --: is(ENCLOSING_MACROS, Set(String))
 local OPENING_MACROS = { Oo = true, Ao = true, Bo = true, Bro = true, Po = true, Do = true, Qo = true, So = true, Eo = true } --: is(OPENING_MACROS, Set(String))
 local CLOSING_MACROS = { Oc = true, Ac = true, Bc = true, Brc = true, Pc = true, Dc = true, Qc = true, Sc = true, Ec = true } --: is(CLOSING_MACROS, Set(String))
@@ -92,7 +92,7 @@ function M.text_from_macro_line(words, state)
 				current_style = MACRO_STYLES[word]
 			end
 		elseif #word == 1 and word:find("[%.,:;%)%]%?!]") then
-			-- "Fl A , -askpass" is -A, --askpass.
+			-- "Fl A , -askpass" means -A, --askpass.
 			local continued_style = current_style and current_style.repeats_for_each_word and argument_count > 0 and current_style or nil
 			finish_macro()
 			append_text(word, true)
@@ -110,7 +110,7 @@ function M.text_from_macro_line(words, state)
 			elseif macro_name == "Xr" and argument_count == 2 then
 				append_text("(" .. word .. ")", true)
 			else
-				-- An option is given without its dash, and a "|" between two isn't one.
+				-- The arguments of Fl don't contain the dash. A "|" between two of them isn't an option.
 				local prefix = (argument_count == 1 or current_style.repeats_for_each_word) and word ~= "|" and current_style.text_before or ""
 				local styled_text = prefix .. word .. (argument_count == 1 and current_style.text_after or "")
 				append_text(font == "R" and styled_text or "\\f" .. font .. styled_text .. "\\fR", false)

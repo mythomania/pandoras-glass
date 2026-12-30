@@ -1,9 +1,9 @@
--- Which programs this computer has, as far as a path or the search path tells: linux.system has it for Linux.
+-- Finds out which programs are installed. The platform implements InstalledPrograms, on Linux in linux.system.
 --
---   Installed:
---     find_state(path) -> whether the file at this absolute path can be started: "runs", "not_executable" (it's there, but a folder or without the right to execute), "missing"
---     list_folders() -> the folders of the search path (PATH) that this program was started with, in their order
---   installed.find(installed, name) -> the path of the first program with this name in those folders, or nil. A name with "/" in it is no name
+-- get_program_state(path): path: absolute. "not_executable": it exists, but is a folder or lacks the permission to execute.
+-- list_search_path_folders(): Returns the folders of the environment variable PATH, in their order.
+-- find_program_path(installed_programs, name): Returns the path of the first executable with this name in those folders, or nil. A name
+--   with "/" is never found.
 
 local M = {}
 

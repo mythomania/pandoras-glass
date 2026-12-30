@@ -1,9 +1,9 @@
--- Shows what is read of a command, or how much of many:
+-- Prints what the parsers of lua/commands find in descriptions of commands:
 --
---   bin/luajit lua/commands/from_manuals/show_description.lua show FILE...      each command that these pages describe, with its options
---   bin/luajit lua/commands/from_manuals/show_description.lua count FILE...     one line for each page, and all of them together
+--   bin/luajit lua/commands/from_manuals/show_description.lua show FILE...      each command with its options
+--   bin/luajit lua/commands/from_manuals/show_description.lua count FILE...     one line for each file, and the totals
 --
--- FILE: a manual page, or what --help printed if its name ends in ".help", or completions for fish in ".fish". Nothing is run.
+-- FILE: A manual page, the output of --help if the name ends in ".help", or fish completions if it ends in ".fish". Nothing is executed.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local description_reader = modules.require("commands.description_reader")

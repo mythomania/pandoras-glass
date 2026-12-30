@@ -1,11 +1,11 @@
--- Reads completions for the shell fish: fish has them for a thousand programs, and many programs print theirs. They say which
--- options there are, whether one takes a value, and whether that's a file. They are scripts, of which only the lines `complete ...`
--- are read. Nothing is carried out, so what a script finds out while it runs isn't here.
+-- Reads the completion scripts of the shell fish, which exist for many programs. They contain the options, whether an option has a value,
+-- and whether the value is a file. Only the `complete` and `set` commands are read. Nothing is executed, so values that a script computes are
+-- missing.
 --
---   fish(text, source) -> List(commands.description's Command), one for each program and each command below it
+-- read(text, source_name): Returns a list of commands: the programs and their subcommands.
 local command_description = require("commands.command_description")
 
--- The words of a script, line by line; in `code` those that fish would have to calculate.
+-- is_code: Whether fish would have to evaluate the word.
 --: Word = { text = String, is_code = Boolean }
 --: Line = { words = List(Word) }
 local function parse_script_lines(text)
@@ -56,7 +56,7 @@ local function parse_script_lines(text)
 	return script_lines
 end
 
--- The options of `complete` itself (complete.1): what each stands for, and whether it takes a value.
+-- The options of `complete`, see complete(1).
 local LETTER_BY_LONG_OPTION = { command = "c", path = "p", ["short-option"] = "s", ["long-option"] = "l", ["old-option"] = "o", description = "d", arguments = "a", condition = "n", wraps = "w",
 	["require-parameter"] = "r", exclusive = "x", ["no-files"] = "f", ["force-files"] = "F", ["keep-order"] = "k", erase = "e", ["do-complete"] = "C" } --: is(LETTER_BY_LONG_OPTION, Map(String, String))
 local LETTERS_WITH_VALUE = { c = true, p = true, s = true, l = true, o = true, d = true, a = true, n = true, w = true } --: is(LETTERS_WITH_VALUE, Set(String))
@@ -154,7 +154,7 @@ return function(text, source)
 				if choices_word and not choices_word.is_code and not choices_word.text:find("[%(%$]") then
 					for word in choices_word.text:gmatch("[^%s]+") do choices[#choices + 1] = (word:gsub("\\t.*$", "")) end
 				end
-				-- "cmd1 cmd2" after seen_subcommand_from are several commands, which all have it.
+				-- "__fish_seen_subcommand_from cmd1 cmd2" applies to each of these subcommands.
 				for _, subcommand_name in ipairs(subcommand_names) do
 					local command = get_or_create_command(subcommand_name == "" and { program_name } or { program_name, subcommand_name })
 					local names = {} --: is(names, List(command_description.OptionName))
@@ -168,7 +168,7 @@ return function(text, source)
 							if not name_word.is_code and name_word.text ~= "" then
 								local value_description = command_description.create_value_description("value", false)
 								value_description.choices = choices
-								-- Without -f or -x, files are offered.
+								-- Without -f or -x, fish offers files.
 								if requires_value and not first_value_of("x") and not first_value_of("f") and #choices == 0 and not choices_word then value_description.command_value_type = "path" end
 								local value_descriptions = {} --: is(value_descriptions, List(command_description.ValueDescription))
 								if requires_value then value_descriptions[1] = value_description

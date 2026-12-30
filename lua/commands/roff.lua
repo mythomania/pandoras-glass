@@ -1,15 +1,14 @@
--- Reads manual pages, written with the macros of man(7) or mdoc(7), as far as what they say about commands depends on it: the
--- paragraphs, their indentation and fonts. Pages may define macros of their own, with conditions and numbers; these are
--- carried out. Drawings, equations, traps and the size of a sheet aren't.
+-- Reads manual pages with the macros of man(7) or mdoc(7), as far as descriptions of commands need it: paragraphs, indentation and fonts.
+-- Macros, conditions and number registers that a page defines are evaluated. Drawings, equations, traps and page sizes are ignored.
 --
---   roff(source, include) -> commands.text_blocks' Blocks. include(name) -> the source of another page that this one is or
---     contains, or nil (".so man1/other.1")
+-- read(source, read_included_page): Returns a list of commands.text_blocks' Block.
+-- read_included_page(name): Returns the source of a page that this one includes, as in ".so man1/other.1", or nil.
 local text_blocks = require("commands.text_blocks")
 local mdoc = require("commands.mdoc")
 
--- The indentation that groff gives a paragraph below its tag, in columns.
+-- groff's default indentation of a paragraph below its tag.
 local DEFAULT_INDENT_COLUMNS = 7
--- More lines than this come only of a macro that calls itself.
+-- Only a macro that calls itself produces more lines than this.
 local MAX_LINES = 2000000
 
 local SPECIAL_CHARACTERS = {
@@ -32,7 +31,7 @@ local function split_lines(text)
 	return lines
 end
 
--- The words of a control line. "a b" is one word, and "" in it a quote.
+-- Splits the arguments of a control line. "a b" is one argument, in which "" stands for a quote.
 local function parse_macro_arguments(argument_text)
 	--: is(argument_text, String)
 	--: returns(List(String))
@@ -65,7 +64,6 @@ local function parse_macro_arguments(argument_text)
 	end
 end
 
--- The parts of text between the places where `by` stands.
 local function split_by_separator(text, separator)
 	--: is(text, String)
 	--: is(separator, String)
@@ -96,11 +94,11 @@ return function(source, read_included_page)
 
 	local current_font, previous_font = "R", "R"
 	local pending_text = { texts = {}, fonts = {} } --: is(pending_text, StyledText)
-	-- outer: the depth of what isn't below a tag. inner: how much deeper what's below the last one is. sideways: for one paragraph
+	-- base_indent: of paragraphs without a tag. relative_indent: added below the last tag. temporary_indent: only for the next output line.
 	local base_indent, relative_indent, temporary_indent = DEFAULT_INDENT_COLUMNS, 0, 0
 	local saved_indents = {} --: is(saved_indents, List(Number))
 	local is_filled, expects_tag, joins_next_text = true, false, false
-	-- What mdoc is in: the kind of each list, and what .Nm without a name is.
+	-- list_types: of the open mdoc lists, innermost last. mdoc_state: has the name that .Nm without an argument prints.
 	local list_types = {} --: is(list_types, List(String))
 	local mdoc_state = { documented_command_name = "" } --: is(mdoc_state, mdoc.MdocState)
 	local section_heading = ""
@@ -117,7 +115,7 @@ return function(source, read_included_page)
 		previous_font, current_font = current_font, next_font
 	end
 
-	-- Reads a name after an escape: x, (xx or [name]. Returns it and where the text goes on.
+	-- Reads the name after an escape sequence: x, (xx or [name]. Returns it and the position after it.
 	local function read_escape_name(text, position)
 		--: is(text, String)
 		--: is(position, Number)
@@ -130,7 +128,7 @@ return function(source, read_included_page)
 		end
 		return first_character, position + 1
 	end
-	-- Something between two equal characters, as in \w'text'
+	-- Reads text between two equal delimiters, as in \w'text'. Returns it and the position after it.
 	local function read_delimited_text(text, position)
 		--: is(text, String)
 		--: is(position, Number)
@@ -139,7 +137,7 @@ return function(source, read_included_page)
 		return text:sub(position + 1, closing_position - 1), closing_position + 1
 	end
 
-	-- What is replaced before a line is looked at: strings, numbers, and the arguments of a macro.
+	-- Replaces the escapes for strings, number registers and widths, which roff evaluates before it processes the line.
 	local function interpolate_escapes(line)
 		--: is(line, String)
 		--: returns(String)
@@ -193,7 +191,7 @@ return function(source, read_included_page)
 		pending_text.fonts[#pending_text.fonts + 1] = current_font:rep(#text)
 	end
 
-	-- Adds text to the paragraph, with its escapes carried out.
+	-- Adds text to the pending block and evaluates its remaining escapes.
 	local function append_line(line)
 		--: is(line, String)
 		--: returns()
@@ -222,7 +220,7 @@ return function(source, read_included_page)
 			elseif escape_character == "'" then append_text("'")
 			elseif escape_character == "`" then append_text("`")
 			elseif escape_character == "." then append_text(".")
-			-- No escapes, so they are what they stand for.
+			-- No escapes: the character stands for itself.
 			elseif escape_character:find("[=@+;<>_]") then append_text(escape_character)
 			elseif escape_character == "t" then append_text("\t")
 			elseif escape_character == "s" then
@@ -264,7 +262,7 @@ return function(source, read_included_page)
 		flush_text(is_filled and "text" or "line")
 		temporary_indent = 0
 	end
-	-- A tag, which what comes next explains.
+	-- Emits the pending text as the tag of the following blocks.
 	local function flush_tag()
 		local block_count_before = #page_blocks
 		local saved_relative_indent = relative_indent
@@ -317,7 +315,7 @@ return function(source, read_included_page)
 		return value or default_value
 	end
 
-	-- Whether a condition holds, and what comes after it.
+	-- Evaluates the condition of .if or .ie. Returns whether it's true, and the text after it.
 	local function evaluate_condition(condition_text)
 		--: is(condition_text, String)
 		--: returns(Boolean, String)
@@ -355,7 +353,7 @@ return function(source, read_included_page)
 			local line = frame.lines[frame.line_index]
 			if line then
 				frame.line_index = frame.line_index + 1
-				-- A line that goes on in the next.
+				-- A backslash at the end continues the line.
 				while line:find("\\$") and not line:find("\\\\$") and frame.lines[frame.line_index] do
 					line = line:sub(1, -2) .. (frame.lines[frame.line_index] or "")
 					frame.line_index = frame.line_index + 1
@@ -369,7 +367,7 @@ return function(source, read_included_page)
 
 	local process_line
 
-	-- Passes over a branch that isn't taken, which ends with \}.
+	-- Skips a branch that isn't taken, up to its closing \}.
 	local function skip_branch(branch_text)
 		--: is(branch_text, String)
 		--: returns()
@@ -390,7 +388,7 @@ return function(source, read_included_page)
 		if branch_text ~= "" and branch_text ~= "\\" then process_line(branch_text) end
 	end
 
-	-- The arguments of a macro in its own lines.
+	-- Replaces \$1 and the like in a line of a macro definition.
 	local function substitute_arguments(line, arguments, macro_name)
 		--: is(line, String)
 		--: is(arguments, List(String))
@@ -404,7 +402,7 @@ return function(source, read_included_page)
 	end
 
 	local function read_table_rows()
-		-- Until the line with a ".", which ends what says how the columns look.
+		-- Skips the format section of the table, which ends with a line that ends in ".".
 		local cell_separator = "\t"
 		local options = read_next_line()
 		if options and options:find(";%s*$") then
@@ -422,7 +420,7 @@ return function(source, read_included_page)
 			if line:find("^[%.']%s*T&") then
 				repeat line = read_next_line() until not line or line:find("%.%s*$")
 			elseif line:find("^[%.']") or line:find("^[_=%s]*$") then
-				-- Lines between rows, and requests for how they look.
+				-- Horizontal rules and requests between the rows.
 			else
 				local text = line
 				while text:find("T{%s*$") do
@@ -453,7 +451,7 @@ return function(source, read_included_page)
 		end
 	end
 
-	-- Text whose fonts take turns, as .BR has it.
+	-- Alternates between two fonts, as .BR does.
 	local function append_with_alternating_fonts(arguments, odd_font, even_font)
 		--: is(arguments, List(String))
 		--: is(odd_font, String)
@@ -490,7 +488,7 @@ return function(source, read_included_page)
 
 	local process_request
 
-	-- A line of text, or one for a font alone.
+	-- Adds a line of text, and ends the effect of a .B or .I that stood alone in the line before.
 	local function process_text_line(line)
 		--: is(line, String)
 		--: returns()
@@ -504,7 +502,7 @@ return function(source, read_included_page)
 		else
 			if line:find("^%s") and #pending_text.texts > 0 then break_line() end
 			append_line(line)
-			-- Columns made with spaces stay as they are.
+			-- A line with columns that are aligned by spaces isn't filled.
 			if line:find("^%s+%S.-%s%s%s*%S") and not expects_tag then flush_text("line") end
 		end
 		if font_for_next_line then font_for_next_line = nil reset_font() end
@@ -534,7 +532,7 @@ return function(source, read_included_page)
 			break_line()
 			list_types[#list_types] = nil
 			base_indent, relative_indent = table.remove(saved_indents) or DEFAULT_INDENT_COLUMNS, 0
-			-- Back below the tag of the list around it.
+			-- The enclosing list continues below its tag.
 			if #list_types > 0 then relative_indent = DEFAULT_INDENT_COLUMNS end
 		elseif macro_name == "It" then
 			break_line()
@@ -548,7 +546,7 @@ return function(source, read_included_page)
 				flush_text("line")
 			elseif #arguments > 0 then
 				if arguments[#arguments] == "Xo" then
-					-- What the item is called goes on until .Xc.
+					-- .Xo continues the tag of the item until .Xc.
 					arguments[#arguments] = nil
 					local line
 					repeat
@@ -580,7 +578,7 @@ return function(source, read_included_page)
 			flush_text("line")
 		elseif macro_name == "Nm" and (mdoc_state.documented_command_name == "" or #arguments == 0 or arguments[1] ~= nil) and mdoc.is_inline_macro("Nm") then
 			if mdoc_state.documented_command_name == "" and arguments[1] then mdoc_state.documented_command_name = arguments[1] end
-			-- In a synopsis each .Nm begins a form of its own.
+			-- In SYNOPSIS, each .Nm starts a new synopsis form.
 			if section_heading == "SYNOPSIS" and #pending_text.texts > 0 then break_line() end
 			table.insert(arguments, 1, "Nm")
 			process_text_line(mdoc.text_from_macro_line(arguments, mdoc_state))
@@ -722,7 +720,7 @@ return function(source, read_included_page)
 				if not line or line:find("^[%.']%s*" .. (end_macro_name == "." and "%." or end_macro_name:gsub("%p", "%%%0")) .. "%s*$") then break end
 				definition_lines[#definition_lines + 1] = line
 			end
-			-- Pages replace some of man's own, for how they look. What those mean stays.
+			-- Some pages redefine standard macros to change their appearance. The standard meaning is kept.
 			if first_argument and request_name ~= "ig" and not (first_argument == "SH" or first_argument == "SS" or first_argument == "TP" or first_argument == "IP" or first_argument == "PP" or first_argument == "RS" or first_argument == "RE" or first_argument == "TH"
 				or first_argument == "UR" or first_argument == "UE" or first_argument == "MT" or first_argument == "ME" or first_argument == "EX" or first_argument == "EE" or first_argument == "SY" or first_argument == "YS" or first_argument == "OP" or first_argument == "TQ" or first_argument == "MR") then
 				macro_lines_by_name[first_argument] = definition_lines

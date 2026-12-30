@@ -1,8 +1,8 @@
--- Makes descriptions of what the readers of pages give (commands.blocks), for manual pages and --help alike.
+-- Builds descriptions of commands from the blocks of a manual page or a help text (commands.text_blocks).
 --
---   reading(found, words, source) -> List(Command), or an empty one if nothing in it looks like a command: the first is what the
---     page is about, the others are commands below it that the same page describes. words: what it's called with, or {} to
---     take that from the page; source: named in the result
+-- build(source_blocks, command_path, source_name): Returns a list of commands, empty if the text doesn't describe any. The first is the
+--   main command, the others are its subcommands on the same page. command_path: {} to read it from the page. source_name: Ends in ".help"
+--   for a help text, which is read with other rules than a manual page.
 local text_blocks = require("commands.text_blocks")
 local command_description = require("commands.command_description")
 local option_syntax = require("commands.option_syntax")
@@ -20,7 +20,7 @@ local function normalize_heading(text)
 	return (text:lower():gsub("%s+", " "))
 end
 
--- Pages that were written as text, or that show what --help prints, have their columns in lines. These are read as --help is.
+-- Some manual pages contain preformatted text or the output of --help, with columns made of spaces. Parses these lines as a help text.
 local function parse_column_lines(source_blocks)
 	--: is(source_blocks, text_blocks.Blocks)
 	--: returns(text_blocks.Blocks)
@@ -44,13 +44,13 @@ local function parse_column_lines(source_blocks)
 		end
 		if option_line_count >= 2 and not section:find("synopsis") and not section:find("example") then
 			for _, parsed_block in ipairs(blocks_from_help_text(table.concat(lines, "\n"))) do
-				-- What looks like a heading in there is below the one it's in.
+				-- A heading in these lines is below the heading that they are in.
 				if parsed_block.text_block_type == "heading" then parsed_block.text_block_type = "subheading" end
 				result_blocks[#result_blocks + 1] = parsed_block
 			end
 			block_index = end_index
 		else
-			-- All that was looked at, or many lines would be looked at again for each of them.
+			-- Copies all lines that were read. Otherwise each of them would start the same search again.
 			for index = block_index, math.max(block_index, end_index - 1) do result_blocks[#result_blocks + 1] = source_blocks[index] end
 			block_index = math.max(block_index + 1, end_index)
 		end
@@ -58,7 +58,7 @@ local function parse_column_lines(source_blocks)
 	return result_blocks
 end
 
--- The words of a synopsis. A bracket is a word of its own, and what is glued to the word before it says so.
+-- Splits a synopsis into tokens. Each bracket is a token. is_attached: No space separates the token from the one before.
 --: Token = { text = String, font = String, is_attached = Boolean }
 local function tokenize_synopsis(text, fonts)
 	--: is(text, String)
@@ -92,7 +92,7 @@ local function tokenize_synopsis(text, fonts)
 	return token_list
 end
 
--- Names that stand for things that are read elsewhere: "[OPTION]...", "COMMAND".
+-- Returns "options" for a placeholder such as "[OPTION]...", "command" for "COMMAND", and otherwise "operand".
 local function placeholder_category(name)
 	--: is(name, String)
 	name = normalize_heading(name):gsub("[%s_]", "-"):gsub("^<(.*)>$", "%1")
@@ -101,21 +101,21 @@ local function placeholder_category(name)
 	return "operand"
 end
 
--- Reads one form of a synopsis, after the words of the command.
+-- Parses one form of a synopsis, without the first tokens, which are the command itself.
 --: Synopsis = { form = SynopsisForm, options = List(Option), has_command = Boolean }
 local function parse_synopsis(text, fonts, skipped_token_count)
 	--: is(text, String)
 	--: is(fonts, String)
 	--: is(skipped_token_count, Number)
 	--: returns(Synopsis)
-	-- What isn't needed stands between "?" in the usage of Tcl and fossil.
+	-- Tcl and fossil write optional parts as "?...?".
 	if fonts == "" then text = text:gsub("%f[%S]%?([%w%-][^%?]*)%?", "[%1]") end
 	local synopsis_tokens = tokenize_synopsis(text, fonts)
 	local form = { text = text, operands = {}, accepts_end_of_options_marker = false } --: is(form, SynopsisForm)
 	local synopsis_options = {} --: is(synopsis_options, List(Option))
 	local has_command = false
 	local token_index = skipped_token_count + 1
-	-- Whether anything in this text shows which words are to be filled in.
+	-- Whether placeholders can be recognized by italics, "<name>" or capital letters.
 	local has_placeholder_markup = fonts:find("I", 1, true) ~= nil or text:find("<%a") ~= nil or text:find("%f[%w]%u%u+") ~= nil
 	local function is_literal(token, depth)
 		--: is(token, Token)
@@ -132,7 +132,7 @@ local function parse_synopsis(text, fonts, skipped_token_count)
 		--: returns()
 		local option_name_without_value = nil --: is(option_name_without_value, Optional(command_description.OptionName))
 		local previous_operand = nil --: is(previous_operand, Optional(ValueDescription))
-		-- "a | b": the names on both sides are one operand.
+		-- In "a | b", both names belong to one operand.
 		local is_alternative = false
 		while true do
 			local token = synopsis_tokens[token_index]
@@ -192,7 +192,7 @@ local function parse_synopsis(text, fonts, skipped_token_count)
 				local names = option_syntax.parse_option_names(token_text, "", true)
 				local name = names and names[1]
 				if names and name then
-					-- "-abc" are three, if they stand there as one word that is only letters. What the page lists decides: see below.
+					-- "-abc" can be one option or three. This is decided at the end, by the options that the page explains.
 					synopsis_options[#synopsis_options + 1] = { names = names, text = "", section = "synopsis" }
 					option_name_without_value = #name.values == 0 and name or nil
 					if name.value_placement == "equals" and name.values[1] and name.values[1].name == "" then
@@ -217,7 +217,7 @@ local function parse_synopsis(text, fonts, skipped_token_count)
 						value.choices, value.has_only_listed_choices, value.command_value_type = { token_text }, true, "text"
 					end
 					if is_alternative and previous_operand then
-						-- The other choice for the same place.
+						-- An alternative for the same operand.
 						previous_operand.name = previous_operand.name .. "|" .. value.name
 						if previous_operand.has_only_listed_choices and value.has_only_listed_choices then previous_operand.choices[#previous_operand.choices + 1] = token_text
 						else previous_operand.choices, previous_operand.has_only_listed_choices = {}, false end
@@ -236,7 +236,7 @@ local function parse_synopsis(text, fonts, skipped_token_count)
 	return { form = form, options = synopsis_options, has_command = has_command }
 end
 
--- What clap, argparse and others say of a value in the text of an option.
+-- Reads the allowed values that clap, argparse and other libraries add to the explanation of an option.
 local function read_choices_from_text(option)
 	--: is(option, Option)
 	--: returns()
@@ -282,7 +282,7 @@ return function(source_blocks, command_path, source_name)
 	local page_blocks = parse_column_lines(source_blocks)
 	local commands = {} --: is(commands, List(Command))
 
-	-- What the page is about. "git-log - Show commit logs", and "git log" in the synopsis.
+	-- Reads the name and summary from "git-log - Show commit logs", and collects the lines of the synopsis.
 	local section, name, summary = "", "", ""
 	local usage_blocks = {} --: is(usage_blocks, text_blocks.Blocks)
 	for _, block in ipairs(page_blocks) do
@@ -303,13 +303,13 @@ return function(source_blocks, command_path, source_name)
 		for word in name:gmatch("%S+") do command_path[#command_path + 1] = word end
 		local only_word = command_path[1]
 		if #command_path == 1 and only_word and only_word:find("%w%-%w") then
-			-- Whether the page itself writes it apart.
+			-- A name with hyphens can be a subcommand. The synopsis shows how it is called.
 			local name_parts = {}
 			for word in only_word:gmatch("[^%-]+") do name_parts[#name_parts + 1] = word end
 			for _, usage_block in ipairs(usage_blocks) do
 				local text = usage_block.text:gsub("%s+", " ")
 				for count = #name_parts, 2, -1 do
-					-- git-cherry-pick is `git cherry-pick`.
+					-- git-cherry-pick is called as `git cherry-pick`.
 					local candidate_path = { name_parts[1] or "" }
 					local joined_subcommand = table.concat(name_parts, "-", 2)
 					local spaced_command = table.concat(name_parts, " ")
@@ -345,9 +345,9 @@ return function(source_blocks, command_path, source_name)
 		return command
 	end
 
-	-- Whether the synopsis has a place for a command.
+	-- Whether the synopsis has a placeholder for a subcommand.
 	local accepts_subcommand = false
-	-- Adds what a synopsis says to a command, whose words it begins with.
+	-- Adds a line of a synopsis to a command. Returns false if the line doesn't start with the command.
 	local function add_synopsis_form(command, text, fonts)
 		--: is(command, Command)
 		--: is(text, String)
@@ -363,15 +363,14 @@ return function(source_blocks, command_path, source_name)
 			matched_word_count, position = matched_word_count + 1, word_position + #word
 		end
 		if matched_word_count == 0 and #command.command_path > 1 and source_name:find("%.help$") then
-			-- "usage: commit [PATH...]" for `svn commit`
+			-- The help of `svn commit` says "usage: commit [PATH...]".
 			local last_word = command.command_path[#command.command_path] or ""
 			if text:sub(1, #last_word) == last_word then matched_word_count = 1 end
 		end
 		if matched_word_count == 0 then
-			-- Called by a path, or by another name.
+			-- The program is called by a path. The name of the program follows the last "/".
 			if text:find("^[%w%./_%-]+") and (text:match("^%S+") or ""):match("[^/]*$") == command.command_path[1] then matched_word_count = 1 else return false end
 		end
-		-- "tar -c", but not "git add" on the page of git.
 		local parsed_synopsis = parse_synopsis(text, fonts, matched_word_count)
 		command.synopsis_forms[#command.synopsis_forms + 1] = parsed_synopsis.form
 		if parsed_synopsis.has_command then accepts_subcommand = true end
@@ -382,19 +381,19 @@ return function(source_blocks, command_path, source_name)
 		return true
 	end
 
-	-- Which command the options belong to that come next, and below which depth that ends.
+	-- The command that the following options are for, until a block is indented by current_command_indent or less.
 	local current_command, current_command_indent = main_command, -1
 	--: is(current_command, Command)
 	local page_command = main_command --: is(page_command, Command)
 	section = ""
 	local subsection = ""
-	-- A head, or several after each other, that wait for their explanation.
+	-- One or several consecutive option headings whose explanation follows.
 	local open_options = {} --: is(open_options, List(Option))
 	local open_options_indent, has_explanation = 0, false
-	-- A tag that isn't an option.
+	-- The last tag that isn't an option.
 	local open_item, open_item_indent = nil, 0 --: is(open_item, Optional(command_description.NamedDescription))
 	local choice_option, choice_indent = nil, 0 --: is(choice_option, Optional(Option))
-	-- "{build,run}", as Python's argparse has the commands, which it explains below that.
+	-- The subcommands in "{build,run}", as Python's argparse lists them before it explains each.
 	local offered_commands = ""
 
 	for index, block in ipairs(page_blocks) do
@@ -405,7 +404,7 @@ return function(source_blocks, command_path, source_name)
 			local normalized_heading = normalize_heading(text)
 			local first_word, second_word, remaining_heading = normalized_heading:match("^(%S+) ([%w%-_]+)(.*)$")
 			if first_word == normalize_heading(program) and second_word and remaining_heading == "" and block.text_block_type == "heading" and second_word ~= "options" and second_word ~= "commands" and #command_path == 1 then
-				-- "GM CONVERT" begins a page of its own.
+				-- A heading such as "GM CONVERT" starts the page of a subcommand.
 				page_command = get_or_create_command({ program, second_word })
 				current_command = page_command
 			elseif block.text_block_type == "subheading" and section:find("command") and (normalized_heading:find("^[%l%d][%w%-_]+$") or first_word == normalize_heading(program) and remaining_heading == "") and not normalized_heading:find("options$") then
@@ -415,7 +414,7 @@ return function(source_blocks, command_path, source_name)
 				current_command = get_or_create_command(subcommand_path)
 				page_command.subcommands[#page_command.subcommands + 1] = { name = first_word and second_word or normalized_heading, text = "" }
 			elseif block.text_block_type == "subheading" and #command_path == 1 and first_word == normalize_heading(program) and second_word and remaining_heading and (remaining_heading:find("^ [%[<]") or remaining_heading:find("^ options")) and section:find("option") then
-				-- "udevadm info [options] [devpath]" among the options, which are its own then.
+				-- A subheading such as "udevadm info [options] [devpath]" starts the options of a subcommand.
 				current_command = get_or_create_command({ program, second_word })
 				add_synopsis_form(current_command, text, block.character_fonts)
 				local named_description = { name = second_word, text = "" } --: is(named_description, command_description.NamedDescription)
@@ -423,13 +422,13 @@ return function(source_blocks, command_path, source_name)
 			end
 			if block.text_block_type == "heading" then section, subsection = normalized_heading, "" else subsection = normalized_heading end
 		elseif section == "name" or section:find("^see also") or section:find("^author") or section:find("^copyright") or section:find("^example") or subsection:find("^example") then
-			-- What is shown there are uses, not what there is.
+			-- Examples are calls, not descriptions.
 		elseif section == "synopsis" or section:find("^usage") or starts_with_usage(text) then
 			if starts_with_usage(text) then
 				local usage_text = text:gsub("^%a+:?%s+", "")
 				add_synopsis_form(page_command, usage_text, "")
 			elseif not add_synopsis_form(page_command, text, block.character_fonts) then
-				-- The rest of a form that takes several lines.
+				-- The continuation of a form that has several lines.
 				local last_form = page_command.synopsis_forms[#page_command.synopsis_forms]
 				if last_form and (text:find("^%[") or text:find("^%-")) then
 					local continued_synopsis = parse_synopsis(text, block.character_fonts, 0)
@@ -455,7 +454,7 @@ return function(source_blocks, command_path, source_name)
 			if option_text:find("^%s*[%-%+]") then
 				local leading_spaces = option_text:match("^%s*") or ""
 				option_names, explanation = option_syntax.parse_option_names(option_text:sub(#leading_spaces + 1), option_fonts:sub(#leading_spaces + 1), block.is_tag or has_deeper_text == true or is_row)
-				-- A paragraph that begins with an option and says something of it.
+				-- A paragraph can start with an option without describing it.
 				local is_tag = block.is_tag or has_deeper_text or is_row
 				if option_names and not is_tag then
 					local previous_block = page_blocks[index - 1]
@@ -463,12 +462,12 @@ return function(source_blocks, command_path, source_name)
 					local is_indented_help_text = source_name:find("%.help$") and block.indent_columns > 0
 					if not (section:find("option") or subsection:find("option") or has_adjacent_option or is_indented_help_text) or #text > 200 then option_names = nil end
 				end
-				-- "-r 25" in a line of an example, not the name of a value.
+				-- "-r 25" is from an example. The name of a value doesn't start with a digit.
 				local first_value = option_names and not is_tag and option_names[1] and option_names[1].values[1]
 				if first_value and first_value.name:find("^%d") then option_names = nil end
 				if not option_names and block.is_tag and #current_command.unparsed_texts < 50 then current_command.unparsed_texts[#current_command.unparsed_texts + 1] = "not read: " .. text:sub(1, 100) end
 			end
-			-- yargs says what the value is at the end: "--port  Which one  [number]"
+			-- yargs states the type of the value at the end: "--port  Which one  [number]".
 			local stated_type = option_names and #option_names > 0 and source_name:find("%.help$") and (next_block and next_block.indent_columns > block.indent_columns and next_block.text or explanation or ""):match("%[(%l+)%][%s%[%]%w:\"]*$")
 			if option_names and stated_type and (stated_type == "string" or stated_type == "number") then
 				for _, option_name in ipairs(option_names) do
@@ -482,10 +481,10 @@ return function(source_blocks, command_path, source_name)
 			if option_names then
 				if #open_options > 0 and (has_explanation or open_options_indent ~= block.indent_columns) then open_options = {} end
 				local option = { names = option_names, text = remaining_cells or explanation or "", section = subsection ~= "" and subsection or section } --: is(option, Option)
-				-- One that the synopsis had is replaced by what is said here.
+				-- The description of an option replaces what the synopsis contained.
 				local first_name = option_names[1]
 				local existing_option = first_name and command_description.find_option(current_command, first_name.text)
-				-- The same letter for something else, for another command on the same page.
+				-- On a page with several commands, the same letter can be an option of another command.
 				for _, option_name in ipairs(option_names) do
 					if existing_option and existing_option.section ~= "synopsis" and command_description.find_option(current_command, option_name.text) ~= existing_option then existing_option = nil end
 				end
@@ -505,7 +504,7 @@ return function(source_blocks, command_path, source_name)
 				open_options[#open_options + 1] = option
 				open_options_indent, has_explanation, open_item, choice_option = block.indent_columns, option.text ~= "", nil, nil
 			elseif #open_options > 0 and block.indent_columns > open_options_indent then
-				-- What explains an option. A tag in it is one of its values.
+				-- The explanation of an option. A tag in it is one of the option's values.
 				has_explanation = true
 				local first_word = option_text:match("^[\"'`]?([%w%-_%.]+)[\"'`]?$") or option_text:match("^([%w%-_]+):%s") or block.is_tag and option_text:match("^([%w%-_]+) ?=")
 				for _, option in ipairs(open_options) do
@@ -517,7 +516,7 @@ return function(source_blocks, command_path, source_name)
 							if value_description and not value_description.has_only_listed_choices and first_word and not is_listed_choice then value_description.choices[#value_description.choices + 1] = first_word end
 						end
 					end
-					-- svn has ": " between both.
+					-- svn separates the option and its explanation with ": ".
 					option.text = option.text == "" and text:gsub("^: ", "") or option.text .. "\n" .. text
 				end
 			else
@@ -581,7 +580,7 @@ return function(source_blocks, command_path, source_name)
 							end
 						end
 					elseif block.text_block_type == "line" and (section_path:find("command") or section_path:find("topic")) and source_name:find("%.help$") then
-						-- Nothing but names: "add  commit  diff", "blame (praise, ann)".
+						-- Lines that only contain names: "add  commit  diff", "blame (praise, ann)".
 						for word in text:gsub("%s*%b()", ""):gmatch("%S+") do
 							local named_description = { name = word, text = "" } --: is(named_description, command_description.NamedDescription)
 							page_command.subcommands[#page_command.subcommands + 1] = named_description
@@ -593,7 +592,7 @@ return function(source_blocks, command_path, source_name)
 	end
 
 	for _, command in ipairs(commands) do
-		-- "-abc" in a synopsis is -a, -b and -c if the page explains those, or if it's the way of the whole synopsis.
+		-- "-abc" in a synopsis means -a, -b and -c if most explained options with one dash have one letter, or if there are none.
 		local expanded_options = {} --: is(expanded_options, List(Option))
 		local short_option_count, long_option_count = 0, 0
 		for _, option in ipairs(command.options) do

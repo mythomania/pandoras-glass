@@ -1,12 +1,12 @@
--- The words that a command is called with. Order matters to many programs (ffmpeg, find, ImageMagick) and is harmless to the
--- others, so a call is a list, in which options and operands stand as they are to be given. Nothing passes a shell.
+-- Builds the argument list of a program call. No shell is involved. Arguments keep their order, because it matters to many programs, such
+-- as ffmpeg, find and ImageMagick.
 --
---   words.option(command, name, values, suffix) -> Argument, or nil and why not. command: commands.command_description's; name: "--max-count";
---     values: texts, numbers or places; suffix: "v" for -c:v
---   words.operand(value) -> Argument, or nil and why not
---   words.raw(text) -> Argument: any text as it is, also what no description knows of
---   words.call(program, words, arguments) -> Call, for a program (linux.commands). words: what stands first, such as { "log" }
---   words.text, words.number, words.place: what the code made by lua/commands/from_manuals/write_lua.lua is written with
+-- create_option(command, name, values, suffix): Returns the Argument for an option, or nil and an error message if it doesn't match the
+--   description of the command. name: with its dashes, such as "--max-count". suffix: what follows a colon in the name, "v" for -c:v
+-- create_operand(value): Returns an Argument, or nil and an error message if the program would read the value as an option.
+-- create_raw_argument(text): Returns an Argument with any text, unchecked. Also for options that the description doesn't have.
+-- create_call(program, subcommand_words, arguments): Returns a Call. subcommand_words: precede the arguments, such as { "log" }
+-- checked_text, checked_operand_text and text_from_number raise an error if the value is invalid. The files in lua/commands/made use them.
 local command_description = require("commands.command_description")
 local path_capabilities = require("commands.path_capabilities")
 
@@ -17,7 +17,7 @@ local path_capabilities = require("commands.path_capabilities")
 
 local M = {}
 
--- C's strings end at a zero byte, so a text with one would arrive shortened.
+-- C strings end at a zero byte, so the program would receive a truncated text.
 function M.checked_text(value)
 	--: is(value, String)
 	--: returns(String)
@@ -32,7 +32,7 @@ function M.text_from_number(value)
 	return value % 1 == 0 and value < 2 ^ 53 and value > -2 ^ 53 and ("%d"):format(value) or ("%.17g"):format(value)
 end
 
--- An operand that begins with a dash would be taken for an option: "-rf" for a file of that name, or a branch somebody made.
+-- A program reads an operand that starts with a dash as an option, such as a file or branch named "-rf".
 function M.checked_operand_text(value)
 	--: is(value, String)
 	--: returns(String)

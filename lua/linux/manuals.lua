@@ -3,7 +3,7 @@
 --   manuals(opts) -> { names, read }; opts: { files, decompress, directories }: files: linux.files; decompress(bytes) -> them
 --     unpacked, or nil and why (inflate); directories: such as /usr/share/man, each with man1, man8 and so on in it
 --   names() -> the names of all pages about commands, sorted
---   read(name) -> what is known of that program and all commands below it (commands.description), none if there's no page, and what
+--   read(name) -> what is known of that program and all commands below it (commands.command_description), none if there's no page, and what
 --     couldn't be read. `git` also reads git-log and the others.
 local description = require("commands.command_description")
 local path = require("path")

@@ -1,9 +1,9 @@
--- What the readers of descriptions make of a page, whatever it's written in: paragraphs, how far each is indented, and which of
--- its letters stand out. What a paragraph is about follows from the indentation alone, as for somebody who reads the page.
+-- The common format of manual pages and help texts: a list of paragraphs with their indentation and fonts. The indentation alone shows
+-- which paragraphs belong together.
 --
--- depth: in columns. text: without a break, but for "line" exactly as it stands. fonts: as long as the text: "B" bold, "I" italic,
--- "R" neither; "" where the source has no fonts. tag: whether the source itself says that this is what the deeper ones after
--- it explain. A tab in a text separates the cells of a table
+-- text: without line breaks. A "line" block keeps its spaces. A tab separates the cells of a table.
+-- character_fonts: One letter for each byte of the text: "B" bold, "I" italic, "R" regular. "" if the source has no fonts.
+-- is_tag: Whether the source marks this block as the tag that the following, more indented blocks explain.
 --: BlockType = OneOf("heading", "subheading", "text", "line")
 --: Block = { text_block_type = BlockType, indent_columns = Number, text = String, character_fonts = String, is_tag = Boolean }
 --: Blocks = List(Block)
@@ -20,7 +20,7 @@ function M.create_block(block_type, indent_columns, text, character_fonts, is_ta
 	return { text_block_type = block_type, indent_columns = indent_columns, text = text, character_fonts = character_fonts, is_tag = is_tag }
 end
 
--- Both without the spaces around, and with one space for several.
+-- Trims the text and replaces each run of whitespace with one space. Returns the text and its fonts.
 function M.collapse_spaces(text, character_fonts)
 	--: is(text, String)
 	--: is(character_fonts, String)
@@ -31,7 +31,7 @@ function M.collapse_spaces(text, character_fonts)
 		word_fonts[#word_fonts + 1] = character_fonts:sub(start_position, end_position - 1)
 	end
 	if character_fonts == "" then return table.concat(words, " "), "" end
-	-- A space between two bold words is as bold as the word before it.
+	-- A space between two words gets the font of the word before it.
 	local font_parts = {}
 	for index, fonts_of_word in ipairs(word_fonts) do font_parts[index] = index < #word_fonts and fonts_of_word .. fonts_of_word:sub(-1) or fonts_of_word end
 	return table.concat(words, " "), table.concat(font_parts)

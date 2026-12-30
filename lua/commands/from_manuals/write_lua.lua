@@ -1,10 +1,10 @@
--- Writes a program's commands as Lua with types, so that the checker finds a misspelled option, a missing value or a number that
--- should be a text:
+-- Generates a typed Lua module for the commands of a program, so that the type checker finds misspelled options, missing values and values
+-- of the wrong type:
 --
 --   bin/luajit lua/commands/from_manuals/write_lua.lua PROGRAM FILE... > lua/commands/made/PROGRAM.lua
 --
--- FILE: as for show_description.lua. Several may say something of the same command; what the first ones say counts more. No text of the
--- sources gets into the result, only names, so their licenses don't either. data/commands/known.lua can say what they should have.
+-- FILE: See show_description.lua. If several files describe the same command, earlier ones take precedence. The result contains only names
+--   and no text of the sources, so their licenses don't apply to it. `says` in data/commands/known.lua adds what the sources lack.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local format_lua = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")

@@ -1,24 +1,21 @@
--- What is known of a command, whoever said it: a manual page, its --help, a completion for a shell, or several of them.
---
--- A Command is one that can be called: `git`, and also `git log`, which has options of its own. Everything here is what a
--- source says. What it doesn't say isn't here, and `problems` has what was seen and not understood.
+-- The description of a command, as read from a manual page, a help text, shell completions, or several of them. Subcommands with their
+-- own options, such as `git log`, have a description of their own. It contains only what a source states.
 
--- What a value is, as far as its name tells: "path" names a file or directory, "number" is one, and "text" is all that's left,
--- also where nothing is known.
+-- Derived from the name of the value. "text" also if nothing is known.
 --: CommandValueType = OneOf("text", "path", "number")
--- choices: what it can be. is_closed: whether the source says that it can't be anything else
+-- has_only_listed_choices: The source states that no other value is allowed.
 --: ValueDescription = { name = String, command_value_type = CommandValueType, choices = List(String), has_only_listed_choices = Boolean, is_optional = Boolean, is_repeatable = Boolean }
--- How the value of an option follows its name: as the next word, in the same word, or after "=".
+-- Where the value is, relative to the name of the option: in the next argument, directly after the name, or after "=".
 --: ValuePlacement = OneOf("next", "joined", "equals")
--- One way to write an option. suffix: what may be added to the name, as in -c:v of `-c[:stream_specifier]`
+-- suffix_name: The name of what can follow the option name after a colon: "stream_specifier" in `-c[:stream_specifier]`.
 --: OptionName = { text = String, value_placement = ValuePlacement, values = List(ValueDescription), suffix_name = Optional(String) }
--- The names that are described together. They mostly mean the same, but not always (--color, --no-color), and a source doesn't say.
+-- The names that are described together. Most are synonyms, but some aren't, such as --color and --no-color, and sources don't say which.
 --: Option = { names = List(OptionName), text = String, section = String }
--- One way to call it. operands: what isn't an option, in this order. ends_options: "--" may stand before them
+-- accepts_end_of_options_marker: Whether "--" can precede the operands.
 --: SynopsisForm = { text = String, operands = List(ValueDescription), accepts_end_of_options_marker = Boolean }
--- What a command ended with means. code: as the source has it, "1" or ">0"
+-- code: As the source has it, such as "1" or ">0".
 --: ExitStatusDescription = { code = String, text = String }
--- Something with a name and an explanation: a command below this one, a variable, or a letter of a format such as %H
+-- A subcommand, an environment variable, or a format directive such as %H.
 --: NamedDescription = { name = String, text = String }
 --: Command = { command_path = List(String), summary = String, synopsis_forms = List(SynopsisForm), options = List(Option), subcommands = List(NamedDescription),
 --:     exit_statuses = List(ExitStatusDescription), environment_variables = List(NamedDescription), format_directives = List(NamedDescription), unparsed_texts = List(String), source_names = List(String) }
@@ -54,7 +51,7 @@ function M.create_value_description(name, is_optional)
 	return { name = name, command_value_type = M.value_type_from_name(name), choices = {}, has_only_listed_choices = false, is_optional = is_optional, is_repeatable = false }
 end
 
--- The option that has this name, and the name.
+-- Returns the option with this name, and the OptionName. Returns nil if there is none.
 function M.find_option(command, option_text)
 	--: is(command, Command)
 	--: is(option_text, String)
@@ -67,8 +64,6 @@ function M.find_option(command, option_text)
 	return nil, nil
 end
 
--- Adds what another source says of the same command. Where both speak of the same name, the first one is kept, but for a value
--- that only the other knows of: a source leaves things out more often than it makes them up.
 function M.find_named_description(named_descriptions, name)
 	--: is(named_descriptions, List(NamedDescription))
 	--: is(name, String)
@@ -79,6 +74,8 @@ function M.find_named_description(named_descriptions, name)
 	return nil
 end
 
+-- Adds the description of the same command from another source. If both describe a name, that of target_command stays, except that a
+-- missing value is added: sources omit things more often than they invent them.
 function M.merge_command(target_command, source_command)
 	--: is(target_command, Command)
 	--: is(source_command, Command)

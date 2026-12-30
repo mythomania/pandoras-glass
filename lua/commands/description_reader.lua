@@ -1,7 +1,7 @@
--- Knows by its name which reader a source needs.
+-- Reads the description of a command from a source, whose name decides the format.
 --
---   sources.read(name, text, include) -> List(commands.command_description's Command). name: "git-log.1", "pijul.help" (what
---     `pijul --help` printed; "pijul record.help" is that of `pijul record`) or "hg.fish". include: as in commands.roff
+-- read_descriptions(source_name, text, read_included_page): Returns a list of commands. source_name: "git-log.1" for a manual page,
+--   "pijul record.help" for the output of `pijul record --help`, "hg.fish" for fish completions. read_included_page: see commands.roff
 local command_description = require("commands.command_description")
 local read_fish_completions = require("commands.fish_completions")
 local blocks_from_help_text = require("commands.help_text_reader")
